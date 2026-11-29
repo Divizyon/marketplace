@@ -1,0 +1,49 @@
+# Sahibi: DevOps (AGENTS.md §1.6 — .github/** onaysız değiştirilmez)
+# Zorunlu kontroller: pr-baslik, pr-dal. Kurallar: .github/scripts/pr-kurallari.sh (yerel test: pr-kurallari-test.sh)
+name: pr-kurallari
+
+on:
+  pull_request:
+    branches: [dev, main]
+    # edited: başlık düzeltilince denetim yeniden çalışır.
+    types: [opened, edited, synchronize, reopened]
+
+concurrency:
+  group: pr-kurallari-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  pr-baslik:
+    name: pr-baslik
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/scripts
+      - name: PR başlığını denetle
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+          BASE: ${{ github.event.pull_request.base.ref }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+        run: bash .github/scripts/pr-kurallari.sh baslik
+
+  pr-dal:
+    name: pr-dal
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/scripts
+      - name: Kaynak dalı denetle
+        env:
+          BASE: ${{ github.event.pull_request.base.ref }}
+          HEAD: ${{ github.event.pull_request.head.ref }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          REPO: ${{ github.repository }}
+        run: bash .github/scripts/pr-kurallari.sh dal

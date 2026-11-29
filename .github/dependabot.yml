@@ -1,0 +1,26 @@
+# Sahibi: DevOps. Hedef dev (entegrasyon dalı), haftalık, en çok 3 açık PR, güncellemeler gruplanır.
+# Güvenlik güncellemeleri her zaman varsayılan dala (dev) açılır. PR başlığı/dal denetimi Dependabot için muaftır.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    target-branch: dev
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: Europe/Istanbul
+    open-pull-requests-limit: 3
+    groups:
+      npm-minor-patch:
+        update-types: [minor, patch]
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: dev
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: Europe/Istanbul
+    open-pull-requests-limit: 3
+    groups:
+      actions-all:
+        patterns: ["*"]

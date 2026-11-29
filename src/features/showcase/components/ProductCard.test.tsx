@@ -1,0 +1,29 @@
+import { render, screen } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import type { ShowcaseProduct } from "../types";
+import { ProductCard } from "./ProductCard";
+
+// Sentetik veri (repo public, gerçek kişi/ürün verisi kullanılmaz).
+const product: ShowcaseProduct = {
+  id: "00000000-0000-0000-0000-000000000001",
+  slug: "ornek-urun",
+  name: "Örnek Ürün",
+  summary: "Ürünü tek cümlede anlatan sentetik bir özet metni.",
+  category: "Web",
+  maturity: "beta",
+};
+
+describe("ProductCard", () => {
+  it("ad, özet, olgunluk rozetini ve detay linkini gösterir", () => {
+    render(<ProductCard product={product} />);
+
+    expect(screen.getByRole("heading", { name: "Örnek Ürün" })).toBeInTheDocument();
+    expect(screen.getByText("Beta")).toBeInTheDocument();
+    expect(screen.getByRole("link")).toHaveAttribute("href", "/showcase/ornek-urun");
+  });
+
+  it("olgunluk seçilmemişse rozet göstermez", () => {
+    render(<ProductCard product={{ ...product, maturity: null }} />);
+    expect(screen.queryByText("Beta")).not.toBeInTheDocument();
+  });
+});
