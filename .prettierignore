@@ -1,0 +1,10 @@
+.next
+node_modules
+package-lock.json
+next-env.d.ts
+src/lib/database.types.ts
+playwright-report
+test-results
+coverage
+AGENTS.md
+CLAUDE.md

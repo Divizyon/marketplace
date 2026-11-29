@@ -1,0 +1,44 @@
+# Sahibi: DevOps (AGENTS.md §1.6 — .github/** onaysız değiştirilmez)
+# Zorunlu kontrol: kontrol. Dal modeli: dev (varsayılan, entegrasyon) + main (demo). docs/kararlar.md · D-01
+# PR başlık/dal kuralları ayrı iş akışındadır (pr-kurallari.yml): başlık düzenlemesi build'i yeniden çalıştırmasın diye.
+name: ci
+
+on:
+  pull_request:
+    branches: [dev, main]
+    types: [opened, synchronize, reopened]
+  # "dev'de testler": squash merge sonrası birleşik kod. Kırmızıysa yayın PR'ı açılmaz.
+  push:
+    branches: [dev]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  kontrol:
+    name: kontrol
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # Build Supabase yer tutucu değerleriyle alınır; CI'da gizli değer yoktur, fork PR'ları güvenlidir.
+    # Değişken adları .env.example ile aynıdır; src/lib/env.ts eksik değerde build'i durdurur.
+    env:
+      NEXT_PUBLIC_SUPABASE_URL: https://placeholder.supabase.co
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_placeholder
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run build
+      - run: npm test
+      # Playwright S4'te CI'da çalışmaz (ADR v8 §4.1).

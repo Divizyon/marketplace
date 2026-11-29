@@ -1,0 +1,39 @@
+import "server-only";
+import { createServerClient } from "@supabase/ssr";
+import { cookies } from "next/headers";
+import type { Database } from "@/lib/database.types";
+import { env } from "@/lib/env";
+
+/**
+ * Sunucuda (Server Component, Server Action, Route Handler) kullanılan Supabase istemcisi.
+ * - Kullanıcının oturumuyla çalışır → RLS isteği yapan kullanıcıya göre uygulanır.
+ * - Secret (service role) key KULLANILMAZ (ADR v8 §4.1).
+ * - Her istekte yeniden oluşturulur; global değişkende saklanmaz.
+ * - İstemci bileşenleri Supabase'e doğrudan yazmaz; bu yüzden tarayıcı istemcisi yoktur (AGENTS.md §5).
+ *
+ * Marketplace tablolarına erişim:  supabase.schema("marketplace").from("products")
+ */
+export async function createClient() {
+  const cookieStore = await cookies();
+
+  return createServerClient<Database>(
+    env.NEXT_PUBLIC_SUPABASE_URL,
+    env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
+    {
+      cookies: {
+        getAll() {
+          return cookieStore.getAll();
+        },
+        setAll(cookiesToSet) {
+          try {
+            cookiesToSet.forEach(({ name, value, options }) =>
+              cookieStore.set(name, value, options),
+            );
+          } catch {
+            // Server Component içinden cookie yazılamaz; oturum yenilemesini proxy yapar.
+          }
+        },
+      },
+    },
+  );
+}
