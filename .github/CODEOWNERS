@@ -1,0 +1,5 @@
+# Sahibi: DevOps. Her PR'da kod sahibi onayı zorunludur (R1 dev-koruma, R3 main-koruma).
+# Tech Lead kendi PR'ını onaylayamadığı için DevOps da kod sahibidir.
+# Kural: DevOps yalnızca Tech Lead'in kendi PR'larını veya Tech Lead yokken onaylar.
+# Takım kullanılmıyor (30 Kas 2026 kararı); kişiler doğrudan yazılır.
+* @yancelic @eemresari
