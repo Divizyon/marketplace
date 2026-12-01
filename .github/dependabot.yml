@@ -13,6 +13,13 @@ updates:
     groups:
       npm-minor-patch:
         update-types: [minor, patch]
+    # eslint-config-next 16.4.x, ESLint 10 ve TypeScript 7'yi desteklemiyor (30 Kas 2026: PR #4 peer uyarısı, PR #5 lint hatası).
+    # eslint-config-next desteği ilan edince bu kural kaldırılır.
+    ignore:
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
+      - dependency-name: eslint
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions
     directory: /
     target-branch: dev

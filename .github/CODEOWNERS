@@ -1,0 +1,5 @@
+# Sahibi: DevOps. Onay şartı R6 dev-onay ve R7 main-onay ruleset'lerindedir.
+# Tech Lead kendi PR'ını onaylayamaz (GitHub kısıtı); R6/R7'yi bypass ederek onaysız merge eder. CI şartı yine geçerlidir.
+# DevOps yedek onaycıdır: yalnızca Tech Lead yokken onaylar.
+# Takım kullanılmıyor (30 Kas 2026 kararı); kişiler doğrudan yazılır.
+* @yancelic @eemresari
