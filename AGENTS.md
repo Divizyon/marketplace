@@ -4,7 +4,7 @@ Bu dosya, repoda çalışan yapay zekâ kodlama araçları (Claude Code, Cursor,
 
 021 x Divizyon programındaki dört uygulamadan biri. Ürün ekipleri ürünlerini kaydedip incelemeye gönderir, Program Ekibi inceleyip yayımlar, ziyaretçiler giriş yapmadan vitrinde ürünleri bulur.
 Kararların dayanağı: ortak kararlar için **Teknik Altyapı Kararları (26 Kasım 2026)**, squad kararları için **Marketplace ADR v8**, ürün kapsamı için onaylı **User Story ve Kabul Kriterleri · Revize Hali**. Kabul kriteri kodları (`AC-x.x.x-xx`) bu belgeye aittir. Repodaki karar kaydı: `docs/kararlar.md`. Bu dosya ile bir karar çelişirse kararı uygula ve çelişkiyi kullanıcıya bildir.
-<!-- TODO(Tech Lead): ADR v8'i repoya koy (ör. docs/adr/marketplace-adr-v8.md) ve yolu buraya yaz -->
+Marketplace ADR v8 repoda tutulmaz; ekibin Drive'ında **Marketplace Sprinti / 03-Teknik Materyaller** klasöründedir. ADR'a erişimin yoksa ADR'daki bir karara dayanan konularda varsayım yapma, kullanıcıya sor.
 
 **Bu repo public ve MIT lisanslıdır.** Yazdığın her şey herkese açıktır.
 
