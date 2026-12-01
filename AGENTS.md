@@ -116,17 +116,18 @@ Ayrıntılar, alan sınırları ve sabit listeler ADR v8 §4.3–4.5'tedir. Değ
 
 - Şemalar: `users` · `gunluk` · `deg360` · `marketplace` · `program_izleme`. Marketplace yalnızca `marketplace` şemasına yazar. `users` **salt okunurdur**. Diğer squad şemalarına dokunma.
 - **Şema değişiklikleri, migration'lar, RLS politikaları, indeksler ve Storage bucket'ları bu repoda YAZILMAZ.** Hepsi `divizyon-veri` reposunda PR ile yapılır. Bu repoda `supabase/` klasörü veya migration dosyası oluşturma. Görev şema değişikliği gerektiriyorsa dur, kullanıcıya bildir ve PR özetinde "Migration gerekiyor" olarak belirt.
-- Gereken migration `demo`'ya çıkmadan, onu kullanan kod `prod`'a (demoya) taşınmaz. Kod, henüz var olmayan bir tabloya veya kolona bağlıysa bunu açıkça yaz.
+- Gereken migration `demo`'ya çıkmadan, onu kullanan kod `main`'e (demoya) taşınmaz. Kod, henüz var olmayan bir tabloya veya kolona bağlıysa bunu açıkça yaz.
 - Program İzleme Marketplace verisini yalnızca `pizle_*_v1` görünümlerinden okur. Bu görünümlerin beslendiği alanları değiştiren bir iş görürsen kullanıcıyı uyar.
 - `dev` veritabanı ortaktır: yalnızca **sentetik veri** kullan, başka geliştiricilerin kayıtlarını değiştirme veya silme.
 
 ## 8. Git ve PR
 
-- Dalını `main`'den aç, PR'ı `main`'e aç. Ekip gerektiğinde özellik dalları ile `main` arasında bir ara dal kullanabilir (28 Kasım); ara dal da PR ile `main`'e birleşir. Ara dalın adı, ona açılan PR'ların onayı ve CI kapsamı henüz teyit edilmedi (§9): görevin ara dal gerektiriyorsa varsayım yapma, sor. `main` ana akıştır ve demoya kendiliğinden çıkmaz. Demo, Vercel'in production dalı olan `prod`'dan çıkar; `main` → `prod` geçişini yalnızca Tech Lead PR ile yapar. `prod`'a PR açma veya `prod`'a dokunma.
-- Dal adı: `feature/CU-<clickup-id>-<kisa-ad>`.
+- Dal modeli `dev` / `main`'dir (`docs/kararlar.md` · D-01). Dalını `dev`'den aç, PR'ı `dev`'e aç. `dev` varsayılan dal ve entegrasyon dalıdır; kendi Vercel deploy'u yoktur. `main` demodur (Vercel production). `main`'e yalnızca `dev` → `main` yayın PR'ı (`Yayın: YYYY-AA-GG`) gider; onu DevOps veya QA açar, Tech Lead merge eder. `main`'e PR açma, `main`'de commit atma. Ara dal ve `prod` dalı yoktur.
+- Acil düzeltme: `hotfix/CU-<clickup-id>-<kisa-ad>`, yine `dev`'den açılır ve `dev`'e gider. `main`'e doğrudan hotfix yok.
+- Dal adı: `feature/CU-<clickup-id>-<kisa-ad>`. Bu desenlerin dışında dal açılamaz (CI `pr-dal` denetler).
 - PR başlığı: `CU-<clickup-id>: Türkçe kısa açıklama`. CI bu formatı denetler, squash merge'de commit mesajı olur. Commit mesajları Türkçedir; dal içindekiler serbesttir.
 - Bir task = bir dal = bir PR. PR'ı Tech Lead onaylar; merge'ü (squash) yalnızca Tech Lead yapar, Tech Lead yoksa DevOps.
-- `push` yapma. Push'u geliştirici yapar. `main` dalında commit atma.
+- `push` yapma. Push'u geliştirici yapar. `dev` ve `main` dallarında commit atma.
 
 ## 9. Açık konular (varsayım yapma, sor)
 
@@ -136,14 +137,12 @@ Ayrıntılar, alan sınırları ve sabit listeler ADR v8 §4.3–4.5'tedir. Değ
 - Ürün ekibine ve yeni Ürün Sahibi'ne giden bildirimlerin kanalı; Slack kanalı
 - İşlem geçmişinin hangi ekranda ve kime gösterileceği
 - Ürünün hangi `ekip_id` ile açılacağı (birden fazla ekipteki katılımcı)
-- Ara dalın adlandırması, ona açılan PR'ların onayı, CI kapsamı ve ara dal → `main` squash'ında `CU-xxx` başlık formatı
 - `pizle_*_v1` görünümlerinin alanları ve kolon isimlendirmesi (Squad 04 ile)
 - Revizyonun veri modeli ve görsellerinin yaşam döngüsü
 
 ## 10. Alan sözlüğü
 
 Kodda yalnızca İngilizce karşılık kullanılır.
-<!-- TODO(Tech Lead): İngilizce karşılıkları onayla -->
 
 | Türkçe | Kodda | Anlamı |
 |---|---|---|
