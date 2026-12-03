@@ -1,6 +1,6 @@
 /**
  * Çalışma anı doğrulama — GEÇİCİ olarak elle yazıldı.
- * Doğrulama kütüphanesi henüz seçilmedi (AGENTS.md §9). Seçildiğinde bu dosya o kütüphaneyle
+ * Doğrulama kütüphanesi henüz seçilmedi (AGENTS.md · Açık konular). Seçildiğinde bu dosya o kütüphaneyle
  * yeniden yazılır; dışarıya açılan fonksiyon imzası aynı kalırsa çağıranlar etkilenmez.
  */
 export type SignInInput = { email: string; password: string };

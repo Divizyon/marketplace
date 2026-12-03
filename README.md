@@ -19,16 +19,22 @@ Uygulama yalnızca ortak `dev` Supabase projesine bağlanır. Secret key gelişt
 
 ## Komutlar
 
-| Komut               | Ne yapar                                                     |
-| ------------------- | ------------------------------------------------------------ |
-| `npm run dev`       | Geliştirme sunucusu                                          |
-| `npm run lint`      | ESLint (`eslint . --max-warnings 0`): uyarı da CI'ı kırar    |
-| `npm run typecheck` | Route tiplerini üretir + `tsc --noEmit`                      |
-| `npm test`          | Vitest + React Testing Library                               |
-| `npm run build`     | Üretim build'i (Supabase yer tutucu değerleriyle de çalışır) |
-| `npm run e2e`       | Playwright duman testleri (yerelde; S4'te CI'da yok)         |
-| `npm run format`    | Prettier                                                     |
-| `npm run db:types`  | `divizyon-veri`'den veritabanı tiplerini çeker               |
+| Komut                  | Ne yapar                                                     |
+| ---------------------- | ------------------------------------------------------------ |
+| `npm ci`               | Paketleri `package-lock.json`'dan kurar                      |
+| `npm run dev`          | Geliştirme sunucusu (`next dev`, http://localhost:3000)      |
+| `npm run build`        | Üretim build'i (Supabase yer tutucu değerleriyle de çalışır) |
+| `npm start`            | Build'i çalıştırır (`next start`)                            |
+| `npm run lint`         | ESLint (`eslint . --max-warnings 0`): uyarı da CI'ı kırar    |
+| `npm run format`       | Prettier ile biçimlendirir (`prettier --write .`)            |
+| `npm run format:check` | Biçimi denetler, değiştirmez (`prettier --check .`)          |
+| `npm run typecheck`    | Route tiplerini üretir + `tsc --noEmit`                      |
+| `npm test`             | Vitest + React Testing Library (`vitest run`)                |
+| `npm run test:watch`   | Vitest izleme modu                                           |
+| `npm run e2e`          | Playwright duman testleri (yerelde; S4'te CI'da yok)         |
+| `npm run db:types`     | `divizyon-veri`'den veritabanı tiplerini çeker               |
+
+CI her PR'da `npm ci`, lint, typecheck, build ve test çalıştırır. Bir görevi bitti saymadan önce bunlar yerelde geçmelidir.
 
 ## Klasör yapısı
 

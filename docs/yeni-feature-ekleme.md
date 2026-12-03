@@ -2,7 +2,7 @@
 
 Örnek: **Ürünlerim** listesi (US-1.1.3) → `features/product-submission`.
 
-Başlamadan: AGENTS.md §1 — önce plan ve dosya listesi, onaydan sonra kod.
+Başlamadan: AGENTS.md · Görev kapsamı — önce plan ve dosya listesi, onaydan sonra kod.
 
 ## 1. Veri var mı?
 

@@ -3,7 +3,7 @@
  * Eksik değer varsa uygulama anlaşılır bir hatayla durur.
  * Yeni değişken = buraya + .env.example'a + README'ye.
  *
- * Not: Çalışma anı doğrulama kütüphanesi henüz seçilmedi (AGENTS.md §9); bu yüzden elle doğrulanır.
+ * Not: Çalışma anı doğrulama kütüphanesi henüz seçilmedi (AGENTS.md · Açık konular); bu yüzden elle doğrulanır.
  */
 function required(name: string, value: string | undefined): string {
   if (!value) {

@@ -14,4 +14,4 @@ Başlamadan önce gerekenler:
 
 - `marketplace` şeması (Tech Lead · 2 Ara) ve `npm run db:types`
 - `lib/auth/permissions.ts` fonksiyonları (Tech Lead)
-- Doğrulama kütüphanesi kararı (AGENTS.md §9)
+- Doğrulama kütüphanesi kararı (AGENTS.md · Açık konular)
