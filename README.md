@@ -22,7 +22,7 @@ Uygulama yalnızca ortak `dev` Supabase projesine bağlanır. Secret key gelişt
 | Komut               | Ne yapar                                                     |
 | ------------------- | ------------------------------------------------------------ |
 | `npm run dev`       | Geliştirme sunucusu                                          |
-| `npm run lint`      | ESLint (`eslint .`) — katman kuralları dahil                 |
+| `npm run lint`      | ESLint (`eslint . --max-warnings 0`): uyarı da CI'ı kırar    |
 | `npm run typecheck` | Route tiplerini üretir + `tsc --noEmit`                      |
 | `npm test`          | Vitest + React Testing Library                               |
 | `npm run build`     | Üretim build'i (Supabase yer tutucu değerleriyle de çalışır) |
