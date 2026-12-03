@@ -26,7 +26,7 @@ Uygulama yalnızca ortak `dev` Supabase projesine bağlanır. Secret key gelişt
 | `npm run typecheck` | Route tiplerini üretir + `tsc --noEmit`                      |
 | `npm test`          | Vitest + React Testing Library                               |
 | `npm run build`     | Üretim build'i (Supabase yer tutucu değerleriyle de çalışır) |
-| `npm run test:e2e`  | Playwright duman testleri (yerelde; S4'te CI'da yok)         |
+| `npm run e2e`       | Playwright duman testleri (yerelde; S4'te CI'da yok)         |
 | `npm run format`    | Prettier                                                     |
 | `npm run db:types`  | `divizyon-veri`'den veritabanı tiplerini çeker               |
 
