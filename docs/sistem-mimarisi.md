@@ -195,9 +195,9 @@ Giriş oturumu (Supabase Auth çerezi) bir uygulama kavramıdır ve OSI 7. katma
 
 ## Açık / belirlenmemiş noktalar
 
-| Konu                                       | Durum                                         |
-| ------------------------------------------ | --------------------------------------------- |
-| UI bileşen kütüphanesi ve stil yaklaşımı   | Değerlendiriliyor                             |
-| SMTP sağlayıcısı (Resend / Brevo)          | Seçilmedi                                     |
-| `pizle_urun_yayin_v1` görünümünün alanları | Tech Lead'lerce belirlenecek (hedef 2 Aralık) |
-| Klasör yapısı (App Router düzeni)          | Dokümanda henüz yazılmadı                     |
+| Konu                                       | Durum                                                                      |
+| ------------------------------------------ | -------------------------------------------------------------------------- |
+| UI bileşen kütüphanesi ve stil yaklaşımı   | Değerlendiriliyor                                                          |
+| SMTP sağlayıcısı (Resend / Brevo)          | Seçilmedi                                                                  |
+| `pizle_urun_yayin_v1` görünümünün alanları | Tech Lead'lerce belirlenecek (2 Ara hedefi kaçtı, yeni tarih belirlenecek) |
+| Klasör yapısı (App Router düzeni)          | Dokümanda henüz yazılmadı                                                  |

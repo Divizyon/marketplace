@@ -178,7 +178,7 @@ Dört squad paylaşır.
 - Acil düzeltme: `hotfix/CU-<clickup-id>-<kisa-ad>`, yine `dev`'den açılır ve `dev`'e gider. `main`'e doğrudan hotfix yok.
 - Dal adı: `feature/CU-<clickup-id>-<kisa-ad>`. Bu desenlerin dışında dal açılamaz (CI `pr-dal` denetler).
 - PR başlığı: `CU-<clickup-id>: Türkçe kısa açıklama`. CI bu formatı denetler, squash merge'de commit mesajı olur. Commit mesajları Türkçedir; dal içindekiler serbesttir.
-- Bir task = bir dal = bir PR. PR'ı Tech Lead onaylar; merge'ü (squash) yalnızca Tech Lead yapar, Tech Lead yoksa DevOps.
+- İlgili task'lar tek dal ve tek PR'da olabilir; dal adı ve PR başlığı ana task'ın id'sini taşır, diğerleri PR açıklamasında listelenir (`docs/kararlar.md` · D-03). PR'ı Tech Lead onaylar; merge'ü (squash) yalnızca Tech Lead yapar, Tech Lead yoksa DevOps.
 - Push'u geliştirici yapar.
 
 ### Next.js 16

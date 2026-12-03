@@ -5,7 +5,7 @@ import "server-only";
  *
  * ADR v8 §4.2'ye göre bu fonksiyonları Tech Lead yazar; feature'lar yalnızca bunları çağırır.
  * Aşağıdaki imzalar boilerplate önerisidir. `users` ve `marketplace` şemaları hazır olunca
- * (30 Kas / 2 Ara) doldurulacak. O zamana kadar çağrılırsa bilinçli olarak hata fırlatır.
+ * (2 Ara hedefi kaçtı, yeni tarih belirlenecek) doldurulacak. O zamana kadar çağrılırsa bilinçli olarak hata fırlatır.
  *
  * | Fonksiyon              | Kaynak                                   | ADR v8 §4.2 erişim satırı                |
  * | ---------------------- | ---------------------------------------- | ---------------------------------------- |

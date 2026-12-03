@@ -2,7 +2,7 @@
  * VERİTABANI TİPLERİ — ELLE DÜZENLENMEZ.
  *
  * Gerçek tipler divizyon-veri pipeline'ından gelir:  npm run db:types
- * (ADR v8 §4.1, AGENTS.md · Komutlar). `marketplace` şeması Tech Lead tarafından 2 Aralık'a kadar kurulacak.
+ * (ADR v8 §4.1, AGENTS.md · Komutlar). `marketplace` şeması Tech Lead tarafından kurulacak (2 Ara hedefi kaçtı, yeni tarih belirlenecek).
  *
  * ⚠️ ŞU ANKİ İÇERİK YER TUTUCUDUR: iskeletin derlenebilmesi için ADR v8 §2 / §4.4'e göre
  * tahmini `products` tablosu yazıldı. Pipeline çıktısı geldiğinde bu dosyanın tamamı değişir.
