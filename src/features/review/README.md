@@ -12,6 +12,6 @@ components/   actions.ts   queries.ts   schemas.ts   types.ts
 
 Başlamadan önce gerekenler:
 
-- `marketplace` şeması (Tech Lead · 2 Ara) ve `npm run db:types`
+- `marketplace` şeması (Tech Lead · 2 Ara hedefi kaçtı, yeni tarih belirlenecek) ve `npm run db:types`
 - `requireProgramTeam()` (lib/auth · Tech Lead)
 - Durum geçişleri koşullu güncellemeyle yapılır (`guncellenme_zamani`) — ADR v8 §4.4

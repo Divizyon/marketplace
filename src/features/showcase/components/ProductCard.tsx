@@ -6,7 +6,7 @@ import type { ShowcaseProduct } from "../types";
 export function ProductCard({ product }: { product: ShowcaseProduct }) {
   return (
     <Link href={`/showcase/${product.slug}`} className="card">
-      {/* TODO: kapak görseli (imzalı URL, 16:9) — medya bucket'ı 2 Ara (ADR v8 §4.3) */}
+      {/* TODO: kapak görseli (imzalı URL, 16:9) — medya bucket'ı bekleniyor (2 Ara hedefi kaçtı, yeni tarih belirlenecek; ADR v8 §4.3) */}
       <h3>{product.name}</h3>
       <p>{product.summary}</p>
       <p className="muted">

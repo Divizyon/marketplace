@@ -12,6 +12,6 @@ components/   actions.ts   queries.ts   schemas.ts   types.ts
 
 Başlamadan önce gerekenler:
 
-- `marketplace` şeması (Tech Lead · 2 Ara) ve `npm run db:types`
+- `marketplace` şeması (Tech Lead · 2 Ara hedefi kaçtı, yeni tarih belirlenecek) ve `npm run db:types`
 - `lib/auth/permissions.ts` fonksiyonları (Tech Lead)
 - Doğrulama kütüphanesi kararı (AGENTS.md · Açık konular)
