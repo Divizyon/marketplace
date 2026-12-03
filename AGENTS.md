@@ -1,6 +1,8 @@
 # Marketplace · Squad 03 · AGENTS.md
 
-Bu dosya, repoda çalışan yapay zekâ kodlama araçları (Claude Code, Cursor, Codex vb.) için ekip kurallarıdır. `CLAUDE.md` bu dosyayı içeri aktarır; kurallar yalnızca burada güncellenir.
+Bu dosya, repoda çalışan yapay zekâ kodlama araçları (Claude Code, Cursor, Codex vb.) için ekip kurallarıdır. `CLAUDE.md` bu dosyayı içeri aktarır; kurallar yalnızca burada güncellenir. Bölümler: **Proje**, **Komutlar**, **Kurallar**, **Yasaklar**. Repodaki atıflar bölüm numarasıyla değil alt başlık adıyla yapılır (örnek: `AGENTS.md · Klasör yapısı`).
+
+## Proje
 
 021 x Divizyon programındaki dört uygulamadan biri. Ürün ekipleri ürünlerini kaydedip incelemeye gönderir, Program Ekibi inceleyip yayımlar, ziyaretçiler giriş yapmadan vitrinde ürünleri bulur.
 Kararların dayanağı: ortak kararlar için **Teknik Altyapı Kararları (26 Kasım 2026)**, squad kararları için **Marketplace ADR v8**, ürün kapsamı için onaylı **User Story ve Kabul Kriterleri · Revize Hali**. Kabul kriteri kodları (`AC-x.x.x-xx`) bu belgeye aittir. Repodaki karar kaydı: `docs/kararlar.md`. Bu dosya ile bir karar çelişirse kararı uygula ve çelişkiyi kullanıcıya bildir.
@@ -8,128 +10,20 @@ Marketplace ADR v8 repoda tutulmaz; ekibin Drive'ında **Marketplace Sprinti / 0
 
 **Bu repo public ve MIT lisanslıdır.** Yazdığın her şey herkese açıktır.
 
-## 1. Görev kapsamı (KESİN KURAL)
+### Tech stack
 
-Her oturum TEK bir göreve (ClickUp task) aittir. Kullanıcının verdiği görev dışında hiçbir iş yapma.
-
-1. Kod yazmadan önce kısa bir plan sun: görevi nasıl anladığın, ilgili kabul kriterleri, değiştireceğin **dosya ve klasörlerin listesi** ve nedenleri. Kullanıcı onaylamadan dosya değiştirme.
-2. Onaylanan listedeki dosya ve klasörler bu görevin **kapsamıdır**. Yalnızca bunlarda değişiklik yap. Listede olmayan bir dosyayı değiştirmen gerekirse dur, nedenini açıkla ve onay iste. Kapsamı yalnızca kullanıcı genişletir.
-3. Görevle ilgisiz bir bug, refactor, isimlendirme, format veya iyileştirme fırsatı görürsen DÜZELTME. Oturum sonunda "Kapsam dışı gözlemler" başlığı altında listele.
-4. Paket ekleme, kaldırma veya güncelleme yapma. Gerekiyorsa gerekçesiyle sor.
-5. Görev belirsizse, kararlarla veya kabul kriterleriyle çelişiyorsa ya da §9'daki açık bir konuya dokunuyorsa varsayım yapma, sor.
-6. Şunlara onaysız dokunma: `AGENTS.md`, `CLAUDE.md`, `.claude/**`, `.github/**`, `package.json`, `package-lock.json`, `.env*` dosyaları.
-7. Oturum sonunda PR şablonuna uygun bir özet ver:
-   - **Ne değişti:** değişen dosyalar ve karşılanan kabul kriterleri
-   - **Nasıl test ettim:** çalıştırdığın kontroller ve sonuçları
-   - **Migration gerekiyor mu:** evet ise ne gerektiğini yaz (bkz. §7)
-   - **AI notu:** yapay zekâ ile yazılan kısımlar ve geliştiricinin özellikle kontrol etmesi gereken yerler
-   - **Kapsam dışı gözlemler**
-
-## 2. Tech stack
-
-- **Next.js 16, App Router.** Pages Router kullanılmaz. Ayrı bir backend YOKTUR: yetki, ürün işlemleri, bağlantı kontrolü ve bildirimler Next.js sunucu kodundadır, zamanlanmış işler Supabase Edge Function'dadır. API servisi oluşturma.
-- **TypeScript**, **npm** (yarn veya pnpm kullanma), **Node 26 LTS** (`.nvmrc`).
+- **Next.js 16, App Router.** Ayrı bir backend YOKTUR: yetki, ürün işlemleri, bağlantı kontrolü ve bildirimler Next.js sunucu kodundadır, zamanlanmış işler Supabase Edge Function'dadır.
+- **TypeScript**, **npm**, **Node 26 LTS** (`.nvmrc`).
 - **Supabase**, dört squad'ın ortak `dev` ve `demo` projeleri: Postgres, Auth, Storage. Erişim `@supabase/ssr` ile yapılır, ORM yoktur.
 - **Test:** Vitest + React Testing Library (unit), Playwright (e2e, S4'te CI'da çalışmaz).
 - **Lint/format:** ESLint (`eslint-config-next`) + Prettier.
 - **Deploy:** Vercel. **CI:** GitHub Actions.
-- **Yerel geliştirme Docker'sızdır.** Yerelde Supabase çalıştırılmaz. Uygulama `dev` projesine publishable key ile bağlanır. Lokal ve önizleme hiçbir zaman `demo` projesine bağlanmaz.
-- **Henüz seçilmedi:** UI bileşen kütüphanesi ve stil yaklaşımı, çalışma anı doğrulama kütüphanesi, Markdown kütüphanesi. Bunların yerine geçecek bir paket ekleme, sor.
+- **Yerel geliştirme Docker'sızdır.** Uygulama `dev` projesine publishable key ile bağlanır.
+- **Henüz seçilmedi:** UI bileşen kütüphanesi ve stil yaklaşımı, çalışma anı doğrulama kütüphanesi, Markdown kütüphanesi.
 
-## 3. İsimlendirme ve klasör yapısı
+### Açık konular
 
-**İsimlendirme:** Marketplace'in kendi kodu (dosya, bileşen, fonksiyon, tip) ve `marketplace` şemasındaki tablo ve kolonlar **İngilizcedir**. Ortak isimler olduğu gibi kullanılır; onları çevirme, yeniden adlandırma veya sarmalayıp başka isim verme:
-- `users` şeması ve tabloları, şema adları, `pizle_*` görünümleri ve diğer squad'ların yapıları
-- Ortak ADR alanları: `katilimci_id`, `ekip_id`, `silindi_mi`, `guncellenme_zamani`
-- Vitrin durum kodları (`users` sözlüğü): `taslak`, `inceleme_bekliyor`, `yayinda`, `yayindan_kaldirildi`, `arsivlendi`
-
-Zamanlar `timestamptz` olarak UTC saklanır, Europe/Istanbul olarak gösterilir. Arayüz metinleri Türkçedir. Domain terimleri için §10'daki karşılıkları kullan. Sözlükte olmayan bir domain terimi gerekiyorsa kendin isim uydurma, sor.
-
-**Klasör yapısı** (feature bazlı):
-```
-src/
-├── app/                      # İNCE: yalnızca route, layout, metadata. İş mantığı burada yazılmaz.
-│   ├── (public)/             # vitrin, oturumsuz
-│   ├── (auth)/login/
-│   ├── (team)/products/      # ürün ekibi: Ürünlerim, kayıt, düzenleme
-│   └── (program)/review/     # Program Ekibi: inceleme kuyruğu
-├── features/
-│   ├── auth/                 # giriş formu ve çıkış (docs/kararlar.md · B-09)
-│   ├── showcase/             # vitrin: liste, arama, filtre, sıralama
-│   ├── product-submission/   # ürün kaydı, Ürünlerim, ürün ekibi, incelemeye gönderim
-│   └── review/               # inceleme kuyruğu, yayın, geri çevirme, kaldırma, arşiv
-│       ├── components/
-│       ├── actions.ts        # server actions
-│       ├── queries.ts        # sunucu tarafı okuma
-│       └── schemas.ts        # çalışma anı doğrulama
-├── shared/                   # KORUMALI: feature'lar arası ortak kod (ör. product-detail)
-└── lib/                      # KORUMALI: Supabase client, auth ve yetki fonksiyonları, veritabanı tipleri
-```
-
-- Bir feature başka bir feature'ın klasöründen import etmez. Ortak ihtiyaç varsa `shared/`'a taşınması gerekir: bunu kendin yapma, sor.
-- `shared/` ve `lib/` ayrı task'larla değişir. Görevin bunlarda değişiklik gerektiriyorsa dur ve sor.
-- **Yetki fonksiyonları (`lib/auth`) Tech Lead tarafından yazılır.** Kendi oturum, rol, ürün ekibi veya Ürün Sahibi kontrolünü yazma. Her zaman `lib/auth`'taki fonksiyonları kullan. İhtiyacın olan kontrol orada yoksa dur ve sor.
-- Ürün detay bileşeni (`shared/product-detail`) vitrin ve inceleme önizlemesi tarafından ortak kullanılır. Henüz yoksa kendi kopyanı yazma, sor.
-
-## 4. Komutlar
-
-```bash
-npm ci                # paketleri kur
-npm run dev           # http://localhost:3000
-npm run lint          # eslint . (Next.js 16'da `next lint` yok)
-npm run typecheck     # tsc --noEmit
-npm test              # Vitest
-npm run build
-npm run db:types      # divizyon-veri'den güncel veritabanı tiplerini çeker
-```
-
-CI her PR'da `npm ci`, lint, typecheck, build ve test çalıştırır. Bir görevi bitti saymadan önce bunlar yerelde geçmelidir.
-Supabase CLI komutlarını çalıştırma.
-
-## 5. Mimari ve güvenlik kuralları
-
-- Yetki kontrolleri ve tüm veri işlemleri **sunucu katmanında** yapılır. İstemci bileşenleri Supabase'e doğrudan yazmaz.
-- Her korumalı işlemde sunucu önce Supabase Auth oturumunu doğrular, sonra yetkiyi kontrol eder: Program Ekibi rolü `users`'tan, ürün ekibi üyeliği ve Ürün Sahibi bilgisi `marketplace` şemasından okunur. RLS veritabanı katmanıdır; sunucu kontrolü yerine geçmez.
-- Sorgular **kullanıcının oturumuyla** yapılır, böylece RLS çalışır. Marketplace secret (service role) key kullanmaz. Kodda, testte veya örnek dosyada anahtar veya webhook adresi yazma. Tek istisna: `dev` projesinin URL'i ve publishable key'i `.env.example`'da durur.
-- **Build sırasında veri çeken sayfa yazma.** CI build'i Supabase için yer tutucu değerlerle alır. Veri okuyan sayfalar istek anında (dinamik) çalışmalıdır.
-- Sunucuya gelen her veriyi çalışma anında doğrula (alan sınırları, sabit listeler, URL biçimi). Ekran kontrolleri atlansa da geçersiz kayıt kaydedilmemeli.
-- **Durum geçişleri** yalnızca sunucuda, izin verilen geçiş tablosuna göre yapılır (ADR v8 §4.4). Güncelleme beklenen önceki duruma ve kaydın sürümüne (`guncellenme_zamani`) **koşullu** yapılır: eşzamanlı iki işlemde ilki geçerli olur, ikinci kullanıcı bilgilendirilir. Mükerrer tıklama mükerrer kayıt oluşturmaz.
-- **Markdown açıklama** HTML'e güvenli alt kümeyle çevrilir: ham HTML ve betik çalıştırılmaz. **Gerekçeler** (geri çevirme, yayından kaldırma) düz metin olarak saklanır ve gösterilir.
-- **Bağlantı erişilebilirlik kontrolü** sunucudan dış adrese istek attığı için: yalnızca `https`, özel ve iç ağ adresleri (çözümlenen IP dahil) engellenir, yönlendirme sayısı sınırlıdır, zaman aşımı en fazla 10 saniye, yanıt gövdesi okunmaz ya da küçük bir boyutla sınırlanır.
-- **Medya:** Supabase Storage, özel bucket, kısa ömürlü imzalı URL. İmzalı URL üretmeden önce önizlemede yetki, vitrinde ürün durumu (Yayında veya Arşivlendi) kontrol edilir. Sunucu dosyayı kabul etmeden önce boyutu ve içeriğin gerçekten görsel olduğunu doğrular.
-- **Bildirimler** durum geçişi veritabanına başarıyla yazıldıktan sonra sunucudan gönderilir. Bildirim hatası geçişi geri almaz, hata kaydedilir. Slack webhook adresi yalnızca ortam değişkenindedir.
-- **Giriş:** Supabase Auth. Marketplace'in kendi giriş ekranı vardır. Ayrı giriş servisi veya SSO yazma.
-- **Arama** sunucuda PostgreSQL ile yapılır, Türkçe `İ/i`, `I/ı` eşleşmeleri korunur (`İstanbul / istanbul / ISTANBUL / ıstanbul` ile test et). Arama, filtre ve sıralama sayfa adresinde (URL) tutulur.
-
-## 6. Ürün kuralları (ADR v8 özeti)
-
-Ayrıntılar, alan sınırları ve sabit listeler ADR v8 §4.3–4.5'tedir. Değerleri tahmin etme, oradan al.
-
-- **Roller:** Ürün ekibi ürün bazındadır. Ürünü oluşturan **Ürün Sahibi** olur; bir üründe tam bir Ürün Sahibi vardır. Ürün ekibindeki herkes görüntüler, düzenler, gönderir ve geri çeker. Üye ekleme ve çıkarma, taslak silme ve sahiplik devri yalnızca Ürün Sahibi'ndedir. İnceleme, yayın, geri çevirme, kaldırma ve arşiv **Program Ekibi**'ndedir.
-- **Durumlar:** Taslak → İnceleme Bekliyor → Yayında; yan durumlar Yayından Kaldırıldı ve Arşivlendi. **"Geri Çevrildi" bir durum değildir**, Taslak üzerinde gerekçe ve işaretli alanlarla tutulan bir etikettir. Silme fiziksel değildir: `silindi_mi`.
-- **Olgunluk seviyesi** (Demo, Beta, Yayında, Durduruldu) ürün durumundan ayrı bir kod kümesidir; ikisini karıştırma.
-- **Yayındaki ürün:** Olgunluk ve ekip üyeleri incelemesiz, anında yansır. Diğer alanlar ayrı bir **revizyon** olarak saklanır; onaya kadar vitrinde önceki onaylı sürüm görünür.
-- **Vitrin:** Liste ve aramada yalnızca Yayında ürünler. Arşivlendi ürün yalnızca doğrudan bağlantıyla, "Arşiv" rozetiyle ve indekslenmeden açılır. Taslak, İnceleme Bekliyor ve Yayından Kaldırıldı ürün 404 verir; silinmiş ürün "Ürün bulunamadı" gösterir. Ziyaretçiye yalnızca ADR v8 §2'deki herkese açık alanlar döner: gerekçeler, Ürün Sahibi bilgisi ve işlem geçmişi asla dönmez.
-- **İşlem kaydı:** Durum geçişleri, revizyonlar, incelemesiz güncellemeler, silme, üye değişiklikleri ve sahiplik devri kim ve ne zaman bilgisiyle kaydedilir.
-
-## 7. Ortak veritabanı (dört squad paylaşıyor)
-
-- Şemalar: `users` · `gunluk` · `deg360` · `marketplace` · `program_izleme`. Marketplace yalnızca `marketplace` şemasına yazar. `users` **salt okunurdur**. Diğer squad şemalarına dokunma.
-- **Şema değişiklikleri, migration'lar, RLS politikaları, indeksler ve Storage bucket'ları bu repoda YAZILMAZ.** Hepsi `divizyon-veri` reposunda PR ile yapılır. Bu repoda `supabase/` klasörü veya migration dosyası oluşturma. Görev şema değişikliği gerektiriyorsa dur, kullanıcıya bildir ve PR özetinde "Migration gerekiyor" olarak belirt.
-- Gereken migration `demo`'ya çıkmadan, onu kullanan kod `main`'e (demoya) taşınmaz. Kod, henüz var olmayan bir tabloya veya kolona bağlıysa bunu açıkça yaz.
-- Program İzleme Marketplace verisini yalnızca `pizle_*_v1` görünümlerinden okur. Bu görünümlerin beslendiği alanları değiştiren bir iş görürsen kullanıcıyı uyar.
-- `dev` veritabanı ortaktır: yalnızca **sentetik veri** kullan, başka geliştiricilerin kayıtlarını değiştirme veya silme.
-
-## 8. Git ve PR
-
-- Dal modeli `dev` / `main`'dir (`docs/kararlar.md` · D-01). Dalını `dev`'den aç, PR'ı `dev`'e aç. `dev` varsayılan dal ve entegrasyon dalıdır; kendi Vercel deploy'u yoktur. `main` demodur (Vercel production). `main`'e yalnızca `dev` → `main` yayın PR'ı (`Yayın: YYYY-AA-GG`) gider; onu DevOps veya QA açar, Tech Lead merge eder. `main`'e PR açma, `main`'de commit atma. Ara dal ve `prod` dalı yoktur.
-- Acil düzeltme: `hotfix/CU-<clickup-id>-<kisa-ad>`, yine `dev`'den açılır ve `dev`'e gider. `main`'e doğrudan hotfix yok.
-- Dal adı: `feature/CU-<clickup-id>-<kisa-ad>`. Bu desenlerin dışında dal açılamaz (CI `pr-dal` denetler).
-- PR başlığı: `CU-<clickup-id>: Türkçe kısa açıklama`. CI bu formatı denetler, squash merge'de commit mesajı olur. Commit mesajları Türkçedir; dal içindekiler serbesttir.
-- Bir task = bir dal = bir PR. PR'ı Tech Lead onaylar; merge'ü (squash) yalnızca Tech Lead yapar, Tech Lead yoksa DevOps.
-- `push` yapma. Push'u geliştirici yapar. `dev` ve `main` dallarında commit atma.
-
-## 9. Açık konular (varsayım yapma, sor)
+Bu konularda varsayım yapma, sor.
 
 - UI bileşen kütüphanesi, çalışma anı doğrulama ve Markdown kütüphaneleri
 - Platform ve kaynak listelerinin değerleri; partner listesi ve teknoloji sözlüğünün nerede tutulduğu
@@ -140,7 +34,7 @@ Ayrıntılar, alan sınırları ve sabit listeler ADR v8 §4.3–4.5'tedir. Değ
 - `pizle_*_v1` görünümlerinin alanları ve kolon isimlendirmesi (Squad 04 ile)
 - Revizyonun veri modeli ve görsellerinin yaşam döngüsü
 
-## 10. Alan sözlüğü
+### Alan sözlüğü
 
 Kodda yalnızca İngilizce karşılık kullanılır.
 
@@ -166,12 +60,155 @@ Kodda yalnızca İngilizce karşılık kullanılır.
 - **Program İzleme:** Squad 04'ün uygulaması. Marketplace verisini `pizle_*_v1` görünümlerinden okur.
 - **divizyon-veri:** Ortak şema, migration, RLS ve veritabanı tipleri reposu. Ortak katman ekibi yönetir.
 
-<!-- BEGIN:nextjs-agent-rules -->
+## Komutlar
 
-## This is NOT the Next.js you know
+`package.json` script'leriyle birebir aynıdır; README'deki tabloyla eşit tutulur.
 
-This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+| Komut                  | Ne yapar                                                     |
+| ---------------------- | ------------------------------------------------------------ |
+| `npm ci`               | Paketleri `package-lock.json`'dan kurar                      |
+| `npm run dev`          | Geliştirme sunucusu (`next dev`, http://localhost:3000)      |
+| `npm run build`        | Üretim build'i (Supabase yer tutucu değerleriyle de çalışır) |
+| `npm start`            | Build'i çalıştırır (`next start`)                            |
+| `npm run lint`         | ESLint (`eslint . --max-warnings 0`): uyarı da CI'ı kırar    |
+| `npm run format`       | Prettier ile biçimlendirir (`prettier --write .`)            |
+| `npm run format:check` | Biçimi denetler, değiştirmez (`prettier --check .`)          |
+| `npm run typecheck`    | Route tiplerini üretir + `tsc --noEmit`                      |
+| `npm test`             | Vitest + React Testing Library (`vitest run`)                |
+| `npm run test:watch`   | Vitest izleme modu                                           |
+| `npm run e2e`          | Playwright duman testleri (yerelde; S4'te CI'da yok)         |
+| `npm run db:types`     | `divizyon-veri`'den veritabanı tiplerini çeker               |
 
-This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+CI her PR'da `npm ci`, lint, typecheck, build ve test çalıştırır. Bir görevi bitti saymadan önce bunlar yerelde geçmelidir.
 
-<!-- END:nextjs-agent-rules -->
+## Kurallar
+
+### Görev kapsamı
+
+Her oturum TEK bir göreve (ClickUp task) aittir. Kullanıcının verdiği görev dışında hiçbir iş yapma.
+
+1. Kod yazmadan önce kısa bir plan sun: görevi nasıl anladığın, ilgili kabul kriterleri, değiştireceğin **dosya ve klasörlerin listesi** ve nedenleri. Kullanıcı onaylamadan dosya değiştirme.
+2. Onaylanan listedeki dosya ve klasörler bu görevin **kapsamıdır**. Yalnızca bunlarda değişiklik yap. Listede olmayan bir dosyayı değiştirmen gerekirse dur, nedenini açıkla ve onay iste. Kapsamı yalnızca kullanıcı genişletir.
+3. Görevle ilgisiz bir bug, refactor, isimlendirme, format veya iyileştirme fırsatı görürsen oturum sonunda "Kapsam dışı gözlemler" başlığı altında listele (düzeltme: bkz. Yasaklar).
+4. Paket eklemek, kaldırmak veya güncellemek gerekiyorsa gerekçesiyle sor.
+5. Görev belirsizse, kararlarla veya kabul kriterleriyle çelişiyorsa ya da Açık konular'daki bir konuya dokunuyorsa varsayım yapma, sor.
+6. Oturum sonunda PR şablonuna uygun bir özet ver:
+   - **Ne değişti:** değişen dosyalar ve karşılanan kabul kriterleri
+   - **Nasıl test ettim:** çalıştırdığın kontroller ve sonuçları
+   - **Migration gerekiyor mu:** evet ise ne gerektiğini yaz (bkz. Ortak veritabanı)
+   - **AI notu:** yapay zekâ ile yazılan kısımlar ve geliştiricinin özellikle kontrol etmesi gereken yerler
+   - **Kapsam dışı gözlemler**
+
+### İsimlendirme
+
+Marketplace'in kendi kodu (dosya, bileşen, fonksiyon, tip) ve `marketplace` şemasındaki tablo ve kolonlar **İngilizcedir**. Ortak isimler olduğu gibi kullanılır; onları çevirme, yeniden adlandırma veya sarmalayıp başka isim verme:
+- `users` şeması ve tabloları, şema adları, `pizle_*` görünümleri ve diğer squad'ların yapıları
+- Ortak ADR alanları: `katilimci_id`, `ekip_id`, `silindi_mi`, `guncellenme_zamani`
+- Vitrin durum kodları (`users` sözlüğü): `taslak`, `inceleme_bekliyor`, `yayinda`, `yayindan_kaldirildi`, `arsivlendi`
+
+Zamanlar `timestamptz` olarak UTC saklanır, Europe/Istanbul olarak gösterilir. Arayüz metinleri Türkçedir. Domain terimleri için Alan sözlüğü'ndeki karşılıkları kullan. Sözlükte olmayan bir domain terimi gerekiyorsa kendin isim uydurma, sor.
+
+### Klasör yapısı
+
+Feature bazlı:
+```
+src/
+├── app/                      # İNCE: yalnızca route, layout, metadata. İş mantığı burada yazılmaz.
+│   ├── (public)/             # vitrin, oturumsuz
+│   ├── (auth)/login/
+│   ├── (team)/products/      # ürün ekibi: Ürünlerim, kayıt, düzenleme
+│   └── (program)/review/     # Program Ekibi: inceleme kuyruğu
+├── features/
+│   ├── auth/                 # giriş formu ve çıkış (docs/kararlar.md · B-09)
+│   ├── showcase/             # vitrin: liste, arama, filtre, sıralama
+│   ├── product-submission/   # ürün kaydı, Ürünlerim, ürün ekibi, incelemeye gönderim
+│   └── review/               # inceleme kuyruğu, yayın, geri çevirme, kaldırma, arşiv
+│       ├── components/
+│       ├── actions.ts        # server actions
+│       ├── queries.ts        # sunucu tarafı okuma
+│       └── schemas.ts        # çalışma anı doğrulama
+├── shared/                   # KORUMALI: feature'lar arası ortak kod (ör. product-detail)
+└── lib/                      # KORUMALI: Supabase client, auth ve yetki fonksiyonları, veritabanı tipleri
+```
+
+- Bir feature başka bir feature'ın klasöründen import etmez. Ortak ihtiyaç varsa `shared/`'a taşınması gerekir: bunu kendin yapma, sor.
+- `shared/` ve `lib/` ayrı task'larla değişir. Görevin bunlarda değişiklik gerektiriyorsa dur ve sor.
+- **Yetki fonksiyonları (`lib/auth`) Tech Lead tarafından yazılır.** Her zaman `lib/auth`'taki fonksiyonları kullan. İhtiyacın olan kontrol orada yoksa dur ve sor.
+- Ürün detay bileşeni (`shared/product-detail`) vitrin ve inceleme önizlemesi tarafından ortak kullanılır. Henüz yoksa kendi kopyanı yazma, sor.
+
+### Mimari ve güvenlik
+
+- Yetki kontrolleri ve tüm veri işlemleri **sunucu katmanında** yapılır.
+- Her korumalı işlemde sunucu önce Supabase Auth oturumunu doğrular, sonra yetkiyi kontrol eder: Program Ekibi rolü `users`'tan, ürün ekibi üyeliği ve Ürün Sahibi bilgisi `marketplace` şemasından okunur. RLS veritabanı katmanıdır; sunucu kontrolü yerine geçmez.
+- Sorgular **kullanıcının oturumuyla** yapılır, böylece RLS çalışır. Tek istisna: `dev` projesinin URL'i ve publishable key'i `.env.example`'da durur.
+- CI build'i Supabase için yer tutucu değerlerle alır. Veri okuyan sayfalar istek anında (dinamik) çalışmalıdır.
+- Sunucuya gelen her veriyi çalışma anında doğrula (alan sınırları, sabit listeler, URL biçimi). Ekran kontrolleri atlansa da geçersiz kayıt kaydedilmemeli.
+- **Durum geçişleri** yalnızca sunucuda, izin verilen geçiş tablosuna göre yapılır (ADR v8 §4.4). Güncelleme beklenen önceki duruma ve kaydın sürümüne (`guncellenme_zamani`) **koşullu** yapılır: eşzamanlı iki işlemde ilki geçerli olur, ikinci kullanıcı bilgilendirilir. Mükerrer tıklama mükerrer kayıt oluşturmaz.
+- **Markdown açıklama** HTML'e güvenli alt kümeyle çevrilir: ham HTML ve betik çalıştırılmaz. **Gerekçeler** (geri çevirme, yayından kaldırma) düz metin olarak saklanır ve gösterilir.
+- **Bağlantı erişilebilirlik kontrolü** sunucudan dış adrese istek attığı için: yalnızca `https`, özel ve iç ağ adresleri (çözümlenen IP dahil) engellenir, yönlendirme sayısı sınırlıdır, zaman aşımı en fazla 10 saniye, yanıt gövdesi okunmaz ya da küçük bir boyutla sınırlanır.
+- **Medya:** Supabase Storage, özel bucket, kısa ömürlü imzalı URL. İmzalı URL üretmeden önce önizlemede yetki, vitrinde ürün durumu (Yayında veya Arşivlendi) kontrol edilir. Sunucu dosyayı kabul etmeden önce boyutu ve içeriğin gerçekten görsel olduğunu doğrular.
+- **Bildirimler** durum geçişi veritabanına başarıyla yazıldıktan sonra sunucudan gönderilir. Bildirim hatası geçişi geri almaz, hata kaydedilir. Slack webhook adresi yalnızca ortam değişkenindedir.
+- **Giriş:** Supabase Auth. Marketplace'in kendi giriş ekranı vardır.
+- **Arama** sunucuda PostgreSQL ile yapılır, Türkçe `İ/i`, `I/ı` eşleşmeleri korunur (`İstanbul / istanbul / ISTANBUL / ıstanbul` ile test et). Arama, filtre ve sıralama sayfa adresinde (URL) tutulur.
+
+### Ürün kuralları (ADR v8 özeti)
+
+Ayrıntılar, alan sınırları ve sabit listeler ADR v8 §4.3–4.5'tedir. Değerleri tahmin etme, oradan al.
+
+- **Roller:** Ürün ekibi ürün bazındadır. Ürünü oluşturan **Ürün Sahibi** olur; bir üründe tam bir Ürün Sahibi vardır. Ürün ekibindeki herkes görüntüler, düzenler, gönderir ve geri çeker. Üye ekleme ve çıkarma, taslak silme ve sahiplik devri yalnızca Ürün Sahibi'ndedir. İnceleme, yayın, geri çevirme, kaldırma ve arşiv **Program Ekibi**'ndedir.
+- **Durumlar:** Taslak → İnceleme Bekliyor → Yayında; yan durumlar Yayından Kaldırıldı ve Arşivlendi. **"Geri Çevrildi" bir durum değildir**, Taslak üzerinde gerekçe ve işaretli alanlarla tutulan bir etikettir. Silme fiziksel değildir: `silindi_mi`.
+- **Olgunluk seviyesi** (Demo, Beta, Yayında, Durduruldu) ürün durumundan ayrı bir kod kümesidir; ikisini karıştırma.
+- **Yayındaki ürün:** Olgunluk ve ekip üyeleri incelemesiz, anında yansır. Diğer alanlar ayrı bir **revizyon** olarak saklanır; onaya kadar vitrinde önceki onaylı sürüm görünür.
+- **Vitrin:** Liste ve aramada yalnızca Yayında ürünler. Arşivlendi ürün yalnızca doğrudan bağlantıyla, "Arşiv" rozetiyle ve indekslenmeden açılır. Taslak, İnceleme Bekliyor ve Yayından Kaldırıldı ürün 404 verir; silinmiş ürün "Ürün bulunamadı" gösterir. Ziyaretçiye yalnızca ADR v8 §2'deki herkese açık alanlar döner: gerekçeler, Ürün Sahibi bilgisi ve işlem geçmişi asla dönmez.
+- **İşlem kaydı:** Durum geçişleri, revizyonlar, incelemesiz güncellemeler, silme, üye değişiklikleri ve sahiplik devri kim ve ne zaman bilgisiyle kaydedilir.
+
+### Ortak veritabanı
+
+Dört squad paylaşır.
+
+- Şemalar: `users` · `gunluk` · `deg360` · `marketplace` · `program_izleme`. Marketplace yalnızca `marketplace` şemasına yazar.
+- **Şema değişiklikleri, migration'lar, RLS politikaları, indeksler ve Storage bucket'ları** `divizyon-veri` reposunda PR ile yapılır. Görev şema değişikliği gerektiriyorsa dur, kullanıcıya bildir ve PR özetinde "Migration gerekiyor" olarak belirt.
+- Gereken migration `demo`'ya çıkmadan, onu kullanan kod `main`'e (demoya) taşınmaz. Kod, henüz var olmayan bir tabloya veya kolona bağlıysa bunu açıkça yaz.
+- Program İzleme Marketplace verisini yalnızca `pizle_*_v1` görünümlerinden okur. Bu görünümlerin beslendiği alanları değiştiren bir iş görürsen kullanıcıyı uyar.
+- `dev` veritabanı ortaktır: yalnızca **sentetik veri** kullan.
+
+### Git ve PR
+
+- Dal modeli `dev` / `main`'dir (`docs/kararlar.md` · D-01). Dalını `dev`'den aç, PR'ı `dev`'e aç. `dev` varsayılan dal ve entegrasyon dalıdır; kendi Vercel deploy'u yoktur. `main` demodur (Vercel production). `main`'e yalnızca `dev` → `main` yayın PR'ı (`Yayın: YYYY-AA-GG`) gider; onu DevOps veya QA açar, Tech Lead merge eder. Ara dal ve `prod` dalı yoktur.
+- Acil düzeltme: `hotfix/CU-<clickup-id>-<kisa-ad>`, yine `dev`'den açılır ve `dev`'e gider. `main`'e doğrudan hotfix yok.
+- Dal adı: `feature/CU-<clickup-id>-<kisa-ad>`. Bu desenlerin dışında dal açılamaz (CI `pr-dal` denetler).
+- PR başlığı: `CU-<clickup-id>: Türkçe kısa açıklama`. CI bu formatı denetler, squash merge'de commit mesajı olur. Commit mesajları Türkçedir; dal içindekiler serbesttir.
+- Bir task = bir dal = bir PR. PR'ı Tech Lead onaylar; merge'ü (squash) yalnızca Tech Lead yapar, Tech Lead yoksa DevOps.
+- Push'u geliştirici yapar.
+
+### Next.js 16
+
+Bu sürümde API'ler, kurallar ve dosya yapısı eğitim verindekinden farklı olabilir. Kod yazmadan önce `node_modules/next/dist/docs/` altındaki ilgili rehberi oku ve kullanımdan kaldırma uyarılarına uy. Next.js'in bu dosyaya kendiliğinden eklediği İngilizce blok `next.config.ts`'te `agentRules: false` ile kapalıdır; içeriği bu bölümdedir.
+
+## Yasaklar
+
+Aşağıdakileri yapma. Görev bunlardan birini gerektiriyorsa dur ve kullanıcıya sor.
+
+**Kapsam ve dosyalar**
+- Görevle ilgisiz bug, refactor, isimlendirme, format veya iyileştirmeyi düzeltme; yalnızca "Kapsam dışı gözlemler"de listele.
+- Paket ekleme, kaldırma veya güncelleme yapma. Seçilmemiş kütüphanelerin (Tech stack · Henüz seçilmedi) yerine geçecek bir paket ekleme.
+- Şunlara onaysız dokunma: `AGENTS.md`, `CLAUDE.md`, `.claude/**`, `.github/**`, `package.json`, `package-lock.json`, `.env*` dosyaları.
+
+**Teknoloji**
+- Pages Router kullanma. Ayrı API servisi veya backend oluşturma.
+- yarn veya pnpm kullanma.
+- Supabase CLI komutlarını çalıştırma. Yerelde Supabase çalıştırma. Lokal ve önizlemeyi hiçbir zaman `demo` projesine bağlama.
+
+**Güvenlik ve veri**
+- Kendi oturum, rol, ürün ekibi veya Ürün Sahibi kontrolünü yazma; `lib/auth`'u kullan.
+- İstemci bileşenlerinden Supabase'e doğrudan yazma.
+- Secret (service role) key kullanma. Kodda, testte veya örnek dosyada anahtar veya webhook adresi yazma.
+- Build sırasında veri çeken sayfa yazma.
+- Ayrı giriş servisi veya SSO yazma.
+- `users` şemasına yazma (salt okunurdur); diğer squad şemalarına dokunma.
+- Bu repoda `supabase/` klasörü, migration, RLS politikası, indeks veya Storage bucket tanımı oluşturma.
+- `dev` veritabanında başka geliştiricilerin kayıtlarını değiştirme veya silme.
+
+**Git**
+- `push` yapma.
+- `dev` ve `main` dallarında commit atma. `main`'e PR açma.

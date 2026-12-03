@@ -1,5 +1,5 @@
 /**
- * Durum ve olgunluk kodları — iki AYRI küme, karıştırılmaz (AGENTS.md §6).
+ * Durum ve olgunluk kodları — iki AYRI küme, karıştırılmaz (AGENTS.md · Ürün kuralları).
  * Durum kodları users şemasındaki vitrin sözlüğüyle aynıdır (ADR v8 §4.6); çevrilmez.
  */
 export const PRODUCT_STATUS_LABELS = {

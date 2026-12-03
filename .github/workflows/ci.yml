@@ -1,4 +1,4 @@
-# Sahibi: DevOps (AGENTS.md §1.6 — .github/** onaysız değiştirilmez)
+# Sahibi: DevOps (AGENTS.md · Yasaklar — .github/** onaysız değiştirilmez)
 # Zorunlu kontrol: kontrol. Dal modeli: dev (varsayılan, entegrasyon) + main (demo). docs/kararlar.md · D-01
 # PR başlık/dal kuralları ayrı iş akışındadır (pr-kurallari.yml): başlık düzenlemesi build'i yeniden çalıştırmasın diye.
 name: ci
