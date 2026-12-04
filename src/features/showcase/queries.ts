@@ -34,7 +34,16 @@ export async function listPublishedProducts(): Promise<Result<ShowcaseProduct[]>
     console.error("[showcase] listPublishedProducts:", error.message);
     return fail("Ürünler şu an yüklenemiyor.");
   }
-  return ok(data);
+  // Yayındaki üründe bu alanlar gönderimde zorunludur (şema v1'de taslak için nullable).
+  return ok(
+    data.map((p) => ({
+      ...p,
+      slug: p.slug ?? "",
+      name: p.name ?? "",
+      summary: p.summary ?? "",
+      category: p.category ?? "",
+    })),
+  );
 }
 
 /**

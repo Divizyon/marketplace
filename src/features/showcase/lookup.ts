@@ -10,11 +10,12 @@ import type { ProductStatus } from "@/shared/product-status";
 export type ProductLookup =
   { kind: "found"; product: ProductDetailData } | { kind: "deleted" } | { kind: "not_found" };
 
+// İçerik alanları taslakta boş olabilir (şema v1); Yayında/Arşivlendi üründe gönderim denetimi doldurur.
 export type PublicProductRow = {
-  name: string;
-  summary: string;
-  description: string;
-  category: string;
+  name: string | null;
+  summary: string | null;
+  description: string | null;
+  category: string | null;
   maturity: ProductDetailData["maturity"];
   status: ProductStatus;
   guncellenme_zamani: string;
@@ -29,10 +30,10 @@ export function toLookup(row: PublicProductRow | null): ProductLookup {
   return {
     kind: "found",
     product: {
-      name: row.name,
-      summary: row.summary,
-      description: row.description,
-      category: row.category,
+      name: row.name ?? "",
+      summary: row.summary ?? "",
+      description: row.description ?? "",
+      category: row.category ?? "",
       maturity: row.maturity,
       updatedAt: row.guncellenme_zamani,
       isArchived: row.status === "arsivlendi",
