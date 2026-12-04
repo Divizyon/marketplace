@@ -24,10 +24,20 @@ describe("parseSignInInput", () => {
 });
 
 describe("safeRedirectPath", () => {
-  it("site içi yolları korur, dış adresleri ana sayfaya çevirir", () => {
-    expect(safeRedirectPath("/products")).toBe("/products");
-    expect(safeRedirectPath("https://kotu.site")).toBe("/");
-    expect(safeRedirectPath("//kotu.site")).toBe("/");
-    expect(safeRedirectPath(null)).toBe("/");
+  it("site içi yolları korur", () => {
+    expect(safeRedirectPath("/review")).toBe("/review");
+    expect(safeRedirectPath("/")).toBe("/");
+  });
+
+  it("dış adresleri Ürünlerim'e çevirir", () => {
+    expect(safeRedirectPath("https://kotu.site")).toBe("/products");
+    expect(safeRedirectPath("//kotu.site")).toBe("/products");
+    expect(safeRedirectPath("/\\kotu.site")).toBe("/products");
+  });
+
+  it("next yoksa Ürünlerim'e gider", () => {
+    expect(safeRedirectPath(undefined)).toBe("/products");
+    expect(safeRedirectPath(null)).toBe("/products");
+    expect(safeRedirectPath(["/review"])).toBe("/products");
   });
 });
