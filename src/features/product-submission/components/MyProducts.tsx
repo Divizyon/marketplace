@@ -9,9 +9,15 @@ type SearchParams = Promise<{ [key: string]: string | string[] | undefined }>;
  * Veri çeken sunucu bileşeni; searchParams okuduğu için sayfada <Suspense> içinde kullanılır
  * (docs/kararlar.md · B-06). Yükleme hatası ile boş liste ayrı gösterilir (B-04).
  */
-export async function MyProducts({ searchParams }: { searchParams: SearchParams }) {
+export async function MyProducts({
+  userId,
+  searchParams,
+}: {
+  userId: string;
+  searchParams: SearchParams;
+}) {
   const params = parseListParams(await searchParams);
-  const result = await listMyProducts(params);
+  const result = await listMyProducts(userId, params);
 
   if (!result.ok) return <ErrorMessage message={result.error} />;
   return <MyProductsList {...result.data} {...params} />;

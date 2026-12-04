@@ -30,6 +30,6 @@ async function Content({
 }: {
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
-  await requireUser("/products");
-  return <MyProducts searchParams={searchParams} />;
+  const user = await requireUser("/products");
+  return <MyProducts userId={user.id} searchParams={searchParams} />;
 }
