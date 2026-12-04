@@ -1,0 +1,176 @@
+import { describe, expect, it } from "vitest";
+import {
+  checkProductSubmission,
+  countChars,
+  parseProductDraft,
+  toAllowedCodes,
+  type AllowedCodes,
+} from "./schemas";
+import type { ProductDraft } from "./types";
+
+// Sentetik seçenekler: testte veritabanı değerleri tekrar yazılmaz.
+const ALLOWED: AllowedCodes = {
+  category: ["cat_a", "cat_b"],
+  platform: ["plat_a"],
+  source: ["src_a"],
+  partner_id: ["partner-1"],
+  technologies: ["t1", "t2", "t3", "t4", "t5", "t6"],
+};
+
+function form(values: Record<string, string | string[]>) {
+  const fd = new FormData();
+  Object.entries(values).forEach(([k, v]) =>
+    Array.isArray(v) ? v.forEach((item) => fd.append(k, item)) : fd.set(k, v),
+  );
+  return fd;
+}
+
+const chars = (n: number) => "a".repeat(n);
+
+function parseOk(values: Record<string, string | string[]>) {
+  const r = parseProductDraft(form(values), ALLOWED);
+  if (!r.ok) throw new Error(`beklenmeyen hata: ${JSON.stringify(r.fieldErrors)}`);
+  return r.data;
+}
+
+const VALID_DRAFT: ProductDraft = {
+  name: chars(3),
+  summary: chars(20),
+  description: chars(300),
+  category: "cat_a",
+  platform: "plat_a",
+  source: "src_a",
+  slug: "urun-adi",
+  partner_id: null,
+  technologies: [],
+};
+
+describe("parseProductDraft · taslak seviyesi", () => {
+  it("boş formu kabul eder: zorunluluk ve alt sınır aranmaz (AC-1.1.1-05)", () => {
+    expect(parseOk({})).toEqual({
+      name: null,
+      summary: null,
+      description: null,
+      category: null,
+      platform: null,
+      source: null,
+      slug: null,
+      partner_id: null,
+      technologies: [],
+    });
+  });
+
+  it("alt sınırın altındaki değeri taslakta kabul eder", () => {
+    expect(parseOk({ name: chars(2) }).name).toBe(chars(2));
+  });
+
+  it.each([
+    ["name", 60, 61],
+    ["summary", 120, 121],
+    ["description", 3000, 3001],
+  ])("%s: %i karakter geçer, %i karakter reddedilir", (field, max, over) => {
+    expect(parseOk({ [field]: chars(max) })[field as "name"]).toHaveLength(max);
+    const r = parseProductDraft(form({ [field]: chars(over) }), ALLOWED);
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.fieldErrors[field as "name"]).toContain(String(max));
+  });
+
+  it("baş/son boşluğu kırpar, kırpılmış hali sınıra sayar (AC-1.1.1-04)", () => {
+    expect(parseOk({ name: `   ${chars(60)}   ` }).name).toBe(chars(60));
+    expect(parseOk({ name: "   " }).name).toBeNull();
+  });
+
+  it("boşluk ve noktalamayı sayıma dahil eder", () => {
+    const value = `${"a, b. ".repeat(10)}!`; // 6 × 10 + 1: aradaki boşluklar ve noktalama dahil
+    expect(countChars(value)).toBe(61);
+    expect(parseProductDraft(form({ name: value }), ALLOWED).ok).toBe(false);
+  });
+
+  it("textarea'dan gelen \\r\\n satır sonunu tek karakter sayar", () => {
+    const description = `${chars(1499)}\r\n${chars(1500)}`;
+    expect(parseOk({ description }).description).toHaveLength(3000);
+  });
+
+  it("listede olmayan kategori, platform, kaynak ve partneri reddeder", () => {
+    const r = parseProductDraft(
+      form({ category: "yok", platform: "yok", source: "yok", partner_id: "yok" }),
+      ALLOWED,
+    );
+    expect(r.ok).toBe(false);
+    if (!r.ok) {
+      expect(Object.keys(r.fieldErrors).sort()).toEqual([
+        "category",
+        "partner_id",
+        "platform",
+        "source",
+      ]);
+    }
+  });
+
+  it("partner isteğe bağlıdır; geçerli seçimleri kabul eder", () => {
+    const data = parseOk({ category: "cat_b", partner_id: "partner-1" });
+    expect(data.category).toBe("cat_b");
+    expect(data.partner_id).toBe("partner-1");
+    expect(parseOk({ partner_id: "" }).partner_id).toBeNull();
+  });
+
+  it("en fazla 5 teknoloji kabul eder, 6'yı reddeder; tekrarları birleştirir", () => {
+    expect(parseOk({ technologies: ["t1", "t2", "t3", "t4", "t5"] }).technologies).toHaveLength(5);
+    expect(parseOk({ technologies: ["t1", "t1"] }).technologies).toEqual(["t1"]);
+    const r = parseProductDraft(
+      form({ technologies: ["t1", "t2", "t3", "t4", "t5", "t6"] }),
+      ALLOWED,
+    );
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.fieldErrors.technologies).toBeDefined();
+  });
+
+  it("listede olmayan teknolojiyi reddeder", () => {
+    const r = parseProductDraft(form({ technologies: ["t1", "yok"] }), ALLOWED);
+    expect(r.ok).toBe(false);
+  });
+});
+
+describe("checkProductSubmission · gönderim seviyesi", () => {
+  it("tam ve sınırlar içindeki taslakta hata döndürmez", () => {
+    expect(checkProductSubmission(VALID_DRAFT)).toEqual({});
+  });
+
+  it("eksik zorunlu alanları listeler; partner ve teknoloji isteğe bağlıdır", () => {
+    const errors = checkProductSubmission(parseOk({}));
+    expect(Object.keys(errors).sort()).toEqual([
+      "category",
+      "description",
+      "name",
+      "platform",
+      "slug",
+      "source",
+      "summary",
+    ]);
+  });
+
+  it.each([
+    ["name", 2, 3],
+    ["summary", 19, 20],
+    ["description", 299, 300],
+  ])("%s: %i karakter kısa sayılır, %i karakter geçer", (field, under, min) => {
+    expect(
+      checkProductSubmission({ ...VALID_DRAFT, [field]: chars(under) })[field as "name"],
+    ).toContain(String(min));
+    expect(checkProductSubmission({ ...VALID_DRAFT, [field]: chars(min) })).toEqual({});
+  });
+});
+
+describe("toAllowedCodes", () => {
+  it("seçeneklerin değerlerini alana göre çıkarır", () => {
+    const codes = toAllowedCodes({
+      categories: [{ value: "c", label: "C" }],
+      platforms: [],
+      sources: [],
+      partners: [{ value: "p", label: "P" }],
+      technologies: [],
+    });
+    expect(codes.category).toEqual(["c"]);
+    expect(codes.partner_id).toEqual(["p"]);
+  });
+});
