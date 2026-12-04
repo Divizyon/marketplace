@@ -115,7 +115,7 @@ a {
 
 /* Hatalı alan: kırmızı çerçeve (AC-1.1.1-05). */
 .field [aria-invalid="true"],
-fieldset.field[aria-invalid="true"] {
+fieldset.field[data-invalid="true"] {
   border-color: var(--danger);
 }
 

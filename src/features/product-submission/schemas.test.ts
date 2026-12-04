@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   checkProductSubmission,
+  clampToLimit,
   countChars,
   parseProductDraft,
+  SLUG_MAX_LENGTH,
   toAllowedCodes,
   type AllowedCodes,
 } from "./schemas";
@@ -172,5 +174,51 @@ describe("toAllowedCodes", () => {
     });
     expect(codes.category).toEqual(["c"]);
     expect(codes.partner_id).toEqual(["p"]);
+  });
+});
+
+describe("karakter sayımı", () => {
+  it("ayrık yazılmış Türkçe harfi (NFD) tek karakter sayar ve NFC olarak saklar", () => {
+    const nfd = "üş"; // ü ş
+    expect(countChars(nfd)).toBe(2);
+    expect(parseOk({ name: `${nfd}a` }).name).toBe("üşa");
+  });
+
+  it("emojiyi tek karakter sayar (Postgres char_length ile aynı)", () => {
+    expect(countChars("🚀")).toBe(1);
+    expect(parseOk({ name: "🚀".repeat(60) }).name).toBe("🚀".repeat(60));
+  });
+
+  it("Türkçe büyük/küçük harfleri olduğu gibi korur", () => {
+    expect(parseOk({ name: "İstanbul ıstanbul ISTANBUL" }).name).toBe("İstanbul ıstanbul ISTANBUL");
+  });
+});
+
+describe("clampToLimit · yazarken/yapıştırırken sınır", () => {
+  it("sınır içindeki metne dokunmaz", () => {
+    expect(clampToLimit("abc", 3)).toBe("abc");
+  });
+
+  it("baştaki ve sondaki boşluğu sınıra saymaz", () => {
+    expect(clampToLimit(`  ${chars(60)}  `, 60)).toBe(`  ${chars(60)}  `);
+  });
+
+  it("aşan metni sondan keser; kırpılmış hali sınıra eşit olur", () => {
+    const r = clampToLimit(`  ${chars(75)}`, 60);
+    expect(r).toBe(`  ${chars(60)}`);
+    expect(countChars(r)).toBe(60);
+  });
+
+  it("emojiyi ortasından bölmez", () => {
+    expect(clampToLimit("🚀".repeat(5), 3)).toBe("🚀".repeat(3));
+  });
+});
+
+describe("slug · geçici üst sınır", () => {
+  it(`${SLUG_MAX_LENGTH} karakter geçer, ${SLUG_MAX_LENGTH + 1} reddedilir`, () => {
+    expect(parseOk({ slug: chars(SLUG_MAX_LENGTH) }).slug).toHaveLength(SLUG_MAX_LENGTH);
+    const r = parseProductDraft(form({ slug: chars(SLUG_MAX_LENGTH + 1) }), ALLOWED);
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.fieldErrors.slug).toBeDefined();
   });
 });

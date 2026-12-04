@@ -46,15 +46,41 @@ describe("ProductForm", () => {
   it("azami sınırı yazarken ve yapıştırırken aşmaz (AC-1.1.1-04)", async () => {
     render(<ProductForm options={OPTIONS} />);
     const name = screen.getByLabelText<HTMLInputElement>("Ad (3–60 karakter)");
-    expect(name).toHaveAttribute("maxLength", "60");
 
     await userEvent.click(name);
     await userEvent.paste("a".repeat(75));
-    expect(name.value).toHaveLength(60);
+    expect(name.value).toBe("a".repeat(60));
 
     await userEvent.type(name, "b");
-    expect(name.value).toHaveLength(60);
+    expect(name.value).toBe("a".repeat(60));
     expect(screen.getByText("60/60")).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("Azami karakter sayısına ulaşıldı.");
+  });
+
+  it("baştaki boşluk yüzünden son harfi kesmez (sınır kırpılmış metne uygulanır)", async () => {
+    render(<ProductForm options={OPTIONS} />);
+    const name = screen.getByLabelText<HTMLInputElement>("Ad (3–60 karakter)");
+    await userEvent.click(name);
+    await userEvent.paste(`  ${"a".repeat(59)}z`);
+    expect(name.value).toBe(`  ${"a".repeat(59)}z`);
+    expect(screen.getByText("60/60")).toBeInTheDocument();
+  });
+
+  it("sınırdayken araya yapıştırılan metni kalan yer kadar alır", async () => {
+    render(<ProductForm options={OPTIONS} />);
+    const name = screen.getByLabelText<HTMLInputElement>("Ad (3–60 karakter)");
+    await userEvent.click(name);
+    await userEvent.paste("a".repeat(58));
+    name.setSelectionRange(0, 0);
+    await userEvent.paste("XYZ");
+    expect(name.value).toBe(`XY${"a".repeat(58)}`);
+  });
+
+  it("sayacı her tuşta duyurmaz; odakta aria-describedby ile okunur", () => {
+    render(<ProductForm options={OPTIONS} />);
+    const counter = screen.getByText("0/60");
+    expect(counter).not.toHaveAttribute("aria-live");
+    expect(screen.getByLabelText("Ad (3–60 karakter)")).toHaveAccessibleDescription("0/60");
   });
 
   it("açıklamayı düz metin olarak önizler, HTML çalıştırmaz", async () => {
@@ -80,20 +106,55 @@ describe("ProductForm", () => {
     expect(screen.getByRole("checkbox", { name: "T6" })).toBeEnabled();
   });
 
-  it("alan hatasını kırmızı çerçeve (aria-invalid) ve mesajla gösterir, yazılanı korur (AC-1.1.1-05)", async () => {
-    validateProductDraft.mockResolvedValue({
-      fieldErrors: { name: "Ad en az 3 karakter olmalı.", category: "Kategori zorunludur." },
-    });
+  // Taslak seviyesinde gerçekten dönebilen hatalar: ekranı atlayan istekte liste dışı değer.
+  // Gönderim seviyesi (zorunlu/alt sınır) T-002'de gönderime bağlanınca aynı gösterimi kullanır.
+  const DRAFT_ERRORS: FormState = {
+    fieldErrors: {
+      category: "Listeden geçerli bir kategori seçin.",
+      technologies: "Listeden geçerli teknoloji etiketleri seçin.",
+      description: "Açıklama en fazla 3000 karakter olabilir.",
+    },
+  };
+
+  it("alan hatasını kırmızı çerçeve ve mesajla gösterir, yazılanı korur (AC-1.1.1-05)", async () => {
+    validateProductDraft.mockResolvedValue(DRAFT_ERRORS);
     render(<ProductForm options={OPTIONS} />);
     const name = screen.getByLabelText<HTMLInputElement>("Ad (3–60 karakter)");
     await userEvent.type(name, "ab");
     await userEvent.click(screen.getByRole("button", { name: "Taslak Kaydet" }));
 
-    expect(await screen.findByText("Ad en az 3 karakter olmalı.")).toBeInTheDocument();
-    expect(name).toHaveAttribute("aria-invalid", "true");
-    expect(name).toHaveAccessibleDescription(/Ad en az 3 karakter olmalı\./);
-    expect(screen.getByLabelText("Kategori")).toHaveAttribute("aria-invalid", "true");
+    const category = screen.getByLabelText("Kategori");
+    expect(await screen.findByText("Listeden geçerli bir kategori seçin.")).toBeInTheDocument();
+    expect(category).toHaveAttribute("aria-invalid", "true");
+    expect(category).toHaveAccessibleDescription("Listeden geçerli bir kategori seçin.");
+    const group = screen.getByRole("group", { name: /Teknoloji etiketleri/ });
+    expect(group).toHaveAttribute("data-invalid", "true");
+    expect(group).not.toHaveAttribute("aria-invalid");
+    expect(group).toHaveAccessibleDescription("Listeden geçerli teknoloji etiketleri seçin.");
+    expect(name).not.toHaveAttribute("aria-invalid");
     expect(name.value).toBe("ab");
+  });
+
+  it("düzeltilen alanın hatasını gizler, diğerlerini korur", async () => {
+    validateProductDraft.mockResolvedValue(DRAFT_ERRORS);
+    render(<ProductForm options={OPTIONS} />);
+    await userEvent.click(screen.getByRole("button", { name: "Taslak Kaydet" }));
+    await screen.findByText("Listeden geçerli bir kategori seçin.");
+
+    await userEvent.selectOptions(screen.getByLabelText("Kategori"), "cat_a");
+    expect(screen.queryByText("Listeden geçerli bir kategori seçin.")).toBeNull();
+    expect(screen.getByLabelText("Kategori")).not.toHaveAttribute("aria-invalid");
+    expect(screen.getByText("Listeden geçerli teknoloji etiketleri seçin.")).toBeInTheDocument();
+  });
+
+  it("önizleme açıkken açıklama hatasını gösterir", async () => {
+    validateProductDraft.mockResolvedValue(DRAFT_ERRORS);
+    render(<ProductForm options={OPTIONS} />);
+    await userEvent.click(screen.getByRole("button", { name: "Önizle" }));
+    await userEvent.click(screen.getByRole("button", { name: "Taslak Kaydet" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Açıklama en fazla 3000 karakter olabilir.",
+    );
   });
 
   it("form verisini action'a gönderir", async () => {
@@ -102,7 +163,7 @@ describe("ProductForm", () => {
     await userEvent.click(screen.getByRole("checkbox", { name: "T2" }));
     await userEvent.click(screen.getByRole("button", { name: "Taslak Kaydet" }));
 
-    expect(await screen.findByRole("status")).toBeInTheDocument();
+    expect(await screen.findByText(/Alanlar taslak için geçerli/)).toBeInTheDocument();
     const fd = validateProductDraft.mock.calls[0][1];
     expect(fd.get("name")).toBe("Ürün");
     expect(fd.getAll("technologies")).toEqual(["t2"]);

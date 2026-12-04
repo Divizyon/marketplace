@@ -25,6 +25,12 @@ export type LimitedTextField = keyof typeof PRODUCT_TEXT_LIMITS;
 
 export const MAX_TECHNOLOGIES = 5;
 
+/**
+ * GEÇİCİ üst sınır: slug biçimi ve uzunluğu ADR v8 §4.4'ten alınacak. O zamana kadar sunucunun
+ * sınırsız metin kabul etmemesi için konuldu (AGENTS.md · Mimari ve güvenlik).
+ */
+export const SLUG_MAX_LENGTH = 100;
+
 const FIELD_LABELS: Record<ProductDraftField, string> = {
   name: "Ad",
   summary: "Özet",
@@ -71,16 +77,39 @@ export function toAllowedCodes(options: ProductFormOptions): AllowedCodes {
 }
 
 /**
- * Metin normalleştirme: satır sonları `\n`'e çevrilir (form gönderimi textarea'da `\r\n` yollar,
- * tarayıcıdaki sayaç `\n` sayar), baş/son boşluk kırpılır (AC-1.1.1-04).
+ * Kırpmasız normalleştirme:
+ *  - satır sonları `\n`'e çevrilir (textarea form gönderiminde `\r\n` yollar, tarayıcıdaki sayaç `\n` sayar)
+ *  - Unicode NFC'ye çevrilir (macOS'tan yapıştırılan ayrık "ü"/"ş" tek karakter sayılsın)
  */
+function normalizeRaw(value: string): string {
+  return value.replace(/\r\n?/g, "\n").normalize("NFC");
+}
+
+/** Kaydedilen biçim: normalleştirilmiş ve baş/son boşluğu kırpılmış metin (AC-1.1.1-04). */
 export function normalizeText(value: string): string {
-  return value.replace(/\r\n?/g, "\n").trim();
+  return normalizeRaw(value).trim();
+}
+
+/** Karakter sayısı: kod noktası (Postgres `char_length` ile aynı); emoji ikiye bölünmez. */
+function length(value: string): number {
+  return [...value].length;
 }
 
 /** Sayaçta ve sınır kontrolünde kullanılan uzunluk: kırpılmış metnin karakter sayısı. */
 export function countChars(value: string): number {
-  return normalizeText(value).length;
+  return length(normalizeText(value));
+}
+
+/**
+ * Yazarken ve yapıştırırken sınır (AC-1.1.1-04): kırpılmış uzunluğu `max`'ı aşan metni sondan keser.
+ * Baştaki boşluk sayılmadığı için kesme noktası ondan sonra hesaplanır; kod noktası bölünmez.
+ */
+export function clampToLimit(value: string, max: number): string {
+  const raw = normalizeRaw(value);
+  if (countChars(raw) <= max) return raw;
+  const chars = [...raw];
+  const leading = chars.length - [...raw.trimStart()].length;
+  return chars.slice(0, leading + max).join("");
 }
 
 function readText(formData: FormData, name: string): string | null {
@@ -99,7 +128,7 @@ export function parseProductDraft(
   const text = (field: LimitedTextField) => {
     const value = readText(formData, field);
     const { max } = PRODUCT_TEXT_LIMITS[field];
-    if (value && value.length > max) {
+    if (value && length(value) > max) {
       fieldErrors[field] = `${FIELD_LABELS[field]} en fazla ${max} karakter olabilir.`;
     }
     return value;
@@ -110,6 +139,15 @@ export function parseProductDraft(
     if (value && !allowed[field].includes(value)) {
       fieldErrors[field] =
         `Listeden geçerli bir ${FIELD_LABELS[field].toLocaleLowerCase("tr")} seçin.`;
+    }
+    return value;
+  };
+
+  // TODO(ADR v8 §4.4): slug biçimi ve uzunluk sınırı ADR'dan alınacak; benzersizlik T-002 (AC-1.1.1-06).
+  const slug = () => {
+    const value = readText(formData, "slug");
+    if (value && length(value) > SLUG_MAX_LENGTH) {
+      fieldErrors.slug = `${FIELD_LABELS.slug} en fazla ${SLUG_MAX_LENGTH} karakter olabilir.`;
     }
     return value;
   };
@@ -136,8 +174,7 @@ export function parseProductDraft(
     category: choice("category"),
     platform: choice("platform"),
     source: choice("source"),
-    // TODO(ADR v8 §4.4): slug biçimi ve uzunluk sınırı ADR'dan alınacak; benzersizlik T-002 (AC-1.1.1-06).
-    slug: readText(formData, "slug"),
+    slug: slug(),
     partner_id: choice("partner_id"),
     technologies,
   };
@@ -156,7 +193,7 @@ export function checkProductSubmission(draft: ProductDraft): ProductFieldErrors 
   for (const field of Object.keys(PRODUCT_TEXT_LIMITS) as LimitedTextField[]) {
     const value = draft[field];
     const { min } = PRODUCT_TEXT_LIMITS[field];
-    if (value && value.length < min) {
+    if (value && length(value) < min) {
       fieldErrors[field] = `${FIELD_LABELS[field]} en az ${min} karakter olmalı.`;
     }
   }

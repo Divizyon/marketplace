@@ -5,8 +5,8 @@ import { INITIAL_FORM_STATE } from "@/shared/result";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
 import { TextField } from "@/shared/ui/TextField";
 import { validateProductDraft } from "../actions";
-import { MAX_TECHNOLOGIES, PRODUCT_TEXT_LIMITS } from "../schemas";
-import type { ProductFormOptions, SelectOption } from "../types";
+import { MAX_TECHNOLOGIES, PRODUCT_TEXT_LIMITS, SLUG_MAX_LENGTH } from "../schemas";
+import type { ProductDraftField, ProductFormOptions, SelectOption } from "../types";
 import { CountedField } from "./CountedField";
 
 /**
@@ -21,14 +21,26 @@ export function ProductForm({ options }: { options: ProductFormOptions }) {
   const [description, setDescription] = useState("");
   const [preview, setPreview] = useState(false);
   const [technologies, setTechnologies] = useState<string[]>([]);
+  // Son gönderimden sonra değiştirilen alanların hatası gizlenir (düzeltilen alan kırmızı kalmasın).
+  const [editedSinceSubmit, setEditedSinceSubmit] = useState<ReadonlySet<string>>(new Set());
   const errors = state.fieldErrors ?? {};
+  const errorFor = (field: ProductDraftField) =>
+    editedSinceSubmit.has(field) ? undefined : errors[field];
 
   // <form action> React 19'da gönderimden sonra formu sıfırlar; doğrulama hatasında kullanıcının
   // yazdıkları kaybolmasın diye action elle çağrılır.
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const formData = new FormData(event.currentTarget);
+    setEditedSinceSubmit(new Set());
     startTransition(() => formAction(formData));
+  }
+
+  function markEdited(event: FormEvent<HTMLFormElement>) {
+    const field = (event.target as HTMLInputElement).name;
+    if (field && !editedSinceSubmit.has(field)) {
+      setEditedSinceSubmit((current) => new Set(current).add(field));
+    }
   }
 
   function toggleTechnology(code: string, checked: boolean) {
@@ -38,9 +50,16 @@ export function ProductForm({ options }: { options: ProductFormOptions }) {
   }
 
   const technologyLimitReached = technologies.length >= MAX_TECHNOLOGIES;
+  const technologiesError = errorFor("technologies");
 
   return (
-    <form onSubmit={handleSubmit} className="stack" style={{ maxWidth: "40rem" }} noValidate>
+    <form
+      onSubmit={handleSubmit}
+      onChange={markEdited}
+      className="stack"
+      style={{ maxWidth: "40rem" }}
+      noValidate
+    >
       {state.error ? <ErrorMessage message={state.error} /> : null}
       {state.success ? (
         <p role="status" className="muted">
@@ -54,7 +73,7 @@ export function ProductForm({ options }: { options: ProductFormOptions }) {
         value={name}
         onValueChange={setName}
         {...PRODUCT_TEXT_LIMITS.name}
-        error={errors.name}
+        error={errorFor("name")}
       />
       <CountedField
         label="Özet"
@@ -62,7 +81,7 @@ export function ProductForm({ options }: { options: ProductFormOptions }) {
         value={summary}
         onValueChange={setSummary}
         {...PRODUCT_TEXT_LIMITS.summary}
-        error={errors.summary}
+        error={errorFor("summary")}
       />
 
       <div className="stack" style={{ gap: "0.5rem" }}>
@@ -72,7 +91,7 @@ export function ProductForm({ options }: { options: ProductFormOptions }) {
           value={description}
           onValueChange={setDescription}
           {...PRODUCT_TEXT_LIMITS.description}
-          error={errors.description}
+          error={errorFor("description")}
           multiline
           hidden={preview}
         />
@@ -82,6 +101,12 @@ export function ProductForm({ options }: { options: ProductFormOptions }) {
             <div data-testid="description-preview" style={{ whiteSpace: "pre-wrap" }}>
               {description.trim() ? description : <span className="muted">Açıklama boş.</span>}
             </div>
+            {/* Alan önizlemede gizli olsa da hatası görünmeli. */}
+            {errorFor("description") ? (
+              <p role="alert" className="field-error">
+                {errorFor("description")}
+              </p>
+            ) : null}
             {/* TODO: Markdown kütüphanesi seçilince güvenli alt kümeyle HTML'e çevrilecek. */}
             <p className="muted">
               Markdown biçimlendirmesi henüz gösterilmiyor; metin olduğu gibi görünür.
@@ -98,21 +123,31 @@ export function ProductForm({ options }: { options: ProductFormOptions }) {
       </div>
 
       {/* TODO(ADR v8 §4.4): slug biçimi ve sınırı; benzersizlik kontrolü T-002 (AC-1.1.1-06). */}
-      <TextField label="Sayfa adresi (slug)" name="slug" error={errors.slug} />
+      <TextField
+        label="Sayfa adresi (slug)"
+        name="slug"
+        maxLength={SLUG_MAX_LENGTH}
+        error={errorFor("slug")}
+      />
 
       <SelectField
         label="Kategori"
         name="category"
         options={options.categories}
-        error={errors.category}
+        error={errorFor("category")}
       />
       <SelectField
         label="Platform"
         name="platform"
         options={options.platforms}
-        error={errors.platform}
+        error={errorFor("platform")}
       />
-      <SelectField label="Kaynak" name="source" options={options.sources} error={errors.source} />
+      <SelectField
+        label="Kaynak"
+        name="source"
+        options={options.sources}
+        error={errorFor("source")}
+      />
 
       {/* TODO: Sprint kaynağı ortak şemayı bekliyor (AGENTS.md · Açık konular); netleşince bağlanacak. */}
       <div className="field">
@@ -124,14 +159,15 @@ export function ProductForm({ options }: { options: ProductFormOptions }) {
         label="Partner (isteğe bağlı)"
         name="partner_id"
         options={options.partners}
-        error={errors.partner_id}
+        error={errorFor("partner_id")}
         emptyLabel="Partner yok"
       />
 
+      {/* fieldset'te aria-invalid desteklenmez (ARIA 1.2); hata aria-describedby ile okunur. */}
       <fieldset
         className="field"
-        aria-invalid={errors.technologies ? true : undefined}
-        aria-describedby={errors.technologies ? "technologies-error" : undefined}
+        data-invalid={technologiesError ? true : undefined}
+        aria-describedby={technologiesError ? "technologies-error" : undefined}
       >
         <legend>
           Teknoloji etiketleri (isteğe bağlı, en fazla {MAX_TECHNOLOGIES}) · {technologies.length}/
@@ -153,9 +189,9 @@ export function ProductForm({ options }: { options: ProductFormOptions }) {
             </label>
           );
         })}
-        {errors.technologies ? (
+        {technologiesError ? (
           <p id="technologies-error" className="field-error">
-            {errors.technologies}
+            {technologiesError}
           </p>
         ) : null}
       </fieldset>
