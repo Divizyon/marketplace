@@ -17,7 +17,7 @@ import "server-only";
 const supabase = await createClient();                 // oturumlu → RLS
 const { data, error } = await supabase
   .schema("marketplace").from("products")
-  .select("id, name, status, guncellenme_zamani")      // * değil
+  .select("id, name, status, updated_at")      // * değil
   ...;
 if (error) { console.error("[product-submission] ...", error.message); return fail("…"); }
 return ok(data);
@@ -30,10 +30,10 @@ return ok(data);
 const user = await requireProductMember(productId); // lib/auth — kendi kontrolünü yazma
 const parsed = parseX(formData); // schemas.ts
 if (!parsed.ok) return { fieldErrors: parsed.fieldErrors };
-// durum geçişiyse: beklenen önceki durum + guncellenme_zamani koşullu güncelleme (ADR v8 §4.4)
+// durum geçişiyse: beklenen önceki durum + updated_at koşullu güncelleme (ADR v8 §4.4)
 ```
 
-Kimlik (`katilimci_id` vb.) formdan değil oturumdan alınır.
+Kimlik (`user_id` vb.) formdan değil oturumdan alınır.
 
 ## 4. Bileşen → `components/`
 

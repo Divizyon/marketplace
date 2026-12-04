@@ -14,7 +14,7 @@ import type { ShowcaseProduct } from "./types";
 // Ziyaretçiye açık alanlar (ADR v8 §2). Gerekçe, Ürün Sahibi, işlem geçmişi ASLA seçilmez.
 const CARD_COLUMNS = "id, slug, name, summary, category, maturity" as const;
 const DETAIL_COLUMNS =
-  "slug, name, summary, description, category, maturity, status, guncellenme_zamani, silindi_mi" as const;
+  "slug, name, summary, description, category, maturity, status, updated_at, is_deleted" as const;
 
 const PAGE_SIZE = 24; // TODO: sayfa boyutu uygulamada belirlenecek (ADR v8 §4.5)
 
@@ -25,8 +25,8 @@ export async function listPublishedProducts(): Promise<Result<ShowcaseProduct[]>
     .schema("marketplace")
     .from("products")
     .select(CARD_COLUMNS)
-    .eq("status", "yayinda")
-    .eq("silindi_mi", false)
+    .eq("status", "published")
+    .eq("is_deleted", false)
     .order("published_at", { ascending: false })
     .limit(PAGE_SIZE);
 

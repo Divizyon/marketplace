@@ -8,16 +8,15 @@
  *
  * Varsayımlar (pipeline çıktısında farklı olabilir):
  *  - `check` kısıtlı kolonlar union tip olarak yazıldı; üretilen tiplerde `string` olabilir.
- *  - `id`, `created_at`, `guncellenme_zamani`, `status`, `silindi_mi`, `is_owner` Insert'te
+ *  - `id`, `created_at`, `updated_at`, `status`, `is_deleted`, `is_owner` Insert'te
  *    isteğe bağlı: veritabanında varsayılan değer olduğu varsayıldı.
- *  - `users` şemasına giden referanslar (`katilimci_id`, `ekip_id`, `sprint_id`, `actor_id`)
- *    uuid string yazıldı; `users` tablo/kolon adları ve `actor_id`'nin Program Ekibi için hangi
- *    kimliği tuttuğu Tech Lead görüşmesinde (5 Ara) netleşecek. Şemalar arası olduğu için
- *    Relationships'te yer almazlar.
+ *  - Kişi referansları (`user_id`, `actor_id`) `ortak.users(id)`'ye giden uuid string
+ *    yazıldı (Ortak Şema ve Yetki · K-01). Şemalar arası olduğu için Relationships'te yer almazlar.
+ *  - Ekip ve sprint alanları ortak şemayı bekliyor (açık konu); netleşene kadar tipte yok.
  */
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
 
-type ProductStatus = "taslak" | "inceleme_bekliyor" | "yayinda" | "yayindan_kaldirildi" | "arsivlendi";
+type ProductStatus = "draft" | "pending_review" | "published" | "unpublished" | "archived";
 type Maturity = "demo" | "beta" | "live" | "discontinued";
 type RevisionStatus = "draft" | "pending" | "approved" | "rejected" | "withdrawn" | "cancelled";
 type ImageKind = "cover" | "gallery";
@@ -64,7 +63,6 @@ export type Database = {
       products: {
         Row: {
           id: string;
-          ekip_id: string;
           slug: string | null;
           name: string | null;
           summary: string | null;
@@ -72,7 +70,6 @@ export type Database = {
           category: string | null;
           platform: string | null;
           source: string | null;
-          sprint_id: string | null;
           partner_id: string | null;
           maturity: Maturity | null;
           support_email: string | null;
@@ -84,12 +81,11 @@ export type Database = {
           submitted_at: string | null;
           published_at: string | null;
           created_at: string;
-          guncellenme_zamani: string;
-          silindi_mi: boolean;
+          updated_at: string;
+          is_deleted: boolean;
         };
         Insert: {
           id?: string;
-          ekip_id: string;
           slug?: string | null;
           name?: string | null;
           summary?: string | null;
@@ -97,7 +93,6 @@ export type Database = {
           category?: string | null;
           platform?: string | null;
           source?: string | null;
-          sprint_id?: string | null;
           partner_id?: string | null;
           maturity?: Maturity | null;
           support_email?: string | null;
@@ -109,8 +104,8 @@ export type Database = {
           submitted_at?: string | null;
           published_at?: string | null;
           created_at?: string;
-          guncellenme_zamani?: string;
-          silindi_mi?: boolean;
+          updated_at?: string;
+          is_deleted?: boolean;
         };
         Update: Partial<Tables["products"]["Insert"]>;
         Relationships: [
@@ -154,14 +149,14 @@ export type Database = {
       product_members: {
         Row: {
           product_id: string;
-          katilimci_id: string;
+          user_id: string;
           project_role: string | null;
           is_owner: boolean;
           created_at: string;
         };
         Insert: {
           product_id: string;
-          katilimci_id: string;
+          user_id: string;
           project_role?: string | null;
           is_owner?: boolean;
           created_at?: string;
@@ -196,7 +191,7 @@ export type Database = {
           created_at: string;
           submitted_at: string | null;
           decided_at: string | null;
-          guncellenme_zamani: string;
+          updated_at: string;
         };
         Insert: {
           id?: string;
@@ -209,7 +204,7 @@ export type Database = {
           created_at?: string;
           submitted_at?: string | null;
           decided_at?: string | null;
-          guncellenme_zamani?: string;
+          updated_at?: string;
         };
         Update: Partial<Tables["product_revisions"]["Insert"]>;
         Relationships: [

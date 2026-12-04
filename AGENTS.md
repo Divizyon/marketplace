@@ -30,20 +30,20 @@ Bu konularda varsayım yapma, sor.
 - Profil görünürlük izni ve "Marketplace profili" (tanımlı değil)
 - Ürün ekibine ve yeni Ürün Sahibi'ne giden bildirimlerin kanalı; Slack kanalı
 - İşlem geçmişinin hangi ekranda ve kime gösterileceği
-- Ürünün hangi `ekip_id` ile açılacağı (birden fazla ekipteki katılımcı)
+- Ürünün hangi ekiple açılacağı (birden fazla ekipteki katılımcı); ekip ve sprint alanları ortak şemayı bekliyor
 - `pizle_*_v1` görünümlerinin alanları ve kolon isimlendirmesi (Squad 04 ile)
 - Sahipsiz görsel dosyalarının Storage'dan temizliği
 
 ### Alan sözlüğü
 
-Kodda yalnızca İngilizce karşılık kullanılır.
+Kodda yalnızca İngilizce karşılık kullanılır. Tüm adlar İngilizce snake_case'tir, ortak alanlar ve durum kodları dahil (Ortak Şema ve Yetki belgesi · K-09, 4 Ara Tech Lead görüşmesi).
 
 | Türkçe | Kodda | Anlamı |
 |---|---|---|
 | Ürün | `product` | Ürün ekibinin kaydettiği kayıt |
-| Ürün ekibi | `product_members` | Ürüne eklenen katılımcılar (`katilimci_id`, proje rolü, Ürün Sahibi işareti) |
+| Ürün ekibi | `product_members` | Ürüne eklenen katılımcılar (`user_id`, proje rolü, Ürün Sahibi işareti) |
 | Ürün Sahibi | `is_owner` | Ürünü oluşturan ya da sahipliği devralan üye |
-| Ekip | `ekip_id` | `users` şemasındaki program ekibi; ürünü oluşturan ekip |
+| Ekip | açık | Ürünü oluşturan program ekibi; alan adı ve yeri ortak şemayı bekliyor (Açık konular) |
 | Program Ekibi | `program_team` | Ürünleri inceleyip yayımlayan sistem rolü |
 | İnceleme kuyruğu | `review_queue` | İncelemeye gönderilmiş başvurular ve revizyonlar |
 | İncelemeye gönderim | `submission` | Ürünün Program Ekibi'ne gönderilmesi |
@@ -101,10 +101,10 @@ Her oturum TEK bir göreve (ClickUp task) aittir. Kullanıcının verdiği göre
 
 ### İsimlendirme
 
-Marketplace'in kendi kodu (dosya, bileşen, fonksiyon, tip) ve `marketplace` şemasındaki tablo ve kolonlar **İngilizcedir**. Ortak isimler olduğu gibi kullanılır; onları çevirme, yeniden adlandırma veya sarmalayıp başka isim verme:
-- `users` şeması ve tabloları, şema adları, `pizle_*` görünümleri ve diğer squad'ların yapıları
-- Ortak ADR alanları: `katilimci_id`, `ekip_id`, `silindi_mi`, `guncellenme_zamani`
-- Vitrin durum kodları (`users` sözlüğü): `taslak`, `inceleme_bekliyor`, `yayinda`, `yayindan_kaldirildi`, `arsivlendi`
+Tüm adlar **İngilizce snake_case**'tir, ortak alanlar dahil (Ortak Şema ve Yetki belgesi · K-09, 4 Ara Tech Lead görüşmesi): Marketplace'in kendi kodu (dosya, bileşen, fonksiyon, tip), `marketplace` şemasındaki tablo ve kolonlar, ortak alanlar ve durum kodları.
+- Ortak alanlar: `user_id` (`ortak.users(id)`'ye referans), `is_deleted`, `updated_at`
+- Ürün durum kodları: `draft`, `pending_review`, `published`, `unpublished`, `archived`
+- Ortak isimler olduğu gibi kullanılır; onları yeniden adlandırma veya sarmalayıp başka isim verme: `ortak` şeması ve tabloları, şema adları, `pizle_*` görünümleri ve diğer squad'ların yapıları
 
 Zamanlar `timestamptz` olarak UTC saklanır, Europe/Istanbul olarak gösterilir. Arayüz metinleri Türkçedir. Domain terimleri için Alan sözlüğü'ndeki karşılıkları kullan. Sözlükte olmayan bir domain terimi gerekiyorsa kendin isim uydurma, sor.
 
@@ -139,11 +139,11 @@ src/
 ### Mimari ve güvenlik
 
 - Yetki kontrolleri ve tüm veri işlemleri **sunucu katmanında** yapılır.
-- Her korumalı işlemde sunucu önce Supabase Auth oturumunu doğrular, sonra yetkiyi kontrol eder: Program Ekibi rolü `users`'tan, ürün ekibi üyeliği ve Ürün Sahibi bilgisi `marketplace` şemasından okunur. RLS veritabanı katmanıdır; sunucu kontrolü yerine geçmez.
+- Her korumalı işlemde sunucu önce Supabase Auth oturumunu doğrular, sonra yetkiyi kontrol eder: Program Ekibi rolü `ortak` şemasından (`ortak.user_roles`), ürün ekibi üyeliği ve Ürün Sahibi bilgisi `marketplace` şemasından okunur. RLS veritabanı katmanıdır; sunucu kontrolü yerine geçmez.
 - Sorgular **kullanıcının oturumuyla** yapılır, böylece RLS çalışır. Tek istisna: `dev` projesinin URL'i ve publishable key'i `.env.example`'da durur.
 - CI build'i Supabase için yer tutucu değerlerle alır. Veri okuyan sayfalar istek anında (dinamik) çalışmalıdır.
 - Sunucuya gelen her veriyi çalışma anında doğrula (alan sınırları, sabit listeler, URL biçimi). Ekran kontrolleri atlansa da geçersiz kayıt kaydedilmemeli.
-- **Durum geçişleri** yalnızca sunucuda, izin verilen geçiş tablosuna göre yapılır (ADR v8 §4.4). Güncelleme beklenen önceki duruma ve kaydın sürümüne (`guncellenme_zamani`) **koşullu** yapılır: eşzamanlı iki işlemde ilki geçerli olur, ikinci kullanıcı bilgilendirilir. Mükerrer tıklama mükerrer kayıt oluşturmaz.
+- **Durum geçişleri** yalnızca sunucuda, izin verilen geçiş tablosuna göre yapılır (ADR v8 §4.4). Güncelleme beklenen önceki duruma ve kaydın sürümüne (`updated_at`) **koşullu** yapılır: eşzamanlı iki işlemde ilki geçerli olur, ikinci kullanıcı bilgilendirilir. Mükerrer tıklama mükerrer kayıt oluşturmaz.
 - **Markdown açıklama** HTML'e güvenli alt kümeyle çevrilir: ham HTML ve betik çalıştırılmaz. **Gerekçeler** (geri çevirme, yayından kaldırma) düz metin olarak saklanır ve gösterilir.
 - **Bağlantı erişilebilirlik kontrolü** sunucudan dış adrese istek attığı için: yalnızca `https`, özel ve iç ağ adresleri (çözümlenen IP dahil) engellenir, yönlendirme sayısı sınırlıdır, zaman aşımı en fazla 10 saniye, yanıt gövdesi okunmaz ya da küçük bir boyutla sınırlanır.
 - **Medya:** Supabase Storage, özel bucket, kısa ömürlü imzalı URL. İmzalı URL üretmeden önce önizlemede yetki, vitrinde ürün durumu (Yayında veya Arşivlendi) kontrol edilir. Sunucu dosyayı kabul etmeden önce boyutu ve içeriğin gerçekten görsel olduğunu doğrular.
@@ -156,7 +156,7 @@ src/
 Ayrıntılar, alan sınırları ve sabit listeler ADR v8 §4.3–4.5'tedir. Değerleri tahmin etme, oradan al.
 
 - **Roller:** Ürün ekibi ürün bazındadır. Ürünü oluşturan **Ürün Sahibi** olur; bir üründe tam bir Ürün Sahibi vardır. Ürün ekibindeki herkes görüntüler, düzenler, gönderir ve geri çeker. Üye ekleme ve çıkarma, taslak silme ve sahiplik devri yalnızca Ürün Sahibi'ndedir. İnceleme, yayın, geri çevirme, kaldırma ve arşiv **Program Ekibi**'ndedir.
-- **Durumlar:** Taslak → İnceleme Bekliyor → Yayında; yan durumlar Yayından Kaldırıldı ve Arşivlendi. **"Geri Çevrildi" bir durum değildir**, Taslak üzerinde gerekçe ve işaretli alanlarla tutulan bir etikettir. Silme fiziksel değildir: `silindi_mi`.
+- **Durumlar:** Taslak → İnceleme Bekliyor → Yayında; yan durumlar Yayından Kaldırıldı ve Arşivlendi. **"Geri Çevrildi" bir durum değildir**, Taslak üzerinde gerekçe ve işaretli alanlarla tutulan bir etikettir. Silme fiziksel değildir: `is_deleted`.
 - **Olgunluk seviyesi** (Demo, Beta, Yayında, Durduruldu) ürün durumundan ayrı bir kod kümesidir; ikisini karıştırma.
 - **Yayındaki ürün:** Olgunluk ve ekip üyeleri incelemesiz, anında yansır. Diğer alanlar ayrı bir **revizyon** olarak saklanır; onaya kadar vitrinde önceki onaylı sürüm görünür.
 - **Vitrin:** Liste ve aramada yalnızca Yayında ürünler. Arşivlendi ürün yalnızca doğrudan bağlantıyla, "Arşiv" rozetiyle ve indekslenmeden açılır. Taslak, İnceleme Bekliyor ve Yayından Kaldırıldı ürün 404 verir; silinmiş ürün "Ürün bulunamadı" gösterir. Ziyaretçiye yalnızca ADR v8 §2'deki herkese açık alanlar döner: gerekçeler, Ürün Sahibi bilgisi ve işlem geçmişi asla dönmez.
@@ -166,7 +166,7 @@ Ayrıntılar, alan sınırları ve sabit listeler ADR v8 §4.3–4.5'tedir. Değ
 
 Dört squad paylaşır.
 
-- Şemalar: `users` · `gunluk` · `deg360` · `marketplace` · `program_izleme`. Marketplace yalnızca `marketplace` şemasına yazar.
+- Şemalar: `ortak` · `gunluk` · `degerlendirme` · `marketplace` · `izleme`. Marketplace yalnızca `marketplace` şemasına yazar.
 - **Şema değişiklikleri, migration'lar, RLS politikaları, indeksler ve Storage bucket'ları** `divizyon-veri` reposunda PR ile yapılır. Görev şema değişikliği gerektiriyorsa dur, kullanıcıya bildir ve PR özetinde "Migration gerekiyor" olarak belirt.
 - Gereken migration `demo`'ya çıkmadan, onu kullanan kod `main`'e (demoya) taşınmaz. Kod, henüz var olmayan bir tabloya veya kolona bağlıysa bunu açıkça yaz.
 - Program İzleme Marketplace verisini yalnızca `pizle_*_v1` görünümlerinden okur. Bu görünümlerin beslendiği alanları değiştiren bir iş görürsen kullanıcıyı uyar.
@@ -205,7 +205,7 @@ Aşağıdakileri yapma. Görev bunlardan birini gerektiriyorsa dur ve kullanıc�
 - Secret (service role) key kullanma. Kodda, testte veya örnek dosyada anahtar veya webhook adresi yazma.
 - Build sırasında veri çeken sayfa yazma.
 - Ayrı giriş servisi veya SSO yazma.
-- `users` şemasına yazma (salt okunurdur); diğer squad şemalarına dokunma.
+- `ortak` şemasına yazma (salt okunurdur); diğer squad şemalarına dokunma.
 - Bu repoda `supabase/` klasörü, migration, RLS politikası, indeks veya Storage bucket tanımı oluşturma.
 - `dev` veritabanında başka geliştiricilerin kayıtlarını değiştirme veya silme.
 
