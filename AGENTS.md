@@ -32,7 +32,7 @@ Bu konularda varsayım yapma, sor.
 - İşlem geçmişinin hangi ekranda ve kime gösterileceği
 - Ürünün hangi `ekip_id` ile açılacağı (birden fazla ekipteki katılımcı)
 - `pizle_*_v1` görünümlerinin alanları ve kolon isimlendirmesi (Squad 04 ile)
-- Revizyonun veri modeli ve görsellerinin yaşam döngüsü
+- Sahipsiz görsel dosyalarının Storage'dan temizliği
 
 ### Alan sözlüğü
 
