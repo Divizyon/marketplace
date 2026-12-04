@@ -5,7 +5,7 @@ import { INITIAL_FORM_STATE } from "@/shared/result";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
 import { TextField } from "@/shared/ui/TextField";
 import { validateProductDraft } from "../actions";
-import { MAX_TECHNOLOGIES, PRODUCT_TEXT_LIMITS, SLUG_MAX_LENGTH } from "../schemas";
+import { MAX_TECHNOLOGIES, PRODUCT_TEXT_LIMITS, SLUG_LIMITS } from "../schemas";
 import type { ProductDraftField, ProductFormOptions, SelectOption } from "../types";
 import { CountedField } from "./CountedField";
 
@@ -126,7 +126,7 @@ export function ProductForm({ options }: { options: ProductFormOptions }) {
       <TextField
         label="Sayfa adresi (slug)"
         name="slug"
-        maxLength={SLUG_MAX_LENGTH}
+        maxLength={SLUG_LIMITS.max}
         error={errorFor("slug")}
       />
 

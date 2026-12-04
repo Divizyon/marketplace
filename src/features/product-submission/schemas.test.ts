@@ -4,7 +4,7 @@ import {
   clampToLimit,
   countChars,
   parseProductDraft,
-  SLUG_MAX_LENGTH,
+  SLUG_LIMITS,
   toAllowedCodes,
   type AllowedCodes,
 } from "./schemas";
@@ -192,6 +192,22 @@ describe("karakter sayımı", () => {
   it("Türkçe büyük/küçük harfleri olduğu gibi korur", () => {
     expect(parseOk({ name: "İstanbul ıstanbul ISTANBUL" }).name).toBe("İstanbul ıstanbul ISTANBUL");
   });
+
+  it.each(["İstanbul", "istanbul", "ISTANBUL", "ıstanbul"])(
+    "%s: İ/ı/I/i tek karakter sayılır (8)",
+    (value) => {
+      expect(countChars(value)).toBe(8);
+      expect(countChars(`  ${value}  `)).toBe(8);
+      expect(parseOk({ name: `  ${value}  ` }).name).toBe(value);
+    },
+  );
+
+  it("İ ve ı ile sınırdaki ad geçer, bir fazlası reddedilir", () => {
+    const atLimit = "İı".repeat(30); // 60 karakter
+    expect(countChars(atLimit)).toBe(60);
+    expect(parseOk({ name: atLimit }).name).toBe(atLimit);
+    expect(parseProductDraft(form({ name: `${atLimit}İ` }), ALLOWED).ok).toBe(false);
+  });
 });
 
 describe("clampToLimit · yazarken/yapıştırırken sınır", () => {
@@ -212,13 +228,39 @@ describe("clampToLimit · yazarken/yapıştırırken sınır", () => {
   it("emojiyi ortasından bölmez", () => {
     expect(clampToLimit("🚀".repeat(5), 3)).toBe("🚀".repeat(3));
   });
+
+  it.each([
+    ["İstanbul", "İst"],
+    ["istanbul", "ist"],
+    ["ISTANBUL", "IST"],
+    ["ıstanbul", "ıst"],
+  ])("%s metnini harf dönüştürmeden keser → %s", (value, expected) => {
+    expect(clampToLimit(value, 3)).toBe(expected);
+    expect(clampToLimit(`  ${value}`, 3)).toBe(`  ${expected}`);
+  });
 });
 
-describe("slug · geçici üst sınır", () => {
-  it(`${SLUG_MAX_LENGTH} karakter geçer, ${SLUG_MAX_LENGTH + 1} reddedilir`, () => {
-    expect(parseOk({ slug: chars(SLUG_MAX_LENGTH) }).slug).toHaveLength(SLUG_MAX_LENGTH);
-    const r = parseProductDraft(form({ slug: chars(SLUG_MAX_LENGTH + 1) }), ALLOWED);
+describe("slug · uzunluk sınırı (varsayım: 3–60)", () => {
+  it("sınır değerleri tek yerde: 3–60", () => {
+    expect(SLUG_LIMITS).toEqual({ min: 3, max: 60 });
+  });
+
+  it("taslak: 60 karakter geçer, 61 reddedilir; alt sınır aranmaz", () => {
+    expect(parseOk({ slug: chars(60) }).slug).toHaveLength(60);
+    expect(parseOk({ slug: chars(2) }).slug).toBe(chars(2));
+    const r = parseProductDraft(form({ slug: chars(61) }), ALLOWED);
     expect(r.ok).toBe(false);
-    if (!r.ok) expect(r.fieldErrors.slug).toBeDefined();
+    if (!r.ok) expect(r.fieldErrors.slug).toContain("60");
+  });
+
+  it.each([
+    [2, "3"],
+    [61, "60"],
+  ])("gönderim: %i karakter reddedilir", (n, limit) => {
+    expect(checkProductSubmission({ ...VALID_DRAFT, slug: chars(n) }).slug).toContain(limit);
+  });
+
+  it.each([3, 60])("gönderim: %i karakter geçer", (n) => {
+    expect(checkProductSubmission({ ...VALID_DRAFT, slug: chars(n) })).toEqual({});
   });
 });

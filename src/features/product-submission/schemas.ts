@@ -26,10 +26,11 @@ export type LimitedTextField = keyof typeof PRODUCT_TEXT_LIMITS;
 export const MAX_TECHNOLOGIES = 5;
 
 /**
- * GEÇİCİ üst sınır: slug biçimi ve uzunluğu ADR v8 §4.4'ten alınacak. O zamana kadar sunucunun
- * sınırsız metin kabul etmemesi için konuldu (AGENTS.md · Mimari ve güvenlik).
+ * Ürün sayfa adresi (slug) uzunluk sınırı. Taslakta yalnızca `max`, gönderimde `min`–`max` aranır.
+ * TODO(varsayım): ADR v8 §4.4 slug için yalnızca "zorunlu, benzersiz, geçerli adres biçiminde" diyor;
+ * 3–60 Tech Lead'e sorulan varsayımdır. Yanıt gelince yalnızca buradan güncellenir.
  */
-export const SLUG_MAX_LENGTH = 100;
+export const SLUG_LIMITS = { min: 3, max: 60 } as const;
 
 const FIELD_LABELS: Record<ProductDraftField, string> = {
   name: "Ad",
@@ -143,11 +144,11 @@ export function parseProductDraft(
     return value;
   };
 
-  // TODO(ADR v8 §4.4): slug biçimi ve uzunluk sınırı ADR'dan alınacak; benzersizlik T-002 (AC-1.1.1-06).
+  // Slug biçimi ve benzersizliği T-002'de (AC-1.1.1-06); burada yalnızca üst sınır.
   const slug = () => {
     const value = readText(formData, "slug");
-    if (value && length(value) > SLUG_MAX_LENGTH) {
-      fieldErrors.slug = `${FIELD_LABELS.slug} en fazla ${SLUG_MAX_LENGTH} karakter olabilir.`;
+    if (value && length(value) > SLUG_LIMITS.max) {
+      fieldErrors.slug = `${FIELD_LABELS.slug} en fazla ${SLUG_LIMITS.max} karakter olabilir.`;
     }
     return value;
   };
@@ -182,7 +183,7 @@ export function parseProductDraft(
   return Object.keys(fieldErrors).length ? { ok: false, fieldErrors } : { ok: true, data };
 }
 
-/** Gönderim seviyesi: zorunlu alan ve alt sınır. Taslak doğrulamasından geçmiş veriye uygulanır. */
+/** Gönderim seviyesi: zorunlu alan, alt sınır ve slug uzunluğu. Taslak doğrulamasından geçmiş veriye uygulanır. */
 export function checkProductSubmission(draft: ProductDraft): ProductFieldErrors {
   const fieldErrors: ProductFieldErrors = {};
 
@@ -195,6 +196,16 @@ export function checkProductSubmission(draft: ProductDraft): ProductFieldErrors 
     const { min } = PRODUCT_TEXT_LIMITS[field];
     if (value && length(value) < min) {
       fieldErrors[field] = `${FIELD_LABELS[field]} en az ${min} karakter olmalı.`;
+    }
+  }
+
+  // Gönderimde slug iki uçtan da sınırlanır; taslak doğrulaması atlanmış veriye karşı üst sınır yeniden aranır.
+  if (draft.slug) {
+    const slugLength = length(draft.slug);
+    if (slugLength < SLUG_LIMITS.min) {
+      fieldErrors.slug = `${FIELD_LABELS.slug} en az ${SLUG_LIMITS.min} karakter olmalı.`;
+    } else if (slugLength > SLUG_LIMITS.max) {
+      fieldErrors.slug = `${FIELD_LABELS.slug} en fazla ${SLUG_LIMITS.max} karakter olabilir.`;
     }
   }
 
