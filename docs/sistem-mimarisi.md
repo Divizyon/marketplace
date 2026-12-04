@@ -160,6 +160,8 @@ Veritabanında `users`, `gunluk`, `deg360`, `marketplace`, `program_izleme` şem
 
 OSI ayrı bir modeldir; Marketplace kodu OSI'nin 7. katmanındadır.
 
+![OSI katmanlarına göre mimari](osi.svg)
+
 | Katman        | Marketplace'te karşılığı                                                                                         | Kim yönetir                   |
 | ------------- | ---------------------------------------------------------------------------------------------------------------- | ----------------------------- |
 | 7 · Uygulama  | React arayüzü, Next.js sunucu kodu, HTTPS istekleri, Supabase Data API, Auth, Storage, Edge Functions, SMTP, DNS | Biz ve platformlar            |

@@ -2,6 +2,33 @@
 
 > Karar önceliği: ortak kararlar → **Teknik Altyapı Kararları (26 Kas 2026)**, squad kararları → **Marketplace ADR v8**, ürün kapsamı → **User Story Revize Hali**. Bu dosya bunları tekrar etmez; repoya özgü kararları ve onlara bağlantıyı tutar. Çelişki varsa üst belge geçerlidir.
 
+## Ortak kararlar (dört squad)
+
+Kaynak: **Teknik Altyapı Kararları (26 Kas 2026)**, Teknik Dokümantasyon › Squad Entegrasyonu ve Tech Stack. Bu kararlar Marketplace'te değiştirilmez; değişiklik ortak katmanda alınır.
+
+| Konu               | Karar                                                                                                                                                                                                                                                                                                           | Kaynak                                                     |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------- |
+| Ortamlar           | İki ortak Supabase projesi: `dev` ve `demo`. Şemalar `users`, `gunluk`, `deg360`, `marketplace`, `program_izleme`; her squad yalnızca kendi şemasına yazar. Yerel geliştirme Docker'sızdır, `dev`'e publishable key ile bağlanır. Secret key yalnızca Vercel ve GitHub Secrets'tadır. Sentetik veri kullanılır. | Teknik Altyapı Kararları, ADR v8 §2, Tech Stack · Ortamlar |
+| Şema değişikliği   | Şema, migration, RLS ve Storage değişiklikleri yalnızca `divizyon-veri` reposunda PR ile yapılır; squad repoları şemayı doğrudan değiştirmez. Merge sonrası `dev`'e otomatik, `demo`'ya program ekibinin onayıyla uygulanır. Repoyu ortak katman ekibi yönetir.                                                 | Teknik Altyapı Kararları, Squad Entegrasyonu               |
+| Giriş              | Supabase Auth; Günlük, 360° ve Marketplace aynı hesabı kullanır. Her ürünün kendi giriş ekranı vardır; ayrı giriş servisi (SSO) yazılmaz. Sistem rolleri `users` şemasındadır. Vitrin giriş gerektirmez.                                                                                                        | Teknik Altyapı Kararları, ADR v8 §2, Squad Entegrasyonu    |
+| Kod akışı          | Kod akışı ve erişim kuralları dört squad için ortaktır. Dört ürün reposu ve `divizyon-veri` public, MIT lisanslı; dört proje tek Vercel takımında, her PR önizleme alır. Her PR'da CI (lint, typecheck, build, test); kırmızı CI'lı PR birleştirilmez. Marketplace bu akışı D-01 dal modeliyle uygular.         | Teknik Altyapı Kararları, ADR v8 §4.7, Tech Stack          |
+| Ürünler arası veri | Program İzleme yalnızca sürümlü `pizle_*_v1` görünümlerinden okur, Marketplace tablolarına erişmez. Alan değişikliği yeni sürüm (`_v2`) açar.                                                                                                                                                                   | ADR v8 §4.6, Squad Entegrasyonu                            |
+
+## Marketplace ADR v8 · Bölüm 4 dizini
+
+ADR v8 ekibin Drive'ında **Marketplace Sprinti / 03-Teknik Materyaller** klasöründedir; ayrıntı ve gerekçe oradadır. Bu tablo yalnızca hangi kararın nerede olduğunu gösterir.
+
+| Bölüm | Başlık                              | Karar (tek satır)                                                                                                                                                                       | Kaynak      |
+| ----- | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
+| §4.1  | Teknoloji yığını ve uygulama yapısı | Tek Next.js 16 (App Router) + TypeScript uygulaması; ayrı backend yok, veri erişimi `@supabase/ssr` ile ORM'siz, zamanlanmış işler Supabase Edge Function'da.                           | ADR v8 §4.1 |
+| §4.2  | Kimlik, ürün ekibi ve RLS           | Sunucu oturumu doğrular ve her korumalı istekte yetkiyi kontrol eder; Program Ekibi rolü `users`'tan, ürün ekibi ve Ürün Sahibi `marketplace`'ten okunur; RLS satır erişimini sınırlar. | ADR v8 §4.2 |
+| §4.3  | Görseller, bağlantılar ve önizleme  | Görseller özel Storage bucket'ında, kısa ömürlü imzalı URL ile; URL üretmeden önce önizlemede yetki, vitrinde ürün durumu kontrol edilir.                                               | ADR v8 §4.3 |
+| §4.4  | Ürün yaşam döngüsü                  | Durum geçişleri sunucuda, izin verilen geçişlere göre ve beklenen önceki duruma koşullu yapılır; "Geri Çevrildi" durum değil Taslak üzerindeki etikettir.                               | ADR v8 §4.4 |
+| §4.5  | Arama, filtreleme ve sıralama       | Vitrin listesi, arama ve filtre sunucuda PostgreSQL ile; yalnızca Yayında ürünler, Türkçe `İ/i`, `I/ı` korunur, seçimler URL'de.                                                        | ADR v8 §4.5 |
+| §4.6  | Program İzleme'ye yayın verisi      | Yayın bilgisi `marketplace` şemasında sürümlü görünümle (öneri `pizle_urun_yayin_v1`) sağlanır; push ve webhook yok, değişim `guncellenme_zamani` ile izlenir.                          | ADR v8 §4.6 |
+| §4.7  | Dal akışı ve PR düzeni              | Ortak kod akışı `dev` → `main` dal modeliyle uygulanır (D-01); dal `feature/CU-xxx-ad`, ilgili task'lar tek PR'da olabilir (D-03).                                                      | ADR v8 §4.7 |
+| §4.8  | Bildirimler                         | Bildirimler durum geçişi veritabanına yazıldıktan sonra Next.js sunucusundan gönderilir; bildirim hatası geçişi geri almaz, hata kaydedilir.                                            | ADR v8 §4.8 |
+
 ## Boilerplate kararları
 
 | No   | Karar                                                                                                                                                                                          | Dayanak                                     | Durum                        |
@@ -38,3 +65,12 @@
 | Yetki fonksiyonları           | `lib/auth/permissions.ts` imzaları var, gövde TODO                         | Tech Lead                                                              |
 | Veritabanı tipleri            | `lib/database.types.ts` yer tutucu (`products` tahmini)                    | Ortak katman / Tech Lead (2 Ara hedefi kaçtı, yeni tarih belirlenecek) |
 | `db:types` kaynağı            | `DB_TYPES_URL` ile indirir                                                 | Ortak katman ekibi                                                     |
+
+## Yeni karar nasıl eklenir
+
+1. Kararın türünü seç: repo ve kod yapısı → **Boilerplate kararları** (`B-xx`), dal, CI ve süreç → **DevOps kararları** (`D-xx`). Ortak veya ADR kararıysa buraya yazma; üst belgeyi güncelleyen kişiye ilet, burada yalnızca dizin satırını düzelt.
+2. Numara: o tablodaki son numaranın bir fazlası. Eski numara silinmez ve yeniden kullanılmaz; yerini alan karar "… kararının yerini alır" diye yazılır.
+3. Karar sütunu: kalın kısa başlık ve tarih (`**Başlık (G Ay YYYY).**`), ardından karar ve gerekçe. Yerini aldığı karar veya belge varsa adını yaz.
+4. Dayanak sütunu: kaynak belge ve bölümü (`ADR v8 §4.x`, `AC-x.x.x-xx`, toplantı adı ve tarihi). Kaynak yoksa `—`.
+5. Onaylayan ve durum: Tech Lead onayı ve tarihi (`Tech Lead (G Ay YYYY)`). Onay yoksa satırı **Bilerek yapılmayanlar (karar bekliyor)** tablosuna, karar sahibiyle yaz.
+6. Kararı PR ile ekle; kararla birlikte değişen belgeleri (AGENTS.md, Teknik Dokümantasyon, ADR) aynı PR açıklamasında listele.
