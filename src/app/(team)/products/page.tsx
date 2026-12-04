@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { NewProductButton } from "@/features/product-submission/components/NewProductButton";
+import { canCreateProduct } from "@/lib/auth/permissions";
 import { requireUser } from "@/lib/auth/session";
 
 export const metadata: Metadata = { title: "Ürünlerim" };
@@ -24,5 +26,12 @@ export default function MyProductsPage() {
 
 async function Content() {
   await requireUser("/products");
-  return <p className="muted">Ürün kaydı özelliği (Epic 1) burada geliştirilecek.</p>;
+  // AC-1.1.1-09: buton yalnızca oluşturma yetkisi olana görünür (karar lib/auth'ta).
+  const canCreate = await canCreateProduct();
+  return (
+    <>
+      <NewProductButton canCreate={canCreate} />
+      <p className="muted">Ürün kaydı özelliği (Epic 1) burada geliştirilecek.</p>
+    </>
+  );
 }

@@ -4,6 +4,7 @@ import {
   clampToLimit,
   countChars,
   parseProductDraft,
+  parseProductForSubmission,
   SLUG_LIMITS,
   toAllowedCodes,
   type AllowedCodes,
@@ -262,5 +263,86 @@ describe("slug · uzunluk sınırı (varsayım: 3–60)", () => {
 
   it.each([3, 60])("gönderim: %i karakter geçer", (n) => {
     expect(checkProductSubmission({ ...VALID_DRAFT, slug: chars(n) })).toEqual({});
+  });
+});
+
+describe("slug · biçim (AC-1.1.1-06, varsayım)", () => {
+  it.each(["urun", "urun-adi", "a1-b2-c3", "abc", "2026-urun"])("%s geçerli", (slug) => {
+    expect(parseOk({ slug }).slug).toBe(slug);
+  });
+
+  it.each([
+    ["büyük harf", "Urun"],
+    ["Türkçe karakter", "ürün-adı"],
+    ["boşluk", "urun adi"],
+    ["baştaki tire", "-urun"],
+    ["sondaki tire", "urun-"],
+    ["art arda tire", "urun--adi"],
+    ["alt çizgi", "urun_adi"],
+    ["noktalama", "urun.adi"],
+    ["eğik çizgi", "urun/adi"],
+  ])("%s reddedilir (%s)", (_case, slug) => {
+    const r = parseProductDraft(form({ slug }), ALLOWED);
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.fieldErrors.slug).toMatch(/küçük harf/);
+  });
+
+  it("baş/son boşluğu kırpıp biçimi kırpılmış değere uygular", () => {
+    expect(parseOk({ slug: "  urun-adi  " }).slug).toBe("urun-adi");
+  });
+});
+
+describe("parseProductForSubmission · gönderim seviyesi (AC-1.1.1-07)", () => {
+  const VALID_FORM = {
+    name: chars(3),
+    summary: chars(20),
+    description: chars(300),
+    category: "cat_a",
+    platform: "plat_a",
+    source: "src_a",
+    slug: "urun-adi",
+  };
+
+  it("tam ve geçerli formu kabul eder, normalleştirilmiş veriyi döndürür", () => {
+    const r = parseProductForSubmission(form({ ...VALID_FORM, name: "  Ürün  " }), ALLOWED);
+    expect(r).toEqual({ ok: true, data: { ...VALID_DRAFT, name: "Ürün" } });
+  });
+
+  it("boş formda bütün zorunlu alanlar için hata döner", () => {
+    const r = parseProductForSubmission(form({}), ALLOWED);
+    expect(r.ok).toBe(false);
+    if (!r.ok) {
+      expect(Object.keys(r.fieldErrors).sort()).toEqual([
+        "category",
+        "description",
+        "name",
+        "platform",
+        "slug",
+        "source",
+        "summary",
+      ]);
+    }
+  });
+
+  it("alt sınırın altındaki metni reddeder", () => {
+    const r = parseProductForSubmission(form({ ...VALID_FORM, summary: chars(19) }), ALLOWED);
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.fieldErrors.summary).toContain("20");
+  });
+
+  it("üst sınırı ve sabit listeyi taslak kurallarıyla denetler (ekran atlansa da)", () => {
+    const r = parseProductForSubmission(
+      form({ ...VALID_FORM, name: chars(61), category: "yok", technologies: ["yok"] }),
+      ALLOWED,
+    );
+    expect(r.ok).toBe(false);
+    if (!r.ok)
+      expect(Object.keys(r.fieldErrors).sort()).toEqual(["category", "name", "technologies"]);
+  });
+
+  it("geçersiz slug biçimini reddeder", () => {
+    const r = parseProductForSubmission(form({ ...VALID_FORM, slug: "Ürün Adı" }), ALLOWED);
+    expect(r.ok).toBe(false);
+    if (!r.ok) expect(r.fieldErrors.slug).toBeDefined();
   });
 });

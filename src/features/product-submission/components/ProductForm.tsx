@@ -1,21 +1,30 @@
 "use client";
 
 import { startTransition, useActionState, useState, type FormEvent } from "react";
-import { INITIAL_FORM_STATE } from "@/shared/result";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
 import { TextField } from "@/shared/ui/TextField";
-import { validateProductDraft } from "../actions";
-import { MAX_TECHNOLOGIES, PRODUCT_TEXT_LIMITS, SLUG_LIMITS } from "../schemas";
-import type { ProductDraftField, ProductFormOptions, SelectOption } from "../types";
+import { saveDraft } from "../actions";
+import {
+  DRAFT_VERSION_FIELDS,
+  MAX_TECHNOLOGIES,
+  PRODUCT_TEXT_LIMITS,
+  SLUG_LIMITS,
+} from "../schemas";
+import type { ProductDraftField, ProductFormOptions, SaveDraftState, SelectOption } from "../types";
 import { CountedField } from "./CountedField";
 
+const INITIAL_STATE: SaveDraftState = {};
+
 /**
- * Ürün kayıt formu (US-1.1.1 · AC-1.1.1-01…05). Saf bileşen: seçenekleri prop olarak alır,
+ * Ürün kayıt formu (US-1.1.1 · AC-1.1.1-01…05, 08). Saf bileşen: seçenekleri prop olarak alır,
  * veri okumaz. Doğrulama hataları sunucudan `fieldErrors` olarak gelir; aynı gösterim
- * (kırmızı çerçeve + mesaj) gönderim seviyesi hataları için de kullanılır (T-002).
+ * (kırmızı çerçeve + mesaj) gönderim seviyesi hataları için de kullanılır.
+ *
+ * İlk kayıttan dönen ürün id'si ve sürümü (`updated_at`) gizli alanlarda tutulur: sonraki kayıt
+ * aynı taslağı günceller, mükerrer ürün açılmaz. Kayıt sürerken buton pasiftir.
  */
 export function ProductForm({ options }: { options: ProductFormOptions }) {
-  const [state, formAction, pending] = useActionState(validateProductDraft, INITIAL_FORM_STATE);
+  const [state, formAction, pending] = useActionState(saveDraft, INITIAL_STATE);
   const [name, setName] = useState("");
   const [summary, setSummary] = useState("");
   const [description, setDescription] = useState("");
@@ -63,9 +72,22 @@ export function ProductForm({ options }: { options: ProductFormOptions }) {
       {state.error ? <ErrorMessage message={state.error} /> : null}
       {state.success ? (
         <p role="status" className="muted">
-          Alanlar taslak için geçerli. Kaydetme henüz etkin değil.
+          Taslak kaydedildi.
         </p>
       ) : null}
+
+      <input
+        type="hidden"
+        name={DRAFT_VERSION_FIELDS.id}
+        value={state.product?.id ?? ""}
+        readOnly
+      />
+      <input
+        type="hidden"
+        name={DRAFT_VERSION_FIELDS.updatedAt}
+        value={state.product?.updated_at ?? ""}
+        readOnly
+      />
 
       <CountedField
         label="Ad"
@@ -122,7 +144,7 @@ export function ProductForm({ options }: { options: ProductFormOptions }) {
         </button>
       </div>
 
-      {/* TODO(ADR v8 §4.4): slug biçimi ve sınırı; benzersizlik kontrolü T-002 (AC-1.1.1-06). */}
+      {/* Biçim ve benzersizlik sunucuda denetlenir (AC-1.1.1-06); hata slug alanına döner. */}
       <TextField
         label="Sayfa adresi (slug)"
         name="slug"
@@ -197,7 +219,7 @@ export function ProductForm({ options }: { options: ProductFormOptions }) {
       </fieldset>
 
       <button type="submit" disabled={pending}>
-        {pending ? "Denetleniyor…" : "Taslak Kaydet"}
+        {pending ? "Kaydediliyor…" : "Taslak Kaydet"}
       </button>
     </form>
   );

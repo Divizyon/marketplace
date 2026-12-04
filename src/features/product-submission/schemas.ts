@@ -6,8 +6,10 @@
  * İki seviye (AC-1.1.1-05):
  *  - parseProductDraft     → "Taslak Kaydet": kırpma, üst sınır, sabit liste. Zorunluluk ve alt sınır ARANMAZ.
  *  - checkProductSubmission → gönderim: zorunlu alanlar ve alt sınırlar (taslak doğrulamasından sonra).
+ *  - parseProductForSubmission → ikisi birlikte; gönderim akışı (T-014) bunu kullanır (AC-1.1.1-07).
  */
 import type {
+  DraftVersion,
   ProductDraft,
   ProductDraftField,
   ProductFieldErrors,
@@ -32,6 +34,14 @@ export const MAX_TECHNOLOGIES = 5;
  */
 export const SLUG_LIMITS = { min: 3, max: 60 } as const;
 
+/**
+ * Ürün sayfa adresi (slug) biçimi (AC-1.1.1-06). Uzunluk SLUG_LIMITS'tedir.
+ * TODO(varsayım): biçim ADR v8 §4.4'te tanımlı değil, Tech Lead'e sorulan varsayımdır: küçük harf (a–z),
+ * rakam ve kelimeler arasında tek tire; Türkçe karakter yok.
+ * Benzersizliği (silinmiş ürünler dahil) veritabanındaki unique kısıt sağlar; ihlal slug alanına döner.
+ */
+export const SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+
 const FIELD_LABELS: Record<ProductDraftField, string> = {
   name: "Ad",
   summary: "Özet",
@@ -54,6 +64,11 @@ const REQUIRED_FOR_SUBMISSION = [
   "source",
   "slug",
 ] as const satisfies readonly ProductDraftField[];
+
+export const SLUG_FORMAT_ERROR =
+  "Sayfa adresi yalnızca küçük harf (a–z), rakam ve kelimeler arasında tek tire (-) içerebilir.";
+
+export const SLUG_TAKEN_ERROR = "Bu sayfa adresi kullanılıyor; başka bir adres seçin.";
 
 export type Validation<T> = { ok: true; data: T } | { ok: false; fieldErrors: ProductFieldErrors };
 
@@ -144,11 +159,13 @@ export function parseProductDraft(
     return value;
   };
 
-  // Slug biçimi ve benzersizliği T-002'de (AC-1.1.1-06); burada yalnızca üst sınır.
+  // Biçim ve üst sınır taslakta da aranır: geçersiz adres hiç kaydedilmez. Alt sınır gönderimde.
   const slug = () => {
     const value = readText(formData, "slug");
     if (value && length(value) > SLUG_LIMITS.max) {
       fieldErrors.slug = `${FIELD_LABELS.slug} en fazla ${SLUG_LIMITS.max} karakter olabilir.`;
+    } else if (value && !SLUG_PATTERN.test(value)) {
+      fieldErrors.slug = SLUG_FORMAT_ERROR;
     }
     return value;
   };
@@ -210,4 +227,46 @@ export function checkProductSubmission(draft: ProductDraft): ProductFieldErrors 
   }
 
   return fieldErrors;
+}
+
+/**
+ * Gönderim seviyesi doğrulama (AC-1.1.1-07): taslak kuralları (üst sınır, sabit liste, slug biçimi)
+ * ve ardından zorunlu alan ve alt sınırlar. Ekran atlansa da geçersiz kayıt gönderilemez.
+ * Saf fonksiyon; gönderim butonu ve akışı T-014'tedir.
+ */
+export function parseProductForSubmission(
+  formData: FormData,
+  allowed: AllowedCodes,
+): Validation<ProductDraft> {
+  const draft = parseProductDraft(formData, allowed);
+  if (!draft.ok) return draft;
+  const fieldErrors = checkProductSubmission(draft.data);
+  return Object.keys(fieldErrors).length ? { ok: false, fieldErrors } : draft;
+}
+
+/** Formdaki gizli alanların adları (ilk kayıttan dönen ürün id'si ve sürümü). */
+export const DRAFT_VERSION_FIELDS = { id: "product_id", updatedAt: "updated_at" } as const;
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Gizli alanlardan taslak kimliği ve sürümü: ikisi de boşsa yeni ürün (`null`), id geçerli uuid ve
+ * sürüm geçerli bir zaman ise mevcut taslak. Diğer her durum geçersiz (ekranı atlayan istek ya da
+ * sürümü okunamamış kayıt); sayfa yenilenmelidir.
+ */
+export function parseDraftVersion(
+  formData: FormData,
+): { ok: true; data: DraftVersion | null } | { ok: false } {
+  const read = (name: string) => {
+    const raw = formData.get(name);
+    return typeof raw === "string" ? raw.trim() : "";
+  };
+  const id = read(DRAFT_VERSION_FIELDS.id);
+  const updatedAt = read(DRAFT_VERSION_FIELDS.updatedAt);
+
+  if (!id && !updatedAt) return { ok: true, data: null };
+  if (!UUID_PATTERN.test(id) || !updatedAt || Number.isNaN(Date.parse(updatedAt))) {
+    return { ok: false };
+  }
+  return { ok: true, data: { id, updated_at: updatedAt } };
 }

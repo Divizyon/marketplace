@@ -1,3 +1,5 @@
+import type { FormState } from "@/shared/result";
+
 /** Seçim listelerinin tek biçimi: `value` kayda yazılan kod (ya da partner id), `label` Türkçe metin. */
 export type SelectOption = { value: string; label: string };
 
@@ -29,3 +31,13 @@ export type ProductDraft = {
 export type ProductDraftField = keyof ProductDraft;
 
 export type ProductFieldErrors = Partial<Record<ProductDraftField, string>>;
+
+/**
+ * Kaydedilmiş taslağın kimliği ve sürümü. İlk kayıttan sonra formda gizli alanlarda tutulur:
+ * sonraki "Taslak Kaydet" aynı ürünü günceller (mükerrer kayıt olmaz), `updated_at` koşullu
+ * güncellemenin sürümüdür (AGENTS.md · Mimari ve güvenlik).
+ */
+export type DraftVersion = { id: string; updated_at: string };
+
+/** "Taslak Kaydet" action durumu. `shared/result.ts`'teki FormState'i yerelde genişletir. */
+export type SaveDraftState = FormState & { product?: DraftVersion };

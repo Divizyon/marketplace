@@ -1,13 +1,12 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { FormState } from "@/shared/result";
-import type { ProductFormOptions } from "../types";
+import type { ProductFormOptions, SaveDraftState } from "../types";
 import { ProductForm } from "./ProductForm";
 
-const validateProductDraft = vi.fn<(prev: FormState, fd: FormData) => Promise<FormState>>();
+const saveDraft = vi.fn<(prev: SaveDraftState, fd: FormData) => Promise<SaveDraftState>>();
 vi.mock("../actions", () => ({
-  validateProductDraft: (prev: FormState, fd: FormData) => validateProductDraft(prev, fd),
+  saveDraft: (prev: SaveDraftState, fd: FormData) => saveDraft(prev, fd),
 }));
 
 // Sentetik seçenekler: gerçek sözlük değerleri koda yazılmaz.
@@ -23,8 +22,8 @@ const OPTIONS: ProductFormOptions = {
 };
 
 beforeEach(() => {
-  validateProductDraft.mockReset();
-  validateProductDraft.mockResolvedValue({ success: true });
+  saveDraft.mockReset();
+  saveDraft.mockResolvedValue({ success: true });
 });
 
 describe("ProductForm", () => {
@@ -107,8 +106,8 @@ describe("ProductForm", () => {
   });
 
   // Taslak seviyesinde gerçekten dönebilen hatalar: ekranı atlayan istekte liste dışı değer.
-  // Gönderim seviyesi (zorunlu/alt sınır) T-002'de gönderime bağlanınca aynı gösterimi kullanır.
-  const DRAFT_ERRORS: FormState = {
+  // Gönderim seviyesi (zorunlu/alt sınır) gönderim akışına (T-014) bağlanınca aynı gösterimi kullanır.
+  const DRAFT_ERRORS: SaveDraftState = {
     fieldErrors: {
       category: "Listeden geçerli bir kategori seçin.",
       technologies: "Listeden geçerli teknoloji etiketleri seçin.",
@@ -117,7 +116,7 @@ describe("ProductForm", () => {
   };
 
   it("alan hatasını kırmızı çerçeve ve mesajla gösterir, yazılanı korur (AC-1.1.1-05)", async () => {
-    validateProductDraft.mockResolvedValue(DRAFT_ERRORS);
+    saveDraft.mockResolvedValue(DRAFT_ERRORS);
     render(<ProductForm options={OPTIONS} />);
     const name = screen.getByLabelText<HTMLInputElement>("Ad (3–60 karakter)");
     await userEvent.type(name, "ab");
@@ -136,7 +135,7 @@ describe("ProductForm", () => {
   });
 
   it("düzeltilen alanın hatasını gizler, diğerlerini korur", async () => {
-    validateProductDraft.mockResolvedValue(DRAFT_ERRORS);
+    saveDraft.mockResolvedValue(DRAFT_ERRORS);
     render(<ProductForm options={OPTIONS} />);
     await userEvent.click(screen.getByRole("button", { name: "Taslak Kaydet" }));
     await screen.findByText("Listeden geçerli bir kategori seçin.");
@@ -148,7 +147,7 @@ describe("ProductForm", () => {
   });
 
   it("önizleme açıkken açıklama hatasını gösterir", async () => {
-    validateProductDraft.mockResolvedValue(DRAFT_ERRORS);
+    saveDraft.mockResolvedValue(DRAFT_ERRORS);
     render(<ProductForm options={OPTIONS} />);
     await userEvent.click(screen.getByRole("button", { name: "Önizle" }));
     await userEvent.click(screen.getByRole("button", { name: "Taslak Kaydet" }));
@@ -163,9 +162,56 @@ describe("ProductForm", () => {
     await userEvent.click(screen.getByRole("checkbox", { name: "T2" }));
     await userEvent.click(screen.getByRole("button", { name: "Taslak Kaydet" }));
 
-    expect(await screen.findByText(/Alanlar taslak için geçerli/)).toBeInTheDocument();
-    const fd = validateProductDraft.mock.calls[0][1];
+    expect(await screen.findByRole("status")).toHaveTextContent("Taslak kaydedildi.");
+    const fd = saveDraft.mock.calls[0][1];
     expect(fd.get("name")).toBe("Ürün");
     expect(fd.getAll("technologies")).toEqual(["t2"]);
+    // İlk kayıtta id ve sürüm boş gider: sunucu yeni ürün oluşturur.
+    expect(fd.get("product_id")).toBe("");
+    expect(fd.get("updated_at")).toBe("");
+  });
+
+  it("ilk kayıttan dönen id ve sürümü sonraki kayda taşır (mükerrer ürün açılmaz) (AC-1.1.1-08)", async () => {
+    saveDraft.mockResolvedValueOnce({
+      success: true,
+      product: { id: "product-1", updated_at: "2026-12-05T10:00:00+00:00" },
+    });
+    saveDraft.mockResolvedValueOnce({
+      success: true,
+      product: { id: "product-1", updated_at: "2026-12-05T10:05:00+00:00" },
+    });
+    render(<ProductForm options={OPTIONS} />);
+    const button = screen.getByRole("button", { name: "Taslak Kaydet" });
+
+    await userEvent.click(button);
+    await screen.findByText("Taslak kaydedildi.");
+    await userEvent.click(button);
+    await screen.findByText("Taslak kaydedildi.");
+
+    const second = saveDraft.mock.calls[1][1];
+    expect(second.get("product_id")).toBe("product-1");
+    expect(second.get("updated_at")).toBe("2026-12-05T10:00:00+00:00");
+  });
+
+  it("kayıt sürerken butonu pasif yapar", async () => {
+    let finish: (state: SaveDraftState) => void = () => {};
+    saveDraft.mockImplementationOnce(() => new Promise((resolve) => (finish = resolve)));
+    render(<ProductForm options={OPTIONS} />);
+    await userEvent.click(screen.getByRole("button", { name: "Taslak Kaydet" }));
+
+    const pending = await screen.findByRole("button", { name: "Kaydediliyor…" });
+    expect(pending).toBeDisabled();
+    await userEvent.click(pending);
+    expect(saveDraft).toHaveBeenCalledOnce();
+
+    finish({ success: true });
+    expect(await screen.findByRole("button", { name: "Taslak Kaydet" })).toBeEnabled();
+  });
+
+  it("sürüm çakışması mesajını gösterir", async () => {
+    saveDraft.mockResolvedValue({ error: "Bu taslak başka bir yerde daha yeni kaydedilmiş." });
+    render(<ProductForm options={OPTIONS} />);
+    await userEvent.click(screen.getByRole("button", { name: "Taslak Kaydet" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/daha yeni kaydedilmiş/);
   });
 });
