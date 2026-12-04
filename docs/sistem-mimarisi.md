@@ -42,7 +42,7 @@ flowchart TD
     subgraph K5["5 · Veri"]
         subgraph PG["Supabase PostgreSQL · ortak dev + demo · arama: PostgreSQL sorguları · [kontrol: RLS]"]
             S_MP["marketplace şeması · yazılır"]
-            S_USERS["users şeması · salt okunur"]
+            S_ORTAK["ortak şeması · salt okunur"]
             S_VIEW["pizle_urun_yayin_v1 · belirlenecek"]:::tbd
         end
         AUTH["Supabase Auth<br/>ortak hesap · SSO yok"]
@@ -114,14 +114,14 @@ Ortak Supabase · dev ve demo projeleri
  ├─ Edge Functions    → zamanlanmış işler
  └─ Tek Supabase veritabanı · RLS
      ├─ marketplace şeması   → ürün kayıtları
-     ├─ users şeması (ortak) → kimlik, üyelik, roller
+     ├─ ortak şeması         → kimlik, üyelik, roller
      └─ Yayın görünümü       → pizle_*_v1 · alanlar belirlenecek   [belirlenmedi]
         ▲ salt okunur erişim
         │
 Program İzleme (Squad 04) → yayın verisini görünümden okur          [belirlenmedi]
 ```
 
-Veritabanında `users`, `gunluk`, `deg360`, `marketplace`, `program_izleme` şemaları vardır; Marketplace yalnızca `marketplace` (yazar) ve `users` (salt okur) şemalarını kullanır.
+Veritabanında `ortak`, `gunluk`, `degerlendirme`, `marketplace`, `izleme` şemaları vardır; Marketplace yalnızca `marketplace` (yazar) ve `ortak` (salt okur) şemalarını kullanır.
 
 ## Katmanlar ve Marketplace karşılıkları
 
@@ -131,7 +131,7 @@ Veritabanında `users`, `gunluk`, `deg360`, `marketplace`, `program_izleme` şem
 | 2 · Edge               | İsteği karşılayan, kullanıcıya en yakın katman | Vercel CDN (sayfalar ve statik dosyalar), HTTPS/TLS, `*.vercel.app` alan adı, PR önizleme linkleri.                                                                                                                                                          |
 | 3 · İletişim           | Bileşenlerin birbiriyle konuşma yolları        | Tarayıcı → Next.js: HTTPS. Sunucu → Supabase: supabase-js (`@supabase/ssr`). Tarayıcı → Storage: imzalı URL. Auth → e-posta: özel SMTP (Resend ya da Brevo, seçilmedi). Marketplace → Program İzleme: `pizle_urun_yayin_v1` görünümü; API ya da webhook yok. |
 | 4 · Uygulama           | İş kurallarının çalıştığı yer                  | Next.js sunucu kodu (Node 26 LTS, Vercel Functions): oturum doğrulama, RBAC, veri doğrulama, durum geçişleri. Zamanlanmış işler için Supabase Edge Functions.                                                                                                |
-| 5 · Veri               | Verinin ve dosyaların saklandığı yer           | Supabase PostgreSQL: `marketplace` şeması, salt okunur `users` şeması, RLS, arama. Storage: özel bucket, JPEG/PNG/WebP, en fazla 5 MiB. Supabase Auth: ortak hesap.                                                                                          |
+| 5 · Veri               | Verinin ve dosyaların saklandığı yer           | Supabase PostgreSQL: `marketplace` şeması, salt okunur `ortak` şeması, RLS, arama. Storage: özel bucket, JPEG/PNG/WebP, en fazla 5 MiB. Supabase Auth: ortak hesap.                                                                                          |
 | 6 · Altyapı            | Her şeyi çalıştıran platform ve araçlar        | Vercel (tek takım, 4 proje), Supabase `dev` ve `demo`, GitHub (5 repo) ve GitHub Actions, `divizyon-veri` migration CI, Node 26 ve npm. Docker yok.                                                                                                          |
 | 7 · Gözlem ve Güvenlik | Tüm katmanları izleyen ve koruyan kurallar     | Vercel logları (DevOps inceler), secret key yalnızca Vercel ve GitHub Secrets'ta, secret scanning ve push protection, Dependabot, RBAC + RLS, korumalı `main`.                                                                                               |
 
