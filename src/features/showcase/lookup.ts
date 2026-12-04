@@ -18,14 +18,14 @@ export type PublicProductRow = {
   category: string | null;
   maturity: ProductDetailData["maturity"];
   status: ProductStatus;
-  guncellenme_zamani: string;
-  silindi_mi: boolean;
+  updated_at: string;
+  is_deleted: boolean;
 };
 
 export function toLookup(row: PublicProductRow | null): ProductLookup {
   if (!row) return { kind: "not_found" };
-  if (row.silindi_mi) return { kind: "deleted" };
-  if (row.status !== "yayinda" && row.status !== "arsivlendi") return { kind: "not_found" };
+  if (row.is_deleted) return { kind: "deleted" };
+  if (row.status !== "published" && row.status !== "archived") return { kind: "not_found" };
 
   return {
     kind: "found",
@@ -35,8 +35,8 @@ export function toLookup(row: PublicProductRow | null): ProductLookup {
       description: row.description ?? "",
       category: row.category ?? "",
       maturity: row.maturity,
-      updatedAt: row.guncellenme_zamani,
-      isArchived: row.status === "arsivlendi",
+      updatedAt: row.updated_at,
+      isArchived: row.status === "archived",
     },
   };
 }

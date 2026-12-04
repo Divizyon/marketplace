@@ -14,4 +14,4 @@ Başlamadan önce gerekenler:
 
 - `marketplace` şeması (Tech Lead · 2 Ara hedefi kaçtı, yeni tarih belirlenecek) ve `npm run db:types`
 - `requireProgramTeam()` (lib/auth · Tech Lead)
-- Durum geçişleri koşullu güncellemeyle yapılır (`guncellenme_zamani`) — ADR v8 §4.4
+- Durum geçişleri koşullu güncellemeyle yapılır (`updated_at`) — ADR v8 §4.4

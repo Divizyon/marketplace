@@ -7,9 +7,9 @@ const row = (over: Partial<PublicProductRow> = {}): PublicProductRow => ({
   description: "Açıklama",
   category: "Web",
   maturity: "beta",
-  status: "yayinda",
-  guncellenme_zamani: "2026-11-28T10:00:00Z",
-  silindi_mi: false,
+  status: "published",
+  updated_at: "2026-11-28T10:00:00Z",
+  is_deleted: false,
   ...over,
 });
 
@@ -21,20 +21,17 @@ describe("toLookup", () => {
   });
 
   it("Arşivlendi ürünü arşiv işaretiyle açar", () => {
-    const r = toLookup(row({ status: "arsivlendi" }));
+    const r = toLookup(row({ status: "archived" }));
     expect(r.kind === "found" && r.product.isArchived).toBe(true);
   });
 
-  it.each(["taslak", "inceleme_bekliyor", "yayindan_kaldirildi"] as const)(
-    "%s ürün 404 verir",
-    (status) => {
-      expect(toLookup(row({ status }))).toEqual({ kind: "not_found" });
-    },
-  );
+  it.each(["draft", "pending_review", "unpublished"] as const)("%s ürün 404 verir", (status) => {
+    expect(toLookup(row({ status }))).toEqual({ kind: "not_found" });
+  });
 
   it("silinmiş ürün durumundan bağımsız 'Ürün bulunamadı' ekranına gider", () => {
-    expect(toLookup(row({ silindi_mi: true }))).toEqual({ kind: "deleted" });
-    expect(toLookup(row({ silindi_mi: true, status: "taslak" }))).toEqual({ kind: "deleted" });
+    expect(toLookup(row({ is_deleted: true }))).toEqual({ kind: "deleted" });
+    expect(toLookup(row({ is_deleted: true, status: "draft" }))).toEqual({ kind: "deleted" });
   });
 
   it("kayıt yoksa 404 verir", () => {
