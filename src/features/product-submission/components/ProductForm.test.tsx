@@ -407,3 +407,52 @@ describe("ProductForm · düzenleme (US-1.1.2)", () => {
     expect(unloadPrevented()).toBe(false);
   });
 });
+
+describe("ProductForm · onSaved", () => {
+  const V2 = { id: NEW_ID, updated_at: "2026-12-05T10:05:00+00:00" };
+  const renderWith = (onSaved: (v: { id: string; updated_at: string }) => void) =>
+    render(
+      <ProductForm
+        options={OPTIONS}
+        newProductId={NEW_ID}
+        initial={{
+          updatedAt: "2026-12-05T10:00:00+00:00",
+          values: {
+            name: "Sentetik Ürün",
+            summary: null,
+            description: null,
+            category: null,
+            platform: null,
+            source: null,
+            slug: null,
+            partner_id: null,
+            technologies: [],
+            maturity: null,
+            support_email: null,
+          },
+        }}
+        onSaved={onSaved}
+      />,
+    );
+
+  it("başarılı kayıtta yeni sürümü bildirir; öncesinde çağrılmaz", async () => {
+    saveDraft.mockResolvedValueOnce({ success: true, product: V2 });
+    const onSaved = vi.fn();
+    renderWith(onSaved);
+    expect(onSaved).not.toHaveBeenCalled();
+
+    await userEvent.click(screen.getByRole("button", { name: "Taslak Kaydet" }));
+    await screen.findByText("Taslak kaydedildi.");
+    expect(onSaved).toHaveBeenCalledWith(V2);
+  });
+
+  it("başarısız kayıtta bildirmez", async () => {
+    saveDraft.mockResolvedValueOnce({ error: "Kaydedilemedi.", product: V2 });
+    const onSaved = vi.fn();
+    renderWith(onSaved);
+
+    await userEvent.click(screen.getByRole("button", { name: "Taslak Kaydet" }));
+    await screen.findByText("Kaydedilemedi.");
+    expect(onSaved).not.toHaveBeenCalled();
+  });
+});
