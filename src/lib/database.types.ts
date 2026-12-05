@@ -592,6 +592,74 @@ export type Database = {
         }
         Relationships: []
       }
+      events: {
+        Row: {
+          ends_at: string | null
+          id: number
+          iteration_id: number | null
+          kind: string
+          sprint_id: number | null
+          starts_at: string
+          title: string
+        }
+        ComputedFields: never
+        Insert: {
+          ends_at?: string | null
+          id?: never
+          iteration_id?: number | null
+          kind: string
+          sprint_id?: number | null
+          starts_at: string
+          title: string
+        }
+        Update: {
+          ends_at?: string | null
+          id?: never
+          iteration_id?: number | null
+          kind?: string
+          sprint_id?: number | null
+          starts_at?: string
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "events_iteration_id_fkey"
+            columns: ["iteration_id"]
+            isOneToOne: false
+            referencedRelation: "iterations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "events_sprint_id_fkey"
+            columns: ["sprint_id"]
+            isOneToOne: false
+            referencedRelation: "sprints"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      iterations: {
+        Row: {
+          ends_on: string
+          id: number
+          name: string
+          starts_on: string
+        }
+        ComputedFields: never
+        Insert: {
+          ends_on: string
+          id?: never
+          name: string
+          starts_on: string
+        }
+        Update: {
+          ends_on?: string
+          id?: never
+          name?: string
+          starts_on?: string
+        }
+        Relationships: []
+      }
       permissions: {
         Row: {
           action: string
@@ -678,6 +746,112 @@ export type Database = {
             foreignKeyName: "roles_app_id_fkey"
             columns: ["app_id"]
             isOneToOne: false
+            referencedRelation: "apps"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      sprints: {
+        Row: {
+          clickup_list_id: number | null
+          ends_on: string
+          id: number
+          iteration_id: number
+          name: string
+          starts_on: string
+        }
+        ComputedFields: never
+        Insert: {
+          clickup_list_id?: number | null
+          ends_on: string
+          id?: never
+          iteration_id: number
+          name: string
+          starts_on: string
+        }
+        Update: {
+          clickup_list_id?: number | null
+          ends_on?: string
+          id?: never
+          iteration_id?: number
+          name?: string
+          starts_on?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sprints_iteration_id_fkey"
+            columns: ["iteration_id"]
+            isOneToOne: false
+            referencedRelation: "iterations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      squad_members: {
+        Row: {
+          joined_on: string
+          left_on: string | null
+          member_role: string
+          squad_id: number
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          joined_on?: string
+          left_on?: string | null
+          member_role: string
+          squad_id: number
+          user_id: string
+        }
+        Update: {
+          joined_on?: string
+          left_on?: string | null
+          member_role?: string
+          squad_id?: number
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "squad_members_squad_id_fkey"
+            columns: ["squad_id"]
+            isOneToOne: false
+            referencedRelation: "squads"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "squad_members_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      squads: {
+        Row: {
+          app_id: string | null
+          id: number
+          key: string
+          name: string
+        }
+        ComputedFields: never
+        Insert: {
+          app_id?: string | null
+          id?: never
+          key: string
+          name: string
+        }
+        Update: {
+          app_id?: string | null
+          id?: never
+          key?: string
+          name?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "squads_app_id_fkey"
+            columns: ["app_id"]
+            isOneToOne: true
             referencedRelation: "apps"
             referencedColumns: ["id"]
           },
@@ -773,6 +947,7 @@ export type Database = {
         Args: { p_action: string; p_app: string; p_resource: string }
         Returns: boolean
       }
+      is_mentor_of: { Args: { p_user: string }; Returns: boolean }
     }
     Enums: {
       [_ in never]: never
