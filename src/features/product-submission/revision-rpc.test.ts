@@ -25,7 +25,7 @@ beforeEach(() => {
 });
 
 describe("saveProductRevision", () => {
-  it("marketplace şemasında argümanları tahmini imzayla gönderir", async () => {
+  it("marketplace şemasında argümanları üretilen imzayla gönderir", async () => {
     rpc.mockResolvedValue({ data: [{ revision_id: REVISION_ID, updated_at: V2 }], error: null });
     const result = await saveProductRevision(supabase, PRODUCT_ID, V1, { name: "Yeni Ad" });
 
@@ -113,35 +113,37 @@ describe("withdrawProductRevision", () => {
 });
 
 describe("setProductMaturity", () => {
-  it("ürün ve seviye koduyla çağırır, yeni sürümü döner", async () => {
+  it("ürün, seviye kodu ve ürünün sürümüyle çağırır (Ö-2), yeni sürümü döner", async () => {
     rpc.mockResolvedValue({ data: V2, error: null });
-    await expect(setProductMaturity(supabase, PRODUCT_ID, "beta")).resolves.toEqual({
+    await expect(setProductMaturity(supabase, PRODUCT_ID, "beta", V1)).resolves.toEqual({
       ok: true,
       data: V2,
     });
     expect(rpc).toHaveBeenCalledExactlyOnceWith("set_product_maturity", {
       p_product_id: PRODUCT_ID,
       p_maturity: "beta",
+      p_updated_at: V1,
     });
   });
 
   it("null seviye (kaldırma) olduğu gibi gider", async () => {
     rpc.mockResolvedValue({ data: V2, error: null });
-    await setProductMaturity(supabase, PRODUCT_ID, null);
+    await setProductMaturity(supabase, PRODUCT_ID, null, V1);
     expect(rpc).toHaveBeenCalledWith("set_product_maturity", {
       p_product_id: PRODUCT_ID,
       p_maturity: null,
+      p_updated_at: V1,
     });
   });
 
-  it("null çakışmadır, hata rpc", async () => {
+  it("null (sürüm koşulu tutmadı) çakışmadır, hata rpc", async () => {
     rpc.mockResolvedValueOnce({ data: null, error: null });
-    await expect(setProductMaturity(supabase, PRODUCT_ID, "beta")).resolves.toEqual({
+    await expect(setProductMaturity(supabase, PRODUCT_ID, "beta", V1)).resolves.toEqual({
       ok: false,
       kind: "conflict",
     });
     rpc.mockResolvedValueOnce({ data: null, error: RPC_ERROR });
-    const failed = await setProductMaturity(supabase, PRODUCT_ID, "beta");
+    const failed = await setProductMaturity(supabase, PRODUCT_ID, "beta", V1);
     expect(failed).toMatchObject({ ok: false, kind: "rpc" });
   });
 });

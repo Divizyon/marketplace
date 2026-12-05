@@ -37,8 +37,16 @@ function titled(title: string, content: ReactNode) {
 export default function EditProductPage({ params }: Params) {
   return (
     <section className="stack">
-      {/* Başlık ürünün durumuna göre değişir; Content içinde. */}
-      <Suspense fallback={<p className="muted">Yükleniyor…</p>}>
+      {/* Başlık ürünün durumuna göre değişir; Content içinde. Yüklenirken genel başlık gösterilir,
+          böylece sayfada her durumda tam bir h1 olur. */}
+      <Suspense
+        fallback={
+          <>
+            <h1>{EDIT_TITLE}</h1>
+            <p className="muted">Yükleniyor…</p>
+          </>
+        }
+      >
         <Content params={params} />
       </Suspense>
     </section>

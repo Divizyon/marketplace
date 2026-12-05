@@ -232,6 +232,7 @@ describe("getPublishedRevisionValues", () => {
   const ROW = {
     id: PRODUCT_ID,
     status: "published",
+    updated_at: "2026-12-05T09:00:00Z",
     slug: "kampus-rehberi",
     maturity: "beta",
     name: "Kampüs Rehberi",
@@ -254,11 +255,12 @@ describe("getPublishedRevisionValues", () => {
     const columns = query.select.mock.calls[0][0];
     expect(columns).toContain("product_technologies(technology_code)");
     expect(columns).toContain("video_url");
+    expect(columns).toContain("updated_at"); // olgunluk kaydının sürümü (Ö-2)
     expect(query.eq).toHaveBeenCalledWith("id", PRODUCT_ID);
     expect(query.eq).toHaveBeenCalledWith("is_deleted", false);
   });
 
-  it("değerleri ad kümesi biçiminde, slug ve maturity'yi ayrı döner", async () => {
+  it("değerleri ad kümesi biçiminde; slug, maturity ve ürünün sürümünü ayrı döner", async () => {
     maybeSingle.mockResolvedValue({ data: ROW, error: null });
     await expect(getPublishedRevisionValues(PRODUCT_ID)).resolves.toEqual({
       ok: true,
@@ -267,6 +269,7 @@ describe("getPublishedRevisionValues", () => {
         product: {
           id: PRODUCT_ID,
           status: "published",
+          updated_at: "2026-12-05T09:00:00Z",
           slug: "kampus-rehberi",
           maturity: "beta",
           values: {

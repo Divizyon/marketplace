@@ -95,3 +95,9 @@ export type RevisionVersion = { id: string; updated_at: string };
  * `hasChanges` kayıtlı revizyonda en az bir değişiklik olup olmadığıdır ("İncelemeye Gönder").
  */
 export type RevisionActionState = FormState & { revision?: RevisionVersion; hasChanges?: boolean };
+
+/**
+ * Yayındaki üründe olgunluk kaydının durumu. Başarıda ürünün yeni `updated_at`'i döner; form bunu
+ * gizli alanda taşır, sonraki kayıt bu sürüme koşullu olur (Ö-2).
+ */
+export type MaturityActionState = FormState & { updatedAt?: string };

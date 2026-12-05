@@ -9,6 +9,7 @@ const V1 = "2026-12-05T10:00:00.000000+00:00";
 const PUBLISHED: PublishedRevisionSource = {
   id: PRODUCT_ID,
   status: "published",
+  updated_at: V1,
   slug: "kampus-rehberi",
   maturity: "beta",
   values: {

@@ -1,72 +1,57 @@
 /**
- * ⚠️ TAHMİNİ İMZA — Tech Lead'in divizyon-veri PR'ı gelince db:types ile doğrulanacak.
+ * Revizyon fonksiyonları (T-006 · US-1.1.5). İmzalar `lib/database.types.ts`'ten gelir
+ * (`npm run db:types`, Tech Lead'in divizyon-veri PR'ı). Hepsi `security definer`; kullanıcı içeride
+ * `auth.uid()` ile alınır, ürün ekibi üyeliği ve ürünün yayında olması fonksiyonun içinde de
+ * denetlenir. Uygulama `product_revisions`, `products` ve `product_technologies`'e doğrudan YAZMAZ.
  *
- * Revizyon fonksiyonları (T-006 · US-1.1.5) veritabanında ve `lib/database.types.ts`'te HENÜZ YOK.
- * Adlar, parametreler ve dönüş tipleri öneridir (repo dışı not: changes-bicimi.md, "Uygulamanın
- * beklediği fonksiyonlar"). Hepsi `security definer` beklenir; kullanıcı içeride `auth.uid()` ile
- * alınır, ürün ekibi üyeliği ve ürünün yayında olması fonksiyonun içinde de denetlenir. Uygulama
- * `product_revisions`, `products` ve `product_technologies`'e doğrudan YAZMAZ.
- *
- * save_product_revision(p_product_id uuid, p_revision_updated_at timestamptz | null, p_changes jsonb)
- *   → table(revision_id uuid, updated_at timestamptz)
+ * save_product_revision(p_product_id, p_revision_updated_at, p_changes) → { revision_id, updated_at }[]
  *   - null sürüm = "açık revizyon yok" koşulu (yeni draft açılır); dolu sürüm = draft revizyonun
  *     `updated_at`'i eşit olmalı, `changes` tamamen değiştirilir
  *   - koşul tutmazsa boş sonuç (satır yok) → çakışma
- * submit_product_revision(p_revision_id uuid, p_updated_at timestamptz) → timestamptz | null
- *   - draft → pending; koşul tutmazsa null
- * withdraw_product_revision(p_revision_id uuid) → boolean
- *   - pending → withdrawn (son durum, decided_at); aynı anda karar verildiyse false
- * set_product_maturity(p_product_id uuid, p_maturity text | null) → timestamptz | null
+ * submit_product_revision(p_revision_id, p_updated_at) → yeni updated_at; koşul tutmazsa null
+ * withdraw_product_revision(p_revision_id) → boolean; aynı anda karar verildiyse false
+ * set_product_maturity(p_product_id, p_maturity, p_updated_at) → ürünün yeni updated_at'i
  *   - p_maturity null: seviye kaldırılır
- *   - yayındaki üründe olgunluk anında yazılır; koşul tutmazsa null
- *   - set_product_maturity sürüm koşulu almıyor; aynı anda iki seçimde son kayıt geçerli.
- *     Tech Lead'e soruldu.
+ *   - ürünün `updated_at`'ine koşullu (Ö-2, Tech Lead); koşul tutmazsa null → çakışma
  *
- * apply_product_revision(p_revision_id uuid): iç fonksiyon, uygulama çağırmaz.
- *   TODO(T-020): Program Ekibi'nin onayı bu fonksiyonu çağırır; yalnızca `changes`'teki anahtarlar yazılır.
+ * Çakışmada hata yerine null/boş sonuç dönmesi Tech Lead'e soruldu; hata dönerse "rpc" türüne düşer.
  *
- * Tahmini tipler YALNIZCA bu dosyada (`ExpectedRevisionFunctions`). `npm run db:types` gerçek
- * imzaları getirince bu tip ve `marketplace()` içindeki cast silinir; imza farklıysa derleyici
- * yalnızca bu dosyayı gösterir.
+ * apply_product_revision(p_revision_id): iç fonksiyon; üretilen tiplerde görünse de uygulama ASLA
+ *   çağırmaz. TODO(T-020): Program Ekibi'nin onayı bu fonksiyonu çağırır; yalnızca `changes`'teki
+ *   anahtarlar yazılır.
  */
 import "server-only";
-import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
+import type { PostgrestError } from "@supabase/supabase-js";
 import type { Database, Json } from "@/lib/database.types";
 import type { createClient } from "@/lib/supabase/server";
 import type { RevisionChanges, RevisionVersion } from "./revision-types";
 
-type ExpectedRevisionFunctions = {
-  save_product_revision: {
-    Args: { p_product_id: string; p_revision_updated_at: string | null; p_changes: Json };
-    Returns: { revision_id: string; updated_at: string }[];
-  };
-  submit_product_revision: {
-    Args: { p_revision_id: string; p_updated_at: string };
-    Returns: string | null;
-  };
-  withdraw_product_revision: {
-    Args: { p_revision_id: string };
-    Returns: boolean;
-  };
-  set_product_maturity: {
-    Args: { p_product_id: string; p_maturity: string | null };
-    Returns: string | null;
-  };
-};
+type MarketplaceFunctions = Database["marketplace"]["Functions"];
 
-type DatabaseWithRevisionFunctions = Omit<Database, "marketplace"> & {
-  marketplace: Omit<Database["marketplace"], "Functions"> & {
-    Functions: Database["marketplace"]["Functions"] & ExpectedRevisionFunctions;
-  };
-};
+/** Uygulamanın çağırdığı fonksiyonlar; `apply_product_revision` bilerek dışarıda. */
+type RevisionFunction =
+  | "save_product_revision"
+  | "submit_product_revision"
+  | "withdraw_product_revision"
+  | "set_product_maturity";
+
+/** null gidebilen argümanlar (rpc.ts'teki `WithNullableFields` kalıbı). */
+type NullableArg = "p_revision_updated_at" | "p_maturity";
+
+type WithNullableArgs<T> = { [K in keyof T]: K extends NullableArg ? T[K] | null : T[K] };
+
+type RevisionArgs<F extends RevisionFunction> = WithNullableArgs<MarketplaceFunctions[F]["Args"]>;
 
 type ServerClient = Awaited<ReturnType<typeof createClient>>;
 
-function marketplace(supabase: ServerClient) {
-  // Gerçek tipler gelince bu cast kalkar (dosya başındaki nota bakın).
-  return (supabase as unknown as SupabaseClient<DatabaseWithRevisionFunctions>).schema(
-    "marketplace",
-  );
+function callRevisionRpc<F extends RevisionFunction>(
+  supabase: ServerClient,
+  fn: F,
+  args: RevisionArgs<F>,
+) {
+  // Postgres fonksiyon argümanları null bilgisi taşımaz, gen types non-null yazar. İlk kayıtta
+  // p_revision_updated_at (açık revizyon yok) ve seviye kaldırılınca p_maturity null gider.
+  return supabase.schema("marketplace").rpc(fn, args as MarketplaceFunctions[F]["Args"]);
 }
 
 export type RevisionRpcResult<T> =
@@ -85,7 +70,7 @@ export async function saveProductRevision(
   currentUpdatedAt: string | null,
   changes: RevisionChanges,
 ): Promise<RevisionRpcResult<RevisionVersion>> {
-  const { data, error } = await marketplace(supabase).rpc("save_product_revision", {
+  const { data, error } = await callRevisionRpc(supabase, "save_product_revision", {
     p_product_id: productId,
     p_revision_updated_at: currentUpdatedAt,
     p_changes: changes as Json,
@@ -101,21 +86,23 @@ export async function submitProductRevision(
   supabase: ServerClient,
   revision: RevisionVersion,
 ): Promise<RevisionRpcResult<RevisionVersion>> {
-  const { data, error } = await marketplace(supabase).rpc("submit_product_revision", {
+  const { data, error } = await callRevisionRpc(supabase, "submit_product_revision", {
     p_revision_id: revision.id,
     p_updated_at: revision.updated_at,
   });
   if (error) return { ok: false, kind: "rpc", error };
-  if (!data) return { ok: false, kind: "conflict" };
-  return { ok: true, data: { id: revision.id, updated_at: data } };
+  // Üretilen tip `string` der; koşul tutmazsa fonksiyon `null` döner.
+  const updatedAt: string | null = data;
+  if (!updatedAt) return { ok: false, kind: "conflict" };
+  return { ok: true, data: { id: revision.id, updated_at: updatedAt } };
 }
 
-/** pending → withdrawn. Aynı anda karar verildiyse çakışma. */
+/** pending → withdrawn. Aynı anda karar verildiyse çakışma. Durum koşulu yeterli, sürüm yok. */
 export async function withdrawProductRevision(
   supabase: ServerClient,
   revisionId: string,
 ): Promise<RevisionRpcResult<null>> {
-  const { data, error } = await marketplace(supabase).rpc("withdraw_product_revision", {
+  const { data, error } = await callRevisionRpc(supabase, "withdraw_product_revision", {
     p_revision_id: revisionId,
   });
   if (error) return { ok: false, kind: "rpc", error };
@@ -123,17 +110,24 @@ export async function withdrawProductRevision(
   return { ok: true, data: null };
 }
 
-/** Yayındaki üründe olgunluk seviyesi, incelemesiz. Ürünün yeni `updated_at`'ini döner. */
+/**
+ * Yayındaki üründe olgunluk seviyesi, incelemesiz. Ürünün `updated_at`'ine koşullu (Ö-2); ürünün
+ * yeni `updated_at`'ini döner.
+ */
 export async function setProductMaturity(
   supabase: ServerClient,
   productId: string,
   maturity: string | null,
+  productUpdatedAt: string,
 ): Promise<RevisionRpcResult<string>> {
-  const { data, error } = await marketplace(supabase).rpc("set_product_maturity", {
+  const { data, error } = await callRevisionRpc(supabase, "set_product_maturity", {
     p_product_id: productId,
     p_maturity: maturity,
+    p_updated_at: productUpdatedAt,
   });
   if (error) return { ok: false, kind: "rpc", error };
-  if (!data) return { ok: false, kind: "conflict" };
-  return { ok: true, data };
+  // Üretilen tip `string` der; koşul tutmazsa fonksiyon `null` döner.
+  const updatedAt: string | null = data;
+  if (!updatedAt) return { ok: false, kind: "conflict" };
+  return { ok: true, data: updatedAt };
 }

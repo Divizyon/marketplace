@@ -97,6 +97,7 @@ export async function PublishedProductEditor({ productId }: { productId: string 
 
       <PublishedMaturityControl
         productId={productId}
+        productUpdatedAt={product.updated_at}
         options={options.data.maturity_levels}
         maturity={product.maturity}
         hasLiveEligibleLink={links.data}

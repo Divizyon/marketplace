@@ -5,11 +5,15 @@
 import type { RevisionValues } from "./revision-types";
 import type { ProductDraft } from "./types";
 
-/** Gizli alan adları. `product_id` ürün formuyla aynı ad; sürüm revizyonun kendi `updated_at`'idir. */
+/**
+ * Gizli alan adları. `product_id` ürün formuyla aynı ad. Revizyon formunda sürüm revizyonun kendi
+ * `updated_at`'idir; olgunluk formunda ürünün `updated_at`'i (Ö-2).
+ */
 export const REVISION_VERSION_FIELDS = {
   productId: "product_id",
   revisionId: "revision_id",
   revisionUpdatedAt: "revision_updated_at",
+  productUpdatedAt: "product_updated_at",
 } as const;
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -34,6 +38,22 @@ export function parseRevisionSaveVersion(
   if (!updatedAt) return { ok: true, productId, revisionUpdatedAt: null };
   if (!isTimestamp(updatedAt)) return { ok: false };
   return { ok: true, productId, revisionUpdatedAt: updatedAt };
+}
+
+/**
+ * Olgunluk kaydı için: ürün id'si (uuid) ve ürünün sürümü zorunlu, sürüm geçerli bir zaman olmalı.
+ * `set_product_maturity` ürünün `updated_at`'ine koşulludur (Ö-2, Tech Lead).
+ */
+export function parseMaturityVersion(
+  formData: FormData,
+):
+  | { ok: true; productId: string; productUpdatedAt: string }
+  | { ok: false; productId: string | null } {
+  const productId = read(formData, REVISION_VERSION_FIELDS.productId);
+  const updatedAt = read(formData, REVISION_VERSION_FIELDS.productUpdatedAt);
+  if (!UUID_PATTERN.test(productId)) return { ok: false, productId: null };
+  if (!updatedAt || !isTimestamp(updatedAt)) return { ok: false, productId };
+  return { ok: true, productId, productUpdatedAt: updatedAt };
 }
 
 /**

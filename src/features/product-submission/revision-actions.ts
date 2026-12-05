@@ -16,13 +16,13 @@ import {
   withdrawProductRevision,
 } from "./revision-rpc";
 import {
+  parseMaturityVersion,
   parseRevisionRef,
   parseRevisionSaveVersion,
   prepareRevisionFormData,
-  REVISION_VERSION_FIELDS,
   toRevisionValues,
 } from "./revision-schemas";
-import type { RevisionActionState } from "./revision-types";
+import type { MaturityActionState, RevisionActionState } from "./revision-types";
 import {
   isMaturityAllowed,
   MATURITY_LIVE_LOCKED_ERROR,
@@ -52,11 +52,9 @@ const MESSAGES = {
   withdrawFailed: "Güncelleme şu an geri çekilemedi. Lütfen tekrar deneyin.",
   maturityInvalid: "Listeden geçerli bir olgunluk seviyesi seçin.",
   maturityConflict:
-    "Olgunluk seviyesi kaydedilemedi: ürün artık yayında değil ya da erişiminiz yok. Sayfayı yenileyin.",
+    "Olgunluk seviyesi kaydedilmedi: başka biri ürünü daha yeni kaydetmiş ya da ürün artık yayında değil. Üzerine yazılmadı; sayfayı yenileyip tekrar deneyin.",
   maturityFailed: "Olgunluk seviyesi şu an kaydedilemedi. Lütfen tekrar deneyin.",
 } as const;
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const productPath = (productId: string) => `/products/${productId}`;
 
@@ -212,16 +210,17 @@ export async function withdrawRevision(_prev: FormState, formData: FormData): Pr
  * Yayındaki ürünün olgunluk seviyesi: incelemesiz, anında yansır (US-1.4.1). Sabit liste
  * `maturity_levels`'tan; "Yayında" yalnızca üründe canlı demo, App Store ya da Google Play
  * bağlantısı varsa (AC-1.4.1-02). Boş seçim seviyeyi kaldırır (olgunluk isteğe bağlı). Revizyona girmez.
+ * Ürünün `updated_at`'ine koşullu (Ö-2, Tech Lead): başka biri ürünü daha yeni kaydettiyse üzerine
+ * yazılmaz, çakışma mesajı döner. Başarıda ürünün yeni `updated_at`'i döner; form onu taşır.
  */
 export async function setPublishedMaturity(
-  _prev: FormState,
+  _prev: MaturityActionState,
   formData: FormData,
-): Promise<FormState> {
-  const rawId = formData.get(REVISION_VERSION_FIELDS.productId);
-  const productId = typeof rawId === "string" ? rawId.trim() : "";
-  const valid = UUID.test(productId);
-  await requireUser(valid ? productPath(productId) : "/products");
-  if (!valid) return { error: MESSAGES.invalidForm };
+): Promise<MaturityActionState> {
+  const version = parseMaturityVersion(formData);
+  await requireUser(version.productId ? productPath(version.productId) : "/products");
+  if (!version.ok) return { error: MESSAGES.invalidForm };
+  const { productId, productUpdatedAt } = version;
 
   await requireProductMember(productId);
 
@@ -249,10 +248,10 @@ export async function setPublishedMaturity(
   }
 
   const supabase = await createClient();
-  const result = await setProductMaturity(supabase, productId, maturity);
+  const result = await setProductMaturity(supabase, productId, maturity, productUpdatedAt);
   if (result.ok) {
     refresh(); // vitrin ve ekran yeni seviyeyi göstersin
-    return { success: true };
+    return { success: true, updatedAt: result.data };
   }
   if (result.kind === "conflict") return { error: MESSAGES.maturityConflict };
   log("setPublishedMaturity · set_product_maturity", result.error);

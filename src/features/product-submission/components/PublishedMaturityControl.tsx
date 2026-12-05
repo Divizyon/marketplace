@@ -1,36 +1,43 @@
 "use client";
 
 import { startTransition, useActionState, useState, type FormEvent } from "react";
-import type { FormState } from "@/shared/result";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
 import { REVISION_VERSION_FIELDS } from "../revision-schemas";
+import type { MaturityActionState } from "../revision-types";
 import type { MaturityOption } from "../types";
 import { MaturityField } from "./MaturityField";
 
-const INITIAL_STATE: FormState = {};
+const INITIAL_STATE: MaturityActionState = {};
 
 /**
  * Yayındaki üründe olgunluk seviyesi (US-1.4.1, T-006): incelemeye gitmez, kaydedilince hemen
  * yansır. Seçim ve "Yayında" kuralı (AC-1.4.1-02) taslak formundakiyle aynıdır (MaturityField);
  * seviye isteğe bağlıdır, "Seçimi kaldır" ile boşaltılabilir. "Olgunluğu kaydet" seçim kayıtlı
  * değerden farklı değilse pasiftir. Kural sunucuda da aranır (setPublishedMaturity).
+ *
+ * Kayıt ürünün `updated_at`'ine koşulludur (Ö-2): sürüm gizli alanda taşınır, başarıda dönen yeni
+ * sürümle güncellenir; böylece aynı ekrandan arka arkaya kayıt çakışma vermez.
  */
 export function PublishedMaturityControl({
   productId,
+  productUpdatedAt,
   options,
   maturity,
   hasLiveEligibleLink,
   action,
 }: {
   productId: string;
+  /** Ürünün `updated_at`'i; olgunluk kaydı buna koşulludur. */
+  productUpdatedAt: string;
   options: MaturityOption[];
   /** Kayıtlı seviye kodu; yoksa `null`. */
   maturity: string | null;
   hasLiveEligibleLink: boolean;
-  action: (prev: FormState, formData: FormData) => Promise<FormState>;
+  action: (prev: MaturityActionState, formData: FormData) => Promise<MaturityActionState>;
 }) {
   const [state, formAction, pending] = useActionState(action, INITIAL_STATE);
   const [saved, setSaved] = useState(maturity ?? "");
+  const [version, setVersion] = useState(productUpdatedAt);
   const [selected, setSelected] = useState(maturity ?? "");
   // Gönderilen seçim; başarı yanıtında kayıtlı değer olur.
   const [submitted, setSubmitted] = useState(saved);
@@ -39,7 +46,10 @@ export function PublishedMaturityControl({
   const [seenState, setSeenState] = useState(state);
   if (seenState !== state) {
     setSeenState(state);
-    if (state.success) setSaved(submitted);
+    if (state.success) {
+      setSaved(submitted);
+      if (state.updatedAt) setVersion(state.updatedAt);
+    }
   }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -63,6 +73,12 @@ export function PublishedMaturityControl({
         </p>
       ) : null}
       <input type="hidden" name={REVISION_VERSION_FIELDS.productId} value={productId} readOnly />
+      <input
+        type="hidden"
+        name={REVISION_VERSION_FIELDS.productUpdatedAt}
+        value={version}
+        readOnly
+      />
       <MaturityField
         options={options}
         value={selected}

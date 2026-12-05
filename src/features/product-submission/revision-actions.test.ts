@@ -72,6 +72,7 @@ const DESCRIPTION = "a".repeat(300);
 const PUBLISHED = {
   id: PRODUCT_ID,
   status: "published",
+  updated_at: V1,
   slug: "kampus-rehberi",
   maturity: "beta",
   values: {
@@ -440,13 +441,14 @@ describe("withdrawRevision", () => {
 });
 
 describe("setPublishedMaturity", () => {
-  const maturityForm = (maturity: string) => form({ product_id: PRODUCT_ID, maturity });
+  const maturityForm = (maturity: string) =>
+    form({ product_id: PRODUCT_ID, product_updated_at: V1, maturity });
 
-  it("seviyeyi incelemesiz yazar", async () => {
+  it("seviyeyi incelemesiz, ürünün sürümüne koşullu yazar; yeni sürümü döner (Ö-2)", async () => {
     const state = await setPublishedMaturity({}, maturityForm("beta"));
     expect(requireProductMember).toHaveBeenCalledWith(PRODUCT_ID);
-    expect(setProductMaturity).toHaveBeenCalledExactlyOnceWith(SUPABASE, PRODUCT_ID, "beta");
-    expect(state).toEqual({ success: true });
+    expect(setProductMaturity).toHaveBeenCalledExactlyOnceWith(SUPABASE, PRODUCT_ID, "beta", V1);
+    expect(state).toEqual({ success: true, updatedAt: V2 });
     expect(refresh).toHaveBeenCalledOnce();
   });
 
@@ -463,13 +465,13 @@ describe("setPublishedMaturity", () => {
 
   it("boş seçim seviyeyi kaldırır (null); liste ve bağlantı kontrolüne gerek yok", async () => {
     const state = await setPublishedMaturity({}, maturityForm(""));
-    expect(state).toEqual({ success: true });
-    expect(setProductMaturity).toHaveBeenCalledExactlyOnceWith(SUPABASE, PRODUCT_ID, null);
+    expect(state).toEqual({ success: true, updatedAt: V2 });
+    expect(setProductMaturity).toHaveBeenCalledExactlyOnceWith(SUPABASE, PRODUCT_ID, null, V1);
     expect(hasLiveEligibleLink).not.toHaveBeenCalled();
 
     setProductMaturity.mockClear();
-    await setPublishedMaturity({}, form({ product_id: PRODUCT_ID }));
-    expect(setProductMaturity).toHaveBeenCalledExactlyOnceWith(SUPABASE, PRODUCT_ID, null);
+    await setPublishedMaturity({}, form({ product_id: PRODUCT_ID, product_updated_at: V1 }));
+    expect(setProductMaturity).toHaveBeenCalledExactlyOnceWith(SUPABASE, PRODUCT_ID, null, V1);
   });
 
   it("listede olmayan seviye", async () => {
@@ -488,11 +490,13 @@ describe("setPublishedMaturity", () => {
     expect(setProductMaturity).not.toHaveBeenCalled();
   });
 
-  it("çakışma ve hata", async () => {
+  it("çakışma (sürüm koşulu tutmadı) ve hata", async () => {
     setProductMaturity.mockResolvedValueOnce({ ok: false, kind: "conflict" });
-    expect((await setPublishedMaturity({}, maturityForm("beta"))).error).toMatch(
-      /Sayfayı yenileyin/,
-    );
+    const conflict = await setPublishedMaturity({}, maturityForm("beta"));
+    expect(conflict.error).toMatch(/başka biri ürünü daha yeni kaydetmiş/);
+    expect(conflict.error).toMatch(/Üzerine yazılmadı; sayfayı yenileyip/);
+    expect(conflict.updatedAt).toBeUndefined();
+    expect(refresh).not.toHaveBeenCalled();
 
     setProductMaturity.mockResolvedValueOnce({
       ok: false,
@@ -505,8 +509,26 @@ describe("setPublishedMaturity", () => {
   });
 
   it("geçersiz ürün id'si", async () => {
-    const state = await setPublishedMaturity({}, form({ product_id: "x", maturity: "beta" }));
+    const state = await setPublishedMaturity(
+      {},
+      form({ product_id: "x", product_updated_at: V1, maturity: "beta" }),
+    );
     expect(state.error).toMatch(/Form bilgisi geçersiz/);
+    expect(requireUser).toHaveBeenCalledWith("/products");
     expect(requireProductMember).not.toHaveBeenCalled();
   });
+
+  it.each([[{}], [{ product_updated_at: "" }], [{ product_updated_at: "dün" }]])(
+    "ürünün sürümü eksik ya da geçersizse yazılmaz (%j)",
+    async (extra) => {
+      const state = await setPublishedMaturity(
+        {},
+        form({ product_id: PRODUCT_ID, maturity: "beta", ...extra }),
+      );
+      expect(state.error).toMatch(/Form bilgisi geçersiz/);
+      expect(requireUser).toHaveBeenCalledWith(`/products/${PRODUCT_ID}`);
+      expect(requireProductMember).not.toHaveBeenCalled();
+      expect(setProductMaturity).not.toHaveBeenCalled();
+    },
+  );
 });

@@ -59,6 +59,7 @@ const OPTIONS = {
 const PUBLISHED = {
   id: PRODUCT_ID,
   status: "published",
+  updated_at: "2026-12-05T09:00:00.000000+00:00",
   slug: "yayindaki-urun",
   maturity: "beta",
   values: {
@@ -222,7 +223,12 @@ describe("PublishedProductEditor", () => {
   it("olgunluk formda değil, ayrı kontrolde; ekip sayfasına bağlantı", async () => {
     await renderEditor();
     expect(screen.getAllByRole("group", { name: /Olgunluk seviyesi/ })).toHaveLength(1);
-    expect(screen.getByRole("button", { name: "Olgunluğu kaydet" })).toBeInTheDocument();
+    const maturitySave = screen.getByRole("button", { name: "Olgunluğu kaydet" });
+    // Olgunluk kaydı ürünün sürümüne koşullu (Ö-2): ürünün updated_at'i formda taşınır.
+    const maturityForm = maturitySave.closest("form");
+    expect(maturityForm?.querySelector('input[name="product_updated_at"]')).toHaveValue(
+      PUBLISHED.updated_at,
+    );
     expect(screen.getByRole("link", { name: "Ürün ekibini yönet" })).toHaveAttribute(
       "href",
       `/products/${PRODUCT_ID}/team`,

@@ -146,12 +146,14 @@ export async function getLatestRejectedRevision(
 }
 
 const PUBLISHED_COLUMNS =
-  "id, status, slug, maturity, name, summary, description, category, platform, source, partner_id, support_email, video_url, product_technologies(technology_code)" as const;
+  "id, status, updated_at, slug, maturity, name, summary, description, category, platform, source, partner_id, support_email, video_url, product_technologies(technology_code)" as const;
 
 /** Fark hesabı için ürünün yayındaki değerleri ve revizyona girmeyen alanları. */
 export type PublishedRevisionSource = {
   id: string;
   status: ProductStatus;
+  /** Ürünün sürümü; olgunluk kaydı buna koşulludur (Ö-2). Revizyonun sürümü değildir. */
+  updated_at: string;
   /** Revizyona girmez; doğrulamada yayındaki değer kullanılır. */
   slug: string | null;
   /** Revizyona girmez; ayrı ve incelemesiz yazılır. */
@@ -190,6 +192,7 @@ export async function getPublishedRevisionValues(
       id: data.id,
       // status: check kısıtlı kolon, üretilen tipte string (listMyProducts'taki not).
       status: data.status as ProductStatus,
+      updated_at: data.updated_at,
       slug: data.slug,
       maturity: data.maturity,
       values: {
