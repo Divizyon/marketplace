@@ -1,51 +1,40 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { requireProductMember } from "./permissions";
 
-// Oturum taklit edilir: session.ts gerçek haliyle çalışır, altındaki Supabase istemcisi ve
-// next/navigation redirect'i taklittir. Supabase'e gidilmez, kullanıcı sentetiktir.
 vi.mock("server-only", () => ({}));
 
-let sessionUser: { id: string } | null;
-vi.mock("@/lib/supabase/server", () => ({
-  createClient: async () => ({
-    auth: { getUser: async () => ({ data: { user: sessionUser } }) },
-  }),
-}));
+const requireUser = vi.fn();
+vi.mock("./session", () => ({ requireUser: () => requireUser() }));
 
-const redirect = vi.fn((url: string) => {
-  throw new Error(`NEXT_REDIRECT;${url}`);
-});
-vi.mock("next/navigation", () => ({ redirect: (url: string) => redirect(url) }));
+const rpc = vi.fn();
+const schema = vi.fn(() => ({ rpc }));
+vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({ schema }) }));
 
-const { canCreateProduct, requireProductCreator } = await import("./permissions");
-
-const USER = { id: "00000000-0000-4000-8000-000000000001" };
+const PRODUCT_ID = "00000000-0000-4000-8000-000000000001";
 
 beforeEach(() => {
   vi.clearAllMocks();
-  sessionUser = null;
+  requireUser.mockResolvedValue({ id: "user-1" });
 });
 
-describe("canCreateProduct (AC-1.1.1-09)", () => {
-  it("oturum varsa true", async () => {
-    sessionUser = USER;
-    await expect(canCreateProduct()).resolves.toBe(true);
+describe("requireProductMember", () => {
+  it("üyeyse çözülür ve marketplace.is_product_member çağrılır", async () => {
+    rpc.mockResolvedValue({ data: true, error: null });
+    await expect(requireProductMember(PRODUCT_ID)).resolves.toBeUndefined();
+    expect(requireUser).toHaveBeenCalledOnce();
+    expect(schema).toHaveBeenCalledWith("marketplace");
+    expect(rpc).toHaveBeenCalledWith("is_product_member", { p_product_id: PRODUCT_ID });
   });
 
-  it("oturum yoksa false; fırlatmaz, yönlendirmez", async () => {
-    await expect(canCreateProduct()).resolves.toBe(false);
-    expect(redirect).not.toHaveBeenCalled();
-  });
-});
-
-describe("requireProductCreator (AC-1.1.1-09)", () => {
-  it("oturum varsa geçer", async () => {
-    sessionUser = USER;
-    await expect(requireProductCreator()).resolves.toBeUndefined();
-    expect(redirect).not.toHaveBeenCalled();
+  it("üye değilse fırlatır", async () => {
+    rpc.mockResolvedValue({ data: false, error: null });
+    await expect(requireProductMember(PRODUCT_ID)).rejects.toThrow("ekibinde değilsiniz");
   });
 
-  it("oturum yoksa /login'e yönlendirir", async () => {
-    await expect(requireProductCreator()).rejects.toThrow("NEXT_REDIRECT");
-    expect(redirect).toHaveBeenCalledWith("/login");
+  it("RPC hatasında fırlatır", async () => {
+    rpc.mockResolvedValue({ data: null, error: { message: "bağlantı yok" } });
+    await expect(requireProductMember(PRODUCT_ID)).rejects.toThrow(
+      "Üyelik kontrolü yapılamadı: bağlantı yok",
+    );
   });
 });
