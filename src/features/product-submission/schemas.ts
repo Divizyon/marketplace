@@ -31,8 +31,8 @@ export const TECHNOLOGIES_LIMIT_ERROR = `En fazla ${MAX_TECHNOLOGIES} teknoloji 
 
 /**
  * Ürün sayfa adresi (slug) uzunluk sınırı. Taslakta yalnızca `max`, gönderimde `min`–`max` aranır.
- * TODO(varsayım): ADR v8 §4.4 slug için yalnızca "zorunlu, benzersiz, geçerli adres biçiminde" diyor;
- * 3–60 Tech Lead'e sorulan varsayımdır. Yanıt gelince yalnızca buradan güncellenir.
+ * ADR v8 §4.4 slug için "zorunlu, benzersiz, geçerli adres biçiminde" der; uzunluk 3–60 kalıcıdır
+ * (Tech Lead kararı, ADR'a işlenecek).
  */
 export const SLUG_LIMITS = { min: 3, max: 60 } as const;
 

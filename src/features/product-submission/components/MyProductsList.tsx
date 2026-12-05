@@ -14,6 +14,21 @@ function href({ status, page }: ListParams): string {
   return s ? `/products?${s}` : "/products";
 }
 
+/**
+ * AC-1.1.1-09: yalnızca oluşturma yetkisi olana görünür (karar sayfada, lib/auth); liste boş ya da
+ * dolu olması fark etmez. Ekrandaki tek "Yeni Ürün Oluştur" bağlantısı budur.
+ */
+function NewProductLink({ canCreate }: { canCreate: boolean }) {
+  if (!canCreate) return null;
+  return (
+    <div>
+      <Link href="/products/new" className="badge">
+        Yeni Ürün Oluştur
+      </Link>
+    </div>
+  );
+}
+
 /** Saf bileşen: veri çekmez; liste, filtre ve sayfalama (AC-1.1.3-01…05). */
 export function MyProductsList({ items, total, status, page, canCreate }: Props) {
   // "Henüz bir ürününüz yok" yalnızca filtresiz ilk sayfada; aksi halde boş sonuç ayrı mesajdır.
@@ -21,14 +36,7 @@ export function MyProductsList({ items, total, status, page, canCreate }: Props)
     return (
       <div className="stack">
         <p className="muted">Henüz bir ürününüz yok</p>
-        {/* AC-1.1.1-09: yalnızca oluşturma yetkisi olana görünür (karar sayfada, lib/auth). */}
-        {canCreate ? (
-          <div>
-            <Link href="/products/new" className="badge">
-              Yeni Ürün Oluştur
-            </Link>
-          </div>
-        ) : null}
+        <NewProductLink canCreate={canCreate} />
       </div>
     );
   }
@@ -37,6 +45,7 @@ export function MyProductsList({ items, total, status, page, canCreate }: Props)
 
   return (
     <div className="stack">
+      <NewProductLink canCreate={canCreate} />
       <nav aria-label="Durum filtresi">
         <ul>
           <li>

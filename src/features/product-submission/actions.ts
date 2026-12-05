@@ -97,16 +97,13 @@ function isSlugConflict(error: Pick<PostgrestError, "code" | "message" | "detail
 }
 
 /**
- * Teknoloji etiketi sınırı ihlali. VARSAYIM: kısıt adı şema #3'te belirtilmiyor; kısıtın adı ya da
- * hata metni (mesaj, ayrıntı, ipucu) "technolog" içerir. Diğer 23514'ler genel kayıt hatasına düşer.
+ * Teknoloji etiketi sınırı ihlali. Kaynak: check_product_limits tetikleyicisi (Tech Lead, 5 Ara);
+ * adlı kısıt yoktur, tetikleyici 23514'ü "bir üründe en fazla 5 teknoloji etiketi olabilir"
+ * mesajıyla fırlatır. Diğer 23514'ler genel kayıt hatasına düşer.
  */
-function isTechnologiesLimitViolation(
-  error: Pick<PostgrestError, "code" | "message" | "details" | "hint"> | null,
-) {
+function isTechnologiesLimitViolation(error: Pick<PostgrestError, "code" | "message"> | null) {
   if (error?.code !== "23514") return false;
-  return [error.message, error.details, error.hint].some((text) =>
-    text?.toLowerCase().includes("technolog"),
-  );
+  return (error.message ?? "").toLocaleLowerCase("tr-TR").includes("teknoloji");
 }
 
 function log(where: string, error: PostgrestError | null) {

@@ -103,9 +103,36 @@ describe("MyProductsList", () => {
 
   it("canCreate=true iken boş ekranda tek bir Yeni Ürün Oluştur bağlantısı var (AC-1.1.1-09)", () => {
     view([], { canCreate: true });
+    expect(screen.getAllByRole("link", { name: "Yeni Ürün Oluştur" })).toHaveLength(1);
     expect(screen.getByRole("link", { name: "Yeni Ürün Oluştur" })).toHaveAttribute(
       "href",
       "/products/new",
     );
+  });
+  it("dolu listede canCreate=true iken tek bir Yeni Ürün Oluştur bağlantısı var (AC-1.1.1-09)", () => {
+    view([base], { canCreate: true });
+    const links = screen.getAllByRole("link", { name: "Yeni Ürün Oluştur" });
+    expect(links).toHaveLength(1);
+    expect(links[0]).toHaveAttribute("href", "/products/new");
+  });
+
+  it("dolu listede canCreate=false iken Yeni Ürün Oluştur bağlantısı yok (AC-1.1.1-09)", () => {
+    view([base], { canCreate: false });
+    expect(screen.queryByRole("link", { name: "Yeni Ürün Oluştur" })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["boş liste", [] as MyProduct[], {}],
+    ["dolu liste", [base], {}],
+    ["boş filtre sonucu", [] as MyProduct[], { status: "archived" }],
+    ["çok sayfalı liste", [base], { total: 45, page: 2 }],
+  ])("%s: en fazla bir Yeni Ürün Oluştur bağlantısı (AC-1.1.1-09)", (_, items, over) => {
+    for (const canCreate of [true, false]) {
+      const { unmount } = view(items, { ...over, canCreate });
+      expect(
+        screen.queryAllByRole("link", { name: "Yeni Ürün Oluştur" }).length,
+      ).toBeLessThanOrEqual(1);
+      unmount();
+    }
   });
 });

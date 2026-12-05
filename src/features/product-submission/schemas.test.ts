@@ -241,7 +241,7 @@ describe("clampToLimit · yazarken/yapıştırırken sınır", () => {
   });
 });
 
-describe("slug · uzunluk sınırı (varsayım: 3–60)", () => {
+describe("slug · uzunluk sınırı (3–60)", () => {
   it("sınır değerleri tek yerde: 3–60", () => {
     expect(SLUG_LIMITS).toEqual({ min: 3, max: 60 });
   });

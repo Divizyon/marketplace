@@ -226,10 +226,11 @@ describe("saveDraft · slug çakışması (AC-1.1.1-06)", () => {
 });
 
 describe("saveDraft · etiket sınırı (veritabanı 23514)", () => {
+  // check_product_limits tetikleyicisinin gerçek mesajı (Tech Lead, 5 Ara); adlı kısıt yok.
   const checkViolation = {
     code: "23514",
-    message: 'new row violates check constraint "product_technologies_max_5"',
-    details: "Failing row contains (...)",
+    message: "bir üründe en fazla 5 teknoloji etiketi olabilir",
+    details: null,
   };
 
   it("oluşturmada technologies alanına anlaşılır hata döner, iç metni göstermez", async () => {
@@ -238,7 +239,7 @@ describe("saveDraft · etiket sınırı (veritabanı 23514)", () => {
     expect(state).toEqual({
       fieldErrors: { technologies: "En fazla 5 teknoloji etiketi seçilebilir." },
     });
-    expect(JSON.stringify(state)).not.toMatch(/check constraint|product_technologies/);
+    expect(JSON.stringify(state)).not.toMatch(/bir üründe en fazla/);
   });
 
   it("güncellemede de technologies alanına döner, taslak bilgisini korur", async () => {
