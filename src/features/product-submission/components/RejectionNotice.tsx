@@ -17,13 +17,18 @@ const FIELD_LABELS: Record<string, string> = {
   links: "Bağlantılar",
 };
 
-type Props = { reason: string; fields: string[] | null };
+type Props = {
+  reason: string;
+  fields: string[] | null;
+  /** Başlık; verilmezse "Ürün geri çevrildi". Revizyon için "Güncelleme geri çevrildi" (T-006). */
+  title?: string;
+};
 
 /** Saf bileşen: Program Ekibi'nin ret gerekçesi ve işaretlenen alanlar (AC-1.1.2-03). */
-export function RejectionNotice({ reason, fields }: Props) {
+export function RejectionNotice({ reason, fields, title = "Ürün geri çevrildi" }: Props) {
   return (
     <section role="alert" aria-labelledby="rejection-title" className="alert stack">
-      <h2 id="rejection-title">Ürün geri çevrildi</h2>
+      <h2 id="rejection-title">{title}</h2>
       <p style={{ whiteSpace: "pre-wrap" }}>{reason}</p>
       {fields && fields.length > 0 ? (
         <div>
