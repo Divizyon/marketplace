@@ -22,6 +22,9 @@
  *   - set_product_maturity sürüm koşulu almıyor; aynı anda iki seçimde son kayıt geçerli.
  *     Tech Lead'e soruldu.
  *
+ * apply_product_revision(p_revision_id uuid): iç fonksiyon, uygulama çağırmaz.
+ *   TODO(T-020): Program Ekibi'nin onayı bu fonksiyonu çağırır; yalnızca `changes`'teki anahtarlar yazılır.
+ *
  * Tahmini tipler YALNIZCA bu dosyada (`ExpectedRevisionFunctions`). `npm run db:types` gerçek
  * imzaları getirince bu tip ve `marketplace()` içindeki cast silinir; imza farklıysa derleyici
  * yalnızca bu dosyayı gösterir.

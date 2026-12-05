@@ -50,7 +50,11 @@ export function revisionFieldKind(field: RevisionField): RevisionFieldKind {
   return REVISION_FIELD_KINDS[field];
 }
 
-/** Sonraki adım: görsel ve bağlantı revizyonu. Adlar ayrıldı; ilk aşamada kullanılmaz. */
+/**
+ * Sonraki adım: görsel ve bağlantı revizyonu. Adlar ayrıldı; ilk aşamada kullanılmaz.
+ * TODO(T-008/T-009): biçim (tam liste mi, ekle/çıkar mı) belirlenince REVISION_FIELDS'e taşınır;
+ * apply_product_revision ve RejectionNotice etiket haritası da güncellenir.
+ */
 export const REVISION_FIELDS_NEXT_STEP = ["images", "links"] as const;
 
 type ValueOf<K extends RevisionFieldKind> = K extends "codes" ? string[] : string | null;

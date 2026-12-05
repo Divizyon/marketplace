@@ -74,6 +74,9 @@ export function prepareRevisionFormData(formData: FormData, publishedSlug: strin
  * Doğrulanmış form verisinden revizyon değerleri. `video_url` ürün formunda yok (bağlantılar
  * ekranında); bu adımda yayındaki değer verilir, böylece fark çıkmaz ve `changes`'e girmez.
  * Sonraki adım: bağlantılarla birlikte.
+ *
+ * TODO(T-008/T-009): video_url bağlantı revizyonuyla `changes`'e girdiğinde bu fonksiyon yayındaki
+ * değeri değil, gelen değeri almalı; yoksa değişiklik sessizce kaybolur (K-5).
  */
 export function toRevisionValues(
   draft: ProductDraft,
