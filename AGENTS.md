@@ -78,7 +78,7 @@ Kodda yalnızca İngilizce karşılık kullanılır. Tüm adlar İngilizce snake
 | `npm test`             | Vitest + React Testing Library (`vitest run`)                |
 | `npm run test:watch`   | Vitest izleme modu                                           |
 | `npm run e2e`          | Playwright duman testleri (yerelde; S4'te CI'da yok)         |
-| `npm run db:types`     | `divizyon-veri`'den veritabanı tiplerini çeker               |
+| `npm run db:types`     | `dev` veritabanından tipleri üretir (Supabase CLI girişi)             |
 
 CI her PR'da `npm ci`, lint, typecheck, build ve test çalıştırır. Bir görevi bitti saymadan önce bunlar yerelde geçmelidir.
 
