@@ -56,8 +56,8 @@ export function parseRevisionRef(
 
 /**
  * Doğrulamaya girecek form verisi: slug ve maturity revizyona girmez (revision-types.ts).
- *  - slug yayındaki değerle değiştirilir: alan ekranda salt okunur (disabled alan gönderilmez);
- *    gönderim doğrulaması zorunluluğunu bu değerle geçer, gelen değer yok sayılır
+ *  - slug yayındaki değerle değiştirilir: alan ekranda salt okunur (readOnly, formla gönderilir)
+ *    ama gelen değere güvenilmez, yok sayılır; gönderim doğrulaması zorunluluğunu bu değerle geçer
  *  - maturity boşaltılır: ayrı ve incelemesiz action'la yazılır (setPublishedMaturity); "Yayında"
  *    kuralı burada aranmaz
  * Girdi değiştirilmez, kopya döner.

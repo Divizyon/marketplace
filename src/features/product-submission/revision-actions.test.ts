@@ -246,6 +246,23 @@ describe("saveRevision", () => {
     expect(saveProductRevision).not.toHaveBeenCalled();
   });
 
+  it("yayındaki slug geçersizse ne yapılacağını söyleyen hata döner", async () => {
+    getPublishedRevisionValues.mockResolvedValue({
+      ok: true,
+      data: { kind: "found", product: { ...PUBLISHED, slug: null } },
+    });
+    const state = await saveRevision(empty, productForm({ name: "Yeni Ad" }));
+    expect(state.fieldErrors?.slug).toMatch(/yayındaki değeriyle geçersiz.*Program Ekibi/);
+    expect(saveProductRevision).not.toHaveBeenCalled();
+
+    getPublishedRevisionValues.mockResolvedValue({
+      ok: true,
+      data: { kind: "found", product: { ...PUBLISHED, slug: "Geçersiz Adres" } },
+    });
+    const invalid = await saveRevision(empty, productForm({ name: "Yeni Ad" }));
+    expect(invalid.fieldErrors?.slug).toMatch(/Program Ekibi/);
+  });
+
   it("çakışma (boş sonuç ya da 23505) anlaşılır mesaj döner (AC-1.1.5-06)", async () => {
     saveProductRevision.mockResolvedValueOnce({ ok: false, kind: "conflict" });
     const conflict = await saveRevision(empty, productForm({ name: "Yeni Ad" }));
@@ -329,6 +346,32 @@ describe("submitRevision", () => {
     expect((await submitRevision(empty, ref())).error).toMatch(/incelemeye gönderilemedi/);
   });
 
+  it("yetki reddi akışı durdurur", async () => {
+    requireProductMember.mockRejectedValue(new Error("NEXT_HTTP_ERROR_FALLBACK;403"));
+    await expect(submitRevision(empty, ref())).rejects.toThrow();
+    expect(getOpenRevision).not.toHaveBeenCalled();
+    expect(submitProductRevision).not.toHaveBeenCalled();
+  });
+
+  it.each(["draft", "pending_review", "unpublished", "archived"])(
+    "%s üründe gönderilmez",
+    async (status) => {
+      getPublishedRevisionValues.mockResolvedValue({
+        ok: true,
+        data: { kind: "found", product: { ...PUBLISHED, status } },
+      });
+      const state = await submitRevision(empty, ref());
+      expect(state.error).toMatch(/yayında değil/);
+      expect(submitProductRevision).not.toHaveBeenCalled();
+    },
+  );
+
+  it("bulunamayan ürün", async () => {
+    getPublishedRevisionValues.mockResolvedValue({ ok: true, data: { kind: "not_found" } });
+    expect((await submitRevision(empty, ref())).error).toBe("Ürün bulunamadı.");
+    expect(submitProductRevision).not.toHaveBeenCalled();
+  });
+
   it("sürümsüz form geçersiz", async () => {
     const state = await submitRevision(empty, ref({ revision_updated_at: "" }));
     expect(state.error).toMatch(/Form bilgisi geçersiz/);
@@ -365,6 +408,25 @@ describe("withdrawRevision", () => {
     withdrawProductRevision.mockResolvedValueOnce({ ok: false, kind: "conflict" });
     expect((await withdrawRevision({}, ref)).error).toMatch(/az önce karar verildi/);
   });
+
+  it("yetki reddi akışı durdurur", async () => {
+    requireProductMember.mockRejectedValue(new Error("NEXT_HTTP_ERROR_FALLBACK;403"));
+    await expect(withdrawRevision({}, ref)).rejects.toThrow();
+    expect(getOpenRevision).not.toHaveBeenCalled();
+    expect(withdrawProductRevision).not.toHaveBeenCalled();
+  });
+
+  it.each(["draft", "pending_review", "unpublished", "archived"])(
+    "%s üründe geri çekilmez",
+    async (status) => {
+      getPublishedRevisionValues.mockResolvedValue({
+        ok: true,
+        data: { kind: "found", product: { ...PUBLISHED, status } },
+      });
+      expect((await withdrawRevision({}, ref)).error).toMatch(/yayında değil/);
+      expect(withdrawProductRevision).not.toHaveBeenCalled();
+    },
+  );
 
   it("hata loglanır", async () => {
     withdrawProductRevision.mockResolvedValue({

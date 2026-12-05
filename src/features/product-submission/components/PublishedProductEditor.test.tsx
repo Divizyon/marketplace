@@ -1,4 +1,5 @@
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // Sunucu modülleri taklit edilir; veritabanına gidilmez, veriler sentetiktir.
@@ -25,8 +26,9 @@ vi.mock("../revision-queries", () => ({
   getLatestRejectedRevision: (id: string) => getLatestRejectedRevision(id),
 }));
 
+const saveRevision = vi.fn();
 vi.mock("../revision-actions", () => ({
-  saveRevision: vi.fn(),
+  saveRevision: (...a: unknown[]) => saveRevision(...a),
   submitRevision: vi.fn(),
   withdrawRevision: vi.fn(),
   setPublishedMaturity: vi.fn(),
@@ -84,8 +86,12 @@ const DRAFT = {
 };
 
 async function renderEditor() {
-  render(await PublishedProductEditor({ productId: PRODUCT_ID }));
+  return render(await PublishedProductEditor({ productId: PRODUCT_ID }));
 }
+
+const V2 = "2026-12-05T10:05:00+00:00";
+const revisionVersion = (container: HTMLElement) =>
+  container.querySelector<HTMLInputElement>('input[name="revision_updated_at"]')?.value;
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -97,6 +103,11 @@ beforeEach(() => {
   });
   getOpenRevision.mockResolvedValue({ ok: true, data: null });
   getLatestRejectedRevision.mockResolvedValue({ ok: true, data: null });
+  saveRevision.mockResolvedValue({
+    success: true,
+    revision: { id: REVISION_ID, updated_at: V2 },
+    hasChanges: true,
+  });
 });
 
 const nameInput = () => screen.getByLabelText<HTMLInputElement>("Ad (3–60 karakter)");
@@ -132,6 +143,64 @@ describe("PublishedProductEditor", () => {
     expect(nameInput()).toBeDisabled();
     expect(screen.queryByRole("button", { name: "Değişiklikleri kaydet" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "İncelemeye Gönder" })).not.toBeInTheDocument();
+  });
+
+  describe("durum geçişlerinde form (key)", () => {
+    const rerenderEditor = async (rerender: (ui: React.ReactElement) => void) =>
+      rerender(await PublishedProductEditor({ productId: PRODUCT_ID }));
+
+    it("ilk kayıt formu yeniden kurmaz: başarı mesajı ve yeni sürüm kalır", async () => {
+      const { container, rerender } = await renderEditor();
+      await userEvent.click(screen.getByRole("button", { name: "Değişiklikleri kaydet" }));
+      expect(await screen.findByText(/Değişiklikler kaydedildi\./)).toBeInTheDocument();
+
+      // Sayfa yeniden çizilirse (açık taslak artık var) key "edit" kalır.
+      getOpenRevision.mockResolvedValue({ ok: true, data: { ...DRAFT, updated_at: V2 } });
+      await rerenderEditor(rerender);
+      expect(screen.getByText(/Değişiklikler kaydedildi\./)).toBeInTheDocument();
+      expect(revisionVersion(container)).toBe(V2);
+    });
+
+    it("gönderim (draft → pending): kilitli görünüm, eski başarı mesajı yok", async () => {
+      getOpenRevision.mockResolvedValue({ ok: true, data: DRAFT });
+      const { rerender } = await renderEditor();
+      await userEvent.click(screen.getByRole("button", { name: "Değişiklikleri kaydet" }));
+      expect(await screen.findByText(/Değişiklikler kaydedildi\./)).toBeInTheDocument();
+
+      getOpenRevision.mockResolvedValue({ ok: true, data: { ...DRAFT, status: "pending" } });
+      await rerenderEditor(rerender);
+      expect(nameInput()).toBeDisabled();
+      expect(screen.getByRole("button", { name: "Geri çek" })).toBeInTheDocument();
+      expect(
+        screen.queryByRole("button", { name: "Değişiklikleri kaydet" }),
+      ).not.toBeInTheDocument();
+      expect(screen.queryByText(/Değişiklikler kaydedildi\./)).not.toBeInTheDocument();
+    });
+
+    it("geri çekme (pending → yok): yayındaki değerler, eski mesaj ve sürüm kalmaz", async () => {
+      // Taslakta kaydet → başarı mesajı ve V2; sonra gönderim ve geri çekme.
+      getOpenRevision.mockResolvedValue({ ok: true, data: DRAFT });
+      const { container, rerender } = await renderEditor();
+      await userEvent.click(screen.getByRole("button", { name: "Değişiklikleri kaydet" }));
+      expect(await screen.findByText(/Değişiklikler kaydedildi\./)).toBeInTheDocument();
+      expect(revisionVersion(container)).toBe(V2);
+
+      getOpenRevision.mockResolvedValue({
+        ok: true,
+        data: { ...DRAFT, status: "pending", updated_at: V2 },
+      });
+      await rerenderEditor(rerender);
+
+      getOpenRevision.mockResolvedValue({ ok: true, data: null });
+      await rerenderEditor(rerender);
+      expect(nameInput()).toBeEnabled();
+      expect(nameInput().value).toBe("Yayındaki Ürün");
+      expect(screen.getByRole("checkbox", { name: "T1" })).toBeChecked();
+      expect(screen.queryByText(/Değişiklikler kaydedildi\./)).not.toBeInTheDocument();
+      expect(screen.queryByText(/Güncelleme son kaydedildi/)).not.toBeInTheDocument();
+      expect(revisionVersion(container)).toBe("");
+      expect(screen.getByRole("button", { name: "İncelemeye Gönder" })).toBeDisabled();
+    });
   });
 
   it("açık revizyon yokken son ret gerekçesi gösterilir", async () => {

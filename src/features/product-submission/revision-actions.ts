@@ -37,6 +37,8 @@ const MESSAGES = {
   notFound: "Ürün bulunamadı.",
   notPublished:
     "Bu ürün yayında değil; güncelleme yalnızca yayındaki üründe yapılır. Sayfayı yenileyin.",
+  publishedSlugInvalid:
+    "Sayfa adresi yayındaki değeriyle geçersiz; değiştirilemediği için Program Ekibi'yle iletişime geçin.",
   noChanges: "Kaydedilecek değişiklik yok; alanlar yayındaki sürümle aynı.",
   saveConflict:
     "Bu güncelleme başka bir yerde daha yeni kaydedilmiş ya da incelemeye gönderilmiş. Üzerine yazılmadı; sayfayı yenileyip değişikliklerinizi tekrar uygulayın.",
@@ -99,7 +101,13 @@ export async function saveRevision(
     toAllowedCodes(options.data),
     { hasLiveEligibleLink: false },
   );
-  if (!parsed.ok) return { fieldErrors: parsed.fieldErrors };
+  if (!parsed.ok) {
+    // slug formdan değil yayındaki değerden gelir; hatası kullanıcının düzeltebileceği bir şey değil.
+    const fieldErrors = parsed.fieldErrors.slug
+      ? { ...parsed.fieldErrors, slug: MESSAGES.publishedSlugInvalid }
+      : parsed.fieldErrors;
+    return { fieldErrors };
+  }
 
   const { changes, changed_fields } = diffRevision(
     product.values,
@@ -138,7 +146,12 @@ export async function submitRevision(
 
   await requireProductMember(ref.productId);
 
-  const open = await getOpenRevision(ref.productId);
+  // Kayıttaki gibi: ürün yayında değilse revizyon gönderilmez (DB fonksiyonu da denetler).
+  const [notPublished, open] = await Promise.all([
+    checkPublished(ref.productId),
+    getOpenRevision(ref.productId),
+  ]);
+  if (notPublished) return { error: notPublished };
   if (!open.ok) return { error: open.error };
   const revision = open.data;
   if (!revision || revision.id !== ref.revisionId || revision.status !== "draft") {
@@ -172,8 +185,13 @@ export async function withdrawRevision(_prev: FormState, formData: FormData): Pr
 
   await requireProductMember(ref.productId);
 
-  // Revizyon bu ürüne ait ve incelemede olmalı; değilse karar verilmiş ya da zaten geri çekilmiştir.
-  const open = await getOpenRevision(ref.productId);
+  // Ürün yayında olmalı (kayıttaki gibi). Revizyon bu ürüne ait ve incelemede olmalı; değilse
+  // karar verilmiş ya da zaten geri çekilmiştir.
+  const [notPublished, open] = await Promise.all([
+    checkPublished(ref.productId),
+    getOpenRevision(ref.productId),
+  ]);
+  if (notPublished) return { error: notPublished };
   if (!open.ok) return { error: open.error };
   if (open.data?.id !== ref.revisionId || open.data.status !== "pending") {
     return { error: MESSAGES.withdrawConflict };
@@ -239,6 +257,15 @@ export async function setPublishedMaturity(
   if (result.kind === "conflict") return { error: MESSAGES.maturityConflict };
   log("setPublishedMaturity · set_product_maturity", result.error);
   return { error: MESSAGES.maturityFailed };
+}
+
+/** Ürün bulunamadı ya da yayında değilse kullanıcı mesajı, yayındaysa `null`. */
+async function checkPublished(productId: string): Promise<string | null> {
+  const published = await getPublishedRevisionValues(productId);
+  if (!published.ok) return published.error;
+  if (published.data.kind === "not_found") return MESSAGES.notFound;
+  if (published.data.product.status !== "published") return MESSAGES.notPublished;
+  return null;
 }
 
 function log(where: string, error: PostgrestError | null) {

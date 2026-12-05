@@ -286,7 +286,15 @@ export function ProductForm({
           maxLength={SLUG_LIMITS.max}
           error={errorFor("slug")}
           // Taslakta hiçbir prop eklenmez: undefined bir aria-describedby hata bağlantısını ezerdi.
-          {...(isRevision ? { readOnly: true, "aria-describedby": "slug-readonly-hint" } : {})}
+          // Revizyonda not ve (varsa) hata birlikte okunur; TextField'ın hata bağlantısı ezilmez.
+          {...(isRevision
+            ? {
+                readOnly: true,
+                "aria-describedby": errorFor("slug")
+                  ? "slug-error slug-readonly-hint"
+                  : "slug-readonly-hint",
+              }
+            : {})}
         />
         {isRevision ? (
           <p id="slug-readonly-hint" className="muted">

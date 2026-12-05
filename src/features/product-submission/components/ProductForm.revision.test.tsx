@@ -107,6 +107,21 @@ describe("ProductForm · revizyon modu (T-006)", () => {
     expect(slug).toHaveAccessibleDescription(/değiştirilemez/);
   });
 
+  it("slug hatası notu ezmez: ikisi birlikte okunur", async () => {
+    save.mockResolvedValueOnce({
+      fieldErrors: { slug: "Sayfa adresi yayındaki değeriyle geçersiz." },
+    });
+    renderRevision();
+    await userEvent.click(saveButton());
+    const slug = screen.getByLabelText<HTMLInputElement>("Sayfa adresi (slug)");
+    expect(
+      await screen.findByText("Sayfa adresi yayındaki değeriyle geçersiz."),
+    ).toBeInTheDocument();
+    expect(slug).toHaveAttribute("aria-describedby", "slug-error slug-readonly-hint");
+    expect(slug).toHaveAttribute("aria-invalid", "true");
+    expect(slug).toHaveAccessibleDescription(/geçersiz.*değiştirilemez/);
+  });
+
   it("olgunluk seviyesi formda yok", () => {
     const { container } = renderRevision();
     expect(screen.queryByRole("group", { name: /Olgunluk seviyesi/ })).not.toBeInTheDocument();

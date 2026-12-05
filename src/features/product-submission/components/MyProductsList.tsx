@@ -29,6 +29,8 @@ function NewProductLink({ canCreate }: { canCreate: boolean }) {
   );
 }
 
+const nameId = (id: string) => `product-${id}-name`;
+
 /** Saf bileşen: veri çekmez; liste, filtre ve sayfalama (AC-1.1.3-01…05). */
 export function MyProductsList({ items, total, status, page, canCreate }: Props) {
   // "Henüz bir ürününüz yok" yalnızca filtresiz ilk sayfada; aksi halde boş sonuç ayrı mesajdır.
@@ -77,7 +79,7 @@ export function MyProductsList({ items, total, status, page, canCreate }: Props)
             <li key={p.id}>
               <Link href={`/products/${p.id}`} className="card">
                 {/* TODO: kapak küçük görseli (imzalı URL) — medya bucket'ı hazır değil (ADR v8 §4.3) */}
-                <h3>{p.name || "Adsız Taslak"}</h3>
+                <h3 id={nameId(p.id)}>{p.name || "Adsız Taslak"}</h3>
                 <p className="muted">
                   {p.category}
                   {p.category ? " · " : ""}
@@ -98,6 +100,13 @@ export function MyProductsList({ items, total, status, page, canCreate }: Props)
                   Son güncelleme: {formatDate(p.updated_at)}
                 </p>
               </Link>
+              {/* Yayındaki ürünün güncelleme ekranına doğrudan geçiş (T-006). Kart da aynı adrese
+                  gider; iç içe bağlantı olamayacağı için ayrı bağlantı, ürün adıyla açıklanır. */}
+              {p.status === "published" ? (
+                <Link href={`/products/${p.id}`} aria-describedby={nameId(p.id)}>
+                  Güncelle
+                </Link>
+              ) : null}
             </li>
           ))}
         </ul>

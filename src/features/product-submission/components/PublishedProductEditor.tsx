@@ -76,7 +76,11 @@ export async function PublishedProductEditor({ productId }: { productId: string 
         </p>
       )}
 
+      {/* key: gönderim (draft → pending) ve geri çekme (pending → yok) formu yeniden kurar; eski
+          başarı mesajı ve revizyon sürümü kalmaz. İlk kayıtta key değişmez ("edit"), form
+          kurulmaz ve başarı mesajı görünür kalır. */}
       <ProductForm
+        key={view === "pending" && revision ? `pending:${revision.id}` : "edit"}
         mode="revision"
         options={options.data}
         newProductId={productId}

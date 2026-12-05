@@ -19,6 +19,8 @@
  * set_product_maturity(p_product_id uuid, p_maturity text | null) → timestamptz | null
  *   - p_maturity null: seviye kaldırılır
  *   - yayındaki üründe olgunluk anında yazılır; koşul tutmazsa null
+ *   - set_product_maturity sürüm koşulu almıyor; aynı anda iki seçimde son kayıt geçerli.
+ *     Tech Lead'e soruldu.
  *
  * Tahmini tipler YALNIZCA bu dosyada (`ExpectedRevisionFunctions`). `npm run db:types` gerçek
  * imzaları getirince bu tip ve `marketplace()` içindeki cast silinir; imza farklıysa derleyici
