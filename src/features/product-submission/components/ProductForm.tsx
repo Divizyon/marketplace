@@ -75,6 +75,8 @@ type ProductFormProps = {
       revision?: never;
       /** Her başarılı kayıtta yeni sürüm bildirilir (ör. silme düğmesi güncel sürümle çalışsın). */
       onSaved?: (version: DraftVersion) => void;
+      /** Görsel yüklemesi sürerken kaydetme kilitli (AC-1.2.1-04). */
+      saveBlocked?: boolean;
     }
   | {
       mode: "revision";
@@ -82,6 +84,8 @@ type ProductFormProps = {
       revision: ProductFormRevision;
       /** Revizyonda yok: kayıt sonucu taslak sürümü değil, revizyon sürümüdür. */
       onSaved?: never;
+      /** Revizyonda görsel yükleme yok (T-008). */
+      saveBlocked?: never;
     }
 );
 
@@ -110,6 +114,7 @@ export function ProductForm({
   mode = "draft",
   revision,
   onSaved,
+  saveBlocked = false,
 }: ProductFormProps) {
   const isRevision = mode === "revision" && revision !== undefined;
   const locked = isRevision && revision.locked === true;
@@ -158,6 +163,7 @@ export function ProductForm({
   // yazdıkları kaybolmasın diye action elle çağrılır.
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (saveBlocked) return; // Enter ile gönderim de yükleme bitmeden kaydetmesin (AC-1.2.1-04)
     const formData = new FormData(event.currentTarget);
     setEditedSinceSubmit(new Set());
     startTransition(() => formAction(formData));
@@ -429,10 +435,19 @@ export function ProductForm({
       </LockedFields>
 
       {locked ? null : (
-        <button type="submit" disabled={pending}>
+        <button
+          type="submit"
+          disabled={pending || saveBlocked}
+          aria-describedby={saveBlocked ? "save-blocked-hint" : undefined}
+        >
           {pending ? "Kaydediliyor…" : isRevision ? "Değişiklikleri kaydet" : "Taslak Kaydet"}
         </button>
       )}
+      {saveBlocked ? (
+        <p id="save-blocked-hint" className="muted">
+          Görseller yüklenirken kaydedilemez. Yükleme bitince kaydedebilirsiniz.
+        </p>
+      ) : null}
     </form>
   );
 

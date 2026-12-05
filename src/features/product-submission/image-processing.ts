@@ -1,0 +1,112 @@
+import "server-only";
+import sharp from "sharp";
+import { checkCoverCrop, IMAGE_MESSAGES, MAX_IMAGE_BYTES, MAX_LONG_EDGE } from "./image-rules";
+import type { CropArea, ImageKind, ImageSize } from "./image-types";
+
+/**
+ * Görsel denetimi ve işleme (AC-1.2.1-02, 03 · B-14). Yalnızca sunucuda, `sharp` ile.
+ * Sıra: boyut → içerik (sihirli baytlar + sharp'ın okuduğu biçim aynı olmalı) → EXIF yönünün
+ * uygulanması → kapakta kırpma ve en az 1280×720 → uzun kenar en fazla 2.000 px → aynı biçimde
+ * yeniden kodlama. Çıktıya üst veri yazılmaz (`keepMetadata`/`withMetadata` çağrılmaz): EXIF,
+ * konum ve kamera bilgisi düşer.
+ */
+
+export type ImageFormat = "jpeg" | "png" | "webp";
+
+export type ProcessedImage = {
+  buffer: Buffer;
+  format: ImageFormat;
+  /** Depolama anahtarındaki uzantı (`product_images_storage_key_path`: jpg|jpeg|png|webp). */
+  extension: "jpg" | "png" | "webp";
+  contentType: "image/jpeg" | "image/png" | "image/webp";
+  width: number;
+  height: number;
+};
+
+export type ProcessImageResult = { ok: true; data: ProcessedImage } | { ok: false; error: string };
+
+/**
+ * Açılmadan önce reddedilen piksel sayısı (sıkıştırma bombasına karşı). 4 MB'lık bir dosya
+ * normalde 50 MP'yi geçmez; sharp'ın varsayılanı (~268 MP) sunucu belleği için fazla.
+ */
+const MAX_INPUT_PIXELS = 50_000_000;
+
+const OUTPUT: Record<
+  ImageFormat,
+  Omit<ProcessedImage, "buffer" | "format" | "width" | "height">
+> = {
+  jpeg: { extension: "jpg", contentType: "image/jpeg" },
+  png: { extension: "png", contentType: "image/png" },
+  webp: { extension: "webp", contentType: "image/webp" },
+};
+
+/** Dosyanın ilk baytlarından biçimi bulur; MIME başlığına ve uzantıya güvenilmez. */
+export function detectImageFormat(bytes: Uint8Array): ImageFormat | null {
+  const starts = (sig: number[], offset = 0) => sig.every((b, i) => bytes[offset + i] === b);
+  if (starts([0xff, 0xd8, 0xff])) return "jpeg";
+  if (starts([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) return "png";
+  // "RIFF" .... "WEBP"
+  if (starts([0x52, 0x49, 0x46, 0x46]) && starts([0x57, 0x45, 0x42, 0x50], 8)) return "webp";
+  return null;
+}
+
+export async function processImage(
+  input: Buffer,
+  kind: ImageKind,
+  crop: CropArea | null,
+): Promise<ProcessImageResult> {
+  if (input.byteLength > MAX_IMAGE_BYTES) return { ok: false, error: IMAGE_MESSAGES.tooLarge };
+
+  const format = detectImageFormat(input);
+  if (!format) return { ok: false, error: IMAGE_MESSAGES.invalidType };
+
+  let oriented: ImageSize;
+  try {
+    const meta = await sharp(input, { limitInputPixels: MAX_INPUT_PIXELS }).metadata();
+    // Uzantısı/başı tutup içi başka biçim olan dosya reddedilir.
+    if (meta.format !== format) return { ok: false, error: IMAGE_MESSAGES.invalidImage };
+    // autoOrient: EXIF yönü uygulanmış boyut; tarayıcı kırpma alanını bu boyuta göre verir.
+    oriented = { width: meta.autoOrient.width, height: meta.autoOrient.height };
+  } catch {
+    return { ok: false, error: IMAGE_MESSAGES.invalidImage };
+  }
+
+  if (kind === "cover") {
+    if (!crop) return { ok: false, error: IMAGE_MESSAGES.cropMissing };
+    const cropError = checkCoverCrop(crop, oriented);
+    if (cropError) return { ok: false, error: cropError };
+  }
+
+  try {
+    // rotate() (açısız) EXIF yönünü extract'tan önce uygular: koordinatlar görünen görsele göredir.
+    let pipeline = sharp(input, { limitInputPixels: MAX_INPUT_PIXELS }).rotate();
+    if (kind === "cover" && crop) {
+      pipeline = pipeline.extract({
+        left: crop.x,
+        top: crop.y,
+        width: crop.width,
+        height: crop.height,
+      });
+    }
+    pipeline = pipeline.resize({
+      width: MAX_LONG_EDGE,
+      height: MAX_LONG_EDGE,
+      fit: "inside",
+      withoutEnlargement: true,
+    });
+    pipeline =
+      format === "jpeg"
+        ? pipeline.jpeg({ quality: 85, mozjpeg: true })
+        : format === "png"
+          ? pipeline.png({ compressionLevel: 9 })
+          : pipeline.webp({ quality: 85 });
+
+    const { data, info } = await pipeline.toBuffer({ resolveWithObject: true });
+    return {
+      ok: true,
+      data: { buffer: data, format, width: info.width, height: info.height, ...OUTPUT[format] },
+    };
+  } catch {
+    return { ok: false, error: IMAGE_MESSAGES.invalidImage };
+  }
+}
