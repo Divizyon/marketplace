@@ -1,6 +1,7 @@
 "use client";
 
-import { startTransition, useActionState, useState, type FormEvent } from "react";
+import { startTransition, useActionState, useEffect, useState, type FormEvent } from "react";
+import { formatDate } from "@/shared/format";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
 import { TextField } from "@/shared/ui/TextField";
 import { saveDraft } from "../actions";
@@ -15,6 +16,7 @@ import {
 } from "../schemas";
 import type {
   MaturityOption,
+  ProductDraft,
   ProductDraftField,
   ProductFormOptions,
   SaveDraftState,
@@ -23,6 +25,13 @@ import type {
 import { CountedField } from "./CountedField";
 
 const INITIAL_STATE: SaveDraftState = {};
+
+/**
+ * Düzenleme ekranında formun kayıtlı bilgilerle dolu açılması (US-1.1.2 · AC-1.1.2-01).
+ * `updatedAt` kaydedilmiş sürümdür; "Taslak Kaydet" koşullu güncellemeyi bununla yapar.
+ * Düzenlemede `newProductId` mevcut ürünün id'sidir.
+ */
+export type ProductFormInitial = { values: ProductDraft; updatedAt: string };
 
 /**
  * Ürün kayıt formu (US-1.1.1 · AC-1.1.1-01…05, 08). Saf bileşen: seçenekleri prop olarak alır,
@@ -41,18 +50,35 @@ export function ProductForm({
   options,
   newProductId,
   hasLiveEligibleLink = false,
+  initial,
 }: {
   options: ProductFormOptions;
   newProductId: string;
   hasLiveEligibleLink?: boolean;
+  initial?: ProductFormInitial;
 }) {
   const [state, formAction, pending] = useActionState(saveDraft, INITIAL_STATE);
-  const [name, setName] = useState("");
-  const [summary, setSummary] = useState("");
-  const [description, setDescription] = useState("");
+  const values = initial?.values;
+  const [name, setName] = useState(values?.name ?? "");
+  const [summary, setSummary] = useState(values?.summary ?? "");
+  const [description, setDescription] = useState(values?.description ?? "");
   const [preview, setPreview] = useState(false);
-  const [technologies, setTechnologies] = useState<string[]>([]);
-  const [maturity, setMaturity] = useState("");
+  const [technologies, setTechnologies] = useState<string[]>(values?.technologies ?? []);
+  const [maturity, setMaturity] = useState(values?.maturity ?? "");
+  // Çıkış uyarısı yalnızca düzenlemede (AC-1.1.2-07): son başarılı kayıttan sonra değişiklik var mı.
+  // shortcut: yalnızca sekme kapatma/yenileme yakalanır, uygulama içi link tıklaması yakalanmaz (Next.js App Router'da olay yok); istenirse tıklama yakalama eklenir.
+  const [dirty, setDirty] = useState(false);
+  const [seenState, setSeenState] = useState(state);
+  if (seenState !== state) {
+    setSeenState(state);
+    if (state.success) setDirty(false);
+  }
+  useEffect(() => {
+    if (!initial || !dirty) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [initial, dirty]);
   // Son gönderimden sonra değiştirilen alanların hatası gizlenir (düzeltilen alan kırmızı kalmasın).
   const [editedSinceSubmit, setEditedSinceSubmit] = useState<ReadonlySet<string>>(new Set());
   const errors = state.fieldErrors ?? {};
@@ -69,6 +95,7 @@ export function ProductForm({
   }
 
   function markEdited(event: FormEvent<HTMLFormElement>) {
+    setDirty(true);
     const field = (event.target as HTMLInputElement).name;
     if (field && !editedSinceSubmit.has(field)) {
       setEditedSinceSubmit((current) => new Set(current).add(field));
@@ -98,6 +125,11 @@ export function ProductForm({
           Taslak kaydedildi.
         </p>
       ) : null}
+      {initial ? (
+        <p className="muted">
+          Son güncelleme: {formatDate(state.product?.updated_at ?? initial.updatedAt)}
+        </p>
+      ) : null}
 
       <input
         type="hidden"
@@ -108,7 +140,7 @@ export function ProductForm({
       <input
         type="hidden"
         name={DRAFT_VERSION_FIELDS.updatedAt}
-        value={state.product?.updated_at ?? ""}
+        value={state.product?.updated_at ?? initial?.updatedAt ?? ""}
         readOnly
       />
 
@@ -171,6 +203,7 @@ export function ProductForm({
       <TextField
         label="Sayfa adresi (slug)"
         name="slug"
+        defaultValue={values?.slug ?? ""}
         maxLength={SLUG_LIMITS.max}
         error={errorFor("slug")}
       />
@@ -178,18 +211,21 @@ export function ProductForm({
       <SelectField
         label="Kategori"
         name="category"
+        defaultValue={values?.category ?? ""}
         options={options.categories}
         error={errorFor("category")}
       />
       <SelectField
         label="Platform"
         name="platform"
+        defaultValue={values?.platform ?? ""}
         options={options.platforms}
         error={errorFor("platform")}
       />
       <SelectField
         label="Kaynak"
         name="source"
+        defaultValue={values?.source ?? ""}
         options={options.sources}
         error={errorFor("source")}
       />
@@ -203,6 +239,7 @@ export function ProductForm({
       <SelectField
         label="Partner (isteğe bağlı)"
         name="partner_id"
+        defaultValue={values?.partner_id ?? ""}
         options={options.partners}
         error={errorFor("partner_id")}
         emptyLabel="Partner yok"
@@ -246,6 +283,7 @@ export function ProductForm({
         value={maturity}
         onValueChange={(next) => {
           setMaturity(next);
+          setDirty(true);
           // Düğmeyle temizleme form onChange'i tetiklemez; hata burada gizlenir.
           setEditedSinceSubmit((current) => new Set(current).add("maturity"));
         }}
@@ -258,6 +296,7 @@ export function ProductForm({
         <TextField
           label="Destek e-postası (isteğe bağlı)"
           name="support_email"
+          defaultValue={values?.support_email ?? ""}
           type="email"
           autoComplete="email"
           maxLength={SUPPORT_EMAIL_MAX}
@@ -363,12 +402,14 @@ function SelectField({
   options,
   error,
   emptyLabel = "Seçin",
+  defaultValue = "",
 }: {
   label: string;
   name: string;
   options: SelectOption[];
   error?: string;
   emptyLabel?: string;
+  defaultValue?: string;
 }) {
   const errorId = `${name}-error`;
   return (
@@ -377,7 +418,7 @@ function SelectField({
       <select
         id={name}
         name={name}
-        defaultValue=""
+        defaultValue={defaultValue}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? errorId : undefined}
       >

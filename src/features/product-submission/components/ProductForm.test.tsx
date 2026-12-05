@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { ProductFormOptions, SaveDraftState } from "../types";
+import type { ProductDraft, ProductFormOptions, SaveDraftState } from "../types";
 import { ProductForm } from "./ProductForm";
 
 const saveDraft = vi.fn<(prev: SaveDraftState, fd: FormData) => Promise<SaveDraftState>>();
@@ -313,5 +313,97 @@ describe("ProductForm", () => {
       expect(email).toHaveAttribute("aria-invalid", "true");
       expect(saveDraft.mock.calls[0][1].get("support_email")).toBe("yanlis");
     });
+  });
+});
+
+describe("ProductForm · düzenleme (US-1.1.2)", () => {
+  const SAVED_AT = "2026-12-05T10:00:00+00:00";
+  // Sentetik kayıtlı taslak.
+  const VALUES: ProductDraft = {
+    name: "Sentetik Ürün",
+    summary: "Sentetik özet",
+    description: "Sentetik açıklama",
+    category: "cat_a",
+    platform: "plat_a",
+    source: "src_a",
+    slug: "sentetik-urun",
+    partner_id: "partner-1",
+    technologies: ["t1", "t3"],
+    maturity: "beta",
+    support_email: "ekip@example.com",
+  };
+  const renderEdit = () =>
+    render(
+      <ProductForm
+        options={OPTIONS}
+        newProductId={NEW_ID}
+        initial={{ values: VALUES, updatedAt: SAVED_AT }}
+      />,
+    );
+  const unloadPrevented = () => {
+    const event = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+
+  it("kayıtlı bilgilerle dolu açılır (AC-1.1.2-01)", () => {
+    renderEdit();
+    expect(screen.getByLabelText<HTMLInputElement>("Ad (3–60 karakter)").value).toBe(VALUES.name);
+    expect(screen.getByLabelText<HTMLSelectElement>("Kategori").value).toBe("cat_a");
+    expect(screen.getByLabelText<HTMLInputElement>("Sayfa adresi (slug)").value).toBe(
+      "sentetik-urun",
+    );
+    expect(screen.getByLabelText<HTMLInputElement>("Destek e-postası (isteğe bağlı)").value).toBe(
+      "ekip@example.com",
+    );
+    expect(screen.getByRole("checkbox", { name: "T1" })).toBeChecked();
+    expect(screen.getByRole("checkbox", { name: "T2" })).not.toBeChecked();
+    expect(screen.getByRole("radio", { name: "Beta" })).toBeChecked();
+    expect(screen.getByText(/Son güncelleme:/)).toBeInTheDocument();
+  });
+
+  it("kaydedilmiş sürümü ve alanları action'a gönderir (AC-1.1.2-06/07)", async () => {
+    renderEdit();
+    await userEvent.click(screen.getByRole("button", { name: "Taslak Kaydet" }));
+    await screen.findByText("Taslak kaydedildi.");
+
+    const sent = saveDraft.mock.calls[0][1];
+    expect(sent.get("product_id")).toBe(NEW_ID);
+    expect(sent.get("updated_at")).toBe(SAVED_AT);
+    expect(sent.get("name")).toBe(VALUES.name);
+    expect(sent.get("category")).toBe("cat_a");
+    expect(sent.getAll("technologies")).toEqual(["t1", "t3"]);
+  });
+
+  it("değişiklik yokken çıkışta uyarmaz, değişiklikten sonra uyarır (AC-1.1.2-07)", async () => {
+    renderEdit();
+    expect(unloadPrevented()).toBe(false);
+    await userEvent.type(screen.getByLabelText("Ad (3–60 karakter)"), "x");
+    expect(unloadPrevented()).toBe(true);
+  });
+
+  it("başarılı kayıttan sonra uyarmaz; başarısız kayıtta uyarı sürer", async () => {
+    saveDraft.mockResolvedValueOnce({ error: "Kaydedilemedi." });
+    saveDraft.mockResolvedValueOnce({
+      success: true,
+      product: { id: NEW_ID, updated_at: "2026-12-05T10:05:00+00:00" },
+    });
+    renderEdit();
+    await userEvent.type(screen.getByLabelText("Ad (3–60 karakter)"), "x");
+    const button = screen.getByRole("button", { name: "Taslak Kaydet" });
+
+    await userEvent.click(button);
+    await screen.findByText("Kaydedilemedi.");
+    expect(unloadPrevented()).toBe(true);
+
+    await userEvent.click(button);
+    await screen.findByText("Taslak kaydedildi.");
+    expect(unloadPrevented()).toBe(false);
+  });
+
+  it("yeni ürün formunda çıkış uyarısı çıkmaz", async () => {
+    render(<ProductForm options={OPTIONS} newProductId={NEW_ID} />);
+    await userEvent.type(screen.getByLabelText("Ad (3–60 karakter)"), "abc");
+    expect(unloadPrevented()).toBe(false);
   });
 });
