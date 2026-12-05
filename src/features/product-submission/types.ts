@@ -1,3 +1,4 @@
+import type { FormState } from "@/shared/result";
 import type { ProductStatus } from "@/shared/product-status";
 
 /** Ürünlerim satırı (AC-1.1.3-01). Gerekçe metni taşınmaz; yalnızca "geri çevrildi" bilgisi. */
@@ -49,3 +50,13 @@ export type ProductDraft = {
 export type ProductDraftField = keyof ProductDraft;
 
 export type ProductFieldErrors = Partial<Record<ProductDraftField, string>>;
+
+/**
+ * Kaydedilmiş taslağın kimliği ve sürümü. İlk kayıttan sonra formda gizli alanlarda tutulur:
+ * sonraki "Taslak Kaydet" aynı ürünü günceller (mükerrer kayıt olmaz), `updated_at` koşullu
+ * güncellemenin sürümüdür (AGENTS.md · Mimari ve güvenlik).
+ */
+export type DraftVersion = { id: string; updated_at: string };
+
+/** "Taslak Kaydet" action durumu. `shared/result.ts`'teki FormState'i yerelde genişletir. */
+export type SaveDraftState = FormState & { product?: DraftVersion };

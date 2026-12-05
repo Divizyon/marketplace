@@ -1,7 +1,8 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
 import { fail, ok, type Result } from "@/shared/result";
-import { toLookup, type ProductLookup } from "./lookup";
+import type { Maturity } from "@/shared/product-status";
+import { toLookup, type ProductLookup, type PublicProductRow } from "./lookup";
 import type { ShowcaseProduct } from "./types";
 
 /**
@@ -14,11 +15,14 @@ import type { ShowcaseProduct } from "./types";
 // Ziyaretçiye açık alanlar (ADR v8 §2). Gerekçe, Ürün Sahibi, işlem geçmişi ASLA seçilmez.
 const CARD_COLUMNS = "id, slug, name, summary, category, maturity" as const;
 const DETAIL_COLUMNS =
-  "slug, name, summary, description, category, maturity, status, updated_at, is_deleted" as const;
+  "slug, name, summary, description, category, maturity, status, updated_at" as const;
 
 const PAGE_SIZE = 24; // TODO: sayfa boyutu uygulamada belirlenecek (ADR v8 §4.5)
 
-/** Vitrin listesi: yalnızca Yayında, silinmemiş ürünler; en yeni yayın üstte (AC-3.3.1-01). */
+/**
+ * Vitrin listesi: yalnızca Yayında ürünler; en yeni yayın üstte (AC-3.3.1-01).
+ * Silinmiş ürünleri RLS gizler: ziyaretçinin `is_deleted` kolon izni yoktur (divizyon-veri, TL kararı 5 Ara).
+ */
 export async function listPublishedProducts(): Promise<Result<ShowcaseProduct[]>> {
   const supabase = await createClient();
   const { data, error } = await supabase
@@ -26,7 +30,6 @@ export async function listPublishedProducts(): Promise<Result<ShowcaseProduct[]>
     .from("products")
     .select(CARD_COLUMNS)
     .eq("status", "published")
-    .eq("is_deleted", false)
     .order("published_at", { ascending: false })
     .limit(PAGE_SIZE);
 
@@ -42,14 +45,15 @@ export async function listPublishedProducts(): Promise<Result<ShowcaseProduct[]>
       name: p.name ?? "",
       summary: p.summary ?? "",
       category: p.category ?? "",
+      // Üretilen tipte check kısıtlı kolon string gelir; değer kümesini veritabanı kısıtı garanti eder.
+      maturity: p.maturity as Maturity | null,
     })),
   );
 }
 
 /**
- * Ürün detay: Yayında ve Arşivlendi ürünler açılır; silinmiş ürün "Ürün bulunamadı" ekranına,
- * diğer durumlar 404'e gider (AC-3.1.1-04, AC-1.1.4-04). Karar `toLookup`'tadır (lookup.ts).
- * Kayıt her durumda okunur; yalnızca durum ve silinme bilgisi için, içerik dönmez.
+ * Ürün detay: Yayında ve Arşivlendi ürünler açılır, diğer her durum 404'e gider (AC-3.1.1-04).
+ * Silinmiş ve yayında olmayan ürünü RLS satır olarak döndürmez; karar `toLookup`'tadır (lookup.ts).
  */
 export async function getPublicProductBySlug(slug: string): Promise<Result<ProductLookup>> {
   const supabase = await createClient();
@@ -64,5 +68,5 @@ export async function getPublicProductBySlug(slug: string): Promise<Result<Produ
     console.error("[showcase] getPublicProductBySlug:", error.message);
     return fail("Ürün yüklenemedi.");
   }
-  return ok(toLookup(data));
+  return ok(toLookup(data as PublicProductRow | null)); // check kısıtlı kolonlar: yukarıdaki not
 }

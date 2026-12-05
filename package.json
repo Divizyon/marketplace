@@ -13,7 +13,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "e2e": "playwright test",
-    "db:types": "node scripts/db-types.mjs"
+    "db:types": "supabase gen types typescript --project-id jfjokuwlnrewogmpdhix --schema marketplace --schema ortak > src/lib/database.types.ts && prettier --write src/lib/database.types.ts"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

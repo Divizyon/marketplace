@@ -9,7 +9,6 @@ const row = (over: Partial<PublicProductRow> = {}): PublicProductRow => ({
   maturity: "beta",
   status: "published",
   updated_at: "2026-11-28T10:00:00Z",
-  is_deleted: false,
   ...over,
 });
 
@@ -29,12 +28,7 @@ describe("toLookup", () => {
     expect(toLookup(row({ status }))).toEqual({ kind: "not_found" });
   });
 
-  it("silinmiş ürün durumundan bağımsız 'Ürün bulunamadı' ekranına gider", () => {
-    expect(toLookup(row({ is_deleted: true }))).toEqual({ kind: "deleted" });
-    expect(toLookup(row({ is_deleted: true, status: "draft" }))).toEqual({ kind: "deleted" });
-  });
-
-  it("kayıt yoksa 404 verir", () => {
+  it("kayıt yoksa (silinmiş ürün dahil, RLS satır döndürmez) 404 verir", () => {
     expect(toLookup(null)).toEqual({ kind: "not_found" });
   });
 });

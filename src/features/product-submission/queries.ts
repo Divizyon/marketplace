@@ -1,5 +1,6 @@
 import "server-only";
-import type { MarketplaceTable } from "@/lib/database.types";
+import type { Tables } from "@/lib/database.types";
+import type { ProductStatus } from "@/shared/product-status";
 import { createClient } from "@/lib/supabase/server";
 import { fail, ok, type Result } from "@/shared/result";
 import { isRejected, PAGE_SIZE, type ListParams } from "./my-products";
@@ -62,9 +63,10 @@ export async function listMyProducts(
       // Taslakta ad henüz boş olabilir (şema v1: nullable).
       name: p.name ?? "",
       category: p.category ?? "",
-      status: p.status,
+      // Üretilen tipte check kısıtlı kolon string gelir; değer kümesini veritabanı kısıtı garanti eder.
+      status: p.status as ProductStatus,
       updated_at: p.updated_at,
-      isRejected: isRejected(p.status, p.rejection_reason),
+      isRejected: isRejected(p.status as ProductStatus, p.rejection_reason),
       hasPendingRevision: pending.has(p.id),
     })),
   });
@@ -112,7 +114,7 @@ const EDIT_COLUMNS =
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export type ProductForEdit = Pick<
-  MarketplaceTable<"products">,
+  Tables<{ schema: "marketplace" }, "products">,
   | "id"
   | "name"
   | "summary"
@@ -122,11 +124,10 @@ export type ProductForEdit = Pick<
   | "source"
   | "slug"
   | "partner_id"
-  | "status"
   | "rejection_reason"
   | "rejected_fields"
   | "updated_at"
->;
+> & { status: ProductStatus };
 
 export type ProductEditLookup = { kind: "found"; product: ProductForEdit } | { kind: "not_found" };
 
@@ -148,5 +149,10 @@ export async function getProductForEdit(id: string): Promise<Result<ProductEditL
     console.error("[product-submission] getProductForEdit:", error.message);
     return fail("Ürün şu an yüklenemiyor.");
   }
-  return ok(data ? { kind: "found", product: data } : { kind: "not_found" });
+  // status: check kısıtlı kolon, üretilen tipte string (listMyProducts'taki not).
+  return ok(
+    data
+      ? { kind: "found", product: { ...data, status: data.status as ProductStatus } }
+      : { kind: "not_found" },
+  );
 }

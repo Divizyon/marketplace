@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { ProductForm } from "@/features/product-submission/components/ProductForm";
 import { listProductFormOptions } from "@/features/product-submission/queries";
+import { canCreateProduct } from "@/lib/auth/permissions";
 import { requireUser } from "@/lib/auth/session";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
 
@@ -21,7 +22,13 @@ export default function NewProductPage() {
 
 async function Content() {
   await requireUser("/products/new");
+  // AC-1.1.1-09: doğrudan adrese giren yetkisiz kullanıcı formu görmez. saveDraft ayrıca kontrol eder.
+  if (!(await canCreateProduct())) {
+    return <ErrorMessage message="Yeni ürün oluşturma yetkiniz yok." />;
+  }
   const options = await listProductFormOptions();
   if (!options.ok) return <ErrorMessage message={options.error} />;
-  return <ProductForm options={options.data} />;
+  // Ürün id'si burada üretilir, create_draft_product'a p_id olarak gider (tekrar basışta aynı ürün).
+  // requireUser cookie okuduğu için bu nokta istek anındadır; io() gerekmez.
+  return <ProductForm options={options.data} newProductId={crypto.randomUUID()} />;
 }

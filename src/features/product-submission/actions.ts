@@ -1,27 +1,111 @@
 "use server";
 
+import type { PostgrestError } from "@supabase/supabase-js";
+import { requireProductCreator, requireProductMember } from "@/lib/auth/permissions";
 import { requireUser } from "@/lib/auth/session";
-import type { FormState } from "@/shared/result";
+import { createClient } from "@/lib/supabase/server";
 import { listProductFormOptions } from "./queries";
-import { parseProductDraft, toAllowedCodes } from "./schemas";
+import { createDraftProduct, updateDraftProduct, type DraftProductResult } from "./rpc";
+import {
+  parseDraftVersion,
+  parseProductDraft,
+  SLUG_TAKEN_ERROR,
+  TECHNOLOGIES_LIMIT_ERROR,
+  toAllowedCodes,
+} from "./schemas";
+import type { DraftVersion, SaveDraftState } from "./types";
+
+// "use server" dosyası yalnızca async fonksiyon dışa açabilir; mesajlar bu yüzden yerel.
+const SAVE_DRAFT_MESSAGES = {
+  invalidVersion: "Form bilgisi geçersiz. Sayfayı yenileyip tekrar deneyin.",
+  conflict:
+    "Bu ürün başka bir yerde daha yeni kaydedilmiş ya da artık düzenlenebilir durumda değil. Üzerine yazılmadı; sayfayı yenileyip değişikliklerinizi tekrar uygulayın.",
+  failed: "Taslak şu an kaydedilemedi. Lütfen tekrar deneyin.",
+} as const;
 
 /**
- * "Taslak Kaydet" — şimdilik YALNIZCA taslak seviyesi doğrulama yapar (AC-1.1.1-05).
- * Zorunluluk ve alt sınır aranmaz. Veritabanına yazma T-002'dedir.
+ * "Taslak Kaydet" (US-1.1.1 · AC-1.1.1-06, 08). Yazma kalıbı: features/auth/actions.ts.
+ *  1) oturum + yetki (lib/auth): yeni ürünse oluşturma yetkisi, varsa ürün ekibi üyeliği
+ *  2) taslak seviyesi doğrulama (AC-1.1.1-05): zorunluluk aranmaz
+ *  3) yeni ürün → create_draft_product(p_id): form ilk açılışta sunucuda üretilen id ile gider;
+ *     yanıt kaybolup tekrar basılırsa aynı ürün döner (mükerrer kayıt olmaz)
+ *     mevcut ürün → update_draft_product: alanlar ve etiketler tek çağrıda, koşul (draft ya da
+ *     unpublished · AC-2.5.2-01, silinmemiş, sürüm, üyelik) tutmazsa null → "başka yerde daha
+ *     yeni kaydedilmiş". Durum burada ayrıca denetlenmez; koşul fonksiyonun içindedir.
+ *  4) slug çakışması slug alanına, teknoloji etiketi sınırı ihlali (23514) teknoloji alanına hata
+ *     olarak döner; diğer 23514'ler genel kayıt hatasıdır
+ *
+ * Sürüm (`updated_at`) yalnızca fonksiyonların dönüşünden gelir, burada üretilmez.
+ * Kullanıcı kimliği formdan alınmaz; fonksiyonlar oturumdaki kullanıcıyı (auth.uid()) kullanır.
+ * "Taslak Kaydet" işlem kaydına yazılmaz (yalnızca oluşturma, fonksiyonun içinde).
  */
-export async function validateProductDraft(
-  _prev: FormState,
+export async function saveDraft(
+  _prev: SaveDraftState,
   formData: FormData,
-): Promise<FormState> {
+): Promise<SaveDraftState> {
   await requireUser("/products/new");
+
+  const version = parseDraftVersion(formData);
+  if (!version.ok) return { error: SAVE_DRAFT_MESSAGES.invalidVersion };
+  const { id, current } = version;
+
+  if (current) await requireProductMember(current.id);
+  else await requireProductCreator();
 
   // Sabit liste kontrolü sunucuda, veritabanındaki seçeneklere göre yapılır (ekran atlansa da).
   const options = await listProductFormOptions();
-  if (!options.ok) return { error: options.error };
+  if (!options.ok) return keep(current, { error: options.error });
 
   const parsed = parseProductDraft(formData, toAllowedCodes(options.data));
-  if (!parsed.ok) return { fieldErrors: parsed.fieldErrors };
+  if (!parsed.ok) return keep(current, { fieldErrors: parsed.fieldErrors });
 
-  // TODO(T-002): taslağı kaydet (ürün + Ürün Sahibi + işlem kaydı).
-  return { success: true };
+  const supabase = await createClient();
+  const result = current
+    ? await updateDraftProduct(supabase, current, parsed.data)
+    : await createDraftProduct(supabase, id, parsed.data);
+  return toState(result, current);
+}
+
+/** Mevcut taslak bilgisi her yanıtta geri döner: hata sonrası tekrar kaydetmek yeni ürün açmaz. */
+function keep(current: DraftVersion | null, state: SaveDraftState): SaveDraftState {
+  return current ? { product: current, ...state } : state;
+}
+
+function toState(result: DraftProductResult, current: DraftVersion | null): SaveDraftState {
+  const where = current ? "update_draft_product" : "create_draft_product";
+
+  if (result.ok) return { success: true, product: result.data };
+  if (result.kind === "conflict") return keep(current, { error: SAVE_DRAFT_MESSAGES.conflict });
+  if (isSlugConflict(result.error))
+    return keep(current, { fieldErrors: { slug: SLUG_TAKEN_ERROR } });
+  // Veritabanı 5'ten fazla etikette check_violation döner; iç hata metni kullanıcıya gösterilmez.
+  if (isTechnologiesLimitViolation(result.error)) {
+    log(where, result.error);
+    return keep(current, { fieldErrors: { technologies: TECHNOLOGIES_LIMIT_ERROR } });
+  }
+  log(where, result.error);
+  return keep(current, { error: SAVE_DRAFT_MESSAGES.failed });
+}
+
+/**
+ * Slug benzersizlik ihlali (AC-1.1.1-06). VARSAYIM: Postgres unique ihlali `23505` döner ve kısıt
+ * adı (ör. products_slug_key) ya da ayrıntı ("Key (slug)=…") "slug" içerir. Kısıt adına bağlı kalınmaz.
+ */
+function isSlugConflict(error: Pick<PostgrestError, "code" | "message" | "details"> | null) {
+  if (error?.code !== "23505") return false;
+  return [error.message, error.details].some((text) => text?.includes("slug"));
+}
+
+/**
+ * Teknoloji etiketi sınırı ihlali. Kaynak: check_product_limits tetikleyicisi (Tech Lead, 5 Ara);
+ * adlı kısıt yoktur, tetikleyici 23514'ü "bir üründe en fazla 5 teknoloji etiketi olabilir"
+ * mesajıyla fırlatır. Diğer 23514'ler genel kayıt hatasına düşer.
+ */
+function isTechnologiesLimitViolation(error: Pick<PostgrestError, "code" | "message"> | null) {
+  if (error?.code !== "23514") return false;
+  return (error.message ?? "").toLocaleLowerCase("tr-TR").includes("teknoloji");
+}
+
+function log(where: string, error: PostgrestError | null) {
+  console.error(`[product-submission] saveDraft · ${where}:`, error?.message ?? "bilinmeyen hata");
 }
