@@ -44,9 +44,12 @@ export async function saveDraft(
   _prev: SaveDraftState,
   formData: FormData,
 ): Promise<SaveDraftState> {
-  await requireUser("/products/new");
-
   const version = parseDraftVersion(formData);
+  // Oturum düşmüşse giriş sonrası ürünün düzenleme sayfasına dönülür (id UUID doğrulamasından geçmiştir).
+  await requireUser(
+    version.ok && version.current ? `/products/${version.current.id}` : "/products/new",
+  );
+
   if (!version.ok) return { error: SAVE_DRAFT_MESSAGES.invalidVersion };
   const { id, current } = version;
 
