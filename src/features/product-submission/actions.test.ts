@@ -250,6 +250,20 @@ describe("saveDraft · etiket sınırı (veritabanı 23514)", () => {
     expect(state.error).toBeUndefined();
     expect(state.product).toEqual({ id: PRODUCT_ID, updated_at: V1 });
   });
+
+  it("teknoloji dışındaki 23514'ü genel hata olarak döndürür, iç metni göstermez", async () => {
+    rpcResults.create_draft_product = {
+      error: {
+        code: "23514",
+        message: 'new row violates check constraint "products_name_length"',
+        details: "Failing row contains (...)",
+      },
+    };
+    const state = await save(fresh({ technologies: ["t1"] }));
+    expect(state.fieldErrors).toBeUndefined();
+    expect(state.error).toMatch(/kaydedilemedi/);
+    expect(JSON.stringify(state)).not.toMatch(/check constraint|products_name_length/);
+  });
 });
 
 describe("saveDraft · yayından kaldırılmış ürün (AC-2.5.2-01)", () => {

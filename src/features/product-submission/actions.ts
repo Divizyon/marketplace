@@ -32,7 +32,8 @@ const SAVE_DRAFT_MESSAGES = {
  *     mevcut ürün → update_draft_product: alanlar ve etiketler tek çağrıda, koşul (draft ya da
  *     unpublished · AC-2.5.2-01, silinmemiş, sürüm, üyelik) tutmazsa null → "başka yerde daha
  *     yeni kaydedilmiş". Durum burada ayrıca denetlenmez; koşul fonksiyonun içindedir.
- *  4) slug çakışması slug alanına, etiket sınırı ihlali (23514) teknoloji alanına hata olarak döner
+ *  4) slug çakışması slug alanına, teknoloji etiketi sınırı ihlali (23514) teknoloji alanına hata
+ *     olarak döner; diğer 23514'ler genel kayıt hatasıdır
  *
  * Sürüm (`updated_at`) yalnızca fonksiyonların dönüşünden gelir, burada üretilmez.
  * Kullanıcı kimliği formdan alınmaz; fonksiyonlar oturumdaki kullanıcıyı (auth.uid()) kullanır.
@@ -78,7 +79,7 @@ function toState(result: DraftProductResult, current: DraftVersion | null): Save
   if (isSlugConflict(result.error))
     return keep(current, { fieldErrors: { slug: SLUG_TAKEN_ERROR } });
   // Veritabanı 5'ten fazla etikette check_violation döner; iç hata metni kullanıcıya gösterilmez.
-  if (result.error?.code === "23514") {
+  if (isTechnologiesLimitViolation(result.error)) {
     log(where, result.error);
     return keep(current, { fieldErrors: { technologies: TECHNOLOGIES_LIMIT_ERROR } });
   }
@@ -93,6 +94,19 @@ function toState(result: DraftProductResult, current: DraftVersion | null): Save
 function isSlugConflict(error: Pick<PostgrestError, "code" | "message" | "details"> | null) {
   if (error?.code !== "23505") return false;
   return [error.message, error.details].some((text) => text?.includes("slug"));
+}
+
+/**
+ * Teknoloji etiketi sınırı ihlali. VARSAYIM: kısıt adı şema #3'te belirtilmiyor; kısıtın adı ya da
+ * hata metni (mesaj, ayrıntı, ipucu) "technolog" içerir. Diğer 23514'ler genel kayıt hatasına düşer.
+ */
+function isTechnologiesLimitViolation(
+  error: Pick<PostgrestError, "code" | "message" | "details" | "hint"> | null,
+) {
+  if (error?.code !== "23514") return false;
+  return [error.message, error.details, error.hint].some((text) =>
+    text?.toLowerCase().includes("technolog"),
+  );
 }
 
 function log(where: string, error: PostgrestError | null) {

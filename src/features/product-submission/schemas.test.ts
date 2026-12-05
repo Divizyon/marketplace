@@ -266,7 +266,7 @@ describe("slug · uzunluk sınırı (varsayım: 3–60)", () => {
   });
 });
 
-describe("slug · biçim (AC-1.1.1-06, varsayım)", () => {
+describe("slug · biçim (AC-1.1.1-06)", () => {
   it.each(["urun", "urun-adi", "a1-b2-c3", "abc", "2026-urun"])("%s geçerli", (slug) => {
     expect(parseOk({ slug }).slug).toBe(slug);
   });
