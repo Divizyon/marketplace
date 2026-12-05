@@ -15,7 +15,11 @@ vi.mock("@/lib/auth/permissions", () => ({
 }));
 
 const listProductFormOptions = vi.fn();
-vi.mock("./queries", () => ({ listProductFormOptions: () => listProductFormOptions() }));
+const hasLiveEligibleLink = vi.fn();
+vi.mock("./queries", () => ({
+  listProductFormOptions: () => listProductFormOptions(),
+  hasLiveEligibleLink: (id: string) => hasLiveEligibleLink(id),
+}));
 
 /** Fonksiyon adına göre RPC sonucu. Tablolara doğrudan yazım beklenmez: `from` çağrılırsa test düşer. */
 let rpcResults: Record<string, { data?: unknown; error?: unknown }>;
@@ -52,6 +56,10 @@ const OPTIONS = {
     { value: "t1", label: "T1" },
     { value: "t2", label: "T2" },
   ],
+  maturity_levels: [
+    { value: "beta", label: "Beta", description: null },
+    { value: "live", label: "Yayında", description: null },
+  ],
 };
 
 function form(values: Record<string, string | string[]>) {
@@ -78,6 +86,7 @@ beforeEach(() => {
   requireProductCreator.mockResolvedValue(undefined);
   requireProductMember.mockResolvedValue(undefined);
   listProductFormOptions.mockResolvedValue({ ok: true, data: OPTIONS });
+  hasLiveEligibleLink.mockResolvedValue({ ok: true, data: false });
   rpcResults = {
     create_draft_product: { data: [{ id: PRODUCT_ID, updated_at: V1 }] },
     update_draft_product: { data: V2 },
@@ -303,5 +312,47 @@ describe("saveDraft · yetki (AC-1.1.1-09)", () => {
     requireUser.mockRejectedValue(new Error("NEXT_REDIRECT"));
     await expect(save(fresh())).rejects.toThrow("NEXT_REDIRECT");
     expect(requireProductCreator).not.toHaveBeenCalled();
+  });
+});
+
+describe("saveDraft · olgunluk “Yayında” kuralı (AC-1.4.1-02)", () => {
+  it("yeni üründe bağlantı okunmadan live reddedilir; olgunluk alanına hata döner", async () => {
+    const state = await save(fresh({ maturity: "live" }));
+    expect(state.fieldErrors?.maturity).toMatch(/bağlantısı olmalı/);
+    expect(hasLiveEligibleLink).not.toHaveBeenCalled();
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("uygun bağlantısı olan mevcut üründe live geçer", async () => {
+    hasLiveEligibleLink.mockResolvedValue({ ok: true, data: true });
+    const state = await save(existing({ maturity: "live" }));
+    expect(hasLiveEligibleLink).toHaveBeenCalledWith(PRODUCT_ID);
+    expect(state).toEqual({ success: true, product: { id: PRODUCT_ID, updated_at: V2 } });
+  });
+
+  it("live seçili üründen bağlantı sonradan kalktıysa kayıt reddedilir, seçim sessizce silinmez", async () => {
+    hasLiveEligibleLink.mockResolvedValue({ ok: true, data: false });
+    const state = await save(existing({ maturity: "live" }));
+    expect(state.fieldErrors?.maturity).toMatch(/bağlantısı olmalı/);
+    expect(state.product).toEqual({ id: PRODUCT_ID, updated_at: V1 });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("bağlantılar okunamazsa kayıt yapılmaz, genel hata döner", async () => {
+    hasLiveEligibleLink.mockResolvedValue({
+      ok: false,
+      error: "Ürün bağlantıları şu an okunamadı.",
+    });
+    const state = await save(existing({ maturity: "beta" }));
+    expect(state.error).toMatch(/okunamadı/);
+    expect(rpc).not.toHaveBeenCalled();
+  });
+});
+
+describe("saveDraft · destek e-postası (AC-1.3.2-02)", () => {
+  it("geçersiz biçim kaydı engeller, hata e-posta alanına döner", async () => {
+    const state = await save(fresh({ support_email: "yanlis" }));
+    expect(state.fieldErrors?.support_email).toBeDefined();
+    expect(rpc).not.toHaveBeenCalled();
   });
 });

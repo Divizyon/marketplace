@@ -4,7 +4,7 @@ import type { PostgrestError } from "@supabase/supabase-js";
 import { requireProductCreator, requireProductMember } from "@/lib/auth/permissions";
 import { requireUser } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
-import { listProductFormOptions } from "./queries";
+import { hasLiveEligibleLink, listProductFormOptions } from "./queries";
 import { createDraftProduct, updateDraftProduct, type DraftProductResult } from "./rpc";
 import {
   parseDraftVersion,
@@ -26,7 +26,8 @@ const SAVE_DRAFT_MESSAGES = {
 /**
  * "Taslak Kaydet" (US-1.1.1 · AC-1.1.1-06, 08). Yazma kalıbı: features/auth/actions.ts.
  *  1) oturum + yetki (lib/auth): yeni ürünse oluşturma yetkisi, varsa ürün ekibi üyeliği
- *  2) taslak seviyesi doğrulama (AC-1.1.1-05): zorunluluk aranmaz
+ *  2) taslak seviyesi doğrulama (AC-1.1.1-05): zorunluluk aranmaz. "Yayında" olgunluk kuralı
+ *     (AC-1.4.1-02) için yeni üründe bağlantı olamaz (false), mevcut üründe product_links okunur
  *  3) yeni ürün → create_draft_product(p_id): form ilk açılışta sunucuda üretilen id ile gider;
  *     yanıt kaybolup tekrar basılırsa aynı ürün döner (mükerrer kayıt olmaz)
  *     mevcut ürün → update_draft_product: alanlar ve etiketler tek çağrıda, koşul (draft ya da
@@ -56,7 +57,17 @@ export async function saveDraft(
   const options = await listProductFormOptions();
   if (!options.ok) return keep(current, { error: options.error });
 
-  const parsed = parseProductDraft(formData, toAllowedCodes(options.data));
+  // Yeni ürünün henüz bağlantısı olamaz; mevcut üründe bağlantı sonradan kalkmış olabilir.
+  let hasLink = false;
+  if (current) {
+    const links = await hasLiveEligibleLink(current.id);
+    if (!links.ok) return keep(current, { error: links.error });
+    hasLink = links.data;
+  }
+
+  const parsed = parseProductDraft(formData, toAllowedCodes(options.data), {
+    hasLiveEligibleLink: hasLink,
+  });
   if (!parsed.ok) return keep(current, { fieldErrors: parsed.fieldErrors });
 
   const supabase = await createClient();

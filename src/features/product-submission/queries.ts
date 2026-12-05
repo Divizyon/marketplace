@@ -4,6 +4,7 @@ import type { ProductStatus } from "@/shared/product-status";
 import { createClient } from "@/lib/supabase/server";
 import { fail, ok, type Result } from "@/shared/result";
 import { isRejected, PAGE_SIZE, type ListParams } from "./my-products";
+import { LIVE_ELIGIBLE_LINK_TYPES } from "./schemas";
 import type { MyProductsPage, ProductFormOptions, SelectOption } from "./types";
 
 // product_members!inner: yalnızca kullanıcının üyesi olduğu ürünler (AC-1.1.3-01).
@@ -82,15 +83,20 @@ export async function listProductFormOptions(): Promise<Result<ProductFormOption
   const dictionary = (table: "categories" | "platforms" | "sources" | "technologies") =>
     db.from(table).select("code, label").order("position");
 
-  const [categories, platforms, sources, technologies, partners] = await Promise.all([
-    dictionary("categories"),
-    dictionary("platforms"),
-    dictionary("sources"),
-    dictionary("technologies"),
-    db.from("partners").select("id, name").order("name"),
-  ]);
+  const [categories, platforms, sources, technologies, partners, maturityLevels] =
+    await Promise.all([
+      dictionary("categories"),
+      dictionary("platforms"),
+      dictionary("sources"),
+      dictionary("technologies"),
+      db.from("partners").select("id, name").order("name"),
+      // AC-1.4.1-01: seviyeler ve açıklamaları; açıklama boş olabilir.
+      db.from("maturity_levels").select("code, label, description").order("position"),
+    ]);
 
-  const failed = [categories, platforms, sources, technologies, partners].find((r) => r.error);
+  const failed = [categories, platforms, sources, technologies, partners, maturityLevels].find(
+    (r) => r.error,
+  );
   if (failed?.error) {
     console.error("[product-submission] listProductFormOptions:", failed.error.message);
     return fail("Form seçenekleri şu an yüklenemiyor.");
@@ -105,7 +111,34 @@ export async function listProductFormOptions(): Promise<Result<ProductFormOption
     sources: toOptions(sources.data),
     technologies: toOptions(technologies.data),
     partners: (partners.data ?? []).map((p) => ({ value: p.id, label: p.name })),
+    maturity_levels: (maturityLevels.data ?? []).map((m) => ({
+      value: m.code,
+      label: m.label,
+      description: m.description?.trim() || null,
+    })),
   });
+}
+
+/**
+ * Üründe "Yayında" olgunluk seviyesini açan bağlantı var mı (AC-1.4.1-02): `live_demo`, `app_store`
+ * ya da `play_store` türünde bir `product_links` satırı. `check_status` aranmaz (şema belgesi v1).
+ * Oturumla çalışır (RLS); yetki kontrolü çağıranda yapılır. Okuma hatası `fail` döner: kural
+ * belirsizken "Yayında" kabul edilmez.
+ */
+export async function hasLiveEligibleLink(productId: string): Promise<Result<boolean>> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .schema("marketplace")
+    .from("product_links")
+    .select("product_id")
+    .eq("product_id", productId)
+    .in("link_type", [...LIVE_ELIGIBLE_LINK_TYPES])
+    .limit(1);
+  if (error) {
+    console.error("[product-submission] hasLiveEligibleLink:", error.message);
+    return fail("Ürün bağlantıları şu an okunamadı.");
+  }
+  return ok(data.length > 0);
 }
 
 const EDIT_COLUMNS =

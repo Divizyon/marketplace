@@ -10,6 +10,7 @@
  */
 import type {
   DraftVersion,
+  MaturityContext,
   ProductDraft,
   ProductDraftField,
   ProductFieldErrors,
@@ -53,6 +54,8 @@ const FIELD_LABELS: Record<ProductDraftField, string> = {
   slug: "Sayfa adresi",
   partner_id: "Partner",
   technologies: "Teknoloji etiketleri",
+  maturity: "Olgunluk seviyesi",
+  support_email: "Destek e-postası",
 };
 
 /** Gönderimde zorunlu alanlar. Sprint ortak şemayı bekliyor; netleşince eklenecek. */
@@ -71,6 +74,44 @@ export const SLUG_FORMAT_ERROR =
 
 export const SLUG_TAKEN_ERROR = "Bu sayfa adresi kullanılıyor; başka bir adres seçin.";
 
+/**
+ * Destek e-postası üst sınırı (US-1.3.2): 254 karakter (RFC 5321 yol sınırı).
+ * VARSAYIM: ADR v8'de değer yok; Tech Lead'e sorulacak. Ekranda sayaç gösterilmez.
+ */
+export const SUPPORT_EMAIL_MAX = 254;
+
+/**
+ * Destek e-postası biçimi (AC-1.3.2-02): boşluksuz yerel kısım, tek "@", en az bir noktalı alan adı
+ * (boş etiket yok). Adresin gerçekten var olduğu denetlenmez.
+ */
+export const SUPPORT_EMAIL_PATTERN = /^[^\s@]+@[^\s@.]+(\.[^\s@.]+)+$/;
+
+export const SUPPORT_EMAIL_FORMAT_ERROR = "Geçerli bir e-posta adresi girin (ör. ekip@ornek.com).";
+
+/** Olgunluk seviyesi "Yayında" kodu (maturity_levels.code). Ürün durumu `published` ile karıştırılmaz. */
+export const LIVE_MATURITY = "live";
+
+/**
+ * "Yayında" seviyesini açan bağlantı türleri (AC-1.4.1-02). Bağlantının varlığı yeter; erişilebilirlik
+ * sonucu (`check_status`) aranmaz (şema belgesi v1).
+ */
+export const LIVE_ELIGIBLE_LINK_TYPES = ["live_demo", "app_store", "play_store"] as const;
+
+export const MATURITY_LIVE_LOCKED_ERROR =
+  "“Yayında” seviyesi için üründe canlı demo, App Store ya da Google Play bağlantısı olmalı. Bağlantı ekleyin ya da başka bir seviye seçin.";
+
+/**
+ * Olgunluk kuralı (AC-1.4.1-02), saf fonksiyon: "Yayında" yalnızca üründe uygun bağlantı varsa
+ * seçilebilir; diğer seviyeler ve boş seçim her zaman geçer. Yeni (kaydedilmemiş) üründe bağlantı
+ * olamayacağı için çağıran `hasLiveEligibleLink: false` geçer.
+ */
+export function isMaturityAllowed(
+  maturity: string | null,
+  { hasLiveEligibleLink }: MaturityContext,
+): boolean {
+  return maturity !== LIVE_MATURITY || hasLiveEligibleLink;
+}
+
 export type Validation<T> = { ok: true; data: T } | { ok: false; fieldErrors: ProductFieldErrors };
 
 /** Sunucunun kabul ettiği kodlar; seçenekler veritabanından okunur, koda yazılmaz (AC-1.1.1-02). */
@@ -80,6 +121,7 @@ export type AllowedCodes = {
   source: readonly string[];
   partner_id: readonly string[];
   technologies: readonly string[];
+  maturity: readonly string[];
 };
 
 export function toAllowedCodes(options: ProductFormOptions): AllowedCodes {
@@ -90,6 +132,7 @@ export function toAllowedCodes(options: ProductFormOptions): AllowedCodes {
     source: values(options.sources),
     partner_id: values(options.partners),
     technologies: values(options.technologies),
+    maturity: values(options.maturity_levels),
   };
 }
 
@@ -136,9 +179,15 @@ function readText(formData: FormData, name: string): string | null {
   return value.length ? value : null;
 }
 
+/**
+ * `maturityContext` zorunludur: "Yayında" kuralı (AC-1.4.1-02) ekran atlansa da sunucuda aranır.
+ * Daha önce "Yayında" seçilmiş üründen uygun bağlantı sonradan kalktıysa kayıt sessizce düzeltilmez;
+ * olgunluk alanına hata döner.
+ */
 export function parseProductDraft(
   formData: FormData,
   allowed: AllowedCodes,
+  maturityContext: MaturityContext,
 ): Validation<ProductDraft> {
   const fieldErrors: ProductFieldErrors = {};
 
@@ -171,6 +220,26 @@ export function parseProductDraft(
     return value;
   };
 
+  // Sabit liste ve ardından "Yayında" kuralı; geçersiz kod için yalnızca liste hatası gösterilir.
+  const maturity = () => {
+    const value = choice("maturity");
+    if (!fieldErrors.maturity && !isMaturityAllowed(value, maturityContext)) {
+      fieldErrors.maturity = MATURITY_LIVE_LOCKED_ERROR;
+    }
+    return value;
+  };
+
+  // Biçim ve üst sınır taslakta da aranır (AC-1.3.2-02). Boş bırakmak adresi siler (null).
+  const supportEmail = () => {
+    const value = readText(formData, "support_email");
+    if (value && length(value) > SUPPORT_EMAIL_MAX) {
+      fieldErrors.support_email = `${FIELD_LABELS.support_email} en fazla ${SUPPORT_EMAIL_MAX} karakter olabilir.`;
+    } else if (value && !SUPPORT_EMAIL_PATTERN.test(value)) {
+      fieldErrors.support_email = SUPPORT_EMAIL_FORMAT_ERROR;
+    }
+    return value;
+  };
+
   const technologies = [
     ...new Set(
       formData
@@ -196,6 +265,8 @@ export function parseProductDraft(
     slug: slug(),
     partner_id: choice("partner_id"),
     technologies,
+    maturity: maturity(),
+    support_email: supportEmail(),
   };
 
   return Object.keys(fieldErrors).length ? { ok: false, fieldErrors } : { ok: true, data };
@@ -238,8 +309,9 @@ export function checkProductSubmission(draft: ProductDraft): ProductFieldErrors 
 export function parseProductForSubmission(
   formData: FormData,
   allowed: AllowedCodes,
+  maturityContext: MaturityContext,
 ): Validation<ProductDraft> {
-  const draft = parseProductDraft(formData, allowed);
+  const draft = parseProductDraft(formData, allowed, maturityContext);
   if (!draft.ok) return draft;
   const fieldErrors = checkProductSubmission(draft.data);
   return Object.keys(fieldErrors).length ? { ok: false, fieldErrors } : draft;

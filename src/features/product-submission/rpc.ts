@@ -53,6 +53,9 @@ function callDraftProductRpc<F extends DraftProductFunction>(
 }
 
 function toFieldArgs(draft: ProductDraft): DraftProductFieldArgs {
+  // TODO(db:types): Tech Lead create/update_draft_product'a p_maturity ve p_support_email'i
+  // varsayılansız ekliyor. `npm run db:types` sonrası tipte zorunlu olacaklar; burada
+  // draft.maturity ve draft.support_email bağlanacak. O zamana kadar iki alan doğrulanır ama yazılmaz.
   return {
     p_name: draft.name,
     p_summary: draft.summary,

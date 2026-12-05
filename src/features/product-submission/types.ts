@@ -22,6 +22,12 @@ export type MyProductsPage = {
 /** Seçim listelerinin tek biçimi: `value` kayda yazılan kod (ya da partner id), `label` Türkçe metin. */
 export type SelectOption = { value: string; label: string };
 
+/**
+ * Olgunluk seviyesi seçeneği (US-1.4.1 · AC-1.4.1-01): `marketplace.maturity_levels`'tan.
+ * Açıklama veritabanında boş olabilir; boşsa ekranda gösterilmez.
+ */
+export type MaturityOption = SelectOption & { description: string | null };
+
 /** Kayıt formundaki seçenekler; marketplace sözlük tablolarından gelir (AC-1.1.1-02). */
 export type ProductFormOptions = {
   categories: SelectOption[];
@@ -29,6 +35,7 @@ export type ProductFormOptions = {
   sources: SelectOption[];
   partners: SelectOption[];
   technologies: SelectOption[];
+  maturity_levels: MaturityOption[];
 };
 
 /**
@@ -45,7 +52,14 @@ export type ProductDraft = {
   slug: string | null;
   partner_id: string | null;
   technologies: string[];
+  /** Olgunluk seviyesi kodu (maturity_levels.code); ürün durumundan ayrı bir küme. */
+  maturity: string | null;
+  /** Destek e-postası (US-1.3.2); herkese açık görünür. */
+  support_email: string | null;
 };
+
+/** Olgunluk seviyesi kuralı için ürün bilgisi: "Yayında" yalnızca uygun bağlantı varsa (AC-1.4.1-02). */
+export type MaturityContext = { hasLiveEligibleLink: boolean };
 
 export type ProductDraftField = keyof ProductDraft;
 
