@@ -535,12 +535,14 @@ export type Database = {
           p_category: string
           p_description: string
           p_id?: string
+          p_maturity: string
           p_name: string
           p_partner_id: string
           p_platform: string
           p_slug: string
           p_source: string
           p_summary: string
+          p_support_email: string
           p_technologies?: string[]
         }
         Returns: {
@@ -555,12 +557,14 @@ export type Database = {
           p_category: string
           p_description: string
           p_id: string
+          p_maturity: string
           p_name: string
           p_partner_id: string
           p_platform: string
           p_slug: string
           p_source: string
           p_summary: string
+          p_support_email: string
           p_technologies?: string[]
           p_updated_at: string
         }
