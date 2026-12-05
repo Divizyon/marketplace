@@ -1,6 +1,7 @@
 import "server-only";
 import type { Json } from "@/lib/database.types";
 import { createClient } from "@/lib/supabase/server";
+import type { ProductStatus } from "@/shared/product-status";
 import { fail, ok, type Result } from "@/shared/result";
 import {
   OPEN_REVISION_STATUSES,
@@ -9,6 +10,7 @@ import {
   type OpenRevisionStatus,
   type RevisionChanges,
   type RevisionField,
+  type RevisionValues,
 } from "./revision-types";
 
 const OPEN_COLUMNS =
@@ -140,5 +142,68 @@ export async function getLatestRejectedRevision(
     rejection_reason: data.rejection_reason,
     rejected_fields: data.rejected_fields ?? [],
     decided_at: data.decided_at,
+  });
+}
+
+const PUBLISHED_COLUMNS =
+  "id, status, slug, maturity, name, summary, description, category, platform, source, partner_id, support_email, video_url, product_technologies(technology_code)" as const;
+
+/** Fark hesabı için ürünün yayındaki değerleri ve revizyona girmeyen alanları. */
+export type PublishedRevisionSource = {
+  id: string;
+  status: ProductStatus;
+  /** Revizyona girmez; doğrulamada yayındaki değer kullanılır. */
+  slug: string | null;
+  /** Revizyona girmez; ayrı ve incelemesiz yazılır. */
+  maturity: string | null;
+  values: RevisionValues;
+};
+
+export type PublishedRevisionLookup =
+  { kind: "found"; product: PublishedRevisionSource } | { kind: "not_found" };
+
+/**
+ * Ürünün `products` ve `product_technologies`'teki (her zaman yayındaki sürüm) değerleri.
+ * Silinmiş ya da bulunamayan ürün `not_found`. Durum burada süzülmez; çağıran `published`
+ * olduğunu denetler. Oturumla çalışır (RLS); yetki kontrolü çağıranda yapılır.
+ */
+export async function getPublishedRevisionValues(
+  productId: string,
+): Promise<Result<PublishedRevisionLookup>> {
+  if (!UUID.test(productId)) return ok({ kind: "not_found" });
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .schema("marketplace")
+    .from("products")
+    .select(PUBLISHED_COLUMNS)
+    .eq("id", productId)
+    .eq("is_deleted", false)
+    .maybeSingle();
+  if (error) {
+    console.error("[product-submission] getPublishedRevisionValues:", error.message);
+    return fail("Ürün şu an yüklenemiyor.");
+  }
+  if (!data) return ok({ kind: "not_found" });
+  return ok({
+    kind: "found",
+    product: {
+      id: data.id,
+      // status: check kısıtlı kolon, üretilen tipte string (listMyProducts'taki not).
+      status: data.status as ProductStatus,
+      slug: data.slug,
+      maturity: data.maturity,
+      values: {
+        name: data.name,
+        summary: data.summary,
+        description: data.description,
+        category: data.category,
+        platform: data.platform,
+        source: data.source,
+        partner_id: data.partner_id,
+        support_email: data.support_email,
+        video_url: data.video_url,
+        technologies: (data.product_technologies ?? []).map((t) => t.technology_code),
+      },
+    },
   });
 }

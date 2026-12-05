@@ -18,6 +18,8 @@
  *    revizyona girmez.
  */
 
+import type { FormState } from "@/shared/result";
+
 /**
  * Anahtar → değer türü. Sıra, `changed_fields`'ın ve ekrandaki listelerin sırasıdır.
  *  - `text`: kırpılmış, NFC metin ya da `null` (boş = null)
@@ -80,3 +82,9 @@ export const OPEN_REVISION_STATUSES = [
 ] as const satisfies readonly RevisionStatus[];
 
 export type OpenRevisionStatus = (typeof OPEN_REVISION_STATUSES)[number];
+
+/** Revizyonun kimliği ve sürümü; formda gizli alanlarda tutulur. */
+export type RevisionVersion = { id: string; updated_at: string };
+
+/** Revizyon action'larının durumu. Başarılı kayıt ve gönderimde güncel revizyon sürümü döner. */
+export type RevisionActionState = FormState & { revision?: RevisionVersion };

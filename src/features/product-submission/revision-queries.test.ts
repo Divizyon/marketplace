@@ -1,5 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { getLatestRejectedRevision, getOpenRevision } from "./revision-queries";
+import {
+  getLatestRejectedRevision,
+  getOpenRevision,
+  getPublishedRevisionValues,
+} from "./revision-queries";
 
 vi.mock("server-only", () => ({}));
 
@@ -221,5 +225,81 @@ describe("getLatestRejectedRevision", () => {
     maybeSingle.mockResolvedValue({ data: null, error: { message: "boom" } });
     const result = await getLatestRejectedRevision(PRODUCT_ID);
     expect(result.ok).toBe(false);
+  });
+});
+
+describe("getPublishedRevisionValues", () => {
+  const ROW = {
+    id: PRODUCT_ID,
+    status: "published",
+    slug: "kampus-rehberi",
+    maturity: "beta",
+    name: "Kampüs Rehberi",
+    summary: "Özet",
+    description: "Açıklama",
+    category: "education",
+    platform: "web",
+    source: "program",
+    partner_id: null,
+    support_email: "ekip@ornek.com",
+    video_url: null,
+    product_technologies: [{ technology_code: "react" }, { technology_code: "postgres" }],
+  };
+
+  it("products'tan silinmemiş ürünü etiketleriyle tek sorguda okur", async () => {
+    maybeSingle.mockResolvedValue({ data: null, error: null });
+    await getPublishedRevisionValues(PRODUCT_ID);
+
+    expect(from).toHaveBeenCalledWith("products");
+    const columns = query.select.mock.calls[0][0];
+    expect(columns).toContain("product_technologies(technology_code)");
+    expect(columns).toContain("video_url");
+    expect(query.eq).toHaveBeenCalledWith("id", PRODUCT_ID);
+    expect(query.eq).toHaveBeenCalledWith("is_deleted", false);
+  });
+
+  it("değerleri ad kümesi biçiminde, slug ve maturity'yi ayrı döner", async () => {
+    maybeSingle.mockResolvedValue({ data: ROW, error: null });
+    await expect(getPublishedRevisionValues(PRODUCT_ID)).resolves.toEqual({
+      ok: true,
+      data: {
+        kind: "found",
+        product: {
+          id: PRODUCT_ID,
+          status: "published",
+          slug: "kampus-rehberi",
+          maturity: "beta",
+          values: {
+            name: "Kampüs Rehberi",
+            summary: "Özet",
+            description: "Açıklama",
+            category: "education",
+            platform: "web",
+            source: "program",
+            partner_id: null,
+            support_email: "ekip@ornek.com",
+            video_url: null,
+            technologies: ["react", "postgres"],
+          },
+        },
+      },
+    });
+  });
+
+  it("bulunamayan ya da geçersiz id not_found, hata fail", async () => {
+    maybeSingle.mockResolvedValueOnce({ data: null, error: null });
+    await expect(getPublishedRevisionValues(PRODUCT_ID)).resolves.toEqual({
+      ok: true,
+      data: { kind: "not_found" },
+    });
+
+    await expect(getPublishedRevisionValues("x")).resolves.toEqual({
+      ok: true,
+      data: { kind: "not_found" },
+    });
+
+    maybeSingle.mockResolvedValueOnce({ data: null, error: { message: "boom" } });
+    const failed = await getPublishedRevisionValues(PRODUCT_ID);
+    expect(failed.ok).toBe(false);
   });
 });
