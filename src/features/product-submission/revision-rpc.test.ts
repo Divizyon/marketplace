@@ -125,6 +125,15 @@ describe("setProductMaturity", () => {
     });
   });
 
+  it("null seviye (kaldırma) olduğu gibi gider", async () => {
+    rpc.mockResolvedValue({ data: V2, error: null });
+    await setProductMaturity(supabase, PRODUCT_ID, null);
+    expect(rpc).toHaveBeenCalledWith("set_product_maturity", {
+      p_product_id: PRODUCT_ID,
+      p_maturity: null,
+    });
+  });
+
   it("null çakışmadır, hata rpc", async () => {
     rpc.mockResolvedValueOnce({ data: null, error: null });
     await expect(setProductMaturity(supabase, PRODUCT_ID, "beta")).resolves.toEqual({

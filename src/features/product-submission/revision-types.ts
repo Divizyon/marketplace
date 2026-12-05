@@ -86,5 +86,8 @@ export type OpenRevisionStatus = (typeof OPEN_REVISION_STATUSES)[number];
 /** Revizyonun kimliği ve sürümü; formda gizli alanlarda tutulur. */
 export type RevisionVersion = { id: string; updated_at: string };
 
-/** Revizyon action'larının durumu. Başarılı kayıt ve gönderimde güncel revizyon sürümü döner. */
-export type RevisionActionState = FormState & { revision?: RevisionVersion };
+/**
+ * Revizyon action'larının durumu. Başarılı kayıt ve gönderimde güncel revizyon sürümü döner;
+ * `hasChanges` kayıtlı revizyonda en az bir değişiklik olup olmadığıdır ("İncelemeye Gönder").
+ */
+export type RevisionActionState = FormState & { revision?: RevisionVersion; hasChanges?: boolean };

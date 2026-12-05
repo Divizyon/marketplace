@@ -15,6 +15,9 @@ vi.mock("@/lib/auth/permissions", () => ({
 const SUPABASE = { marker: "server-client" };
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => SUPABASE }));
 
+const refresh = vi.fn();
+vi.mock("next/cache", () => ({ refresh: () => refresh() }));
+
 const listProductFormOptions = vi.fn();
 const hasLiveEligibleLink = vi.fn();
 vi.mock("./queries", () => ({
@@ -147,7 +150,12 @@ describe("saveRevision", () => {
     expect(saveProductRevision).toHaveBeenCalledExactlyOnceWith(SUPABASE, PRODUCT_ID, null, {
       name: "Yeni Ad",
     });
-    expect(state).toEqual({ success: true, revision: { id: REVISION_ID, updated_at: V2 } });
+    expect(state).toEqual({
+      success: true,
+      revision: { id: REVISION_ID, updated_at: V2 },
+      hasChanges: true,
+    });
+    expect(refresh).not.toHaveBeenCalled();
   });
 
   it("açık taslak revizyonun sürümüyle kaydeder", async () => {
@@ -168,6 +176,11 @@ describe("saveRevision", () => {
     const changes = saveProductRevision.mock.calls[0][3];
     expect(changes).not.toHaveProperty("slug");
     expect(changes).not.toHaveProperty("maturity");
+  });
+
+  it("tüm değişiklikler geri alınmış taslakta hasChanges false döner", async () => {
+    const state = await saveRevision(empty, productForm({ revision_updated_at: V1 }));
+    expect(state).toMatchObject({ success: true, hasChanges: false });
   });
 
   it("video_url bu adımda changes'e girmez", async () => {
@@ -275,7 +288,12 @@ describe("submitRevision", () => {
       id: REVISION_ID,
       updated_at: V1,
     });
-    expect(state).toEqual({ success: true, revision: { id: REVISION_ID, updated_at: V2 } });
+    expect(state).toEqual({
+      success: true,
+      revision: { id: REVISION_ID, updated_at: V2 },
+      hasChanges: true,
+    });
+    expect(refresh).toHaveBeenCalledOnce();
   });
 
   it("değişikliksiz taslak gönderilmez", async () => {
@@ -330,6 +348,7 @@ describe("withdrawRevision", () => {
     expect(requireProductMember).toHaveBeenCalledWith(PRODUCT_ID);
     expect(withdrawProductRevision).toHaveBeenCalledExactlyOnceWith(SUPABASE, REVISION_ID);
     expect(state).toEqual({ success: true });
+    expect(refresh).toHaveBeenCalledOnce();
   });
 
   it("taslak revizyon geri çekilmez (vazgeç yok)", async () => {
@@ -366,6 +385,7 @@ describe("setPublishedMaturity", () => {
     expect(requireProductMember).toHaveBeenCalledWith(PRODUCT_ID);
     expect(setProductMaturity).toHaveBeenCalledExactlyOnceWith(SUPABASE, PRODUCT_ID, "beta");
     expect(state).toEqual({ success: true });
+    expect(refresh).toHaveBeenCalledOnce();
   });
 
   it("'Yayında' uygun bağlantı yoksa reddedilir, varsa yazılır (AC-1.4.1-02)", async () => {
@@ -379,8 +399,18 @@ describe("setPublishedMaturity", () => {
     expect(hasLiveEligibleLink).toHaveBeenCalledWith(PRODUCT_ID);
   });
 
-  it("boş ya da listede olmayan seviye", async () => {
-    expect((await setPublishedMaturity({}, maturityForm(""))).fieldErrors?.maturity).toBeDefined();
+  it("boş seçim seviyeyi kaldırır (null); liste ve bağlantı kontrolüne gerek yok", async () => {
+    const state = await setPublishedMaturity({}, maturityForm(""));
+    expect(state).toEqual({ success: true });
+    expect(setProductMaturity).toHaveBeenCalledExactlyOnceWith(SUPABASE, PRODUCT_ID, null);
+    expect(hasLiveEligibleLink).not.toHaveBeenCalled();
+
+    setProductMaturity.mockClear();
+    await setPublishedMaturity({}, form({ product_id: PRODUCT_ID }));
+    expect(setProductMaturity).toHaveBeenCalledExactlyOnceWith(SUPABASE, PRODUCT_ID, null);
+  });
+
+  it("listede olmayan seviye", async () => {
     expect((await setPublishedMaturity({}, maturityForm("uydurma"))).fieldErrors?.maturity).toMatch(
       /Listeden/,
     );

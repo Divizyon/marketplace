@@ -3,6 +3,7 @@
 import type { PostgrestError } from "@supabase/supabase-js";
 import { requireProductMember } from "@/lib/auth/permissions";
 import { requireUser } from "@/lib/auth/session";
+import { refresh } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import type { FormState } from "@/shared/result";
 import { hasLiveEligibleLink, listProductFormOptions } from "./queries";
@@ -47,7 +48,6 @@ const MESSAGES = {
   withdrawConflict:
     "Bu güncelleme için az önce karar verildi ya da güncelleme zaten geri çekildi. Sayfayı yenileyip son durumu görün.",
   withdrawFailed: "Güncelleme şu an geri çekilemedi. Lütfen tekrar deneyin.",
-  maturityRequired: "Bir olgunluk seviyesi seçin.",
   maturityInvalid: "Listeden geçerli bir olgunluk seviyesi seçin.",
   maturityConflict:
     "Olgunluk seviyesi kaydedilemedi: ürün artık yayında değil ya da erişiminiz yok. Sayfayı yenileyin.",
@@ -111,7 +111,10 @@ export async function saveRevision(
 
   const supabase = await createClient();
   const result = await saveProductRevision(supabase, productId, revisionUpdatedAt, changes);
-  if (result.ok) return { success: true, revision: result.data };
+  if (result.ok) {
+    // "İncelemeye Gönder" kayıtlı değişiklik varsa açılır.
+    return { success: true, revision: result.data, hasChanges: changed_fields.length > 0 };
+  }
   // 23505: aynı anda başka bir açık revizyon oluştu (ürün başına tek açık revizyon) → çakışma.
   if (result.kind === "conflict" || result.error.code === "23505") {
     return { error: MESSAGES.saveConflict };
@@ -148,7 +151,10 @@ export async function submitRevision(
     id: ref.revisionId,
     updated_at: ref.revisionUpdatedAt,
   });
-  if (result.ok) return { success: true, revision: result.data };
+  if (result.ok) {
+    refresh(); // sayfa incelemede görünümüne geçer
+    return { success: true, revision: result.data, hasChanges: true };
+  }
   if (result.kind === "conflict") return { error: MESSAGES.submitConflict };
   log("submitRevision · submit_product_revision", result.error);
   return { error: MESSAGES.submitFailed };
@@ -175,7 +181,10 @@ export async function withdrawRevision(_prev: FormState, formData: FormData): Pr
 
   const supabase = await createClient();
   const result = await withdrawProductRevision(supabase, ref.revisionId);
-  if (result.ok) return { success: true };
+  if (result.ok) {
+    refresh(); // form yayındaki değerlerle yeniden açılır
+    return { success: true };
+  }
   if (result.kind === "conflict") return { error: MESSAGES.withdrawConflict };
   log("withdrawRevision · withdraw_product_revision", result.error);
   return { error: MESSAGES.withdrawFailed };
@@ -184,7 +193,7 @@ export async function withdrawRevision(_prev: FormState, formData: FormData): Pr
 /**
  * Yayındaki ürünün olgunluk seviyesi: incelemesiz, anında yansır (US-1.4.1). Sabit liste
  * `maturity_levels`'tan; "Yayında" yalnızca üründe canlı demo, App Store ya da Google Play
- * bağlantısı varsa (AC-1.4.1-02). Revizyona girmez.
+ * bağlantısı varsa (AC-1.4.1-02). Boş seçim seviyeyi kaldırır (olgunluk isteğe bağlı). Revizyona girmez.
  */
 export async function setPublishedMaturity(
   _prev: FormState,
@@ -203,25 +212,30 @@ export async function setPublishedMaturity(
   if (published.data.kind === "not_found") return { error: MESSAGES.notFound };
   if (published.data.product.status !== "published") return { error: MESSAGES.notPublished };
 
+  // Olgunluk isteğe bağlıdır: boş seçim seviyeyi kaldırır (null).
   const rawMaturity = formData.get("maturity");
-  const maturity = typeof rawMaturity === "string" ? rawMaturity.trim() : "";
-  if (!maturity) return { fieldErrors: { maturity: MESSAGES.maturityRequired } };
+  const maturity = (typeof rawMaturity === "string" ? rawMaturity.trim() : "") || null;
 
-  const options = await listProductFormOptions();
-  if (!options.ok) return { error: options.error };
-  if (!toAllowedCodes(options.data).maturity.includes(maturity)) {
-    return { fieldErrors: { maturity: MESSAGES.maturityInvalid } };
-  }
+  if (maturity !== null) {
+    const options = await listProductFormOptions();
+    if (!options.ok) return { error: options.error };
+    if (!toAllowedCodes(options.data).maturity.includes(maturity)) {
+      return { fieldErrors: { maturity: MESSAGES.maturityInvalid } };
+    }
 
-  const links = await hasLiveEligibleLink(productId);
-  if (!links.ok) return { error: links.error };
-  if (!isMaturityAllowed(maturity, { hasLiveEligibleLink: links.data })) {
-    return { fieldErrors: { maturity: MATURITY_LIVE_LOCKED_ERROR } };
+    const links = await hasLiveEligibleLink(productId);
+    if (!links.ok) return { error: links.error };
+    if (!isMaturityAllowed(maturity, { hasLiveEligibleLink: links.data })) {
+      return { fieldErrors: { maturity: MATURITY_LIVE_LOCKED_ERROR } };
+    }
   }
 
   const supabase = await createClient();
   const result = await setProductMaturity(supabase, productId, maturity);
-  if (result.ok) return { success: true };
+  if (result.ok) {
+    refresh(); // vitrin ve ekran yeni seviyeyi göstersin
+    return { success: true };
+  }
   if (result.kind === "conflict") return { error: MESSAGES.maturityConflict };
   log("setPublishedMaturity · set_product_maturity", result.error);
   return { error: MESSAGES.maturityFailed };

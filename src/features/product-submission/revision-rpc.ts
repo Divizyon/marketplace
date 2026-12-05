@@ -16,7 +16,8 @@
  *   - draft → pending; koşul tutmazsa null
  * withdraw_product_revision(p_revision_id uuid) → boolean
  *   - pending → withdrawn (son durum, decided_at); aynı anda karar verildiyse false
- * set_product_maturity(p_product_id uuid, p_maturity text) → timestamptz | null
+ * set_product_maturity(p_product_id uuid, p_maturity text | null) → timestamptz | null
+ *   - p_maturity null: seviye kaldırılır
  *   - yayındaki üründe olgunluk anında yazılır; koşul tutmazsa null
  *
  * Tahmini tipler YALNIZCA bu dosyada (`ExpectedRevisionFunctions`). `npm run db:types` gerçek
@@ -43,7 +44,7 @@ type ExpectedRevisionFunctions = {
     Returns: boolean;
   };
   set_product_maturity: {
-    Args: { p_product_id: string; p_maturity: string };
+    Args: { p_product_id: string; p_maturity: string | null };
     Returns: string | null;
   };
 };
@@ -121,7 +122,7 @@ export async function withdrawProductRevision(
 export async function setProductMaturity(
   supabase: ServerClient,
   productId: string,
-  maturity: string,
+  maturity: string | null,
 ): Promise<RevisionRpcResult<string>> {
   const { data, error } = await marketplace(supabase).rpc("set_product_maturity", {
     p_product_id: productId,
