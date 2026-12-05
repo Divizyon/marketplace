@@ -1,7 +1,8 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
 import { fail, ok, type Result } from "@/shared/result";
-import { toLookup, type ProductLookup } from "./lookup";
+import type { Maturity } from "@/shared/product-status";
+import { toLookup, type ProductLookup, type PublicProductRow } from "./lookup";
 import type { ShowcaseProduct } from "./types";
 
 /**
@@ -44,6 +45,8 @@ export async function listPublishedProducts(): Promise<Result<ShowcaseProduct[]>
       name: p.name ?? "",
       summary: p.summary ?? "",
       category: p.category ?? "",
+      // Üretilen tipte check kısıtlı kolon string gelir; değer kümesini veritabanı kısıtı garanti eder.
+      maturity: p.maturity as Maturity | null,
     })),
   );
 }
@@ -65,5 +68,5 @@ export async function getPublicProductBySlug(slug: string): Promise<Result<Produ
     console.error("[showcase] getPublicProductBySlug:", error.message);
     return fail("Ürün yüklenemedi.");
   }
-  return ok(toLookup(data));
+  return ok(toLookup(data as PublicProductRow | null)); // check kısıtlı kolonlar: yukarıdaki not
 }
