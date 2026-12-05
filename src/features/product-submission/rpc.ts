@@ -13,6 +13,8 @@
  * Nullable farkı: Postgres fonksiyon argümanları null bilgisi taşımaz, gen types onları non-null
  * yazar (ör. `p_name: string`); taslakta boş alan `null` gider. Bu yüzden alan argümanları burada
  * `| null` yapılır ve fark tek bir cast ile rpc çağrısında kapatılır.
+ *
+ * p_technologies SQL'de default'lu ama tipte zorunlu; unutulursa etiketlerin sıfırlanmasını önlemek için.
  */
 import "server-only";
 import type { PostgrestError } from "@supabase/supabase-js";
@@ -36,8 +38,8 @@ export type CreateDraftProductArgs = DraftProductArgs<"create_draft_product">;
 
 export type UpdateDraftProductArgs = DraftProductArgs<"update_draft_product">;
 
-/** Ürün alanları: `p_` önekli, ProductDraft alanlarıyla birebir. */
-type DraftProductFieldArgs = Omit<CreateDraftProductArgs, "p_id">;
+/** Ürün alanları: `p_` önekli, ProductDraft alanlarıyla birebir. `p_technologies` zorunlu (bkz. dosya notu). */
+type DraftProductFieldArgs = Omit<CreateDraftProductArgs, "p_id"> & { p_technologies: string[] };
 
 type ServerClient = Awaited<ReturnType<typeof createClient>>;
 
