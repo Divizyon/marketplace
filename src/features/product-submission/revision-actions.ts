@@ -254,6 +254,10 @@ export async function setPublishedMaturity(
     return { success: true, updatedAt: result.data };
   }
   if (result.kind === "conflict") return { error: MESSAGES.maturityConflict };
+  // 23514: uygun bağlantı yokken "Yayında" (ön kontrolden sonra bağlantı kaldırıldıysa).
+  if (result.error?.code === "23514") {
+    return { fieldErrors: { maturity: MATURITY_LIVE_LOCKED_ERROR } };
+  }
   log("setPublishedMaturity · set_product_maturity", result.error);
   return { error: MESSAGES.maturityFailed };
 }

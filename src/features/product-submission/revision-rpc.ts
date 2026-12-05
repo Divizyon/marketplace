@@ -14,7 +14,9 @@
  *   - p_maturity null: seviye kaldırılır
  *   - ürünün `updated_at`'ine koşullu (Ö-2, Tech Lead); koşul tutmazsa null → çakışma
  *
- * Çakışmada hata yerine null/boş sonuç dönmesi Tech Lead'e soruldu; hata dönerse "rpc" türüne düşer.
+ * Tech Lead teyitli (5 Ara): koşul tutmazsa hata yok, null/boş sonuç (withdraw'da false) döner.
+ * Hata yalnızca üç durumda: 42501 oturum yok, 22023 geçersiz `changes`, 23514 olgunlukta
+ * bağlantısız "Yayında" (setPublishedMaturity kilit mesajına eşler). Diğerleri "rpc" türüne düşer.
  *
  * apply_product_revision(p_revision_id): iç fonksiyon; üretilen tiplerde görünse de uygulama ASLA
  *   çağırmaz. TODO(T-020): Program Ekibi'nin onayı bu fonksiyonu çağırır; yalnızca `changes`'teki

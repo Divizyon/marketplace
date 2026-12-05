@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { RevisionActionState } from "./revision-types";
+import { MATURITY_LIVE_LOCKED_ERROR } from "./schemas";
 
 // Sunucu modülleri ve bağımlılıklar taklit edilir; veritabanına gidilmez, veriler sentetiktir.
 vi.mock("server-only", () => ({}));
@@ -506,6 +507,20 @@ describe("setPublishedMaturity", () => {
     expect((await setPublishedMaturity({}, maturityForm("beta"))).error).toMatch(
       /şu an kaydedilemedi/,
     );
+  });
+
+  it("veritabanı 23514 (bağlantısız 'Yayında') olgunluk alanında kilit mesajı olarak döner", async () => {
+    hasLiveEligibleLink.mockResolvedValue({ ok: true, data: true });
+    setProductMaturity.mockResolvedValueOnce({
+      ok: false,
+      kind: "rpc",
+      error: { code: "23514", message: "iç metin" },
+    });
+    const state = await setPublishedMaturity({}, maturityForm("live"));
+    expect(state.fieldErrors?.maturity).toBe(MATURITY_LIVE_LOCKED_ERROR);
+    expect(state.error).toBeUndefined();
+    expect(JSON.stringify(state)).not.toMatch(/iç metin/);
+    expect(refresh).not.toHaveBeenCalled();
   });
 
   it("geçersiz ürün id'si", async () => {
