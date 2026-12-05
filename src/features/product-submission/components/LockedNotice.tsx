@@ -5,9 +5,11 @@ const MESSAGES: Record<Exclude<EditMode, "open">, { title: string; text: string 
     title: "Ürün incelemede",
     text: "Ürün İnceleme Bekliyor durumunda; alanlar kilitli ve kaydetme yapılamaz. Program Ekibi'nin kararını bekleyin ya da başvuruyu geri çekin.",
   },
-  redirect: {
+  // Düzenleme ekranı yayındaki ürünü revizyon formuyla açar; bu mesajı yalnızca bağlantılar
+  // ekranı gösterir (bağlantı revizyonu sonraki adım · T-006).
+  revision: {
     title: "Yayındaki ürün",
-    text: "Yayındaki ürün buradan düzenlenmez. Değişiklikler revizyon olarak incelemeye gönderilir.",
+    text: "Yayındaki ürünün bağlantıları henüz buradan güncellenemez; bağlantı güncellemesi sonraki adımda gelecek.",
   },
   archived: {
     title: "Ürün arşivde",

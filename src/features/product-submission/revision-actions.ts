@@ -1,0 +1,272 @@
+"use server";
+
+import type { PostgrestError } from "@supabase/supabase-js";
+import { requireProductMember } from "@/lib/auth/permissions";
+import { requireUser } from "@/lib/auth/session";
+import { refresh } from "next/cache";
+import { createClient } from "@/lib/supabase/server";
+import type { FormState } from "@/shared/result";
+import { hasLiveEligibleLink, listProductFormOptions } from "./queries";
+import { diffRevision } from "./revision-diff";
+import { getOpenRevision, getPublishedRevisionValues } from "./revision-queries";
+import {
+  saveProductRevision,
+  setProductMaturity,
+  submitProductRevision,
+  withdrawProductRevision,
+} from "./revision-rpc";
+import {
+  parseMaturityVersion,
+  parseRevisionRef,
+  parseRevisionSaveVersion,
+  prepareRevisionFormData,
+  toRevisionValues,
+} from "./revision-schemas";
+import type { MaturityActionState, RevisionActionState } from "./revision-types";
+import {
+  isMaturityAllowed,
+  MATURITY_LIVE_LOCKED_ERROR,
+  parseProductForSubmission,
+  toAllowedCodes,
+} from "./schemas";
+
+// "use server" dosyası yalnızca async fonksiyon dışa açabilir; mesajlar bu yüzden yerel.
+// Çakışma mesajları AC-1.1.5-06: ne olduğu, üzerine yazılmadığı ve ne yapılacağı söylenir.
+const MESSAGES = {
+  invalidForm: "Form bilgisi geçersiz. Sayfayı yenileyip tekrar deneyin.",
+  notFound: "Ürün bulunamadı.",
+  notPublished:
+    "Bu ürün yayında değil; güncelleme yalnızca yayındaki üründe yapılır. Sayfayı yenileyin.",
+  publishedSlugInvalid:
+    "Sayfa adresi yayındaki değeriyle geçersiz; değiştirilemediği için Program Ekibi'yle iletişime geçin.",
+  noChanges: "Kaydedilecek değişiklik yok; alanlar yayındaki sürümle aynı.",
+  saveConflict:
+    "Bu güncelleme başka bir yerde daha yeni kaydedilmiş ya da incelemeye gönderilmiş. Üzerine yazılmadı; sayfayı yenileyip değişikliklerinizi tekrar uygulayın.",
+  saveFailed: "Güncelleme şu an kaydedilemedi. Lütfen tekrar deneyin.",
+  nothingToSubmit: "Gönderilecek değişiklik yok; önce değişikliklerinizi kaydedin.",
+  submitConflict:
+    "Bu güncelleme başka bir yerde değiştirilmiş ya da zaten incelemeye gönderilmiş. Gönderilmedi; sayfayı yenileyip son hâlini kontrol edin.",
+  submitFailed: "Güncelleme şu an incelemeye gönderilemedi. Lütfen tekrar deneyin.",
+  withdrawConflict:
+    "Bu güncelleme için az önce karar verildi ya da güncelleme zaten geri çekildi. Sayfayı yenileyip son durumu görün.",
+  withdrawFailed: "Güncelleme şu an geri çekilemedi. Lütfen tekrar deneyin.",
+  maturityInvalid: "Listeden geçerli bir olgunluk seviyesi seçin.",
+  maturityConflict:
+    "Olgunluk seviyesi kaydedilmedi: başka biri ürünü daha yeni kaydetmiş ya da ürün artık yayında değil. Üzerine yazılmadı; sayfayı yenileyip tekrar deneyin.",
+  maturityFailed: "Olgunluk seviyesi şu an kaydedilemedi. Lütfen tekrar deneyin.",
+} as const;
+
+const productPath = (productId: string) => `/products/${productId}`;
+
+/**
+ * Yayındaki ürünün güncellemesini taslak revizyon olarak kaydeder (US-1.1.5 · AC-1.1.5-01, 02, 06).
+ *  1) gizli alanlar: ürün id'si ve açık revizyonun sürümü (boş = açık revizyon yok)
+ *  2) oturum + ürün ekibi üyeliği (lib/auth)
+ *  3) yayındaki değerler okunur; ürün `published` değilse kayıt yok
+ *  4) gönderim seviyesi doğrulama (yayındaki ürün her zaman gönderilebilir durumda kalmalı). slug
+ *     yayındaki değerle doldurulur, maturity çıkarılır: ikisi de revizyona girmez
+ *  5) diffRevision: yalnızca değişen anahtarlar `changes`'e girer. video_url bu adımda girmez
+ *     (sonraki adım, bağlantılarla birlikte)
+ *  6) save_product_revision: sürüme koşullu; koşul tutmazsa çakışma mesajı
+ *
+ * Açık revizyon yokken hiç değişiklik yoksa revizyon açılmaz. Açık taslak varken tüm değişiklikler
+ * geri alındıysa boş `changes` kaydedilir (taslak açık kalır, gönderilemez).
+ * Kullanıcı kimliği formdan alınmaz; fonksiyon oturumdaki kullanıcıyı (auth.uid()) kullanır.
+ */
+export async function saveRevision(
+  _prev: RevisionActionState,
+  formData: FormData,
+): Promise<RevisionActionState> {
+  const version = parseRevisionSaveVersion(formData);
+  await requireUser(version.ok ? productPath(version.productId) : "/products");
+  if (!version.ok) return { error: MESSAGES.invalidForm };
+  const { productId, revisionUpdatedAt } = version;
+
+  await requireProductMember(productId);
+
+  const published = await getPublishedRevisionValues(productId);
+  if (!published.ok) return { error: published.error };
+  if (published.data.kind === "not_found") return { error: MESSAGES.notFound };
+  const product = published.data.product;
+  if (product.status !== "published") return { error: MESSAGES.notPublished };
+
+  const options = await listProductFormOptions();
+  if (!options.ok) return { error: options.error };
+
+  // maturity formdan çıkarıldığı için "Yayında" kuralı burada uygulanmaz (setPublishedMaturity'de).
+  const parsed = parseProductForSubmission(
+    prepareRevisionFormData(formData, product.slug ?? ""),
+    toAllowedCodes(options.data),
+    { hasLiveEligibleLink: false },
+  );
+  if (!parsed.ok) {
+    // slug formdan değil yayındaki değerden gelir; hatası kullanıcının düzeltebileceği bir şey değil.
+    const fieldErrors = parsed.fieldErrors.slug
+      ? { ...parsed.fieldErrors, slug: MESSAGES.publishedSlugInvalid }
+      : parsed.fieldErrors;
+    return { fieldErrors };
+  }
+
+  const { changes, changed_fields } = diffRevision(
+    product.values,
+    toRevisionValues(parsed.data, product.values.video_url),
+  );
+  if (revisionUpdatedAt === null && changed_fields.length === 0) {
+    return { error: MESSAGES.noChanges };
+  }
+
+  const supabase = await createClient();
+  const result = await saveProductRevision(supabase, productId, revisionUpdatedAt, changes);
+  if (result.ok) {
+    // "İncelemeye Gönder" kayıtlı değişiklik varsa açılır.
+    return { success: true, revision: result.data, hasChanges: changed_fields.length > 0 };
+  }
+  // 23505: aynı anda başka bir açık revizyon oluştu (ürün başına tek açık revizyon) → çakışma.
+  if (result.kind === "conflict" || result.error.code === "23505") {
+    return { error: MESSAGES.saveConflict };
+  }
+  log("saveRevision · save_product_revision", result.error);
+  return { error: MESSAGES.saveFailed };
+}
+
+/**
+ * Taslak revizyonu incelemeye gönderir (draft → pending · AC-1.1.5-03).
+ * Önce açık revizyon okunur: formdaki revizyon ürünün açık taslağı olmalı ve en az bir değişiklik
+ * içermeli. Gönderim revizyonun sürümüne koşulludur.
+ */
+export async function submitRevision(
+  _prev: RevisionActionState,
+  formData: FormData,
+): Promise<RevisionActionState> {
+  const ref = parseRevisionRef(formData, { requireUpdatedAt: true });
+  await requireUser(ref.ok ? productPath(ref.productId) : "/products");
+  if (!ref.ok || !ref.revisionUpdatedAt) return { error: MESSAGES.invalidForm };
+
+  await requireProductMember(ref.productId);
+
+  // Kayıttaki gibi: ürün yayında değilse revizyon gönderilmez (DB fonksiyonu da denetler).
+  const [notPublished, open] = await Promise.all([
+    checkPublished(ref.productId),
+    getOpenRevision(ref.productId),
+  ]);
+  if (notPublished) return { error: notPublished };
+  if (!open.ok) return { error: open.error };
+  const revision = open.data;
+  if (!revision || revision.id !== ref.revisionId || revision.status !== "draft") {
+    return { error: MESSAGES.submitConflict };
+  }
+  if (revision.changed_fields.length === 0) return { error: MESSAGES.nothingToSubmit };
+
+  const supabase = await createClient();
+  const result = await submitProductRevision(supabase, {
+    id: ref.revisionId,
+    updated_at: ref.revisionUpdatedAt,
+  });
+  if (result.ok) {
+    refresh(); // sayfa incelemede görünümüne geçer
+    return { success: true, revision: result.data, hasChanges: true };
+  }
+  if (result.kind === "conflict") return { error: MESSAGES.submitConflict };
+  log("submitRevision · submit_product_revision", result.error);
+  return { error: MESSAGES.submitFailed };
+}
+
+/**
+ * İncelemedeki revizyonu geri çeker (pending → withdrawn, son durum). Geri çekilen revizyonun
+ * değişiklikleri taşınmaz; sonraki revizyon yayındaki değerlerle başlar. Aynı anda Program Ekibi
+ * karar verdiyse çakışma mesajı döner. Taslak revizyonu atma yoktur (taslak açık kalır).
+ */
+export async function withdrawRevision(_prev: FormState, formData: FormData): Promise<FormState> {
+  const ref = parseRevisionRef(formData, { requireUpdatedAt: false });
+  await requireUser(ref.ok ? productPath(ref.productId) : "/products");
+  if (!ref.ok) return { error: MESSAGES.invalidForm };
+
+  await requireProductMember(ref.productId);
+
+  // Ürün yayında olmalı (kayıttaki gibi). Revizyon bu ürüne ait ve incelemede olmalı; değilse
+  // karar verilmiş ya da zaten geri çekilmiştir.
+  const [notPublished, open] = await Promise.all([
+    checkPublished(ref.productId),
+    getOpenRevision(ref.productId),
+  ]);
+  if (notPublished) return { error: notPublished };
+  if (!open.ok) return { error: open.error };
+  if (open.data?.id !== ref.revisionId || open.data.status !== "pending") {
+    return { error: MESSAGES.withdrawConflict };
+  }
+
+  const supabase = await createClient();
+  const result = await withdrawProductRevision(supabase, ref.revisionId);
+  if (result.ok) {
+    refresh(); // form yayındaki değerlerle yeniden açılır
+    return { success: true };
+  }
+  if (result.kind === "conflict") return { error: MESSAGES.withdrawConflict };
+  log("withdrawRevision · withdraw_product_revision", result.error);
+  return { error: MESSAGES.withdrawFailed };
+}
+
+/**
+ * Yayındaki ürünün olgunluk seviyesi: incelemesiz, anında yansır (US-1.4.1). Sabit liste
+ * `maturity_levels`'tan; "Yayında" yalnızca üründe canlı demo, App Store ya da Google Play
+ * bağlantısı varsa (AC-1.4.1-02). Boş seçim seviyeyi kaldırır (olgunluk isteğe bağlı). Revizyona girmez.
+ * Ürünün `updated_at`'ine koşullu (Ö-2, Tech Lead): başka biri ürünü daha yeni kaydettiyse üzerine
+ * yazılmaz, çakışma mesajı döner. Başarıda ürünün yeni `updated_at`'i döner; form onu taşır.
+ */
+export async function setPublishedMaturity(
+  _prev: MaturityActionState,
+  formData: FormData,
+): Promise<MaturityActionState> {
+  const version = parseMaturityVersion(formData);
+  await requireUser(version.productId ? productPath(version.productId) : "/products");
+  if (!version.ok) return { error: MESSAGES.invalidForm };
+  const { productId, productUpdatedAt } = version;
+
+  await requireProductMember(productId);
+
+  const published = await getPublishedRevisionValues(productId);
+  if (!published.ok) return { error: published.error };
+  if (published.data.kind === "not_found") return { error: MESSAGES.notFound };
+  if (published.data.product.status !== "published") return { error: MESSAGES.notPublished };
+
+  // Olgunluk isteğe bağlıdır: boş seçim seviyeyi kaldırır (null).
+  const rawMaturity = formData.get("maturity");
+  const maturity = (typeof rawMaturity === "string" ? rawMaturity.trim() : "") || null;
+
+  if (maturity !== null) {
+    const options = await listProductFormOptions();
+    if (!options.ok) return { error: options.error };
+    if (!toAllowedCodes(options.data).maturity.includes(maturity)) {
+      return { fieldErrors: { maturity: MESSAGES.maturityInvalid } };
+    }
+
+    const links = await hasLiveEligibleLink(productId);
+    if (!links.ok) return { error: links.error };
+    if (!isMaturityAllowed(maturity, { hasLiveEligibleLink: links.data })) {
+      return { fieldErrors: { maturity: MATURITY_LIVE_LOCKED_ERROR } };
+    }
+  }
+
+  const supabase = await createClient();
+  const result = await setProductMaturity(supabase, productId, maturity, productUpdatedAt);
+  if (result.ok) {
+    refresh(); // vitrin ve ekran yeni seviyeyi göstersin
+    return { success: true, updatedAt: result.data };
+  }
+  if (result.kind === "conflict") return { error: MESSAGES.maturityConflict };
+  log("setPublishedMaturity · set_product_maturity", result.error);
+  return { error: MESSAGES.maturityFailed };
+}
+
+/** Ürün bulunamadı ya da yayında değilse kullanıcı mesajı, yayındaysa `null`. */
+async function checkPublished(productId: string): Promise<string | null> {
+  const published = await getPublishedRevisionValues(productId);
+  if (!published.ok) return published.error;
+  if (published.data.kind === "not_found") return MESSAGES.notFound;
+  if (published.data.product.status !== "published") return MESSAGES.notPublished;
+  return null;
+}
+
+function log(where: string, error: PostgrestError | null) {
+  console.error(`[product-submission] ${where}:`, error?.message ?? "bilinmeyen hata");
+}

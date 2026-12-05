@@ -6,7 +6,7 @@ const expected: Record<ProductStatus, EditMode> = {
   draft: "open",
   unpublished: "open",
   pending_review: "locked",
-  published: "redirect",
+  published: "revision",
   archived: "archived",
 };
 

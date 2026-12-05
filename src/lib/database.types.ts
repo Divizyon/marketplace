@@ -530,6 +530,14 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      apply_product_revision: {
+        Args: { p_revision_id: string }
+        Returns: undefined
+      }
+      can_delete_product_image: { Args: { p_name: string }; Returns: boolean }
+      can_read_product_image: { Args: { p_name: string }; Returns: boolean }
+      can_upload_product_image: { Args: { p_name: string }; Returns: boolean }
+      check_revision_changes: { Args: { p_changes: Json }; Returns: undefined }
       create_draft_product: {
         Args: {
           p_category: string
@@ -550,8 +558,33 @@ export type Database = {
           updated_at: string
         }[]
       }
+      delete_draft_product: {
+        Args: { p_id: string; p_updated_at: string }
+        Returns: string
+      }
+      image_path_product_id: { Args: { p_name: string }; Returns: string }
       is_product_member: { Args: { p_product_id: string }; Returns: boolean }
       is_product_public: { Args: { p_product_id: string }; Returns: boolean }
+      revision_fields: { Args: Record<PropertyKey, never>; Returns: string[] }
+      save_product_revision: {
+        Args: {
+          p_changes: Json
+          p_product_id: string
+          p_revision_updated_at: string
+        }
+        Returns: {
+          revision_id: string
+          updated_at: string
+        }[]
+      }
+      set_product_maturity: {
+        Args: { p_maturity: string; p_product_id: string; p_updated_at: string }
+        Returns: string
+      }
+      submit_product_revision: {
+        Args: { p_revision_id: string; p_updated_at: string }
+        Returns: string
+      }
       update_draft_product: {
         Args: {
           p_category: string
@@ -569,6 +602,10 @@ export type Database = {
           p_updated_at: string
         }
         Returns: string
+      }
+      withdraw_product_revision: {
+        Args: { p_revision_id: string }
+        Returns: boolean
       }
     }
     Enums: {

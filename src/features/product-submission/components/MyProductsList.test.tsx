@@ -52,6 +52,26 @@ describe("MyProductsList", () => {
     expect(row().getByText("Güncelleme incelemede")).toBeInTheDocument();
   });
 
+  it("yayındaki üründe ürün adıyla açıklanan 'Güncelle' bağlantısı çıkar (T-006)", () => {
+    view([base]);
+    const update = screen.getByRole("link", { name: "Güncelle" });
+    expect(update).toHaveAttribute("href", `/products/${base.id}`);
+    expect(update).toHaveAccessibleDescription("Örnek Ürün");
+    // Kart bağlantısı aynı kalır.
+    expect(screen.getByRole("link", { name: /Örnek Ürün/ })).toHaveAttribute(
+      "href",
+      `/products/${base.id}`,
+    );
+  });
+
+  it.each(["draft", "pending_review", "unpublished", "archived"] as const)(
+    "%s üründe 'Güncelle' bağlantısı yok",
+    (status) => {
+      view([{ ...base, status }]);
+      expect(screen.queryByRole("link", { name: "Güncelle" })).not.toBeInTheDocument();
+    },
+  );
+
   it("5 durum filtresi URL linkidir (AC-04)", () => {
     view([base]);
     const nav = screen.getByRole("navigation", { name: "Durum filtresi" });

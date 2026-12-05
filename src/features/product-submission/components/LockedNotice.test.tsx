@@ -9,9 +9,10 @@ describe("LockedNotice", () => {
     expect(screen.getByText(/kaydetme yapılamaz/)).toBeInTheDocument();
   });
 
-  it("yayında: revizyon akışına yönlendiren mesaj", () => {
-    render(<LockedNotice mode="redirect" />);
-    expect(screen.getByText(/revizyon olarak/)).toBeInTheDocument();
+  it("yayında: bağlantı güncellemesinin sonraki adımda geleceğini söyler", () => {
+    render(<LockedNotice mode="revision" />);
+    expect(screen.getByText(/bağlantıları henüz buradan güncellenemez/)).toBeInTheDocument();
+    expect(screen.queryByText(/buradan düzenlenmez/)).not.toBeInTheDocument();
   });
 
   it("arşivde: arşiv mesajı", () => {
