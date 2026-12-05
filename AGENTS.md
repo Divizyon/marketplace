@@ -88,6 +88,10 @@ CI her PR'da `npm ci`, lint, typecheck, build ve test çalıştırır. Bir göre
 
 Her oturum TEK bir göreve (ClickUp task) aittir. Kullanıcının verdiği görev dışında hiçbir iş yapma.
 
+0. Kod yazmadan önce `git fetch origin` ve `git status` çalıştır.
+   - Yeni dal: CONTRIBUTING.md · Adım adım'daki gibi `dev`'i çek, dalı ondan aç.
+   - Mevcut dal: `origin/dev`'in gerisindeyse (`git log --oneline HEAD..origin/dev`) söyle; rebase/merge için kullanıcıya sor.
+   - Commit edilmemiş değişiklik varsa veya pull fast-forward olmuyorsa dur, sor.
 1. Kod yazmadan önce kısa bir plan sun: görevi nasıl anladığın, ilgili kabul kriterleri, değiştireceğin **dosya ve klasörlerin listesi** ve nedenleri. Kullanıcı onaylamadan dosya değiştirme.
 2. Onaylanan listedeki dosya ve klasörler bu görevin **kapsamıdır**. Yalnızca bunlarda değişiklik yap. Listede olmayan bir dosyayı değiştirmen gerekirse dur, nedenini açıkla ve onay iste. Kapsamı yalnızca kullanıcı genişletir.
 3. Görevle ilgisiz bir bug, refactor, isimlendirme, format veya iyileştirme fırsatı görürsen oturum sonunda "Kapsam dışı gözlemler" başlığı altında listele (düzeltme: bkz. Yasaklar).
