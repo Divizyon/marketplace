@@ -29,8 +29,6 @@ Başlamadan önce gerekenler:
 
 Dosyalar: `team-*.ts`, `components/ProductTeam*.tsx`, sayfa `app/(team)/products/[id]/team`.
 
-- `lib/auth/permissions.ts`: `requireProductOwner` gövdesi (Tech Lead; imza sabit:
-  `(productId: string) => Promise<void>`). Yazılana kadar üye ekleme ve çıkarma hata fırlatır.
 - `divizyon-veri` fonksiyonları (Tech Lead, 5 Ara): `add_product_member`, `remove_product_member`,
   `leave_product`, `update_member_role` ve aktif katılımcı listesi. Parametre ve dönüş tipleri ile liste
   fonksiyonunun adı (`list_active_participants`) TAHMİNDİR (`team-rpc.ts` başındaki not). `npm run db:types`

@@ -15,7 +15,7 @@ import { getSessionUser, requireUser } from "./session";
  * | ---------------------- | ---------------------------------------- | ---------------------------------------- |
  * | requireProgramTeam     | ortak.user_roles (marketplace rolü)      | İnceleme, yayın, geri çevirme, arşiv     |
  * | requireProductMember ✅ | marketplace.product_members              | Görüntüleme, düzenleme, gönderim         |
- * | requireProductOwner    | marketplace.product_members.is_owner     | Üye yönetimi, taslak silme, sahiplik devri |
+ * | requireProductOwner ✅  | marketplace.product_members.is_owner     | Üye yönetimi, taslak silme, sahiplik devri |
  * | canCreateProduct       | oturum (session.ts · getSessionUser) ✅  | Ürün oluşturma — buton görünürlüğü, sayfa |
  * | requireProductCreator  | oturum (session.ts · requireUser) ✅     | Ürün oluşturma — server action           |
  *
@@ -43,8 +43,20 @@ export async function requireProductMember(productId: string): Promise<void> {
   if (data !== true) throw new Error("Bu ürünün ekibinde değilsiniz.");
 }
 
-export async function requireProductOwner(productId: string): Promise<never> {
-  return notImplemented(`requireProductOwner(${productId})`);
+/** Oturumdaki kullanıcı ürünün Ürün Sahibi değilse durdurur. Oturum yoksa /login'e yönlendirir. */
+export async function requireProductOwner(productId: string): Promise<void> {
+  const user = await requireUser();
+  const supabase = await createClient();
+  // Üye kendi ürününün product_members satırlarını RLS ile okur; ayrı veritabanı fonksiyonu gerekmez.
+  const { data, error } = await supabase
+    .schema("marketplace")
+    .from("product_members")
+    .select("is_owner")
+    .eq("product_id", productId)
+    .eq("user_id", user.id)
+    .maybeSingle();
+  if (error) throw new Error(`Sahiplik kontrolü yapılamadı: ${error.message}`);
+  if (data?.is_owner !== true) throw new Error("Bu işlemi yalnızca Ürün Sahibi yapabilir.");
 }
 
 /** Oturumdaki kullanıcı yeni ürün oluşturabilir mi? Fırlatmaz; görünürlük ve sayfa kararı için. */
