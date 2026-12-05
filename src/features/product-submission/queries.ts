@@ -209,3 +209,25 @@ export async function getProductTechnologies(productId: string): Promise<Result<
   }
   return ok(data.map((row) => row.technology_code));
 }
+
+/**
+ * Oturumdaki kullanıcı bu ürünün Ürün Sahibi mi? YALNIZCA ARAYÜZ KOLAYLIĞI (US-1.1.4 · "Sil"
+ * düğmesinin görünürlüğü): yetki kararı değildir. Silme yetkisi `deleteDraftProduct` içinde
+ * `requireProductOwner` ile ve veritabanı fonksiyonunda sunucuda denetlenir.
+ * Üye kendi ürününün product_members satırlarını RLS ile okur.
+ */
+export async function getIsOwner(productId: string, userId: string): Promise<Result<boolean>> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .schema("marketplace")
+    .from("product_members")
+    .select("is_owner")
+    .eq("product_id", productId)
+    .eq("user_id", userId)
+    .limit(1);
+  if (error) {
+    console.error("[product-submission] getIsOwner:", error.message);
+    return fail("Ürün ekibi bilgisi şu an okunamadı.");
+  }
+  return ok(data[0]?.is_owner === true);
+}
