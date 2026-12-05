@@ -95,13 +95,13 @@ describe("MyProductsList", () => {
     expect(screen.getByText("Bu filtreyle ürün bulunamadı.")).toBeInTheDocument();
   });
 
-  it("canCreate=false iken boş ekranda Yeni Ürün Oluştur butonu yok (AC-1.1.1-09)", () => {
+  it("canCreate=false iken boş ekranda Yeni Ürün Oluştur bağlantısı yok (AC-1.1.1-09)", () => {
     view([], { canCreate: false });
     expect(screen.getByText("Henüz bir ürününüz yok")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Yeni Ürün Oluştur" })).not.toBeInTheDocument();
   });
 
-  it("canCreate=true iken boş ekranda tek bir Yeni Ürün Oluştur butonu var (AC-1.1.1-09)", () => {
+  it("canCreate=true iken boş ekranda tek bir Yeni Ürün Oluştur bağlantısı var (AC-1.1.1-09)", () => {
     view([], { canCreate: true });
     expect(screen.getByRole("link", { name: "Yeni Ürün Oluştur" })).toHaveAttribute(
       "href",

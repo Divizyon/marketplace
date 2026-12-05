@@ -28,5 +28,7 @@ async function Content() {
   }
   const options = await listProductFormOptions();
   if (!options.ok) return <ErrorMessage message={options.error} />;
-  return <ProductForm options={options.data} />;
+  // Ürün id'si burada üretilir, create_draft_product'a p_id olarak gider (tekrar basışta aynı ürün).
+  // requireUser cookie okuduğu için bu nokta istek anındadır; io() gerekmez.
+  return <ProductForm options={options.data} newProductId={crypto.randomUUID()} />;
 }

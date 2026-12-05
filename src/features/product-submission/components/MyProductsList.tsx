@@ -3,7 +3,6 @@ import { formatDate } from "@/shared/format";
 import { PRODUCT_STATUS_LABELS, type ProductStatus } from "@/shared/product-status";
 import { getPageCount, type ListParams } from "../my-products";
 import type { MyProduct } from "../types";
-import { NewProductButton } from "./NewProductButton";
 
 type Props = { items: MyProduct[]; total: number; canCreate: boolean } & ListParams;
 
@@ -22,8 +21,14 @@ export function MyProductsList({ items, total, status, page, canCreate }: Props)
     return (
       <div className="stack">
         <p className="muted">Henüz bir ürününüz yok</p>
-        {/* AC-1.1.1-09: yetkisiz kullanıcıya görünmez; üstteki buton bu ekranda yok. */}
-        <NewProductButton canCreate={canCreate} />
+        {/* AC-1.1.1-09: yalnızca oluşturma yetkisi olana görünür (karar sayfada, lib/auth). */}
+        {canCreate ? (
+          <div>
+            <Link href="/products/new" className="badge">
+              Yeni Ürün Oluştur
+            </Link>
+          </div>
+        ) : null}
       </div>
     );
   }
@@ -32,7 +37,6 @@ export function MyProductsList({ items, total, status, page, canCreate }: Props)
 
   return (
     <div className="stack">
-      <NewProductButton canCreate={canCreate} />
       <nav aria-label="Durum filtresi">
         <ul>
           <li>

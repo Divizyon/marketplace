@@ -5,9 +5,9 @@ import { requireProductCreator, requireProductMember } from "@/lib/auth/permissi
 import { requireUser } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { listProductFormOptions } from "./queries";
-import { createDraftProduct } from "./rpc";
+import { createDraftProduct, updateDraftProduct, type DraftProductResult } from "./rpc";
 import { parseDraftVersion, parseProductDraft, SLUG_TAKEN_ERROR, toAllowedCodes } from "./schemas";
-import type { DraftVersion, ProductDraft, SaveDraftState } from "./types";
+import type { DraftVersion, SaveDraftState } from "./types";
 
 // "use server" dosyası yalnızca async fonksiyon dışa açabilir; mesajlar bu yüzden yerel.
 const SAVE_DRAFT_MESSAGES = {
@@ -15,20 +15,20 @@ const SAVE_DRAFT_MESSAGES = {
   conflict:
     "Bu taslak başka bir yerde daha yeni kaydedilmiş ya da artık taslak değil. Üzerine yazılmadı; sayfayı yenileyip değişikliklerinizi tekrar uygulayın.",
   failed: "Taslak şu an kaydedilemedi. Lütfen tekrar deneyin.",
-  versionUnknown: "Taslak oluşturuldu ancak son hali okunamadı. Sayfayı yenileyip devam edin.",
-  technologiesFailed:
-    "Taslak kaydedildi ancak teknoloji etiketleri kaydedilemedi. Lütfen tekrar kaydedin.",
 } as const;
 
 /**
  * "Taslak Kaydet" (US-1.1.1 · AC-1.1.1-06, 08). Yazma kalıbı: features/auth/actions.ts.
  *  1) oturum + yetki (lib/auth): yeni ürünse oluşturma yetkisi, varsa ürün ekibi üyeliği
  *  2) taslak seviyesi doğrulama (AC-1.1.1-05): zorunluluk aranmaz
- *  3) yeni ürün → create_draft_product (ürün + Ürün Sahibi + 'created' işlem kaydı, tek fonksiyon)
- *     mevcut taslak → id + draft + silinmemiş + sürüm koşuluyla güncelleme
+ *  3) yeni ürün → create_draft_product(p_id): form ilk açılışta sunucuda üretilen id ile gider;
+ *     yanıt kaybolup tekrar basılırsa aynı ürün döner (mükerrer kayıt olmaz)
+ *     mevcut taslak → update_draft_product: alanlar ve etiketler tek çağrıda, koşul (draft,
+ *     silinmemiş, sürüm, üyelik) tutmazsa null → "başka yerde daha yeni kaydedilmiş"
  *  4) slug çakışması slug alanına hata olarak döner
  *
- * Kullanıcı kimliği formdan alınmaz; create_draft_product oturumdaki kullanıcıyı kullanır.
+ * Sürüm (`updated_at`) yalnızca fonksiyonların dönüşünden gelir, burada üretilmez.
+ * Kullanıcı kimliği formdan alınmaz; fonksiyonlar oturumdaki kullanıcıyı (auth.uid()) kullanır.
  * "Taslak Kaydet" işlem kaydına yazılmaz (yalnızca oluşturma, fonksiyonun içinde).
  */
 export async function saveDraft(
@@ -39,85 +39,39 @@ export async function saveDraft(
 
   const version = parseDraftVersion(formData);
   if (!version.ok) return { error: SAVE_DRAFT_MESSAGES.invalidVersion };
-  const current = version.data;
+  const { id, current } = version;
 
   if (current) await requireProductMember(current.id);
   else await requireProductCreator();
 
-  // Mevcut taslak bilgisi her yanıtta geri döner: hata sonrası tekrar kaydetmek yeni ürün açmaz.
-  const keep = (state: SaveDraftState): SaveDraftState =>
-    current ? { product: current, ...state } : state;
-
   // Sabit liste kontrolü sunucuda, veritabanındaki seçeneklere göre yapılır (ekran atlansa da).
   const options = await listProductFormOptions();
-  if (!options.ok) return keep({ error: options.error });
+  if (!options.ok) return keep(current, { error: options.error });
 
   const parsed = parseProductDraft(formData, toAllowedCodes(options.data));
-  if (!parsed.ok) return keep({ fieldErrors: parsed.fieldErrors });
+  if (!parsed.ok) return keep(current, { fieldErrors: parsed.fieldErrors });
 
-  return current ? updateDraft(current, parsed.data) : createDraft(parsed.data);
+  const supabase = await createClient();
+  const result = current
+    ? await updateDraftProduct(supabase, current, parsed.data)
+    : await createDraftProduct(supabase, id, parsed.data);
+  return toState(result, current);
 }
 
-async function createDraft(draft: ProductDraft): Promise<SaveDraftState> {
-  const supabase = await createClient();
-  const created = await createDraftProduct(supabase, draft);
-
-  if (created.ok) return { success: true, product: created.data };
-  if (created.kind === "version_unknown") {
-    log("create_draft_product sürüm okunamadı", created.error);
-    // Sürüm boş: sonraki kayıt yeni ürün açmaz, "sayfayı yenileyin" hatası alır.
-    return {
-      error: SAVE_DRAFT_MESSAGES.versionUnknown,
-      product: { id: created.id, updated_at: "" },
-    };
-  }
-  if (isSlugConflict(created.error)) return { fieldErrors: { slug: SLUG_TAKEN_ERROR } };
-  log("create_draft_product", created.error);
-  return { error: SAVE_DRAFT_MESSAGES.failed };
+/** Mevcut taslak bilgisi her yanıtta geri döner: hata sonrası tekrar kaydetmek yeni ürün açmaz. */
+function keep(current: DraftVersion | null, state: SaveDraftState): SaveDraftState {
+  return current ? { product: current, ...state } : state;
 }
 
-async function updateDraft(current: DraftVersion, draft: ProductDraft): Promise<SaveDraftState> {
-  const supabase = await createClient();
-  const db = supabase.schema("marketplace");
-  const { technologies, ...fields } = draft;
+function toState(result: DraftProductResult, current: DraftVersion | null): SaveDraftState {
+  const where = current ? "update_draft_product" : "create_draft_product";
 
-  // Koşullu güncelleme: beklenen durum ve sürüm tutmazsa 0 satır döner, üzerine yazılmaz.
-  // updated_at açıkça yenilenir; veritabanında tetikleyici varsa onun değeri geçerli olur.
-  const { data, error } = await db
-    .from("products")
-    .update({ ...fields, updated_at: new Date().toISOString() })
-    .eq("id", current.id)
-    .eq("status", "draft")
-    .eq("is_deleted", false)
-    .eq("updated_at", current.updated_at)
-    .select("id, updated_at");
-
-  if (error) {
-    if (isSlugConflict(error)) {
-      return { product: current, fieldErrors: { slug: SLUG_TAKEN_ERROR } };
-    }
-    log("products update", error);
-    return { product: current, error: SAVE_DRAFT_MESSAGES.failed };
-  }
-  const saved = data?.[0];
-  if (!saved) return { product: current, error: SAVE_DRAFT_MESSAGES.conflict };
-
-  // ATOMİK DEĞİL: ürün güncellendikten sonra etiketler değiştirilir. Tek fonksiyon
-  // (update_draft_product) şema ekibinden istendi; gelene kadar hata yeni sürümle bildirilir.
-  const product: DraftVersion = { id: saved.id, updated_at: saved.updated_at };
-  const removed = await db.from("product_technologies").delete().eq("product_id", current.id);
-  const inserted =
-    removed.error || technologies.length === 0
-      ? { error: removed.error }
-      : await db
-          .from("product_technologies")
-          .insert(technologies.map((code) => ({ product_id: current.id, technology_code: code })));
-  if (inserted.error) {
-    log("product_technologies", inserted.error);
-    return { product, error: SAVE_DRAFT_MESSAGES.technologiesFailed };
-  }
-
-  return { success: true, product };
+  if (result.ok) return { success: true, product: result.data };
+  if (result.kind === "conflict") return keep(current, { error: SAVE_DRAFT_MESSAGES.conflict });
+  if (isSlugConflict(result.error))
+    return keep(current, { fieldErrors: { slug: SLUG_TAKEN_ERROR } });
+  log(where, result.error);
+  return keep(current, { error: SAVE_DRAFT_MESSAGES.failed });
 }
 
 /**

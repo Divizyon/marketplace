@@ -20,10 +20,18 @@ const INITIAL_STATE: SaveDraftState = {};
  * veri okumaz. Doğrulama hataları sunucudan `fieldErrors` olarak gelir; aynı gösterim
  * (kırmızı çerçeve + mesaj) gönderim seviyesi hataları için de kullanılır.
  *
- * İlk kayıttan dönen ürün id'si ve sürümü (`updated_at`) gizli alanlarda tutulur: sonraki kayıt
- * aynı taslağı günceller, mükerrer ürün açılmaz. Kayıt sürerken buton pasiftir.
+ * Ürün id'si form ilk açılışta sunucuda üretilir (`newProductId`) ve gizli alanda gider: yanıt
+ * kaybolup tekrar basılırsa aynı ürün döner. İlk kayıttan dönen sürüm (`updated_at`) de gizli
+ * alanda tutulur: sonraki kayıt aynı taslağı günceller, mükerrer ürün açılmaz. Kayıt sürerken
+ * buton pasiftir.
  */
-export function ProductForm({ options }: { options: ProductFormOptions }) {
+export function ProductForm({
+  options,
+  newProductId,
+}: {
+  options: ProductFormOptions;
+  newProductId: string;
+}) {
   const [state, formAction, pending] = useActionState(saveDraft, INITIAL_STATE);
   const [name, setName] = useState("");
   const [summary, setSummary] = useState("");
@@ -79,7 +87,7 @@ export function ProductForm({ options }: { options: ProductFormOptions }) {
       <input
         type="hidden"
         name={DRAFT_VERSION_FIELDS.id}
-        value={state.product?.id ?? ""}
+        value={state.product?.id ?? newProductId}
         readOnly
       />
       <input

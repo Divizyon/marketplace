@@ -35,9 +35,8 @@ export const MAX_TECHNOLOGIES = 5;
 export const SLUG_LIMITS = { min: 3, max: 60 } as const;
 
 /**
- * Ürün sayfa adresi (slug) biçimi (AC-1.1.1-06). Uzunluk SLUG_LIMITS'tedir.
- * TODO(varsayım): biçim ADR v8 §4.4'te tanımlı değil, Tech Lead'e sorulan varsayımdır: küçük harf (a–z),
- * rakam ve kelimeler arasında tek tire; Türkçe karakter yok.
+ * Ürün sayfa adresi (slug) biçimi (AC-1.1.1-06), Tech Lead onaylı: küçük harf (a–z), rakam ve
+ * kelimeler arasında tek tire; Türkçe karakter yok. Uzunluk SLUG_LIMITS'tedir.
  * Benzersizliği (silinmiş ürünler dahil) veritabanındaki unique kısıt sağlar; ihlal slug alanına döner.
  */
 export const SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
@@ -244,19 +243,23 @@ export function parseProductForSubmission(
   return Object.keys(fieldErrors).length ? { ok: false, fieldErrors } : draft;
 }
 
-/** Formdaki gizli alanların adları (ilk kayıttan dönen ürün id'si ve sürümü). */
+/**
+ * Formdaki gizli alanların adları. `product_id` form ilk açılışta sunucuda üretilir (create_draft_product
+ * `p_id`); `updated_at` ilk kayıttan sonra fonksiyonun döndürdüğü sürümdür.
+ */
 export const DRAFT_VERSION_FIELDS = { id: "product_id", updatedAt: "updated_at" } as const;
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
- * Gizli alanlardan taslak kimliği ve sürümü: ikisi de boşsa yeni ürün (`null`), id geçerli uuid ve
- * sürüm geçerli bir zaman ise mevcut taslak. Diğer her durum geçersiz (ekranı atlayan istek ya da
- * sürümü okunamamış kayıt); sayfa yenilenmelidir.
+ * Gizli alanlardan taslak kimliği ve sürümü. id her zaman geçerli bir uuid olmalı. Sürüm boşsa
+ * henüz kaydedilmemiş yeni ürün (`current: null`, id create_draft_product'a `p_id` olarak gider),
+ * geçerli bir zamansa mevcut taslak. Diğer her durum geçersizdir (ekranı atlayan istek); sayfa
+ * yenilenmelidir.
  */
 export function parseDraftVersion(
   formData: FormData,
-): { ok: true; data: DraftVersion | null } | { ok: false } {
+): { ok: true; id: string; current: DraftVersion | null } | { ok: false } {
   const read = (name: string) => {
     const raw = formData.get(name);
     return typeof raw === "string" ? raw.trim() : "";
@@ -264,9 +267,8 @@ export function parseDraftVersion(
   const id = read(DRAFT_VERSION_FIELDS.id);
   const updatedAt = read(DRAFT_VERSION_FIELDS.updatedAt);
 
-  if (!id && !updatedAt) return { ok: true, data: null };
-  if (!UUID_PATTERN.test(id) || !updatedAt || Number.isNaN(Date.parse(updatedAt))) {
-    return { ok: false };
-  }
-  return { ok: true, data: { id, updated_at: updatedAt } };
+  if (!UUID_PATTERN.test(id)) return { ok: false };
+  if (!updatedAt) return { ok: true, id, current: null };
+  if (Number.isNaN(Date.parse(updatedAt))) return { ok: false };
+  return { ok: true, id, current: { id, updated_at: updatedAt } };
 }

@@ -2,7 +2,6 @@ import { ErrorMessage } from "@/shared/ui/ErrorMessage";
 import { parseListParams } from "../my-products";
 import { listMyProducts } from "../queries";
 import { MyProductsList } from "./MyProductsList";
-import { NewProductButton } from "./NewProductButton";
 
 type SearchParams = Promise<{ [key: string]: string | string[] | undefined }>;
 
@@ -23,12 +22,6 @@ export async function MyProducts({
   const params = parseListParams(await searchParams);
   const result = await listMyProducts(userId, params);
 
-  if (!result.ok)
-    return (
-      <>
-        <NewProductButton canCreate={canCreate} />
-        <ErrorMessage message={result.error} />
-      </>
-    );
+  if (!result.ok) return <ErrorMessage message={result.error} />;
   return <MyProductsList {...result.data} {...params} canCreate={canCreate} />;
 }

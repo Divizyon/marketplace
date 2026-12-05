@@ -20,8 +20,6 @@ Başlamadan önce gerekenler:
 
 - `lib/auth/permissions.ts`: `canCreateProduct`, `requireProductCreator`, `requireProductMember` gövdeleri
   (Tech Lead). Yazılana kadar `/products`, `/products/new` ve `saveDraft` hata fırlatır.
-- `marketplace.create_draft_product`: imza tahminidir (`rpc.ts` başındaki not). `npm run db:types` sonrası
-  `rpc.ts`'teki yerel tip ve cast silinir.
-- Taslak güncellemesi ile teknoloji etiketleri atomik değildir; `update_draft_product` (ya da etiketleri de
-  alan tek fonksiyon) şema ekibinden istendi.
-- Slug kuralı (`SLUG_PATTERN`, `SLUG_LIMITS`) belgelerde tanımlı değil; Tech Lead'e sorulacak varsayım.
+- `marketplace.create_draft_product` ve `update_draft_product`: imzalar Tech Lead yorumundan, şema PR'ında
+  doğrulanacak (`rpc.ts` başındaki not). `npm run db:types` sonrası `rpc.ts`'teki yerel tip ve cast silinir.
+- Slug biçimi (`SLUG_PATTERN`) Tech Lead onaylı; uzunluk (`SLUG_LIMITS`, 3–60) hâlâ karar bekleyen varsayım.
