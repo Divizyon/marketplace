@@ -15,6 +15,7 @@ import {
   SUPPORT_EMAIL_MAX,
 } from "../schemas";
 import type {
+  DraftVersion,
   MaturityOption,
   ProductDraft,
   ProductDraftField,
@@ -51,11 +52,14 @@ export function ProductForm({
   newProductId,
   hasLiveEligibleLink = false,
   initial,
+  onSaved,
 }: {
   options: ProductFormOptions;
   newProductId: string;
   hasLiveEligibleLink?: boolean;
   initial?: ProductFormInitial;
+  /** Her başarılı kayıtta yeni sürüm bildirilir (ör. silme düğmesi güncel sürümle çalışsın). */
+  onSaved?: (version: DraftVersion) => void;
 }) {
   const [state, formAction, pending] = useActionState(saveDraft, INITIAL_STATE);
   const values = initial?.values;
@@ -79,6 +83,9 @@ export function ProductForm({
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
   }, [initial, dirty]);
+  useEffect(() => {
+    if (state.success && state.product) onSaved?.(state.product);
+  }, [state, onSaved]);
   // Son gönderimden sonra değiştirilen alanların hatası gizlenir (düzeltilen alan kırmızı kalmasın).
   const [editedSinceSubmit, setEditedSinceSubmit] = useState<ReadonlySet<string>>(new Set());
   const errors = state.fieldErrors ?? {};

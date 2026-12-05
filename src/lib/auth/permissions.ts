@@ -16,6 +16,7 @@ import { getSessionUser, requireUser } from "./session";
  * | requireProgramTeam     | ortak.user_roles (marketplace rolü)      | İnceleme, yayın, geri çevirme, arşiv     |
  * | requireProductMember ✅ | marketplace.product_members              | Görüntüleme, düzenleme, gönderim         |
  * | requireProductOwner ✅  | marketplace.product_members.is_owner     | Üye yönetimi, taslak silme, sahiplik devri |
+ * | isProductOwner ✅       | marketplace.product_members.is_owner     | Ürün Sahibi mi? (fırlatmaz; arayüz görünürlüğü) |
  * | canCreateProduct       | oturum (session.ts · getSessionUser) ✅  | Ürün oluşturma — buton görünürlüğü, sayfa |
  * | requireProductCreator  | oturum (session.ts · requireUser) ✅     | Ürün oluşturma — server action           |
  *
@@ -43,8 +44,12 @@ export async function requireProductMember(productId: string): Promise<void> {
   if (data !== true) throw new Error("Bu ürünün ekibinde değilsiniz.");
 }
 
-/** Oturumdaki kullanıcı ürünün Ürün Sahibi değilse durdurur. Oturum yoksa /login'e yönlendirir. */
-export async function requireProductOwner(productId: string): Promise<void> {
+/**
+ * Oturumdaki kullanıcı ürünün Ürün Sahibi mi? Sahip değilse false döner (fırlatmaz): düğme
+ * görünürlüğü gibi arayüz kararları için. Yetki gerektiren işlemlerde requireProductOwner kullanılır.
+ * Oturum yoksa /login'e yönlendirir; sorgu hatasında fırlatır.
+ */
+export async function isProductOwner(productId: string): Promise<boolean> {
   const user = await requireUser();
   const supabase = await createClient();
   // Üye kendi ürününün product_members satırlarını RLS ile okur; ayrı veritabanı fonksiyonu gerekmez.
@@ -56,7 +61,14 @@ export async function requireProductOwner(productId: string): Promise<void> {
     .eq("user_id", user.id)
     .maybeSingle();
   if (error) throw new Error(`Sahiplik kontrolü yapılamadı: ${error.message}`);
-  if (data?.is_owner !== true) throw new Error("Bu işlemi yalnızca Ürün Sahibi yapabilir.");
+  return data?.is_owner === true;
+}
+
+/** Oturumdaki kullanıcı ürünün Ürün Sahibi değilse durdurur. Oturum yoksa /login'e yönlendirir. */
+export async function requireProductOwner(productId: string): Promise<void> {
+  if (!(await isProductOwner(productId))) {
+    throw new Error("Bu işlemi yalnızca Ürün Sahibi yapabilir.");
+  }
 }
 
 /** Oturumdaki kullanıcı yeni ürün oluşturabilir mi? Fırlatmaz; görünürlük ve sayfa kararı için. */

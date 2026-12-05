@@ -2,8 +2,9 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { LockedNotice } from "@/features/product-submission/components/LockedNotice";
-import { ProductForm } from "@/features/product-submission/components/ProductForm";
+import { ProductEditPanel } from "@/features/product-submission/components/ProductEditPanel";
 import { RejectionNotice } from "@/features/product-submission/components/RejectionNotice";
+import { deleteDraftProduct } from "@/features/product-submission/delete-actions";
 import { getEditMode } from "@/features/product-submission/edit-rules";
 import { isRejected } from "@/features/product-submission/my-products";
 import {
@@ -12,7 +13,7 @@ import {
   hasLiveEligibleLink,
   listProductFormOptions,
 } from "@/features/product-submission/queries";
-import { requireProductMember } from "@/lib/auth/permissions";
+import { isProductOwner, requireProductMember } from "@/lib/auth/permissions";
 import { requireUser } from "@/lib/auth/session";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
 
@@ -45,11 +46,13 @@ async function Content({ params }: Params) {
   const mode = getEditMode(product.status);
   if (mode !== "open") return <LockedNotice mode={mode} />;
 
-  // Sözlükler, ürünün teknolojileri ve "Yayında" olgunluğu için bağlantı bilgisi birlikte okunur.
-  const [options, technologies, links] = await Promise.all([
+  // Sözlükler, ürünün teknolojileri, "Yayında" olgunluğu için bağlantı bilgisi ve "Sil" düğmesinin
+  // görünürlüğü için sahiplik birlikte okunur (silme yetkisi deleteDraftProduct'ta ayrıca denetlenir).
+  const [options, technologies, links, isOwner] = await Promise.all([
     listProductFormOptions(),
     getProductTechnologies(id),
     hasLiveEligibleLink(id),
+    isProductOwner(id),
   ]);
   if (!options.ok) return <ErrorMessage message={options.error} />;
   if (!technologies.ok) return <ErrorMessage message={technologies.error} />;
@@ -60,10 +63,13 @@ async function Content({ params }: Params) {
       {isRejected(product.status, product.rejection_reason) && product.rejection_reason ? (
         <RejectionNotice reason={product.rejection_reason} fields={product.rejected_fields} />
       ) : null}
-      <ProductForm
+      <ProductEditPanel
+        productId={product.id}
+        status={product.status}
+        isOwner={isOwner}
         options={options.data}
-        newProductId={product.id}
         hasLiveEligibleLink={links.data}
+        deleteAction={deleteDraftProduct}
         initial={{
           updatedAt: product.updated_at,
           values: {
