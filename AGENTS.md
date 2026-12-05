@@ -17,6 +17,7 @@ Marketplace ADR v8 repoda tutulmaz; ekibin Drive'ında **Marketplace Sprinti / 0
 - **Supabase**, dört squad'ın ortak `dev` ve `demo` projeleri: Postgres, Auth, Storage. Erişim `@supabase/ssr` ile yapılır, ORM yoktur.
 - **Test:** Vitest + React Testing Library (unit), Playwright (e2e, S4'te CI'da çalışmaz).
 - **Lint/format:** ESLint (`eslint-config-next`) + Prettier.
+- **Görsel işleme:** `sharp`, yalnızca sunucuda (küçültme, EXIF temizliği, kapak kırpma; `docs/kararlar.md` · B-14).
 - **Deploy:** Vercel. **CI:** GitHub Actions.
 - **Yerel geliştirme Docker'sızdır.** Uygulama `dev` projesine publishable key ile bağlanır.
 - **Henüz seçilmedi:** UI bileşen kütüphanesi ve stil yaklaşımı, çalışma anı doğrulama kütüphanesi, Markdown kütüphanesi.
@@ -134,6 +135,7 @@ src/
 - Bir feature başka bir feature'ın klasöründen import etmez. Ortak ihtiyaç varsa `shared/`'a taşınması gerekir: bunu kendin yapma, sor.
 - `shared/` ve `lib/` ayrı task'larla değişir. Görevin bunlarda değişiklik gerektiriyorsa dur ve sor.
 - **Yetki fonksiyonları (`lib/auth`) Tech Lead tarafından yazılır.** Her zaman `lib/auth`'taki fonksiyonları kullan. İhtiyacın olan kontrol orada yoksa dur ve sor.
+- Route handler (`app/**/route.ts`) yalnızca görsel yükleme gibi server action'ın yetmediği durumlarda yazılır; ince kalır, işi feature'a devreder (`docs/kararlar.md` · B-14).
 - Ürün detay bileşeni (`shared/product-detail`) vitrin ve inceleme önizlemesi tarafından ortak kullanılır. Henüz yoksa kendi kopyanı yazma, sor.
 
 ### Mimari ve güvenlik
@@ -145,8 +147,8 @@ src/
 - Sunucuya gelen her veriyi çalışma anında doğrula (alan sınırları, sabit listeler, URL biçimi). Ekran kontrolleri atlansa da geçersiz kayıt kaydedilmemeli.
 - **Durum geçişleri** yalnızca sunucuda, izin verilen geçiş tablosuna göre yapılır (ADR v8 §4.4). Güncelleme beklenen önceki duruma ve kaydın sürümüne (`updated_at`) **koşullu** yapılır: eşzamanlı iki işlemde ilki geçerli olur, ikinci kullanıcı bilgilendirilir. Mükerrer tıklama mükerrer kayıt oluşturmaz.
 - **Markdown açıklama** HTML'e güvenli alt kümeyle çevrilir: ham HTML ve betik çalıştırılmaz. **Gerekçeler** (geri çevirme, yayından kaldırma) düz metin olarak saklanır ve gösterilir.
-- **Bağlantı erişilebilirlik kontrolü** sunucudan dış adrese istek attığı için: yalnızca `https`, özel ve iç ağ adresleri (çözümlenen IP dahil) engellenir, yönlendirme sayısı sınırlıdır, zaman aşımı en fazla 10 saniye, yanıt gövdesi okunmaz ya da küçük bir boyutla sınırlanır.
-- **Medya:** Supabase Storage, özel bucket, kısa ömürlü imzalı URL. İmzalı URL üretmeden önce önizlemede yetki, vitrinde ürün durumu (Yayında veya Arşivlendi) kontrol edilir. Sunucu dosyayı kabul etmeden önce boyutu ve içeriğin gerçekten görsel olduğunu doğrular.
+- **Bağlantı erişilebilirlik kontrolü** sunucudan dış adrese istek attığı için: yalnızca `https`, özel ve iç ağ adresleri (çözümlenen IP dahil) engellenir, yönlendirme sayısı sınırlıdır, zaman aşımı en fazla 10 saniye, yanıt gövdesi okunmaz ya da küçük bir boyutla sınırlanır. Kontrolün ne zaman çalıştığı ve hangi yanıtın başarılı sayıldığı `docs/kararlar.md` · B-15'tedir.
+- **Medya:** Supabase Storage, özel bucket, kısa ömürlü imzalı URL. İmzalı URL üretmeden önce önizlemede yetki, vitrinde ürün durumu (Yayında veya Arşivlendi) kontrol edilir. Sunucu dosyayı kabul etmeden önce boyutu ve içeriğin gerçekten görsel olduğunu doğrular. Yükleme route handler'a `XMLHttpRequest` ile, istek başına tek dosya yapılır (ilerleme çubuğu); server action ve imzalı yükleme URL'si kullanılmaz. Küçültme, EXIF temizliği ve kapak kırpma sunucuda `sharp` ile yapılır (`docs/kararlar.md` · B-14).
 - **Bildirimler** durum geçişi veritabanına başarıyla yazıldıktan sonra sunucudan gönderilir. Bildirim hatası geçişi geri almaz, hata kaydedilir. Slack webhook adresi yalnızca ortam değişkenindedir.
 - **Giriş:** Supabase Auth. Marketplace'in kendi giriş ekranı vardır.
 - **Arama** sunucuda PostgreSQL ile yapılır, Türkçe `İ/i`, `I/ı` eşleşmeleri korunur (`İstanbul / istanbul / ISTANBUL / ıstanbul` ile test et). Arama, filtre ve sıralama sayfa adresinde (URL) tutulur.
