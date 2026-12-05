@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { getPublicProductBySlug } from "@/features/showcase/queries";
@@ -24,14 +23,6 @@ async function ProductContent({ params }: Params) {
   switch (result.data.kind) {
     case "found":
       return <ProductDetail product={result.data.product} />;
-    case "deleted":
-      // AC-1.1.4-04: silinmiş ürün için ayrı ekran (Taslak, İnceleme Bekliyor, Yayından Kaldırıldı → 404)
-      return (
-        <section className="stack">
-          <h1>Ürün bulunamadı</h1>
-          <Link href="/">Vitrine dön</Link>
-        </section>
-      );
     case "not_found":
       notFound();
   }
