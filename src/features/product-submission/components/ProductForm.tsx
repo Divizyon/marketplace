@@ -253,7 +253,7 @@ export function ProductForm({
         error={errorFor("maturity")}
       />
 
-      {/* Uzunluk sınırı geniş (varsayım, schemas.ts); sayaç gösterilmez. Biçim sunucuda denetlenir. */}
+      {/* Uzunluk sınırı geniş (RFC 5321, Tech Lead onaylı); sayaç gösterilmez. Biçim sunucuda denetlenir. */}
       <div className="stack" style={{ gap: "0.25rem" }}>
         <TextField
           label="Destek e-postası (isteğe bağlı)"
