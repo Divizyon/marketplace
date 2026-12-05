@@ -1,0 +1,204 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { TeamActionState } from "./team-types";
+
+// Sunucu modülleri ve bağımlılıklar taklit edilir; veritabanına gidilmez, veriler sentetiktir.
+vi.mock("server-only", () => ({}));
+
+const revalidatePath = vi.fn();
+vi.mock("next/cache", () => ({ revalidatePath: (p: string) => revalidatePath(p) }));
+
+const redirect = vi.fn((path: string) => {
+  throw new Error(`REDIRECT:${path}`);
+});
+vi.mock("next/navigation", () => ({ redirect: (p: string) => redirect(p) }));
+
+const requireUser = vi.fn();
+vi.mock("@/lib/auth/session", () => ({ requireUser: (...a: unknown[]) => requireUser(...a) }));
+
+const requireProductOwner = vi.fn();
+const requireProductMember = vi.fn();
+vi.mock("@/lib/auth/permissions", () => ({
+  requireProductOwner: (id: string) => requireProductOwner(id),
+  requireProductMember: (id: string) => requireProductMember(id),
+}));
+
+const getProjectRoles = vi.fn();
+const getActiveParticipants = vi.fn();
+vi.mock("./team-queries", () => ({
+  getProjectRoles: () => getProjectRoles(),
+  getActiveParticipants: () => getActiveParticipants(),
+}));
+
+/** Fonksiyon adına göre RPC sonucu. Tablolara yazım beklenmez; yalnızca üye okuma (select) izinli. */
+let rpcResults: Record<string, { error?: unknown }>;
+let memberRow: { is_owner: boolean } | null;
+const rpc = vi.fn();
+const writes = vi.fn();
+
+vi.mock("@/lib/supabase/server", () => ({
+  createClient: async () => ({
+    schema: () => ({
+      rpc: (name: string, args: unknown) => {
+        rpc(name, args);
+        return Promise.resolve({ data: null, error: rpcResults[name]?.error ?? null });
+      },
+      from: (table: string) => {
+        const query = {
+          select: () => query,
+          eq: () => query,
+          maybeSingle: () => Promise.resolve({ data: memberRow, error: null }),
+          insert: () => writes(table),
+          update: () => writes(table),
+          delete: () => writes(table),
+        };
+        return query;
+      },
+    }),
+  }),
+}));
+
+const { addTeamMember, changeTeamMemberRole, removeTeamMember, leaveTeam } =
+  await import("./team-actions");
+
+const PRODUCT_ID = "00000000-0000-4000-8000-000000000001";
+const USER_A = "00000000-0000-4000-8000-00000000000a";
+const USER_B = "00000000-0000-4000-8000-00000000000b";
+const INITIAL: TeamActionState = {};
+
+function form(values: Record<string, string>) {
+  const fd = new FormData();
+  Object.entries(values).forEach(([k, v]) => fd.set(k, v));
+  return fd;
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  rpcResults = {};
+  memberRow = { is_owner: false };
+  requireUser.mockResolvedValue({ id: "user-session" });
+  requireProductOwner.mockResolvedValue(undefined);
+  requireProductMember.mockResolvedValue(undefined);
+  getProjectRoles.mockResolvedValue({ ok: true, data: [{ value: "role_a", label: "Rol A" }] });
+  getActiveParticipants.mockResolvedValue({
+    ok: true,
+    data: [{ id: USER_A, fullName: "Ayşe Yılmaz" }],
+  });
+});
+
+describe("addTeamMember", () => {
+  const add = (values: Record<string, string>) => addTeamMember(PRODUCT_ID, INITIAL, form(values));
+
+  it("Ürün Sahibi yetkisi lib/auth ile denetlenir, üye fonksiyonla eklenir (AC-1.3.1-01)", async () => {
+    const state = await add({ user_id: USER_A, project_role: "role_a" });
+    expect(requireProductOwner).toHaveBeenCalledWith(PRODUCT_ID);
+    expect(rpc).toHaveBeenCalledWith("add_product_member", {
+      p_product_id: PRODUCT_ID,
+      p_user_id: USER_A,
+      p_project_role: "role_a",
+    });
+    expect(writes).not.toHaveBeenCalled();
+    expect(revalidatePath).toHaveBeenCalledWith(`/products/${PRODUCT_ID}/team`);
+    expect(state).toEqual({ success: true });
+  });
+
+  it("yetki kontrolü düşerse veritabanına gidilmez", async () => {
+    requireProductOwner.mockRejectedValue(new Error("Ürün Sahibi değilsiniz."));
+    await expect(add({ user_id: USER_A, project_role: "role_a" })).rejects.toThrow();
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("rol seçilmezse alan hatası döner, fonksiyon çağrılmaz (AC-1.3.1-02)", async () => {
+    const state = await add({ user_id: USER_A });
+    expect(state.fieldErrors?.project_role).toBeTruthy();
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("aktif katılımcı olmayan kişi eklenemez", async () => {
+    const state = await add({ user_id: USER_B, project_role: "role_a" });
+    expect(state.fieldErrors?.user_id).toBeTruthy();
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("ekipte olan kişi tekrar eklenemez: 23505 kişi alanına döner (AC-1.3.1-01)", async () => {
+    rpcResults.add_product_member = { error: { code: "23505", message: "duplicate key" } };
+    const state = await add({ user_id: USER_A, project_role: "role_a" });
+    expect(state).toEqual({ fieldErrors: { user_id: "Bu kişi zaten ürün ekibinde." } });
+  });
+
+  it("diğer hatalarda iç metin gösterilmez, kullanıcı bilgilendirilir (AC-1.3.1-05)", async () => {
+    rpcResults.add_product_member = { error: { code: "XX000", message: "iç hata ayrıntısı" } };
+    const state = await add({ user_id: USER_A, project_role: "role_a" });
+    expect(state.error).toBe("Üye şu an eklenemedi. Lütfen tekrar deneyin.");
+    expect(state.error).not.toContain("iç hata");
+  });
+
+  it("geçersiz ürün kimliğinde hiçbir şey çağrılmaz", async () => {
+    const state = await addTeamMember("abc", INITIAL, form({}));
+    expect(state.error).toBeTruthy();
+    expect(requireUser).not.toHaveBeenCalled();
+    expect(rpc).not.toHaveBeenCalled();
+  });
+});
+
+describe("changeTeamMemberRole", () => {
+  it("ürün ekibindeki herkes rol güncelleyebilir (AC-1.3.1-03)", async () => {
+    const state = await changeTeamMemberRole(
+      PRODUCT_ID,
+      INITIAL,
+      form({ user_id: USER_B, project_role: "role_a" }),
+    );
+    expect(requireProductMember).toHaveBeenCalledWith(PRODUCT_ID);
+    expect(requireProductOwner).not.toHaveBeenCalled();
+    expect(rpc).toHaveBeenCalledWith("update_member_role", {
+      p_product_id: PRODUCT_ID,
+      p_user_id: USER_B,
+      p_project_role: "role_a",
+    });
+    expect(state).toEqual({ success: true });
+  });
+
+  it("yetki hatası (42501) anlaşılır mesaja çevrilir", async () => {
+    rpcResults.update_member_role = { error: { code: "42501", message: "permission denied" } };
+    const state = await changeTeamMemberRole(
+      PRODUCT_ID,
+      INITIAL,
+      form({ user_id: USER_B, project_role: "role_a" }),
+    );
+    expect(state.error).toBe("Bu işlem için yetkiniz yok.");
+  });
+});
+
+describe("removeTeamMember", () => {
+  it("Ürün Sahibi üyeyi çıkarır (AC-1.3.1-01)", async () => {
+    const state = await removeTeamMember(PRODUCT_ID, INITIAL, form({ user_id: USER_B }));
+    expect(requireProductOwner).toHaveBeenCalledWith(PRODUCT_ID);
+    expect(rpc).toHaveBeenCalledWith("remove_product_member", {
+      p_product_id: PRODUCT_ID,
+      p_user_id: USER_B,
+    });
+    expect(state).toEqual({ success: true });
+  });
+
+  it("Ürün Sahibi satırı çıkarılamaz; önce sahiplik devri gerekir", async () => {
+    memberRow = { is_owner: true };
+    const state = await removeTeamMember(PRODUCT_ID, INITIAL, form({ user_id: USER_A }));
+    expect(state.error).toMatch(/sahipliği/);
+    expect(rpc).not.toHaveBeenCalled();
+  });
+});
+
+describe("leaveTeam", () => {
+  it("üye ayrılır ve Ürünlerim'e yönlendirilir (AC-1.3.1-03)", async () => {
+    await expect(leaveTeam(PRODUCT_ID)).rejects.toThrow("REDIRECT:/products");
+    expect(requireProductMember).toHaveBeenCalledWith(PRODUCT_ID);
+    expect(rpc).toHaveBeenCalledWith("leave_product", { p_product_id: PRODUCT_ID });
+  });
+
+  it("veritabanı reddederse (ör. Ürün Sahibi) yönlendirme olmaz, mesaj döner", async () => {
+    rpcResults.leave_product = { error: { code: "P0001", message: "owner cannot leave" } };
+    const state = await leaveTeam(PRODUCT_ID);
+    expect(state.error).toBe("Ekipten şu an ayrılamadınız. Lütfen tekrar deneyin.");
+    expect(redirect).not.toHaveBeenCalled();
+  });
+});
