@@ -405,7 +405,7 @@ describe("destek e-postası (US-1.3.2 · AC-1.3.2-01/02)", () => {
     if (!r.ok) expect(r.fieldErrors.support_email).toBe(SUPPORT_EMAIL_FORMAT_ERROR);
   });
 
-  it(`en fazla ${SUPPORT_EMAIL_MAX} karakter kabul eder (varsayım)`, () => {
+  it(`en fazla ${SUPPORT_EMAIL_MAX} karakter kabul eder (RFC 5321, Tech Lead onaylı)`, () => {
     const domain = "@ornek.com";
     const atLimit = `${"a".repeat(SUPPORT_EMAIL_MAX - domain.length)}${domain}`;
     expect(parseOk({ support_email: atLimit }).support_email).toBe(atLimit);

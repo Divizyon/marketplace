@@ -76,7 +76,7 @@ export const SLUG_TAKEN_ERROR = "Bu sayfa adresi kullanılıyor; başka bir adre
 
 /**
  * Destek e-postası üst sınırı (US-1.3.2): 254 karakter (RFC 5321 yol sınırı).
- * VARSAYIM: ADR v8'de değer yok; Tech Lead'e sorulacak. Ekranda sayaç gösterilmez.
+ * RFC 5321, Tech Lead onaylı (5 Ara). Ekranda sayaç gösterilmez.
  */
 export const SUPPORT_EMAIL_MAX = 254;
 
