@@ -103,6 +103,8 @@ const FIELD_ARGS = {
   p_slug: null,
   p_partner_id: null,
   p_technologies: [],
+  p_maturity: null,
+  p_support_email: null,
 };
 
 describe("saveDraft · yeni taslak (AC-1.1.1-08)", () => {
@@ -120,6 +122,18 @@ describe("saveDraft · yeni taslak (AC-1.1.1-08)", () => {
       p_id: PRODUCT_ID,
     });
     expect(from).not.toHaveBeenCalled();
+  });
+
+  it("olgunluk ve destek e-postasını p_maturity ve p_support_email olarak gönderir", async () => {
+    await save(fresh({ name: "Ürün", maturity: "beta", support_email: "destek@ornek.test" }));
+
+    expect(rpc).toHaveBeenCalledWith("create_draft_product", {
+      ...FIELD_ARGS,
+      p_name: "Ürün",
+      p_maturity: "beta",
+      p_support_email: "destek@ornek.test",
+      p_id: PRODUCT_ID,
+    });
   });
 
   it("yanıt kaybolup tekrar basılırsa aynı p_id ile çağırır; aynı ürün döner", async () => {
@@ -166,6 +180,29 @@ describe("saveDraft · mevcut taslak", () => {
       p_updated_at: V1,
     });
     expect(from).not.toHaveBeenCalled();
+  });
+
+  it("olgunluk ve destek e-postasını p_maturity ve p_support_email olarak gönderir", async () => {
+    hasLiveEligibleLink.mockResolvedValue({ ok: true, data: true });
+    await save(existing({ maturity: "live", support_email: "ekip@ornek.test" }));
+
+    expect(rpc).toHaveBeenCalledWith("update_draft_product", {
+      ...FIELD_ARGS,
+      p_maturity: "live",
+      p_support_email: "ekip@ornek.test",
+      p_id: PRODUCT_ID,
+      p_updated_at: V1,
+    });
+  });
+
+  it("boş bırakılan olgunluk ve destek e-postası null gider; kayıtlı değer bilinçli silinir", async () => {
+    await save(existing({ maturity: "", support_email: "" }));
+
+    expect(rpc).toHaveBeenCalledWith("update_draft_product", {
+      ...FIELD_ARGS,
+      p_id: PRODUCT_ID,
+      p_updated_at: V1,
+    });
   });
 
   it("update_draft_product null dönerse üzerine yazmaz, çakışma mesajı verir", async () => {

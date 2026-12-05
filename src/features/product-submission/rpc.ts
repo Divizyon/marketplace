@@ -15,6 +15,7 @@
  * `| null` yapılır ve fark tek bir cast ile rpc çağrısında kapatılır.
  *
  * p_technologies SQL'de default'lu ama tipte zorunlu; unutulursa etiketlerin sıfırlanmasını önlemek için.
+ * p_maturity ve p_support_email varsayılansız; update alanları ezdiği için gönderilmezse kayıtlı değer silinirdi.
  */
 import "server-only";
 import type { PostgrestError } from "@supabase/supabase-js";
@@ -38,8 +39,15 @@ export type CreateDraftProductArgs = DraftProductArgs<"create_draft_product">;
 
 export type UpdateDraftProductArgs = DraftProductArgs<"update_draft_product">;
 
-/** Ürün alanları: `p_` önekli, ProductDraft alanlarıyla birebir. `p_technologies` zorunlu (bkz. dosya notu). */
-type DraftProductFieldArgs = Omit<CreateDraftProductArgs, "p_id"> & { p_technologies: string[] };
+/**
+ * Ürün alanları: `p_` önekli, ProductDraft alanlarıyla birebir. `p_technologies`, `p_maturity` ve
+ * `p_support_email` zorunlu (bkz. dosya notu).
+ */
+type DraftProductFieldArgs = Omit<CreateDraftProductArgs, "p_id"> & {
+  p_technologies: string[];
+  p_maturity: string | null;
+  p_support_email: string | null;
+};
 
 type ServerClient = Awaited<ReturnType<typeof createClient>>;
 
@@ -53,9 +61,6 @@ function callDraftProductRpc<F extends DraftProductFunction>(
 }
 
 function toFieldArgs(draft: ProductDraft): DraftProductFieldArgs {
-  // TODO(db:types): Tech Lead create/update_draft_product'a p_maturity ve p_support_email'i
-  // varsayılansız ekliyor. `npm run db:types` sonrası tipte zorunlu olacaklar; burada
-  // draft.maturity ve draft.support_email bağlanacak. O zamana kadar iki alan doğrulanır ama yazılmaz.
   return {
     p_name: draft.name,
     p_summary: draft.summary,
@@ -66,6 +71,8 @@ function toFieldArgs(draft: ProductDraft): DraftProductFieldArgs {
     p_slug: draft.slug,
     p_partner_id: draft.partner_id,
     p_technologies: draft.technologies,
+    p_maturity: draft.maturity,
+    p_support_email: draft.support_email,
   };
 }
 
