@@ -1,0 +1,111 @@
+import { render, screen, within } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import type { MyProduct } from "../types";
+import { MyProductsList } from "./MyProductsList";
+
+// Sentetik veri (repo public, gerçek kişi/ürün verisi kullanılmaz).
+const base: MyProduct = {
+  id: "00000000-0000-0000-0000-000000000001",
+  name: "Örnek Ürün",
+  category: "Web",
+  status: "published",
+  updated_at: "2026-12-01T09:00:00Z",
+  isRejected: false,
+  hasPendingRevision: false,
+};
+
+const row = () => within(screen.getByRole("link", { name: /Örnek Ürün|Adsız/ }));
+
+const view = (items: MyProduct[], over = {}) =>
+  render(
+    <MyProductsList
+      items={items}
+      total={items.length}
+      status={null}
+      page={1}
+      canCreate
+      {...over}
+    />,
+  );
+
+describe("MyProductsList", () => {
+  it("ad, kategori, durum rozeti, tarih ve /products/[id] linkini gösterir (AC-01, AC-05)", () => {
+    view([base]);
+    const item = screen.getByRole("link", { name: /Örnek Ürün/ });
+    expect(item).toHaveAttribute("href", `/products/${base.id}`);
+    expect(within(item).getByText("Web", { exact: false })).toBeInTheDocument();
+    expect(within(item).getByText("Yayında")).toBeInTheDocument();
+    expect(within(item).getByText(/1 Ara 2026/)).toBeInTheDocument();
+    expect(screen.queryByText("Geri Çevrildi")).not.toBeInTheDocument();
+    expect(screen.queryByText("Güncelleme incelemede")).not.toBeInTheDocument();
+  });
+
+  it("geri çevrilen ürün Taslak rozeti ve Geri Çevrildi etiketiyle çıkar (AC-02)", () => {
+    view([{ ...base, status: "draft", isRejected: true }]);
+    expect(row().getByText("Taslak")).toBeInTheDocument();
+    expect(row().getByText("Geri Çevrildi")).toBeInTheDocument();
+  });
+
+  it("bekleyen revizyon ayrı rozet olarak gösterilir (AC-03)", () => {
+    view([{ ...base, hasPendingRevision: true }]);
+    expect(row().getByText("Yayında")).toBeInTheDocument();
+    expect(row().getByText("Güncelleme incelemede")).toBeInTheDocument();
+  });
+
+  it("5 durum filtresi URL linkidir (AC-04)", () => {
+    view([base]);
+    const nav = screen.getByRole("navigation", { name: "Durum filtresi" });
+    expect(within(nav).getAllByRole("link")).toHaveLength(6);
+    expect(within(nav).getByRole("link", { name: "Arşivlendi" })).toHaveAttribute(
+      "href",
+      "/products?durum=archived",
+    );
+  });
+
+  it("20'yi aşınca sayfalama linkleri çıkar, durum filtresini korur (AC-04)", () => {
+    render(<MyProductsList items={[base]} total={45} status="published" page={2} canCreate />);
+    expect(screen.getByText("Sayfa 2 / 3")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Önceki" })).toHaveAttribute(
+      "href",
+      "/products?durum=published",
+    );
+    expect(screen.getByRole("link", { name: "Sonraki" })).toHaveAttribute(
+      "href",
+      "/products?durum=published&sayfa=3",
+    );
+  });
+
+  it("tek sayfada sayfalama göstermez", () => {
+    view([base]);
+    expect(screen.queryByRole("navigation", { name: "Sayfalama" })).not.toBeInTheDocument();
+  });
+
+  it("hiç ürün yoksa mesaj ve Yeni Ürün Oluştur butonu çıkar (AC-05)", () => {
+    view([]);
+    expect(screen.getByText("Henüz bir ürününüz yok")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Yeni Ürün Oluştur" })).toHaveAttribute(
+      "href",
+      "/products/new",
+    );
+  });
+
+  it("filtre sonucu boşsa 'Henüz bir ürününüz yok' demez", () => {
+    view([], { status: "archived" });
+    expect(screen.queryByText("Henüz bir ürününüz yok")).not.toBeInTheDocument();
+    expect(screen.getByText("Bu filtreyle ürün bulunamadı.")).toBeInTheDocument();
+  });
+
+  it("canCreate=false iken boş ekranda Yeni Ürün Oluştur butonu yok (AC-1.1.1-09)", () => {
+    view([], { canCreate: false });
+    expect(screen.getByText("Henüz bir ürününüz yok")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Yeni Ürün Oluştur" })).not.toBeInTheDocument();
+  });
+
+  it("canCreate=true iken boş ekranda tek bir Yeni Ürün Oluştur butonu var (AC-1.1.1-09)", () => {
+    view([], { canCreate: true });
+    expect(screen.getByRole("link", { name: "Yeni Ürün Oluştur" })).toHaveAttribute(
+      "href",
+      "/products/new",
+    );
+  });
+});

@@ -1,0 +1,104 @@
+import Link from "next/link";
+import { formatDate } from "@/shared/format";
+import { PRODUCT_STATUS_LABELS, type ProductStatus } from "@/shared/product-status";
+import { getPageCount, type ListParams } from "../my-products";
+import type { MyProduct } from "../types";
+import { NewProductButton } from "./NewProductButton";
+
+type Props = { items: MyProduct[]; total: number; canCreate: boolean } & ListParams;
+
+function href({ status, page }: ListParams): string {
+  const q = new URLSearchParams();
+  if (status) q.set("durum", status);
+  if (page > 1) q.set("sayfa", String(page));
+  const s = q.toString();
+  return s ? `/products?${s}` : "/products";
+}
+
+/** Saf bileşen: veri çekmez; liste, filtre ve sayfalama (AC-1.1.3-01…05). */
+export function MyProductsList({ items, total, status, page, canCreate }: Props) {
+  // "Henüz bir ürününüz yok" yalnızca filtresiz ilk sayfada; aksi halde boş sonuç ayrı mesajdır.
+  if (items.length === 0 && !status && page === 1) {
+    return (
+      <div className="stack">
+        <p className="muted">Henüz bir ürününüz yok</p>
+        {/* AC-1.1.1-09: yetkisiz kullanıcıya görünmez; üstteki buton bu ekranda yok. */}
+        <NewProductButton canCreate={canCreate} />
+      </div>
+    );
+  }
+
+  const pageCount = getPageCount(total);
+
+  return (
+    <div className="stack">
+      <NewProductButton canCreate={canCreate} />
+      <nav aria-label="Durum filtresi">
+        <ul>
+          <li>
+            <Link
+              href={href({ status: null, page: 1 })}
+              aria-current={!status ? "true" : undefined}
+            >
+              Tümü
+            </Link>
+          </li>
+          {(Object.keys(PRODUCT_STATUS_LABELS) as ProductStatus[]).map((code) => (
+            <li key={code}>
+              <Link
+                href={href({ status: code, page: 1 })}
+                aria-current={status === code ? "true" : undefined}
+              >
+                {PRODUCT_STATUS_LABELS[code]}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </nav>
+
+      {items.length === 0 ? (
+        <p className="muted">Bu filtreyle ürün bulunamadı.</p>
+      ) : (
+        <ul className="stack">
+          {items.map((p) => (
+            <li key={p.id}>
+              <Link href={`/products/${p.id}`} className="card">
+                {/* TODO: kapak küçük görseli (imzalı URL) — medya bucket'ı hazır değil (ADR v8 §4.3) */}
+                <h3>{p.name || "Adsız Taslak"}</h3>
+                <p className="muted">
+                  {p.category}
+                  {p.category ? " · " : ""}
+                  <span className="badge">{PRODUCT_STATUS_LABELS[p.status]}</span>
+                  {p.isRejected ? (
+                    <>
+                      {" "}
+                      <span className="badge">Geri Çevrildi</span>
+                    </>
+                  ) : null}
+                  {p.hasPendingRevision ? (
+                    <>
+                      {" "}
+                      <span className="badge">Güncelleme incelemede</span>
+                    </>
+                  ) : null}
+                  {" · "}
+                  Son güncelleme: {formatDate(p.updated_at)}
+                </p>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {pageCount > 1 ? (
+        <nav aria-label="Sayfalama">
+          {page > 1 ? <Link href={href({ status, page: page - 1 })}>Önceki</Link> : null}{" "}
+          <span className="muted">
+            Sayfa {page} / {pageCount}
+          </span>{" "}
+          {page < pageCount ? <Link href={href({ status, page: page + 1 })}>Sonraki</Link> : null}
+        </nav>
+      ) : null}
+    </div>
+  );
+}
