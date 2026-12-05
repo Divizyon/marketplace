@@ -41,11 +41,13 @@ const { deleteDraftProduct } = await import("./delete-actions");
 const PRODUCT_ID = "00000000-0000-4000-8000-000000000001";
 // Mikro saniyeli, veritabanından geldiği gibi; değişmeden RPC'ye gitmeli.
 const UPDATED_AT = "2026-12-05T10:00:00.123456+00:00";
+// Fonksiyon başarıda silmeden sonraki yeni updated_at'i döner (divizyon-veri#22).
+const NEW_UPDATED_AT = "2026-12-05T10:00:01.654321+00:00";
 
 beforeEach(() => {
   vi.clearAllMocks();
   vi.spyOn(console, "error").mockImplementation(() => {});
-  rpcResponse = { data: PRODUCT_ID, error: null };
+  rpcResponse = { data: NEW_UPDATED_AT, error: null };
   requireUser.mockResolvedValue({ id: "user-session" });
   requireProductOwner.mockResolvedValue(undefined);
 });

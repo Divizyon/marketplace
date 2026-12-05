@@ -57,7 +57,7 @@ export async function deleteDraftProduct(
     };
   }
   // null: çakışma ya da yetkisizlik; ikisi tek mesajla bildirilir.
-  if (result.deletedId === null) return { error: DELETE_MESSAGES.conflictOrForbidden };
+  if (result.updatedAt === null) return { error: DELETE_MESSAGES.conflictOrForbidden };
 
   revalidatePath("/products");
   redirect("/products?deleted=1");
