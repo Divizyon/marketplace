@@ -29,7 +29,7 @@ const TIMESTAMPTZ = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\
  *     işlemde yazılır; tablolara doğrudan yazılmaz. Koşul tutmazsa (durum, sürüm ya da sahiplik) null döner.
  *
  * Kullanıcı kimliği formdan alınmaz; fonksiyon oturumdaki kullanıcıyı (auth.uid()) kullanır.
- * Başarıda Ürünlerim'e yönlendirir; `?deleted=1` başarı bildirimi içindir (AC-1.1.4-03, ekranda gösterme sonraki iş).
+ * Başarıda Ürünlerim'e yönlendirir; `?deleted=1` başarı bildirimi içindir (AC-1.1.4-03; MyProductsList gösterir).
  */
 export async function deleteDraftProduct(
   productId: string,

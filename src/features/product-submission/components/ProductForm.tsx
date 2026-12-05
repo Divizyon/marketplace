@@ -22,6 +22,7 @@ import {
   SUPPORT_EMAIL_MAX,
 } from "../schemas";
 import type {
+  DraftVersion,
   ProductDraft,
   ProductDraftField,
   ProductFormOptions,
@@ -68,8 +69,20 @@ type ProductFormProps = {
   newProductId: string;
   hasLiveEligibleLink?: boolean;
 } & (
-  | { mode?: "draft"; initial?: ProductFormInitial; revision?: never }
-  | { mode: "revision"; initial: ProductFormInitial; revision: ProductFormRevision }
+  | {
+      mode?: "draft";
+      initial?: ProductFormInitial;
+      revision?: never;
+      /** Her başarılı kayıtta yeni sürüm bildirilir (ör. silme düğmesi güncel sürümle çalışsın). */
+      onSaved?: (version: DraftVersion) => void;
+    }
+  | {
+      mode: "revision";
+      initial: ProductFormInitial;
+      revision: ProductFormRevision;
+      /** Revizyonda yok: kayıt sonucu taslak sürümü değil, revizyon sürümüdür. */
+      onSaved?: never;
+    }
 );
 
 /**
@@ -96,6 +109,7 @@ export function ProductForm({
   initial,
   mode = "draft",
   revision,
+  onSaved,
 }: ProductFormProps) {
   const isRevision = mode === "revision" && revision !== undefined;
   const locked = isRevision && revision.locked === true;
@@ -130,6 +144,10 @@ export function ProductForm({
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
   }, [initial, dirty]);
+  // Yalnızca taslak modunda (#45): revizyonun kayıt sonucu taslak sürümü değildir.
+  useEffect(() => {
+    if (!isRevision && state.success && state.product) onSaved?.(state.product);
+  }, [state, onSaved, isRevision]);
   // Son gönderimden sonra değiştirilen alanların hatası gizlenir (düzeltilen alan kırmızı kalmasın).
   const [editedSinceSubmit, setEditedSinceSubmit] = useState<ReadonlySet<string>>(new Set());
   const errors = state.fieldErrors ?? {};

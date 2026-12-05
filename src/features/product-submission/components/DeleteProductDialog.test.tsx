@@ -34,6 +34,13 @@ describe("DeleteProductDialog", () => {
     expect(screen.getByRole("button", { name: "Sil" })).toBeInTheDocument();
   });
 
+  it("kapalıyken pencere açık değildir ve <dialog>'a display veren sınıf verilmez (tarayıcı gizleyebilsin)", () => {
+    setup();
+    const dialog = document.querySelector("dialog");
+    expect(dialog).not.toHaveAttribute("open");
+    expect(dialog).not.toHaveClass("stack");
+  });
+
   it("ekip üyesine (Ürün Sahibi değil) hiçbir şey çizilmez (AC-1.1.4-01)", () => {
     const { action } = setup({ isOwner: false });
     expect(screen.queryByRole("button")).not.toBeInTheDocument();

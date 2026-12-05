@@ -156,3 +156,22 @@ describe("MyProductsList", () => {
     }
   });
 });
+
+describe("MyProductsList · silme bildirimi (AC-1.1.4-03)", () => {
+  it("deleted iken başarı bildirimi gösterir; listeyi bozmaz", () => {
+    view([base], { deleted: true });
+    expect(screen.getByRole("status")).toHaveTextContent("Taslak silindi.");
+    expect(screen.getByRole("link", { name: /Örnek Ürün/ })).toBeInTheDocument();
+  });
+
+  it("silinen tek ürünün ardından boş ekranda da bildirimi gösterir", () => {
+    view([], { deleted: true });
+    expect(screen.getByRole("status")).toHaveTextContent("Taslak silindi.");
+    expect(screen.getByText("Henüz bir ürününüz yok")).toBeInTheDocument();
+  });
+
+  it("deleted yokken bildirim çıkmaz", () => {
+    view([base]);
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  });
+});

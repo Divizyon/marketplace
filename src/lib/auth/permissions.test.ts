@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { requireProductMember, requireProductOwner } from "./permissions";
+import { isProductOwner, requireProductMember, requireProductOwner } from "./permissions";
 
 vi.mock("server-only", () => ({}));
 
@@ -68,6 +68,29 @@ describe("requireProductOwner", () => {
   it("sorgu hatasında fırlatır", async () => {
     maybeSingle.mockResolvedValue({ data: null, error: { message: "bağlantı yok" } });
     await expect(requireProductOwner(PRODUCT_ID)).rejects.toThrow(
+      "Sahiplik kontrolü yapılamadı: bağlantı yok",
+    );
+  });
+});
+
+describe("isProductOwner", () => {
+  it("Ürün Sahibiyse true döner; kendi satırına bakar", async () => {
+    maybeSingle.mockResolvedValue({ data: { is_owner: true }, error: null });
+    await expect(isProductOwner(PRODUCT_ID)).resolves.toBe(true);
+    expect(query.eq).toHaveBeenCalledWith("product_id", PRODUCT_ID);
+    expect(query.eq).toHaveBeenCalledWith("user_id", "user-1");
+  });
+
+  it("üye ama sahip değilse ya da satır yoksa false döner, fırlatmaz", async () => {
+    maybeSingle.mockResolvedValueOnce({ data: { is_owner: false }, error: null });
+    await expect(isProductOwner(PRODUCT_ID)).resolves.toBe(false);
+    maybeSingle.mockResolvedValueOnce({ data: null, error: null });
+    await expect(isProductOwner(PRODUCT_ID)).resolves.toBe(false);
+  });
+
+  it("sorgu hatasında fırlatır", async () => {
+    maybeSingle.mockResolvedValue({ data: null, error: { message: "bağlantı yok" } });
+    await expect(isProductOwner(PRODUCT_ID)).rejects.toThrow(
       "Sahiplik kontrolü yapılamadı: bağlantı yok",
     );
   });

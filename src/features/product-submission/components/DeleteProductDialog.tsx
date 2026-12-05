@@ -37,23 +37,26 @@ export function DeleteProductDialog({
       <button type="button" onClick={() => dialog.current?.showModal()}>
         Sil
       </button>
-      <dialog ref={dialog} aria-labelledby={titleId} className="stack">
-        <h2 id={titleId}>Taslağı sil</h2>
-        <p>
-          “{productName?.trim() || "Adsız taslak"}” taslağını silmek istiyor musunuz? Silinen ürün
-          Ürünlerim listesinden kalkar.
-        </p>
-        {state.error ? <ErrorMessage message={state.error} /> : null}
-        <button type="button" disabled={pending} onClick={() => dialog.current?.close()}>
-          Vazgeç
-        </button>
-        <button
-          type="button"
-          disabled={pending}
-          onClick={() => startTransition(() => formAction())}
-        >
-          {pending ? "Siliniyor…" : "Taslağı sil"}
-        </button>
+      {/* display veren sınıf (stack) <dialog>'a verilmez: kapalıyken tarayıcının gizlemesini bozar. */}
+      <dialog ref={dialog} aria-labelledby={titleId}>
+        <div className="stack">
+          <h2 id={titleId}>Taslağı sil</h2>
+          <p>
+            “{productName?.trim() || "Adsız taslak"}” taslağını silmek istiyor musunuz? Silinen ürün
+            Ürünlerim listesinden kalkar.
+          </p>
+          {state.error ? <ErrorMessage message={state.error} /> : null}
+          <button type="button" disabled={pending} onClick={() => dialog.current?.close()}>
+            Vazgeç
+          </button>
+          <button
+            type="button"
+            disabled={pending}
+            onClick={() => startTransition(() => formAction())}
+          >
+            {pending ? "Siliniyor…" : "Taslağı sil"}
+          </button>
+        </div>
       </dialog>
     </>
   );

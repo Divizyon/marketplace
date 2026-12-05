@@ -19,9 +19,17 @@ export async function MyProducts({
   /** AC-1.1.1-09: sayfa lib/auth (canCreateProduct) ile karar verir. */
   canCreate: boolean;
 }) {
-  const params = parseListParams(await searchParams);
+  const query = await searchParams;
+  const params = parseListParams(query);
   const result = await listMyProducts(userId, params);
 
   if (!result.ok) return <ErrorMessage message={result.error} />;
-  return <MyProductsList {...result.data} {...params} canCreate={canCreate} />;
+  return (
+    <MyProductsList
+      {...result.data}
+      {...params}
+      canCreate={canCreate}
+      deleted={query.deleted === "1"}
+    />
+  );
 }

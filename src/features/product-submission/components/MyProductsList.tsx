@@ -4,7 +4,12 @@ import { PRODUCT_STATUS_LABELS, type ProductStatus } from "@/shared/product-stat
 import { getPageCount, type ListParams } from "../my-products";
 import type { MyProduct } from "../types";
 
-type Props = { items: MyProduct[]; total: number; canCreate: boolean } & ListParams;
+type Props = {
+  items: MyProduct[];
+  total: number;
+  canCreate: boolean;
+  deleted?: boolean;
+} & ListParams;
 
 function href({ status, page }: ListParams): string {
   const q = new URLSearchParams();
@@ -32,11 +37,15 @@ function NewProductLink({ canCreate }: { canCreate: boolean }) {
 const nameId = (id: string) => `product-${id}-name`;
 
 /** Saf bileşen: veri çekmez; liste, filtre ve sayfalama (AC-1.1.3-01…05). */
-export function MyProductsList({ items, total, status, page, canCreate }: Props) {
+export function MyProductsList({ items, total, status, page, canCreate, deleted }: Props) {
+  // Silme sonrası yönlendirme (?deleted=1, delete-actions.ts): AC-1.1.4-03 başarı bildirimi.
+  const notice = deleted ? <p role="status">Taslak silindi.</p> : null;
+
   // "Henüz bir ürününüz yok" yalnızca filtresiz ilk sayfada; aksi halde boş sonuç ayrı mesajdır.
   if (items.length === 0 && !status && page === 1) {
     return (
       <div className="stack">
+        {notice}
         <p className="muted">Henüz bir ürününüz yok</p>
         <NewProductLink canCreate={canCreate} />
       </div>
@@ -47,6 +56,7 @@ export function MyProductsList({ items, total, status, page, canCreate }: Props)
 
   return (
     <div className="stack">
+      {notice}
       <NewProductLink canCreate={canCreate} />
       <nav aria-label="Durum filtresi">
         <ul>
