@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { requireProductMember } from "./permissions";
+import { requireProductMember, requireProductOwner } from "./permissions";
 
 vi.mock("server-only", () => ({}));
 
@@ -7,13 +7,20 @@ const requireUser = vi.fn();
 vi.mock("./session", () => ({ requireUser: () => requireUser() }));
 
 const rpc = vi.fn();
-const schema = vi.fn(() => ({ rpc }));
+const maybeSingle = vi.fn();
+const query = { select: vi.fn(), eq: vi.fn(), maybeSingle };
+query.select.mockReturnValue(query);
+query.eq.mockReturnValue(query);
+const from = vi.fn(() => query);
+const schema = vi.fn(() => ({ rpc, from }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({ schema }) }));
 
 const PRODUCT_ID = "00000000-0000-4000-8000-000000000001";
 
 beforeEach(() => {
   vi.clearAllMocks();
+  query.select.mockReturnValue(query);
+  query.eq.mockReturnValue(query);
   requireUser.mockResolvedValue({ id: "user-1" });
 });
 
@@ -35,6 +42,33 @@ describe("requireProductMember", () => {
     rpc.mockResolvedValue({ data: null, error: { message: "bağlantı yok" } });
     await expect(requireProductMember(PRODUCT_ID)).rejects.toThrow(
       "Üyelik kontrolü yapılamadı: bağlantı yok",
+    );
+  });
+});
+
+describe("requireProductOwner", () => {
+  it("Ürün Sahibiyse çözülür; kendi satırına bakar", async () => {
+    maybeSingle.mockResolvedValue({ data: { is_owner: true }, error: null });
+    await expect(requireProductOwner(PRODUCT_ID)).resolves.toBeUndefined();
+    expect(from).toHaveBeenCalledWith("product_members");
+    expect(query.eq).toHaveBeenCalledWith("product_id", PRODUCT_ID);
+    expect(query.eq).toHaveBeenCalledWith("user_id", "user-1");
+  });
+
+  it("üye ama sahip değilse fırlatır", async () => {
+    maybeSingle.mockResolvedValue({ data: { is_owner: false }, error: null });
+    await expect(requireProductOwner(PRODUCT_ID)).rejects.toThrow("yalnızca Ürün Sahibi");
+  });
+
+  it("üye değilse (satır yok) fırlatır", async () => {
+    maybeSingle.mockResolvedValue({ data: null, error: null });
+    await expect(requireProductOwner(PRODUCT_ID)).rejects.toThrow("yalnızca Ürün Sahibi");
+  });
+
+  it("sorgu hatasında fırlatır", async () => {
+    maybeSingle.mockResolvedValue({ data: null, error: { message: "bağlantı yok" } });
+    await expect(requireProductOwner(PRODUCT_ID)).rejects.toThrow(
+      "Sahiplik kontrolü yapılamadı: bağlantı yok",
     );
   });
 });
