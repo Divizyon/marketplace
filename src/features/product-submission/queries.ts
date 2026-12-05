@@ -142,7 +142,7 @@ export async function hasLiveEligibleLink(productId: string): Promise<Result<boo
 }
 
 const EDIT_COLUMNS =
-  "id, name, summary, description, category, platform, source, slug, partner_id, status, rejection_reason, rejected_fields, updated_at" as const;
+  "id, name, summary, description, category, platform, source, slug, partner_id, maturity, support_email, status, rejection_reason, rejected_fields, updated_at" as const;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -157,6 +157,8 @@ export type ProductForEdit = Pick<
   | "source"
   | "slug"
   | "partner_id"
+  | "maturity"
+  | "support_email"
   | "rejection_reason"
   | "rejected_fields"
   | "updated_at"
