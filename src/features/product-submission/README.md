@@ -57,7 +57,8 @@ açık (`draft` ya da `pending`) revizyon olur. Kararlar Tech Lead ile 5 Ara'da 
   `changed_fields` ve `rejected_fields` aynı adları kullanır; `products` alanlarında ad kolon adıdır.
   Bir ad eklenir ya da değişirse `apply_product_revision` ve `RejectionNotice` de güncellenir.
 - **`REVISION_FIELDS` ile DB'deki `revision_fields()` aynı tutulmalı:** ikisi aynı ad kümesidir;
-  biri değişirse diğeri de aynı PR'da (divizyon-veri) güncellenir. Eşitlik Tech Lead'e soruldu.
+  biri değişirse diğeri de aynı PR'da (divizyon-veri) güncellenir. Birebir aynı ve aynı sırada
+  (Tech Lead teyitli, 5 Ara).
 - **`slug` ve `maturity` kümede yok:** slug yayındaki üründe salt okunur (PO kararı bekliyor; adres
   değişirse eski bağlantıların ne olacağı önce kararlaştırılmalı). Olgunluk ve ürün ekibi incelemesiz,
   anında yansır (`setPublishedMaturity`, ekip sayfası).
@@ -68,8 +69,9 @@ açık (`draft` ya da `pending`) revizyon olur. Kararlar Tech Lead ile 5 Ara'da 
   taşır, başarıda dönen yeni sürümle günceller. Koşul tutmazsa üzerine yazılmaz, çakışma mesajı döner.
   Geri çekmede durum koşulu yeterlidir (sürüm yok).
 - **Veritabanı fonksiyonları:** imzalar `lib/database.types.ts`'ten (`revision-rpc.ts` başındaki not).
-  Koşul tutmazsa fonksiyonların hata yerine boş/null sonuç döndüğü varsayılır (save, submit,
-  `set_product_maturity`); Tech Lead'e soruldu.
+  Koşul tutmazsa hata yok (Tech Lead teyitli, 5 Ara): save boş sonuç, submit ve
+  `set_product_maturity` null, withdraw `false` döner. Hata kodları: 42501 oturum yok, 22023 geçersiz
+  `changes`, 23514 olgunlukta bağlantısız "Yayında" (kilit mesajına eşlenir).
 - **Taslak açık kalır:** taslak revizyonu atma ("vazgeç") yok; kullanıcı ona devam eder.
 - **Geri çekme yalnızca `pending`:** `pending → withdrawn` son durumdur. Geri çekilen revizyonun
   değişiklikleri taşınmaz; sonraki revizyon yayındaki değerlerle başlar.
