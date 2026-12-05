@@ -1,0 +1,354 @@
+"use client";
+
+import { useEffect, useRef, useState, type ChangeEvent } from "react";
+import {
+  ACCEPTED_IMAGE_TYPES,
+  checkCoverCrop,
+  checkFileBeforeUpload,
+  COVER_MIN_SIZE,
+  formatMegabytes,
+  GALLERY_LIMITS,
+  IMAGE_MESSAGES,
+  isLargeEnoughForCover,
+  MAX_IMAGE_BYTES,
+} from "../image-rules";
+import type { CropArea, ImageKind, ImageSize, ProductImageView } from "../image-types";
+import { uploadImage, type UploadHandle, type UploadRequest } from "../upload-client";
+import { CoverCropSelector } from "./CoverCropSelector";
+import { ImageUploadField, type UploadItemState } from "./ImageUploadField";
+
+type UploadItem = {
+  key: number;
+  kind: ImageKind;
+  file: File;
+  crop: CropArea | null;
+  state: UploadItemState;
+};
+
+type CoverDraft = { file: File; url: string; area: CropArea | null; image: ImageSize | null };
+
+const ACCEPT = ACCEPTED_IMAGE_TYPES.join(",");
+const KIND_LABEL: Record<ImageKind, string> = { cover: "Kapak", gallery: "Galeri" };
+
+/**
+ * Kapak ve galeri görseli yükleme (US-1.2.1 · AC-1.2.1-01…04). Yalnızca Taslak ve Yayından
+ * Kaldırıldı ürünün düzenleme ekranında gösterilir; sunucu durumu ayrıca denetler.
+ *
+ * Dosyalar sırayla, birer birer yüklenir (istek başına tek dosya · B-14); her biri için ilerleme
+ * çubuğu, hata ve "Tekrar yükle" gösterilir. Kuyrukta bekleyen ya da yüklenen dosya varken
+ * `onUploadingChange(true)` bildirilir: düzenleme ekranı bu sürede kaydetmeyi kilitler.
+ * Tür ve boyut tarayıcıda da kontrol edilir (yalnızca kullanıcı deneyimi; asıl denetim sunucuda).
+ *
+ * Silme ve sıra değiştirme T-008'de; o yüzden kapak bir kez yüklenir.
+ */
+export function ProductImages({
+  productId,
+  initialImages,
+  onUploadingChange,
+  upload = uploadImage,
+}: {
+  productId: string;
+  initialImages: ProductImageView[];
+  onUploadingChange: (uploading: boolean) => void;
+  /** Testte taklit edilir. */
+  upload?: (request: UploadRequest) => UploadHandle;
+}) {
+  const [images, setImages] = useState(initialImages);
+  const [items, setItemsState] = useState<UploadItem[]>([]);
+  const [rejected, setRejected] = useState<string[]>([]);
+  const [coverDraft, setCoverDraft] = useState<CoverDraft | null>(null);
+
+  // Kuyruk eşzamansız döngüde ilerler; güncel liste ref'te de tutulur.
+  const itemsRef = useRef<UploadItem[]>([]);
+  const busyRef = useRef(false);
+  const runningRef = useRef(false);
+  const currentRef = useRef<UploadHandle | null>(null);
+  const nextKey = useRef(0);
+  const draftUrlRef = useRef<string | null>(null);
+
+  // Ekrandan çıkınca süren yükleme iptal edilir, önizleme URL'i bırakılır.
+  useEffect(
+    () => () => {
+      currentRef.current?.abort();
+      if (draftUrlRef.current) URL.revokeObjectURL(draftUrlRef.current);
+    },
+    [],
+  );
+
+  function setItems(update: (current: UploadItem[]) => UploadItem[]) {
+    const next = update(itemsRef.current);
+    itemsRef.current = next;
+    setItemsState(next);
+    const busy = next.some((i) => i.state.status !== "failed");
+    if (busy !== busyRef.current) {
+      busyRef.current = busy;
+      onUploadingChange(busy);
+    }
+  }
+
+  function patch(key: number, state: UploadItemState) {
+    setItems((current) => current.map((i) => (i.key === key ? { ...i, state } : i)));
+  }
+
+  async function runQueue() {
+    if (runningRef.current) return;
+    runningRef.current = true;
+    try {
+      for (;;) {
+        const next = itemsRef.current.find((i) => i.state.status === "queued");
+        if (!next) break;
+        patch(next.key, { status: "uploading", progress: 0 });
+        const handle = upload({
+          productId,
+          kind: next.kind,
+          file: next.file,
+          crop: next.crop,
+          onProgress: (progress) => patch(next.key, { status: "uploading", progress }),
+        });
+        currentRef.current = handle;
+        const result = await handle.promise;
+        currentRef.current = null;
+        if (result.ok) {
+          setImages((current) => [...current, result.image]);
+          setItems((current) => current.filter((i) => i.key !== next.key));
+        } else {
+          patch(next.key, { status: "failed", error: result.error });
+        }
+      }
+    } finally {
+      runningRef.current = false;
+    }
+  }
+
+  function enqueue(kind: ImageKind, files: { file: File; crop: CropArea | null }[]) {
+    if (files.length === 0) return;
+    setItems((current) => [
+      ...current,
+      ...files.map(({ file, crop }) => ({
+        key: nextKey.current++,
+        kind,
+        file,
+        crop,
+        state: { status: "queued" } as const,
+      })),
+    ]);
+    void runQueue();
+  }
+
+  function retry(key: number) {
+    patch(key, { status: "queued" });
+    void runQueue();
+  }
+
+  function remove(key: number) {
+    setItems((current) => current.filter((i) => i.key !== key));
+  }
+
+  const cover = images.find((i) => i.kind === "cover") ?? null;
+  const gallery = images.filter((i) => i.kind === "gallery");
+  const coverPending = items.some((i) => i.kind === "cover");
+  const galleryPending = items.filter((i) => i.kind === "gallery").length;
+  const galleryRoom = GALLERY_LIMITS.max - gallery.length - galleryPending;
+
+  function onGalleryFiles(event: ChangeEvent<HTMLInputElement>) {
+    const files = Array.from(event.target.files ?? []);
+    event.target.value = ""; // aynı dosya tekrar seçilebilsin
+    const messages: string[] = [];
+    const accepted: File[] = [];
+    for (const file of files) {
+      const error = checkFileBeforeUpload(file);
+      if (error) messages.push(`${file.name}: ${error}`);
+      else if (accepted.length >= galleryRoom)
+        messages.push(`${file.name}: ${IMAGE_MESSAGES.galleryFull}`);
+      else accepted.push(file);
+    }
+    setRejected(messages);
+    enqueue(
+      "gallery",
+      accepted.map((file) => ({ file, crop: null })),
+    );
+  }
+
+  function onCoverFile(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    const error = checkFileBeforeUpload(file);
+    if (error) {
+      setRejected([`${file.name}: ${error}`]);
+      return;
+    }
+    setRejected([]);
+    closeCoverDraft();
+    const url = URL.createObjectURL(file);
+    draftUrlRef.current = url;
+    setCoverDraft({ file, url, area: null, image: null });
+  }
+
+  function closeCoverDraft() {
+    if (draftUrlRef.current) URL.revokeObjectURL(draftUrlRef.current);
+    draftUrlRef.current = null;
+    setCoverDraft(null);
+  }
+
+  function uploadCover() {
+    if (!coverDraft?.area) return;
+    enqueue("cover", [{ file: coverDraft.file, crop: coverDraft.area }]);
+    closeCoverDraft();
+  }
+
+  const coverDraftError = coverDraft?.image
+    ? isLargeEnoughForCover(coverDraft.image)
+      ? coverDraft.area
+        ? checkCoverCrop(coverDraft.area, coverDraft.image)
+        : null
+      : IMAGE_MESSAGES.coverTooSmall
+    : null;
+
+  return (
+    <section className="stack" aria-labelledby="product-images-title" style={{ maxWidth: "40rem" }}>
+      <h2 id="product-images-title">Görseller</h2>
+      <p className="muted">
+        JPEG, PNG ya da WebP; dosya başına en fazla {formatMegabytes(MAX_IMAGE_BYTES)}. Uzun kenarı
+        2.000 pikselden büyük görseller küçültülür; konum gibi üst veriler (EXIF) silinir.
+      </p>
+
+      {rejected.length > 0 ? (
+        <div role="alert" className="alert">
+          <ul style={{ margin: 0 }}>
+            {rejected.map((message) => (
+              <li key={message}>{message}</li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+
+      <div className="stack" style={{ gap: "0.5rem" }}>
+        <h3>Kapak görseli (zorunlu)</h3>
+        <p className="muted">
+          Vitrin kartında görünür. 16:9 oranında ve en az {COVER_MIN_SIZE.width}×
+          {COVER_MIN_SIZE.height} piksel olmalı; farklı oranlı görselde 16:9 bir alan seçersiniz.
+        </p>
+        {cover ? (
+          <>
+            <Thumbnail image={cover} alt="Kapak görseli" />
+            <p className="muted">
+              Kapak yüklendi. Kapağı değiştirme ve silme sonraki güncellemede eklenecek.
+            </p>
+          </>
+        ) : coverDraft ? (
+          <div className="stack" style={{ gap: "0.5rem" }}>
+            <CoverCropSelector
+              src={coverDraft.url}
+              onChange={(area, image) =>
+                setCoverDraft((draft) => (draft ? { ...draft, area, image } : draft))
+              }
+            />
+            {coverDraftError ? (
+              <p role="alert" className="field-error">
+                {coverDraftError}
+              </p>
+            ) : null}
+            <div style={{ display: "flex", gap: "0.5rem" }}>
+              <button
+                type="button"
+                onClick={uploadCover}
+                disabled={!coverDraft.area || coverDraftError !== null}
+              >
+                Kapağı yükle
+              </button>
+              <button type="button" onClick={closeCoverDraft}>
+                Vazgeç
+              </button>
+            </div>
+          </div>
+        ) : coverPending ? null : (
+          <FilePicker id="cover-file" label="Kapak görseli seç" onChange={onCoverFile} />
+        )}
+      </div>
+
+      <div className="stack" style={{ gap: "0.5rem" }}>
+        <h3>
+          Galeri ekran görüntüleri (zorunlu, en az {GALLERY_LIMITS.min}, en fazla{" "}
+          {GALLERY_LIMITS.max}) · {gallery.length}/{GALLERY_LIMITS.max}
+        </h3>
+        <p className="muted">Ürün detay sayfasında görünür. Galeri görselleri kırpılmaz.</p>
+        {gallery.length > 0 ? (
+          <ul
+            style={{
+              listStyle: "none",
+              padding: 0,
+              display: "grid",
+              gap: "0.5rem",
+              gridTemplateColumns: "repeat(auto-fill, minmax(8rem, 1fr))",
+            }}
+          >
+            {gallery.map((image, index) => (
+              <li key={image.id}>
+                <Thumbnail image={image} alt={`Galeri görseli ${index + 1}`} />
+              </li>
+            ))}
+          </ul>
+        ) : null}
+        {galleryRoom > 0 ? (
+          <FilePicker
+            id="gallery-files"
+            label="Galeri görseli ekle"
+            multiple
+            onChange={onGalleryFiles}
+          />
+        ) : (
+          <p className="muted">{IMAGE_MESSAGES.galleryFull}</p>
+        )}
+      </div>
+
+      {items.length > 0 ? (
+        <ul className="stack" aria-label="Yüklemeler" style={{ listStyle: "none", padding: 0 }}>
+          {items.map((item) => (
+            <ImageUploadField
+              key={item.key}
+              fileName={item.file.name}
+              label={KIND_LABEL[item.kind]}
+              state={item.state}
+              onRetry={() => retry(item.key)}
+              onRemove={() => remove(item.key)}
+            />
+          ))}
+        </ul>
+      ) : null}
+    </section>
+  );
+}
+
+function FilePicker({
+  id,
+  label,
+  multiple = false,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  multiple?: boolean;
+  onChange: (event: ChangeEvent<HTMLInputElement>) => void;
+}) {
+  return (
+    <div className="field">
+      <label htmlFor={id}>{label}</label>
+      <input id={id} type="file" accept={ACCEPT} multiple={multiple} onChange={onChange} />
+    </div>
+  );
+}
+
+function Thumbnail({ image, alt }: { image: ProductImageView; alt: string }) {
+  if (!image.url) return <p className="muted">{alt}: önizleme şu an gösterilemiyor.</p>;
+  return (
+    // next/image kullanılmaz: imzalı URL kısa ömürlüdür; görsel optimizasyonu onu önbelleğe alır
+    // (ADR v8 §4.3: önbellek imza süresini aşmamalı) ve next.config'te uzak adres tanımı ister.
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={image.url}
+      alt={alt}
+      style={{ display: "block", width: "100%", aspectRatio: "16 / 9", objectFit: "cover" }}
+    />
+  );
+}

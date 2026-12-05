@@ -7,6 +7,7 @@ import { PublishedProductEditor } from "@/features/product-submission/components
 import { RejectionNotice } from "@/features/product-submission/components/RejectionNotice";
 import { deleteDraftProduct } from "@/features/product-submission/delete-actions";
 import { getEditMode } from "@/features/product-submission/edit-rules";
+import { listProductImages } from "@/features/product-submission/image-queries";
 import { isRejected } from "@/features/product-submission/my-products";
 import {
   getProductForEdit,
@@ -73,15 +74,18 @@ async function Content({ params }: Params) {
 
   // Sözlükler, ürünün teknolojileri, "Yayında" olgunluğu için bağlantı bilgisi ve "Sil" düğmesinin
   // görünürlüğü için sahiplik birlikte okunur (silme yetkisi deleteDraftProduct'ta ayrıca denetlenir).
-  const [options, technologies, links, isOwner] = await Promise.all([
+  // Görsellerin imzalı URL'leri üyelik kontrolünden sonra üretilir (ADR v8 §4.3 · önizlemede yetki).
+  const [options, technologies, links, isOwner, images] = await Promise.all([
     listProductFormOptions(),
     getProductTechnologies(id),
     hasLiveEligibleLink(id),
     isProductOwner(id),
+    listProductImages(id),
   ]);
   if (!options.ok) return titled(EDIT_TITLE, <ErrorMessage message={options.error} />);
   if (!technologies.ok) return titled(EDIT_TITLE, <ErrorMessage message={technologies.error} />);
   if (!links.ok) return titled(EDIT_TITLE, <ErrorMessage message={links.error} />);
+  if (!images.ok) return titled(EDIT_TITLE, <ErrorMessage message={images.error} />);
 
   return (
     <>
@@ -95,6 +99,7 @@ async function Content({ params }: Params) {
         isOwner={isOwner}
         options={options.data}
         hasLiveEligibleLink={links.data}
+        images={images.data}
         deleteAction={deleteDraftProduct}
         initial={{
           updatedAt: product.updated_at,

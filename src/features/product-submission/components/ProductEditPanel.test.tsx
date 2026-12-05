@@ -44,6 +44,7 @@ function setup(isOwner = true) {
       isOwner={isOwner}
       options={OPTIONS}
       hasLiveEligibleLink={false}
+      images={[]}
       deleteAction={deleteAction}
       initial={{
         updatedAt: V1,
