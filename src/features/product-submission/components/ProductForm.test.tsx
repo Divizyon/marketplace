@@ -22,6 +22,13 @@ const OPTIONS: ProductFormOptions = {
     value: v,
     label: v.toUpperCase(),
   })),
+  // Sentetik: açıklamalar veritabanında henüz boş olabilir; biri dolu, diğerleri boş.
+  maturity_levels: [
+    { value: "demo", label: "Demo", description: "Sentetik demo açıklaması." },
+    { value: "beta", label: "Beta", description: null },
+    { value: "live", label: "Yayında", description: null },
+    { value: "discontinued", label: "Durduruldu", description: null },
+  ],
 };
 
 beforeEach(() => {
@@ -216,5 +223,95 @@ describe("ProductForm", () => {
     render(<ProductForm options={OPTIONS} newProductId={NEW_ID} />);
     await userEvent.click(screen.getByRole("button", { name: "Taslak Kaydet" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(/daha yeni kaydedilmiş/);
+  });
+
+  describe("olgunluk seviyesi (US-1.4.1)", () => {
+    it("dört seviyeyi tek seçim olarak gösterir; açıklama yalnızca doluysa (AC-1.4.1-01)", async () => {
+      render(<ProductForm options={OPTIONS} newProductId={NEW_ID} />);
+      const radios = screen.getAllByRole("radio");
+      expect(radios.map((r) => (r as HTMLInputElement).value)).toEqual([
+        "demo",
+        "beta",
+        "live",
+        "discontinued",
+      ]);
+      expect(screen.getByText("Sentetik demo açıklaması.")).toBeInTheDocument();
+      expect(screen.getByRole("radio", { name: "Demo" })).toHaveAccessibleDescription(
+        "Sentetik demo açıklaması.",
+      );
+      expect(screen.getByRole("radio", { name: "Beta" })).not.toHaveAttribute("aria-describedby");
+
+      await userEvent.click(screen.getByRole("radio", { name: "Demo" }));
+      await userEvent.click(screen.getByRole("radio", { name: "Beta" }));
+      expect(screen.getByRole("radio", { name: "Demo" })).not.toBeChecked();
+      expect(screen.getByRole("radio", { name: "Beta" })).toBeChecked();
+    });
+
+    it("yeni üründe “Yayında” kilitli ve uyarılı (AC-1.4.1-02)", () => {
+      render(<ProductForm options={OPTIONS} newProductId={NEW_ID} />);
+      const live = screen.getByRole("radio", { name: "Yayında" });
+      expect(live).toBeDisabled();
+      expect(live).toHaveAccessibleDescription(/bağlantısı olmalı/);
+      expect(screen.getByRole("radio", { name: "Beta" })).toBeEnabled();
+    });
+
+    it("uygun bağlantı varsa “Yayında” seçilebilir, uyarı gösterilmez", async () => {
+      render(<ProductForm options={OPTIONS} newProductId={NEW_ID} hasLiveEligibleLink />);
+      const live = screen.getByRole("radio", { name: "Yayında" });
+      expect(live).toBeEnabled();
+      expect(screen.queryByText(/bağlantısı olmalı/)).not.toBeInTheDocument();
+      await userEvent.click(live);
+      await userEvent.click(screen.getByRole("button", { name: "Taslak Kaydet" }));
+      await screen.findByText("Taslak kaydedildi.");
+      expect(saveDraft.mock.calls[0][1].get("maturity")).toBe("live");
+    });
+
+    it("“Seçimi kaldır” seçimi boşaltır; dört seviye listede kalır", async () => {
+      render(<ProductForm options={OPTIONS} newProductId={NEW_ID} />);
+      expect(screen.queryByRole("button", { name: "Seçimi kaldır" })).not.toBeInTheDocument();
+      await userEvent.click(screen.getByRole("radio", { name: "Beta" }));
+      await userEvent.click(screen.getByRole("button", { name: "Seçimi kaldır" }));
+      expect(screen.getAllByRole("radio")).toHaveLength(4);
+      expect(screen.getAllByRole("radio").some((r) => (r as HTMLInputElement).checked)).toBe(false);
+      await userEvent.click(screen.getByRole("button", { name: "Taslak Kaydet" }));
+      await screen.findByText("Taslak kaydedildi.");
+      expect(saveDraft.mock.calls[0][1].get("maturity")).toBeNull();
+    });
+
+    it("sunucunun olgunluk hatasını alanda gösterir", async () => {
+      saveDraft.mockResolvedValue({ fieldErrors: { maturity: "Sunucu olgunluk hatası." } });
+      render(<ProductForm options={OPTIONS} newProductId={NEW_ID} />);
+      await userEvent.click(screen.getByRole("button", { name: "Taslak Kaydet" }));
+      expect(await screen.findByText("Sunucu olgunluk hatası.")).toBeInTheDocument();
+      expect(screen.getByRole("group", { name: /Olgunluk seviyesi/ })).toHaveAttribute(
+        "data-invalid",
+        "true",
+      );
+    });
+  });
+
+  describe("destek e-postası (US-1.3.2)", () => {
+    it("isteğe bağlı alanı herkese açık bilgi notuyla gösterir, sayaç yok (AC-1.3.2-01)", () => {
+      render(<ProductForm options={OPTIONS} newProductId={NEW_ID} />);
+      const email = screen.getByLabelText("Destek e-postası (isteğe bağlı)");
+      expect(email).toHaveAttribute("type", "email");
+      expect(email).toHaveAccessibleDescription(
+        "Ekibin ortak iletişim adresi girilmeli, bu adres herkese açık görünecek.",
+      );
+      expect(screen.queryByText(/\/254/)).not.toBeInTheDocument();
+    });
+
+    it("girilen adresi gönderir; sunucu hatasını alanda gösterir (AC-1.3.2-02)", async () => {
+      saveDraft.mockResolvedValue({
+        fieldErrors: { support_email: "Geçerli bir e-posta adresi girin (ör. ekip@ornek.com)." },
+      });
+      render(<ProductForm options={OPTIONS} newProductId={NEW_ID} />);
+      const email = screen.getByLabelText("Destek e-postası (isteğe bağlı)");
+      await userEvent.type(email, "yanlis");
+      await userEvent.click(screen.getByRole("button", { name: "Taslak Kaydet" }));
+      expect(await screen.findByText(/Geçerli bir e-posta adresi/)).toBeInTheDocument();
+      expect(email).toHaveAttribute("aria-invalid", "true");
+      expect(saveDraft.mock.calls[0][1].get("support_email")).toBe("yanlis");
+    });
   });
 });
