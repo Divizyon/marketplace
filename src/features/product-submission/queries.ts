@@ -191,3 +191,21 @@ export async function getProductForEdit(id: string): Promise<Result<ProductEditL
       : { kind: "not_found" },
   );
 }
+
+/**
+ * Ürünün teknoloji etiketi kodları (US-1.1.2 · AC-1.1.2-01): düzenleme formu dolu açılsın diye.
+ * Oturumla çalışır (RLS); yetki kontrolü çağıranda yapılır.
+ */
+export async function getProductTechnologies(productId: string): Promise<Result<string[]>> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .schema("marketplace")
+    .from("product_technologies")
+    .select("technology_code")
+    .eq("product_id", productId);
+  if (error) {
+    console.error("[product-submission] getProductTechnologies:", error.message);
+    return fail("Ürün teknolojileri şu an okunamadı.");
+  }
+  return ok(data.map((row) => row.technology_code));
+}

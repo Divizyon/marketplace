@@ -345,6 +345,15 @@ describe("saveDraft · yetki (AC-1.1.1-09)", () => {
     expect(rpc).not.toHaveBeenCalled();
   });
 
+  it("oturum düşmüşse giriş sonrası dönülecek yolu ürüne göre verir", async () => {
+    await save(existing());
+    expect(requireUser).toHaveBeenLastCalledWith(`/products/${PRODUCT_ID}`);
+    await save(fresh());
+    expect(requireUser).toHaveBeenLastCalledWith("/products/new");
+    await save(existing({ product_id: "geçersiz" }));
+    expect(requireUser).toHaveBeenLastCalledWith("/products/new");
+  });
+
   it("önce oturumu doğrular", async () => {
     requireUser.mockRejectedValue(new Error("NEXT_REDIRECT"));
     await expect(save(fresh())).rejects.toThrow("NEXT_REDIRECT");

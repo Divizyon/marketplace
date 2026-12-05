@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { hasLiveEligibleLink } from "./queries";
+import { getProductTechnologies, hasLiveEligibleLink } from "./queries";
 
 vi.mock("server-only", () => ({}));
 
@@ -64,5 +64,32 @@ describe("hasLiveEligibleLink", () => {
   it("okuma hatasında fail döner", async () => {
     limit.mockResolvedValue({ data: null, error: { message: "bağlantı yok" } });
     await expect(hasLiveEligibleLink(PRODUCT_ID)).resolves.toMatchObject({ ok: false });
+  });
+});
+
+describe("getProductTechnologies", () => {
+  it("product_technologies'ten yalnızca technology_code okur ve kodları döner", async () => {
+    query.eq.mockResolvedValueOnce({
+      data: [{ technology_code: "t1" }, { technology_code: "t2" }],
+      error: null,
+    } as unknown as Query); // zincirin sonu: await sonucu çözer
+    const result = await getProductTechnologies(PRODUCT_ID);
+
+    expect(schema).toHaveBeenCalledWith("marketplace");
+    expect(from).toHaveBeenCalledWith("product_technologies");
+    expect(query.select).toHaveBeenCalledExactlyOnceWith("technology_code");
+    expect(query.eq).toHaveBeenCalledExactlyOnceWith("product_id", PRODUCT_ID);
+    expect(result).toEqual({ ok: true, data: ["t1", "t2"] });
+  });
+
+  it("okuma hatasında fail döner, iç hata metnini kullanıcıya vermez", async () => {
+    query.eq.mockResolvedValueOnce({
+      data: null,
+      error: { message: "iç hata" },
+    } as unknown as Query);
+    const result = await getProductTechnologies(PRODUCT_ID);
+
+    expect(result.ok).toBe(false);
+    expect(JSON.stringify(result)).not.toContain("iç hata");
   });
 });
