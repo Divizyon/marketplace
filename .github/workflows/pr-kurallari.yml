@@ -1,4 +1,4 @@
-# Sahibi: DevOps (AGENTS.md §1.6 — .github/** onaysız değiştirilmez)
+# Sahibi: DevOps (AGENTS.md · Yasaklar — .github/** onaysız değiştirilmez)
 # Zorunlu kontroller: pr-baslik, pr-dal. Kurallar: .github/scripts/pr-kurallari.sh (yerel test: pr-kurallari-test.sh)
 name: pr-kurallari
 

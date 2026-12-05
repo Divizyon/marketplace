@@ -1,56 +1,1126 @@
-/**
- * VERİTABANI TİPLERİ — ELLE DÜZENLENMEZ.
- *
- * Gerçek tipler divizyon-veri pipeline'ından gelir:  npm run db:types
- * (ADR v8 §4.1, AGENTS.md §4). `marketplace` şeması Tech Lead tarafından 2 Aralık'a kadar kurulacak.
- *
- * ⚠️ ŞU ANKİ İÇERİK YER TUTUCUDUR: iskeletin derlenebilmesi için ADR v8 §2 / §4.4'e göre
- * tahmini `products` tablosu yazıldı. Pipeline çıktısı geldiğinde bu dosyanın tamamı değişir.
- */
-export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
+export type Json =
+  | string
+  | number
+  | boolean
+  | null
+  | { [key: string]: Json | undefined }
+  | Json[]
 
 export type Database = {
+  // Allows to automatically instantiate createClient with right options
+  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
+  __InternalSupabase: {
+    PostgrestVersion: "17.1"
+  }
   marketplace: {
     Tables: {
+      activity_log: {
+        Row: {
+          action: string
+          actor_id: string
+          created_at: string
+          details: Json | null
+          id: number
+          product_id: string
+          revision_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          actor_id: string
+          created_at?: string
+          details?: Json | null
+          id?: never
+          product_id: string
+          revision_id?: string | null
+        }
+        Update: {
+          action?: string
+          actor_id?: string
+          created_at?: string
+          details?: Json | null
+          id?: never
+          product_id?: string
+          revision_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "activity_log_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "activity_log_revision_id_fkey"
+            columns: ["revision_id"]
+            isOneToOne: false
+            referencedRelation: "product_revisions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      categories: {
+        Row: {
+          code: string
+          label: string
+          position: number
+        }
+        ComputedFields: never
+        Insert: {
+          code: string
+          label: string
+          position: number
+        }
+        Update: {
+          code?: string
+          label?: string
+          position?: number
+        }
+        Relationships: []
+      }
+      link_types: {
+        Row: {
+          code: string
+          label: string
+          position: number
+        }
+        ComputedFields: never
+        Insert: {
+          code: string
+          label: string
+          position: number
+        }
+        Update: {
+          code?: string
+          label?: string
+          position?: number
+        }
+        Relationships: []
+      }
+      maturity_levels: {
+        Row: {
+          code: string
+          description: string | null
+          label: string
+          position: number
+        }
+        ComputedFields: never
+        Insert: {
+          code: string
+          description?: string | null
+          label: string
+          position: number
+        }
+        Update: {
+          code?: string
+          description?: string | null
+          label?: string
+          position?: number
+        }
+        Relationships: []
+      }
+      partners: {
+        Row: {
+          created_at: string
+          id: string
+          name: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          name: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          name?: string
+        }
+        Relationships: []
+      }
+      platforms: {
+        Row: {
+          code: string
+          label: string
+          position: number
+        }
+        ComputedFields: never
+        Insert: {
+          code: string
+          label: string
+          position: number
+        }
+        Update: {
+          code?: string
+          label?: string
+          position?: number
+        }
+        Relationships: []
+      }
+      product_images: {
+        Row: {
+          created_at: string
+          id: string
+          kind: string
+          position: number
+          product_id: string
+          storage_key: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          kind: string
+          position: number
+          product_id: string
+          storage_key: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          kind?: string
+          position?: number
+          product_id?: string
+          storage_key?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "product_images_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      product_links: {
+        Row: {
+          check_status: string | null
+          checked_at: string | null
+          link_type: string
+          product_id: string
+          title: string
+          url: string
+        }
+        ComputedFields: never
+        Insert: {
+          check_status?: string | null
+          checked_at?: string | null
+          link_type: string
+          product_id: string
+          title: string
+          url: string
+        }
+        Update: {
+          check_status?: string | null
+          checked_at?: string | null
+          link_type?: string
+          product_id?: string
+          title?: string
+          url?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "product_links_link_type_fkey"
+            columns: ["link_type"]
+            isOneToOne: false
+            referencedRelation: "link_types"
+            referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "product_links_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      product_members: {
+        Row: {
+          created_at: string
+          is_owner: boolean
+          product_id: string
+          project_role: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          is_owner?: boolean
+          product_id: string
+          project_role?: string | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          is_owner?: boolean
+          product_id?: string
+          project_role?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "product_members_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "product_members_project_role_fkey"
+            columns: ["project_role"]
+            isOneToOne: false
+            referencedRelation: "project_roles"
+            referencedColumns: ["code"]
+          },
+        ]
+      }
+      product_revisions: {
+        Row: {
+          changed_fields: string[] | null
+          changes: NonNullable<Json>
+          created_at: string
+          decided_at: string | null
+          id: string
+          product_id: string
+          rejected_fields: string[] | null
+          rejection_reason: string | null
+          status: string
+          submitted_at: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          changed_fields?: string[] | null
+          changes: NonNullable<Json>
+          created_at?: string
+          decided_at?: string | null
+          id?: string
+          product_id: string
+          rejected_fields?: string[] | null
+          rejection_reason?: string | null
+          status?: string
+          submitted_at?: string | null
+          updated_at?: string
+        }
+        Update: {
+          changed_fields?: string[] | null
+          changes?: NonNullable<Json>
+          created_at?: string
+          decided_at?: string | null
+          id?: string
+          product_id?: string
+          rejected_fields?: string[] | null
+          rejection_reason?: string | null
+          status?: string
+          submitted_at?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "product_revisions_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      product_technologies: {
+        Row: {
+          product_id: string
+          technology_code: string
+        }
+        ComputedFields: never
+        Insert: {
+          product_id: string
+          technology_code: string
+        }
+        Update: {
+          product_id?: string
+          technology_code?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "product_technologies_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "product_technologies_technology_code_fkey"
+            columns: ["technology_code"]
+            isOneToOne: false
+            referencedRelation: "technologies"
+            referencedColumns: ["code"]
+          },
+        ]
+      }
       products: {
         Row: {
-          id: string;
-          ekip_id: string;
-          slug: string;
-          name: string;
-          summary: string;
-          description: string;
-          category: string;
-          maturity: "demo" | "beta" | "live" | "discontinued" | null;
-          status: "taslak" | "inceleme_bekliyor" | "yayinda" | "yayindan_kaldirildi" | "arsivlendi";
-          published_at: string | null;
-          guncellenme_zamani: string;
-          silindi_mi: boolean;
-        };
+          category: string | null
+          created_at: string
+          description: string | null
+          id: string
+          is_deleted: boolean
+          maturity: string | null
+          name: string | null
+          partner_id: string | null
+          platform: string | null
+          published_at: string | null
+          rejected_fields: string[] | null
+          rejection_reason: string | null
+          slug: string | null
+          source: string | null
+          status: string
+          submitted_at: string | null
+          summary: string | null
+          support_email: string | null
+          unpublish_reason: string | null
+          updated_at: string
+          video_url: string | null
+        }
+        ComputedFields: never
         Insert: {
-          id?: string;
-          ekip_id: string;
-          slug: string;
-          name?: string;
-          summary?: string;
-          description?: string;
-          category?: string;
-          maturity?: "demo" | "beta" | "live" | "discontinued" | null;
-          status?: "taslak" | "inceleme_bekliyor" | "yayinda" | "yayindan_kaldirildi" | "arsivlendi";
-          published_at?: string | null;
-          guncellenme_zamani?: string;
-          silindi_mi?: boolean;
-        };
-        Update: Partial<Database["marketplace"]["Tables"]["products"]["Insert"]>;
-        Relationships: [];
-      };
-    };
-    Views: { [_ in never]: never };
-    Functions: { [_ in never]: never };
-    Enums: { [_ in never]: never };
-    CompositeTypes: { [_ in never]: never };
-  };
-};
+          category?: string | null
+          created_at?: string
+          description?: string | null
+          id?: string
+          is_deleted?: boolean
+          maturity?: string | null
+          name?: string | null
+          partner_id?: string | null
+          platform?: string | null
+          published_at?: string | null
+          rejected_fields?: string[] | null
+          rejection_reason?: string | null
+          slug?: string | null
+          source?: string | null
+          status?: string
+          submitted_at?: string | null
+          summary?: string | null
+          support_email?: string | null
+          unpublish_reason?: string | null
+          updated_at?: string
+          video_url?: string | null
+        }
+        Update: {
+          category?: string | null
+          created_at?: string
+          description?: string | null
+          id?: string
+          is_deleted?: boolean
+          maturity?: string | null
+          name?: string | null
+          partner_id?: string | null
+          platform?: string | null
+          published_at?: string | null
+          rejected_fields?: string[] | null
+          rejection_reason?: string | null
+          slug?: string | null
+          source?: string | null
+          status?: string
+          submitted_at?: string | null
+          summary?: string | null
+          support_email?: string | null
+          unpublish_reason?: string | null
+          updated_at?: string
+          video_url?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "products_category_fkey"
+            columns: ["category"]
+            isOneToOne: false
+            referencedRelation: "categories"
+            referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "products_maturity_fkey"
+            columns: ["maturity"]
+            isOneToOne: false
+            referencedRelation: "maturity_levels"
+            referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "products_partner_id_fkey"
+            columns: ["partner_id"]
+            isOneToOne: false
+            referencedRelation: "partners"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "products_platform_fkey"
+            columns: ["platform"]
+            isOneToOne: false
+            referencedRelation: "platforms"
+            referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "products_source_fkey"
+            columns: ["source"]
+            isOneToOne: false
+            referencedRelation: "sources"
+            referencedColumns: ["code"]
+          },
+        ]
+      }
+      project_roles: {
+        Row: {
+          code: string
+          label: string
+          position: number
+        }
+        ComputedFields: never
+        Insert: {
+          code: string
+          label: string
+          position: number
+        }
+        Update: {
+          code?: string
+          label?: string
+          position?: number
+        }
+        Relationships: []
+      }
+      sources: {
+        Row: {
+          code: string
+          label: string
+          position: number
+        }
+        ComputedFields: never
+        Insert: {
+          code: string
+          label: string
+          position: number
+        }
+        Update: {
+          code?: string
+          label?: string
+          position?: number
+        }
+        Relationships: []
+      }
+      technologies: {
+        Row: {
+          code: string
+          label: string
+          position: number
+        }
+        ComputedFields: never
+        Insert: {
+          code: string
+          label: string
+          position: number
+        }
+        Update: {
+          code?: string
+          label?: string
+          position?: number
+        }
+        Relationships: []
+      }
+    }
+    Views: {
+      [_ in never]: never
+    }
+    Functions: {
+      apply_product_revision: {
+        Args: { p_revision_id: string }
+        Returns: undefined
+      }
+      can_delete_product_image: { Args: { p_name: string }; Returns: boolean }
+      can_read_product_image: { Args: { p_name: string }; Returns: boolean }
+      can_upload_product_image: { Args: { p_name: string }; Returns: boolean }
+      check_revision_changes: { Args: { p_changes: Json }; Returns: undefined }
+      create_draft_product: {
+        Args: {
+          p_category: string
+          p_description: string
+          p_id?: string
+          p_maturity: string
+          p_name: string
+          p_partner_id: string
+          p_platform: string
+          p_slug: string
+          p_source: string
+          p_summary: string
+          p_support_email: string
+          p_technologies?: string[]
+        }
+        Returns: {
+          id: string
+          updated_at: string
+        }[]
+      }
+      delete_draft_product: {
+        Args: { p_id: string; p_updated_at: string }
+        Returns: string
+      }
+      image_path_product_id: { Args: { p_name: string }; Returns: string }
+      is_product_member: { Args: { p_product_id: string }; Returns: boolean }
+      is_product_public: { Args: { p_product_id: string }; Returns: boolean }
+      revision_fields: { Args: Record<PropertyKey, never>; Returns: string[] }
+      save_product_revision: {
+        Args: {
+          p_changes: Json
+          p_product_id: string
+          p_revision_updated_at: string
+        }
+        Returns: {
+          revision_id: string
+          updated_at: string
+        }[]
+      }
+      set_product_maturity: {
+        Args: { p_maturity: string; p_product_id: string; p_updated_at: string }
+        Returns: string
+      }
+      submit_product_revision: {
+        Args: { p_revision_id: string; p_updated_at: string }
+        Returns: string
+      }
+      update_draft_product: {
+        Args: {
+          p_category: string
+          p_description: string
+          p_id: string
+          p_maturity: string
+          p_name: string
+          p_partner_id: string
+          p_platform: string
+          p_slug: string
+          p_source: string
+          p_summary: string
+          p_support_email: string
+          p_technologies?: string[]
+          p_updated_at: string
+        }
+        Returns: string
+      }
+      withdraw_product_revision: {
+        Args: { p_revision_id: string }
+        Returns: boolean
+      }
+    }
+    Enums: {
+      [_ in never]: never
+    }
+    CompositeTypes: {
+      [_ in never]: never
+    }
+  }
+  ortak: {
+    Tables: {
+      apps: {
+        Row: {
+          id: string
+          name: string
+        }
+        ComputedFields: never
+        Insert: {
+          id: string
+          name: string
+        }
+        Update: {
+          id?: string
+          name?: string
+        }
+        Relationships: []
+      }
+      events: {
+        Row: {
+          ends_at: string | null
+          id: number
+          iteration_id: number | null
+          kind: string
+          sprint_id: number | null
+          starts_at: string
+          title: string
+        }
+        ComputedFields: never
+        Insert: {
+          ends_at?: string | null
+          id?: never
+          iteration_id?: number | null
+          kind: string
+          sprint_id?: number | null
+          starts_at: string
+          title: string
+        }
+        Update: {
+          ends_at?: string | null
+          id?: never
+          iteration_id?: number | null
+          kind?: string
+          sprint_id?: number | null
+          starts_at?: string
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "events_iteration_id_fkey"
+            columns: ["iteration_id"]
+            isOneToOne: false
+            referencedRelation: "iterations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "events_sprint_id_fkey"
+            columns: ["sprint_id"]
+            isOneToOne: false
+            referencedRelation: "sprints"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      iterations: {
+        Row: {
+          ends_on: string
+          id: number
+          name: string
+          starts_on: string
+        }
+        ComputedFields: never
+        Insert: {
+          ends_on: string
+          id?: never
+          name: string
+          starts_on: string
+        }
+        Update: {
+          ends_on?: string
+          id?: never
+          name?: string
+          starts_on?: string
+        }
+        Relationships: []
+      }
+      permissions: {
+        Row: {
+          action: string
+          app_id: string
+          id: number
+          resource: string
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          app_id: string
+          id?: never
+          resource: string
+        }
+        Update: {
+          action?: string
+          app_id?: string
+          id?: never
+          resource?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "permissions_app_id_fkey"
+            columns: ["app_id"]
+            isOneToOne: false
+            referencedRelation: "apps"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      role_permissions: {
+        Row: {
+          permission_id: number
+          role_id: number
+        }
+        ComputedFields: never
+        Insert: {
+          permission_id: number
+          role_id: number
+        }
+        Update: {
+          permission_id?: number
+          role_id?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "role_permissions_permission_id_fkey"
+            columns: ["permission_id"]
+            isOneToOne: false
+            referencedRelation: "permissions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "role_permissions_role_id_fkey"
+            columns: ["role_id"]
+            isOneToOne: false
+            referencedRelation: "roles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      roles: {
+        Row: {
+          app_id: string
+          id: number
+          key: string
+          name: string
+        }
+        ComputedFields: never
+        Insert: {
+          app_id: string
+          id?: never
+          key: string
+          name: string
+        }
+        Update: {
+          app_id?: string
+          id?: never
+          key?: string
+          name?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "roles_app_id_fkey"
+            columns: ["app_id"]
+            isOneToOne: false
+            referencedRelation: "apps"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      sprints: {
+        Row: {
+          clickup_list_id: number | null
+          ends_on: string
+          id: number
+          iteration_id: number
+          name: string
+          starts_on: string
+        }
+        ComputedFields: never
+        Insert: {
+          clickup_list_id?: number | null
+          ends_on: string
+          id?: never
+          iteration_id: number
+          name: string
+          starts_on: string
+        }
+        Update: {
+          clickup_list_id?: number | null
+          ends_on?: string
+          id?: never
+          iteration_id?: number
+          name?: string
+          starts_on?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sprints_iteration_id_fkey"
+            columns: ["iteration_id"]
+            isOneToOne: false
+            referencedRelation: "iterations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      squad_members: {
+        Row: {
+          joined_on: string
+          left_on: string | null
+          member_role: string
+          squad_id: number
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          joined_on?: string
+          left_on?: string | null
+          member_role: string
+          squad_id: number
+          user_id: string
+        }
+        Update: {
+          joined_on?: string
+          left_on?: string | null
+          member_role?: string
+          squad_id?: number
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "squad_members_squad_id_fkey"
+            columns: ["squad_id"]
+            isOneToOne: false
+            referencedRelation: "squads"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "squad_members_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      squads: {
+        Row: {
+          app_id: string | null
+          id: number
+          key: string
+          name: string
+        }
+        ComputedFields: never
+        Insert: {
+          app_id?: string | null
+          id?: never
+          key: string
+          name: string
+        }
+        Update: {
+          app_id?: string | null
+          id?: never
+          key?: string
+          name?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "squads_app_id_fkey"
+            columns: ["app_id"]
+            isOneToOne: true
+            referencedRelation: "apps"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      user_roles: {
+        Row: {
+          expires_at: string | null
+          granted_at: string
+          granted_by: string | null
+          role_id: number
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          expires_at?: string | null
+          granted_at?: string
+          granted_by?: string | null
+          role_id: number
+          user_id: string
+        }
+        Update: {
+          expires_at?: string | null
+          granted_at?: string
+          granted_by?: string | null
+          role_id?: number
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_roles_granted_by_fkey"
+            columns: ["granted_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "user_roles_role_id_fkey"
+            columns: ["role_id"]
+            isOneToOne: false
+            referencedRelation: "roles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "user_roles_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      users: {
+        Row: {
+          avatar_url: string | null
+          created_at: string
+          email: string
+          id: string
+          is_active: boolean
+          name: string
+          surname: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          avatar_url?: string | null
+          created_at?: string
+          email: string
+          id: string
+          is_active?: boolean
+          name: string
+          surname: string
+          updated_at?: string
+        }
+        Update: {
+          avatar_url?: string | null
+          created_at?: string
+          email?: string
+          id?: string
+          is_active?: boolean
+          name?: string
+          surname?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+    }
+    Views: {
+      [_ in never]: never
+    }
+    Functions: {
+      has_permission: {
+        Args: { p_action: string; p_app: string; p_resource: string }
+        Returns: boolean
+      }
+      is_mentor_of: { Args: { p_user: string }; Returns: boolean }
+    }
+    Enums: {
+      [_ in never]: never
+    }
+    CompositeTypes: {
+      [_ in never]: never
+    }
+  }
+}
 
-export type MarketplaceTable<T extends keyof Database["marketplace"]["Tables"]> =
-  Database["marketplace"]["Tables"][T]["Row"];
+type DatabaseWithoutInternals = Omit<Database, "__InternalSupabase">
+
+type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">]
+
+export type Tables<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+        DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+      DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
+      Row: infer R
+    }
+    ? R
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])
+    ? (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
+        Row: infer R
+      }
+      ? R
+      : never
+    : never
+
+export type TablesInsert<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Insert: infer I
+    }
+    ? I
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Insert: infer I
+      }
+      ? I
+      : never
+    : never
+
+export type TablesUpdate<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Update: infer U
+    }
+    ? U
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Update: infer U
+      }
+      ? U
+      : never
+    : never
+
+export type Enums<
+  DefaultSchemaEnumNameOrOptions extends
+    | keyof DefaultSchema["Enums"]
+    | { schema: keyof DatabaseWithoutInternals },
+  EnumName extends (DefaultSchemaEnumNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
+    : never) = never,
+> = DefaultSchemaEnumNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
+  : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
+    ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
+    : never
+
+export type CompositeTypes<
+  PublicCompositeTypeNameOrOptions extends
+    | keyof DefaultSchema["CompositeTypes"]
+    | { schema: keyof DatabaseWithoutInternals },
+  CompositeTypeName extends (PublicCompositeTypeNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
+    : never) = never,
+> = PublicCompositeTypeNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
+  : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
+    ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
+    : never
+
+export const Constants = {
+  marketplace: {
+    Enums: {},
+  },
+  ortak: {
+    Enums: {},
+  },
+} as const

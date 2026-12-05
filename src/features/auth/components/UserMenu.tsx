@@ -11,7 +11,7 @@ export async function UserMenu() {
   return (
     <form action={signOut} style={{ display: "flex", gap: "0.75rem", alignItems: "center" }}>
       <span className="muted">{user.email}</span>
-      <button type="submit">Çıkış</button>
+      <button type="submit">Çıkış yap</button>
     </form>
   );
 }
