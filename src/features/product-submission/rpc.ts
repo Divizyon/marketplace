@@ -1,6 +1,5 @@
 /**
- * ⚠️ İmza Tech Lead yorumundan, divizyon-veri sema/marketplace · functions/draft_product.sql;
- * şema PR'ında doğrulanacak.
+ * ⚠️ İmza divizyon-veri #3 (functions/draft_product.sql); o PR birleşince db:types ile doğrulanacak.
  *
  * Fonksiyonlar veritabanında ve `lib/database.types.ts`'te HENÜZ YOK. İkisi de `security definer`;
  * kullanıcıyı içeride `auth.uid()` ile alır, kullanıcı parametresi yoktur.
@@ -12,8 +11,9 @@
  *   Aynı `p_id` ile tekrar çağrılırsa (yanıt kaybolup tekrar basıldıysa) aynı ürünü döner.
  *
  * update_draft_product(p_id, p_updated_at, <aynı alanlar>, p_technologies) returns timestamptz
- *   Alanları ve etiketleri tek çağrıda yazar, yeni `updated_at`'i döner. Koşul (draft, silinmemiş,
- *   sürüm eşit, ürün ekibi üyeliği) tutmazsa `null` döner.
+ *   Alanları ve etiketleri tek çağrıda yazar, yeni `updated_at`'i döner. Koşul (durum draft ya da
+ *   unpublished · AC-2.5.2-01, silinmemiş, sürüm eşit, ürün ekibi üyeliği) tutmazsa `null` döner.
+ *   5'ten fazla etikette 23514 (check_violation) döner.
  *
  * `npm run db:types` gerçek imzaları getirince `DatabaseWithDraftProductFunctions` tipi ve cast
  * silinir; imza farklıysa derleyici yalnızca bu dosyayı gösterir.

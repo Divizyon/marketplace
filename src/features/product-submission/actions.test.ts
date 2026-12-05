@@ -225,6 +225,52 @@ describe("saveDraft · slug çakışması (AC-1.1.1-06)", () => {
   });
 });
 
+describe("saveDraft · etiket sınırı (veritabanı 23514)", () => {
+  const checkViolation = {
+    code: "23514",
+    message: 'new row violates check constraint "product_technologies_max_5"',
+    details: "Failing row contains (...)",
+  };
+
+  it("oluşturmada technologies alanına anlaşılır hata döner, iç metni göstermez", async () => {
+    rpcResults.create_draft_product = { error: checkViolation };
+    const state = await save(fresh({ technologies: ["t1"] }));
+    expect(state).toEqual({
+      fieldErrors: { technologies: "En fazla 5 teknoloji etiketi seçilebilir." },
+    });
+    expect(JSON.stringify(state)).not.toMatch(/check constraint|product_technologies/);
+  });
+
+  it("güncellemede de technologies alanına döner, taslak bilgisini korur", async () => {
+    rpcResults.update_draft_product = { error: checkViolation };
+    const state = await save(existing({ technologies: ["t1"] }));
+    expect(state.fieldErrors).toEqual({
+      technologies: "En fazla 5 teknoloji etiketi seçilebilir.",
+    });
+    expect(state.error).toBeUndefined();
+    expect(state.product).toEqual({ id: PRODUCT_ID, updated_at: V1 });
+  });
+});
+
+describe("saveDraft · yayından kaldırılmış ürün (AC-2.5.2-01)", () => {
+  it("durumu uygulamada denetlemez; unpublished ürün de update_draft_product'a gider", async () => {
+    // Durum bilgisi forma gelmez ve okunmaz: draft/unpublished koşulu fonksiyonun içindedir.
+    const state = await save(existing({ name: "Kaldırılmış ürün", status: "unpublished" }));
+    expect(state).toEqual({ success: true, product: { id: PRODUCT_ID, updated_at: V2 } });
+    expect(rpc).toHaveBeenCalledWith(
+      "update_draft_product",
+      expect.not.objectContaining({ p_status: expect.anything() }),
+    );
+    expect(from).not.toHaveBeenCalled();
+  });
+
+  it("fonksiyon koşulu tutmazsa (ör. yayındaki ürün) null → çakışma mesajı", async () => {
+    rpcResults.update_draft_product = { data: null };
+    const state = await save(existing({ name: "Yayındaki ürün" }));
+    expect(state.error).toMatch(/artık düzenlenebilir durumda değil/);
+  });
+});
+
 describe("saveDraft · yetki (AC-1.1.1-09)", () => {
   it("oluşturma yetkisi yoksa yazmaz", async () => {
     requireProductCreator.mockRejectedValue(new Error("yetkisiz"));

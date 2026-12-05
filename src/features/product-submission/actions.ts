@@ -6,14 +6,20 @@ import { requireUser } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { listProductFormOptions } from "./queries";
 import { createDraftProduct, updateDraftProduct, type DraftProductResult } from "./rpc";
-import { parseDraftVersion, parseProductDraft, SLUG_TAKEN_ERROR, toAllowedCodes } from "./schemas";
+import {
+  parseDraftVersion,
+  parseProductDraft,
+  SLUG_TAKEN_ERROR,
+  TECHNOLOGIES_LIMIT_ERROR,
+  toAllowedCodes,
+} from "./schemas";
 import type { DraftVersion, SaveDraftState } from "./types";
 
 // "use server" dosyası yalnızca async fonksiyon dışa açabilir; mesajlar bu yüzden yerel.
 const SAVE_DRAFT_MESSAGES = {
   invalidVersion: "Form bilgisi geçersiz. Sayfayı yenileyip tekrar deneyin.",
   conflict:
-    "Bu taslak başka bir yerde daha yeni kaydedilmiş ya da artık taslak değil. Üzerine yazılmadı; sayfayı yenileyip değişikliklerinizi tekrar uygulayın.",
+    "Bu ürün başka bir yerde daha yeni kaydedilmiş ya da artık düzenlenebilir durumda değil. Üzerine yazılmadı; sayfayı yenileyip değişikliklerinizi tekrar uygulayın.",
   failed: "Taslak şu an kaydedilemedi. Lütfen tekrar deneyin.",
 } as const;
 
@@ -23,9 +29,10 @@ const SAVE_DRAFT_MESSAGES = {
  *  2) taslak seviyesi doğrulama (AC-1.1.1-05): zorunluluk aranmaz
  *  3) yeni ürün → create_draft_product(p_id): form ilk açılışta sunucuda üretilen id ile gider;
  *     yanıt kaybolup tekrar basılırsa aynı ürün döner (mükerrer kayıt olmaz)
- *     mevcut taslak → update_draft_product: alanlar ve etiketler tek çağrıda, koşul (draft,
- *     silinmemiş, sürüm, üyelik) tutmazsa null → "başka yerde daha yeni kaydedilmiş"
- *  4) slug çakışması slug alanına hata olarak döner
+ *     mevcut ürün → update_draft_product: alanlar ve etiketler tek çağrıda, koşul (draft ya da
+ *     unpublished · AC-2.5.2-01, silinmemiş, sürüm, üyelik) tutmazsa null → "başka yerde daha
+ *     yeni kaydedilmiş". Durum burada ayrıca denetlenmez; koşul fonksiyonun içindedir.
+ *  4) slug çakışması slug alanına, etiket sınırı ihlali (23514) teknoloji alanına hata olarak döner
  *
  * Sürüm (`updated_at`) yalnızca fonksiyonların dönüşünden gelir, burada üretilmez.
  * Kullanıcı kimliği formdan alınmaz; fonksiyonlar oturumdaki kullanıcıyı (auth.uid()) kullanır.
@@ -70,6 +77,11 @@ function toState(result: DraftProductResult, current: DraftVersion | null): Save
   if (result.kind === "conflict") return keep(current, { error: SAVE_DRAFT_MESSAGES.conflict });
   if (isSlugConflict(result.error))
     return keep(current, { fieldErrors: { slug: SLUG_TAKEN_ERROR } });
+  // Veritabanı 5'ten fazla etikette check_violation döner; iç hata metni kullanıcıya gösterilmez.
+  if (result.error?.code === "23514") {
+    log(where, result.error);
+    return keep(current, { fieldErrors: { technologies: TECHNOLOGIES_LIMIT_ERROR } });
+  }
   log(where, result.error);
   return keep(current, { error: SAVE_DRAFT_MESSAGES.failed });
 }

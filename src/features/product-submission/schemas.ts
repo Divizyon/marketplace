@@ -27,6 +27,8 @@ export type LimitedTextField = keyof typeof PRODUCT_TEXT_LIMITS;
 
 export const MAX_TECHNOLOGIES = 5;
 
+export const TECHNOLOGIES_LIMIT_ERROR = `En fazla ${MAX_TECHNOLOGIES} teknoloji etiketi seçilebilir.`;
+
 /**
  * Ürün sayfa adresi (slug) uzunluk sınırı. Taslakta yalnızca `max`, gönderimde `min`–`max` aranır.
  * TODO(varsayım): ADR v8 §4.4 slug için yalnızca "zorunlu, benzersiz, geçerli adres biçiminde" diyor;
@@ -181,7 +183,7 @@ export function parseProductDraft(
   if (technologies.some((code) => !allowed.technologies.includes(code))) {
     fieldErrors.technologies = "Listeden geçerli teknoloji etiketleri seçin.";
   } else if (technologies.length > MAX_TECHNOLOGIES) {
-    fieldErrors.technologies = `En fazla ${MAX_TECHNOLOGIES} teknoloji etiketi seçilebilir.`;
+    fieldErrors.technologies = TECHNOLOGIES_LIMIT_ERROR;
   }
 
   const data: ProductDraft = {
