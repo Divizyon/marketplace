@@ -1,4 +1,5 @@
 import "server-only";
+import type { MarketplaceTable } from "@/lib/database.types";
 import { createClient } from "@/lib/supabase/server";
 import { fail, ok, type Result } from "@/shared/result";
 import { isRejected, PAGE_SIZE, type ListParams } from "./my-products";
@@ -103,4 +104,49 @@ export async function listProductFormOptions(): Promise<Result<ProductFormOption
     technologies: toOptions(technologies.data),
     partners: (partners.data ?? []).map((p) => ({ value: p.id, label: p.name })),
   });
+}
+
+const EDIT_COLUMNS =
+  "id, name, summary, description, category, platform, source, slug, partner_id, status, rejection_reason, rejected_fields, updated_at" as const;
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export type ProductForEdit = Pick<
+  MarketplaceTable<"products">,
+  | "id"
+  | "name"
+  | "summary"
+  | "description"
+  | "category"
+  | "platform"
+  | "source"
+  | "slug"
+  | "partner_id"
+  | "status"
+  | "rejection_reason"
+  | "rejected_fields"
+  | "updated_at"
+>;
+
+export type ProductEditLookup = { kind: "found"; product: ProductForEdit } | { kind: "not_found" };
+
+/**
+ * Düzenleme ekranı için ürün (US-1.1.2). Silinmiş ya da bulunamayan ürün `not_found`.
+ * Yetki kontrolü çağıran sayfada `requireProductMember` ile yapılır; bu sorgu oturumla çalışır (RLS).
+ */
+export async function getProductForEdit(id: string): Promise<Result<ProductEditLookup>> {
+  if (!UUID.test(id)) return ok({ kind: "not_found" }); // geçersiz id Postgres hatası üretmesin
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .schema("marketplace")
+    .from("products")
+    .select(EDIT_COLUMNS)
+    .eq("id", id)
+    .eq("is_deleted", false)
+    .maybeSingle();
+  if (error) {
+    console.error("[product-submission] getProductForEdit:", error.message);
+    return fail("Ürün şu an yüklenemiyor.");
+  }
+  return ok(data ? { kind: "found", product: data } : { kind: "not_found" });
 }
