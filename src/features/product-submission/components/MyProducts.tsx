@@ -12,13 +12,16 @@ type SearchParams = Promise<{ [key: string]: string | string[] | undefined }>;
 export async function MyProducts({
   userId,
   searchParams,
+  canCreate,
 }: {
   userId: string;
   searchParams: SearchParams;
+  /** AC-1.1.1-09: sayfa lib/auth (canCreateProduct) ile karar verir. */
+  canCreate: boolean;
 }) {
   const params = parseListParams(await searchParams);
   const result = await listMyProducts(userId, params);
 
   if (!result.ok) return <ErrorMessage message={result.error} />;
-  return <MyProductsList {...result.data} {...params} />;
+  return <MyProductsList {...result.data} {...params} canCreate={canCreate} />;
 }

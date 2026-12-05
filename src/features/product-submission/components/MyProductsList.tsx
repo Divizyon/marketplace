@@ -4,7 +4,7 @@ import { PRODUCT_STATUS_LABELS, type ProductStatus } from "@/shared/product-stat
 import { getPageCount, type ListParams } from "../my-products";
 import type { MyProduct } from "../types";
 
-type Props = { items: MyProduct[]; total: number } & ListParams;
+type Props = { items: MyProduct[]; total: number; canCreate: boolean } & ListParams;
 
 function href({ status, page }: ListParams): string {
   const q = new URLSearchParams();
@@ -14,19 +14,29 @@ function href({ status, page }: ListParams): string {
   return s ? `/products?${s}` : "/products";
 }
 
+/**
+ * AC-1.1.1-09: yalnızca oluşturma yetkisi olana görünür (karar sayfada, lib/auth); liste boş ya da
+ * dolu olması fark etmez. Ekrandaki tek "Yeni Ürün Oluştur" bağlantısı budur.
+ */
+function NewProductLink({ canCreate }: { canCreate: boolean }) {
+  if (!canCreate) return null;
+  return (
+    <div>
+      <Link href="/products/new" className="badge">
+        Yeni Ürün Oluştur
+      </Link>
+    </div>
+  );
+}
+
 /** Saf bileşen: veri çekmez; liste, filtre ve sayfalama (AC-1.1.3-01…05). */
-export function MyProductsList({ items, total, status, page }: Props) {
+export function MyProductsList({ items, total, status, page, canCreate }: Props) {
   // "Henüz bir ürününüz yok" yalnızca filtresiz ilk sayfada; aksi halde boş sonuç ayrı mesajdır.
   if (items.length === 0 && !status && page === 1) {
     return (
       <div className="stack">
         <p className="muted">Henüz bir ürününüz yok</p>
-        {/* TODO(Tech Lead): yetkisiz kullanıcı bu butonu görmemeli (T-002); lib/auth'ta kontrol yok. */}
-        <div>
-          <Link href="/products/new" className="badge">
-            Yeni Ürün Oluştur
-          </Link>
-        </div>
+        <NewProductLink canCreate={canCreate} />
       </div>
     );
   }
@@ -35,6 +45,7 @@ export function MyProductsList({ items, total, status, page }: Props) {
 
   return (
     <div className="stack">
+      <NewProductLink canCreate={canCreate} />
       <nav aria-label="Durum filtresi">
         <ul>
           <li>

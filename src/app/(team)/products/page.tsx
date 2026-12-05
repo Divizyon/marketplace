@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { canCreateProduct } from "@/lib/auth/permissions";
 import { requireUser } from "@/lib/auth/session";
 import { MyProducts } from "@/features/product-submission/components/MyProducts";
 
@@ -31,5 +32,7 @@ async function Content({
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
   const user = await requireUser("/products");
-  return <MyProducts userId={user.id} searchParams={searchParams} />;
+  // AC-1.1.1-09: "Yeni Ürün Oluştur" yalnızca oluşturma yetkisi olana görünür (karar lib/auth'ta).
+  const canCreate = await canCreateProduct();
+  return <MyProducts userId={user.id} searchParams={searchParams} canCreate={canCreate} />;
 }

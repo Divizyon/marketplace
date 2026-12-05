@@ -1,0 +1,307 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { SaveDraftState } from "./types";
+
+// Sunucu modülleri ve bağımlılıklar taklit edilir; veritabanına gidilmez, veriler sentetiktir.
+vi.mock("server-only", () => ({}));
+
+const requireUser = vi.fn();
+vi.mock("@/lib/auth/session", () => ({ requireUser: (...a: unknown[]) => requireUser(...a) }));
+
+const requireProductCreator = vi.fn();
+const requireProductMember = vi.fn();
+vi.mock("@/lib/auth/permissions", () => ({
+  requireProductCreator: () => requireProductCreator(),
+  requireProductMember: (id: string) => requireProductMember(id),
+}));
+
+const listProductFormOptions = vi.fn();
+vi.mock("./queries", () => ({ listProductFormOptions: () => listProductFormOptions() }));
+
+/** Fonksiyon adına göre RPC sonucu. Tablolara doğrudan yazım beklenmez: `from` çağrılırsa test düşer. */
+let rpcResults: Record<string, { data?: unknown; error?: unknown }>;
+const rpc = vi.fn();
+const from = vi.fn((table: string) => {
+  throw new Error(`beklenmeyen tablo erişimi: ${table}`);
+});
+
+vi.mock("@/lib/supabase/server", () => ({
+  createClient: async () => ({
+    schema: () => ({
+      from,
+      rpc: (name: string, args: unknown) => {
+        rpc(name, args);
+        const result = rpcResults[name] ?? {};
+        return Promise.resolve({ data: result.data ?? null, error: result.error ?? null });
+      },
+    }),
+  }),
+}));
+
+const { saveDraft } = await import("./actions");
+
+const PRODUCT_ID = "00000000-0000-4000-8000-000000000001";
+const V1 = "2026-12-05T10:00:00.000000+00:00";
+const V2 = "2026-12-05T10:05:00.000000+00:00";
+
+const OPTIONS = {
+  categories: [{ value: "cat_a", label: "Kategori A" }],
+  platforms: [{ value: "plat_a", label: "Platform A" }],
+  sources: [{ value: "src_a", label: "Kaynak A" }],
+  partners: [],
+  technologies: [
+    { value: "t1", label: "T1" },
+    { value: "t2", label: "T2" },
+  ],
+};
+
+function form(values: Record<string, string | string[]>) {
+  const fd = new FormData();
+  Object.entries(values).forEach(([k, v]) =>
+    Array.isArray(v) ? v.forEach((item) => fd.append(k, item)) : fd.set(k, v),
+  );
+  return fd;
+}
+
+/** Henüz kaydedilmemiş form: id sayfada üretildi, sürüm boş. */
+const fresh = (values: Record<string, string | string[]> = {}) =>
+  form({ product_id: PRODUCT_ID, updated_at: "", ...values });
+
+const existing = (values: Record<string, string | string[]> = {}) =>
+  form({ product_id: PRODUCT_ID, updated_at: V1, ...values });
+
+const save = (fd: FormData) => saveDraft({} as SaveDraftState, fd);
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  requireUser.mockResolvedValue({ id: "user-session" });
+  requireProductCreator.mockResolvedValue(undefined);
+  requireProductMember.mockResolvedValue(undefined);
+  listProductFormOptions.mockResolvedValue({ ok: true, data: OPTIONS });
+  rpcResults = {
+    create_draft_product: { data: [{ id: PRODUCT_ID, updated_at: V1 }] },
+    update_draft_product: { data: V2 },
+  };
+});
+
+const FIELD_ARGS = {
+  p_name: null,
+  p_summary: null,
+  p_description: null,
+  p_category: null,
+  p_platform: null,
+  p_source: null,
+  p_slug: null,
+  p_partner_id: null,
+  p_technologies: [],
+};
+
+describe("saveDraft · yeni taslak (AC-1.1.1-08)", () => {
+  it("create_draft_product'a formdaki id'yi p_id olarak gönderir, dönen sürümü kullanır", async () => {
+    const state = await save(fresh({ name: "  Ürün  ", slug: "urun", technologies: ["t1"] }));
+
+    expect(state).toEqual({ success: true, product: { id: PRODUCT_ID, updated_at: V1 } });
+    expect(requireProductCreator).toHaveBeenCalledOnce();
+    expect(requireProductMember).not.toHaveBeenCalled();
+    expect(rpc).toHaveBeenCalledWith("create_draft_product", {
+      ...FIELD_ARGS,
+      p_name: "Ürün",
+      p_slug: "urun",
+      p_technologies: ["t1"],
+      p_id: PRODUCT_ID,
+    });
+    expect(from).not.toHaveBeenCalled();
+  });
+
+  it("yanıt kaybolup tekrar basılırsa aynı p_id ile çağırır; aynı ürün döner", async () => {
+    rpcResults.create_draft_product = { error: { message: "ağ hatası" } };
+    const lost = await save(fresh({ name: "Ürün" }));
+    expect(lost.error).toMatch(/kaydedilemedi/);
+    expect(lost.product).toBeUndefined();
+
+    rpcResults.create_draft_product = { data: [{ id: PRODUCT_ID, updated_at: V1 }] };
+    const again = await save(fresh({ name: "Ürün" }));
+    expect(again).toEqual({ success: true, product: { id: PRODUCT_ID, updated_at: V1 } });
+
+    const ids = rpc.mock.calls.map(([, args]) => (args as { p_id: string }).p_id);
+    expect(ids).toEqual([PRODUCT_ID, PRODUCT_ID]);
+  });
+
+  it("kullanıcı kimliğini formdan almaz; fonksiyona kullanıcı parametresi gitmez", async () => {
+    await save(fresh({ user_id: "baska-kullanici", is_owner: "true" }));
+    const args = rpc.mock.calls[0][1] as Record<string, unknown>;
+    expect(Object.keys(args).some((k) => /user|owner|actor/.test(k))).toBe(false);
+  });
+
+  it("fonksiyon satır döndürmezse genel hata verir", async () => {
+    rpcResults.create_draft_product = { data: [] };
+    const state = await save(fresh());
+    expect(state.error).toMatch(/kaydedilemedi/);
+    expect(state.success).toBeUndefined();
+  });
+});
+
+describe("saveDraft · mevcut taslak", () => {
+  it("üye kontrolünden sonra update_draft_product'ı tek çağrıyla, sürümle çağırır", async () => {
+    const state = await save(existing({ name: "Yeni ad", technologies: ["t1", "t2"] }));
+
+    expect(state).toEqual({ success: true, product: { id: PRODUCT_ID, updated_at: V2 } });
+    expect(requireProductMember).toHaveBeenCalledWith(PRODUCT_ID);
+    expect(requireProductCreator).not.toHaveBeenCalled();
+    expect(rpc).toHaveBeenCalledOnce();
+    expect(rpc).toHaveBeenCalledWith("update_draft_product", {
+      ...FIELD_ARGS,
+      p_name: "Yeni ad",
+      p_technologies: ["t1", "t2"],
+      p_id: PRODUCT_ID,
+      p_updated_at: V1,
+    });
+    expect(from).not.toHaveBeenCalled();
+  });
+
+  it("update_draft_product null dönerse üzerine yazmaz, çakışma mesajı verir", async () => {
+    rpcResults.update_draft_product = { data: null };
+    const state = await save(existing({ name: "Eski sekmeden" }));
+    expect(state.error).toMatch(/daha yeni kaydedilmiş/);
+    expect(state.success).toBeUndefined();
+    expect(state.product).toEqual({ id: PRODUCT_ID, updated_at: V1 });
+  });
+
+  it("doğrulama hatasında taslak bilgisini korur ve yazmaz", async () => {
+    const state = await save(existing({ category: "yok" }));
+    expect(state.fieldErrors?.category).toBeDefined();
+    expect(state.product).toEqual({ id: PRODUCT_ID, updated_at: V1 });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("geçersiz gizli alanları reddeder", async () => {
+    for (const fd of [
+      form({ product_id: "1; drop", updated_at: V1 }),
+      form({ product_id: "", updated_at: "" }),
+      form({ product_id: PRODUCT_ID, updated_at: "dün" }),
+    ]) {
+      const state = await save(fd);
+      expect(state.error).toMatch(/Sayfayı yenileyip/);
+    }
+    expect(requireProductMember).not.toHaveBeenCalled();
+    expect(requireProductCreator).not.toHaveBeenCalled();
+    expect(rpc).not.toHaveBeenCalled();
+  });
+});
+
+describe("saveDraft · slug çakışması (AC-1.1.1-06)", () => {
+  it("oluşturmada unique ihlalini slug alanına döndürür (ayrıntıda slug)", async () => {
+    rpcResults.create_draft_product = {
+      error: {
+        code: "23505",
+        message: "duplicate key",
+        details: "Key (slug)=(urun) already exists.",
+      },
+    };
+    const state = await save(fresh({ slug: "urun" }));
+    expect(state).toEqual({ fieldErrors: { slug: expect.stringMatching(/kullanılıyor/) } });
+  });
+
+  it("güncellemede unique ihlalini slug alanına döndürür (kısıt adında slug)", async () => {
+    rpcResults.update_draft_product = {
+      error: {
+        code: "23505",
+        message: 'duplicate key value violates unique constraint "products_slug_key"',
+        details: null,
+      },
+    };
+    const state = await save(existing({ slug: "urun" }));
+    expect(state.fieldErrors?.slug).toMatch(/kullanılıyor/);
+    expect(state.product).toEqual({ id: PRODUCT_ID, updated_at: V1 });
+  });
+
+  it("slug dışındaki unique ihlalini genel hata olarak döndürür", async () => {
+    rpcResults.create_draft_product = {
+      error: { code: "23505", message: "duplicate key", details: "Key (id)=(x)" },
+    };
+    const state = await save(fresh());
+    expect(state.fieldErrors).toBeUndefined();
+    expect(state.error).toMatch(/kaydedilemedi/);
+  });
+});
+
+describe("saveDraft · etiket sınırı (veritabanı 23514)", () => {
+  // check_product_limits tetikleyicisinin gerçek mesajı (Tech Lead, 5 Ara); adlı kısıt yok.
+  const checkViolation = {
+    code: "23514",
+    message: "bir üründe en fazla 5 teknoloji etiketi olabilir",
+    details: null,
+  };
+
+  it("oluşturmada technologies alanına anlaşılır hata döner, iç metni göstermez", async () => {
+    rpcResults.create_draft_product = { error: checkViolation };
+    const state = await save(fresh({ technologies: ["t1"] }));
+    expect(state).toEqual({
+      fieldErrors: { technologies: "En fazla 5 teknoloji etiketi seçilebilir." },
+    });
+    expect(JSON.stringify(state)).not.toMatch(/bir üründe en fazla/);
+  });
+
+  it("güncellemede de technologies alanına döner, taslak bilgisini korur", async () => {
+    rpcResults.update_draft_product = { error: checkViolation };
+    const state = await save(existing({ technologies: ["t1"] }));
+    expect(state.fieldErrors).toEqual({
+      technologies: "En fazla 5 teknoloji etiketi seçilebilir.",
+    });
+    expect(state.error).toBeUndefined();
+    expect(state.product).toEqual({ id: PRODUCT_ID, updated_at: V1 });
+  });
+
+  it("teknoloji dışındaki 23514'ü genel hata olarak döndürür, iç metni göstermez", async () => {
+    rpcResults.create_draft_product = {
+      error: {
+        code: "23514",
+        message: 'new row violates check constraint "products_name_length"',
+        details: "Failing row contains (...)",
+      },
+    };
+    const state = await save(fresh({ technologies: ["t1"] }));
+    expect(state.fieldErrors).toBeUndefined();
+    expect(state.error).toMatch(/kaydedilemedi/);
+    expect(JSON.stringify(state)).not.toMatch(/check constraint|products_name_length/);
+  });
+});
+
+describe("saveDraft · yayından kaldırılmış ürün (AC-2.5.2-01)", () => {
+  it("durumu uygulamada denetlemez; unpublished ürün de update_draft_product'a gider", async () => {
+    // Durum bilgisi forma gelmez ve okunmaz: draft/unpublished koşulu fonksiyonun içindedir.
+    const state = await save(existing({ name: "Kaldırılmış ürün", status: "unpublished" }));
+    expect(state).toEqual({ success: true, product: { id: PRODUCT_ID, updated_at: V2 } });
+    expect(rpc).toHaveBeenCalledWith(
+      "update_draft_product",
+      expect.not.objectContaining({ p_status: expect.anything() }),
+    );
+    expect(from).not.toHaveBeenCalled();
+  });
+
+  it("fonksiyon koşulu tutmazsa (ör. yayındaki ürün) null → çakışma mesajı", async () => {
+    rpcResults.update_draft_product = { data: null };
+    const state = await save(existing({ name: "Yayındaki ürün" }));
+    expect(state.error).toMatch(/artık düzenlenebilir durumda değil/);
+  });
+});
+
+describe("saveDraft · yetki (AC-1.1.1-09)", () => {
+  it("oluşturma yetkisi yoksa yazmaz", async () => {
+    requireProductCreator.mockRejectedValue(new Error("yetkisiz"));
+    await expect(save(fresh({ name: "Ürün" }))).rejects.toThrow("yetkisiz");
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("ürün ekibinde değilse güncellemez", async () => {
+    requireProductMember.mockRejectedValue(new Error("üye değil"));
+    await expect(save(existing())).rejects.toThrow("üye değil");
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("önce oturumu doğrular", async () => {
+    requireUser.mockRejectedValue(new Error("NEXT_REDIRECT"));
+    await expect(save(fresh())).rejects.toThrow("NEXT_REDIRECT");
+    expect(requireProductCreator).not.toHaveBeenCalled();
+  });
+});
