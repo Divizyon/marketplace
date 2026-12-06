@@ -65,15 +65,19 @@ export function ProductImages({
   const currentRef = useRef<UploadHandle | null>(null);
   const nextKey = useRef(0);
   const draftUrlRef = useRef<string | null>(null);
+  const unmountedRef = useRef(false);
 
-  // Ekrandan çıkınca süren yükleme iptal edilir, önizleme URL'i bırakılır.
-  useEffect(
-    () => () => {
+  // Ekrandan çıkınca kuyruk durur: süren yükleme iptal edilir, sıradaki dosya başlatılmaz ve
+  // state güncellenmez; önizleme URL'i bırakılır. Kurulumda işaret sıfırlanır (StrictMode'da
+  // bileşen geliştirmede iki kez bağlanır).
+  useEffect(() => {
+    unmountedRef.current = false;
+    return () => {
+      unmountedRef.current = true;
       currentRef.current?.abort();
       if (draftUrlRef.current) URL.revokeObjectURL(draftUrlRef.current);
-    },
-    [],
-  );
+    };
+  }, []);
 
   function setItems(update: (current: UploadItem[]) => UploadItem[]) {
     const next = update(itemsRef.current);
@@ -94,7 +98,7 @@ export function ProductImages({
     if (runningRef.current) return;
     runningRef.current = true;
     try {
-      for (;;) {
+      while (!unmountedRef.current) {
         const next = itemsRef.current.find((i) => i.state.status === "queued");
         if (!next) break;
         patch(next.key, { status: "uploading", progress: 0 });
@@ -108,6 +112,8 @@ export function ProductImages({
         currentRef.current = handle;
         const result = await handle.promise;
         currentRef.current = null;
+        // Bekleme sırasında ekran kapandıysa (iptal) sonuç işlenmez, sıradaki dosya başlatılmaz.
+        if (unmountedRef.current) return;
         if (result.ok) {
           setImages((current) => [...current, result.image]);
           setItems((current) => current.filter((i) => i.key !== next.key));

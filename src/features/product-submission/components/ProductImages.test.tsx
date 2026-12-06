@@ -139,3 +139,52 @@ describe("ProductImages", () => {
     expect(screen.queryByLabelText("Kapak görseli seç")).toBeNull();
   });
 });
+
+describe("ProductImages · ekran kapanınca kuyruk durur (PR #49 inceleme yorumu, madde 2)", () => {
+  it("süren yükleme iptal edilir; sıradaki dosya hiç başlatılmaz, state güncellenmez", async () => {
+    // Gerçek XHR gibi: abort() bekleyen sözü "iptal edildi" sonucuyla çözer. Eski kodda döngü bu
+    // sonuçtan sonra sıradaki dosyayı başlatıyordu.
+    const aborts: ReturnType<typeof vi.fn>[] = [];
+    const abortingUpload = vi.fn((request: UploadRequest): UploadHandle => {
+      let resolve!: (r: ImageUploadResponse) => void;
+      const promise = new Promise<ImageUploadResponse>((r) => (resolve = r));
+      const abort = vi.fn(() => resolve({ ok: false, error: "Yükleme iptal edildi." }));
+      aborts.push(abort);
+      void request;
+      return { promise, abort };
+    });
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const { unmount } = render(
+      <ProductImages
+        productId={ID}
+        initialImages={[]}
+        onUploadingChange={onUploadingChange}
+        upload={abortingUpload}
+      />,
+    );
+    await userEvent.upload(screen.getByLabelText("Galeri görseli ekle"), [
+      png("bir.png"),
+      png("iki.png"),
+    ]);
+    expect(abortingUpload).toHaveBeenCalledTimes(1);
+    expect(abortingUpload.mock.calls[0][0].file.name).toBe("bir.png");
+    const changesBeforeUnmount = onUploadingChange.mock.calls.length;
+
+    await act(async () => unmount());
+    // İptalin çözdüğü sözün ardından döngünün devam etme fırsatı olsun.
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 0));
+    });
+
+    expect(aborts[0]).toHaveBeenCalledTimes(1);
+    // İkinci dosya için upload hiç çağrılmadı.
+    expect(abortingUpload).toHaveBeenCalledTimes(1);
+    expect(abortingUpload.mock.calls.some(([r]) => r.file.name === "iki.png")).toBe(false);
+    // Kapandıktan sonra üst bileşene bildirim (state güncellemesi) yok.
+    expect(onUploadingChange).toHaveBeenCalledTimes(changesBeforeUnmount);
+    // React'ın kapanmış bileşene güncelleme ya da act uyarısı yok.
+    expect(consoleError).not.toHaveBeenCalled();
+    consoleError.mockRestore();
+  });
+});
