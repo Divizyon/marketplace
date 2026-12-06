@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { toLookup, type PublicProductRow } from "./lookup";
 
 const row = (over: Partial<PublicProductRow> = {}): PublicProductRow => ({
+  id: "00000000-0000-4000-8000-000000000001",
   name: "Örnek",
   summary: "Özet",
   description: "Açıklama",
@@ -28,7 +29,7 @@ describe("toLookup", () => {
     expect(toLookup(row({ status }))).toEqual({ kind: "not_found" });
   });
 
-  it("kayıt yoksa (silinmiş ürün dahil, RLS satır döndürmez) 404 verir", () => {
+  it("kayıt yoksa (silinmiş ürün dahil, görünüm satır döndürmez) 404 verir", () => {
     expect(toLookup(null)).toEqual({ kind: "not_found" });
   });
 });

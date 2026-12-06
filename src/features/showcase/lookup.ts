@@ -5,12 +5,14 @@ import type { ProductStatus } from "@/shared/product-status";
  * Vitrin ürün sayfasının sonucu (AC-3.1.1-04, AC-1.1.4-04):
  *  - found:     Yayında veya Arşivlendi → detay açılır
  *  - not_found: kayıt yok, silinmiş; Taslak, İnceleme Bekliyor ve Yayından Kaldırıldı → 404
- * Silinmiş ürün ziyaretçiye satır olarak dönmez (RLS, `is_deleted` kolon izni yok), bu yüzden 404'e düşer.
+ * Silinmiş ürün public_products görünümünde yer almaz ve 404 verir.
  */
-export type ProductLookup = { kind: "found"; product: ProductDetailData } | { kind: "not_found" };
+export type ProductLookup =
+  { kind: "found"; productId: string; product: ProductDetailData } | { kind: "not_found" };
 
 // İçerik alanları taslakta boş olabilir (şema v1); Yayında/Arşivlendi üründe gönderim denetimi doldurur.
 export type PublicProductRow = {
+  id: string;
   name: string | null;
   summary: string | null;
   description: string | null;
@@ -26,6 +28,7 @@ export function toLookup(row: PublicProductRow | null): ProductLookup {
 
   return {
     kind: "found",
+    productId: row.id,
     product: {
       name: row.name ?? "",
       summary: row.summary ?? "",

@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { ProductLinks } from "@/features/showcase/components/ProductLinks";
 import { getPublicProductBySlug } from "@/features/showcase/queries";
 import { ProductDetail } from "@/shared/product-detail/ProductDetail";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
@@ -22,7 +23,12 @@ async function ProductContent({ params }: Params) {
   if (!result.ok) return <ErrorMessage message={result.error} />;
   switch (result.data.kind) {
     case "found":
-      return <ProductDetail product={result.data.product} />;
+      return (
+        <>
+          <ProductDetail product={result.data.product} />
+          <ProductLinks productId={result.data.productId} />
+        </>
+      );
     case "not_found":
       notFound();
   }
