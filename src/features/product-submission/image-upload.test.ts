@@ -71,6 +71,7 @@ vi.mock("@/lib/supabase/server", () => ({
 }));
 
 const { uploadProductImage } = await import("./image-upload");
+const { SIGNED_URL_TTL_SECONDS } = await import("./image-queries");
 
 const PRODUCT_ID = "00000000-0000-4000-8000-000000000001";
 const KEY_PATTERN = new RegExp(
@@ -206,7 +207,7 @@ describe("uploadProductImage · kayıt", () => {
     expect(out.status).toBe(201);
     const [key, , options] = upload.mock.calls[0];
     expect(key).toMatch(KEY_PATTERN);
-    expect(options).toEqual({ contentType: "image/png", upsert: false });
+    expect(options).toMatchObject({ contentType: "image/png", upsert: false });
     expect(insert).toHaveBeenCalledWith({
       product_id: PRODUCT_ID,
       kind: "gallery",
@@ -217,6 +218,14 @@ describe("uploadProductImage · kayıt", () => {
       ok: true,
       image: { id: "img-1", kind: "gallery", position: 1, url: "https://imza.test/k" },
     });
+  });
+
+  it("önbellek süresini imzalı URL ömrüyle sınırlar (ADR v8 §4.3; Storage varsayılanı 3600 sn)", async () => {
+    await uploadProductImage(PRODUCT_ID, request(GALLERY));
+    const [, , options] = upload.mock.calls[0];
+    expect(options.cacheControl).toBe(String(SIGNED_URL_TTL_SECONDS));
+    expect(Number(options.cacheControl)).toBeLessThanOrEqual(SIGNED_URL_TTL_SECONDS);
+    expect(options.cacheControl).toBe("300");
   });
 
   it("galeri sırası mevcut en büyük + 1; kapak 0", async () => {

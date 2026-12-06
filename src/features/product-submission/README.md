@@ -174,6 +174,7 @@ doğrudan yazılır, `activity_log` yalnızca DB fonksiyonlarından eklenir (ADR
   sırayla gönderir. Üst sınır 8 (tetikleyici `23514`), alt sınır 2 gönderimde denetlenir.
 - Önizleme imzalı URL'si 5 dk (`image-queries.ts · SIGNED_URL_TTL_SECONDS`). ADR süre vermiyor; varsayım,
   Tech Lead'e soruldu.
+- Yüklenen dosyanın `cacheControl`'ü aynı sabitten gelir: önbellek imza ömrünü aşmaz (ADR v8 §4.3).
 
 ### Kırpma
 

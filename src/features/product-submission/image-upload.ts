@@ -6,7 +6,7 @@ import { getSessionUser } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import type { ProductStatus } from "@/shared/product-status";
 import { processImage } from "./image-processing";
-import { toImageViews, type ImageRow } from "./image-queries";
+import { SIGNED_URL_TTL_SECONDS, toImageViews, type ImageRow } from "./image-queries";
 import {
   canUploadImages,
   COVER_POSITION,
@@ -138,6 +138,8 @@ export async function uploadProductImage(
   const upload = await bucket.upload(storageKey, image.buffer, {
     contentType: image.contentType,
     upsert: false,
+    // Önbellek imzalı URL'nin ömrünü aşmamalı (ADR v8 §4.3); Storage varsayılanı 3600 sn.
+    cacheControl: String(SIGNED_URL_TTL_SECONDS),
   });
   if (upload.error) {
     log("storage.upload", upload.error.message);
