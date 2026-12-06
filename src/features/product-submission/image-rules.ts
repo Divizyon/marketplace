@@ -62,6 +62,7 @@ export const IMAGE_MESSAGES = {
     "Bu ürünün kapak görseli zaten var. Kapağı değiştirmek için önce mevcut kapağı silmeniz gerekir.",
   galleryFull: `Galeride en fazla ${GALLERY_LIMITS.max} görsel olabilir.`,
   productFull: `Bir üründe en fazla ${MAX_IMAGES_PER_PRODUCT} görsel olabilir.`,
+  coverMissing: "Kapak görseli ekleyin.",
 } as const;
 
 /**
@@ -106,6 +107,48 @@ export function checkCoverCrop(crop: CropArea, image: ImageSize): string | null 
     return IMAGE_MESSAGES.coverTooSmall;
   }
   return null;
+}
+
+/**
+ * İncelemeye gönderim için görsel eksikleri (AC-1.2.1-01, AC-1.2.1-05): kapak zorunlu, galeride en az
+ * 2 görsel. Eksik yoksa boş dizi. Ekran uyarısı bunu gösterir; gönderim akışı (T-014) aynı kuralla
+ * sunucuda engeller.
+ */
+export function checkImagesComplete(images: readonly { kind: string }[]): string[] {
+  const missing: string[] = [];
+  if (!images.some((i) => i.kind === "cover")) missing.push(IMAGE_MESSAGES.coverMissing);
+  const gallery = images.filter((i) => i.kind === "gallery").length;
+  if (gallery < GALLERY_LIMITS.min) {
+    missing.push(
+      `En az ${GALLERY_LIMITS.min} galeri görseli ekleyin (${GALLERY_LIMITS.min - gallery} eksik).`,
+    );
+  }
+  return missing;
+}
+
+/**
+ * İstenen galeri sırası mevcut galeriyle aynı görsel kümesi mi (eksik, fazla, tekrar yok)?
+ * Eşzamanlı bir ekleme ya da silme olduysa küme tutmaz; sıra yazılmaz (AC-1.2.1-05).
+ */
+export function isSameGallerySet(
+  currentIds: readonly string[],
+  orderedIds: readonly string[],
+): boolean {
+  if (currentIds.length !== orderedIds.length) return false;
+  const requested = new Set(orderedIds);
+  if (requested.size !== orderedIds.length) return false;
+  return currentIds.every((id) => requested.has(id));
+}
+
+/** Galeride `index`'teki görseli bir adım öne (-1) ya da geriye (+1) taşır; sınırda aynı diziyi döndürür. */
+export function moveItem<T>(items: readonly T[], index: number, step: -1 | 1): T[] {
+  const target = index + step;
+  if (index < 0 || index >= items.length || target < 0 || target >= items.length) {
+    return [...items];
+  }
+  const next = [...items];
+  [next[index], next[target]] = [next[target], next[index]];
+  return next;
 }
 
 /** 4194304 → "4 MB" (kural metinleri için). */

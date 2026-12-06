@@ -8,6 +8,8 @@ const saveDraft = vi.fn<(prev: SaveDraftState, fd: FormData) => Promise<SaveDraf
 vi.mock("../actions", () => ({
   saveDraft: (prev: SaveDraftState, fd: FormData) => saveDraft(prev, fd),
 }));
+// ProductImages'ın görsel action'ları sunucu kodunu içeri aktarır; burada kullanılmaz (T-008).
+vi.mock("../image-actions", () => ({ deleteProductImage: vi.fn(), reorderGallery: vi.fn() }));
 
 // jsdom <dialog>.showModal/close desteklemez; yalnızca `open` özniteliğini taklit eder.
 beforeAll(() => {

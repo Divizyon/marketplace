@@ -1,4 +1,6 @@
+import { GALLERY_LIMITS } from "./image-rules";
 import type { CropArea, ImageKind } from "./image-types";
+import { isUuid } from "./team-schemas";
 
 /**
  * Yükleme isteğinin FormData alanları. İstemci (`upload-client.ts`) ve sunucu aynı adları kullanır.
@@ -59,6 +61,18 @@ function readNonNegativeInt(formData: FormData, name: string): number | null {
   const value = formData.get(name);
   if (typeof value !== "string" || !/^\d{1,6}$/.test(value)) return null;
   return Number(value);
+}
+
+/**
+ * Galeri sırası isteği (T-008 · AC-1.2.1-05): görsel kimliklerinin dizisi, yeni sırayla.
+ * 1–8 eleman, her biri uuid, tekrarsız. Geçersizse `null`. Mevcut galeriyle aynı küme olduğu
+ * sunucuda veritabanından okunan satırlarla ayrıca denetlenir (`isSameGallerySet`).
+ */
+export function parseGalleryOrder(value: unknown): string[] | null {
+  if (!Array.isArray(value) || value.length === 0 || value.length > GALLERY_LIMITS.max) return null;
+  if (!value.every(isUuid)) return null;
+  if (new Set(value).size !== value.length) return null;
+  return [...value];
 }
 
 /** İstemci tarafı: kırpma alanını FormData'ya yazar (tam piksele yuvarlanmış olarak). */

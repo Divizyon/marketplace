@@ -169,7 +169,7 @@ doğrudan yazılır, `activity_log` yalnızca DB fonksiyonlarından eklenir (ADR
 
 - **Boyut 4 MB** (Tech Lead, 5 Ara: Vercel 4,5 MB + FormData payı). AC-1.2.1-03 ve ADR 5 MB diyor;
   PO teyidi bekleniyor, karar değişirse yalnızca `MAX_IMAGE_BYTES` değişir.
-- Kapak: tek (`product_images_one_cover_idx`), `position = 0`. Kapak değiştirme silme gerektirir (T-008).
+- Kapak: tek (`product_images_one_cover_idx`), `position = 0`. Kapak değiştirme silme gerektirir (bkz. Görsel yönetimi).
 - Galeri: `position` mevcut en büyük + 1 (1'den). `position`'da benzersizlik yok; istemci dosyaları
   sırayla gönderir. Üst sınır 8 (tetikleyici `23514`), alt sınır 2 gönderimde denetlenir.
 - Önizleme imzalı URL'si 5 dk (`image-queries.ts · SIGNED_URL_TTL_SECONDS`). ADR süre vermiyor; varsayım,
@@ -200,8 +200,32 @@ UI kütüphanesi seçilince yalnızca bu bileşen değişir.
 
 Yükleme sürerken `ProductEditPanel` "Taslak Kaydet"i kilitler (`ProductForm · saveBlocked`).
 
-### T-008 için
+## Görsel yönetimi (T-008 · US-1.2.1 · AC-1.2.1-05)
 
-- Yayındaki ürün: görsel `changes`'e (revizyon) girer; `revision_fields()` ve onay tarafı Tech Lead'de.
-- Silme (kayıtlı dosya Storage'da silinemez; önce satır), sıralama, kapak değiştirme, vitrin imzalı URL'si
-  (ürün durumu kontrolüyle).
+Taslak ve Yayından Kaldırıldı üründe (yükleme ile aynı kural, `canUploadImages`) önizleme, silme,
+kapak değiştirme ve galeri sırası. Action'lar `image-actions.ts`'te; ekran `ProductImages.tsx`.
+
+- **Silme (`deleteProductImage`):** oturum → `requireProductMember` → ürün durumu → önce
+  `product_images` satırı, sonra Storage dosyası (Storage kayıtlı dosyanın silinmesine izin vermez).
+  Dosya silinemezse satır silinmiş kalır, hata kaydedilir; sahipsiz dosya temizliği açık konu
+  (AGENTS.md · Açık konular). Görsel zaten silinmişse başarı döner (mükerrer tıklama).
+- **Kapak değiştirme:** kapak silinir, yükleme alanı yeniden açılır; yeni kapak yüklenir.
+- **Galeri sırası (`reorderGallery`):** "Öne al / Geri al" düğmeleri (sürükle-bırak için paket
+  gerekir, seçilmedi). Her tıklamada tüm galeri sırası gönderilir; sunucu mevcut galeriyle aynı küme
+  olduğunu denetler (`isSameGallerySet`) ve sıraları 1'den ardışık yazar. Küme tutmazsa ya da bir satır
+  güncellenmezse "başka bir oturumda değişmiş" döner. Yükleme sürerken sıra değiştirilemez.
+  **shortcut:** güncellemeler tek işlemde değil; atomik sıra için `divizyon-veri`'de bir fonksiyon
+  gerekir. Silmeden sonra sıralarda boşluk kalabilir; görüntüleme sıraya göre yapılır.
+- **Eksik kontrolü (`checkImagesComplete`):** kapak yoksa ya da galeri 2'nin altındaysa ekranda
+  "İncelemeye göndermeden önce" uyarısı. **Gönderimin sunucuda engellenmesi T-014'te** (incelemeye
+  gönderme akışı henüz yok): gönderim action'ı bu kuralı ürünün görselleriyle çağırmalı.
+- İşlem kaydı yazılmaz (yükleme ile aynı gerekçe).
+
+### T-008'de kalanlar (bloklu)
+
+- **AC-1.2.1-07 · yayındaki üründe görsel revizyonu:** `changes.images` biçimi, revizyon görsellerinin
+  bucket'taki yeri, onay/geri çevirme/geri çekmede dosyaların akıbeti Tech Lead'den bekleniyor
+  (`check_revision_images` veritabanında var).
+- **AC-1.2.1-06 · vitrinde gösterim:** herkese açık görsel görünümü (`public_product_images` gibi)
+  için **migration gerekiyor** (`divizyon-veri`); `shared/product-detail` galerisi ve imzalı URL
+  üretiminin `shared/`'a taşınması için onay gerekiyor.

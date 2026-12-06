@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { appendCrop, IMAGE_UPLOAD_FIELDS, parseImageUpload } from "./image-schemas";
+import {
+  appendCrop,
+  IMAGE_UPLOAD_FIELDS,
+  parseGalleryOrder,
+  parseImageUpload,
+} from "./image-schemas";
 
 function form(fields: Record<string, string>, file: File | null = new File(["x"], "a.png")) {
   const fd = new FormData();
@@ -43,5 +48,21 @@ describe("parseImageUpload", () => {
     appendCrop(fd, { x: 10.4, y: 0.6, width: 1280.2, height: 719.8 });
     const result = parseImageUpload(fd);
     expect(result.ok && result.data.crop).toEqual({ x: 10, y: 1, width: 1280, height: 720 });
+  });
+});
+
+describe("parseGalleryOrder (T-008)", () => {
+  const id = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
+
+  it("tekrarsız uuid dizisini kabul eder", () => {
+    expect(parseGalleryOrder([id(2), id(1)])).toEqual([id(2), id(1)]);
+  });
+
+  it("dizi olmayan, boş, 8'den uzun, uuid olmayan ya da tekrarlı değeri reddeder", () => {
+    expect(parseGalleryOrder("x")).toBeNull();
+    expect(parseGalleryOrder([])).toBeNull();
+    expect(parseGalleryOrder(Array.from({ length: 9 }, (_, i) => id(i)))).toBeNull();
+    expect(parseGalleryOrder([id(1), "x"])).toBeNull();
+    expect(parseGalleryOrder([id(1), id(1)])).toBeNull();
   });
 });

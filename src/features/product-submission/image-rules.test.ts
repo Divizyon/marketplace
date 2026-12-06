@@ -3,10 +3,13 @@ import {
   canUploadImages,
   checkCoverCrop,
   checkFileBeforeUpload,
+  checkImagesComplete,
   formatMegabytes,
   IMAGE_MESSAGES,
   isLargeEnoughForCover,
+  isSameGallerySet,
   MAX_IMAGE_BYTES,
+  moveItem,
 } from "./image-rules";
 
 const FULL_HD = { width: 1920, height: 1080 };
@@ -91,5 +94,47 @@ describe("formatMegabytes", () => {
   it("tam ve kesirli değerleri Türkçe biçimde yazar", () => {
     expect(formatMegabytes(4 * 1024 * 1024)).toBe("4 MB");
     expect(formatMegabytes(4.5 * 1024 * 1024)).toBe("4,5 MB");
+  });
+});
+
+describe("checkImagesComplete (AC-1.2.1-01, AC-1.2.1-05)", () => {
+  const cover = { kind: "cover" };
+  const gallery = { kind: "gallery" };
+
+  it("kapak ve en az 2 galeri görseli varsa eksik yoktur", () => {
+    expect(checkImagesComplete([cover, gallery, gallery])).toEqual([]);
+  });
+
+  it("kapak yoksa ve galeri 2'nin altındaysa ikisini de söyler", () => {
+    expect(checkImagesComplete([gallery])).toEqual([
+      IMAGE_MESSAGES.coverMissing,
+      "En az 2 galeri görseli ekleyin (1 eksik).",
+    ]);
+    expect(checkImagesComplete([])).toHaveLength(2);
+  });
+});
+
+describe("isSameGallerySet", () => {
+  it("aynı küme farklı sırada kabul edilir", () => {
+    expect(isSameGallerySet(["a", "b", "c"], ["c", "a", "b"])).toBe(true);
+  });
+
+  it("eksik, fazla ya da tekrarlı dizi reddedilir", () => {
+    expect(isSameGallerySet(["a", "b"], ["a"])).toBe(false);
+    expect(isSameGallerySet(["a", "b"], ["a", "b", "c"])).toBe(false);
+    expect(isSameGallerySet(["a", "b"], ["a", "a"])).toBe(false);
+    expect(isSameGallerySet(["a", "b"], ["a", "x"])).toBe(false);
+  });
+});
+
+describe("moveItem", () => {
+  it("öğeyi bir adım öne ya da geriye taşır", () => {
+    expect(moveItem(["a", "b", "c"], 2, -1)).toEqual(["a", "c", "b"]);
+    expect(moveItem(["a", "b", "c"], 0, 1)).toEqual(["b", "a", "c"]);
+  });
+
+  it("sınırda diziyi değiştirmez", () => {
+    expect(moveItem(["a", "b"], 0, -1)).toEqual(["a", "b"]);
+    expect(moveItem(["a", "b"], 1, 1)).toEqual(["a", "b"]);
   });
 });

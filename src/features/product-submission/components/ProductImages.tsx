@@ -1,16 +1,19 @@
 "use client";
 
-import { useEffect, useRef, useState, type ChangeEvent } from "react";
+import { useEffect, useRef, useState, useTransition, type ChangeEvent } from "react";
+import { deleteProductImage, reorderGallery, type ImageActionResult } from "../image-actions";
 import {
   ACCEPTED_IMAGE_TYPES,
   checkCoverCrop,
   checkFileBeforeUpload,
+  checkImagesComplete,
   COVER_MIN_SIZE,
   formatMegabytes,
   GALLERY_LIMITS,
   IMAGE_MESSAGES,
   isLargeEnoughForCover,
   MAX_IMAGE_BYTES,
+  moveItem,
 } from "../image-rules";
 import type { CropArea, ImageKind, ImageSize, ProductImageView } from "../image-types";
 import { uploadImage, type UploadHandle, type UploadRequest } from "../upload-client";
@@ -39,24 +42,35 @@ const KIND_LABEL: Record<ImageKind, string> = { cover: "Kapak", gallery: "Galeri
  * `onUploadingChange(true)` bildirilir: düzenleme ekranı bu sürede kaydetmeyi kilitler.
  * Tür ve boyut tarayıcıda da kontrol edilir (yalnızca kullanıcı deneyimi; asıl denetim sunucuda).
  *
- * Silme ve sıra değiştirme T-008'de; o yüzden kapak bir kez yüklenir.
+ * Yönetim (T-008 · AC-1.2.1-05): her görsel tek tıkla silinir; kapak silinip yenisi yüklenerek
+ * değiştirilir. Galeri sırası "Öne al / Geri al" ile değişir ve hemen kaydedilir; yükleme sürerken
+ * sıra değiştirilemez (yeni görselin sırası sunucuda atanır). Kapak yoksa ya da galeri 2'nin
+ * altındaysa eksikler uyarı olarak gösterilir; gönderimi sunucu aynı kuralla engeller (T-014).
  */
 export function ProductImages({
   productId,
   initialImages,
   onUploadingChange,
   upload = uploadImage,
+  deleteImage = deleteProductImage,
+  saveGalleryOrder = reorderGallery,
 }: {
   productId: string;
   initialImages: ProductImageView[];
   onUploadingChange: (uploading: boolean) => void;
   /** Testte taklit edilir. */
   upload?: (request: UploadRequest) => UploadHandle;
+  /** Testte taklit edilir. */
+  deleteImage?: (productId: string, imageId: string) => Promise<ImageActionResult>;
+  /** Testte taklit edilir. */
+  saveGalleryOrder?: (productId: string, orderedIds: string[]) => Promise<ImageActionResult>;
 }) {
   const [images, setImages] = useState(initialImages);
   const [items, setItemsState] = useState<UploadItem[]>([]);
   const [rejected, setRejected] = useState<string[]>([]);
   const [coverDraft, setCoverDraft] = useState<CoverDraft | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [managing, startManaging] = useTransition();
 
   // Kuyruk eşzamansız döngüde ilerler; güncel liste ref'te de tutulur.
   const itemsRef = useRef<UploadItem[]>([]);
@@ -155,6 +169,38 @@ export function ProductImages({
   const coverPending = items.some((i) => i.kind === "cover");
   const galleryPending = items.filter((i) => i.kind === "gallery").length;
   const galleryRoom = GALLERY_LIMITS.max - gallery.length - galleryPending;
+  const uploading = items.some((i) => i.state.status !== "failed");
+  const missing = checkImagesComplete(images);
+
+  function removeImage(image: ProductImageView) {
+    setActionError(null);
+    startManaging(async () => {
+      const result = await deleteImage(productId, image.id);
+      if (unmountedRef.current) return;
+      if (result.ok) setImages((current) => current.filter((i) => i.id !== image.id));
+      else setActionError(result.error);
+    });
+  }
+
+  function moveGalleryImage(index: number, step: -1 | 1) {
+    const ordered = moveItem(gallery, index, step);
+    setActionError(null);
+    startManaging(async () => {
+      const result = await saveGalleryOrder(
+        productId,
+        ordered.map((i) => i.id),
+      );
+      if (unmountedRef.current) return;
+      if (!result.ok) {
+        setActionError(result.error);
+        return;
+      }
+      setImages((current) => [
+        ...current.filter((i) => i.kind !== "gallery"),
+        ...ordered.map((image, i) => ({ ...image, position: i + 1 })),
+      ]);
+    });
+  }
 
   function onGalleryFiles(event: ChangeEvent<HTMLInputElement>) {
     const files = Array.from(event.target.files ?? []);
@@ -219,6 +265,23 @@ export function ProductImages({
         2.000 pikselden büyük görseller küçültülür; konum gibi üst veriler (EXIF) silinir.
       </p>
 
+      {missing.length > 0 ? (
+        <div role="status" className="alert">
+          <p style={{ margin: 0 }}>İncelemeye göndermeden önce:</p>
+          <ul style={{ margin: 0 }}>
+            {missing.map((message) => (
+              <li key={message}>{message}</li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+
+      {actionError ? (
+        <p role="alert" className="field-error">
+          {actionError}
+        </p>
+      ) : null}
+
       {rejected.length > 0 ? (
         <div role="alert" className="alert">
           <ul style={{ margin: 0 }}>
@@ -238,9 +301,14 @@ export function ProductImages({
         {cover ? (
           <>
             <Thumbnail image={cover} alt="Kapak görseli" />
-            <p className="muted">
-              Kapak yüklendi. Kapağı değiştirme ve silme sonraki güncellemede eklenecek.
-            </p>
+            <div style={{ display: "flex", gap: "0.5rem", alignItems: "center" }}>
+              <button type="button" onClick={() => removeImage(cover)} disabled={managing}>
+                Kapağı sil
+              </button>
+              <span className="muted">
+                Kapağı değiştirmek için önce silin, sonra yenisini yükleyin.
+              </span>
+            </div>
           </>
         ) : coverDraft ? (
           <div className="stack" style={{ gap: "0.5rem" }}>
@@ -290,8 +358,34 @@ export function ProductImages({
             }}
           >
             {gallery.map((image, index) => (
-              <li key={image.id}>
+              <li key={image.id} className="stack" style={{ gap: "0.25rem" }}>
                 <Thumbnail image={image} alt={`Galeri görseli ${index + 1}`} />
+                <div style={{ display: "flex", gap: "0.25rem", flexWrap: "wrap" }}>
+                  <button
+                    type="button"
+                    aria-label={`Galeri görseli ${index + 1}: öne al`}
+                    onClick={() => moveGalleryImage(index, -1)}
+                    disabled={managing || uploading || index === 0}
+                  >
+                    Öne al
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={`Galeri görseli ${index + 1}: geri al`}
+                    onClick={() => moveGalleryImage(index, 1)}
+                    disabled={managing || uploading || index === gallery.length - 1}
+                  >
+                    Geri al
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={`Galeri görseli ${index + 1}: sil`}
+                    onClick={() => removeImage(image)}
+                    disabled={managing}
+                  >
+                    Sil
+                  </button>
+                </div>
               </li>
             ))}
           </ul>

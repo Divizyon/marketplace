@@ -4,7 +4,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { IMAGE_MESSAGES } from "../image-rules";
 import type { ImageUploadResponse, ProductImageView } from "../image-types";
 import type { UploadHandle, UploadRequest } from "../upload-client";
-import { ProductImages } from "./ProductImages";
+
+// Server action modülü sunucu kodunu içeri aktarır; bileşen testinde taklit edilir.
+vi.mock("../image-actions", () => ({
+  deleteProductImage: vi.fn(),
+  reorderGallery: vi.fn(),
+}));
+
+const { ProductImages } = await import("./ProductImages");
 
 const ID = "00000000-0000-4000-8000-0000000000aa";
 
@@ -18,6 +25,8 @@ const upload = vi.fn((request: UploadRequest): UploadHandle => {
   return { promise, abort: vi.fn() };
 });
 const onUploadingChange = vi.fn();
+const deleteImage = vi.fn();
+const saveGalleryOrder = vi.fn();
 
 function png(name: string, size = 10) {
   return new File([new Uint8Array(size)], name, { type: "image/png" });
@@ -34,6 +43,8 @@ function setup(initialImages: ProductImageView[] = []) {
       initialImages={initialImages}
       onUploadingChange={onUploadingChange}
       upload={upload}
+      deleteImage={deleteImage}
+      saveGalleryOrder={saveGalleryOrder}
     />,
   );
 }
@@ -46,6 +57,8 @@ beforeEach(() => {
   pending = [];
   upload.mockClear();
   onUploadingChange.mockClear();
+  deleteImage.mockReset().mockResolvedValue({ ok: true });
+  saveGalleryOrder.mockReset().mockResolvedValue({ ok: true });
   // jsdom'da object URL yok.
   URL.createObjectURL = vi.fn(() => "blob:sentetik");
   URL.revokeObjectURL = vi.fn();
@@ -186,5 +199,94 @@ describe("ProductImages · ekran kapanınca kuyruk durur (PR #49 inceleme yorumu
     // React'ın kapanmış bileşene güncelleme ya da act uyarısı yok.
     expect(consoleError).not.toHaveBeenCalled();
     consoleError.mockRestore();
+  });
+});
+
+const COVER: ProductImageView = { id: "c", kind: "cover", position: 0, url: "https://imza.test/c" };
+
+/** Galeri görsellerinin ekrandaki sırası (imzalı URL'lerinden). */
+function galleryOrder() {
+  return screen
+    .getAllByRole("img")
+    .map((img) => img.getAttribute("src"))
+    .filter((src) => src?.includes("/g"));
+}
+
+describe("ProductImages · yönetim (T-008 · AC-1.2.1-05)", () => {
+  it("eksikleri uyarı olarak gösterir", () => {
+    setup([galleryImage(1)]);
+    const status = screen.getByRole("status");
+    expect(status).toHaveTextContent(IMAGE_MESSAGES.coverMissing);
+    expect(status).toHaveTextContent("En az 2 galeri görseli ekleyin (1 eksik).");
+  });
+
+  it("kapak ve en az 2 galeri görseli varsa uyarı yoktur", () => {
+    setup([COVER, galleryImage(1), galleryImage(2)]);
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+
+  it("kapak tek tıkla silinir, yeni kapak seçimi açılır ve eksik uyarısı çıkar", async () => {
+    setup([COVER, galleryImage(1), galleryImage(2)]);
+    await userEvent.click(screen.getByRole("button", { name: "Kapağı sil" }));
+
+    expect(deleteImage).toHaveBeenCalledWith(ID, "c");
+    expect(screen.queryByRole("img", { name: "Kapak görseli" })).toBeNull();
+    expect(screen.getByLabelText("Kapak görseli seç")).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent(IMAGE_MESSAGES.coverMissing);
+  });
+
+  it("galeri görseli tek tıkla silinir; galeri 2'nin altına düşünce uyarı çıkar", async () => {
+    setup([COVER, galleryImage(1), galleryImage(2)]);
+    await userEvent.click(screen.getByRole("button", { name: "Galeri görseli 2: sil" }));
+
+    expect(deleteImage).toHaveBeenCalledWith(ID, "g2");
+    expect(screen.queryByRole("img", { name: "Galeri görseli 2" })).toBeNull();
+    expect(screen.getByRole("status")).toHaveTextContent("1 eksik");
+  });
+
+  it("silme başarısızsa görsel yerinde kalır ve hata gösterilir", async () => {
+    deleteImage.mockResolvedValue({ ok: false, error: "Görsel şu an silinemedi." });
+    setup([COVER, galleryImage(1), galleryImage(2)]);
+    await userEvent.click(screen.getByRole("button", { name: "Galeri görseli 1: sil" }));
+
+    expect(screen.getByRole("alert")).toHaveTextContent("Görsel şu an silinemedi.");
+    expect(screen.getByRole("img", { name: "Galeri görseli 1" })).toBeInTheDocument();
+  });
+
+  it("öne al / geri al yeni sırayı kaydeder ve ekranda gösterir", async () => {
+    setup([COVER, galleryImage(1), galleryImage(2), galleryImage(3)]);
+    expect(screen.getByRole("button", { name: "Galeri görseli 1: öne al" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Galeri görseli 3: geri al" })).toBeDisabled();
+
+    await userEvent.click(screen.getByRole("button", { name: "Galeri görseli 3: öne al" }));
+    expect(saveGalleryOrder).toHaveBeenLastCalledWith(ID, ["g1", "g3", "g2"]);
+    expect(galleryOrder()).toEqual([
+      "https://imza.test/g1",
+      "https://imza.test/g3",
+      "https://imza.test/g2",
+    ]);
+
+    await userEvent.click(screen.getByRole("button", { name: "Galeri görseli 1: geri al" }));
+    expect(saveGalleryOrder).toHaveBeenLastCalledWith(ID, ["g3", "g1", "g2"]);
+  });
+
+  it("sıra kaydedilemezse eski sıra korunur ve hata gösterilir", async () => {
+    saveGalleryOrder.mockResolvedValue({
+      ok: false,
+      error: "Görseller başka bir oturumda değişmiş.",
+    });
+    setup([COVER, galleryImage(1), galleryImage(2)]);
+    await userEvent.click(screen.getByRole("button", { name: "Galeri görseli 2: öne al" }));
+
+    expect(screen.getByRole("alert")).toHaveTextContent("başka bir oturumda değişmiş");
+    expect(galleryOrder()).toEqual(["https://imza.test/g1", "https://imza.test/g2"]);
+  });
+
+  it("yükleme sürerken sıra değiştirilemez", async () => {
+    setup([COVER, galleryImage(1), galleryImage(2)]);
+    await userEvent.upload(screen.getByLabelText("Galeri görseli ekle"), png("a.png"));
+    expect(screen.getByRole("button", { name: "Galeri görseli 2: öne al" })).toBeDisabled();
+    await finish(0, { ok: true, image: galleryImage(3) });
+    expect(screen.getByRole("button", { name: "Galeri görseli 2: öne al" })).toBeEnabled();
   });
 });
