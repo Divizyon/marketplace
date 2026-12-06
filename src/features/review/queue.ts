@@ -57,7 +57,9 @@ function toProductStatus(value: string, fallback: ProductStatus): ProductStatus 
 }
 
 /** Kullanıcı ad ve soyadını tek metinde birleştirir; boşsa null döner. */
-export function formatApplicantName(user: Pick<OwnerUserRow, "name" | "surname"> | undefined): string | null {
+export function formatApplicantName(
+  user: Pick<OwnerUserRow, "name" | "surname"> | undefined,
+): string | null {
   if (!user) return null;
   const full = `${user.name ?? ""} ${user.surname ?? ""}`.trim();
   return full || null;

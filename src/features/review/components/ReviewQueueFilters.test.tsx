@@ -9,7 +9,9 @@ const sources = [
 
 describe("ReviewQueueFilters", () => {
   it("durum ve kaynak filtrelerini URL değerleriyle gösterir, ekip filtresi pasif ve sprint gizlidir", () => {
-    render(<ReviewQueueFilters filter={{ status: "revision", source: "hackathon" }} sources={sources} />);
+    render(
+      <ReviewQueueFilters filter={{ status: "revision", source: "hackathon" }} sources={sources} />,
+    );
 
     expect(screen.getByLabelText("Durum")).toHaveValue("revision");
     expect(screen.getByLabelText("Kaynak")).toHaveValue("hackathon");

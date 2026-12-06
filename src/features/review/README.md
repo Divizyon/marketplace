@@ -24,15 +24,15 @@ Rota: `src/app/(program)/review/page.tsx` (`/review`).
 
 ### Dosya haritası
 
-| Dosya | İş |
-| --- | --- |
-| `types.ts` | Kuyruk satırı, başvuru türü, filtre ve kaynak seçenek tipleri |
-| `schemas.ts` | URL `searchParams` çalışma anı doğrulaması (`parseReviewQueueFilter`) |
-| `queue.ts` | İki kaynağın birleştirilmesi, filtrelenmesi, en eskiden yeniye sıralanması ve `/review/[id]` link üretimi |
-| `queries.ts` | Sunucu tarafı okuma (`listReviewQueue`, `select('*')` kullanılmaz) |
-| `components/ReviewQueueSection.tsx` | Yetki kontrolü (`requireProgramTeam`) + sorgu + hata / boş durum / tablo |
-| `components/ReviewQueueFilters.tsx` | URL tabanlı `GET` filtre formu |
-| `components/ReviewQueueTable.tsx` | Kuyruk tablosu |
+| Dosya                               | İş                                                                                                        |
+| ----------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `types.ts`                          | Kuyruk satırı, başvuru türü, filtre ve kaynak seçenek tipleri                                             |
+| `schemas.ts`                        | URL `searchParams` çalışma anı doğrulaması (`parseReviewQueueFilter`)                                     |
+| `queue.ts`                          | İki kaynağın birleştirilmesi, filtrelenmesi, en eskiden yeniye sıralanması ve `/review/[id]` link üretimi |
+| `queries.ts`                        | Sunucu tarafı okuma (`listReviewQueue`, `select('*')` kullanılmaz)                                        |
+| `components/ReviewQueueSection.tsx` | Yetki kontrolü (`requireProgramTeam`) + sorgu + hata / boş durum / tablo                                  |
+| `components/ReviewQueueFilters.tsx` | URL tabanlı `GET` filtre formu                                                                            |
+| `components/ReviewQueueTable.tsx`   | Kuyruk tablosu                                                                                            |
 
 ### Varsayımlar (PO / şema kararı bekleniyor)
 
