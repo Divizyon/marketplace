@@ -1,0 +1,119 @@
+import { render, screen } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { ReviewQueueItem } from "../types";
+import { ReviewQueueSection } from "./ReviewQueueSection";
+
+const requireProgramTeam = vi.fn();
+vi.mock("@/lib/auth/permissions", () => ({
+  requireProgramTeam: () => requireProgramTeam(),
+}));
+
+const listReviewQueue = vi.fn();
+vi.mock("../queries", () => ({
+  listReviewQueue: (filter: unknown) => listReviewQueue(filter),
+}));
+
+const unstableRethrow = vi.fn();
+vi.mock("next/navigation", () => ({
+  unstable_rethrow: (error: unknown) => unstableRethrow(error),
+}));
+
+const sampleItem: ReviewQueueItem = {
+  key: "product:00000000-0000-4000-8000-000000000001",
+  kind: "new_submission",
+  productId: "00000000-0000-4000-8000-000000000001",
+  revisionId: null,
+  name: "Örnek Ürün",
+  applicantName: "Ada Kaya",
+  submittedAt: "2026-12-03T10:00:00Z",
+  maturity: "beta",
+  sourceCode: "program",
+  sourceLabel: "Program",
+  productStatus: "pending_review",
+};
+
+beforeEach(() => {
+  vi.clearAllMocks();
+});
+
+describe("ReviewQueueSection", () => {
+  it("AC-01: Program Ekibi değilse erişim hatası gösterir ve kuyruğu sorgulamaz", async () => {
+    requireProgramTeam.mockRejectedValue(new Error("yetkisiz"));
+
+    const element = await ReviewQueueSection({ searchParams: Promise.resolve({}) });
+    render(element);
+
+    expect(requireProgramTeam).toHaveBeenCalledOnce();
+    expect(listReviewQueue).not.toHaveBeenCalled();
+    expect(screen.getByRole("alert")).toHaveTextContent("Program Ekibi");
+  });
+
+  it("AC-01: Next.js yönlendirme hatasını yutmaz, unstable_rethrow ile yeniden fırlatır", async () => {
+    const redirectError = new Error("NEXT_REDIRECT");
+    requireProgramTeam.mockRejectedValue(redirectError);
+    unstableRethrow.mockImplementation((err: unknown) => {
+      throw err;
+    });
+
+    await expect(ReviewQueueSection({ searchParams: Promise.resolve({}) })).rejects.toThrow(
+      "NEXT_REDIRECT",
+    );
+    expect(listReviewQueue).not.toHaveBeenCalled();
+  });
+
+  it("AC-02: Kuyruk boşsa boş durum mesajı gösterir", async () => {
+    requireProgramTeam.mockResolvedValue(undefined);
+    listReviewQueue.mockResolvedValue({ ok: true, data: { items: [], sources: [] } });
+
+    const element = await ReviewQueueSection({ searchParams: Promise.resolve({}) });
+    render(element);
+
+    expect(screen.getByText("İnceleme bekleyen başvuru yok.")).toBeInTheDocument();
+  });
+
+  it("AC-02 / AC-04: Filtre varken sonuç boşsa filtreye özel boş mesaj gösterir", async () => {
+    requireProgramTeam.mockResolvedValue(undefined);
+    listReviewQueue.mockResolvedValue({ ok: true, data: { items: [], sources: [] } });
+
+    const element = await ReviewQueueSection({
+      searchParams: Promise.resolve({ status: "revision" }),
+    });
+    render(element);
+
+    expect(listReviewQueue).toHaveBeenCalledWith({ status: "revision" });
+    expect(screen.getByText("Seçilen filtrelere uyan başvuru bulunamadı.")).toBeInTheDocument();
+  });
+
+  it("sorgu hatasında hata mesajı gösterir", async () => {
+    requireProgramTeam.mockResolvedValue(undefined);
+    listReviewQueue.mockResolvedValue({
+      ok: false,
+      error: "İnceleme kuyruğu şu an yüklenemiyor.",
+    });
+
+    const element = await ReviewQueueSection({ searchParams: Promise.resolve({}) });
+    render(element);
+
+    expect(screen.getByRole("alert")).toHaveTextContent("İnceleme kuyruğu şu an yüklenemiyor.");
+  });
+
+  it("yetkili kullanıcıya filtreleri ve kuyruk tablosunu gösterir", async () => {
+    requireProgramTeam.mockResolvedValue(undefined);
+    listReviewQueue.mockResolvedValue({
+      ok: true,
+      data: {
+        items: [sampleItem],
+        sources: [{ code: "program", label: "Program" }],
+      },
+    });
+
+    const element = await ReviewQueueSection({ searchParams: Promise.resolve({}) });
+    render(element);
+
+    expect(screen.getByRole("form", { name: "İnceleme kuyruğu filtreleri" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Örnek Ürün" })).toHaveAttribute(
+      "href",
+      "/review/00000000-0000-4000-8000-000000000001",
+    );
+  });
+});

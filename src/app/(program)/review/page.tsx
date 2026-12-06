@@ -1,25 +1,25 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { requireUser } from "@/lib/auth/session";
+import { ReviewQueueSection } from "@/features/review/components/ReviewQueueSection";
+import type { RawReviewSearchParams } from "@/features/review/schemas";
 
 export const metadata: Metadata = { title: "İnceleme kuyruğu" };
 
+type ReviewQueuePageProps = {
+  searchParams: Promise<RawReviewSearchParams>;
+};
+
 /**
- * TODO(review): İnceleme kuyruğu — US-2.1.1
- * TODO(Tech Lead): requireUser yerine requireProgramTeam() (lib/auth/permissions.ts) — AC-2.1.1-01
+ * İnce sayfa: yalnızca metadata, başlık ve <Suspense> sınırı (AGENTS.md · Klasör yapısı).
+ * Yetki kontrolü ve veri okuma `ReviewQueueSection` içindedir (US-2.1.1).
  */
-export default function ReviewQueuePage() {
+export default function ReviewQueuePage({ searchParams }: ReviewQueuePageProps) {
   return (
     <section className="stack">
       <h1>İnceleme kuyruğu</h1>
-      <Suspense fallback={<p className="muted">Yükleniyor…</p>}>
-        <Content />
+      <Suspense fallback={<p className="muted">İnceleme kuyruğu yükleniyor…</p>}>
+        <ReviewQueueSection searchParams={searchParams} />
       </Suspense>
     </section>
   );
-}
-
-async function Content() {
-  await requireUser("/review");
-  return <p className="muted">İnceleme ve yayın özelliği (Epic 2) burada geliştirilecek.</p>;
 }
