@@ -9,14 +9,9 @@ import {
   withdrawRevision,
 } from "../revision-actions";
 import { getRevisionView, toRevisionFormValues, toSavedRevision } from "../revision-form";
-import {
-  getLatestRejectedRevision,
-  getOpenRevision,
-  getPublishedRevisionValues,
-} from "../revision-queries";
+import { getOpenRevision, getPublishedRevisionValues } from "../revision-queries";
 import { ProductForm } from "./ProductForm";
 import { PublishedMaturityControl } from "./PublishedMaturityControl";
-import { RevisionStatusNotice } from "./RevisionStatusNotice";
 import { WithdrawRevisionDialog } from "./WithdrawRevisionDialog";
 
 /**
@@ -28,34 +23,24 @@ import { WithdrawRevisionDialog } from "./WithdrawRevisionDialog";
  * Olgunluk seviyesi ve ürün ekibi incelemesiz, hemen yansır; ikisi formun dışındadır.
  */
 export async function PublishedProductEditor({ productId }: { productId: string }) {
-  const [published, open, rejected, options, links] = await Promise.all([
+  const [published, open, options, links] = await Promise.all([
     getPublishedRevisionValues(productId),
     getOpenRevision(productId),
-    getLatestRejectedRevision(productId),
     listProductFormOptions(),
     hasLiveEligibleLink(productId),
   ]);
   if (!published.ok) return <ErrorMessage message={published.error} />;
   if (published.data.kind === "not_found") notFound();
   if (!open.ok) return <ErrorMessage message={open.error} />;
-  if (!rejected.ok) return <ErrorMessage message={rejected.error} />;
   if (!options.ok) return <ErrorMessage message={options.error} />;
   if (!links.ok) return <ErrorMessage message={links.error} />;
 
   const product = published.data.product;
   const revision = open.data;
   const view = getRevisionView(revision);
-  const lastRejection = rejected.data?.rejection_reason
-    ? { reason: rejected.data.rejection_reason, fields: rejected.data.rejected_fields }
-    : null;
 
   return (
     <>
-      <RevisionStatusNotice
-        openRevisionStatus={revision?.status ?? null}
-        lastRejection={lastRejection}
-      />
-
       {view === "pending" && revision ? (
         <section role="status" className="stack">
           <h2>Güncelleme incelemede</h2>

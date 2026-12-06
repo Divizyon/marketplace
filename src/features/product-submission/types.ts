@@ -1,5 +1,6 @@
 import type { FormState } from "@/shared/result";
 import type { ProductStatus } from "@/shared/product-status";
+import type { OpenRevisionStatus } from "./revision-types";
 
 /** Ürünlerim satırı (AC-1.1.3-01). Gerekçe metni taşınmaz; yalnızca "geri çevrildi" bilgisi. */
 export type MyProduct = {
@@ -74,3 +75,22 @@ export type DraftVersion = { id: string; updated_at: string };
 
 /** "Taslak Kaydet" action durumu. `shared/result.ts`'teki FormState'i yerelde genişletir. */
 export type SaveDraftState = FormState & { product?: DraftVersion };
+
+/**
+ * Durum çubuğunun verisi (T-022 · US-2.4.1, T-023 · US-2.4.2). Gerekçeler düz metindir.
+ * Her alan yalnızca ilgili durumda dolar; gerisi `null`.
+ */
+export type StatusBarData = {
+  status: ProductStatus;
+  /** En son durum geçişi kaydının zamanı (UTC); kayıt yoksa `null`. */
+  last_action_at: string | null;
+  /** Taslak + gerekçe (geri çevrilmiş taslak). */
+  rejection: { reason: string; fields: string[] | null } | null;
+  /** Yayından kaldırıldı: gerekçe ve en son `unpublished` kaydının zamanı. */
+  unpublish: { reason: string | null; at: string | null } | null;
+  /** Yayında: açık revizyonun durumu ve gösterilecek ret; gösterilecek bir şey yoksa `null`. */
+  revision: {
+    open_status: OpenRevisionStatus | null;
+    last_rejection: { reason: string; fields: string[] | null } | null;
+  } | null;
+};
