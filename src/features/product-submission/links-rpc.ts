@@ -48,7 +48,9 @@ export type RecordLinkCheckArgs = {
 
 type DatabaseWithLinkFunctions = Omit<Database, "marketplace"> & {
   marketplace: Omit<Database["marketplace"], "Functions"> & {
-    Functions: Database["marketplace"]["Functions"] & {
+    // save_product_links artık üretilen tipte var, ama üretici parametreyi nullable yazmaz:
+    // p_video_url null gidebilmesi için gerçek imza buradakiyle değiştirilir. record_link_check henüz yok.
+    Functions: Omit<Database["marketplace"]["Functions"], "save_product_links"> & {
       save_product_links: { Args: SaveProductLinksArgs; Returns: string | null };
       record_link_check: { Args: RecordLinkCheckArgs; Returns: string | null };
     };

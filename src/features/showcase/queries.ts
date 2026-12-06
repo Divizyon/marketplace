@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { fail, ok, type Result } from "@/shared/result";
 import type { Maturity } from "@/shared/product-status";
@@ -10,9 +11,14 @@ import type { ShowcaseProduct } from "./types";
  *  1) Sunucu istemcisini al (kullanıcının oturumuyla → RLS çalışır)
  *  2) Yalnızca gereken kolonları seç (`*` değil) — vitrinde sadece herkese açık alanlar
  *  3) Hata varsa logla ve Result döndür; exception fırlatma
+ *
+ * Vitrin YALNIZCA `marketplace.public_products` görünümünden okur, tablolardan okumaz: eski tablo
+ * okuma izinleri kapatılacak (Tech Lead). Görünüm silinmiş ürünü ve Yayında / Arşivlendi dışındaki
+ * durumları döndürmez, `is_deleted` kolonu da yoktur. Bu yüzden kodda silinmişlik süzülmez.
  */
+const VIEW = "public_products";
 
-// Ziyaretçiye açık alanlar (ADR v8 §2). Gerekçe, Ürün Sahibi, işlem geçmişi ASLA seçilmez.
+// Ziyaretçiye açık alanlar (ADR v8 §2). Gerekçe, Ürün Sahibi, işlem geçmişi görünümde de yoktur.
 const CARD_COLUMNS = "id, slug, name, summary, category, maturity" as const;
 const DETAIL_COLUMNS =
   "slug, name, summary, description, category, maturity, status, updated_at" as const;
@@ -21,13 +27,13 @@ const PAGE_SIZE = 24; // TODO: sayfa boyutu uygulamada belirlenecek (ADR v8 §4.
 
 /**
  * Vitrin listesi: yalnızca Yayında ürünler; en yeni yayın üstte (AC-3.3.1-01).
- * Silinmiş ürünleri RLS gizler: ziyaretçinin `is_deleted` kolon izni yoktur (divizyon-veri, TL kararı 5 Ara).
+ * Görünümde Arşivlendi ürünler de vardır (doğrudan bağlantı için), bu yüzden `status` süzgeci gereklidir.
  */
 export async function listPublishedProducts(): Promise<Result<ShowcaseProduct[]>> {
   const supabase = await createClient();
   const { data, error } = await supabase
     .schema("marketplace")
-    .from("products")
+    .from(VIEW)
     .select(CARD_COLUMNS)
     .eq("status", "published")
     .order("published_at", { ascending: false })
@@ -37,36 +43,45 @@ export async function listPublishedProducts(): Promise<Result<ShowcaseProduct[]>
     console.error("[showcase] listPublishedProducts:", error.message);
     return fail("Ürünler şu an yüklenemiyor.");
   }
-  // Yayındaki üründe bu alanlar gönderimde zorunludur (şema v1'de taslak için nullable).
+  // Görünüm kolonları tipte hep nullable gelir. Kimliği ya da adresi olmayan kart açılamaz, atlanır.
   return ok(
-    data.map((p) => ({
-      ...p,
-      slug: p.slug ?? "",
-      name: p.name ?? "",
-      summary: p.summary ?? "",
-      category: p.category ?? "",
-      // Üretilen tipte check kısıtlı kolon string gelir; değer kümesini veritabanı kısıtı garanti eder.
-      maturity: p.maturity as Maturity | null,
-    })),
+    data.flatMap((p) =>
+      p.id && p.slug
+        ? [
+            {
+              id: p.id,
+              slug: p.slug,
+              name: p.name ?? "",
+              summary: p.summary ?? "",
+              category: p.category ?? "",
+              // Değer kümesini tablodaki check kısıtı garanti eder; tipte string gelir.
+              maturity: p.maturity as Maturity | null,
+            },
+          ]
+        : [],
+    ),
   );
 }
 
 /**
  * Ürün detay: Yayında ve Arşivlendi ürünler açılır, diğer her durum 404'e gider (AC-3.1.1-04).
- * Silinmiş ve yayında olmayan ürünü RLS satır olarak döndürmez; karar `toLookup`'tadır (lookup.ts).
+ * Durum kararı `toLookup`'tadır (lookup.ts). Sayfa ve `generateMetadata` (noindex) aynı isteği
+ * paylaşır: `cache` bir istek içinde sorguyu tek sefere indirir.
  */
-export async function getPublicProductBySlug(slug: string): Promise<Result<ProductLookup>> {
-  const supabase = await createClient();
-  const { data, error } = await supabase
-    .schema("marketplace")
-    .from("products")
-    .select(DETAIL_COLUMNS)
-    .eq("slug", slug)
-    .maybeSingle();
+export const getPublicProductBySlug = cache(
+  async (slug: string): Promise<Result<ProductLookup>> => {
+    const supabase = await createClient();
+    const { data, error } = await supabase
+      .schema("marketplace")
+      .from(VIEW)
+      .select(DETAIL_COLUMNS)
+      .eq("slug", slug)
+      .maybeSingle();
 
-  if (error) {
-    console.error("[showcase] getPublicProductBySlug:", error.message);
-    return fail("Ürün yüklenemedi.");
-  }
-  return ok(toLookup(data as PublicProductRow | null)); // check kısıtlı kolonlar: yukarıdaki not
-}
+    if (error) {
+      console.error("[showcase] getPublicProductBySlug:", error.message);
+      return fail("Ürün yüklenemedi.");
+    }
+    return ok(toLookup(data as PublicProductRow | null)); // maturity: yukarıdaki not
+  },
+);

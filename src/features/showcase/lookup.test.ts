@@ -28,7 +28,16 @@ describe("toLookup", () => {
     expect(toLookup(row({ status }))).toEqual({ kind: "not_found" });
   });
 
-  it("kayıt yoksa (silinmiş ürün dahil, RLS satır döndürmez) 404 verir", () => {
+  it("bilinmeyen ya da boş durum 404 verir", () => {
+    expect(toLookup(row({ status: "rejected" }))).toEqual({ kind: "not_found" });
+    expect(toLookup(row({ status: null }))).toEqual({ kind: "not_found" });
+  });
+
+  it("tarihsiz satır 404 verir (görünüm tipi nullable)", () => {
+    expect(toLookup(row({ updated_at: null }))).toEqual({ kind: "not_found" });
+  });
+
+  it("kayıt yoksa (silinmiş ürün dahil, görünüm satır döndürmez) 404 verir", () => {
     expect(toLookup(null)).toEqual({ kind: "not_found" });
   });
 });
