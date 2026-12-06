@@ -24,7 +24,7 @@ const TEAM_MESSAGES = {
   forbidden: "Bu işlem için yetkiniz yok.",
   ownerCannotBeRemoved:
     "Ürün Sahibi ekipten çıkarılamaz. Önce sahipliği ekipten başka birine devretmelisiniz.",
-  ownerCannotLeave:
+  owner_cannot_leave:
     "Ürün Sahibi olarak ekipten ayrılamazsınız. Önce sahipliği ekipten başka birine devretmelisiniz.",
   addFailed: "Üye şu an eklenemedi. Lütfen tekrar deneyin.",
   removeFailed: "Üye şu an çıkarılamadı. Lütfen tekrar deneyin.",
@@ -168,7 +168,7 @@ export async function leaveTeam(productId: string): Promise<TeamActionState> {
   await requireUser(teamPath(productId));
   await requireProductMember(productId);
   // İş kuralı (yetki değil): sahip önce sahipliği devretmeli. isProductOwner fırlatmaz.
-  if (await isProductOwner(productId)) return { error: TEAM_MESSAGES.ownerCannotLeave };
+  if (await isProductOwner(productId)) return { error: TEAM_MESSAGES.owner_cannot_leave };
 
   const supabase = await createClient();
   const result = await leaveProduct(supabase, { p_product_id: productId });
