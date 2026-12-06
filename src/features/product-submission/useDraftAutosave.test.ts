@@ -188,6 +188,53 @@ describe("useDraftAutosave", () => {
     },
   );
 
+  describe("ağ hatasından sonra alan hataları", () => {
+    const errors = {
+      fieldErrors: { slug: "Bu sayfa adresi kullanılıyor", technologies: "Çok fazla" },
+    };
+
+    it.each(["slug", "technologies"] as const)(
+      "elle kayıt ağ hatası verirse 'Tekrar dene' sonrası %s hatası görünür",
+      async (field) => {
+        const { edit, result, save, submit } = setup(false);
+        save.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+        save.mockResolvedValueOnce({ fieldErrors: { [field]: errors.fieldErrors[field] } });
+        edit("Geçersiz değer");
+        await submit();
+        expect(result.current.retryAvailable).toBe(true);
+        expect(result.current.state.fieldErrors).toBeUndefined();
+
+        await act(async () => result.current.retry());
+        expect(save).toHaveBeenCalledTimes(2);
+        expect(result.current.state.fieldErrors).toEqual({ [field]: errors.fieldErrors[field] });
+      },
+    );
+
+    it("elle başlayan kayıt bağlantı dönünce otomatik yinelenirse de alan hataları görünür", async () => {
+      const { edit, reconnect, result, save, submit } = setup(false);
+      save.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+      save.mockResolvedValueOnce({ fieldErrors: { slug: errors.fieldErrors.slug } });
+      edit("Geçersiz değer");
+      await submit();
+      await reconnect();
+
+      expect(save).toHaveBeenCalledTimes(2);
+      expect(result.current.state.fieldErrors).toEqual({ slug: errors.fieldErrors.slug });
+    });
+
+    it("arka plan kaydı ağ hatasından sonra yinelenirse alan hatası yine gizli kalır", async () => {
+      const { edit, advance, reconnect, result, save } = setup();
+      save.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+      save.mockResolvedValueOnce({ fieldErrors: { slug: errors.fieldErrors.slug } });
+      edit("Geçersiz değer");
+      await advance(3000);
+      await reconnect();
+
+      expect(save).toHaveBeenCalledTimes(2);
+      expect(result.current.state.fieldErrors).toBeUndefined();
+    });
+  });
+
   it("sürüm çakışmasından sonra yeni düzenlemeler ve online olayı kayıt başlatmaz", async () => {
     const { edit, advance, reconnect, result, save, submit } = setup();
     const first = Promise.withResolvers<SaveDraftState>();

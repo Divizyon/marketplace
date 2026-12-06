@@ -8,7 +8,8 @@ const SAVE_ERROR = "Taslak şu an kaydedilemedi. Lütfen tekrar deneyin.";
 
 type Trigger = "manual" | "automatic" | "retry" | "online";
 type SaveDraft = (prev: SaveDraftState, data: FormData) => Promise<SaveDraftState>;
-type Attempt = { data: FormData; edits: number };
+/** `manual`: istek kullanıcının "Taslak Kaydet"iyle başladı; tekrar denemesinde de alan hataları görünür. */
+type Attempt = { data: FormData; edits: number; manual: boolean };
 
 type Queue = {
   active: boolean;
@@ -34,14 +35,14 @@ function isNetworkError(error: unknown) {
   );
 }
 
-function captureAttempt(form: HTMLFormElement, queue: Queue): Attempt {
+function captureAttempt(form: HTMLFormElement, queue: Queue, manual: boolean): Attempt {
   const data = new FormData(form);
   const { product } = queue.result;
   if (product) {
     data.set(DRAFT_VERSION_FIELDS.id, product.id);
     data.set(DRAFT_VERSION_FIELDS.updatedAt, product.updated_at);
   }
-  return { data, edits: queue.edits };
+  return { data, edits: queue.edits, manual };
 }
 
 /** Elle ve otomatik taslak kayıtları aynı sırayı ve sunucunun döndürdüğü sürümü paylaşır. */
@@ -84,7 +85,7 @@ export function useDraftAutosave({ automatic, save }: { automatic: boolean; save
     const attempt =
       trigger === "online" || trigger === "retry" || replayFirstSave
         ? interrupted
-        : captureAttempt(form, queue);
+        : captureAttempt(form, queue, trigger === "manual");
     if (!attempt) return;
     if (!navigator.onLine) {
       networkFailed(queue, trigger, attempt);
@@ -109,7 +110,10 @@ export function useDraftAutosave({ automatic, save }: { automatic: boolean; save
       // saveDraft henüz çakışmayı ayrı bir kodla belirtmiyor. Alan dışı sunucu hatası
       // gelince otomatik kayıt, bir sonraki elle kayda kadar bekler.
       if (result.error) queue.paused = true;
-      setState(trigger === "manual" ? queue.result : { ...queue.result, fieldErrors: undefined });
+      // Alan hataları kullanıcının başlattığı kayıtta görünür: elle kayıt, "Tekrar dene" ve elle
+      // başlayıp bağlantı dönünce yinelenen istek. Arka plan kaydı yazarken alanı kırmızıya boyamaz.
+      const showFieldErrors = trigger === "manual" || trigger === "retry" || attempt.manual;
+      setState(showFieldErrors ? queue.result : { ...queue.result, fieldErrors: undefined });
     } catch (error) {
       if (!queue.mounted) return;
       if (isNetworkError(error)) networkFailed(queue, trigger, attempt);
