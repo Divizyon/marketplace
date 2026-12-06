@@ -29,6 +29,7 @@ import type {
   SaveDraftState,
   SelectOption,
 } from "../types";
+import { useDraftAutosave } from "../useDraftAutosave";
 import { CountedField } from "./CountedField";
 import { MaturityField } from "./MaturityField";
 import { SubmitRevisionForm } from "./SubmitRevisionForm";
@@ -115,7 +116,11 @@ export function ProductForm({
   const locked = isRevision && revision.locked === true;
   // Mod bileşenin ömrü boyunca değişmez; action bu yüzden ilk render'da seçilir.
   const action = (isRevision ? revision.actions.save : saveDraft) as FormAction;
-  const [state, formAction, pending] = useActionState(action, INITIAL_STATE);
+  const [revisionState, formAction, revisionPending] = useActionState(action, INITIAL_STATE);
+  // T-015 A: oturum yönlendirmesi ve yeni ürün yedeği çözülene kadar düzenleme kayıt başlatmaz.
+  const draft = useDraftAutosave({ save: saveDraft, automatic: false });
+  const state = isRevision ? revisionState : draft.state;
+  const pending = isRevision ? revisionPending : draft.pending;
   // Revizyonda son başarılı kaydın sürümü; hata yanıtı bilinen sürümü silmez.
   const [savedRevision, setSavedRevision] = useState<SavedRevision | null>(
     isRevision ? revision.current : null,
@@ -129,13 +134,18 @@ export function ProductForm({
   const [maturity, setMaturity] = useState(values?.maturity ?? "");
   // Çıkış uyarısı yalnızca düzenlemede (AC-1.1.2-07): son başarılı kayıttan sonra değişiklik var mı.
   // shortcut: yalnızca sekme kapatma/yenileme yakalanır, uygulama içi link tıklaması yakalanmaz (Next.js App Router'da olay yok); istenirse tıklama yakalama eklenir.
-  const [dirty, setDirty] = useState(false);
-  const [seenState, setSeenState] = useState(state);
-  if (seenState !== state) {
-    setSeenState(state);
-    if (state.success) setDirty(false);
-    if (state.success && state.revision) {
-      setSavedRevision({ ...state.revision, hasChanges: state.hasChanges ?? false });
+  const [revisionDirty, setRevisionDirty] = useState(false);
+  const dirty = isRevision ? revisionDirty : draft.dirty;
+  const markDirty = isRevision ? () => setRevisionDirty(true) : draft.markEdited;
+  const [seenState, setSeenState] = useState(revisionState);
+  if (seenState !== revisionState) {
+    setSeenState(revisionState);
+    if (revisionState.success) setRevisionDirty(false);
+    if (revisionState.success && revisionState.revision) {
+      setSavedRevision({
+        ...revisionState.revision,
+        hasChanges: revisionState.hasChanges ?? false,
+      });
     }
   }
   useEffect(() => {
@@ -158,13 +168,17 @@ export function ProductForm({
   // yazdıkları kaybolmasın diye action elle çağrılır.
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const formData = new FormData(event.currentTarget);
     setEditedSinceSubmit(new Set());
+    if (!isRevision) {
+      draft.submit();
+      return;
+    }
+    const formData = new FormData(event.currentTarget);
     startTransition(() => formAction(formData));
   }
 
   function markEdited(event: FormEvent<HTMLFormElement>) {
-    setDirty(true);
+    markDirty();
     const field = (event.target as HTMLInputElement).name;
     if (field && !editedSinceSubmit.has(field)) {
       setEditedSinceSubmit((current) => new Set(current).add(field));
@@ -182,6 +196,7 @@ export function ProductForm({
 
   const form = (
     <form
+      ref={isRevision ? undefined : draft.formRef}
       onSubmit={handleSubmit}
       onChange={markEdited}
       className="stack"
@@ -189,7 +204,7 @@ export function ProductForm({
       noValidate
     >
       {state.error ? <ErrorMessage message={state.error} /> : null}
-      {state.success ? (
+      {state.success && (isRevision || (!dirty && !pending)) ? (
         <p role="status" className="muted">
           {isRevision
             ? "Değişiklikler kaydedildi. Yayına çıkması için incelemeye gönderin."
@@ -397,7 +412,7 @@ export function ProductForm({
             value={maturity}
             onValueChange={(next) => {
               setMaturity(next);
-              setDirty(true);
+              markDirty();
               // Düğmeyle temizleme form onChange'i tetiklemez; hata burada gizlenir.
               setEditedSinceSubmit((current) => new Set(current).add("maturity"));
             }}
@@ -433,6 +448,11 @@ export function ProductForm({
           {pending ? "Kaydediliyor…" : isRevision ? "Değişiklikleri kaydet" : "Taslak Kaydet"}
         </button>
       )}
+      {!isRevision && draft.retryAvailable ? (
+        <button type="button" onClick={draft.retry}>
+          Tekrar dene
+        </button>
+      ) : null}
     </form>
   );
 
