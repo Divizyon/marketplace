@@ -1,10 +1,8 @@
 /**
- * ⚠️ TAHMİNİ İMZALAR — bağlantı fonksiyonları (T-009 · US-1.2.2)
+ * Bağlantı fonksiyonları (T-009 · US-1.2.2).
  *
- * Bu fonksiyonlar veritabanında ve `lib/database.types.ts`'te HENÜZ YOK; `divizyon-veri`'de
- * `update_draft_product` kalıbında gelmeleri gerekiyor: `security definer`, kullanıcı içeride
- * `auth.uid()` ile alınır. Uygulama `product_links` ve `products` tablolarına doğrudan YAZMAZ.
- * Adlar, parametreler ve dönüş tipleri TAHMİNDİR; `p_links` jsonb olarak gider (Metin, 5 Ara).
+ * save_product_links ortak dev’de mevcut (divizyon-veri #97). Aktör `auth.uid()` ile alınır.
+ * record_link_check için imza öneridir. Uygulama bağlantıları RPC üzerinden kaydeder.
  *
  * save_product_links(p_product_id uuid, p_updated_at timestamptz, p_links jsonb, p_video_url text)
  *   → timestamptz (yeni sürüm) ya da null
@@ -23,8 +21,8 @@
  *     sonuç yeni adrese yazılmaz) ve kullanıcı ürün ekibindeyse; aksi halde null
  *   - ürün durumu ve sürümü (`updated_at`) değişmez: kontrol bir düzenleme değildir
  *
- * `npm run db:types` gerçek imzaları getirince `DatabaseWithLinkFunctions` tipi ve cast silinir;
- * imza farklıysa derleyici yalnızca bu dosyayı gösterir.
+ * Üretilen tip, save_product_links için NULL video ve NULL çakışma sonucunu modellemiyor.
+ * Bu dosya uygulamadaki NULL sözleşmesini korur.
  */
 import "server-only";
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
@@ -60,7 +58,7 @@ type DatabaseWithLinkFunctions = Omit<Database, "marketplace"> & {
 type ServerClient = Awaited<ReturnType<typeof createClient>>;
 
 function marketplace(supabase: ServerClient) {
-  // Gerçek tipler gelince bu cast kalkar (dosya başındaki nota bakın).
+  // NULL değerlerini ve bekleyen record_link_check imzasını bu sınırda modelle.
   return (supabase as unknown as SupabaseClient<DatabaseWithLinkFunctions>).schema("marketplace");
 }
 
