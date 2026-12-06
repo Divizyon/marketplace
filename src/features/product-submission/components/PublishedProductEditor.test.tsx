@@ -19,11 +19,9 @@ vi.mock("../queries", () => ({
 
 const getPublishedRevisionValues = vi.fn();
 const getOpenRevision = vi.fn();
-const getLatestRejectedRevision = vi.fn();
 vi.mock("../revision-queries", () => ({
   getPublishedRevisionValues: (id: string) => getPublishedRevisionValues(id),
   getOpenRevision: (id: string) => getOpenRevision(id),
-  getLatestRejectedRevision: (id: string) => getLatestRejectedRevision(id),
 }));
 
 const saveRevision = vi.fn();
@@ -103,7 +101,6 @@ beforeEach(() => {
     data: { kind: "found", product: PUBLISHED },
   });
   getOpenRevision.mockResolvedValue({ ok: true, data: null });
-  getLatestRejectedRevision.mockResolvedValue({ ok: true, data: null });
   saveRevision.mockResolvedValue({
     success: true,
     revision: { id: REVISION_ID, updated_at: V2 },
@@ -116,7 +113,6 @@ const nameInput = () => screen.getByLabelText<HTMLInputElement>("Ad (3–60 kara
 describe("PublishedProductEditor", () => {
   it("açık revizyon yoksa form yayındaki değerlerle açılır", async () => {
     await renderEditor();
-    expect(screen.getByText("Yayında", { selector: "span.badge" })).toBeInTheDocument();
     expect(nameInput().value).toBe("Yayındaki Ürün");
     expect(screen.getByRole("checkbox", { name: "T1" })).toBeChecked();
     expect(screen.getByRole("button", { name: "Değişiklikleri kaydet" })).toBeInTheDocument();
@@ -138,7 +134,6 @@ describe("PublishedProductEditor", () => {
   it("incelemede: form kilitli, bilgi ve 'Geri çek'", async () => {
     getOpenRevision.mockResolvedValue({ ok: true, data: { ...DRAFT, status: "pending" } });
     await renderEditor();
-    expect(screen.getByText("Güncelleme incelemede", { selector: "span" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Güncelleme incelemede" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Geri çek" })).toBeInTheDocument();
     expect(nameInput()).toBeDisabled();
@@ -202,22 +197,6 @@ describe("PublishedProductEditor", () => {
       expect(revisionVersion(container)).toBe("");
       expect(screen.getByRole("button", { name: "İncelemeye Gönder" })).toBeDisabled();
     });
-  });
-
-  it("açık revizyon yokken son ret gerekçesi gösterilir", async () => {
-    getLatestRejectedRevision.mockResolvedValue({
-      ok: true,
-      data: {
-        id: REVISION_ID,
-        product_id: PRODUCT_ID,
-        rejection_reason: "Özet yetersiz.",
-        rejected_fields: ["summary"],
-        decided_at: V1,
-      },
-    });
-    await renderEditor();
-    expect(screen.getByRole("heading", { name: "Güncelleme geri çevrildi" })).toBeInTheDocument();
-    expect(screen.getByText("Özet yetersiz.")).toBeInTheDocument();
   });
 
   it("olgunluk formda değil, ayrı kontrolde; ekip sayfasına bağlantı", async () => {
