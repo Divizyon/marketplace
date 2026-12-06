@@ -81,8 +81,8 @@ function Stage({ stage, data }: { stage: (typeof MAIN_FLOW)[number]; data: Statu
       </span>
       <small className={state === "active" ? undefined : "muted"}>
         {STATE_TEXT[state]}
-        {state === "active" && data.lastActionAt
-          ? ` · Son işlem: ${formatDate(data.lastActionAt)}`
+        {state === "active" && data.last_action_at
+          ? ` · Son işlem: ${formatDate(data.last_action_at)}`
           : null}
       </small>
     </li>
@@ -138,8 +138,8 @@ export function StatusBar({ data }: { data: StatusBarData }) {
             <span aria-hidden="true">{isUnpublished ? "✕" : "▣"}</span>{" "}
             {PRODUCT_STATUS_LABELS[status]}
           </span>
-          {data.lastActionAt ? (
-            <span className="muted"> · Son işlem: {formatDate(data.lastActionAt)}</span>
+          {data.last_action_at ? (
+            <span className="muted"> · Son işlem: {formatDate(data.last_action_at)}</span>
           ) : null}
         </p>
       ) : null}
@@ -150,8 +150,8 @@ export function StatusBar({ data }: { data: StatusBarData }) {
         <section aria-labelledby="revision-title" className="stack">
           <h2 id="revision-title">Güncelleme</h2>
           <RevisionStatusNotice
-            openRevisionStatus={revision.openStatus}
-            lastRejection={revision.lastRejection}
+            openRevisionStatus={revision.open_status}
+            lastRejection={revision.last_rejection}
           />
         </section>
       ) : null}

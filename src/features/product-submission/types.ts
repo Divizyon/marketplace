@@ -83,14 +83,14 @@ export type SaveDraftState = FormState & { product?: DraftVersion };
 export type StatusBarData = {
   status: ProductStatus;
   /** En son durum geçişi kaydının zamanı (UTC); kayıt yoksa `null`. */
-  lastActionAt: string | null;
+  last_action_at: string | null;
   /** Taslak + gerekçe (geri çevrilmiş taslak). */
   rejection: { reason: string; fields: string[] | null } | null;
   /** Yayından kaldırıldı: gerekçe ve en son `unpublished` kaydının zamanı. */
   unpublish: { reason: string | null; at: string | null } | null;
   /** Yayında: açık revizyonun durumu ve gösterilecek ret; gösterilecek bir şey yoksa `null`. */
   revision: {
-    openStatus: OpenRevisionStatus | null;
-    lastRejection: { reason: string; fields: string[] | null } | null;
+    open_status: OpenRevisionStatus | null;
+    last_rejection: { reason: string; fields: string[] | null } | null;
   } | null;
 };

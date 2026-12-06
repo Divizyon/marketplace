@@ -6,7 +6,7 @@ import { fail, ok, type Result } from "@/shared/result";
 import { isRejected, PAGE_SIZE, type ListParams } from "./my-products";
 import { getLatestRejectedRevision, getOpenRevision } from "./revision-queries";
 import { LIVE_ELIGIBLE_LINK_TYPES } from "./schemas";
-import { isRejectionStale, STATUS_TRANSITION_ACTIONS } from "./status-bar";
+import { isRejectionStale } from "./status-bar";
 import type { MyProductsPage, ProductFormOptions, SelectOption, StatusBarData } from "./types";
 
 // product_members!inner: yalnızca kullanıcının üyesi olduğu ürünler (AC-1.1.3-01).
@@ -215,18 +215,22 @@ export async function getProductTechnologies(productId: string): Promise<Result<
 const STATUS_BAR_COLUMNS =
   "id, status, rejection_reason, rejected_fields, unpublish_reason" as const;
 
-/** İşlem kaydında en yeni kayıt: `created_at DESC, id DESC`. */
+/**
+ * İşlem kaydında en yeni kayıt: `created_at DESC, id DESC`. `action` verilirse yalnızca o eylem
+ * aranır; verilmezse ürünün tüm kayıtlarının sonuncusu (oluşturma, ekip, olgunluk dahil).
+ */
 async function readLatestActionAt(
   productId: string,
-  actions: readonly string[],
+  action?: string,
 ): Promise<Result<string | null>> {
   const supabase = await createClient();
-  const { data, error } = await supabase
+  let query = supabase
     .schema("marketplace")
     .from("activity_log")
     .select("created_at")
-    .eq("product_id", productId)
-    .in("action", [...actions])
+    .eq("product_id", productId);
+  if (action) query = query.eq("action", action);
+  const { data, error } = await query
     .order("created_at", { ascending: false })
     .order("id", { ascending: false })
     .limit(1)
@@ -277,18 +281,19 @@ async function readRevisionInfo(productId: string): Promise<Result<StatusBarData
     open.data === null &&
     !!last?.rejection_reason?.trim() &&
     !isRejectionStale(last.decided_at, approvedAt.data);
-  const lastRejection =
+  const last_rejection =
     showRejection && last?.rejection_reason
       ? { reason: last.rejection_reason, fields: last.rejected_fields }
       : null;
-  const openStatus = open.data?.status ?? null;
-  return ok(openStatus === "pending" || lastRejection ? { openStatus, lastRejection } : null);
+  const open_status = open.data?.status ?? null;
+  return ok(open_status === "pending" || last_rejection ? { open_status, last_rejection } : null);
 }
 
 /**
  * Durum çubuğunun verisi (T-022, T-023). Silinmiş ya da bulunamayan ürün için `null`.
  * Oturumla çalışır (RLS); yetki kontrolü çağıranda `requireProductMember` ile yapılır.
- * "Son işlem tarihi" yalnızca durum geçişi kayıtlarından okunur (`STATUS_TRANSITION_ACTIONS`).
+ * "Son işlem tarihi" ürünün tüm `activity_log` kayıtlarının sonuncusudur (T-022 sözleşmesi);
+ * kaldırma tarihi yalnızca `unpublished` kayıtlarından okunur.
  */
 export async function getProductStatusBar(
   productId: string,
@@ -311,8 +316,8 @@ export async function getProductStatusBar(
   const status = product.status as ProductStatus;
 
   const [lastAction, removedAt, revision] = await Promise.all([
-    readLatestActionAt(productId, STATUS_TRANSITION_ACTIONS),
-    status === "unpublished" ? readLatestActionAt(productId, ["unpublished"]) : ok(null),
+    readLatestActionAt(productId),
+    status === "unpublished" ? readLatestActionAt(productId, "unpublished") : ok(null),
     status === "published" ? readRevisionInfo(productId) : ok(null),
   ]);
   if (!lastAction.ok) return lastAction;
@@ -321,7 +326,7 @@ export async function getProductStatusBar(
 
   return ok({
     status,
-    lastActionAt: lastAction.data,
+    last_action_at: lastAction.data,
     rejection:
       isRejected(status, product.rejection_reason) && product.rejection_reason
         ? { reason: product.rejection_reason, fields: product.rejected_fields }

@@ -18,20 +18,6 @@ export function isSideStatus(status: ProductStatus): status is SideStatus {
   return status === "unpublished" || status === "archived";
 }
 
-/**
- * "Son işlem tarihi" yalnızca durum geçişi kayıtlarından okunur; ekip üyesi değişikliği gibi
- * işlemler sayılmaz. Değer kümesi `divizyon-veri` · `activity_log_action_check` kısıtındadır.
- */
-export const STATUS_TRANSITION_ACTIONS = [
-  "submitted",
-  "withdrawn",
-  "published",
-  "rejected",
-  "unpublished",
-  "archived",
-  "unarchived",
-] as const;
-
 /** Aşamanın çubuktaki durumu. Yan durumdaki üründe ana akış geride kalmıştır, aktif aşama yoktur. */
 export function stageState(status: ProductStatus, stage: MainStage): StageState {
   if (isSideStatus(status)) return "done";

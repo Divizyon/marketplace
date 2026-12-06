@@ -10,7 +10,7 @@ const AT_TEXT = /4 Ara 2026/;
 
 const base: StatusBarData = {
   status: "draft",
-  lastActionAt: AT,
+  last_action_at: AT,
   rejection: null,
   unpublish: null,
   revision: null,
@@ -50,7 +50,7 @@ describe("StatusBar · ana akış (AC-2.4.1-01/02)", () => {
   });
 
   it("son işlem kaydı yoksa tarih gösterilmez", () => {
-    bar({ status: "draft", lastActionAt: null });
+    bar({ status: "draft", last_action_at: null });
     expect(screen.queryByText(/Son işlem/)).not.toBeInTheDocument();
   });
 
@@ -91,7 +91,7 @@ describe("StatusBar · geri çevrilmiş taslak (AC-2.4.1-03)", () => {
 
 describe("StatusBar · yayındaki ürünün güncellemesi (AC-2.4.1-04)", () => {
   it("revizyon pending: ürün Yayında kalır, 'Güncelleme incelemede' ayrı bölümde", () => {
-    bar({ status: "published", revision: { openStatus: "pending", lastRejection: null } });
+    bar({ status: "published", revision: { open_status: "pending", last_rejection: null } });
     expect(screen.getAllByRole("listitem")[2]).toHaveAttribute("aria-current", "step");
     const section = screen.getByRole("region", { name: "Güncelleme" });
     expect(within(section).getByText("Güncelleme incelemede")).toBeInTheDocument();
@@ -101,8 +101,8 @@ describe("StatusBar · yayındaki ürünün güncellemesi (AC-2.4.1-04)", () => 
     bar({
       status: "published",
       revision: {
-        openStatus: null,
-        lastRejection: { reason: "<i>Özet yetersiz.</i>", fields: ["summary"] },
+        open_status: null,
+        last_rejection: { reason: "<i>Özet yetersiz.</i>", fields: ["summary"] },
       },
     });
     const section = screen.getByRole("region", { name: "Güncelleme" });
