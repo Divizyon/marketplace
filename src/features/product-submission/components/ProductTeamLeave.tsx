@@ -19,6 +19,8 @@ export function ProductTeamLeave({ productId, isOwner }: { productId: string; is
   );
 
   if (isOwner) {
+    // TODO(T-017 · US-1.7.2): sahiplik devri ekranı gelince buraya ona giden bağlantı eklenecek.
+    // Devir bu task'ın (T-016) kapsamında değildir; şimdilik yalnızca bilgi gösterilir (AC-1.7.1-04).
     return (
       <p className="muted">
         Ürün Sahibi olarak ekipten ayrılamazsınız. Ayrılmak için önce sahipliği ekipten başka birine

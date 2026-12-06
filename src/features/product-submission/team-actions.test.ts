@@ -17,7 +17,9 @@ vi.mock("@/lib/auth/session", () => ({ requireUser: (...a: unknown[]) => require
 
 const requireProductOwner = vi.fn();
 const requireProductMember = vi.fn();
+const isProductOwner = vi.fn();
 vi.mock("@/lib/auth/permissions", () => ({
+  isProductOwner: (id: string) => isProductOwner(id),
   requireProductOwner: (id: string) => requireProductOwner(id),
   requireProductMember: (id: string) => requireProductMember(id),
 }));
@@ -79,6 +81,7 @@ beforeEach(() => {
   requireUser.mockResolvedValue({ id: "user-session" });
   requireProductOwner.mockResolvedValue(undefined);
   requireProductMember.mockResolvedValue(undefined);
+  isProductOwner.mockResolvedValue(false);
   getProjectRoles.mockResolvedValue({ ok: true, data: [{ value: "role_a", label: "Rol A" }] });
   getActiveParticipants.mockResolvedValue({
     ok: true,
@@ -102,7 +105,7 @@ describe("addTeamMember", () => {
     expect(state).toEqual({ success: true });
   });
 
-  it("yetki kontrolü düşerse veritabanına gidilmez", async () => {
+  it("Ürün Sahibi olmayan üye ekleyemez: yetki kontrolü düşer, veritabanına gidilmez (AC-1.7.1-03)", async () => {
     requireProductOwner.mockRejectedValue(new Error("Ürün Sahibi değilsiniz."));
     await expect(add({ user_id: USER_A, project_role: "role_a" })).rejects.toThrow();
     expect(rpc).not.toHaveBeenCalled();
@@ -148,6 +151,7 @@ describe("changeTeamMemberRole", () => {
       INITIAL,
       form({ user_id: USER_B, project_role: "role_a" }),
     );
+    // Rol tabanlı izin matrisi yok: üyelik yeterli (AC-1.7.1-02).
     expect(requireProductMember).toHaveBeenCalledWith(PRODUCT_ID);
     expect(requireProductOwner).not.toHaveBeenCalled();
     expect(rpc).toHaveBeenCalledWith("update_member_role", {
@@ -180,7 +184,21 @@ describe("removeTeamMember", () => {
     expect(state).toEqual({ success: true });
   });
 
-  it("Ürün Sahibi satırı çıkarılamaz; önce sahiplik devri gerekir", async () => {
+  it("Ürün Sahibi olmayan üye çıkaramaz: veritabanına gidilmez (AC-1.7.1-03)", async () => {
+    requireProductOwner.mockRejectedValue(new Error("Bu işlemi yalnızca Ürün Sahibi yapabilir."));
+    await expect(
+      removeTeamMember(PRODUCT_ID, INITIAL, form({ user_id: USER_B })),
+    ).rejects.toThrow();
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("geçersiz üye kimliğinde fonksiyon çağrılmaz", async () => {
+    const state = await removeTeamMember(PRODUCT_ID, INITIAL, form({ user_id: "abc" }));
+    expect(state.error).toBeTruthy();
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("Ürün Sahibi satırı (kendisi dahil) çıkarılamaz; önce sahiplik devri gerekir (AC-1.7.1-04)", async () => {
     memberRow = { is_owner: true };
     const state = await removeTeamMember(PRODUCT_ID, INITIAL, form({ user_id: USER_A }));
     expect(state.error).toMatch(/sahipliği/);
@@ -195,7 +213,24 @@ describe("leaveTeam", () => {
     expect(rpc).toHaveBeenCalledWith("leave_product", { p_product_id: PRODUCT_ID });
   });
 
-  it("veritabanı reddederse (ör. Ürün Sahibi) yönlendirme olmaz, mesaj döner", async () => {
+  it("Ürün Sahibi sahipliği devretmeden ayrılamaz: veritabanına gidilmez (AC-1.7.1-04)", async () => {
+    isProductOwner.mockResolvedValue(true);
+    const state = await leaveTeam(PRODUCT_ID);
+    expect(state.error).toMatch(/sahipliği/);
+    expect(rpc).not.toHaveBeenCalled();
+    expect(redirect).not.toHaveBeenCalled();
+  });
+
+  it("ekipte olmayan (ör. çıkarılmış) kişi işlem yapamaz (AC-1.7.1-04)", async () => {
+    requireProductMember.mockRejectedValue(new Error("Bu ürünün ekibinde değilsiniz."));
+    await expect(leaveTeam(PRODUCT_ID)).rejects.toThrow();
+    await expect(
+      changeTeamMemberRole(PRODUCT_ID, INITIAL, form({ user_id: USER_B, project_role: "role_a" })),
+    ).rejects.toThrow();
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("veritabanı reddederse yönlendirme olmaz, mesaj döner", async () => {
     rpcResults.leave_product = { error: { code: "P0001", message: "owner cannot leave" } };
     const state = await leaveTeam(PRODUCT_ID);
     expect(state.error).toBe("Ekipten şu an ayrılamadınız. Lütfen tekrar deneyin.");
