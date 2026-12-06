@@ -43,6 +43,21 @@ Dosyalar: `team-*.ts`, `components/ProductTeam*.tsx`, sayfa `app/(team)/products
 - Düzenleme ekranından (`app/(team)/products/[id]/page.tsx`, T-003) bu sayfaya bağlantı T-003 tarafında
   eklenecek.
 
+### Üyelik ve yetkiler (T-016 · US-1.7.1)
+
+T-010'un ekranı ve action'ları üzerine kuruludur; yeni fonksiyon eklenmedi.
+
+- Rol tabanlı izin matrisi yoktur (AC-1.7.1-02): görüntüleme ve rol güncelleme `requireProductMember`,
+  üye ekleme/çıkarma `requireProductOwner` (AC-1.7.1-03). Taslak silme de `requireProductOwner`
+  kullanır (`delete-actions.ts`, T-005).
+- Ürün Sahibi kendini çıkaramaz ve ayrılamaz (AC-1.7.1-04): `removeTeamMember` sahip satırını,
+  `leaveTeam` ise `isProductOwner` ile sahibi veritabanına gitmeden durdurur; fonksiyonlar da ayrıca engeller.
+- Sahiplik devri T-017'dedir (US-1.7.2). Devir ekranına bağlantının yeri
+  `components/ProductTeamLeave.tsx`'te `TODO(T-017)` ile işaretli.
+- Ekip fonksiyonları (`add_product_member`, `remove_product_member`, `leave_product`,
+  `update_member_role`, `list_active_participants`) 6 Ara itibarıyla `database.types.ts`'te hâlâ yok;
+  `team-rpc.ts`'teki tahmini tip ve cast duruyor. **Migration gerekiyor** (`divizyon-veri`).
+
 ## Revizyon (T-006 · US-1.1.5)
 
 Yayındaki ürünün güncellemesi. `products`, `product_images` ve `product_links` her zaman **yayındaki**
