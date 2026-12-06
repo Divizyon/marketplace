@@ -169,6 +169,30 @@ describe("ProductForm · revizyon modu (T-006)", () => {
     expect(unloadPrevented()).toBe(false);
   });
 
+  it("kayıt beklerken yapılan düzenleme kaydedilmiş sayılmaz; sürüm yine güncellenir", async () => {
+    let finish: (state: RevisionActionState) => void = () => {};
+    save.mockImplementationOnce(() => new Promise((resolve) => (finish = resolve)));
+    renderRevision({ current: { id: REVISION_ID, updated_at: V1, hasChanges: true } });
+    const name = screen.getByLabelText("Ad (3–60 karakter)");
+    await userEvent.type(name, "x");
+    await userEvent.click(saveButton());
+    await screen.findByRole("button", { name: "Kaydediliyor…" });
+
+    await userEvent.type(name, "y");
+    finish({ success: true, revision: { id: REVISION_ID, updated_at: V2 }, hasChanges: true });
+    await screen.findByRole("button", { name: "Değişiklikleri kaydet" });
+
+    expect(unloadPrevented()).toBe(true);
+    expect(screen.queryByText(/Değişiklikler kaydedildi/)).not.toBeInTheDocument();
+    expect(submitButton()).toBeDisabled();
+    expect(submitButton()).toHaveAccessibleDescription(/Kaydedilmemiş/);
+    // Sonraki koşullu kayıt son başarılı yanıtın sürümüyle gider.
+    await userEvent.click(saveButton());
+    await screen.findByText(/Değişiklikler kaydedildi/);
+    expect(save.mock.calls[1][1].get("revision_updated_at")).toBe(V2);
+    expect(unloadPrevented()).toBe(false);
+  });
+
   describe("İncelemeye Gönder", () => {
     it("açık revizyon yokken pasif", () => {
       renderRevision();
