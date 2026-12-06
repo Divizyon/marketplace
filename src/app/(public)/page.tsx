@@ -10,7 +10,13 @@ export default function ShowcasePage() {
   return (
     <section className="stack">
       <h1>Vitrin</h1>
-      <Suspense fallback={<p className="muted">Ürünler yükleniyor…</p>}>
+      <Suspense
+        fallback={
+          <p className="muted" role="status">
+            Ürünler yükleniyor…
+          </p>
+        }
+      >
         <ProductGrid />
       </Suspense>
     </section>
