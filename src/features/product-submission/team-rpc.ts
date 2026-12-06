@@ -18,6 +18,12 @@
  * Program Ekibi bu rolde değildir, listeye girmez. Süzme fonksiyonun içindedir, burada yapılmaz.
  * `ortak` şeması Data API'ye açık olmadığı için liste supabase-js ile doğrudan okunamaz.
  *
+ * Sahiplik devri (T-017 · US-1.7.2): `transfer_ownership` da HENÜZ YOK; adı, parametreleri ve dönüş
+ * tipi TAHMİNDİR. Beklenen davranış: aynı işlemde ürünün üye satırlarını kilitler, çağıranın
+ * (auth.uid()) Ürün Sahibi ve hedefin ürün ekibinde olduğunu denetler, `is_owner`'ı hedefe geçirir
+ * (eski sahip normal üye kalır), `activity_log`'a devri yazar. Herhangi bir adım başarısızsa işlem
+ * geri alınır, mevcut sahip korunur (AC-1.7.2-02/03/04). Ürünün durumu ve bilgileri değişmez.
+ *
  * `npm run db:types` gerçek imzaları getirince `DatabaseWithTeamFunctions` tipi ve cast silinir;
  * imza farklıysa derleyici yalnızca bu dosyayı gösterir.
  */
@@ -37,6 +43,7 @@ export type AddProductMemberArgs = {
 export type RemoveProductMemberArgs = { p_product_id: string; p_user_id: string };
 export type LeaveProductArgs = { p_product_id: string };
 export type UpdateMemberRoleArgs = AddProductMemberArgs;
+export type TransferOwnershipArgs = { p_product_id: string; p_new_owner_id: string };
 
 type DatabaseWithTeamFunctions = Omit<Database, "marketplace"> & {
   marketplace: Omit<Database["marketplace"], "Functions"> & {
@@ -46,6 +53,7 @@ type DatabaseWithTeamFunctions = Omit<Database, "marketplace"> & {
       remove_product_member: { Args: RemoveProductMemberArgs; Returns: undefined };
       leave_product: { Args: LeaveProductArgs; Returns: undefined };
       update_member_role: { Args: UpdateMemberRoleArgs; Returns: undefined };
+      transfer_ownership: { Args: TransferOwnershipArgs; Returns: undefined };
     };
   };
 };
@@ -98,4 +106,11 @@ export async function updateMemberRole(
   args: UpdateMemberRoleArgs,
 ): Promise<TeamRpcResult> {
   return toResult(await marketplace(supabase).rpc("update_member_role", args));
+}
+
+export async function transferOwnership(
+  supabase: ServerClient,
+  args: TransferOwnershipArgs,
+): Promise<TeamRpcResult> {
+  return toResult(await marketplace(supabase).rpc("transfer_ownership", args));
 }

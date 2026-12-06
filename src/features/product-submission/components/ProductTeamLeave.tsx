@@ -4,12 +4,13 @@ import { startTransition, useActionState, type FormEvent } from "react";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
 import { leaveTeam } from "../team-actions";
 import type { TeamActionState } from "../team-types";
+import { TRANSFER_SECTION_ID } from "./ProductTeamTransfer";
 
 const INITIAL_STATE: TeamActionState = {};
 
 /**
  * "Ekipten ayrıl" (AC-1.3.1-03): Ürün Sahibi dışındaki üyeler kendini ekipten çıkarabilir.
- * Ürün Sahibi'ne bu düğme yerine sahiplik devri gerektiğini söyleyen bilgi gösterilir.
+ * Ürün Sahibi'ne bu düğme yerine sahiplik devri bölümüne giden bağlantılı bilgi gösterilir (T-017).
  * Başarılı ayrılmada action Ürünlerim'e yönlendirir (ürüne erişim biter).
  */
 export function ProductTeamLeave({ productId, isOwner }: { productId: string; isOwner: boolean }) {
@@ -19,12 +20,11 @@ export function ProductTeamLeave({ productId, isOwner }: { productId: string; is
   );
 
   if (isOwner) {
-    // TODO(T-017 · US-1.7.2): sahiplik devri ekranı gelince buraya ona giden bağlantı eklenecek.
-    // Devir bu task'ın (T-016) kapsamında değildir; şimdilik yalnızca bilgi gösterilir (AC-1.7.1-04).
+    // Sahip devretmeden ayrılamaz; devir bölümüne yönlendirilir (AC-1.7.1-04 · AC-1.7.2-01).
     return (
       <p className="muted">
-        Ürün Sahibi olarak ekipten ayrılamazsınız. Ayrılmak için önce sahipliği ekipten başka birine
-        devretmelisiniz.
+        Ürün Sahibi olarak ekipten ayrılamazsınız. Ayrılmak için önce{" "}
+        <a href={`#${TRANSFER_SECTION_ID}`}>sahipliği ekipten başka birine devretmelisiniz</a>.
       </p>
     );
   }
