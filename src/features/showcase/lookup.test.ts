@@ -17,7 +17,10 @@ describe("toLookup", () => {
   it("Yayında ürünü açar", () => {
     const r = toLookup(row());
     expect(r.kind).toBe("found");
-    if (r.kind === "found") expect(r.product.isArchived).toBe(false);
+    if (r.kind === "found") {
+      expect(r.product.isArchived).toBe(false);
+      expect(r.productId).toBe(row().id);
+    }
   });
 
   it("Arşivlendi ürünü arşiv işaretiyle açar", () => {
@@ -27,6 +30,15 @@ describe("toLookup", () => {
 
   it.each(["draft", "pending_review", "unpublished"] as const)("%s ürün 404 verir", (status) => {
     expect(toLookup(row({ status }))).toEqual({ kind: "not_found" });
+  });
+
+  it("bilinmeyen ya da boş durum 404 verir", () => {
+    expect(toLookup(row({ status: "rejected" }))).toEqual({ kind: "not_found" });
+    expect(toLookup(row({ status: null }))).toEqual({ kind: "not_found" });
+  });
+
+  it("tarihsiz satır 404 verir (görünüm tipi nullable)", () => {
+    expect(toLookup(row({ updated_at: null }))).toEqual({ kind: "not_found" });
   });
 
   it("kayıt yoksa (silinmiş ürün dahil, görünüm satır döndürmez) 404 verir", () => {
