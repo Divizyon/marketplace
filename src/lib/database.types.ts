@@ -52,6 +52,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "activity_log_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "public_products"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "activity_log_revision_id_fkey"
             columns: ["revision_id"]
             isOneToOne: false
@@ -192,6 +199,13 @@ export type Database = {
             referencedRelation: "products"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "product_images_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "public_products"
+            referencedColumns: ["id"]
+          },
         ]
       }
       product_links: {
@@ -235,6 +249,13 @@ export type Database = {
             referencedRelation: "products"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "product_links_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "public_products"
+            referencedColumns: ["id"]
+          },
         ]
       }
       product_members: {
@@ -266,6 +287,13 @@ export type Database = {
             columns: ["product_id"]
             isOneToOne: false
             referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "product_members_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "public_products"
             referencedColumns: ["id"]
           },
           {
@@ -326,6 +354,13 @@ export type Database = {
             referencedRelation: "products"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "product_revisions_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "public_products"
+            referencedColumns: ["id"]
+          },
         ]
       }
       product_technologies: {
@@ -348,6 +383,13 @@ export type Database = {
             columns: ["product_id"]
             isOneToOne: false
             referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "product_technologies_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "public_products"
             referencedColumns: ["id"]
           },
           {
@@ -527,7 +569,129 @@ export type Database = {
       }
     }
     Views: {
-      [_ in never]: never
+      public_product_links: {
+        Row: {
+          link_type: string | null
+          product_id: string | null
+          title: string | null
+          url: string | null
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "product_links_link_type_fkey"
+            columns: ["link_type"]
+            isOneToOne: false
+            referencedRelation: "link_types"
+            referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "product_links_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "product_links_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "public_products"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      public_products: {
+        Row: {
+          category: string | null
+          description: string | null
+          id: string | null
+          maturity: string | null
+          name: string | null
+          partner_id: string | null
+          platform: string | null
+          published_at: string | null
+          slug: string | null
+          source: string | null
+          status: string | null
+          summary: string | null
+          support_email: string | null
+          updated_at: string | null
+          video_url: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          category?: string | null
+          description?: string | null
+          id?: string | null
+          maturity?: string | null
+          name?: string | null
+          partner_id?: string | null
+          platform?: string | null
+          published_at?: string | null
+          slug?: string | null
+          source?: string | null
+          status?: string | null
+          summary?: string | null
+          support_email?: string | null
+          updated_at?: string | null
+          video_url?: string | null
+        }
+        Update: {
+          category?: string | null
+          description?: string | null
+          id?: string | null
+          maturity?: string | null
+          name?: string | null
+          partner_id?: string | null
+          platform?: string | null
+          published_at?: string | null
+          slug?: string | null
+          source?: string | null
+          status?: string | null
+          summary?: string | null
+          support_email?: string | null
+          updated_at?: string | null
+          video_url?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "products_category_fkey"
+            columns: ["category"]
+            isOneToOne: false
+            referencedRelation: "categories"
+            referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "products_maturity_fkey"
+            columns: ["maturity"]
+            isOneToOne: false
+            referencedRelation: "maturity_levels"
+            referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "products_partner_id_fkey"
+            columns: ["partner_id"]
+            isOneToOne: false
+            referencedRelation: "partners"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "products_platform_fkey"
+            columns: ["platform"]
+            isOneToOne: false
+            referencedRelation: "platforms"
+            referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "products_source_fkey"
+            columns: ["source"]
+            isOneToOne: false
+            referencedRelation: "sources"
+            referencedColumns: ["code"]
+          },
+        ]
+      }
     }
     Functions: {
       apply_product_revision: {
@@ -538,6 +702,10 @@ export type Database = {
       can_read_product_image: { Args: { p_name: string }; Returns: boolean }
       can_upload_product_image: { Args: { p_name: string }; Returns: boolean }
       check_revision_changes: { Args: { p_changes: Json }; Returns: undefined }
+      check_revision_images: {
+        Args: { p_complete: boolean; p_images: Json; p_product_id: string }
+        Returns: undefined
+      }
       create_draft_product: {
         Args: {
           p_category: string
@@ -566,6 +734,15 @@ export type Database = {
       is_product_member: { Args: { p_product_id: string }; Returns: boolean }
       is_product_public: { Args: { p_product_id: string }; Returns: boolean }
       revision_fields: { Args: Record<PropertyKey, never>; Returns: string[] }
+      save_product_links: {
+        Args: {
+          p_links: Json
+          p_product_id: string
+          p_updated_at: string
+          p_video_url: string
+        }
+        Returns: string
+      }
       save_product_revision: {
         Args: {
           p_changes: Json
@@ -583,6 +760,10 @@ export type Database = {
       }
       submit_product_revision: {
         Args: { p_revision_id: string; p_updated_at: string }
+        Returns: string
+      }
+      unpublish_product: {
+        Args: { p_product_id: string; p_reason: string; p_updated_at: string }
         Returns: string
       }
       update_draft_product: {

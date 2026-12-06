@@ -4,8 +4,10 @@ import type { ProductStatus } from "@/shared/product-status";
 import { createClient } from "@/lib/supabase/server";
 import { fail, ok, type Result } from "@/shared/result";
 import { isRejected, PAGE_SIZE, type ListParams } from "./my-products";
+import { getLatestRejectedRevision, getOpenRevision } from "./revision-queries";
 import { LIVE_ELIGIBLE_LINK_TYPES } from "./schemas";
-import type { MyProductsPage, ProductFormOptions, SelectOption } from "./types";
+import { isRejectionStale } from "./status-bar";
+import type { MyProductsPage, ProductFormOptions, SelectOption, StatusBarData } from "./types";
 
 // product_members!inner: yalnızca kullanıcının üyesi olduğu ürünler (AC-1.1.3-01).
 const COLUMNS =
@@ -208,4 +210,129 @@ export async function getProductTechnologies(productId: string): Promise<Result<
     return fail("Ürün teknolojileri şu an okunamadı.");
   }
   return ok(data.map((row) => row.technology_code));
+}
+
+const STATUS_BAR_COLUMNS =
+  "id, status, rejection_reason, rejected_fields, unpublish_reason" as const;
+
+/**
+ * İşlem kaydında en yeni kayıt: `created_at DESC, id DESC`. `action` verilirse yalnızca o eylem
+ * aranır; verilmezse ürünün tüm kayıtlarının sonuncusu (oluşturma, ekip, olgunluk dahil).
+ */
+async function readLatestActionAt(
+  productId: string,
+  action?: string,
+): Promise<Result<string | null>> {
+  const supabase = await createClient();
+  let query = supabase
+    .schema("marketplace")
+    .from("activity_log")
+    .select("created_at")
+    .eq("product_id", productId);
+  if (action) query = query.eq("action", action);
+  const { data, error } = await query
+    .order("created_at", { ascending: false })
+    .order("id", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (error) {
+    console.error("[product-submission] readLatestActionAt:", error.message);
+    return fail("Ürünün işlem tarihi şu an okunamadı.");
+  }
+  return ok(data?.created_at ?? null);
+}
+
+/** En son onaylanan revizyonun karar zamanı; bayat ret ayıklamak için (AC-2.4.1-04). */
+async function readLatestApprovedAt(productId: string): Promise<Result<string | null>> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .schema("marketplace")
+    .from("product_revisions")
+    .select("decided_at")
+    .eq("product_id", productId)
+    .eq("status", "approved")
+    .order("decided_at", { ascending: false, nullsFirst: false })
+    .limit(1)
+    .maybeSingle();
+  if (error) {
+    console.error("[product-submission] readLatestApprovedAt:", error.message);
+    return fail("Ürünün güncellemesi şu an yüklenemiyor.");
+  }
+  return ok(data?.decided_at ?? null);
+}
+
+/**
+ * Yayındaki ürünün güncelleme bilgisi (AC-2.4.1-04). Açık revizyon varken önceki ret gösterilmez;
+ * ret sonrası onaylanmış revizyon varsa ret bayattır, gösterilmez. Gösterilecek bir şey yoksa `null`.
+ * Revizyon okumaları `revision-queries.ts`'ten yeniden kullanılır.
+ */
+async function readRevisionInfo(productId: string): Promise<Result<StatusBarData["revision"]>> {
+  const [open, rejected, approvedAt] = await Promise.all([
+    getOpenRevision(productId),
+    getLatestRejectedRevision(productId),
+    readLatestApprovedAt(productId),
+  ]);
+  if (!open.ok) return open;
+  if (!rejected.ok) return rejected;
+  if (!approvedAt.ok) return approvedAt;
+
+  const last = rejected.data;
+  const showRejection =
+    open.data === null &&
+    !!last?.rejection_reason?.trim() &&
+    !isRejectionStale(last.decided_at, approvedAt.data);
+  const last_rejection =
+    showRejection && last?.rejection_reason
+      ? { reason: last.rejection_reason, fields: last.rejected_fields }
+      : null;
+  const open_status = open.data?.status ?? null;
+  return ok(open_status === "pending" || last_rejection ? { open_status, last_rejection } : null);
+}
+
+/**
+ * Durum çubuğunun verisi (T-022, T-023). Silinmiş ya da bulunamayan ürün için `null`.
+ * Oturumla çalışır (RLS); yetki kontrolü çağıranda `requireProductMember` ile yapılır.
+ * "Son işlem tarihi" ürünün tüm `activity_log` kayıtlarının sonuncusudur (T-022 sözleşmesi);
+ * kaldırma tarihi yalnızca `unpublished` kayıtlarından okunur.
+ */
+export async function getProductStatusBar(
+  productId: string,
+): Promise<Result<StatusBarData | null>> {
+  if (!UUID.test(productId)) return ok(null);
+  const supabase = await createClient();
+  const { data: product, error } = await supabase
+    .schema("marketplace")
+    .from("products")
+    .select(STATUS_BAR_COLUMNS)
+    .eq("id", productId)
+    .eq("is_deleted", false)
+    .maybeSingle();
+  if (error) {
+    console.error("[product-submission] getProductStatusBar:", error.message);
+    return fail("Ürün durumu şu an yüklenemiyor.");
+  }
+  if (!product) return ok(null);
+  // status: check kısıtlı kolon, üretilen tipte string (listMyProducts'taki not).
+  const status = product.status as ProductStatus;
+
+  const [lastAction, removedAt, revision] = await Promise.all([
+    readLatestActionAt(productId),
+    status === "unpublished" ? readLatestActionAt(productId, "unpublished") : ok(null),
+    status === "published" ? readRevisionInfo(productId) : ok(null),
+  ]);
+  if (!lastAction.ok) return lastAction;
+  if (!removedAt.ok) return removedAt;
+  if (!revision.ok) return revision;
+
+  return ok({
+    status,
+    last_action_at: lastAction.data,
+    rejection:
+      isRejected(status, product.rejection_reason) && product.rejection_reason
+        ? { reason: product.rejection_reason, fields: product.rejected_fields }
+        : null,
+    unpublish:
+      status === "unpublished" ? { reason: product.unpublish_reason, at: removedAt.data } : null,
+    revision: revision.data,
+  });
 }

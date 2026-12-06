@@ -3,7 +3,7 @@
 import type { PostgrestError } from "@supabase/supabase-js";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { requireProductMember, requireProductOwner } from "@/lib/auth/permissions";
+import { isProductOwner, requireProductMember, requireProductOwner } from "@/lib/auth/permissions";
 import { requireUser } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { getActiveParticipants, getProjectRoles } from "./team-queries";
@@ -24,6 +24,8 @@ const TEAM_MESSAGES = {
   forbidden: "Bu işlem için yetkiniz yok.",
   ownerCannotBeRemoved:
     "Ürün Sahibi ekipten çıkarılamaz. Önce sahipliği ekipten başka birine devretmelisiniz.",
+  owner_cannot_leave:
+    "Ürün Sahibi olarak ekipten ayrılamazsınız. Önce sahipliği ekipten başka birine devretmelisiniz.",
   addFailed: "Üye şu an eklenemedi. Lütfen tekrar deneyin.",
   removeFailed: "Üye şu an çıkarılamadı. Lütfen tekrar deneyin.",
   roleFailed: "Rol şu an güncellenemedi. Lütfen tekrar deneyin.",
@@ -31,7 +33,9 @@ const TEAM_MESSAGES = {
 } as const;
 
 /**
- * Ürün ekibi işlemleri (T-010 · US-1.3.1). Yazma kalıbı: actions.ts (saveDraft).
+ * Ürün ekibi işlemleri (T-010 · US-1.3.1, T-016 · US-1.7.1). Yazma kalıbı: actions.ts (saveDraft).
+ * Rol tabanlı izin matrisi yoktur (AC-1.7.1-02): ürün ekibindeki herkes görür, düzenler, gönderir ve
+ * geri çeker; yalnızca üye ekleme/çıkarma (ve taslak silme, sahiplik devri) Ürün Sahibi'ndedir.
  *  1) oturum (requireUser) + yetki (lib/auth): ekleme ve çıkarma Ürün Sahibi'nde
  *     (requireProductOwner · AC-1.7.1-03), rol güncelleme ve ayrılma ürün ekibinin tüm üyelerinde
  *     (requireProductMember · AC-1.3.1-03)
@@ -110,7 +114,11 @@ export async function changeTeamMemberRole(
   return done(productId);
 }
 
-/** Üye çıkarma: yalnızca Ürün Sahibi (AC-1.3.1-01 · AC-1.7.1-03). Ürün Sahibi çıkarılamaz. */
+/**
+ * Üye çıkarma: yalnızca Ürün Sahibi (AC-1.3.1-01 · AC-1.7.1-01/03). Ürün Sahibi, kendisi dahil,
+ * çıkarılamaz (AC-1.7.1-04). Çıkarılan kişinin erişimi biter: sayfalar ve action'lar her istekte
+ * requireProductMember ile üyeliği yeniden denetler.
+ */
 export async function removeTeamMember(
   productId: string,
   _prev: TeamActionState,
@@ -150,14 +158,17 @@ export async function removeTeamMember(
 }
 
 /**
- * Ekipten ayrılma: Ürün Sahibi dışındaki üyeler (AC-1.3.1-03). Ürün Sahibi'nin ayrılmasını veritabanı
- * fonksiyonu engeller; ekranda bu düğme Ürün Sahibi'ne gösterilmez. Başarılıysa ürüne erişim biter,
- * kullanıcı Ürünlerim'e yönlendirilir.
+ * Ekipten ayrılma: Ürün Sahibi dışındaki üyeler (AC-1.3.1-03). Ürün Sahibi sahipliği devretmeden
+ * (US-1.7.2 · T-017) ayrılamaz (AC-1.7.1-04): sunucu bunu veritabanına gitmeden denetler, veritabanı
+ * fonksiyonu da ayrıca engeller; ekranda bu düğme Ürün Sahibi'ne gösterilmez. Başarılıysa ürüne erişim
+ * biter, kullanıcı Ürünlerim'e yönlendirilir.
  */
 export async function leaveTeam(productId: string): Promise<TeamActionState> {
   if (!isUuid(productId)) return { error: TEAM_MESSAGES.invalidRequest };
   await requireUser(teamPath(productId));
   await requireProductMember(productId);
+  // İş kuralı (yetki değil): sahip önce sahipliği devretmeli. isProductOwner fırlatmaz.
+  if (await isProductOwner(productId)) return { error: TEAM_MESSAGES.owner_cannot_leave };
 
   const supabase = await createClient();
   const result = await leaveProduct(supabase, { p_product_id: productId });

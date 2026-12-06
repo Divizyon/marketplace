@@ -9,3 +9,10 @@ export type ShowcaseProduct = {
   category: string;
   maturity: Maturity | null;
 };
+
+/** Vitrin detayında gösterilen bağlantı. */
+export type ShowcaseLink = {
+  linkType: string;
+  title: string;
+  url: string;
+};

@@ -3,12 +3,12 @@ import { notFound } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 import { LockedNotice } from "@/features/product-submission/components/LockedNotice";
 import { ProductEditPanel } from "@/features/product-submission/components/ProductEditPanel";
+import { ProductStatusBar } from "@/features/product-submission/components/ProductStatusBar";
 import { PublishedProductEditor } from "@/features/product-submission/components/PublishedProductEditor";
-import { RejectionNotice } from "@/features/product-submission/components/RejectionNotice";
 import { deleteDraftProduct } from "@/features/product-submission/delete-actions";
 import { getEditMode } from "@/features/product-submission/edit-rules";
 import { listProductImages } from "@/features/product-submission/image-queries";
-import { isRejected } from "@/features/product-submission/my-products";
+import { FORM_ANCHOR } from "@/features/product-submission/status-bar";
 import {
   getProductForEdit,
   getProductTechnologies,
@@ -24,16 +24,6 @@ export const metadata: Metadata = { title: "Ürünü düzenle" };
 type Params = { params: Promise<{ id: string }> };
 
 const EDIT_TITLE = "Ürünü düzenle";
-
-/** Başlık ürünün durumuna göre değişir (yayındaki ürün: "Yayındaki ürünü güncelle"). */
-function titled(title: string, content: ReactNode) {
-  return (
-    <>
-      <h1>{title}</h1>
-      {content}
-    </>
-  );
-}
 
 export default function EditProductPage({ params }: Params) {
   return (
@@ -59,6 +49,18 @@ async function Content({ params }: Params) {
   await requireUser(`/products/${id}`);
   // Üyelik kontrolü lib/auth'ta (AC-1.1.2-02); saveDraft kaydederken ayrıca kontrol eder.
   await requireProductMember(id);
+
+  // Başlık ürünün durumuna göre değişir (yayındaki ürün: "Yayındaki ürünü güncelle"). Durum
+  // çubuğu her modda başlığın altında görünür (T-022, T-023).
+  const titled = (title: string, content: ReactNode) => (
+    <>
+      <h1>{title}</h1>
+      <Suspense fallback={<p className="muted">Durum yükleniyor…</p>}>
+        <ProductStatusBar productId={id} />
+      </Suspense>
+      {content}
+    </>
+  );
 
   const result = await getProductForEdit(id);
   if (!result.ok) return titled(EDIT_TITLE, <ErrorMessage message={result.error} />);
@@ -87,12 +89,10 @@ async function Content({ params }: Params) {
   if (!links.ok) return titled(EDIT_TITLE, <ErrorMessage message={links.error} />);
   if (!images.ok) return titled(EDIT_TITLE, <ErrorMessage message={images.error} />);
 
-  return (
-    <>
-      <h1>{EDIT_TITLE}</h1>
-      {isRejected(product.status, product.rejection_reason) && product.rejection_reason ? (
-        <RejectionNotice reason={product.rejection_reason} fields={product.rejected_fields} />
-      ) : null}
+  return titled(
+    EDIT_TITLE,
+    // Çapa: "Düzenleyip Tekrar Gönder" bağlantısı buraya götürür (AC-2.4.2-02).
+    <div id={FORM_ANCHOR}>
       <ProductEditPanel
         productId={product.id}
         status={product.status}
@@ -118,6 +118,6 @@ async function Content({ params }: Params) {
           },
         }}
       />
-    </>
+    </div>,
   );
 }

@@ -1,0 +1,137 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { getProductStatusBar } from "./queries";
+
+vi.mock("server-only", () => ({}));
+vi.mock("./revision-queries", () => ({
+  getOpenRevision: vi.fn(),
+  getLatestRejectedRevision: vi.fn(),
+}));
+
+// Sentetik veri. activity_log taklidi gerçek sorgunun filtre ve sıralamasını uygular:
+// `eq("action")` süzer, en yeni kayıt `created_at DESC, id DESC` ile seçilir.
+type LogRow = { id: number; action: string; created_at: string };
+let log_rows: LogRow[] = [];
+let log_error: { message: string } | null = null;
+let product_row: Record<string, unknown> | null = null;
+
+function table(name: string) {
+  let action: string | null = null;
+  let actions: string[] | null = null;
+  const builder = {
+    select: () => builder,
+    eq: (column: string, value: string) => {
+      if (name === "activity_log" && column === "action") action = value;
+      return builder;
+    },
+    in: (column: string, values: string[]) => {
+      if (name === "activity_log" && column === "action") actions = values;
+      return builder;
+    },
+    order: () => builder,
+    limit: () => builder,
+    maybeSingle: async () => {
+      if (name === "products") return { data: product_row, error: null };
+      if (log_error) return { data: null, error: log_error };
+      const newest = log_rows
+        .filter((r) => (!action || r.action === action) && (!actions || actions.includes(r.action)))
+        .sort((a, b) => b.created_at.localeCompare(a.created_at) || b.id - a.id)[0];
+      return { data: newest ? { created_at: newest.created_at } : null, error: null };
+    },
+  };
+  return builder;
+}
+vi.mock("@/lib/supabase/server", () => ({
+  createClient: async () => ({ schema: () => ({ from: table }) }),
+}));
+
+const PRODUCT_ID = "00000000-0000-4000-8000-000000000001";
+const T1 = "2026-12-01T09:00:00+00:00";
+const T2 = "2026-12-02T09:00:00+00:00";
+const T3 = "2026-12-03T09:00:00+00:00";
+
+const product = (status: string, extra: Record<string, unknown> = {}) => ({
+  id: PRODUCT_ID,
+  status,
+  rejection_reason: null,
+  rejected_fields: null,
+  unpublish_reason: null,
+  ...extra,
+});
+
+beforeEach(() => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  log_rows = [];
+  log_error = null;
+  product_row = product("draft");
+});
+
+describe("getProductStatusBar · son işlem tarihi", () => {
+  it("yeni taslakta yalnızca oluşturma kaydı varsa tarih kaybolmaz", async () => {
+    log_rows = [{ id: 1, action: "created", created_at: T1 }];
+    const result = await getProductStatusBar(PRODUCT_ID);
+    expect(result).toMatchObject({ ok: true, data: { status: "draft", last_action_at: T1 } });
+  });
+
+  it("daha yeni ekip ya da olgunluk kaydı varsa eski durum geçişi tarihi gösterilmez", async () => {
+    log_rows = [
+      { id: 1, action: "submitted", created_at: T1 },
+      { id: 2, action: "member_added", created_at: T2 },
+      { id: 3, action: "maturity_changed", created_at: T3 },
+    ];
+    const result = await getProductStatusBar(PRODUCT_ID);
+    expect(result).toMatchObject({ ok: true, data: { last_action_at: T3 } });
+  });
+
+  it("aynı anda iki kayıt varsa id'si büyük olan seçilir; kayıt yoksa tarih null", async () => {
+    log_rows = [
+      { id: 1, action: "created", created_at: T1 },
+      { id: 2, action: "member_added", created_at: T1 },
+    ];
+    expect(await getProductStatusBar(PRODUCT_ID)).toMatchObject({
+      data: { last_action_at: T1 },
+    });
+    log_rows = [];
+    expect(await getProductStatusBar(PRODUCT_ID)).toMatchObject({
+      data: { last_action_at: null },
+    });
+  });
+});
+
+describe("getProductStatusBar · kaldırma tarihi", () => {
+  it("kaldırma tarihi son 'unpublished' kaydındandır; genel son işlem daha yeni olabilir", async () => {
+    product_row = product("unpublished", { unpublish_reason: "Lisans ihlali." });
+    log_rows = [
+      { id: 1, action: "unpublished", created_at: T1 },
+      { id: 2, action: "unpublished", created_at: T2 },
+      { id: 3, action: "member_added", created_at: T3 },
+    ];
+    const result = await getProductStatusBar(PRODUCT_ID);
+    expect(result).toMatchObject({
+      ok: true,
+      data: {
+        last_action_at: T3,
+        unpublish: { reason: "Lisans ihlali.", at: T2 },
+      },
+    });
+  });
+
+  it("unpublished olmayan üründe kaldırma bilgisi yoktur", async () => {
+    log_rows = [{ id: 1, action: "unpublished", created_at: T1 }];
+    const result = await getProductStatusBar(PRODUCT_ID);
+    expect(result).toMatchObject({ ok: true, data: { unpublish: null } });
+  });
+});
+
+describe("getProductStatusBar · hata ve bulunamama", () => {
+  it("işlem kaydı okunamazsa Result hatası döner", async () => {
+    log_error = { message: "boom" };
+    const result = await getProductStatusBar(PRODUCT_ID);
+    expect(result).toEqual({ ok: false, error: "Ürünün işlem tarihi şu an okunamadı." });
+  });
+
+  it("ürün yoksa ya da id geçersizse null döner", async () => {
+    product_row = null;
+    expect(await getProductStatusBar(PRODUCT_ID)).toEqual({ ok: true, data: null });
+    expect(await getProductStatusBar("gecersiz")).toEqual({ ok: true, data: null });
+  });
+});
