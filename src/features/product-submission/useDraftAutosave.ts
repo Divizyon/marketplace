@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { DRAFT_VERSION_FIELDS } from "./schemas";
 import type { SaveDraftState } from "./types";
 
@@ -46,8 +46,20 @@ function captureAttempt(form: HTMLFormElement, queue: Queue, manual: boolean): A
 }
 
 /** Elle ve otomatik taslak kayıtları aynı sırayı ve sunucunun döndürdüğü sürümü paylaşır. */
-export function useDraftAutosave({ automatic, save }: { automatic: boolean; save: SaveDraft }) {
+export function useDraftAutosave({
+  automatic,
+  save,
+  saveBlocked = false,
+}: {
+  automatic: boolean;
+  save: SaveDraft;
+  saveBlocked?: boolean;
+}) {
   const formRef = useRef<HTMLFormElement>(null);
+  const blocked = useRef(saveBlocked);
+  useLayoutEffect(() => {
+    blocked.current = saveBlocked;
+  }, [saveBlocked]);
   const queueRef = useRef<Queue>({
     active: false,
     mounted: true,
@@ -73,6 +85,10 @@ export function useDraftAutosave({ automatic, save }: { automatic: boolean; save
     const queue = queueRef.current;
     const form = formRef.current;
     if (!queue.mounted || !form) return;
+    if (blocked.current) {
+      if (trigger === "manual") queue.next = "manual";
+      return;
+    }
     if (queue.active) {
       if (trigger === "manual") queue.next = "manual";
       return;
@@ -150,6 +166,21 @@ export function useDraftAutosave({ automatic, save }: { automatic: boolean; save
       window.removeEventListener("online", reconnect);
     };
   }, []);
+
+  const resumeSave = useEffectEvent(() => {
+    const queue = queueRef.current;
+    if (queue.active) return;
+    if (queue.next === "manual") {
+      queue.next = null;
+      void run("manual");
+      return;
+    }
+    retryOnReconnect();
+  });
+
+  useEffect(() => {
+    if (!saveBlocked) resumeSave();
+  }, [saveBlocked]);
 
   function markEdited() {
     const queue = queueRef.current;

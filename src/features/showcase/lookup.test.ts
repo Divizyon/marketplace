@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { toLookup, type PublicProductRow } from "./lookup";
 
 const row = (over: Partial<PublicProductRow> = {}): PublicProductRow => ({
+  id: "00000000-0000-4000-8000-000000000001",
   name: "Örnek",
   summary: "Özet",
   description: "Açıklama",
@@ -16,7 +17,10 @@ describe("toLookup", () => {
   it("Yayında ürünü açar", () => {
     const r = toLookup(row());
     expect(r.kind).toBe("found");
-    if (r.kind === "found") expect(r.product.isArchived).toBe(false);
+    if (r.kind === "found") {
+      expect(r.product.isArchived).toBe(false);
+      expect(r.productId).toBe(row().id);
+    }
   });
 
   it("Arşivlendi ürünü arşiv işaretiyle açar", () => {

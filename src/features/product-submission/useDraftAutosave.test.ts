@@ -19,13 +19,17 @@ function setup(automatic = true, updatedAt = V1) {
     input.value = value;
     form.append(input);
   }
-  const { result, unmount } = renderHook(() => useDraftAutosave({ automatic, save }));
+  const { result, unmount, rerender } = renderHook(
+    ({ saveBlocked }) => useDraftAutosave({ automatic, save, saveBlocked }),
+    { initialProps: { saveBlocked: false } },
+  );
   result.current.formRef.current = form;
   return {
     result,
     save,
     online,
     unmount,
+    setSaveBlocked: (saveBlocked: boolean) => act(async () => rerender({ saveBlocked })),
     edit(value: string) {
       form.querySelector<HTMLInputElement>('[name="name"]')!.value = value;
       act(() => result.current.markEdited());
@@ -114,6 +118,25 @@ describe("useDraftAutosave", () => {
     await reconnect();
     expect(save).toHaveBeenCalledOnce();
     expect(save.mock.calls[0][1].get("name")).toBe("Yerelde bekleyen değer");
+    expect(result.current.state.success).toBe(true);
+  });
+
+  it("görsel yüklemesi varken bağlantı dönse bile kaydetmez ve yükleme bitince bir kez dener", async () => {
+    const { edit, online, reconnect, result, save, setSaveBlocked, submit } = setup(false);
+    online.mockReturnValue(false);
+    edit("Bekleyen taslak");
+    await submit();
+    expect(result.current.retryAvailable).toBe(true);
+    await setSaveBlocked(true);
+
+    online.mockReturnValue(true);
+    await reconnect();
+    await act(async () => result.current.retry());
+    expect(save).not.toHaveBeenCalled();
+
+    await setSaveBlocked(false);
+    await reconnect();
+    expect(save).toHaveBeenCalledOnce();
     expect(result.current.state.success).toBe(true);
   });
 

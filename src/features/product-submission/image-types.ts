@@ -1,0 +1,23 @@
+/** Görsel türü: `product_images.kind` (divizyon-veri · `product_images_kind_check`). */
+export type ImageKind = "cover" | "gallery";
+
+/** Kapak için seçilen 16:9 alan; orijinal görselin (EXIF yönü uygulanmış) pikselleriyle. */
+export type CropArea = { x: number; y: number; width: number; height: number };
+
+/** Görselin piksel boyutu. */
+export type ImageSize = { width: number; height: number };
+
+/**
+ * Ekranda gösterilen görsel. `url` kısa ömürlü imzalı URL'dir (ADR v8 §4.3); üretilemezse `null`
+ * (görsel kayıtlı ama önizleme gösterilemez).
+ */
+export type ProductImageView = {
+  id: string;
+  kind: ImageKind;
+  position: number;
+  url: string | null;
+};
+
+/** Route handler'ın JSON yanıtı. Hata mesajı Türkçe ve kullanıcıya gösterilebilir. */
+export type ImageUploadResponse =
+  { ok: true; image: ProductImageView } | { ok: false; error: string };
