@@ -126,20 +126,6 @@ export function checkImagesComplete(images: readonly { kind: string }[]): string
   return missing;
 }
 
-/**
- * İstenen galeri sırası mevcut galeriyle aynı görsel kümesi mi (eksik, fazla, tekrar yok)?
- * Eşzamanlı bir ekleme ya da silme olduysa küme tutmaz; sıra yazılmaz (AC-1.2.1-05).
- */
-export function isSameGallerySet(
-  currentIds: readonly string[],
-  orderedIds: readonly string[],
-): boolean {
-  if (currentIds.length !== orderedIds.length) return false;
-  const requested = new Set(orderedIds);
-  if (requested.size !== orderedIds.length) return false;
-  return currentIds.every((id) => requested.has(id));
-}
-
 /** Galeride `index`'teki görseli bir adım öne (-1) ya da geriye (+1) taşır; sınırda aynı diziyi döndürür. */
 export function moveItem<T>(items: readonly T[], index: number, step: -1 | 1): T[] {
   const target = index + step;

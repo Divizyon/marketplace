@@ -1,17 +1,41 @@
 "use server";
 
+import type { SupabaseClient as BaseSupabaseClient } from "@supabase/supabase-js";
 import { requireProductMember } from "@/lib/auth/permissions";
 import { requireUser } from "@/lib/auth/session";
+import type { Database } from "@/lib/database.types";
 import { createClient } from "@/lib/supabase/server";
 import type { ProductStatus } from "@/shared/product-status";
-import { canUploadImages, IMAGE_BUCKET, isSameGallerySet } from "./image-rules";
+import { listProductImages } from "./image-queries";
+import { canUploadImages, IMAGE_BUCKET } from "./image-rules";
 import { parseGalleryOrder } from "./image-schemas";
+import type { ProductImageView } from "./image-types";
 import { isUuid } from "./team-schemas";
 
-/** Görsel yönetimi action'larının sonucu. Hata mesajı Türkçe ve kullanıcıya gösterilebilir. */
-export type ImageActionResult = { ok: true } | { ok: false; error: string };
+/**
+ * Görsel yönetimi action'larının sonucu. Hata mesajı Türkçe ve kullanıcıya gösterilebilir.
+ * `images`: galeri başka oturumda değiştiyse güncel görsel listesi; ekran bununla yenilenir.
+ */
+export type ImageActionResult =
+  { ok: true } | { ok: false; error: string; images?: ProductImageView[] };
 
 type SupabaseClient = Awaited<ReturnType<typeof createClient>>;
+
+/**
+ * `reorder_product_images` (divizyon-veri #116, ortak dev'de uygulandı; imza
+ * `20261211010000_marketplace_galeri_sirasi.sql`'den). Fonksiyon `lib/database.types.ts`'te henüz
+ * yok: tipleri Tech Lead üretecek (7 Ara). Tipler gelince bu tip ve cast silinir.
+ */
+type DatabaseWithReorder = Omit<Database, "marketplace"> & {
+  marketplace: Omit<Database["marketplace"], "Functions"> & {
+    Functions: Database["marketplace"]["Functions"] & {
+      reorder_product_images: {
+        Args: { p_product_id: string; p_ordered_ids: string[] };
+        Returns: boolean | null;
+      };
+    };
+  };
+};
 
 // "use server" dosyası yalnızca async fonksiyon dışa açabilir; mesajlar bu yüzden yerel.
 const MESSAGES = {
@@ -20,6 +44,8 @@ const MESSAGES = {
   notEditable:
     "Bu üründe görseller şu an değiştirilemez. Görseller yalnızca Taslak ve Yayından Kaldırıldı ürünlerde düzenlenebilir.",
   conflict: "Görseller başka bir oturumda değişmiş. Sayfayı yenileyip tekrar deneyin.",
+  orderConflict:
+    "Galeri başka bir oturumda değişmiş; güncel galeri yüklendi. Sırayı yeniden düzenleyip tekrar deneyin.",
   deleteFailed: "Görsel şu an silinemedi. Lütfen tekrar deneyin.",
   failed: "İşlem şu an yapılamadı. Lütfen tekrar deneyin.",
   reorderFailed: "Galeri sırası şu an kaydedilemedi. Sayfayı yenileyip tekrar deneyin.",
@@ -74,15 +100,13 @@ export async function deleteProductImage(
 
 /**
  * Galeri sırasını kaydeder (T-008 · AC-1.2.1-05). `orderedIds`: galerideki görsellerin tamamı, yeni
- * sırayla. Sıralar 1'den ardışık yazılır (kapak her zaman 0).
+ * sırayla. Kapak sıralamaya girmez.
  *
  *  1) kimlik ve dizi biçimi → oturum → ürün ekibi üyeliği → ürün durumu (silme ile aynı)
- *  2) mevcut galeri okunur; istenen dizi aynı küme değilse (eşzamanlı ekleme/silme) yazılmaz
- *  3) her satır güncellenir. Satır güncellenmezse kullanıcıya sayfayı yenilemesi söylenir.
- *
- * shortcut: güncellemeler tek işlemde (transaction) değil; ara hata sırayı karışık bırakabilir ama
- * görsel kaybolmaz, yeni sıra tekrar kaydedilebilir. Atomik sıra için veritabanı fonksiyonu
- * (`divizyon-veri`) gerekir.
+ *  2) `reorder_product_images`: ürün ve galeri satırlarını kilitler, kümeyi denetler ve sırayı
+ *     1'den ardışık, tek işlemde yazar (Tech Lead, 7 Ara). Uygulamanın doğrudan UPDATE izni yoktur.
+ *  3) `true` başarı. `null`: ürün koşulu ya da galeri kümesi değişmiş (eşzamanlı ekleme/silme);
+ *     hiçbir şey yazılmaz, güncel galeri okunup ekrana döndürülür.
  */
 export async function reorderGallery(
   productId: string,
@@ -97,42 +121,20 @@ export async function reorderGallery(
   const editable = await checkEditable(supabase, productId);
   if (editable) return editable;
 
-  const current = await supabase
+  // İmza tiplerde yok (yukarıdaki not); tipler gelince cast kalkar.
+  const { data, error } = await (supabase as unknown as BaseSupabaseClient<DatabaseWithReorder>)
     .schema("marketplace")
-    .from("product_images")
-    .select("id")
-    .eq("product_id", productId)
-    .eq("kind", "gallery");
-  if (current.error) {
-    log("reorderGallery · product_images", current.error.message);
+    .rpc("reorder_product_images", { p_product_id: productId, p_ordered_ids: order });
+  if (error) {
+    log("reorderGallery · reorder_product_images", error.message);
     return failure(MESSAGES.reorderFailed);
   }
-  if (
-    !isSameGallerySet(
-      current.data.map((r) => r.id),
-      order,
-    )
-  )
-    return failure(MESSAGES.conflict);
+  if (data === true) return { ok: true };
 
-  const results = await Promise.all(
-    order.map((id, index) =>
-      supabase
-        .schema("marketplace")
-        .from("product_images")
-        .update({ position: index + 1 })
-        .eq("id", id)
-        .eq("product_id", productId)
-        .eq("kind", "gallery")
-        .select("id"),
-    ),
-  );
-  const failed = results.find((r) => r.error || r.data.length === 0);
-  if (failed) {
-    if (failed.error) log("reorderGallery · update", failed.error.message);
-    return failure(failed.error ? MESSAGES.reorderFailed : MESSAGES.conflict);
-  }
-  return { ok: true };
+  const fresh = await listProductImages(productId);
+  return fresh.ok
+    ? { ok: false, error: MESSAGES.orderConflict, images: fresh.data }
+    : failure(MESSAGES.conflict);
 }
 
 /** Ürün görselleri düzenlenebilir durumda mı? Değilse hata sonucu, düzenlenebilirse `null`. */

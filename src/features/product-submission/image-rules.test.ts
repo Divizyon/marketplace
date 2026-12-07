@@ -7,7 +7,6 @@ import {
   formatMegabytes,
   IMAGE_MESSAGES,
   isLargeEnoughForCover,
-  isSameGallerySet,
   MAX_IMAGE_BYTES,
   moveItem,
 } from "./image-rules";
@@ -111,19 +110,6 @@ describe("checkImagesComplete (AC-1.2.1-01, AC-1.2.1-05)", () => {
       "En az 2 galeri görseli ekleyin (1 eksik).",
     ]);
     expect(checkImagesComplete([])).toHaveLength(2);
-  });
-});
-
-describe("isSameGallerySet", () => {
-  it("aynı küme farklı sırada kabul edilir", () => {
-    expect(isSameGallerySet(["a", "b", "c"], ["c", "a", "b"])).toBe(true);
-  });
-
-  it("eksik, fazla ya da tekrarlı dizi reddedilir", () => {
-    expect(isSameGallerySet(["a", "b"], ["a"])).toBe(false);
-    expect(isSameGallerySet(["a", "b"], ["a", "b", "c"])).toBe(false);
-    expect(isSameGallerySet(["a", "b"], ["a", "a"])).toBe(false);
-    expect(isSameGallerySet(["a", "b"], ["a", "x"])).toBe(false);
   });
 });
 

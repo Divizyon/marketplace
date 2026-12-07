@@ -65,8 +65,8 @@ function readNonNegativeInt(formData: FormData, name: string): number | null {
 
 /**
  * Galeri sırası isteği (T-008 · AC-1.2.1-05): görsel kimliklerinin dizisi, yeni sırayla.
- * 1–8 eleman, her biri uuid, tekrarsız. Geçersizse `null`. Mevcut galeriyle aynı küme olduğu
- * sunucuda veritabanından okunan satırlarla ayrıca denetlenir (`isSameGallerySet`).
+ * 1–8 eleman, her biri uuid, tekrarsız. Geçersizse `null`. Mevcut galeriyle aynı küme olduğunu
+ * veritabanı fonksiyonu (`reorder_product_images`) kilit altında denetler.
  */
 export function parseGalleryOrder(value: unknown): string[] | null {
   if (!Array.isArray(value) || value.length === 0 || value.length > GALLERY_LIMITS.max) return null;

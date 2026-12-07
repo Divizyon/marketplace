@@ -211,11 +211,15 @@ kapak değiştirme ve galeri sırası. Action'lar `image-actions.ts`'te; ekran `
   (AGENTS.md · Açık konular). Görsel zaten silinmişse başarı döner (mükerrer tıklama).
 - **Kapak değiştirme:** kapak silinir, yükleme alanı yeniden açılır; yeni kapak yüklenir.
 - **Galeri sırası (`reorderGallery`):** "Öne al / Geri al" düğmeleri (sürükle-bırak için paket
-  gerekir, seçilmedi). Her tıklamada tüm galeri sırası gönderilir; sunucu mevcut galeriyle aynı küme
-  olduğunu denetler (`isSameGallerySet`) ve sıraları 1'den ardışık yazar. Küme tutmazsa ya da bir satır
-  güncellenmezse "başka bir oturumda değişmiş" döner. Yükleme sürerken sıra değiştirilemez.
-  **shortcut:** güncellemeler tek işlemde değil; atomik sıra için `divizyon-veri`'de bir fonksiyon
-  gerekir. Silmeden sonra sıralarda boşluk kalabilir; görüntüleme sıraya göre yapılır.
+  gerekir, seçilmedi). Her tıklamada tüm galeri sırası `marketplace.reorder_product_images`
+  (divizyon-veri #116) ile tek işlemde kaydedilir: fonksiyon ürünü ve galeri satırlarını kilitler,
+  kümenin mevcut galeriyle aynı olduğunu denetler ve sıraları 1'den ardışık yazar. Uygulamanın
+  `product_images` üzerinde UPDATE izni yoktur. `true` başarı; `null` (ürün durumu ya da galeri başka
+  oturumda değişmiş) olursa güncel galeri okunup ekrana döner ve tekrar deneme mesajı gösterilir.
+  Sıra kaydedilirken seçilen dosyalar kuyrukta bekler; yükleme sürerken sıra değiştirilemez.
+  Fonksiyon `lib/database.types.ts`'te henüz yok; `image-actions.ts`'teki yerel tip, tipler
+  üretilince kalkar. Yeni galeri görselinin sırasını veritabanı tetikleyicisi atar (sona ekler).
+  Silmeden sonra sıralarda boşluk kalabilir; görüntüleme sıraya göre yapılır.
 - **Eksik kontrolü (`checkImagesComplete`):** kapak yoksa ya da galeri 2'nin altındaysa ekranda
   "İncelemeye göndermeden önce" uyarısı. **Gönderimin sunucuda engellenmesi T-014'te** (incelemeye
   gönderme akışı henüz yok): gönderim action'ı bu kuralı ürünün görselleriyle çağırmalı.

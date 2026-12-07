@@ -13,10 +13,9 @@ vi.mock("@/lib/auth/permissions", () => ({
 type DbError = { code?: string; message: string } | null;
 let productResult: { data: { status: string } | null; error: DbError };
 let deleteResult: { data: { storage_key: string }[] | null; error: DbError };
-let galleryResult: { data: { id: string }[] | null; error: DbError };
-let updateResult: (id: string) => { data: { id: string }[] | null; error: DbError };
+let rpcResult: { data: boolean | null; error: DbError };
 const deleted = vi.fn();
-const updated = vi.fn();
+const rpc = vi.fn();
 const removed = vi.fn();
 let removeResult: { data: unknown; error: DbError };
 
@@ -41,18 +40,16 @@ vi.mock("@/lib/supabase/server", () => ({
       from: (table: string) => {
         if (table === "products") return { select: () => chain(() => productResult) };
         return {
-          select: () => chain(() => galleryResult),
           delete: () =>
             chain((filters) => {
               deleted(filters);
               return deleteResult;
             }),
-          update: (values: unknown) =>
-            chain((filters) => {
-              updated(values, filters);
-              return updateResult(filters.id as string);
-            }),
         };
+      },
+      rpc: async (name: string, args: unknown) => {
+        rpc(name, args);
+        return rpcResult;
       },
     }),
     storage: {
@@ -64,6 +61,11 @@ vi.mock("@/lib/supabase/server", () => ({
       }),
     },
   }),
+}));
+
+const listProductImages = vi.fn();
+vi.mock("./image-queries", () => ({
+  listProductImages: (id: string) => listProductImages(id),
 }));
 
 const { deleteProductImage, reorderGallery } = await import("./image-actions");
@@ -78,8 +80,8 @@ beforeEach(() => {
   requireProductMember.mockResolvedValue(undefined);
   productResult = { data: { status: "draft" }, error: null };
   deleteResult = { data: [{ storage_key: `${PRODUCT_ID}/a.png` }], error: null };
-  galleryResult = { data: [{ id: IMG(1) }, { id: IMG(2) }, { id: IMG(3) }], error: null };
-  updateResult = (id) => ({ data: [{ id }], error: null });
+  rpcResult = { data: true, error: null };
+  listProductImages.mockResolvedValue({ ok: true, data: [] });
   removeResult = { data: [], error: null };
 });
 
@@ -148,41 +150,55 @@ describe("deleteProductImage (AC-1.2.1-05)", () => {
 });
 
 describe("reorderGallery (AC-1.2.1-05)", () => {
-  it("sıraları 1'den ardışık yazar", async () => {
+  it("sırayı reorder_product_images ile tek çağrıda kaydeder; true başarıdır", async () => {
     const result = await reorderGallery(PRODUCT_ID, [IMG(3), IMG(1), IMG(2)]);
     expect(result).toEqual({ ok: true });
-    expect(updated).toHaveBeenCalledTimes(3);
-    expect(updated).toHaveBeenCalledWith(
-      { position: 1 },
-      { id: IMG(3), product_id: PRODUCT_ID, kind: "gallery" },
-    );
-    expect(updated).toHaveBeenCalledWith(
-      { position: 3 },
-      { id: IMG(2), product_id: PRODUCT_ID, kind: "gallery" },
-    );
+    expect(rpc).toHaveBeenCalledTimes(1);
+    expect(rpc).toHaveBeenCalledWith("reorder_product_images", {
+      p_product_id: PRODUCT_ID,
+      p_ordered_ids: [IMG(3), IMG(1), IMG(2)],
+    });
+    expect(listProductImages).not.toHaveBeenCalled();
   });
 
   it("geçersiz diziyi oturuma gitmeden reddeder", async () => {
     expect((await reorderGallery(PRODUCT_ID, [IMG(1), IMG(1)])).ok).toBe(false);
     expect((await reorderGallery(PRODUCT_ID, "x")).ok).toBe(false);
     expect(requireUser).not.toHaveBeenCalled();
+    expect(rpc).not.toHaveBeenCalled();
   });
 
-  it("galeri başka oturumda değiştiyse (farklı küme) yazmaz", async () => {
+  it("null gelirse güncel galeriyi okur ve tekrar deneme mesajıyla döndürür", async () => {
+    rpcResult = { data: null, error: null };
+    const fresh = [{ id: IMG(1), kind: "gallery", position: 1, url: "https://imza.test/1" }];
+    listProductImages.mockResolvedValue({ ok: true, data: fresh });
     const result = await reorderGallery(PRODUCT_ID, [IMG(1), IMG(2)]);
-    expect(result).toMatchObject({ ok: false, error: expect.stringMatching(/başka bir oturumda/) });
-    expect(updated).not.toHaveBeenCalled();
+    expect(listProductImages).toHaveBeenCalledWith(PRODUCT_ID);
+    expect(result).toEqual({
+      ok: false,
+      error: expect.stringMatching(/başka bir oturumda.*tekrar deneyin/),
+      images: fresh,
+    });
   });
 
-  it("yayındaki üründe yazmaz", async () => {
+  it("null gelir ve galeri okunamazsa sayfayı yenileme mesajı döner", async () => {
+    rpcResult = { data: null, error: null };
+    listProductImages.mockResolvedValue({ ok: false, error: "x" });
+    const result = await reorderGallery(PRODUCT_ID, [IMG(1), IMG(2)]);
+    expect(result).toEqual({ ok: false, error: expect.stringMatching(/Sayfayı yenileyip/) });
+  });
+
+  it("yayındaki üründe çağırmaz", async () => {
     productResult = { data: { status: "published" }, error: null };
     expect((await reorderGallery(PRODUCT_ID, [IMG(1), IMG(2), IMG(3)])).ok).toBe(false);
-    expect(updated).not.toHaveBeenCalled();
+    expect(rpc).not.toHaveBeenCalled();
   });
 
-  it("bir satır güncellenmezse çakışma bildirir", async () => {
-    updateResult = (id) => ({ data: id === IMG(2) ? [] : [{ id }], error: null });
-    const result = await reorderGallery(PRODUCT_ID, [IMG(1), IMG(2), IMG(3)]);
-    expect(result).toMatchObject({ ok: false, error: expect.stringMatching(/başka bir oturumda/) });
+  it("veritabanı hatasında genel mesaj döner, hata kaydedilir", async () => {
+    rpcResult = { data: null, error: { code: "42501", message: "yetki" } };
+    const result = await reorderGallery(PRODUCT_ID, [IMG(1), IMG(2)]);
+    expect(result).toEqual({ ok: false, error: expect.stringMatching(/kaydedilemedi/) });
+    expect(listProductImages).not.toHaveBeenCalled();
+    expect(console.error).toHaveBeenCalled();
   });
 });

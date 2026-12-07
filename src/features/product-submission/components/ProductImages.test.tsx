@@ -282,6 +282,23 @@ describe("ProductImages · yönetim (T-008 · AC-1.2.1-05)", () => {
     expect(galleryOrder()).toEqual(["https://imza.test/g1", "https://imza.test/g2"]);
   });
 
+  it("galeri başka oturumda değiştiyse sunucunun döndürdüğü güncel galeriyi gösterir", async () => {
+    saveGalleryOrder.mockResolvedValue({
+      ok: false,
+      error: "Galeri başka bir oturumda değişmiş; güncel galeri yüklendi.",
+      images: [COVER, galleryImage(1), galleryImage(2), galleryImage(3)],
+    });
+    setup([COVER, galleryImage(1), galleryImage(2)]);
+    await userEvent.click(screen.getByRole("button", { name: "Galeri görseli 2: öne al" }));
+
+    expect(screen.getByRole("alert")).toHaveTextContent("güncel galeri yüklendi");
+    expect(galleryOrder()).toEqual([
+      "https://imza.test/g1",
+      "https://imza.test/g2",
+      "https://imza.test/g3",
+    ]);
+  });
+
   it("yükleme sürerken sıra değiştirilemez", async () => {
     setup([COVER, galleryImage(1), galleryImage(2)]);
     await userEvent.upload(screen.getByLabelText("Galeri görseli ekle"), png("a.png"));

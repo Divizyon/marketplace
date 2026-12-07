@@ -196,6 +196,8 @@ export function ProductImages({
         if (unmountedRef.current) return;
         if (!result.ok) {
           setActionError(result.error);
+          // Galeri başka oturumda değişmişse sunucunun döndürdüğü güncel galeri gösterilir.
+          if (result.images) setImages(result.images);
           return;
         }
         // Güncel listeye uygulanır: kayıt sürerken eklenen görsel kaybolmaz.
