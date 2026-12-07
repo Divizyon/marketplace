@@ -76,7 +76,7 @@ export async function submitProduct(
     links,
     images: product.images,
     imagesUploading: false,
-    memberCount: product.memberCount,
+    team: product.team,
   });
 
   if (!isSubmittable(items)) {

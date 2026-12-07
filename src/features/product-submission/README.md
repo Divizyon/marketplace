@@ -240,8 +240,11 @@ Taslak üründe düzenleme ekranının üstünde canlı kontrol listesi, altınd
 
 - **Kurallar (`submission-checklist.ts`, saf):** Ad, özet, açıklama, kategori, platform, kaynak,
   sayfa adresi (zorunluluk ve sınırlar `schemas.ts`'ten); en az bir çalışan Canlı Demo, App Store
-  ya da Play Store bağlantısı; kapak ve en az 2 galeri görseli; en az 1 ürün ekibi üyesi. Sprint ve
-  partner yayın onayı listede yok (PO, 7 Ara: alanlar şemada yok; partner onayı yayımlama adımında).
+  ya da Play Store bağlantısı; kapak ve en az 2 galeri görseli; en az 1 ürün ekibi üyesi ve tüm
+  üyelerin proje rolü seçilmiş (AC-1.3.1-02; Ürün Sahibi rolsüz eklendiği için rolünü seçene kadar
+  madde eksiktir). Kaynak `partner_project` ise partner zorunludur; başka kaynakta madde listede
+  yoktur. Sprint ve partner yayın onayı listede yok (PO, 7 Ara: sprint alanı şemada yok; partner
+  onayı yayımlama adımında).
   Durumlar `done`, `missing`, `invalid`, `pending`; bağlantı kontrol edilmemişse ya da görsel
   yükleniyorsa `pending`, tamam sayılmaz (AC-1.5.1-02).
 - **Ekran (`ProductEditPanel`):** liste formun o anki değerleriyle (`ProductForm.onFieldsChange`),
@@ -268,5 +271,10 @@ Taslak üründe düzenleme ekranının üstünde canlı kontrol listesi, altınd
 - **`SLACK_REVIEW_WEBHOOK_URL`:** `lib/env.ts`'te isteğe bağlı okunması Tech Lead onayı bekliyor.
 - **Yayından Kaldırıldı üründe yeniden gönderim (US-2.5.2):** kapsamı PO'ya soruldu; liste ve buton
   şimdilik yalnızca taslakta.
+- **Platform çoklu seçim:** PO platformu çoklu seçim (en az 1) istedi; `products.platform` tek
+  kolon olduğu için şema değişikliği gerekiyor, Tech Lead'e soruldu. Liste şimdilik tek değeri
+  denetler.
+- **Kaynak kodu:** partner kuralı `sources` sözlüğünde `partner_project` kodunu bekler; dev'de
+  sözlük boş.
 - **Yerleşim:** PO masaüstünde formun yanında sabit panel istedi; CSS yaklaşımı seçilmediği için
   liste formun üstünde açılır-kapanır kutudur.

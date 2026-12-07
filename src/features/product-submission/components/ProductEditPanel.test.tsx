@@ -103,7 +103,7 @@ function setup(
       hasLiveEligibleLink={false}
       images={images}
       links={links}
-      memberCount={1}
+      team={{ memberCount: 1, missingRoleCount: 0 }}
       markedFields={markedFields}
       deleteAction={deleteAction}
       submitAction={submitAction}

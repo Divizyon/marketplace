@@ -8,6 +8,8 @@ import {
   type ChecklistItem,
   IMAGES_ANCHOR,
   isSubmittable,
+  missingRoleMessage,
+  PARTNER_SOURCE,
   readChecklistFields,
 } from "./submission-checklist";
 
@@ -23,11 +25,12 @@ const COMPLETE: ChecklistInput = {
     platform: "web",
     source: "sprint_case",
     slug: "ornek-urun",
+    partner_id: null,
   },
   links: [{ link_type: "live_demo", check_status: "ok" }],
   images: [{ kind: "cover" }, { kind: "gallery" }, { kind: "gallery" }],
   imagesUploading: false,
-  memberCount: 1,
+  team: { memberCount: 1, missingRoleCount: 0 },
 };
 
 const build = (patch: Partial<ChecklistInput> = {}) =>
@@ -46,7 +49,7 @@ describe("buildSubmissionChecklist (AC-1.5.1-01)", () => {
     expect(isSubmittable(items)).toBe(true);
   });
 
-  it("sprint ve partner yayın onayı listede yok (PO, 7 Ara)", () => {
+  it("sprint listede yok; partner yalnızca partner projesinde (PO, 7 Ara)", () => {
     const ids = build().map((i) => i.id);
     expect(ids).not.toContain("sprint");
     expect(ids).not.toContain("partner_id");
@@ -169,14 +172,59 @@ describe("görsel maddeleri (AC-1.2.1-01, AC-1.2.1-05)", () => {
   });
 });
 
-describe("ürün ekibi maddesi", () => {
+describe("partner maddesi (PO, 7 Ara)", () => {
+  const partnerProject = (partner_id: string | null) =>
+    build({ fields: { ...COMPLETE.fields, source: PARTNER_SOURCE, partner_id } });
+
+  it("kaynak partner projesiyse partner seçilmeden gönderilemez", () => {
+    const items = partnerProject(null);
+    expect(item(items, "partner_id")).toMatchObject({
+      state: "missing",
+      message: CHECKLIST_MESSAGES.partnerMissing,
+      target: { kind: "field", field: "partner_id" },
+    });
+    expect(isSubmittable(items)).toBe(false);
+    // Kaynak maddesinin hemen ardından gelir.
+    const ids = items.map((i) => i.id);
+    expect(ids.indexOf("partner_id")).toBe(ids.indexOf("slug") + 1);
+  });
+
+  it("partner seçilince tamamdır", () => {
+    const items = partnerProject("partner-1");
+    expect(item(items, "partner_id").state).toBe("done");
+    expect(isSubmittable(items)).toBe(true);
+  });
+
+  it("kaynak değişince partner maddesi listeden kalkar", () => {
+    expect(partnerProject(null).map((i) => i.id)).toContain("partner_id");
+    expect(
+      build({ fields: { ...COMPLETE.fields, partner_id: null } }).map((i) => i.id),
+    ).not.toContain("partner_id");
+  });
+});
+
+describe("ürün ekibi maddesi (PO, 7 Ara · AC-1.3.1-02)", () => {
   it("üye yoksa eksik; ekip sayfasına odak parametresiyle götürür", () => {
-    const members = item(build({ memberCount: 0 }), "members");
-    expect(members.state).toBe("missing");
+    const members = item(build({ team: { memberCount: 0, missingRoleCount: 0 } }), "members");
+    expect(members).toMatchObject({ state: "missing", message: CHECKLIST_MESSAGES.memberMissing });
     expect(members.target).toEqual({
       kind: "page",
       href: `/products/${PRODUCT_ID}/team?focus=team`,
     });
+  });
+
+  it("rolü seçilmemiş üye varsa eksik; ekip sayfasına götürür", () => {
+    const items = build({ team: { memberCount: 3, missingRoleCount: 2 } });
+    const members = item(items, "members");
+    expect(members).toMatchObject({ state: "missing", message: missingRoleMessage(2) });
+    expect(members.message).toContain("2 üyenin");
+    expect(members.target).toEqual({ kind: "page", href: `/products/${PRODUCT_ID}/team` });
+    expect(isSubmittable(items)).toBe(false);
+  });
+
+  it("yalnızca Ürün Sahibi varsa ve rolü seçiliyse tamamdır", () => {
+    expect(item(build(), "members").state).toBe("done");
+    expect(missingRoleMessage(1)).toContain("Bir üyenin");
   });
 });
 

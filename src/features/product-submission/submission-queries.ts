@@ -4,7 +4,7 @@ import type { ProductStatus } from "@/shared/product-status";
 import { fail, ok, type Result } from "@/shared/result";
 import { listProductLinks } from "./links-queries";
 import type { ProductLink } from "./links-types";
-import type { ChecklistField } from "./submission-checklist";
+import type { ChecklistField, TeamSummary } from "./submission-checklist";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -15,7 +15,7 @@ export type SubmissionCandidate = {
   fields: Record<ChecklistField, string | null>;
   links: ProductLink[];
   images: { kind: string }[];
-  memberCount: number;
+  team: TeamSummary;
 };
 
 export type SubmissionLookup =
@@ -23,7 +23,7 @@ export type SubmissionLookup =
 
 /**
  * Gönderim adayı: ürünün durumu, sürümü, listedeki alanlar, bağlantılar, görsel türleri ve ekip
- * üyesi sayısı. Silinmiş ya da bulunamayan ürün `not_found`. Oturumla çalışır (RLS); yetki
+ * özeti (üye sayısı, rolü seçilmemiş üye sayısı). Silinmiş ya da bulunamayan ürün `not_found`. Oturumla çalışır (RLS); yetki
  * kontrolü çağıranda `requireProductMember` ile yapılır.
  */
 export async function getSubmissionCandidate(id: string): Promise<Result<SubmissionLookup>> {
@@ -34,15 +34,14 @@ export async function getSubmissionCandidate(id: string): Promise<Result<Submiss
   const [product, images, members, links] = await Promise.all([
     db
       .from("products")
-      .select("status, updated_at, name, summary, description, category, platform, source, slug")
+      .select(
+        "status, updated_at, name, summary, description, category, platform, source, slug, partner_id",
+      )
       .eq("id", id)
       .eq("is_deleted", false)
       .maybeSingle(),
     db.from("product_images").select("kind").eq("product_id", id),
-    db
-      .from("product_members")
-      .select("user_id", { count: "exact", head: true })
-      .eq("product_id", id),
+    db.from("product_members").select("project_role").eq("product_id", id),
     listProductLinks(id),
   ]);
   const error = product.error ?? images.error ?? members.error;
@@ -63,25 +62,32 @@ export async function getSubmissionCandidate(id: string): Promise<Result<Submiss
       fields: fields satisfies Record<ChecklistField, string | null>,
       links: links.data,
       images: images.data ?? [],
-      memberCount: members.count ?? 0,
+      team: summarizeTeam(members.data ?? []),
     },
   });
 }
 
+function summarizeTeam(members: readonly { project_role: string | null }[]): TeamSummary {
+  return {
+    memberCount: members.length,
+    missingRoleCount: members.filter((m) => !m.project_role?.trim()).length,
+  };
+}
+
 /**
- * Düzenleme ekranındaki canlı liste için ekip üyesi sayısı. Okuma hatası `fail` döner.
- * Oturumla çalışır (RLS); yetki kontrolü çağıranda yapılır.
+ * Düzenleme ekranındaki canlı liste için ekip özeti: üye sayısı ve proje rolü seçilmemiş üye
+ * sayısı. Okuma hatası `fail` döner. Oturumla çalışır (RLS); yetki kontrolü çağıranda yapılır.
  */
-export async function countProductMembers(productId: string): Promise<Result<number>> {
+export async function getTeamSummary(productId: string): Promise<Result<TeamSummary>> {
   const supabase = await createClient();
-  const { count, error } = await supabase
+  const { data, error } = await supabase
     .schema("marketplace")
     .from("product_members")
-    .select("user_id", { count: "exact", head: true })
+    .select("project_role")
     .eq("product_id", productId);
   if (error) {
-    console.error("[product-submission] countProductMembers:", error.message);
+    console.error("[product-submission] getTeamSummary:", error.message);
     return fail("Ürün ekibi şu an okunamadı.");
   }
-  return ok(count ?? 0);
+  return ok(summarizeTeam(data));
 }

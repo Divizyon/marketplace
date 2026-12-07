@@ -6,6 +6,8 @@
  * Kapsam (PO kararı, 7 Ara): sprint ve partner yayın onayı alanlar şemaya gelene kadar listede yer
  * almaz. Partner yayın onayı ürün ekibinin listesinde hiç olmaz (yayımlama adımındadır · AC-2.3.1-01).
  * Teknoloji etiketleri, olgunluk ve destek e-postası isteğe bağlıdır; eksik sayılmaz.
+ * Kaynak "Partner projesi" ise partner zorunludur; ekipte en az 1 üye olmalı ve tüm üyelerin proje
+ * rolü seçilmiş olmalı (PO, 7 Ara · AC-1.3.1-02). Ürün Sahibi'nin tek başına olması yeter.
  */
 import { GALLERY_LIMITS, IMAGE_MESSAGES } from "./image-rules";
 import { isCheckedLinkType } from "./links-schemas";
@@ -20,8 +22,8 @@ import {
 } from "./schemas";
 import type { ProductDraft } from "./types";
 
-/** Listede yer alan form alanları; sırası ekrandaki sıradır. */
-export const CHECKLIST_FIELDS = [
+/** Her zaman zorunlu form alanları; sırası ekrandaki sıradır. */
+const REQUIRED_FIELDS = [
   "name",
   "summary",
   "description",
@@ -29,6 +31,12 @@ export const CHECKLIST_FIELDS = [
   "platform",
   "source",
   "slug",
+] as const satisfies readonly (keyof ProductDraft)[];
+
+/** Listenin okuduğu form alanları: zorunlular ve koşullu zorunlu partner. */
+export const CHECKLIST_FIELDS = [
+  ...REQUIRED_FIELDS,
+  "partner_id",
 ] as const satisfies readonly (keyof ProductDraft)[];
 
 export type ChecklistField = (typeof CHECKLIST_FIELDS)[number];
@@ -41,7 +49,14 @@ const FIELD_LABELS: Record<ChecklistField, string> = {
   platform: "Platform",
   source: "Kaynak",
   slug: "Sayfa adresi",
+  partner_id: "Partner",
 };
+
+/**
+ * Partneri zorunlu kılan kaynak kodu (`sources.code`, PO 7 Ara). Değer sözlükten gelir; dev'de
+ * sözlük doldurulunca bu kodla eşleşmeli.
+ */
+export const PARTNER_SOURCE = "partner_project";
 
 /** Görseller bölümünün çapası: düzenleme ekranı bölümü bu id ile sarar (AC-1.5.1-03). */
 export const IMAGES_ANCHOR = "urun-gorselleri";
@@ -83,8 +98,11 @@ export type ChecklistInput = {
   images: readonly { kind: string }[] | null;
   /** Görsel yüklemesi sürüyor mu (ekranda); sunucuda her zaman `false`. */
   imagesUploading: boolean;
-  memberCount: number;
+  team: TeamSummary;
 };
+
+/** Ürün ekibinin özeti: üye sayısı ve proje rolü seçilmemiş üye sayısı. */
+export type TeamSummary = { memberCount: number; missingRoleCount: number };
 
 export const CHECKLIST_MESSAGES = {
   linkMissing: "Canlı demo, App Store ya da Google Play bağlantısı ekleyin.",
@@ -94,7 +112,15 @@ export const CHECKLIST_MESSAGES = {
   imagesUploading: "Görseller yükleniyor; yükleme bitince kontrol edilecek.",
   imagesUnavailable: "Görseller şu an okunamadı. Sayfayı yenileyip tekrar deneyin.",
   memberMissing: "Ürün ekibine en az bir üye ekleyin.",
+  partnerMissing: "Kaynak “Partner projesi” seçildiğinde partner zorunludur.",
 } as const;
+
+/** "N üyenin proje rolü seçilmemiş" mesajı (AC-1.3.1-02). */
+export function missingRoleMessage(count: number): string {
+  return count === 1
+    ? "Bir üyenin proje rolü seçilmemiş. Ekip sayfasından rolünü seçin."
+    : `${count} üyenin proje rolü seçilmemiş. Ekip sayfasından rollerini seçin.`;
+}
 
 /**
  * Formdaki bir alanın kuralı. Gönderim kuralları `checkProductSubmission`'dan (zorunluluk, alt sınır,
@@ -169,18 +195,50 @@ function checkImages(input: ChecklistInput): ChecklistItem[] {
   ];
 }
 
-function checkMembers(input: ChecklistInput): ChecklistItem {
-  const href = `/products/${input.productId}/team?${TEAM_FOCUS_PARAM.name}=${TEAM_FOCUS_PARAM.value}`;
-  const base = { id: "members", label: "Ürün ekibi", target: { kind: "page", href } } as const;
-  return input.memberCount >= 1
-    ? { ...base, state: "done", message: null }
-    : { ...base, state: "missing", message: CHECKLIST_MESSAGES.memberMissing };
+/**
+ * Kaynak "Partner projesi" ise partner seçilmiş olmalı (PO, 7 Ara). Başka kaynakta madde listede
+ * yer almaz (`null`).
+ */
+function checkPartner(input: ChecklistInput): ChecklistItem | null {
+  const source = input.fields.source === null ? "" : normalizeText(input.fields.source);
+  if (source !== PARTNER_SOURCE) return null;
+  const item = checkField("partner_id", input.fields.partner_id);
+  return item.state === "missing" ? { ...item, message: CHECKLIST_MESSAGES.partnerMissing } : item;
 }
 
-/** Kontrol listesi (AC-1.5.1-01): form alanları, bağlantı, görseller ve ürün ekibi, bu sırayla. */
+/**
+ * En az 1 üye ve tüm üyelerin proje rolü seçilmiş (PO, 7 Ara · AC-1.3.1-02). Üye yoksa ekip
+ * sayfasında "Üye ekle" vurgulanır; rol eksikse ekip sayfasına gidilir.
+ */
+function checkMembers(input: ChecklistInput): ChecklistItem {
+  const teamHref = `/products/${input.productId}/team`;
+  const label = "Ürün ekibi ve proje rolleri";
+  const { memberCount, missingRoleCount } = input.team;
+  if (memberCount < 1) {
+    const href = `${teamHref}?${TEAM_FOCUS_PARAM.name}=${TEAM_FOCUS_PARAM.value}`;
+    return {
+      id: "members",
+      label,
+      target: { kind: "page", href },
+      state: "missing",
+      message: CHECKLIST_MESSAGES.memberMissing,
+    };
+  }
+  const base = { id: "members", label, target: { kind: "page", href: teamHref } } as const;
+  return missingRoleCount > 0
+    ? { ...base, state: "missing", message: missingRoleMessage(missingRoleCount) }
+    : { ...base, state: "done", message: null };
+}
+
+/**
+ * Kontrol listesi (AC-1.5.1-01): form alanları (partner, kaynağa göre), bağlantı, görseller ve
+ * ürün ekibi, bu sırayla.
+ */
 export function buildSubmissionChecklist(input: ChecklistInput): ChecklistItem[] {
+  const partner = checkPartner(input);
   return [
-    ...CHECKLIST_FIELDS.map((field) => checkField(field, input.fields[field])),
+    ...REQUIRED_FIELDS.map((field) => checkField(field, input.fields[field])),
+    ...(partner ? [partner] : []),
     checkLinks(input),
     ...checkImages(input),
     checkMembers(input),

@@ -44,6 +44,7 @@ const COMPLETE_PRODUCT = {
     platform: "web",
     source: "sprint_case",
     slug: "ornek-urun",
+    partner_id: null,
   },
   links: [
     {
@@ -62,7 +63,7 @@ const COMPLETE_PRODUCT = {
     },
   ],
   images: [{ kind: "cover" }, { kind: "gallery" }, { kind: "gallery" }],
-  memberCount: 2,
+  team: { memberCount: 2, missingRoleCount: 0 },
 };
 
 function form(values: Record<string, string>) {
@@ -183,6 +184,25 @@ describe("submitProduct · kayıtlı veriyle kontrol listesi (AC-1.5.2-02)", () 
       slug: "Sayfa adresi en az 3 karakter olmalı.",
     });
     expect(state.failed?.map((f) => f.id)).toEqual(["summary", "slug", "cover", "gallery"]);
+  });
+
+  it("partner projesinde partner ve eksik üye rolü engeller (PO, 7 Ara)", async () => {
+    getSubmissionCandidate.mockResolvedValueOnce({
+      ok: true,
+      data: {
+        kind: "found",
+        product: {
+          ...COMPLETE_PRODUCT,
+          fields: { ...COMPLETE_PRODUCT.fields, source: "partner_project" },
+          team: { memberCount: 2, missingRoleCount: 1 },
+        },
+      },
+    });
+    const state = await submit();
+    expect(state.fieldErrors).toEqual({
+      partner_id: "Kaynak “Partner projesi” seçildiğinde partner zorunludur.",
+    });
+    expect(state.failed?.map((f) => f.id)).toEqual(["partner_id", "members"]);
   });
 
   it("kontroller tamamsa geçiş henüz yapılmaz, açık bir mesaj döner", async () => {

@@ -15,6 +15,7 @@ import {
   IMAGES_ANCHOR,
   isSubmittable,
   type SubmitProductState,
+  type TeamSummary,
 } from "../submission-checklist";
 import type { ProductFieldErrors, ProductFormOptions } from "../types";
 import { DeleteProductDialog } from "./DeleteProductDialog";
@@ -48,7 +49,7 @@ export function ProductEditPanel({
   initial,
   images,
   links,
-  memberCount,
+  team,
   markedFields,
   deleteAction,
   submitAction,
@@ -62,7 +63,7 @@ export function ProductEditPanel({
   /** Görseller okunamazsa form açık kalır, hata görsel bölümünde gösterilir (#49). */
   images: Result<ProductImageView[]>;
   links: Pick<ProductLink, "link_type" | "check_status">[];
-  memberCount: number;
+  team: TeamSummary;
   /** Geri çevirmede işaretlenen alanlar (AC-1.5.2-04); geri çevrilmemişse boş. */
   markedFields: readonly string[];
   deleteAction: (productId: string, expectedUpdatedAt: string) => Promise<FormState>;
@@ -93,9 +94,9 @@ export function ProductEditPanel({
         links,
         images: currentImages,
         imagesUploading: uploading,
-        memberCount,
+        team,
       }),
-    [productId, fields, links, currentImages, uploading, memberCount],
+    [productId, fields, links, currentImages, uploading, team],
   );
 
   const externalErrors: ProductFieldErrors = {};
