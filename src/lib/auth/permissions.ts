@@ -25,15 +25,25 @@ import { getSessionUser, requireUser } from "./session";
  * gövdelere has_permission eklenir.
  */
 
-/** Oturumdaki kullanıcı Program Ekibi yetkisine sahip değilse durdurur. Oturum yoksa /login'e yönlendirir. */
-export async function requireProgramTeam(): Promise<void> {
-  await requireUser();
+async function programTeamPermission() {
   const supabase = await createClient();
-  const { data, error } = await supabase.schema("ortak").rpc("has_permission", {
+  return supabase.schema("ortak").rpc("has_permission", {
     p_app: "marketplace",
     p_resource: "products",
     p_action: "read",
   });
+}
+
+/** Oturumu önceden doğrulanmış kullanıcıya panel bağlantısı gösterilebilir mi? */
+export async function canViewProgramPanel(): Promise<boolean> {
+  const { data, error } = await programTeamPermission();
+  return !error && data === true;
+}
+
+/** Oturumdaki kullanıcı Program Ekibi yetkisine sahip değilse durdurur. Oturum yoksa /login'e yönlendirir. */
+export async function requireProgramTeam(): Promise<void> {
+  await requireUser();
+  const { data, error } = await programTeamPermission();
   if (error) throw new Error(`Yetki kontrolü yapılamadı: ${error.message}`);
   if (data !== true) throw new Error("Bu sayfa yalnızca Program Ekibine açıktır.");
 }

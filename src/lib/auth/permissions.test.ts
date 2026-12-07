@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  canViewProgramPanel,
   isProductOwner,
   requireProductMember,
   requireProductOwner,
@@ -59,6 +60,17 @@ describe("requireProgramTeam", () => {
   it("RPC hatasında fırlatır ve erişim açılmaz", async () => {
     rpc.mockResolvedValue({ data: null, error: { message: "bağlantı yok" } });
     await expect(requireProgramTeam()).rejects.toThrow("Yetki kontrolü yapılamadı: bağlantı yok");
+  });
+});
+
+describe("canViewProgramPanel", () => {
+  it("yalnız yetki doğrulandığında panel bağlantısını açar", async () => {
+    rpc.mockResolvedValueOnce({ data: true, error: null });
+    await expect(canViewProgramPanel()).resolves.toBe(true);
+    rpc.mockResolvedValueOnce({ data: false, error: null });
+    await expect(canViewProgramPanel()).resolves.toBe(false);
+    rpc.mockResolvedValueOnce({ data: null, error: { message: "bağlantı yok" } });
+    await expect(canViewProgramPanel()).resolves.toBe(false);
   });
 });
 
