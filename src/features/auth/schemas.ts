@@ -1,6 +1,6 @@
 /**
  * Çalışma anı doğrulama — GEÇİCİ olarak elle yazıldı.
- * Doğrulama kütüphanesi henüz seçilmedi (AGENTS.md §9). Seçildiğinde bu dosya o kütüphaneyle
+ * Doğrulama kütüphanesi henüz seçilmedi (AGENTS.md · Açık konular). Seçildiğinde bu dosya o kütüphaneyle
  * yeniden yazılır; dışarıya açılan fonksiyon imzası aynı kalırsa çağıranlar etkilenmez.
  */
 export type SignInInput = { email: string; password: string };
@@ -25,9 +25,14 @@ export function parseSignInInput(formData: FormData): Validation<SignInInput> {
 
 /**
  * Girişten sonra gidilecek adres yalnızca site içi bir yol olabilir (açık yönlendirme önlemi).
+ * `next` yoksa ya da geçersizse Ürünlerim'e gidilir.
  */
+const AFTER_SIGN_IN_PATH = "/products";
+
 export function safeRedirectPath(value: unknown): string {
-  if (typeof value !== "string") return "/";
-  if (!value.startsWith("/") || value.startsWith("//") || value.startsWith("/\\")) return "/";
+  if (typeof value !== "string") return AFTER_SIGN_IN_PATH;
+  if (!value.startsWith("/") || value.startsWith("//") || value.startsWith("/\\")) {
+    return AFTER_SIGN_IN_PATH;
+  }
   return value;
 }

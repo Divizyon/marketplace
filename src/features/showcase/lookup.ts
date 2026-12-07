@@ -1,41 +1,46 @@
 import type { ProductDetailData } from "@/shared/product-detail/ProductDetail";
-import type { ProductStatus } from "@/shared/product-status";
 
 /**
  * Vitrin ürün sayfasının sonucu (AC-3.1.1-04, AC-1.1.4-04):
  *  - found:     Yayında veya Arşivlendi → detay açılır
- *  - deleted:   silinmiş ürün → "Ürün bulunamadı" ekranı
- *  - not_found: kayıt yok; Taslak, İnceleme Bekliyor ve Yayından Kaldırıldı → 404
+ *  - not_found: kayıt yok, silinmiş; Taslak, İnceleme Bekliyor ve Yayından Kaldırıldı → 404
+ * Satır `marketplace.public_products` görünümünden gelir. Görünüm silinmiş ürünü döndürmez ve
+ * `is_deleted` alanı vermez: silinmiş ürün kayıtsız adresten ayırt edilemez, 404'e düşer.
+ * Durum kontrolü burada yine yapılır: görünümün tipi `status`'u serbest metin verir ve vitrin,
+ * görünüm ileride genişlese bile yalnızca Yayında ve Arşivlendi ürünü açar.
  */
 export type ProductLookup =
-  { kind: "found"; product: ProductDetailData } | { kind: "deleted" } | { kind: "not_found" };
+  { kind: "found"; productId: string; product: ProductDetailData } | { kind: "not_found" };
 
+// Görünüm kolonları üretilen tipte hep nullable gelir; içerik alanları taslakta da boş olabilir (şema v1).
 export type PublicProductRow = {
-  name: string;
-  summary: string;
-  description: string;
-  category: string;
+  id: string;
+  name: string | null;
+  summary: string | null;
+  description: string | null;
+  category: string | null;
   maturity: ProductDetailData["maturity"];
-  status: ProductStatus;
-  guncellenme_zamani: string;
-  silindi_mi: boolean;
+  status: string | null;
+  updated_at: string | null;
 };
 
 export function toLookup(row: PublicProductRow | null): ProductLookup {
   if (!row) return { kind: "not_found" };
-  if (row.silindi_mi) return { kind: "deleted" };
-  if (row.status !== "yayinda" && row.status !== "arsivlendi") return { kind: "not_found" };
+  if (row.status !== "published" && row.status !== "archived") return { kind: "not_found" };
+  // Tabloda `updated_at` zorunludur; görünüm tipi nullable gösterir. Tarihsiz satır gösterilmez.
+  if (!row.updated_at) return { kind: "not_found" };
 
   return {
     kind: "found",
+    productId: row.id,
     product: {
-      name: row.name,
-      summary: row.summary,
-      description: row.description,
-      category: row.category,
+      name: row.name ?? "",
+      summary: row.summary ?? "",
+      description: row.description ?? "",
+      category: row.category ?? "",
       maturity: row.maturity,
-      updatedAt: row.guncellenme_zamani,
-      isArchived: row.status === "arsivlendi",
+      updatedAt: row.updated_at,
+      isArchived: row.status === "archived",
     },
   };
 }

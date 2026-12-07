@@ -4,7 +4,7 @@ import nextTs from "eslint-config-next/typescript";
 import prettier from "eslint-config-prettier/flat";
 
 /**
- * Katman kuralları (AGENTS.md §3, docs/kararlar.md · B-02):
+ * Katman kuralları (AGENTS.md · Klasör yapısı, docs/kararlar.md · B-02):
  *
  *   app  →  features  →  shared  →  lib
  *
@@ -18,7 +18,7 @@ const restrict = (patterns) => ["error", { patterns }];
 const NO_FEATURES = {
   group: ["@/features", "@/features/*"],
   message:
-    "Bir feature başka bir feature'ı import etmez. Ortak ihtiyaç varsa shared/'a taşınması gerekir; bunu Tech Lead'e sorun (AGENTS.md §3).",
+    "Bir feature başka bir feature'ı import etmez. Ortak ihtiyaç varsa shared/'a taşınması gerekir; bunu Tech Lead'e sorun (AGENTS.md · Klasör yapısı).",
 };
 const NO_APP = { group: ["@/app", "@/app/*"], message: "app katmanı import edilmez." };
 const NO_SHARED = { group: ["@/shared", "@/shared/*"], message: "lib, shared'ı import etmez." };

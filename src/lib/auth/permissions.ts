@@ -1,17 +1,28 @@
 import "server-only";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { createClient } from "@/lib/supabase/server";
+import { getSessionUser, requireUser } from "./session";
 
 /**
  * YETKİ FONKSİYONLARI — TODO(Tech Lead)
  *
  * ADR v8 §4.2'ye göre bu fonksiyonları Tech Lead yazar; feature'lar yalnızca bunları çağırır.
- * Aşağıdaki imzalar boilerplate önerisidir. `users` ve `marketplace` şemaları hazır olunca
- * (30 Kas / 2 Ara) doldurulacak. O zamana kadar çağrılırsa bilinçli olarak hata fırlatır.
+ * Aşağıdaki imzalar boilerplate önerisidir. `ortak` ve `marketplace` şemaları hazır olunca
+ * (2 Ara hedefi kaçtı, yeni tarih belirlenecek) doldurulacak. Gövdesi henüz yazılmamış olanlar (✅ olmayanlar)
+ * çağrılırsa bilinçli olarak hata fırlatır.
  *
  * | Fonksiyon              | Kaynak                                   | ADR v8 §4.2 erişim satırı                |
  * | ---------------------- | ---------------------------------------- | ---------------------------------------- |
- * | requireProgramTeam     | users şemasındaki sistem rolü            | İnceleme, yayın, geri çevirme, arşiv     |
- * | requireProductMember   | marketplace.product_members              | Görüntüleme, düzenleme, gönderim         |
- * | requireProductOwner    | marketplace.product_members.is_owner     | Üye yönetimi, taslak silme, sahiplik devri |
+ * | requireProgramTeam     | ortak.user_roles (marketplace rolü)      | İnceleme, yayın, geri çevirme, arşiv     |
+ * | requireProductMember ✅ | marketplace.product_members              | Görüntüleme, düzenleme, gönderim         |
+ * | requireProductOwner ✅  | marketplace.product_members.is_owner     | Üye yönetimi, taslak silme, sahiplik devri |
+ * | isProductOwner ✅       | marketplace.product_members.is_owner     | Ürün Sahibi mi? (fırlatmaz; arayüz görünürlüğü) |
+ * | canCreateProduct       | oturum (session.ts · getSessionUser) ✅  | Ürün oluşturma — buton görünürlüğü, sayfa |
+ * | requireProductCreator  | oturum (session.ts · requireUser) ✅     | Ürün oluşturma — server action           |
+ *
+ * canCreateProduct / requireProductCreator: gövdeler Tech Lead onaylı (5 Ara, T-002 · CU-z8r3fe9afw).
+ * Şimdilik oturum açan herkes ürün oluşturabilir; kim oluşturabilir kararı açıktır, rol gerekirse
+ * gövdelere has_permission eklenir.
  */
 function notImplemented(name: string): never {
   throw new Error(`${name} henüz yazılmadı (TODO Tech Lead · lib/auth/permissions.ts).`);
@@ -21,10 +32,57 @@ export async function requireProgramTeam(): Promise<never> {
   return notImplemented("requireProgramTeam");
 }
 
-export async function requireProductMember(productId: string): Promise<never> {
-  return notImplemented(`requireProductMember(${productId})`);
+/** Oturumdaki kullanıcı ürünün ekibinde değilse durdurur. Oturum yoksa /login'e yönlendirir. */
+export async function requireProductMember(productId: string): Promise<void> {
+  await requireUser();
+  const supabase = await createClient();
+  // shortcut: database.types.ts yer tutucu, rpc tipsiz çağrılıyor; db:types gelince cast kalkar.
+  const { data, error } = await (supabase as unknown as SupabaseClient)
+    .schema("marketplace")
+    .rpc("is_product_member", { p_product_id: productId });
+  if (error) throw new Error(`Üyelik kontrolü yapılamadı: ${error.message}`);
+  if (data !== true) throw new Error("Bu ürünün ekibinde değilsiniz.");
 }
 
-export async function requireProductOwner(productId: string): Promise<never> {
-  return notImplemented(`requireProductOwner(${productId})`);
+/**
+ * Oturumdaki kullanıcı ürünün Ürün Sahibi mi? Sahip değilse false döner (fırlatmaz): düğme
+ * görünürlüğü gibi arayüz kararları için. Yetki gerektiren işlemlerde requireProductOwner kullanılır.
+ * Oturum yoksa /login'e yönlendirir; sorgu hatasında fırlatır.
+ */
+export async function isProductOwner(productId: string): Promise<boolean> {
+  const user = await requireUser();
+  const supabase = await createClient();
+  // Üye kendi ürününün product_members satırlarını RLS ile okur; ayrı veritabanı fonksiyonu gerekmez.
+  const { data, error } = await supabase
+    .schema("marketplace")
+    .from("product_members")
+    .select("is_owner")
+    .eq("product_id", productId)
+    .eq("user_id", user.id)
+    .maybeSingle();
+  if (error) throw new Error(`Sahiplik kontrolü yapılamadı: ${error.message}`);
+  return data?.is_owner === true;
+}
+
+/** Oturumdaki kullanıcı ürünün Ürün Sahibi değilse durdurur. Oturum yoksa /login'e yönlendirir. */
+export async function requireProductOwner(productId: string): Promise<void> {
+  if (!(await isProductOwner(productId))) {
+    throw new Error("Bu işlemi yalnızca Ürün Sahibi yapabilir.");
+  }
+}
+
+/** Oturumdaki kullanıcı yeni ürün oluşturabilir mi? Fırlatmaz; görünürlük ve sayfa kararı için. */
+export async function canCreateProduct(): Promise<boolean> {
+  // shortcut: kim ürün oluşturabilir kararı açık; şimdilik oturum açan herkes,
+  // rol gerekirse burada has_permission eklenecek. Veritabanındaki
+  // create_draft_product ile aynı kural.
+  return Boolean(await getSessionUser());
+}
+
+/** Yeni ürün oluşturma yetkisi yoksa durdurur: oturum yoksa /login'e yönlendirir (server action'lar için). */
+export async function requireProductCreator(): Promise<void> {
+  // shortcut: kim ürün oluşturabilir kararı açık; şimdilik oturum açan herkes,
+  // rol gerekirse burada has_permission eklenecek. Veritabanındaki
+  // create_draft_product ile aynı kural.
+  await requireUser();
 }

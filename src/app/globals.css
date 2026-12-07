@@ -1,5 +1,5 @@
 /*
- * GEÇİCİ STİL: UI bileşen kütüphanesi ve CSS yaklaşımı henüz seçilmedi (ADR v8 §4.1, AGENTS.md §9).
+ * GEÇİCİ STİL: UI bileşen kütüphanesi ve CSS yaklaşımı henüz seçilmedi (ADR v8 §4.1, AGENTS.md · Açık konular).
  * Karar verilene kadar sadece okunabilirlik için en az stil. Buraya kalıcı tasarım yazmayın.
  */
 :root {
@@ -98,12 +98,25 @@ a {
   gap: 0.25rem;
 }
 
-.field input {
+.field input,
+.field textarea,
+.field select {
   padding: 0.5rem;
   border: 1px solid var(--border);
   border-radius: 0.375rem;
   background: transparent;
   color: inherit;
+}
+
+.field textarea {
+  font: inherit;
+  resize: vertical;
+}
+
+/* Hatalı alan: kırmızı çerçeve (AC-1.1.1-05). */
+.field [aria-invalid="true"],
+fieldset.field[data-invalid="true"] {
+  border-color: var(--danger);
 }
 
 .field-error,

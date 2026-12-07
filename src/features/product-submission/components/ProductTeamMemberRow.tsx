@@ -1,0 +1,115 @@
+"use client";
+
+import { startTransition, useActionState, type FormEvent } from "react";
+import { ErrorMessage } from "@/shared/ui/ErrorMessage";
+import { changeTeamMemberRole, removeTeamMember } from "../team-actions";
+import { TEAM_FIELDS } from "../team-schemas";
+import type { ProductTeamMember, TeamActionState } from "../team-types";
+import type { SelectOption } from "../types";
+
+const INITIAL_STATE: TeamActionState = {};
+
+/** Ad, aktif katılımcı listesinde yoksa "Ekip üyesi" (team-types.ts · name). */
+export function memberDisplayName(member: Pick<ProductTeamMember, "name">) {
+  return member.name ?? "Ekip üyesi";
+}
+
+/**
+ * Ekip listesindeki tek üye (US-1.3.1). Rol her üye tarafından güncellenebilir (AC-1.3.1-03);
+ * çıkarma düğmesi yalnızca Ürün Sahibi'ne ve Ürün Sahibi olmayan üyelerde görünür (AC-1.3.1-01).
+ * Görünürlük yalnızca ekrandır; yetkiyi action'lar lib/auth ile ayrıca kontrol eder.
+ */
+export function ProductTeamMemberRow({
+  productId,
+  member,
+  roles,
+  canRemove,
+}: {
+  productId: string;
+  member: ProductTeamMember;
+  roles: SelectOption[];
+  canRemove: boolean;
+}) {
+  const [roleState, roleAction, rolePending] = useActionState(
+    changeTeamMemberRole.bind(null, productId),
+    INITIAL_STATE,
+  );
+  const [removeState, removeAction, removePending] = useActionState(
+    removeTeamMember.bind(null, productId),
+    INITIAL_STATE,
+  );
+  const name = memberDisplayName(member);
+  const roleSelectId = `role-${member.user_id}`;
+
+  // <form action> React 19'da gönderimden sonra formu sıfırlar; seçili rol kaybolmasın diye
+  // action elle çağrılır (ProductForm ile aynı kalıp).
+  function submitRole(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const formData = new FormData(event.currentTarget);
+    startTransition(() => roleAction(formData));
+  }
+
+  function submitRemove(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!window.confirm(`${name} ürün ekibinden çıkarılsın mı?`)) return;
+    const formData = new FormData(event.currentTarget);
+    startTransition(() => removeAction(formData));
+  }
+
+  const roleError = roleState.fieldErrors?.project_role;
+
+  return (
+    <li className="card stack" aria-label={name}>
+      <p>
+        <strong>{name}</strong>{" "}
+        {member.is_owner ? <span className="badge">Ürün Sahibi</span> : null}
+      </p>
+
+      <form onSubmit={submitRole} className="field" noValidate>
+        <input type="hidden" name={TEAM_FIELDS.userId} value={member.user_id} />
+        <label htmlFor={roleSelectId}>Proje rolü</label>
+        <select
+          id={roleSelectId}
+          name={TEAM_FIELDS.projectRole}
+          defaultValue={member.project_role ?? ""}
+          aria-invalid={roleError ? true : undefined}
+          aria-describedby={roleError ? `${roleSelectId}-error` : undefined}
+          required
+        >
+          <option value="" disabled>
+            Rol seçin
+          </option>
+          {roles.map((role) => (
+            <option key={role.value} value={role.value}>
+              {role.label}
+            </option>
+          ))}
+        </select>
+        {roleError ? (
+          <span id={`${roleSelectId}-error`} className="field-error">
+            {roleError}
+          </span>
+        ) : null}
+        <button type="submit" disabled={rolePending}>
+          {rolePending ? "Kaydediliyor…" : "Rolü kaydet"}
+        </button>
+      </form>
+      {roleState.error ? <ErrorMessage message={roleState.error} /> : null}
+      {roleState.success ? (
+        <p role="status" className="muted">
+          Rol kaydedildi.
+        </p>
+      ) : null}
+
+      {canRemove ? (
+        <form onSubmit={submitRemove}>
+          <input type="hidden" name={TEAM_FIELDS.userId} value={member.user_id} />
+          <button type="submit" disabled={removePending}>
+            {removePending ? "Çıkarılıyor…" : "Ekipten çıkar"}
+          </button>
+          {removeState.error ? <ErrorMessage message={removeState.error} /> : null}
+        </form>
+      ) : null}
+    </li>
+  );
+}

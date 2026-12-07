@@ -1,0 +1,118 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { Suspense, type ReactNode } from "react";
+import { LockedNotice } from "@/features/product-submission/components/LockedNotice";
+import { ProductEditPanel } from "@/features/product-submission/components/ProductEditPanel";
+import { ProductStatusBar } from "@/features/product-submission/components/ProductStatusBar";
+import { PublishedProductEditor } from "@/features/product-submission/components/PublishedProductEditor";
+import { deleteDraftProduct } from "@/features/product-submission/delete-actions";
+import { getEditMode } from "@/features/product-submission/edit-rules";
+import { FORM_ANCHOR } from "@/features/product-submission/status-bar";
+import {
+  getProductForEdit,
+  getProductTechnologies,
+  hasLiveEligibleLink,
+  listProductFormOptions,
+} from "@/features/product-submission/queries";
+import { isProductOwner, requireProductMember } from "@/lib/auth/permissions";
+import { requireUser } from "@/lib/auth/session";
+import { ErrorMessage } from "@/shared/ui/ErrorMessage";
+
+export const metadata: Metadata = { title: "Ürünü düzenle" };
+
+type Params = { params: Promise<{ id: string }> };
+
+const EDIT_TITLE = "Ürünü düzenle";
+
+export default function EditProductPage({ params }: Params) {
+  return (
+    <section className="stack">
+      {/* Başlık ürünün durumuna göre değişir; Content içinde. Yüklenirken genel başlık gösterilir,
+          böylece sayfada her durumda tam bir h1 olur. */}
+      <Suspense
+        fallback={
+          <>
+            <h1>{EDIT_TITLE}</h1>
+            <p className="muted">Yükleniyor…</p>
+          </>
+        }
+      >
+        <Content params={params} />
+      </Suspense>
+    </section>
+  );
+}
+
+async function Content({ params }: Params) {
+  const { id } = await params;
+  await requireUser(`/products/${id}`);
+  // Üyelik kontrolü lib/auth'ta (AC-1.1.2-02); saveDraft kaydederken ayrıca kontrol eder.
+  await requireProductMember(id);
+
+  // Başlık ürünün durumuna göre değişir (yayındaki ürün: "Yayındaki ürünü güncelle"). Durum
+  // çubuğu her modda başlığın altında görünür (T-022, T-023).
+  const titled = (title: string, content: ReactNode) => (
+    <>
+      <h1>{title}</h1>
+      <Suspense fallback={<p className="muted">Durum yükleniyor…</p>}>
+        <ProductStatusBar productId={id} />
+      </Suspense>
+      {content}
+    </>
+  );
+
+  const result = await getProductForEdit(id);
+  if (!result.ok) return titled(EDIT_TITLE, <ErrorMessage message={result.error} />);
+  if (result.data.kind === "not_found") notFound();
+
+  const { product } = result.data;
+  const mode = getEditMode(product.status);
+  // Yayındaki ürün: değişiklikler revizyon olarak kaydedilir (T-006 · US-1.1.5).
+  if (mode === "revision") {
+    return titled("Yayındaki ürünü güncelle", <PublishedProductEditor productId={product.id} />);
+  }
+  if (mode !== "open") return titled(EDIT_TITLE, <LockedNotice mode={mode} />);
+
+  // Sözlükler, ürünün teknolojileri, "Yayında" olgunluğu için bağlantı bilgisi ve "Sil" düğmesinin
+  // görünürlüğü için sahiplik birlikte okunur (silme yetkisi deleteDraftProduct'ta ayrıca denetlenir).
+  const [options, technologies, links, isOwner] = await Promise.all([
+    listProductFormOptions(),
+    getProductTechnologies(id),
+    hasLiveEligibleLink(id),
+    isProductOwner(id),
+  ]);
+  if (!options.ok) return titled(EDIT_TITLE, <ErrorMessage message={options.error} />);
+  if (!technologies.ok) return titled(EDIT_TITLE, <ErrorMessage message={technologies.error} />);
+  if (!links.ok) return titled(EDIT_TITLE, <ErrorMessage message={links.error} />);
+
+  return titled(
+    EDIT_TITLE,
+    // Çapa: "Düzenleyip Tekrar Gönder" bağlantısı buraya götürür (AC-2.4.2-02).
+    <div id={FORM_ANCHOR}>
+      <ProductEditPanel
+        productId={product.id}
+        status={product.status}
+        isOwner={isOwner}
+        options={options.data}
+        hasLiveEligibleLink={links.data}
+        deleteAction={deleteDraftProduct}
+        initial={{
+          updatedAt: product.updated_at,
+          values: {
+            name: product.name,
+            summary: product.summary,
+            description: product.description,
+            category: product.category,
+            platform: product.platform,
+            source: product.source,
+            slug: product.slug,
+            partner_id: product.partner_id,
+            technologies: technologies.data,
+            maturity: product.maturity,
+            support_email: product.support_email,
+          },
+        }}
+      />
+    </div>,
+  );
+}

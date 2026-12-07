@@ -4,7 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 
 /**
  * Oturum fonksiyonları (Veri Erişim Katmanı).
- * lib/auth Tech Lead'e aittir (ADR v8 §4.2, AGENTS.md §3); feature'lar kendi oturum kontrolünü yazmaz.
+ * lib/auth Tech Lead'e aittir (ADR v8 §4.2, AGENTS.md · Klasör yapısı); feature'lar kendi oturum kontrolünü yazmaz.
  *
  * Not: cookie okudukları için bunları çağıran bileşen <Suspense> içinde olmalıdır.
  */

@@ -9,7 +9,7 @@ import { env } from "@/lib/env";
  * - Kullanıcının oturumuyla çalışır → RLS isteği yapan kullanıcıya göre uygulanır.
  * - Secret (service role) key KULLANILMAZ (ADR v8 §4.1).
  * - Her istekte yeniden oluşturulur; global değişkende saklanmaz.
- * - İstemci bileşenleri Supabase'e doğrudan yazmaz; bu yüzden tarayıcı istemcisi yoktur (AGENTS.md §5).
+ * - İstemci bileşenleri Supabase'e doğrudan yazmaz; bu yüzden tarayıcı istemcisi yoktur (AGENTS.md · Yasaklar).
  *
  * Marketplace tablolarına erişim:  supabase.schema("marketplace").from("products")
  */
