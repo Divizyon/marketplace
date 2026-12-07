@@ -4,6 +4,7 @@ import {
   startTransition,
   useActionState,
   useEffect,
+  useLayoutEffect,
   useState,
   type FormEvent,
   type ReactNode,
@@ -180,7 +181,7 @@ export function ProductForm({
       });
     }
   }
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!initial || !dirty) return;
     const warn = (event: BeforeUnloadEvent) => event.preventDefault();
     window.addEventListener("beforeunload", warn);
