@@ -1,3 +1,4 @@
+import { createHmac } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // Sunucu modülleri ve bağımlılıklar taklit edilir; veritabanına ve ağa gidilmez, veriler sentetiktir.
@@ -28,10 +29,44 @@ vi.mock("./links-rpc", () => ({
 
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({}) }));
 
-const { submitProduct } = await import("./submission-actions");
+// redirect, Next.js'teki gibi fırlatır; hedef adres hata mesajından okunur.
+const redirect = vi.fn((url: string) => {
+  throw new Error(`NEXT_REDIRECT;${url}`);
+});
+vi.mock("next/navigation", () => ({ redirect: (url: string) => redirect(url) }));
+const revalidatePath = vi.fn();
+vi.mock("next/cache", () => ({ revalidatePath: (p: string) => revalidatePath(p) }));
+const afterTasks: (() => Promise<void>)[] = [];
+vi.mock("next/server", () => ({
+  after: (task: () => Promise<void>) => afterTasks.push(task),
+}));
+
+// Sentetik, gerçek olmayan anahtar (en az 32 bayt kuralını karşılar).
+const PROOF_KEY = "k".repeat(32);
+const serverEnv = vi.fn();
+vi.mock("@/lib/env", () => ({ optionalServerEnv: () => serverEnv() }));
+
+const callSubmitProduct = vi.fn();
+const callWithdrawProductSubmission = vi.fn();
+vi.mock("./submission-rpc", () => ({
+  callSubmitProduct: (_c: unknown, args: unknown, proof: string) => callSubmitProduct(args, proof),
+  callWithdrawProductSubmission: (_c: unknown, ...rest: unknown[]) =>
+    callWithdrawProductSubmission(...rest),
+}));
+
+const notifyReviewSubmission = vi.fn();
+vi.mock("./submission-notify", () => ({
+  notifyReviewSubmission: (...a: unknown[]) => notifyReviewSubmission(...a),
+}));
+
+const { submitProduct, withdrawSubmission } = await import("./submission-actions");
+const { submissionProofMessage } = await import("./submission-proof");
 
 const PRODUCT_ID = "00000000-0000-4000-8000-000000000001";
-const V1 = "2026-12-07T10:00:00.000000+00:00";
+const USER_ID = "00000000-0000-4000-8000-0000000000aa";
+const V1 = "2026-12-07T10:00:00.123456+00:00";
+const V2 = "2026-12-07T10:05:00.654321+00:00";
+const WEBHOOK = "https://hooks.example.test/sentetik";
 
 const COMPLETE_PRODUCT = {
   status: "draft",
@@ -75,14 +110,36 @@ function form(values: Record<string, string>) {
 const submit = (values: Record<string, string> = { product_id: PRODUCT_ID, updated_at: V1 }) =>
   submitProduct({}, form(values));
 
+const withdraw = (values: Record<string, string> = { product_id: PRODUCT_ID, updated_at: V1 }) =>
+  withdrawSubmission({}, form(values));
+
+/** Yönlendirme hedefini döndürür; yönlendirme olmazsa hata verir. */
+async function redirectedTo(run: Promise<unknown>): Promise<string> {
+  const error = await run.then(
+    () => null,
+    (e: unknown) => e,
+  );
+  const match = error instanceof Error ? /^NEXT_REDIRECT;(.*)$/.exec(error.message) : null;
+  if (!match) throw new Error("yönlendirme bekleniyordu");
+  return match[1];
+}
+
+const noticePath = (notice: string) => `/products/${PRODUCT_ID}?notice=${notice}`;
+
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.restoreAllMocks();
+  afterTasks.length = 0;
+  requireUser.mockResolvedValue({ id: USER_ID });
+  serverEnv.mockReturnValue({ MARKETPLACE_SUBMISSION_PROOF_KEY: PROOF_KEY });
   getSubmissionCandidate.mockResolvedValue({
     ok: true,
     data: { kind: "found", product: structuredClone(COMPLETE_PRODUCT) },
   });
   checkLink.mockResolvedValue("ok");
   recordLinkCheck.mockResolvedValue({ ok: true, checked_at: V1 });
+  callSubmitProduct.mockResolvedValue({ ok: true, updated_at: V2 });
+  callWithdrawProductSubmission.mockResolvedValue({ ok: true, updated_at: V2 });
 });
 
 describe("submitProduct · giriş ve yetki", () => {
@@ -94,7 +151,7 @@ describe("submitProduct · giriş ve yetki", () => {
   });
 
   it("önce oturum, sonra ürün ekibi üyeliği denetlenir", async () => {
-    await submit();
+    await redirectedTo(submit());
     expect(requireUser).toHaveBeenCalledWith(`/products/${PRODUCT_ID}`);
     expect(requireProductMember).toHaveBeenCalledWith(PRODUCT_ID);
   });
@@ -106,26 +163,39 @@ describe("submitProduct · giriş ve yetki", () => {
   });
 });
 
+describe("submitProduct · imza anahtarı (Tech Lead, 7 Ara)", () => {
+  it.each([undefined, "kisa-anahtar"])(
+    "anahtar yoksa ya da 32 bayttan kısaysa RPC çağrılmaz (%s)",
+    async (key) => {
+      serverEnv.mockReturnValue({ MARKETPLACE_SUBMISSION_PROOF_KEY: key });
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      const state = await submit();
+      expect(state.error).toBe("İncelemeye gönderim şu anda kullanılamıyor.");
+      expect(checkLink).not.toHaveBeenCalled();
+      expect(callSubmitProduct).not.toHaveBeenCalled();
+      if (key) expect(JSON.stringify(warn.mock.calls)).not.toContain(key);
+    },
+  );
+});
+
 describe("submitProduct · durum ve sürüm", () => {
-  it("taslak olmayan ürün gönderilmez, bağlantı kontrol edilmez", async () => {
+  it("taslak olmayan ürün gönderilmez; güncel durum tekrar deneme mesajıyla açılır", async () => {
     getSubmissionCandidate.mockResolvedValueOnce({
       ok: true,
       data: { kind: "found", product: { ...COMPLETE_PRODUCT, status: "pending_review" } },
     });
-    const state = await submit();
-    expect(state.error).toMatch(/artık taslak değil/);
+    expect(await redirectedTo(submit())).toBe(noticePath("submit_stale"));
+    expect(revalidatePath).toHaveBeenCalledWith(`/products/${PRODUCT_ID}`);
     expect(checkLink).not.toHaveBeenCalled();
   });
 
-  it("formdaki sürüm kayıtlı sürümden farklıysa gönderilmez", async () => {
-    const state = await submit({ product_id: PRODUCT_ID, updated_at: "2026-12-07T09:00:00Z" });
-    expect(state.error).toMatch(/daha yeni kaydedilmiş/);
+  it("sürüm DB metniyle birebir karşılaştırılır: aynı milisaniyedeki başka sürüm de farklıdır", async () => {
+    const sameMs = "2026-12-07T10:00:00.123999+00:00";
+    expect(await redirectedTo(submit({ product_id: PRODUCT_ID, updated_at: sameMs }))).toBe(
+      noticePath("submit_stale"),
+    );
     expect(checkLink).not.toHaveBeenCalled();
-  });
-
-  it("aynı anın farklı yazımı aynı sürüm sayılır", async () => {
-    const state = await submit({ product_id: PRODUCT_ID, updated_at: "2026-12-07T10:00:00Z" });
-    expect(state.error).not.toMatch(/daha yeni kaydedilmiş/);
+    expect(callSubmitProduct).not.toHaveBeenCalled();
   });
 
   it("bulunamayan ürün", async () => {
@@ -136,7 +206,7 @@ describe("submitProduct · durum ve sürüm", () => {
 
 describe("submitProduct · bağlantının yeniden kontrolü (B-15)", () => {
   it("yalnızca demo ve mağaza bağlantıları veritabanındaki adresle kontrol edilir ve kaydedilir", async () => {
-    await submit();
+    await redirectedTo(submit());
     expect(checkLink).toHaveBeenCalledTimes(1);
     expect(checkLink).toHaveBeenCalledWith("live_demo", "https://demo.example.com");
     expect(recordLinkCheck).toHaveBeenCalledWith({
@@ -152,15 +222,14 @@ describe("submitProduct · bağlantının yeniden kontrolü (B-15)", () => {
     const state = await submit();
     expect(state.error).toMatch(/eksik ya da hatalı/);
     expect(state.failed?.map((f) => f.id)).toEqual(["links"]);
+    expect(callSubmitProduct).not.toHaveBeenCalled();
   });
 
   it("sonuç kaydedilemese de karar yeni kontrolle verilir", async () => {
     recordLinkCheck.mockResolvedValueOnce({ ok: false, kind: "rpc", error: { message: "x" } });
     const errorLog = vi.spyOn(console, "error").mockImplementation(() => {});
-    const state = await submit();
-    expect(state.failed).toBeUndefined();
+    expect(await redirectedTo(submit())).toBe(noticePath("submitted"));
     expect(errorLog).toHaveBeenCalled();
-    errorLog.mockRestore();
   });
 });
 
@@ -178,12 +247,12 @@ describe("submitProduct · kayıtlı veriyle kontrol listesi (AC-1.5.2-02)", () 
       },
     });
     const state = await submit();
-    expect(state.success).toBeUndefined();
     expect(state.fieldErrors).toEqual({
       summary: "Özet zorunludur.",
       slug: "Sayfa adresi en az 3 karakter olmalı.",
     });
     expect(state.failed?.map((f) => f.id)).toEqual(["summary", "slug", "cover", "gallery"]);
+    expect(callSubmitProduct).not.toHaveBeenCalled();
   });
 
   it("partner projesinde partner ve eksik üye rolü engeller (PO, 7 Ara)", async () => {
@@ -204,11 +273,96 @@ describe("submitProduct · kayıtlı veriyle kontrol listesi (AC-1.5.2-02)", () 
     });
     expect(state.failed?.map((f) => f.id)).toEqual(["partner_id", "members"]);
   });
+});
 
-  it("kontroller tamamsa geçiş henüz yapılmaz, açık bir mesaj döner", async () => {
-    const state = await submit();
-    expect(state.success).toBeUndefined();
-    expect(state.failed).toBeUndefined();
-    expect(state.error).toMatch(/henüz etkin değil/);
+describe("submitProduct · submit_product (divizyon-veri #125)", () => {
+  it("DB sürümü aynen iletilir; kanıt doğrulanan bağlantıyla imzalanır", async () => {
+    const now = 1_796_700_000_000;
+    vi.spyOn(Date, "now").mockReturnValue(now);
+    expect(await redirectedTo(submit())).toBe(noticePath("submitted"));
+    const [args, proof] = callSubmitProduct.mock.calls[0];
+    expect(args).toEqual({ p_product_id: PRODUCT_ID, p_updated_at: V1 });
+
+    const parsed = JSON.parse(proof);
+    const expiresAt = Math.floor(now / 1000) + 30;
+    expect(parsed).toMatchObject({ version: V1, linkType: "live_demo", expiresAt });
+    const message = submissionProofMessage(
+      {
+        userId: USER_ID,
+        productId: PRODUCT_ID,
+        version: V1,
+        linkType: "live_demo",
+        url: "https://demo.example.com",
+      },
+      expiresAt,
+    );
+    expect(parsed.signature).toBe(createHmac("sha256", PROOF_KEY).update(message).digest("hex"));
+  });
+
+  it("başarıda bildirim yanıttan sonra gönderilir ve sayfa 'gönderildi' mesajıyla açılır", async () => {
+    serverEnv.mockReturnValue({
+      MARKETPLACE_SUBMISSION_PROOF_KEY: PROOF_KEY,
+      SLACK_REVIEW_WEBHOOK_URL: WEBHOOK,
+    });
+    expect(await redirectedTo(submit())).toBe(noticePath("submitted"));
+    expect(revalidatePath).toHaveBeenCalledWith(`/products/${PRODUCT_ID}`);
+    expect(notifyReviewSubmission).not.toHaveBeenCalled();
+    expect(afterTasks).toHaveLength(1);
+    await afterTasks[0]();
+    expect(notifyReviewSubmission).toHaveBeenCalledWith(
+      { productId: PRODUCT_ID, productName: "Örnek Ürün" },
+      WEBHOOK,
+    );
+  });
+
+  it("null dönerse bildirim yok; güncel durum tekrar deneme mesajıyla açılır", async () => {
+    callSubmitProduct.mockResolvedValueOnce({ ok: false, kind: "conflict" });
+    expect(await redirectedTo(submit())).toBe(noticePath("submit_stale"));
+    expect(afterTasks).toHaveLength(0);
+  });
+
+  it("23514, oturum ve diğer hatalarda mesaj döner, bildirim gönderilmez, anahtar loglanmaz", async () => {
+    const errorLog = vi.spyOn(console, "error").mockImplementation(() => {});
+    callSubmitProduct.mockResolvedValueOnce({
+      ok: false,
+      kind: "rejected",
+      error: { message: "güncel sunucu bağlantı doğrulaması gerekli" },
+    });
+    expect((await submit()).error).toMatch(/veritabanı kontrolünden geçmedi/);
+    callSubmitProduct.mockResolvedValueOnce({ ok: false, kind: "unauthenticated" });
+    expect((await submit()).error).toMatch(/Oturumunuz sona ermiş/);
+    callSubmitProduct.mockResolvedValueOnce({ ok: false, kind: "rpc", error: { message: "x" } });
+    expect((await submit()).error).toMatch(/şu an gönderilemedi/);
+    expect(afterTasks).toHaveLength(0);
+    expect(JSON.stringify(errorLog.mock.calls)).not.toContain(PROOF_KEY);
+  });
+});
+
+describe("withdrawSubmission (AC-1.5.2-05, 06)", () => {
+  it("anahtar gerekmez; üyelik denetlenir, sürüm aynen ve başlıksız iletilir", async () => {
+    serverEnv.mockReturnValue({});
+    expect(await redirectedTo(withdraw())).toBe(noticePath("withdrawn"));
+    expect(requireProductMember).toHaveBeenCalledWith(PRODUCT_ID);
+    expect(callWithdrawProductSubmission.mock.calls[0]).toEqual([
+      { p_product_id: PRODUCT_ID, p_updated_at: V1 },
+    ]);
+    expect(afterTasks).toHaveLength(0);
+  });
+
+  it("null dönerse 'bu arada sonuçlandı' mesajıyla güncel durum açılır", async () => {
+    callWithdrawProductSubmission.mockResolvedValueOnce({ ok: false, kind: "conflict" });
+    expect(await redirectedTo(withdraw())).toBe(noticePath("withdraw_stale"));
+    expect(revalidatePath).toHaveBeenCalledWith(`/products/${PRODUCT_ID}`);
+  });
+
+  it("geçersiz form ve RPC hatası mesaj döner", async () => {
+    expect((await withdraw({ product_id: "x", updated_at: V1 })).error).toMatch(/geçersiz/);
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    callWithdrawProductSubmission.mockResolvedValueOnce({
+      ok: false,
+      kind: "rpc",
+      error: { message: "x" },
+    });
+    expect((await withdraw()).error).toMatch(/geri çekilemedi/);
   });
 });

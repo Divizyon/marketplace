@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { EditMode } from "../edit-rules";
 
 const MESSAGES: Record<Exclude<EditMode, "open">, { title: string; text: string }> = {
@@ -17,13 +18,23 @@ const MESSAGES: Record<Exclude<EditMode, "open">, { title: string; text: string 
   },
 };
 
-/** Saf bileşen: formun açılmadığı durumlarda nedenini açıklar (AC-1.1.2-04). */
-export function LockedNotice({ mode }: { mode: Exclude<EditMode, "open"> }) {
+/**
+ * Saf bileşen: formun açılmadığı durumlarda nedenini açıklar (AC-1.1.2-04). `children`: duruma
+ * özgü işlem (incelemedeki üründe "Başvuruyu Geri Çek" · AC-1.5.2-05).
+ */
+export function LockedNotice({
+  mode,
+  children,
+}: {
+  mode: Exclude<EditMode, "open">;
+  children?: ReactNode;
+}) {
   const { title, text } = MESSAGES[mode];
   return (
     <section role="status" className="stack">
       <h2>{title}</h2>
       <p>{text}</p>
+      {children}
     </section>
   );
 }

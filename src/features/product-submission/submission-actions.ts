@@ -1,6 +1,10 @@
 "use server";
 
 import type { PostgrestError } from "@supabase/supabase-js";
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { after } from "next/server";
+import { optionalServerEnv } from "@/lib/env";
 import { requireProductMember } from "@/lib/auth/permissions";
 import { requireUser } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
@@ -15,22 +19,24 @@ import {
   SUBMISSION_VERSION_FIELDS,
   type SubmitProductState,
 } from "./submission-checklist";
+import { productNoticePath, type SubmissionNoticeCode } from "./submission-notices";
+import { notifyReviewSubmission } from "./submission-notify";
+import { buildSubmissionProof, isUsableProofKey } from "./submission-proof";
 import { getSubmissionCandidate } from "./submission-queries";
+import { callSubmitProduct, callWithdrawProductSubmission } from "./submission-rpc";
 
 // "use server" dosyası yalnızca async fonksiyon dışa açabilir; mesajlar bu yüzden yerel.
 const MESSAGES = {
   invalidForm: "Form bilgisi geçersiz. Sayfayı yenileyip tekrar deneyin.",
   notFound: "Ürün bulunamadı.",
-  notDraft:
-    "Ürün artık taslak değil; başka biri göndermiş ya da durumu değişmiş olabilir. Sayfayı yenileyip son durumu görün.",
-  conflict:
-    "Ürün başka bir yerde daha yeni kaydedilmiş. Gönderilmedi; sayfayı yenileyip son hâlini kontrol edin.",
   incomplete: "Ürün gönderilemedi: eksik ya da hatalı maddeler var. İşaretli maddeleri düzeltin.",
-  // TODO(T-014): marketplace.submit_product henüz yok (divizyon-veri; Tech Lead'e soruldu, 7 Ara).
-  // Fonksiyon dev'e gelip `npm run db:types` ile tipler üretilince geçiş ve Slack bildirimi
-  // (submission-notify.ts, after() ile) buraya bağlanır.
-  unavailable:
-    "Kontroller tamam, ancak incelemeye gönderim henüz etkin değil. Gönderim veritabanı fonksiyonu eklenince açılacak.",
+  // Tech Lead, 7 Ara: anahtar yoksa RPC çağrılmaz.
+  unavailable: "İncelemeye gönderim şu anda kullanılamıyor.",
+  unauthenticated: "Oturumunuz sona ermiş. Yeniden giriş yapıp tekrar deneyin.",
+  rejected:
+    "Gönderim veritabanı kontrolünden geçmedi. Bağlantıları ve görselleri kontrol edip tekrar deneyin.",
+  failed: "Ürün şu an gönderilemedi. Biraz sonra tekrar deneyin.",
+  withdrawFailed: "Başvuru şu an geri çekilemedi. Biraz sonra tekrar deneyin.",
 } as const;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -39,13 +45,16 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  * "İncelemeye Gönder" (T-014 · AC-1.5.2-01…03). Sıra:
  *  1) gizli alanlar: ürün kimliği ve kayıtlı sürüm; geçersizse işlem yok
  *  2) oturum + ürün ekibi üyeliği (lib/auth)
- *  3) kayıtlı veri okunur: ürün taslak olmalı ve sürüm formdakiyle aynı olmalı (ekranda kaydedilmemiş
- *     ya da başka yerde değişmiş veri gönderilmez)
- *  4) Canlı Demo ve mağaza bağlantıları yeniden kontrol edilir ve sonuç kaydedilir (B-15:
- *     gönderim anında sunucu kontrolü yeniden yapar)
- *  5) kontrol listesi kayıtlı veriyle yeniden çalışır; eksik/hatalı madde varsa gönderilmez ve
- *     maddeler alan hatalarıyla döner (AC-1.5.2-02). Görsel kuralı da burada uygulanır (AC-1.2.1-05)
- *  6) durum geçişi: bekliyor (bkz. MESSAGES.unavailable)
+ *  3) imza anahtarı yoksa gönderim kapalı: RPC çağrılmaz (Tech Lead, 7 Ara)
+ *  4) kayıtlı veri okunur: ürün taslak olmalı ve sürüm formdakiyle AYNI METİN olmalı (DB'den gelen
+ *     `updated_at` aynen kullanılır; JS `Date` mikrosaniyeyi kaybeder). Tutmazsa güncel durum
+ *     yüklenir ve tekrar denemesi istenir
+ *  5) Canlı Demo ve mağaza bağlantıları yeniden kontrol edilir ve sonuç kaydedilir (B-15)
+ *  6) kontrol listesi kayıtlı veriyle yeniden çalışır; eksik/hatalı madde varsa gönderilmez ve
+ *     maddeler alan hatalarıyla döner (AC-1.5.2-02, görsel kuralı AC-1.2.1-05 dahil)
+ *  7) doğrulanan ilk demo/mağaza bağlantısı imzalanır ve `submit_product` kanıt başlığıyla çağrılır
+ *  8) yeni sürüm dönerse Slack bildirimi yanıttan sonra (`after`) gönderilir ve sayfa "gönderildi"
+ *     mesajıyla açılır; `null` dönerse güncel durum yüklenir ve tekrar denemesi istenir
  *
  * Kullanıcı kimliği formdan alınmaz. Form verisi yalnızca ürünü ve sürümü belirtir; kontrol edilen
  * her şey veritabanındaki kayıttan okunur.
@@ -54,20 +63,27 @@ export async function submitProduct(
   _prev: SubmitProductState,
   formData: FormData,
 ): Promise<SubmitProductState> {
-  const id = readField(formData, SUBMISSION_VERSION_FIELDS.id);
-  const updatedAt = readField(formData, SUBMISSION_VERSION_FIELDS.updatedAt);
-  const valid = UUID.test(id) && !Number.isNaN(Date.parse(updatedAt));
-  await requireUser(valid ? `/products/${id}` : "/products");
-  if (!valid) return { error: MESSAGES.invalidForm };
+  const form = readVersionForm(formData);
+  const user = await requireUser(form ? `/products/${form.id}` : "/products");
+  if (!form) return { error: MESSAGES.invalidForm };
+  const { id, updatedAt } = form;
 
   await requireProductMember(id);
+
+  const proofKey = optionalServerEnv().MARKETPLACE_SUBMISSION_PROOF_KEY;
+  if (!isUsableProofKey(proofKey)) {
+    // Anahtarın kendisi ya da uzunluğu loga yazılmaz.
+    console.warn("[product-submission] submission_proof_key_missing:", id);
+    return { error: MESSAGES.unavailable };
+  }
 
   const candidate = await getSubmissionCandidate(id);
   if (!candidate.ok) return { error: candidate.error };
   if (candidate.data.kind === "not_found") return { error: MESSAGES.notFound };
   const product = candidate.data.product;
-  if (product.status !== "draft") return { error: MESSAGES.notDraft };
-  if (Date.parse(product.updated_at) !== Date.parse(updatedAt)) return { error: MESSAGES.conflict };
+  if (product.status !== "draft" || product.updated_at !== updatedAt) {
+    reloadWithNotice(id, "submit_stale");
+  }
 
   const links = await recheckLinks(id, product.links);
   const items = buildSubmissionChecklist({
@@ -94,7 +110,100 @@ export async function submitProduct(
     };
   }
 
-  return { error: MESSAGES.unavailable };
+  // Liste tamamsa en az bir demo/mağaza bağlantısı bu istekte doğrulanmıştır.
+  const verified = links.find(
+    (link): link is ProductLink & { link_type: CheckedLinkType } =>
+      isCheckedLinkType(link.link_type) && link.check_status === "ok",
+  );
+  if (!verified) return { error: MESSAGES.incomplete };
+
+  const proof = buildSubmissionProof(
+    {
+      userId: user.id,
+      productId: id,
+      version: product.updated_at,
+      linkType: verified.link_type,
+      url: verified.url,
+    },
+    proofKey,
+  );
+  const supabase = await createClient();
+  const result = await callSubmitProduct(
+    supabase,
+    { p_product_id: id, p_updated_at: product.updated_at },
+    proof,
+  );
+
+  if (!result.ok) {
+    switch (result.kind) {
+      case "conflict":
+        reloadWithNotice(id, "submit_stale");
+      case "unauthenticated":
+        return { error: MESSAGES.unauthenticated };
+      case "rejected":
+        log("submitProduct · submit_product (23514)", result.error);
+        return { error: MESSAGES.rejected };
+      case "rpc":
+        log("submitProduct · submit_product", result.error);
+        return { error: MESSAGES.failed };
+    }
+  }
+
+  // Bildirim yalnızca yeni sürüm döndüğünde, yanıttan sonra; hatası geçişi geri almaz (AC-1.5.2-03).
+  const productName = product.fields.name ?? "";
+  const webhookUrl = optionalServerEnv().SLACK_REVIEW_WEBHOOK_URL;
+  after(async () => {
+    await notifyReviewSubmission({ productId: id, productName }, webhookUrl);
+  });
+  reloadWithNotice(id, "submitted");
+}
+
+/**
+ * "Başvuruyu Geri Çek" (T-014 · AC-1.5.2-05, 06). Kanıt başlığı ve imza anahtarı gerekmez.
+ * Sürüm, sayfanın DB'den okuduğu `updated_at` metnidir ve aynen iletilir. `null` dönerse Program
+ * Ekibi bu arada karar vermiş ya da durum değişmiştir: güncel durum yüklenir ve bilgi verilir.
+ */
+export async function withdrawSubmission(
+  _prev: SubmitProductState,
+  formData: FormData,
+): Promise<SubmitProductState> {
+  const form = readVersionForm(formData);
+  await requireUser(form ? `/products/${form.id}` : "/products");
+  if (!form) return { error: MESSAGES.invalidForm };
+  const { id, updatedAt } = form;
+
+  await requireProductMember(id);
+
+  const supabase = await createClient();
+  const result = await callWithdrawProductSubmission(supabase, {
+    p_product_id: id,
+    p_updated_at: updatedAt,
+  });
+  if (!result.ok) {
+    switch (result.kind) {
+      case "conflict":
+        reloadWithNotice(id, "withdraw_stale");
+      case "unauthenticated":
+        return { error: MESSAGES.unauthenticated };
+      case "rejected":
+      case "rpc":
+        log("withdrawSubmission · withdraw_product_submission", result.error);
+        return { error: MESSAGES.withdrawFailed };
+    }
+  }
+  reloadWithNotice(id, "withdrawn");
+}
+
+/** Ürün sayfası güncel durumla yeniden okunur ve bilgi mesajıyla açılır (redirect fırlatır). */
+function reloadWithNotice(productId: string, notice: SubmissionNoticeCode): never {
+  revalidatePath(`/products/${productId}`);
+  redirect(productNoticePath(productId, notice));
+}
+
+function readVersionForm(formData: FormData): { id: string; updatedAt: string } | null {
+  const id = readField(formData, SUBMISSION_VERSION_FIELDS.id);
+  const updatedAt = readField(formData, SUBMISSION_VERSION_FIELDS.updatedAt);
+  return UUID.test(id) && !Number.isNaN(Date.parse(updatedAt)) ? { id, updatedAt } : null;
 }
 
 /**

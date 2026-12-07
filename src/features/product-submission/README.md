@@ -252,23 +252,41 @@ Taslak üründe düzenleme ekranının üstünde canlı kontrol listesi, altınd
   alana kaydırır, odaklar ve kırmızı çerçeve + açıklama gösterir; görsel maddesi görseller bölümüne,
   bağlantı ve ekip maddeleri ayrı sayfalara gider (ekip: `?focus=team`, "Üye ekle" vurgulanır).
   Geri çevrilmiş taslakta `rejected_fields` alanları değiştirilene kadar kırmızıdır (AC-1.5.2-04).
-- **Gönderim (`submitProduct`):** oturum → `requireProductMember` → kayıtlı ürün okunur (taslak ve
-  formdaki `updated_at` ile aynı sürüm olmalı) → Canlı Demo ve mağaza bağlantıları yeniden kontrol
-  edilip `record_link_check` ile kaydedilir (B-15) → liste kayıtlı veriyle yeniden çalışır; eksikte
-  maddeler ve alan hataları döner (AC-1.5.2-02). Kaydedilmemiş değişiklik ya da süren yükleme varken
-  buton pasiftir.
-- **Slack bildirimi (`submission-notify.ts`):** webhook adresi `SLACK_REVIEW_WEBHOOK_URL`; boşsa
-  atlanır ve uyarı yazılır. 5 sn zaman aşımı; kayda adres ve kişisel veri yazılmaz. Geçişten sonra
-  `after()` ile çağrılacak.
+- **Gönderim (`submitProduct`):** oturum → `requireProductMember` → imza anahtarı yoksa RPC
+  çağrılmadan "İncelemeye gönderim şu anda kullanılamıyor" → kayıtlı ürün okunur (taslak ve
+  `updated_at` formdakiyle aynı METİN olmalı; DB değeri aynen kullanılır, `Date` mikrosaniyeyi
+  kaybeder) → Canlı Demo ve mağaza bağlantıları yeniden kontrol edilip `record_link_check` ile
+  kaydedilir (B-15) → liste kayıtlı veriyle yeniden çalışır; eksikte maddeler ve alan hataları döner
+  (AC-1.5.2-02) → doğrulanan ilk demo/mağaza bağlantısı imzalanır ve `submit_product`
+  `x-marketplace-submission-proof` başlığıyla çağrılır (`submission-proof.ts`, `submission-rpc.ts`).
+  Yeni sürüm dönerse Slack bildirimi `after()` ile gönderilir ve sayfa `?notice=submitted` ile açılır
+  (AC-1.5.2-03); `null` dönerse ya da sürüm tutmazsa sayfa güncel durumla `?notice=submit_stale`
+  ile açılır. Kaydedilmemiş değişiklik ya da süren yükleme varken buton pasiftir.
+- **Geri çekme (`withdrawSubmission`):** kilitli ekranda "Başvuruyu Geri Çek" ve onay penceresi
+  (`WithdrawSubmissionForm`). Anahtar ve başlık gerekmez; sayfanın DB'den okuduğu `updated_at` aynen
+  iletilir. Başarıda `?notice=withdrawn` (AC-1.5.2-05), `null` dönerse "bu arada sonuçlandı"
+  (`?notice=withdraw_stale` · AC-1.5.2-06).
+- **İmza sözleşmesi:** divizyon-veri `docs/marketplace/urun-gonderimi.md` (#125). Mesaj: önek,
+  kullanıcı, ürün, sürüm, bağlantı türü, son geçerlilik (şimdi + 30 sn), adres; LF ile. Anahtar
+  `MARKETPLACE_SUBMISSION_PROOF_KEY` (Vault: `marketplace_submission_proof_key`, aynı değer), en az
+  32 bayt; loglara ve istemciye girmez.
+- **Ortam değişkenleri:** `MARKETPLACE_SUBMISSION_PROOF_KEY` ve `SLACK_REVIEW_WEBHOOK_URL`
+  `lib/env.ts` · `optionalServerEnv()` ile istek anında, yalnızca sunucuda okunur; `required()`
+  değildir, CI ve yerel build değersiz çalışır (Tech Lead onayı, 7 Ara).
+- **Slack bildirimi (`submission-notify.ts`):** yalnızca `submit_product` yeni sürüm döndürünce;
+  adres boşsa atlanır ve adres içermeyen uyarı yazılır. 5 sn zaman aşımı; hata geçişi geri almaz.
+- **Görseller okunamazsa:** form açık kalır, hata görsel bölümünde görünür (#49); listede görsel
+  maddeleri "okunamadı" olarak bekler, eksik denmez.
 
 ### Bekleyen bağımlılıklar
 
-- **`marketplace.submit_product` ve `withdraw_product_submission` yok (migration gerekiyor,
-  `divizyon-veri`):** `status`, `submitted_at` ve `activity_log` uygulamadan yazılamaz. Fonksiyonlar
-  gelene kadar `submitProduct` kontrollerden sonra "henüz etkin değil" mesajı döner; geçiş, Slack
-  bildirimi, başarı mesajı (AC-1.5.2-03), kilitli ekrandaki "Başvuruyu Geri Çek" (AC-1.5.2-05) ve
-  "başvuru bu arada sonuçlandı" (AC-1.5.2-06) fonksiyonlar dev'e gelince bağlanır.
-- **`SLACK_REVIEW_WEBHOOK_URL`:** `lib/env.ts`'te isteğe bağlı okunması Tech Lead onayı bekliyor.
+- **Üretilen tipler:** `submit_product` ve `withdraw_product_submission` `database.types.ts`'e henüz
+  girmedi; `submission-rpc.ts` imzaları divizyon-veri SQL'inden alınmış yerel tiple çağırır.
+  `npm run db:types` sonrası yerel tip kaldırılır.
+- **Uçtan uca deneme:** anahtar Vault'ta ve Vercel `Preview / dev`'de. #64 `dev`'e birleşip dağıtım
+  hazır olunca Tech Lead ile sentetik ürünle Taslak → İnceleme Bekliyor → Taslak denenecek. Yerelde
+  anahtar yoksa gönderim kapalıdır.
+- **`.env.example`:** iki değişkenin satırları DevOps tarafından eklenecek.
 - **Yayından Kaldırıldı üründe yeniden gönderim (US-2.5.2):** kapsamı PO'ya soruldu; liste ve buton
   şimdilik yalnızca taslakta.
 - **Platform çoklu seçim:** PO platformu çoklu seçim (en az 1) istedi; `products.platform` tek
