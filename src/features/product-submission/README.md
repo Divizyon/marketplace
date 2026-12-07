@@ -217,8 +217,8 @@ kapak değiştirme ve galeri sırası. Action'lar `image-actions.ts`'te; ekran `
   `product_images` üzerinde UPDATE izni yoktur. `true` başarı; `null` (ürün durumu ya da galeri başka
   oturumda değişmiş) olursa güncel galeri okunup ekrana döner ve tekrar deneme mesajı gösterilir.
   Sıra kaydedilirken seçilen dosyalar kuyrukta bekler; yükleme sürerken sıra değiştirilemez.
-  Fonksiyon `lib/database.types.ts`'te henüz yok; `image-actions.ts`'teki yerel tip, tipler
-  üretilince kalkar. Yeni galeri görselinin sırasını veritabanı tetikleyicisi atar (sona ekler).
+  RPC tipi ortak dev'den üretilen `lib/database.types.ts` dosyasından gelir. Yeni galeri görselinin
+  sırasını veritabanı tetikleyicisi atar (sona ekler).
   Silmeden sonra sıralarda boşluk kalabilir; görüntüleme sıraya göre yapılır.
 - **Eksik kontrolü (`checkImagesComplete`):** kapak yoksa ya da galeri 2'nin altındaysa ekranda
   "İncelemeye göndermeden önce" uyarısı. **Gönderimin sunucuda engellenmesi T-014'te** (incelemeye

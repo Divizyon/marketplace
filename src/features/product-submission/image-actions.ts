@@ -1,9 +1,7 @@
 "use server";
 
-import type { SupabaseClient as BaseSupabaseClient } from "@supabase/supabase-js";
 import { requireProductMember } from "@/lib/auth/permissions";
 import { requireUser } from "@/lib/auth/session";
-import type { Database } from "@/lib/database.types";
 import { createClient } from "@/lib/supabase/server";
 import type { ProductStatus } from "@/shared/product-status";
 import { listProductImages } from "./image-queries";
@@ -20,22 +18,6 @@ export type ImageActionResult =
   { ok: true } | { ok: false; error: string; images?: ProductImageView[] };
 
 type SupabaseClient = Awaited<ReturnType<typeof createClient>>;
-
-/**
- * `reorder_product_images` (divizyon-veri #116, ortak dev'de uygulandı; imza
- * `20261211010000_marketplace_galeri_sirasi.sql`'den). Fonksiyon `lib/database.types.ts`'te henüz
- * yok: tipleri Tech Lead üretecek (7 Ara). Tipler gelince bu tip ve cast silinir.
- */
-type DatabaseWithReorder = Omit<Database, "marketplace"> & {
-  marketplace: Omit<Database["marketplace"], "Functions"> & {
-    Functions: Database["marketplace"]["Functions"] & {
-      reorder_product_images: {
-        Args: { p_product_id: string; p_ordered_ids: string[] };
-        Returns: boolean | null;
-      };
-    };
-  };
-};
 
 // "use server" dosyası yalnızca async fonksiyon dışa açabilir; mesajlar bu yüzden yerel.
 const MESSAGES = {
@@ -121,8 +103,7 @@ export async function reorderGallery(
   const editable = await checkEditable(supabase, productId);
   if (editable) return editable;
 
-  // İmza tiplerde yok (yukarıdaki not); tipler gelince cast kalkar.
-  const { data, error } = await (supabase as unknown as BaseSupabaseClient<DatabaseWithReorder>)
+  const { data, error } = await supabase
     .schema("marketplace")
     .rpc("reorder_product_images", { p_product_id: productId, p_ordered_ids: order });
   if (error) {
