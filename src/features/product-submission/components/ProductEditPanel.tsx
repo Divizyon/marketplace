@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import type { FormState } from "@/shared/result";
+import type { FormState, Result } from "@/shared/result";
 import type { ProductStatus } from "@/shared/product-status";
+import { ErrorMessage } from "@/shared/ui/ErrorMessage";
 import { canUploadImages } from "../image-rules";
 import type { ProductImageView } from "../image-types";
 import type { ProductFormOptions } from "../types";
@@ -36,7 +37,7 @@ export function ProductEditPanel({
   options: ProductFormOptions;
   hasLiveEligibleLink: boolean;
   initial: ProductFormInitial;
-  images: ProductImageView[];
+  images: Result<ProductImageView[]>;
   deleteAction: (productId: string, expectedUpdatedAt: string) => Promise<FormState>;
 }) {
   const [updatedAt, setUpdatedAt] = useState(initial.updatedAt);
@@ -51,13 +52,16 @@ export function ProductEditPanel({
         onSaved={(version) => setUpdatedAt(version.updated_at)}
         saveBlocked={uploading}
       />
-      {canUploadImages(status) ? (
-        <ProductImages
-          productId={productId}
-          initialImages={images}
-          onUploadingChange={setUploading}
-        />
-      ) : null}
+      {canUploadImages(status) &&
+        (images.ok ? (
+          <ProductImages
+            productId={productId}
+            initialImages={images.data}
+            onUploadingChange={setUploading}
+          />
+        ) : (
+          <ErrorMessage message={images.error} />
+        ))}
       <DeleteProductDialog
         productName={initial.values.name}
         status={status}

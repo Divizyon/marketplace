@@ -87,7 +87,6 @@ async function Content({ params }: Params) {
   if (!options.ok) return titled(EDIT_TITLE, <ErrorMessage message={options.error} />);
   if (!technologies.ok) return titled(EDIT_TITLE, <ErrorMessage message={technologies.error} />);
   if (!links.ok) return titled(EDIT_TITLE, <ErrorMessage message={links.error} />);
-  if (!images.ok) return titled(EDIT_TITLE, <ErrorMessage message={images.error} />);
 
   return titled(
     EDIT_TITLE,
@@ -99,7 +98,7 @@ async function Content({ params }: Params) {
         isOwner={isOwner}
         options={options.data}
         hasLiveEligibleLink={links.data}
-        images={images.data}
+        images={images}
         deleteAction={deleteDraftProduct}
         initial={{
           updatedAt: product.updated_at,

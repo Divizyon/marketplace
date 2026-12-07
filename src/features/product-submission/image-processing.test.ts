@@ -53,6 +53,35 @@ describe("processImage · galeri (AC-1.2.1-03)", () => {
     expect((await sharp(result.data.buffer).metadata()).format).toBe("png");
   });
 
+  it("paletli PNG’yi Storage sınırı içinde yeniden kodlar", async () => {
+    const width = 1950;
+    const height = 1950;
+    const pixels = Buffer.alloc(width * height * 3);
+    let seed = 0x12345678;
+
+    for (let offset = 0; offset < pixels.length; offset += 3) {
+      seed ^= seed << 13;
+      seed ^= seed >>> 17;
+      seed ^= seed << 5;
+      const color = seed & 255;
+      pixels[offset] = color;
+      pixels[offset + 1] = (color * 73) & 255;
+      pixels[offset + 2] = (color * 143) & 255;
+    }
+
+    const input = await sharp(pixels, { raw: { width, height, channels: 3 } })
+      .png({ palette: true, dither: 0, compressionLevel: 9 })
+      .toBuffer();
+    expect(input.byteLength).toBeLessThanOrEqual(MAX_IMAGE_BYTES);
+    expect((await sharp(input).metadata()).isPalette).toBe(true);
+
+    const result = await processImage(input, "gallery", null);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.data.buffer.byteLength).toBeLessThanOrEqual(5 * 1024 * 1024);
+    expect((await sharp(result.data.buffer).metadata()).isPalette).toBe(true);
+  });
+
   it("küçük görseli büyütmez", async () => {
     const result = await processImage(await solid(800, 600, "webp"), "gallery", null);
     expect(result.ok && [result.data.width, result.data.height]).toEqual([800, 600]);

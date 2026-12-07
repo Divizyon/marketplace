@@ -1,6 +1,12 @@
 import "server-only";
 import sharp from "sharp";
-import { checkCoverCrop, IMAGE_MESSAGES, MAX_IMAGE_BYTES, MAX_LONG_EDGE } from "./image-rules";
+import {
+  checkCoverCrop,
+  IMAGE_MESSAGES,
+  MAX_IMAGE_BYTES,
+  MAX_LONG_EDGE,
+  MAX_STORED_IMAGE_BYTES,
+} from "./image-rules";
 import type { CropArea, ImageKind, ImageSize } from "./image-types";
 
 /**
@@ -61,12 +67,14 @@ export async function processImage(
   if (!format) return { ok: false, error: IMAGE_MESSAGES.invalidType };
 
   let oriented: ImageSize;
+  let palette: boolean;
   try {
     const meta = await sharp(input, { limitInputPixels: MAX_INPUT_PIXELS }).metadata();
     // Uzantısı/başı tutup içi başka biçim olan dosya reddedilir.
     if (meta.format !== format) return { ok: false, error: IMAGE_MESSAGES.invalidImage };
     // autoOrient: EXIF yönü uygulanmış boyut; tarayıcı kırpma alanını bu boyuta göre verir.
     oriented = { width: meta.autoOrient.width, height: meta.autoOrient.height };
+    palette = meta.isPalette;
   } catch {
     return { ok: false, error: IMAGE_MESSAGES.invalidImage };
   }
@@ -98,10 +106,13 @@ export async function processImage(
       format === "jpeg"
         ? pipeline.jpeg({ quality: 85, mozjpeg: true })
         : format === "png"
-          ? pipeline.png({ compressionLevel: 9 })
+          ? pipeline.png({ compressionLevel: 9, palette })
           : pipeline.webp({ quality: 85 });
 
     const { data, info } = await pipeline.toBuffer({ resolveWithObject: true });
+    if (data.byteLength > MAX_STORED_IMAGE_BYTES) {
+      return { ok: false, error: IMAGE_MESSAGES.processedTooLarge };
+    }
     return {
       ok: true,
       data: { buffer: data, format, width: info.width, height: info.height, ...OUTPUT[format] },

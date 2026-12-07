@@ -16,6 +16,9 @@ export const IMAGE_BUCKET = "marketplace-product-images";
  */
 export const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
 
+/** Özel bucket’ın 5 MiB çıktı sınırı (divizyon-veri · medya bucket migration’ı). */
+export const MAX_STORED_IMAGE_BYTES = 5 * 1024 * 1024;
+
 /** Kabul edilen türler (AC-1.2.1-03). Sunucu dosya uzantısına ya da MIME başlığına değil içeriğe bakar. */
 export const ACCEPTED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
 
@@ -52,6 +55,7 @@ export function canUploadImages(status: ProductStatus): boolean {
 
 export const IMAGE_MESSAGES = {
   tooLarge: `Dosya en fazla ${formatMegabytes(MAX_IMAGE_BYTES)} olabilir.`,
+  processedTooLarge: "İşlenen görsel depolama sınırını aşıyor. Daha küçük bir görsel seçin.",
   invalidType: "Yalnızca JPEG, PNG ve WebP görselleri yüklenebilir.",
   invalidImage: "Dosya geçerli bir görsel değil ya da bozuk.",
   coverTooSmall: `Kapak görseli en az ${COVER_MIN_SIZE.width}×${COVER_MIN_SIZE.height} piksel olmalı.`,
