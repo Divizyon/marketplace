@@ -11,7 +11,7 @@ vi.mock("../image-actions", () => ({
   reorderGallery: vi.fn(),
 }));
 
-const { ProductImages } = await import("./ProductImages");
+const { applyGalleryOrder, ProductImages } = await import("./ProductImages");
 
 const ID = "00000000-0000-4000-8000-0000000000aa";
 
@@ -288,5 +288,51 @@ describe("ProductImages · yönetim (T-008 · AC-1.2.1-05)", () => {
     expect(screen.getByRole("button", { name: "Galeri görseli 2: öne al" })).toBeDisabled();
     await finish(0, { ok: true, image: galleryImage(3) });
     expect(screen.getByRole("button", { name: "Galeri görseli 2: öne al" })).toBeEnabled();
+  });
+});
+
+describe("ProductImages · sıra ile yükleme aynı anda çalışmaz (PR #49 inceleme yorumu, 7 Ara)", () => {
+  it("sıra kaydedilirken seçilen dosya bekler; kayıt bitince yüklenir ve galeriden kaybolmaz", async () => {
+    let resolveOrder!: (r: { ok: true }) => void;
+    saveGalleryOrder.mockImplementation(() => new Promise<{ ok: true }>((r) => (resolveOrder = r)));
+    setup([COVER, galleryImage(1), galleryImage(2)]);
+
+    await userEvent.click(screen.getByRole("button", { name: "Galeri görseli 2: öne al" }));
+    await userEvent.upload(screen.getByLabelText("Galeri görseli ekle"), png("yeni.png"));
+
+    // Sıra kaydı sürerken yükleme başlamaz; dosya kuyrukta bekler.
+    expect(upload).not.toHaveBeenCalled();
+    expect(screen.getByText("Sırada bekliyor…")).toBeInTheDocument();
+
+    await act(async () => resolveOrder({ ok: true }));
+    expect(upload).toHaveBeenCalledTimes(1);
+    expect(galleryOrder()).toEqual(["https://imza.test/g2", "https://imza.test/g1"]);
+
+    await finish(0, { ok: true, image: galleryImage(3) });
+    expect(galleryOrder()).toEqual([
+      "https://imza.test/g2",
+      "https://imza.test/g1",
+      "https://imza.test/g3",
+    ]);
+  });
+});
+
+describe("applyGalleryOrder", () => {
+  it("kaydedilen sırayı güncel listeye uygular; sırada olmayan görsel sona eklenir", () => {
+    const result = applyGalleryOrder(
+      [COVER, galleryImage(1), galleryImage(2), galleryImage(3)],
+      ["g2", "g1"],
+    );
+    expect(result.map((i) => [i.id, i.position])).toEqual([
+      ["c", 0],
+      ["g2", 1],
+      ["g1", 2],
+      ["g3", 3],
+    ]);
+  });
+
+  it("listede artık olmayan kimliği yok sayar", () => {
+    const result = applyGalleryOrder([galleryImage(1)], ["g9", "g1"]);
+    expect(result.map((i) => [i.id, i.position])).toEqual([["g1", 1]]);
   });
 });

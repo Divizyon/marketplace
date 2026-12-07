@@ -43,8 +43,9 @@ const KIND_LABEL: Record<ImageKind, string> = { cover: "Kapak", gallery: "Galeri
  * Tür ve boyut tarayıcıda da kontrol edilir (yalnızca kullanıcı deneyimi; asıl denetim sunucuda).
  *
  * Yönetim (T-008 · AC-1.2.1-05): her görsel tek tıkla silinir; kapak silinip yenisi yüklenerek
- * değiştirilir. Galeri sırası "Öne al / Geri al" ile değişir ve hemen kaydedilir; yükleme sürerken
- * sıra değiştirilemez (yeni görselin sırası sunucuda atanır). Kapak yoksa ya da galeri 2'nin
+ * değiştirilir. Galeri sırası "Öne al / Geri al" ile değişir ve hemen kaydedilir. Sıra ile yükleme
+ * aynı anda çalışmaz: yükleme sürerken sıra değiştirilemez (yeni görselin sırası sunucuda atanır),
+ * sıra kaydedilirken seçilen dosyalar kuyrukta bekler. Sonuç güncel listeye uygulanır. Kapak yoksa ya da galeri 2'nin
  * altındaysa eksikler uyarı olarak gösterilir; gönderimi sunucu aynı kuralla engeller (T-014).
  */
 export function ProductImages({
@@ -80,6 +81,9 @@ export function ProductImages({
   const nextKey = useRef(0);
   const draftUrlRef = useRef<string | null>(null);
   const unmountedRef = useRef(false);
+  // Sıra kaydedilirken yeni yükleme başlatılmaz (PR #49 inceleme yorumu, 7 Ara): seçilen ya da
+  // tekrar denenen dosyalar kuyrukta bekler, sıra kaydı bitince kuyruk devam eder.
+  const reorderingRef = useRef(false);
 
   // Ekrandan çıkınca kuyruk durur: süren yükleme iptal edilir, sıradaki dosya başlatılmaz ve
   // state güncellenmez; önizleme URL'i bırakılır. Kurulumda işaret sıfırlanır (StrictMode'da
@@ -112,7 +116,7 @@ export function ProductImages({
     if (runningRef.current) return;
     runningRef.current = true;
     try {
-      while (!unmountedRef.current) {
+      while (!unmountedRef.current && !reorderingRef.current) {
         const next = itemsRef.current.find((i) => i.state.status === "queued");
         if (!next) break;
         patch(next.key, { status: "uploading", progress: 0 });
@@ -183,22 +187,23 @@ export function ProductImages({
   }
 
   function moveGalleryImage(index: number, step: -1 | 1) {
-    const ordered = moveItem(gallery, index, step);
+    const orderedIds = moveItem(gallery, index, step).map((i) => i.id);
     setActionError(null);
+    reorderingRef.current = true;
     startManaging(async () => {
-      const result = await saveGalleryOrder(
-        productId,
-        ordered.map((i) => i.id),
-      );
-      if (unmountedRef.current) return;
-      if (!result.ok) {
-        setActionError(result.error);
-        return;
+      try {
+        const result = await saveGalleryOrder(productId, orderedIds);
+        if (unmountedRef.current) return;
+        if (!result.ok) {
+          setActionError(result.error);
+          return;
+        }
+        // Güncel listeye uygulanır: kayıt sürerken eklenen görsel kaybolmaz.
+        setImages((current) => applyGalleryOrder(current, orderedIds));
+      } finally {
+        reorderingRef.current = false;
+        if (!unmountedRef.current) void runQueue();
       }
-      setImages((current) => [
-        ...current.filter((i) => i.kind !== "gallery"),
-        ...ordered.map((image, i) => ({ ...image, position: i + 1 })),
-      ]);
     });
   }
 
@@ -418,6 +423,24 @@ export function ProductImages({
       ) : null}
     </section>
   );
+}
+
+/**
+ * Kaydedilen galeri sırasını güncel listeye uygular. Sırada olmayan galeri görselleri (ör. kayıt
+ * sürerken eklenen) sona eklenir; kapak olduğu gibi kalır.
+ */
+export function applyGalleryOrder(
+  images: ProductImageView[],
+  orderedIds: readonly string[],
+): ProductImageView[] {
+  const gallery = images.filter((i) => i.kind === "gallery");
+  const byId = new Map(gallery.map((i) => [i.id, i]));
+  const ordered = orderedIds.flatMap((id) => byId.get(id) ?? []);
+  const rest = gallery.filter((i) => !orderedIds.includes(i.id));
+  return [
+    ...images.filter((i) => i.kind !== "gallery"),
+    ...[...ordered, ...rest].map((image, i) => ({ ...image, position: i + 1 })),
+  ];
 }
 
 function FilePicker({
