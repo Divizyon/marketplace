@@ -1,11 +1,11 @@
 import Link from "next/link";
-import { hasActiveReviewFilters } from "../schemas";
+import { hasActiveReviewFilters } from "../queue-schemas";
 import {
   REVIEW_QUEUE_STATUS_LABELS,
   type ReviewQueueFilter,
   type ReviewQueueOwnerOption,
   type ReviewQueueSourceOption,
-} from "../types";
+} from "../queue-types";
 
 type ReviewQueueFiltersProps = {
   filter: ReviewQueueFilter;

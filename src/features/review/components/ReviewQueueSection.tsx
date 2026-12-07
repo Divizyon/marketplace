@@ -1,12 +1,12 @@
 import { unstable_rethrow } from "next/navigation";
 import { requireProgramTeam } from "@/lib/auth/permissions";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
-import { listReviewQueue } from "../queries";
+import { listReviewQueue } from "../queue-queries";
 import {
   hasActiveReviewFilters,
   parseReviewQueueFilter,
   type RawReviewSearchParams,
-} from "../schemas";
+} from "../queue-schemas";
 import { ReviewQueueFilters } from "./ReviewQueueFilters";
 import { ReviewQueueTable } from "./ReviewQueueTable";
 

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { formatDate } from "@/shared/format";
 import { MATURITY_LABELS, PRODUCT_STATUS_LABELS } from "@/shared/product-status";
 import { getReviewItemHref } from "../queue";
-import type { ReviewQueueItem } from "../types";
+import type { ReviewQueueItem } from "../queue-types";
 
 type ReviewQueueTableProps = {
   items: ReviewQueueItem[];

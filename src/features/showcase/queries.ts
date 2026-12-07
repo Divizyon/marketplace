@@ -4,7 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { fail, ok, type Result } from "@/shared/result";
 import type { Maturity } from "@/shared/product-status";
 import { toLookup, type ProductLookup, type PublicProductRow } from "./lookup";
-import type { ShowcaseProduct } from "./types";
+import type { ShowcaseLink, ShowcaseProduct } from "./types";
 
 /**
  * OKUMA KALIBI (her feature'ın queries.ts dosyası böyle yazılır):
@@ -21,7 +21,7 @@ const VIEW = "public_products";
 // Ziyaretçiye açık alanlar (ADR v8 §2). Gerekçe, Ürün Sahibi, işlem geçmişi görünümde de yoktur.
 const CARD_COLUMNS = "id, slug, name, summary, category, maturity" as const;
 const DETAIL_COLUMNS =
-  "slug, name, summary, description, category, maturity, status, updated_at" as const;
+  "id, slug, name, summary, description, category, maturity, status, updated_at" as const;
 
 const PAGE_SIZE = 24; // TODO: sayfa boyutu uygulamada belirlenecek (ADR v8 §4.5)
 
@@ -82,6 +82,32 @@ export const getPublicProductBySlug = cache(
       console.error("[showcase] getPublicProductBySlug:", error.message);
       return fail("Ürün yüklenemedi.");
     }
-    return ok(toLookup(data as PublicProductRow | null)); // maturity: yukarıdaki not
+    if (!data?.id) return ok({ kind: "not_found" });
+    return ok(toLookup(data as PublicProductRow)); // maturity: yukarıdaki not
   },
 );
+
+/** Herkese açık bağlantılar (AC-3.2.1-01). Kontrol sonucu ve zamanı görünümde yer almaz. */
+export async function listPublicProductLinks(productId: string): Promise<Result<ShowcaseLink[]>> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .schema("marketplace")
+    .from("public_product_links")
+    .select("link_type, title, url")
+    .eq("product_id", productId)
+    .order("link_type");
+
+  if (error) {
+    console.error("[showcase] listPublicProductLinks:", error.message);
+    return fail("Bağlantılar şu an yüklenemiyor.");
+  }
+
+  return ok(
+    data.flatMap(({ link_type, title, url }) => {
+      if (!link_type || !title?.trim() || !url) return [];
+      const parsed = URL.parse(url);
+      if (!parsed || parsed.protocol !== "https:" || parsed.username || parsed.password) return [];
+      return [{ linkType: link_type, title, url: parsed.href }];
+    }),
+  );
+}

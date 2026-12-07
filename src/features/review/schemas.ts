@@ -1,53 +1,41 @@
-import {
-  REVIEW_QUEUE_STATUS_LABELS,
-  type ReviewQueueFilter,
-  type ReviewQueueStatusFilter,
-} from "./types";
+import type { FormState } from "@/shared/result";
 
-export type RawReviewSearchParams = Record<string, string | string[] | undefined>;
+export const MIN_UNPUBLISH_REASON_LENGTH = 20;
+export const UNPUBLISH_REASON_ERROR = "Gerekçe en az 20 karakter olmalı.";
 
-const SOURCE_CODE_PATTERN = /^[a-zA-Z0-9_-]{1,64}$/;
-const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+const TIMESTAMPTZ = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}:?\d{2})$/;
 
-function firstValue(raw: string | string[] | undefined): string | undefined {
-  const value = Array.isArray(raw) ? raw[0] : raw;
-  const trimmed = value?.trim();
-  return trimmed ? trimmed : undefined;
+type UnpublishInput =
+  | { ok: true; data: { product_id: string; updated_at: string; reason: string } }
+  | { ok: false; state: FormState };
+
+export function read_unpublish_reason(value: unknown) {
+  const text = typeof value === "string" ? value.trim() : "";
+  // PostgreSQL char_length ile aynı şekilde Unicode karakterlerini say.
+  return { text, length: [...text].length };
 }
 
-function isReviewQueueStatusFilter(value: string): value is ReviewQueueStatusFilter {
-  return Object.hasOwn(REVIEW_QUEUE_STATUS_LABELS, value);
-}
-
-/**
- * URL arama parametrelerini çalışma anında doğrular (AC-2.1.1-04).
- * Geçersiz ya da tanınmayan değerler sessizce yok sayılır.
- *
- * `owner` Ürün Sahibi'nin kullanıcı kimliğidir (UUID); "ekibe göre" filtresi Ürün Sahibi'ne
- * göre çalışır (PO kararı 7 Ara). `sprint` parametresi okunmaz: Sprint alanı şemaya eklenene
- * kadar gizli (PO kararı 7 Ara; T-013, T-018, T-019 için aynı). AC'den çıkarılmadı.
- */
-export function parseReviewQueueFilter(raw: RawReviewSearchParams): ReviewQueueFilter {
-  const filter: ReviewQueueFilter = {};
-
-  const status = firstValue(raw.status);
-  if (status && isReviewQueueStatusFilter(status)) {
-    filter.status = status;
+export function parse_unpublish_input(
+  product_id: unknown,
+  updated_at: unknown,
+  reason: unknown,
+): UnpublishInput {
+  if (
+    typeof product_id !== "string" ||
+    !UUID.test(product_id) ||
+    typeof updated_at !== "string" ||
+    !TIMESTAMPTZ.test(updated_at) ||
+    Number.isNaN(Date.parse(updated_at))
+  ) {
+    return { ok: false, state: { error: "İstek geçersiz. Sayfayı yenileyip tekrar deneyin." } };
   }
 
-  const source = firstValue(raw.source);
-  if (source && SOURCE_CODE_PATTERN.test(source)) {
-    filter.source = source;
+  const { text, length } = read_unpublish_reason(reason);
+  if (length < MIN_UNPUBLISH_REASON_LENGTH) {
+    return { ok: false, state: { fieldErrors: { reason: UNPUBLISH_REASON_ERROR } } };
   }
 
-  const owner = firstValue(raw.owner);
-  if (owner && UUID_PATTERN.test(owner)) {
-    filter.owner = owner.toLowerCase();
-  }
-
-  return filter;
-}
-
-export function hasActiveReviewFilters(filter: ReviewQueueFilter): boolean {
-  return Boolean(filter.status || filter.source || filter.owner);
+  // updated_at veritabanından geldiği gibi iletilir, mikro saniyeler korunur.
+  return { ok: true, data: { product_id, updated_at, reason: text } };
 }

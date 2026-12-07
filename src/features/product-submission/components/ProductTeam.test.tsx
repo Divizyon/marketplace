@@ -9,6 +9,7 @@ vi.mock("../team-actions", () => ({
   changeTeamMemberRole: vi.fn(async () => ({})),
   removeTeamMember: vi.fn(async () => ({})),
   leaveTeam: vi.fn(async () => ({})),
+  transferProductOwnership: vi.fn(async () => ({})),
 }));
 
 // Sentetik veri.
@@ -75,10 +76,19 @@ describe("ProductTeam", () => {
     expect(within(member).getByRole("button", { name: "Ekipten çıkar" })).toBeInTheDocument();
   });
 
-  it("Ürün Sahibi ayrılamaz; sahiplik devri bilgisi görünür", () => {
+  it("Ürün Sahibi ayrılamaz; devir bölümüne yönlendirilir (AC-1.7.1-04 · AC-1.7.2-01)", () => {
     render(<ProductTeam team={team(true)} />);
     expect(screen.queryByRole("button", { name: "Ekipten ayrıl" })).toBeNull();
-    expect(screen.getByText(/sahipliği ekipten başka birine/)).toBeInTheDocument();
+    const link = screen.getByRole("link", { name: /sahipliği ekipten başka birine/ });
+    expect(link).toHaveAttribute("href", "#sahiplik-devri");
+    expect(
+      screen.getByRole("heading", { name: "Sahiplik devri" }).closest("section"),
+    ).toHaveAttribute("id", "sahiplik-devri");
+  });
+
+  it("üye sahiplik devri bölümünü görmez", () => {
+    render(<ProductTeam team={team(false)} />);
+    expect(screen.queryByRole("heading", { name: "Sahiplik devri" })).toBeNull();
   });
 
   it("üye: ekleme ve çıkarma yok, rol güncelleme ve 'Ekipten ayrıl' var (AC-1.3.1-03)", () => {

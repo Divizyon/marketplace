@@ -9,10 +9,12 @@ import type { ProductDetailData } from "@/shared/product-detail/ProductDetail";
  * Durum kontrolü burada yine yapılır: görünümün tipi `status`'u serbest metin verir ve vitrin,
  * görünüm ileride genişlese bile yalnızca Yayında ve Arşivlendi ürünü açar.
  */
-export type ProductLookup = { kind: "found"; product: ProductDetailData } | { kind: "not_found" };
+export type ProductLookup =
+  { kind: "found"; productId: string; product: ProductDetailData } | { kind: "not_found" };
 
 // Görünüm kolonları üretilen tipte hep nullable gelir; içerik alanları taslakta da boş olabilir (şema v1).
 export type PublicProductRow = {
+  id: string;
   name: string | null;
   summary: string | null;
   description: string | null;
@@ -30,6 +32,7 @@ export function toLookup(row: PublicProductRow | null): ProductLookup {
 
   return {
     kind: "found",
+    productId: row.id,
     product: {
       name: row.name ?? "",
       summary: row.summary ?? "",

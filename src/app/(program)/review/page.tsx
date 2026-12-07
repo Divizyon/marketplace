@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { ReviewQueueSection } from "@/features/review/components/ReviewQueueSection";
-import type { RawReviewSearchParams } from "@/features/review/schemas";
+import type { RawReviewSearchParams } from "@/features/review/queue-schemas";
 
 export const metadata: Metadata = { title: "İnceleme kuyruğu" };
 

@@ -4,7 +4,7 @@ import {
   type Maturity,
   type ProductStatus,
 } from "@/shared/product-status";
-import type { ReviewQueueFilter, ReviewQueueItem, ReviewQueueOwnerOption } from "./types";
+import type { ReviewQueueFilter, ReviewQueueItem, ReviewQueueOwnerOption } from "./queue-types";
 
 export type PendingProductRow = {
   id: string;

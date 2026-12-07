@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { ReviewQueueItem } from "../types";
+import type { ReviewQueueItem } from "../queue-types";
 import { ReviewQueueSection } from "./ReviewQueueSection";
 
 const requireProgramTeam = vi.fn();
@@ -9,7 +9,7 @@ vi.mock("@/lib/auth/permissions", () => ({
 }));
 
 const listReviewQueue = vi.fn();
-vi.mock("../queries", () => ({
+vi.mock("../queue-queries", () => ({
   listReviewQueue: (filter: unknown) => listReviewQueue(filter),
 }));
 

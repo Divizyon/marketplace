@@ -1,5 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { getPublicProductBySlug, listPublishedProducts } from "./queries";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { getPublicProductBySlug, listPublicProductLinks, listPublishedProducts } from "./queries";
 
 vi.mock("server-only", () => ({}));
 
@@ -14,7 +14,7 @@ type Query = {
 const query = {
   select: vi.fn<Query["select"]>().mockReturnThis(),
   eq: vi.fn<Query["eq"]>().mockReturnThis(),
-  order: vi.fn<Query["order"]>().mockReturnThis(),
+  order: vi.fn().mockReturnThis(),
   limit,
   maybeSingle,
 };
@@ -22,9 +22,15 @@ const from = vi.fn(() => query);
 const schema = vi.fn(() => ({ from }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({ schema }) }));
 
+const PRODUCT_ID = "00000000-0000-4000-8000-000000000001";
+
 beforeEach(() => {
   vi.clearAllMocks();
   vi.spyOn(console, "error").mockImplementation(() => {});
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
 });
 
 describe("listPublishedProducts", () => {
@@ -68,6 +74,7 @@ describe("listPublishedProducts", () => {
 
 describe("getPublicProductBySlug", () => {
   const row = {
+    id: PRODUCT_ID,
     slug: "ornek",
     name: "Örnek",
     summary: "Özet",
@@ -85,7 +92,7 @@ describe("getPublicProductBySlug", () => {
     expect(schema).toHaveBeenCalledWith("marketplace");
     expect(from).toHaveBeenCalledExactlyOnceWith("public_products");
     expect(query.select).toHaveBeenCalledExactlyOnceWith(
-      "slug, name, summary, description, category, maturity, status, updated_at",
+      "id, slug, name, summary, description, category, maturity, status, updated_at",
     );
     expect(query.eq).toHaveBeenCalledExactlyOnceWith("slug", "ornek");
   });
@@ -93,7 +100,18 @@ describe("getPublicProductBySlug", () => {
   it("Arşivlendi ürünü arşiv işaretiyle açar", async () => {
     maybeSingle.mockResolvedValue({ data: row, error: null });
     const result = await getPublicProductBySlug("ornek");
-    expect(result.ok && result.data.kind === "found" && result.data.product.isArchived).toBe(true);
+    expect(result).toMatchObject({
+      ok: true,
+      data: { kind: "found", productId: PRODUCT_ID, product: { isArchived: true } },
+    });
+  });
+
+  it("kimliği olmayan satır detay ve bağlantı açmaz", async () => {
+    maybeSingle.mockResolvedValue({ data: { ...row, id: null }, error: null });
+    await expect(getPublicProductBySlug("ornek")).resolves.toEqual({
+      ok: true,
+      data: { kind: "not_found" },
+    });
   });
 
   it("satır yoksa 404 sonucu döner", async () => {
@@ -109,6 +127,38 @@ describe("getPublicProductBySlug", () => {
     await expect(getPublicProductBySlug("ornek")).resolves.toEqual({
       ok: false,
       error: "Ürün yüklenemedi.",
+    });
+  });
+});
+
+describe("listPublicProductLinks", () => {
+  it("yalnızca ürünün açık link alanlarını okur ve güvenli HTTPS adreslerini döndürür", async () => {
+    query.order.mockResolvedValueOnce({
+      data: [
+        { link_type: "live_demo", title: "Demo", url: "https://example.com/demo" },
+        { link_type: "source_code", title: "Kod", url: "http://example.com/code" },
+        { link_type: "docs", title: "Kılavuz", url: "https://user@example.com/docs" },
+        { link_type: "app_store", title: "Mağaza", url: "geçersiz adres" },
+        { link_type: "play_store", title: null, url: "https://example.com/store" },
+      ],
+      error: null,
+    });
+
+    await expect(listPublicProductLinks(PRODUCT_ID)).resolves.toEqual({
+      ok: true,
+      data: [{ linkType: "live_demo", title: "Demo", url: "https://example.com/demo" }],
+    });
+    expect(from).toHaveBeenCalledExactlyOnceWith("public_product_links");
+    expect(query.select).toHaveBeenCalledExactlyOnceWith("link_type, title, url");
+    expect(query.eq).toHaveBeenCalledExactlyOnceWith("product_id", PRODUCT_ID);
+  });
+
+  it("bağlantı okuma hatasında kullanıcıya genel hata döndürür", async () => {
+    query.order.mockResolvedValueOnce({ data: null, error: { message: "veritabanı ayrıntısı" } });
+
+    await expect(listPublicProductLinks(PRODUCT_ID)).resolves.toEqual({
+      ok: false,
+      error: "Bağlantılar şu an yüklenemiyor.",
     });
   });
 });
