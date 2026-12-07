@@ -130,10 +130,15 @@ export function ProductForm({
   // Çıkış uyarısı yalnızca düzenlemede (AC-1.1.2-07): son başarılı kayıttan sonra değişiklik var mı.
   // shortcut: yalnızca sekme kapatma/yenileme yakalanır, uygulama içi link tıklaması yakalanmaz (Next.js App Router'da olay yok); istenirse tıklama yakalama eklenir.
   const [dirty, setDirty] = useState(false);
+  // Her düzenlemede artan sürüm; gönderimde o anki değer saklanır. Kayıt beklerken yapılan
+  // düzenleme, eski isteğin başarı yanıtıyla kaydedilmiş sayılmasın.
+  const [editVersion, setEditVersion] = useState(0);
+  const [submittedVersion, setSubmittedVersion] = useState(0);
   const [seenState, setSeenState] = useState(state);
   if (seenState !== state) {
     setSeenState(state);
-    if (state.success) setDirty(false);
+    if (state.success && editVersion === submittedVersion) setDirty(false);
+    // Sürüm her başarılı yanıttan güncellenir: sonraki koşullu kayıt doğru sürümle gitsin.
     if (state.success && state.revision) {
       setSavedRevision({ ...state.revision, hasChanges: state.hasChanges ?? false });
     }
@@ -160,11 +165,17 @@ export function ProductForm({
     event.preventDefault();
     const formData = new FormData(event.currentTarget);
     setEditedSinceSubmit(new Set());
+    setSubmittedVersion(editVersion);
     startTransition(() => formAction(formData));
   }
 
-  function markEdited(event: FormEvent<HTMLFormElement>) {
+  function markDirty() {
     setDirty(true);
+    setEditVersion((current) => current + 1);
+  }
+
+  function markEdited(event: FormEvent<HTMLFormElement>) {
+    markDirty();
     const field = (event.target as HTMLInputElement).name;
     if (field && !editedSinceSubmit.has(field)) {
       setEditedSinceSubmit((current) => new Set(current).add(field));
@@ -189,7 +200,8 @@ export function ProductForm({
       noValidate
     >
       {state.error ? <ErrorMessage message={state.error} /> : null}
-      {state.success ? (
+      {/* Kaydedilmemiş değişiklik varken "kaydedildi" gösterilmez. */}
+      {state.success && !dirty ? (
         <p role="status" className="muted">
           {isRevision
             ? "Değişiklikler kaydedildi. Yayına çıkması için incelemeye gönderin."
@@ -397,7 +409,7 @@ export function ProductForm({
             value={maturity}
             onValueChange={(next) => {
               setMaturity(next);
-              setDirty(true);
+              markDirty();
               // Düğmeyle temizleme form onChange'i tetiklemez; hata burada gizlenir.
               setEditedSinceSubmit((current) => new Set(current).add("maturity"));
             }}
