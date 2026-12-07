@@ -52,11 +52,30 @@ T-010'un ekranı ve action'ları üzerine kuruludur; yeni fonksiyon eklenmedi.
   kullanır (`delete-actions.ts`, T-005).
 - Ürün Sahibi kendini çıkaramaz ve ayrılamaz (AC-1.7.1-04): `removeTeamMember` sahip satırını,
   `leaveTeam` ise `isProductOwner` ile sahibi veritabanına gitmeden durdurur; fonksiyonlar da ayrıca engeller.
-- Sahiplik devri T-017'dedir (US-1.7.2). Devir ekranına bağlantının yeri
-  `components/ProductTeamLeave.tsx`'te `TODO(T-017)` ile işaretli.
+- Sahiplik devri T-017'dedir (US-1.7.2, aşağıda).
 - Ekip fonksiyonları (`add_product_member`, `remove_product_member`, `leave_product`,
   `update_member_role`, `list_active_participants`) 6 Ara itibarıyla `database.types.ts`'te hâlâ yok;
   `team-rpc.ts`'teki tahmini tip ve cast duruyor. **Migration gerekiyor** (`divizyon-veri`).
+
+### Sahiplik devri (T-017 · US-1.7.2)
+
+Ekip sayfasında yalnızca Ürün Sahibi'ne görünen "Sahiplik devri" bölümü (`#sahiplik-devri`,
+`components/ProductTeamTransfer.tsx`), action `team-actions.ts · transferProductOwnership`.
+
+- Ürün Sahibi ekipteki başka bir üyeyi seçer, onay penceresinde yeni sahibin adını görür (AC-1.7.2-01).
+  Sahibin "ayrılamazsınız" bilgisi bu bölüme bağlantı verir.
+- Sunucu: oturum, `requireProductOwner`, hedefin ürün ekibinde olup sahip olmadığı, sonra tek veritabanı
+  fonksiyonu. Yetkiler `is_owner`'dan okunduğu için devirden sonra kendiliğinden yeni sahibe geçer; eski
+  sahip normal üye kalır, ürünün durumu ve bilgileri değişmez (AC-1.7.2-02).
+- Hata olursa fonksiyon hiçbir şey yazmaz, mevcut sahip korunur; kullanıcıya iç hata metni gösterilmeden
+  bilgi verilir (AC-1.7.2-04).
+
+Bekleyenler:
+
+- Ortak dev migration’ı [veri #128](https://github.com/Divizyon/divizyon-veri/pull/128) ile uygulandı. `transfer_product_ownership(p_product_id, p_new_owner_id, p_expected_owner_id)` çağrısında mevcut sahip kimliği oturumdan alınır. Başarı yalnızca `true` dönerse gösterilir.
+- Yeni sahibe bildirim (AC-1.7.2-03): kanal açık (AGENTS.md · Açık konular). Yeri
+  `transferProductOwnership`'te `TODO(T-017)` ile işaretli.
+- İşlem geçmişinin hangi ekranda ve kime gösterileceği açık; bu task yalnızca kaydın yazılmasını şart koşar.
 
 ## Revizyon (T-006 · US-1.1.5)
 
