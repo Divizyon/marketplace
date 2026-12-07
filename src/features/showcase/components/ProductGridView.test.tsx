@@ -33,6 +33,15 @@ describe("ProductGridView", () => {
     expect(screen.queryByRole("button", { name: "Yeniden Dene" })).not.toBeInTheDocument();
   });
 
+  it("filtreyle eşleşen ürün yoksa ayrı bilgilendirme gösterir (AC-3.4.1-02)", () => {
+    render(<ProductGridView result={ok([])} filtered />);
+
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Seçilen filtrelerle eşleşen ürün bulunamadı.",
+    );
+    expect(screen.queryByText("Henüz yayımlanmış ürün yok.")).not.toBeInTheDocument();
+  });
+
   it("dolu listede ürün kartlarını gösterir", () => {
     const secondProduct: ShowcaseProduct = {
       ...product,

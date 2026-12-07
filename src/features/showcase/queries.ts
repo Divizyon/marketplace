@@ -3,8 +3,16 @@ import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { fail, ok, type Result } from "@/shared/result";
 import type { Maturity } from "@/shared/product-status";
+import { DEFAULT_SORT, FILTER_KEYS } from "./filters";
 import { toLookup, type ProductLookup, type PublicProductRow } from "./lookup";
-import type { ShowcaseLink, ShowcaseProduct } from "./types";
+import type {
+  FilterOption,
+  FilterOptions,
+  ShowcaseLink,
+  ShowcaseProduct,
+  ShowcaseQuery,
+  SortKey,
+} from "./types";
 
 /**
  * OKUMA KALIBI (her feature'ın queries.ts dosyası böyle yazılır):
@@ -25,18 +33,46 @@ const DETAIL_COLUMNS =
 
 const PAGE_SIZE = 24; // TODO: sayfa boyutu uygulamada belirlenecek (ADR v8 §4.5)
 
+// Sıralama kolonları (AC-3.4.1-01). A–Z sırası veritabanının harf sıralama (collation) ayarına bağlıdır.
+const SORT_COLUMNS: Record<
+  SortKey,
+  { column: "published_at" | "updated_at" | "name"; ascending: boolean }
+> = {
+  newest: { column: "published_at", ascending: false },
+  updated: { column: "updated_at", ascending: false },
+  name: { column: "name", ascending: true },
+};
+
+const NO_FILTER: ShowcaseQuery = {
+  category: [],
+  maturity: [],
+  platform: [],
+  source: [],
+  sort: DEFAULT_SORT,
+};
+
 /**
- * Vitrin listesi: yalnızca Yayında ürünler; en yeni yayın üstte (AC-3.3.1-01).
+ * Vitrin listesi: yalnızca Yayında ürünler (AC-3.3.1-01). Seçilen filtrelerin hepsiyle eşleşir; bir
+ * filtrede birden fazla değer "veya" demektir (AC-3.4.1-01). Varsayılan sıra en yeni yayın üstte.
  * Görünümde Arşivlendi ürünler de vardır (doğrudan bağlantı için), bu yüzden `status` süzgeci gereklidir.
+ * Filtre değerleri çağırana gelmeden sözlükle doğrulanmıştır (filters.ts · parseShowcaseQuery).
  */
-export async function listPublishedProducts(): Promise<Result<ShowcaseProduct[]>> {
+export async function listPublishedProducts(
+  query: ShowcaseQuery = NO_FILTER,
+): Promise<Result<ShowcaseProduct[]>> {
   const supabase = await createClient();
-  const { data, error } = await supabase
+  let request = supabase
     .schema("marketplace")
     .from(VIEW)
     .select(CARD_COLUMNS)
-    .eq("status", "published")
-    .order("published_at", { ascending: false })
+    .eq("status", "published");
+  for (const key of FILTER_KEYS) {
+    if (query[key].length > 0) request = request.in(key, query[key]);
+  }
+  const { column, ascending } = SORT_COLUMNS[query.sort];
+  const { data, error } = await request
+    .order(column, { ascending })
+    .order("id") // aynı değerli kayıtlar her açılışta aynı sırada gelsin
     .limit(PAGE_SIZE);
 
   if (error) {
@@ -61,6 +97,36 @@ export async function listPublishedProducts(): Promise<Result<ShowcaseProduct[]>
         : [],
     ),
   );
+}
+
+const DICTIONARIES = {
+  category: "categories",
+  maturity: "maturity_levels",
+  platform: "platforms",
+  source: "sources",
+} as const;
+
+/**
+ * Filtre seçenekleri (AC-3.4.1-01). Değerler koda yazılmaz; ziyaretçiye açık marketplace sözlük
+ * tablolarından, sözlükteki sırayla okunur. Adresteki değerler bu listeyle doğrulanır.
+ */
+export async function listShowcaseFilterOptions(): Promise<Result<FilterOptions>> {
+  const supabase = await createClient();
+  const db = supabase.schema("marketplace");
+  const results = await Promise.all(
+    FILTER_KEYS.map((key) => db.from(DICTIONARIES[key]).select("code, label").order("position")),
+  );
+
+  const failed = results.find((r) => r.error);
+  if (failed?.error) {
+    console.error("[showcase] listShowcaseFilterOptions:", failed.error.message);
+    return fail("Filtreler şu an yüklenemiyor.");
+  }
+
+  const toOptions = (rows: { code: string; label: string }[] | null): FilterOption[] =>
+    (rows ?? []).map((r) => ({ value: r.code, label: r.label }));
+  const [category, maturity, platform, source] = results.map((r) => toOptions(r.data));
+  return ok({ category, maturity, platform, source });
 }
 
 /**

@@ -16,3 +16,17 @@ export type ShowcaseLink = {
   title: string;
   url: string;
 };
+
+/** Vitrin filtreleri (US-3.4.1). Teknoloji ve Sprint yok: filters.ts başındaki not. */
+export type FilterKey = "category" | "maturity" | "platform" | "source";
+
+/** Sıralama seçenekleri (AC-3.4.1-01): En Yeni, Son Güncellenen, Ada Göre (A–Z). */
+export type SortKey = "newest" | "updated" | "name";
+
+export type FilterOption = { value: string; label: string };
+
+/** Filtre seçenekleri; marketplace sözlük tablolarından, sözlükteki sırayla gelir. */
+export type FilterOptions = Record<FilterKey, FilterOption[]>;
+
+/** Adresten okunmuş, sözlükle doğrulanmış filtre ve sıralama durumu. */
+export type ShowcaseQuery = Record<FilterKey, string[]> & { sort: SortKey };
