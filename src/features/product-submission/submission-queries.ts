@@ -1,0 +1,87 @@
+import "server-only";
+import { createClient } from "@/lib/supabase/server";
+import type { ProductStatus } from "@/shared/product-status";
+import { fail, ok, type Result } from "@/shared/result";
+import { listProductLinks } from "./links-queries";
+import type { ProductLink } from "./links-types";
+import type { ChecklistField } from "./submission-checklist";
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Gönderim kontrolünün kayıtlı verisi (T-014 · AC-1.5.2-02). */
+export type SubmissionCandidate = {
+  status: ProductStatus;
+  updated_at: string;
+  fields: Record<ChecklistField, string | null>;
+  links: ProductLink[];
+  images: { kind: string }[];
+  memberCount: number;
+};
+
+export type SubmissionLookup =
+  { kind: "found"; product: SubmissionCandidate } | { kind: "not_found" };
+
+/**
+ * Gönderim adayı: ürünün durumu, sürümü, listedeki alanlar, bağlantılar, görsel türleri ve ekip
+ * üyesi sayısı. Silinmiş ya da bulunamayan ürün `not_found`. Oturumla çalışır (RLS); yetki
+ * kontrolü çağıranda `requireProductMember` ile yapılır.
+ */
+export async function getSubmissionCandidate(id: string): Promise<Result<SubmissionLookup>> {
+  if (!UUID.test(id)) return ok({ kind: "not_found" });
+  const supabase = await createClient();
+  const db = supabase.schema("marketplace");
+
+  const [product, images, members, links] = await Promise.all([
+    db
+      .from("products")
+      .select("status, updated_at, name, summary, description, category, platform, source, slug")
+      .eq("id", id)
+      .eq("is_deleted", false)
+      .maybeSingle(),
+    db.from("product_images").select("kind").eq("product_id", id),
+    db
+      .from("product_members")
+      .select("user_id", { count: "exact", head: true })
+      .eq("product_id", id),
+    listProductLinks(id),
+  ]);
+  const error = product.error ?? images.error ?? members.error;
+  if (error) {
+    console.error("[product-submission] getSubmissionCandidate:", error.message);
+    return fail("Ürün bilgileri şu an okunamadı.");
+  }
+  if (!links.ok) return links;
+  if (!product.data) return ok({ kind: "not_found" });
+
+  const { status, updated_at, ...fields } = product.data;
+  return ok({
+    kind: "found",
+    product: {
+      // status: check kısıtlı kolon, üretilen tipte string (B-16).
+      status: status as ProductStatus,
+      updated_at,
+      fields: fields satisfies Record<ChecklistField, string | null>,
+      links: links.data,
+      images: images.data ?? [],
+      memberCount: members.count ?? 0,
+    },
+  });
+}
+
+/**
+ * Düzenleme ekranındaki canlı liste için ekip üyesi sayısı. Okuma hatası `fail` döner.
+ * Oturumla çalışır (RLS); yetki kontrolü çağıranda yapılır.
+ */
+export async function countProductMembers(productId: string): Promise<Result<number>> {
+  const supabase = await createClient();
+  const { count, error } = await supabase
+    .schema("marketplace")
+    .from("product_members")
+    .select("user_id", { count: "exact", head: true })
+    .eq("product_id", productId);
+  if (error) {
+    console.error("[product-submission] countProductMembers:", error.message);
+    return fail("Ürün ekibi şu an okunamadı.");
+  }
+  return ok(count ?? 0);
+}

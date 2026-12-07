@@ -8,6 +8,9 @@ import { PublishedProductEditor } from "@/features/product-submission/components
 import { deleteDraftProduct } from "@/features/product-submission/delete-actions";
 import { getEditMode } from "@/features/product-submission/edit-rules";
 import { listProductImages } from "@/features/product-submission/image-queries";
+import { listProductLinks } from "@/features/product-submission/links-queries";
+import { submitProduct } from "@/features/product-submission/submission-actions";
+import { countProductMembers } from "@/features/product-submission/submission-queries";
 import { FORM_ANCHOR } from "@/features/product-submission/status-bar";
 import {
   getProductForEdit,
@@ -77,16 +80,24 @@ async function Content({ params }: Params) {
   // Sözlükler, ürünün teknolojileri, "Yayında" olgunluğu için bağlantı bilgisi ve "Sil" düğmesinin
   // görünürlüğü için sahiplik birlikte okunur (silme yetkisi deleteDraftProduct'ta ayrıca denetlenir).
   // Görsellerin imzalı URL'leri üyelik kontrolünden sonra üretilir (ADR v8 §4.3 · önizlemede yetki).
-  const [options, technologies, links, isOwner, images] = await Promise.all([
-    listProductFormOptions(),
-    getProductTechnologies(id),
-    hasLiveEligibleLink(id),
-    isProductOwner(id),
-    listProductImages(id),
-  ]);
+  // Kontrol listesi (T-013) için kayıtlı bağlantılar (kontrol sonucuyla) ve ekip üyesi sayısı.
+  const [options, technologies, links, isOwner, images, productLinks, memberCount] =
+    await Promise.all([
+      listProductFormOptions(),
+      getProductTechnologies(id),
+      hasLiveEligibleLink(id),
+      isProductOwner(id),
+      listProductImages(id),
+      listProductLinks(id),
+      countProductMembers(id),
+    ]);
   if (!options.ok) return titled(EDIT_TITLE, <ErrorMessage message={options.error} />);
   if (!technologies.ok) return titled(EDIT_TITLE, <ErrorMessage message={technologies.error} />);
   if (!links.ok) return titled(EDIT_TITLE, <ErrorMessage message={links.error} />);
+  if (!productLinks.ok) return titled(EDIT_TITLE, <ErrorMessage message={productLinks.error} />);
+  if (!memberCount.ok) return titled(EDIT_TITLE, <ErrorMessage message={memberCount.error} />);
+  // Geri çevrilmiş taslakta işaretli alanlar formda kırmızı görünür (AC-1.5.2-04).
+  const markedFields = product.rejection_reason?.trim() ? (product.rejected_fields ?? []) : [];
 
   return titled(
     EDIT_TITLE,
@@ -99,7 +110,11 @@ async function Content({ params }: Params) {
         options={options.data}
         hasLiveEligibleLink={links.data}
         images={images}
+        links={productLinks.data}
+        memberCount={memberCount.data}
+        markedFields={markedFields}
         deleteAction={deleteDraftProduct}
+        submitAction={submitProduct}
         initial={{
           updatedAt: product.updated_at,
           values: {

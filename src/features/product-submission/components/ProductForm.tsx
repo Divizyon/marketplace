@@ -21,10 +21,12 @@ import {
   SLUG_LIMITS,
   SUPPORT_EMAIL_MAX,
 } from "../schemas";
+import { type ChecklistField, readChecklistFields } from "../submission-checklist";
 import type {
   DraftVersion,
   ProductDraft,
   ProductDraftField,
+  ProductFieldErrors,
   ProductFormOptions,
   SaveDraftState,
   SelectOption,
@@ -38,6 +40,9 @@ type FormActionState = SaveDraftState & RevisionActionState;
 type FormAction = (prev: FormActionState, formData: FormData) => Promise<FormActionState>;
 
 const INITIAL_STATE: FormActionState = {};
+
+/** Geri çevirmede işaretlenen alanın açıklaması (AC-1.5.2-04); gerekçe formun üstünde gösterilir. */
+export const MARKED_FIELD_ERROR = "Program Ekibi bu alanı düzeltilmesi için işaretledi.";
 
 /**
  * Düzenleme ekranında formun kayıtlı bilgilerle dolu açılması (US-1.1.2 · AC-1.1.2-01).
@@ -77,6 +82,17 @@ type ProductFormProps = {
       onSaved?: (version: DraftVersion) => void;
       /** Görsel yüklemesi sürerken kaydetme kilitli (AC-1.2.1-04). */
       saveBlocked?: boolean;
+      /** Her alan değişikliğinde formdaki o anki değerler (canlı kontrol listesi · AC-1.5.1-02). */
+      onFieldsChange?: (fields: Record<ChecklistField, string | null>) => void;
+      /** Kaydedilmemiş değişiklik durumu değişince bildirilir ("İncelemeye Gönder" pasifliği). */
+      onDirtyChange?: (dirty: boolean) => void;
+      /**
+       * Dışarıdan gelen alan hataları: kontrol listesinden seçilen ya da gönderimde reddedilen alanlar
+       * (AC-1.5.1-03, AC-1.5.2-02). Çağıran düzelen alanı listeden çıkarır.
+       */
+      externalErrors?: ProductFieldErrors;
+      /** Program Ekibi'nin geri çevirmede işaretlediği alanlar (AC-1.5.2-04); alan değişene kadar kırmızı. */
+      markedFields?: readonly string[];
     }
   | {
       mode: "revision";
@@ -86,6 +102,10 @@ type ProductFormProps = {
       onSaved?: never;
       /** Revizyonda görsel yükleme yok (T-008). */
       saveBlocked?: never;
+      onFieldsChange?: never;
+      onDirtyChange?: never;
+      externalErrors?: never;
+      markedFields?: never;
     }
 );
 
@@ -115,6 +135,10 @@ export function ProductForm({
   revision,
   onSaved,
   saveBlocked = false,
+  onFieldsChange,
+  onDirtyChange,
+  externalErrors,
+  markedFields,
 }: ProductFormProps) {
   const isRevision = mode === "revision" && revision !== undefined;
   const locked = isRevision && revision.locked === true;
@@ -158,11 +182,19 @@ export function ProductForm({
   useEffect(() => {
     if (!isRevision && state.success && state.product) onSaved?.(state.product);
   }, [state, onSaved, isRevision]);
+  useEffect(() => {
+    onDirtyChange?.(dirty);
+  }, [dirty, onDirtyChange]);
   // Son gönderimden sonra değiştirilen alanların hatası gizlenir (düzeltilen alan kırmızı kalmasın).
   const [editedSinceSubmit, setEditedSinceSubmit] = useState<ReadonlySet<string>>(new Set());
+  // Açılıştan beri değiştirilen alanlar: geri çevirmede işaretlenen alanın vurgusu ilk değişiklikte kalkar.
+  const [editedSinceLoad, setEditedSinceLoad] = useState<ReadonlySet<string>>(new Set());
   const errors = state.fieldErrors ?? {};
+  // Sıra: kayıt hatası, dışarıdan gelen hata (liste/gönderim), geri çevirme işareti.
   const errorFor = (field: ProductDraftField) =>
-    editedSinceSubmit.has(field) ? undefined : errors[field];
+    (editedSinceSubmit.has(field) ? undefined : errors[field]) ??
+    externalErrors?.[field] ??
+    (markedFields?.includes(field) && !editedSinceLoad.has(field) ? MARKED_FIELD_ERROR : undefined);
 
   // <form action> React 19'da gönderimden sonra formu sıfırlar; doğrulama hatasında kullanıcının
   // yazdıkları kaybolmasın diye action elle çağrılır.
@@ -186,6 +218,10 @@ export function ProductForm({
     if (field && !editedSinceSubmit.has(field)) {
       setEditedSinceSubmit((current) => new Set(current).add(field));
     }
+    if (field && !editedSinceLoad.has(field)) {
+      setEditedSinceLoad((current) => new Set(current).add(field));
+    }
+    onFieldsChange?.(readChecklistFields(new FormData(event.currentTarget)));
   }
 
   function toggleTechnology(code: string, checked: boolean) {

@@ -233,3 +233,40 @@ kapak değiştirme ve galeri sırası. Action'lar `image-actions.ts`'te; ekran `
 - **AC-1.2.1-06 · vitrinde gösterim:** herkese açık görsel görünümü (`public_product_images` gibi)
   için **migration gerekiyor** (`divizyon-veri`); `shared/product-detail` galerisi ve imzalı URL
   üretiminin `shared/`'a taşınması için onay gerekiyor.
+
+## Eksik kontrol listesi ve incelemeye gönderim (T-013 · US-1.5.1, T-014 · US-1.5.2)
+
+Taslak üründe düzenleme ekranının üstünde canlı kontrol listesi, altında "İncelemeye Gönder".
+
+- **Kurallar (`submission-checklist.ts`, saf):** Ad, özet, açıklama, kategori, platform, kaynak,
+  sayfa adresi (zorunluluk ve sınırlar `schemas.ts`'ten); en az bir çalışan Canlı Demo, App Store
+  ya da Play Store bağlantısı; kapak ve en az 2 galeri görseli; en az 1 ürün ekibi üyesi. Sprint ve
+  partner yayın onayı listede yok (PO, 7 Ara: alanlar şemada yok; partner onayı yayımlama adımında).
+  Durumlar `done`, `missing`, `invalid`, `pending`; bağlantı kontrol edilmemişse ya da görsel
+  yükleniyorsa `pending`, tamam sayılmaz (AC-1.5.1-02).
+- **Ekran (`ProductEditPanel`):** liste formun o anki değerleriyle (`ProductForm.onFieldsChange`),
+  görsellerin güncel hâliyle (`ProductImages.onImagesChange`) hesaplanır. Alan maddesi tıklanınca
+  alana kaydırır, odaklar ve kırmızı çerçeve + açıklama gösterir; görsel maddesi görseller bölümüne,
+  bağlantı ve ekip maddeleri ayrı sayfalara gider (ekip: `?focus=team`, "Üye ekle" vurgulanır).
+  Geri çevrilmiş taslakta `rejected_fields` alanları değiştirilene kadar kırmızıdır (AC-1.5.2-04).
+- **Gönderim (`submitProduct`):** oturum → `requireProductMember` → kayıtlı ürün okunur (taslak ve
+  formdaki `updated_at` ile aynı sürüm olmalı) → Canlı Demo ve mağaza bağlantıları yeniden kontrol
+  edilip `record_link_check` ile kaydedilir (B-15) → liste kayıtlı veriyle yeniden çalışır; eksikte
+  maddeler ve alan hataları döner (AC-1.5.2-02). Kaydedilmemiş değişiklik ya da süren yükleme varken
+  buton pasiftir.
+- **Slack bildirimi (`submission-notify.ts`):** webhook adresi `SLACK_REVIEW_WEBHOOK_URL`; boşsa
+  atlanır ve uyarı yazılır. 5 sn zaman aşımı; kayda adres ve kişisel veri yazılmaz. Geçişten sonra
+  `after()` ile çağrılacak.
+
+### Bekleyen bağımlılıklar
+
+- **`marketplace.submit_product` ve `withdraw_product_submission` yok (migration gerekiyor,
+  `divizyon-veri`):** `status`, `submitted_at` ve `activity_log` uygulamadan yazılamaz. Fonksiyonlar
+  gelene kadar `submitProduct` kontrollerden sonra "henüz etkin değil" mesajı döner; geçiş, Slack
+  bildirimi, başarı mesajı (AC-1.5.2-03), kilitli ekrandaki "Başvuruyu Geri Çek" (AC-1.5.2-05) ve
+  "başvuru bu arada sonuçlandı" (AC-1.5.2-06) fonksiyonlar dev'e gelince bağlanır.
+- **`SLACK_REVIEW_WEBHOOK_URL`:** `lib/env.ts`'te isteğe bağlı okunması Tech Lead onayı bekliyor.
+- **Yayından Kaldırıldı üründe yeniden gönderim (US-2.5.2):** kapsamı PO'ya soruldu; liste ve buton
+  şimdilik yalnızca taslakta.
+- **Yerleşim:** PO masaüstünde formun yanında sabit panel istedi; CSS yaklaşımı seçilmediği için
+  liste formun üstünde açılır-kapanır kutudur.
