@@ -142,3 +142,94 @@ açık (`draft` ya da `pending`) revizyon olur. Kararlar Tech Lead ile 5 Ara'da 
 
 - **K-8:** sözlükten kaldırılan bir teknoloji kodu formda seçenek olarak çıkmaz; kayıtta sessizce düşer
   ve `changes`'e "kaldırıldı" olarak girer.
+
+## Görseller (T-007 · US-1.2.1)
+
+Kapak ve galeri görseli yükleme. Yalnızca Taslak ve Yayından Kaldırıldı ürünlerde (Tech Lead, 5 Ara);
+yayındaki ürünün görselleri revizyondan geçer ve T-008'de gelir. Sunucu yayındaki, incelemedeki ve
+arşivlenmiş üründe yüklemeyi 409 ile reddeder.
+
+### Akış
+
+Tarayıcı → `POST /products/[id]/images` (XHR + FormData, istek başına tek dosya, B-14) →
+`image-upload.ts · uploadProductImage`:
+
+1. oturum (401) → `requireProductMember` (403) → ürün durumu (409)
+2. istek biçimi (`image-schemas.ts`); kapak varsa / galeri doluysa dosya işlenmeden 409
+3. `image-processing.ts · processImage` (sharp): ≤ 4 MB, sihirli bayt + sharp biçimi aynı, EXIF yönü
+   uygulanır, kapakta seçilen alan (görselin içinde, 16:9, ≥ 1280×720) kırpılır, uzun kenar ≤ 2000 px,
+   aynı biçimde yeniden kodlanır; üst veri (EXIF, konum) yazılmaz (422)
+4. bucket'a yazma: `<product_id>/<uuid>.<uzantı>`, kullanıcının oturumuyla, upsert yok
+5. `product_images` satırı. Eklenemezse yüklenen dosya silinir.
+
+İşlem kaydı yazılmaz: Taslak/Yayından Kaldırıldı üründe görsel satırları ekip tarafından RLS ile
+doğrudan yazılır, `activity_log` yalnızca DB fonksiyonlarından eklenir (ADR v8 §4.2 · Yazma yolları).
+
+### Kurallar ve sabitler (`image-rules.ts`)
+
+- **Boyut 4 MB** (Tech Lead, 5 Ara: Vercel 4,5 MB + FormData payı). AC-1.2.1-03 ve ADR 5 MB diyor;
+  PO teyidi bekleniyor, karar değişirse yalnızca `MAX_IMAGE_BYTES` değişir.
+- Kapak: tek (`product_images_one_cover_idx`), `position = 0`. Kapak değiştirme silme gerektirir (bkz. Görsel yönetimi).
+- Galeri: `position` mevcut en büyük + 1 (1'den). `position`'da benzersizlik yok; istemci dosyaları
+  sırayla gönderir. Üst sınır 8 (tetikleyici `23514`), alt sınır 2 gönderimde denetlenir.
+- Önizleme imzalı URL'si 5 dk (`image-queries.ts · SIGNED_URL_TTL_SECONDS`). ADR süre vermiyor; varsayım,
+  Tech Lead'e soruldu.
+- Yüklenen dosyanın `cacheControl`'ü aynı sabitten gelir: önbellek imza ömrünü aşmaz (ADR v8 §4.3).
+
+### Kırpma
+
+`react-easy-crop` (Tech Lead, 5 Ara). `components/CoverCropSelector.tsx` sarmalayıcıdır: dışarıya yalnızca
+`CropArea` (orijinal, EXIF yönü uygulanmış görselin pikselleri) verir. Tarayıcıda kırpma ve canvas yok;
+kırpmayı sunucu yapar. Yakınlaştırma, alan 1280 px genişliğin altına inmeyecek şekilde sınırlıdır.
+UI kütüphanesi seçilince yalnızca bu bileşen değişir.
+
+### Dosya haritası
+
+| Dosya                                      | İş                                                      |
+| ------------------------------------------ | ------------------------------------------------------- |
+| `image-rules.ts`, `image-types.ts`         | Sabitler, saf kurallar ve tipler (istemci + sunucu)     |
+| `image-schemas.ts`                         | FormData alanları ve doğrulaması                        |
+| `image-processing.ts`                      | sharp ile denetim ve işleme (server-only)               |
+| `image-upload.ts`                          | Yükleme akışı (server-only); route handler bunu çağırır |
+| `image-queries.ts`                         | Görsel listesi ve imzalı URL                            |
+| `upload-client.ts`                         | Tarayıcı tarafı XHR, ilerleme, yanıt okuma              |
+| `components/ProductImages.tsx`             | Yükleme alanı, sıralı kuyruk, kural metinleri           |
+| `components/ImageUploadField.tsx`          | İlerleme çubuğu, hata, "Tekrar yükle"                   |
+| `components/CoverCropSelector.tsx`         | 16:9 alan seçimi                                        |
+| `app/(team)/products/[id]/images/route.ts` | İnce route handler                                      |
+
+Yükleme sürerken `ProductEditPanel` "Taslak Kaydet"i kilitler (`ProductForm · saveBlocked`).
+
+## Görsel yönetimi (T-008 · US-1.2.1 · AC-1.2.1-05)
+
+Taslak ve Yayından Kaldırıldı üründe (yükleme ile aynı kural, `canUploadImages`) önizleme, silme,
+kapak değiştirme ve galeri sırası. Action'lar `image-actions.ts`'te; ekran `ProductImages.tsx`.
+
+- **Silme (`deleteProductImage`):** oturum → `requireProductMember` → ürün durumu → önce
+  `product_images` satırı, sonra Storage dosyası (Storage kayıtlı dosyanın silinmesine izin vermez).
+  Dosya silinemezse satır silinmiş kalır, hata kaydedilir; sahipsiz dosya temizliği açık konu
+  (AGENTS.md · Açık konular). Görsel zaten silinmişse başarı döner (mükerrer tıklama).
+- **Kapak değiştirme:** kapak silinir, yükleme alanı yeniden açılır; yeni kapak yüklenir.
+- **Galeri sırası (`reorderGallery`):** "Öne al / Geri al" düğmeleri (sürükle-bırak için paket
+  gerekir, seçilmedi). Her tıklamada tüm galeri sırası `marketplace.reorder_product_images`
+  (divizyon-veri #116) ile tek işlemde kaydedilir: fonksiyon ürünü ve galeri satırlarını kilitler,
+  kümenin mevcut galeriyle aynı olduğunu denetler ve sıraları 1'den ardışık yazar. Uygulamanın
+  `product_images` üzerinde UPDATE izni yoktur. `true` başarı; `null` (ürün durumu ya da galeri başka
+  oturumda değişmiş) olursa güncel galeri okunup ekrana döner ve tekrar deneme mesajı gösterilir.
+  Sıra kaydedilirken seçilen dosyalar kuyrukta bekler; yükleme sürerken sıra değiştirilemez.
+  RPC tipi ortak dev'den üretilen `lib/database.types.ts` dosyasından gelir. Yeni galeri görselinin
+  sırasını veritabanı tetikleyicisi atar (sona ekler).
+  Silmeden sonra sıralarda boşluk kalabilir; görüntüleme sıraya göre yapılır.
+- **Eksik kontrolü (`checkImagesComplete`):** kapak yoksa ya da galeri 2'nin altındaysa ekranda
+  "İncelemeye göndermeden önce" uyarısı. **Gönderimin sunucuda engellenmesi T-014'te** (incelemeye
+  gönderme akışı henüz yok): gönderim action'ı bu kuralı ürünün görselleriyle çağırmalı.
+- İşlem kaydı yazılmaz (yükleme ile aynı gerekçe).
+
+### T-008'de kalanlar (bloklu)
+
+- **AC-1.2.1-07 · yayındaki üründe görsel revizyonu:** `changes.images` biçimi, revizyon görsellerinin
+  bucket'taki yeri, onay/geri çevirme/geri çekmede dosyaların akıbeti Tech Lead'den bekleniyor
+  (`check_revision_images` veritabanında var).
+- **AC-1.2.1-06 · vitrinde gösterim:** herkese açık görsel görünümü (`public_product_images` gibi)
+  için **migration gerekiyor** (`divizyon-veri`); `shared/product-detail` galerisi ve imzalı URL
+  üretiminin `shared/`'a taşınması için onay gerekiyor.

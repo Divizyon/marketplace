@@ -1,6 +1,8 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { fail, ok, type Result } from "@/shared/result";
+import type { ProductImageView } from "../image-types";
 import type { ProductFormOptions, SaveDraftState } from "../types";
 import { ProductEditPanel } from "./ProductEditPanel";
 
@@ -8,6 +10,8 @@ const saveDraft = vi.fn<(prev: SaveDraftState, fd: FormData) => Promise<SaveDraf
 vi.mock("../actions", () => ({
   saveDraft: (prev: SaveDraftState, fd: FormData) => saveDraft(prev, fd),
 }));
+// ProductImages'ın görsel action'ları sunucu kodunu içeri aktarır; burada kullanılmaz (T-008).
+vi.mock("../image-actions", () => ({ deleteProductImage: vi.fn(), reorderGallery: vi.fn() }));
 
 // jsdom <dialog>.showModal/close desteklemez; yalnızca `open` özniteliğini taklit eder.
 beforeAll(() => {
@@ -36,7 +40,7 @@ const deleteAction = vi
   .fn<(productId: string, expectedUpdatedAt: string) => Promise<{ error?: string }>>()
   .mockResolvedValue({});
 
-function setup(isOwner = true) {
+function setup(isOwner = true, images: Result<ProductImageView[]> = ok([])) {
   render(
     <ProductEditPanel
       productId={ID}
@@ -44,6 +48,7 @@ function setup(isOwner = true) {
       isOwner={isOwner}
       options={OPTIONS}
       hasLiveEligibleLink={false}
+      images={images}
       deleteAction={deleteAction}
       initial={{
         updatedAt: V1,
@@ -89,6 +94,16 @@ describe("ProductEditPanel", () => {
 
     await confirmDelete();
     expect(deleteAction).toHaveBeenCalledExactlyOnceWith(ID, V2);
+  });
+
+  it("görseller okunamazsa görsel hatasını gösterir ve taslağı kaydetmeye izin verir", async () => {
+    saveDraft.mockResolvedValueOnce({ success: true, product: { id: ID, updated_at: V2 } });
+    setup(true, fail("Görseller şu an yüklenemiyor."));
+
+    expect(screen.getByRole("alert")).toHaveTextContent("Görseller şu an yüklenemiyor.");
+    expect(screen.queryByText("Kapak görseli ekleyin.")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Taslak Kaydet" }));
+    await screen.findByText("Taslak kaydedildi.");
   });
 
   it("Ürün Sahibi değilse Sil düğmesi yoktur, form çalışır", () => {

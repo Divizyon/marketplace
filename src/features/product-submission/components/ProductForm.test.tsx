@@ -496,3 +496,21 @@ describe("ProductForm · onSaved", () => {
     expect(onSaved).not.toHaveBeenCalled();
   });
 });
+
+describe("ProductForm · görsel yüklenirken (T-007 · AC-1.2.1-04)", () => {
+  it("yükleme bitmeden kaydettirmez: buton pasif, açıklama görünür, Enter de göndermez", async () => {
+    const { rerender } = render(
+      <ProductForm options={OPTIONS} newProductId={NEW_ID} saveBlocked />,
+    );
+    const button = screen.getByRole("button", { name: "Taslak Kaydet" });
+    expect(button).toBeDisabled();
+    expect(button).toHaveAccessibleDescription(/Görseller yüklenirken kaydedilemez/);
+
+    fireEvent.submit(button.closest("form")!);
+    expect(saveDraft).not.toHaveBeenCalled();
+
+    rerender(<ProductForm options={OPTIONS} newProductId={NEW_ID} saveBlocked={false} />);
+    expect(screen.getByRole("button", { name: "Taslak Kaydet" })).toBeEnabled();
+    expect(screen.queryByText(/Görseller yüklenirken kaydedilemez/)).toBeNull();
+  });
+});
