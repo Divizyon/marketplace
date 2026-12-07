@@ -24,7 +24,8 @@ const sampleItem: ReviewQueueItem = {
   productId: "00000000-0000-4000-8000-000000000001",
   revisionId: null,
   name: "Örnek Ürün",
-  applicantName: "Ada Kaya",
+  ownerUserId: "00000000-0000-4000-8000-000000000101",
+  ownerName: "Ada Kaya",
   submittedAt: "2026-12-03T10:00:00Z",
   maturity: "beta",
   sourceCode: "program",
@@ -63,7 +64,7 @@ describe("ReviewQueueSection", () => {
 
   it("AC-02: Kuyruk boşsa boş durum mesajı gösterir", async () => {
     requireProgramTeam.mockResolvedValue(undefined);
-    listReviewQueue.mockResolvedValue({ ok: true, data: { items: [], sources: [] } });
+    listReviewQueue.mockResolvedValue({ ok: true, data: { items: [], sources: [], owners: [] } });
 
     const element = await ReviewQueueSection({ searchParams: Promise.resolve({}) });
     render(element);
@@ -73,7 +74,7 @@ describe("ReviewQueueSection", () => {
 
   it("AC-02 / AC-04: Filtre varken sonuç boşsa filtreye özel boş mesaj gösterir", async () => {
     requireProgramTeam.mockResolvedValue(undefined);
-    listReviewQueue.mockResolvedValue({ ok: true, data: { items: [], sources: [] } });
+    listReviewQueue.mockResolvedValue({ ok: true, data: { items: [], sources: [], owners: [] } });
 
     const element = await ReviewQueueSection({
       searchParams: Promise.resolve({ status: "revision" }),
@@ -82,6 +83,21 @@ describe("ReviewQueueSection", () => {
 
     expect(listReviewQueue).toHaveBeenCalledWith({ status: "revision" });
     expect(screen.getByText("Seçilen filtrelere uyan başvuru bulunamadı.")).toBeInTheDocument();
+  });
+
+  it("AC-04: owner adres parametresini doğrulayıp sorguya iletir, geçersizini yok sayar", async () => {
+    requireProgramTeam.mockResolvedValue(undefined);
+    listReviewQueue.mockResolvedValue({ ok: true, data: { items: [], sources: [], owners: [] } });
+
+    await ReviewQueueSection({
+      searchParams: Promise.resolve({ owner: "00000000-0000-4000-8000-000000000101" }),
+    });
+    expect(listReviewQueue).toHaveBeenLastCalledWith({
+      owner: "00000000-0000-4000-8000-000000000101",
+    });
+
+    await ReviewQueueSection({ searchParams: Promise.resolve({ owner: "gecersiz" }) });
+    expect(listReviewQueue).toHaveBeenLastCalledWith({});
   });
 
   it("sorgu hatasında hata mesajı gösterir", async () => {
@@ -104,6 +120,7 @@ describe("ReviewQueueSection", () => {
       data: {
         items: [sampleItem],
         sources: [{ code: "program", label: "Program" }],
+        owners: [{ userId: "00000000-0000-4000-8000-000000000101", label: "Ada Kaya" }],
       },
     });
 
@@ -111,6 +128,9 @@ describe("ReviewQueueSection", () => {
     render(element);
 
     expect(screen.getByRole("form", { name: "İnceleme kuyruğu filtreleri" })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "Ada Kaya" })).toHaveValue(
+      "00000000-0000-4000-8000-000000000101",
+    );
     expect(screen.getByRole("link", { name: "Örnek Ürün" })).toHaveAttribute(
       "href",
       "/review/00000000-0000-4000-8000-000000000001",

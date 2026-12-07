@@ -33,4 +33,20 @@ describe("parseReviewQueueFilter", () => {
       }),
     ).toEqual({});
   });
+
+  it("AC-04: geçerli owner (UUID) değerini küçük harfe çevirerek ayıklar", () => {
+    const filter = parseReviewQueueFilter({ owner: " 00000000-0000-4000-8000-0000000000AB " });
+    expect(filter).toEqual({ owner: "00000000-0000-4000-8000-0000000000ab" });
+    expect(hasActiveReviewFilters(filter)).toBe(true);
+  });
+
+  it("AC-04: geçersiz owner değerini yok sayar", () => {
+    expect(parseReviewQueueFilter({ owner: "ada-kaya" })).toEqual({});
+    expect(parseReviewQueueFilter({ owner: "00000000-0000-4000-8000-00000000000" })).toEqual({});
+    expect(parseReviewQueueFilter({ owner: "" })).toEqual({});
+  });
+
+  it("sprint ve team parametrelerini okumaz", () => {
+    expect(parseReviewQueueFilter({ sprint: "12", team: "ekip-1" })).toEqual({});
+  });
 });

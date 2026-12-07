@@ -10,7 +10,8 @@ const items: ReviewQueueItem[] = [
     productId: "00000000-0000-4000-8000-000000000001",
     revisionId: null,
     name: "İlk Başvuru",
-    applicantName: "Ada Kaya",
+    ownerUserId: "00000000-0000-4000-8000-000000000101",
+    ownerName: "Ada Kaya",
     submittedAt: "2026-12-01T09:00:00Z",
     maturity: "beta",
     sourceCode: "program",
@@ -23,7 +24,8 @@ const items: ReviewQueueItem[] = [
     productId: "00000000-0000-4000-8000-000000000002",
     revisionId: "00000000-0000-4000-8000-000000000022",
     name: "Güncellenen Ürün",
-    applicantName: null,
+    ownerUserId: null,
+    ownerName: null,
     submittedAt: "2026-12-02T22:30:00Z",
     maturity: null,
     sourceCode: null,
@@ -33,18 +35,17 @@ const items: ReviewQueueItem[] = [
 ];
 
 describe("ReviewQueueTable", () => {
-  it("AC-03 / AC-04: sütunları, Ürün Sahibi varsayımını, revizyon belirtecini ve /review/[id] linkini gösterir", () => {
+  it("AC-03 / AC-04: sütunları, Ürün Sahibi'ni, revizyon belirtecini ve /review/[id] linkini gösterir", () => {
     render(<ReviewQueueTable items={items} />);
 
     expect(screen.getByRole("columnheader", { name: "Ürün adı" })).toBeInTheDocument();
-    expect(
-      screen.getByRole("columnheader", { name: "Başvuran ekip (Ürün Sahibi)" }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: "Ürün Sahibi" })).toBeInTheDocument();
+    expect(screen.queryByRole("columnheader", { name: /başvuran ekip/i })).not.toBeInTheDocument();
     expect(screen.getByRole("columnheader", { name: "Gönderim tarihi" })).toBeInTheDocument();
     expect(screen.getByRole("columnheader", { name: "Olgunluk" })).toBeInTheDocument();
     expect(screen.getByRole("columnheader", { name: "Kaynak" })).toBeInTheDocument();
     expect(screen.getByRole("columnheader", { name: "Kayıt durumu" })).toBeInTheDocument();
-    // VARSAYIM: Sprint sütunu gizli (products.sprint_id yok)
+    // Sprint alanı şemaya eklenene kadar gizli (PO kararı 7 Ara)
     expect(screen.queryByRole("columnheader", { name: /sprint/i })).not.toBeInTheDocument();
 
     const rows = screen.getAllByRole("row");
@@ -68,6 +69,8 @@ describe("ReviewQueueTable", () => {
     );
     expect(within(revRow).getByText("Yayında")).toBeInTheDocument();
     expect(within(revRow).getByText("Güncelleme incelemede")).toBeInTheDocument();
+    // Sahip adı okunamazsa "—" gösterilir
+    expect(within(revRow).getAllByText("—").length).toBeGreaterThan(0);
     // 2026-12-02T22:30:00Z -> Europe/Istanbul'da 3 Ara 2026
     expect(within(revRow).getByText(/3 Ara 2026/)).toBeInTheDocument();
   });

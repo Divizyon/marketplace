@@ -18,9 +18,10 @@ const cellStyle = {
 /**
  * İnceleme kuyruğu tablosu (AC-2.1.1-03, AC-2.1.1-04).
  *
- * VARSAYIM (T-018 · AC-2.1.1-03):
- * - "Başvuran ekip" sütunu: PO kararı beklendiği için geçici olarak Ürün Sahibi gösterilir.
- * - "Sprint" sütunu: `products.sprint_id` henüz olmadığı için gizlidir; AC'den çıkarılmadı.
+ * - "Ürün Sahibi" sütunu: AC'deki "başvuran ekip" yerine Ürün Sahibi ad-soyadı gösterilir
+ *   (PO kararı 7 Ara).
+ * - "Sprint" sütunu: Sprint alanı şemaya eklenene kadar gizli (PO kararı 7 Ara; T-013, T-018,
+ *   T-019 için aynı). AC'den çıkarılmadı.
  */
 export function ReviewQueueTable({ items }: ReviewQueueTableProps) {
   return (
@@ -32,7 +33,7 @@ export function ReviewQueueTable({ items }: ReviewQueueTableProps) {
               Ürün adı
             </th>
             <th scope="col" style={cellStyle}>
-              Başvuran ekip (Ürün Sahibi)
+              Ürün Sahibi
             </th>
             <th scope="col" style={cellStyle}>
               Gönderim tarihi
@@ -43,7 +44,7 @@ export function ReviewQueueTable({ items }: ReviewQueueTableProps) {
             <th scope="col" style={cellStyle}>
               Kaynak
             </th>
-            {/* VARSAYIM (T-018 · AC-2.1.1-03): Sprint sütunu `products.sprint_id` henüz olmadığı için gizli; AC'den çıkarılmadı. */}
+            {/* Sprint alanı şemaya eklenene kadar gizli (PO kararı 7 Ara; T-013, T-018, T-019 için aynı). AC'den çıkarılmadı. */}
             <th scope="col" style={cellStyle}>
               Kayıt durumu
             </th>
@@ -55,7 +56,7 @@ export function ReviewQueueTable({ items }: ReviewQueueTableProps) {
               <td style={cellStyle}>
                 <Link href={getReviewItemHref(item)}>{item.name}</Link>
               </td>
-              <td style={cellStyle}>{item.applicantName ?? "—"}</td>
+              <td style={cellStyle}>{item.ownerName ?? "—"}</td>
               <td style={cellStyle}>
                 <time dateTime={item.submittedAt}>{formatDate(item.submittedAt)}</time>
               </td>

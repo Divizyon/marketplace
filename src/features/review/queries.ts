@@ -3,8 +3,9 @@ import { createClient } from "@/lib/supabase/server";
 import { fail, ok, type Result } from "@/shared/result";
 import {
   buildReviewQueue,
-  formatApplicantName,
+  formatOwnerName,
   type PendingProductRow,
+  type ProductOwner,
   type PendingRevisionRow,
   type RevisionProductRow,
 } from "./queue";
@@ -44,17 +45,18 @@ async function fetchSourceOptions(supabase: ServerSupabase): Promise<ReviewQueue
 }
 
 /**
- * VARSAYIM (T-018 · AC-2.1.1-03): "Başvuran ekip" sütunu için PO kararı bekleniyor.
- * Geçici olarak her ürünün `is_owner = true` üyesi `marketplace.product_members` üzerinden
- * bulunup `ortak.users` tablosundan ad-soyadı eşlenir. Okuma hatasında kuyruk kırılmaz;
- * loglanır ve boş eşleme dönülür.
+ * Ürün Sahibi sütunu ve filtresi (AC-2.1.1-03, AC-2.1.1-04 · PO kararı 7 Ara).
+ * Her ürünün `is_owner = true` üyesi `marketplace.product_members` üzerinden bulunur,
+ * ad-soyadı `ortak.users` tablosundan eşlenir. Üyelik okunamazsa boş eşleme dönülür;
+ * yalnızca `ortak.users` okunamazsa sahip kimliği korunur, ad null kalır. Hatalar loglanır,
+ * kuyruk kırılmaz.
  */
-async function fetchOwnerNamesByProductId(
+async function fetchOwnersByProductId(
   supabase: ServerSupabase,
   productIds: string[],
-): Promise<Map<string, string>> {
-  const ownerNames = new Map<string, string>();
-  if (productIds.length === 0) return ownerNames;
+): Promise<Map<string, ProductOwner>> {
+  const owners = new Map<string, ProductOwner>();
+  if (productIds.length === 0) return owners;
 
   const { data: members, error: membersError } = await supabase
     .schema("marketplace")
@@ -64,12 +66,12 @@ async function fetchOwnerNamesByProductId(
     .eq("is_owner", true);
 
   if (membersError) {
-    console.error("[review] fetchOwnerNamesByProductId (product_members):", membersError.message);
-    return ownerNames;
+    console.error("[review] fetchOwnersByProductId (product_members):", membersError.message);
+    return owners;
   }
 
   const ownerIds = Array.from(new Set(members.map((m) => m.user_id)));
-  if (ownerIds.length === 0) return ownerNames;
+  if (ownerIds.length === 0) return owners;
 
   const { data: users, error: usersError } = await supabase
     .schema("ortak")
@@ -78,18 +80,17 @@ async function fetchOwnerNamesByProductId(
     .in("id", ownerIds);
 
   if (usersError) {
-    console.error("[review] fetchOwnerNamesByProductId (ortak.users):", usersError.message);
-    return ownerNames;
+    console.error("[review] fetchOwnersByProductId (ortak.users):", usersError.message);
   }
 
-  const usersById = new Map(users.map((u) => [u.id, u]));
+  const usersById = new Map((users ?? []).map((u) => [u.id, u]));
   for (const member of members) {
-    const formatted = formatApplicantName(usersById.get(member.user_id));
-    if (formatted) {
-      ownerNames.set(member.product_id, formatted);
-    }
+    owners.set(member.product_id, {
+      userId: member.user_id.toLowerCase(),
+      name: formatOwnerName(usersById.get(member.user_id)),
+    });
   }
-  return ownerNames;
+  return owners;
 }
 
 /**
@@ -161,17 +162,17 @@ export async function listReviewQueue(
   const allProductIds = Array.from(
     new Set([...pendingProducts.map((p) => p.id), ...revisionProducts.map((p) => p.id)]),
   );
-  const ownerNamesByProductId = await fetchOwnerNamesByProductId(supabase, allProductIds);
+  const ownersByProductId = await fetchOwnersByProductId(supabase, allProductIds);
   const sourceLabelsByCode = new Map(sources.map((s) => [s.code, s.label]));
 
-  const items = buildReviewQueue({
+  const { items, owners } = buildReviewQueue({
     pendingProducts,
     pendingRevisions,
     revisionProducts,
-    ownerNamesByProductId,
+    ownersByProductId,
     sourceLabelsByCode,
     filter,
   });
 
-  return ok({ items, sources });
+  return ok({ items, sources, owners });
 }

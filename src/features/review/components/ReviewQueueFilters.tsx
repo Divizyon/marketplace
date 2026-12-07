@@ -3,12 +3,14 @@ import { hasActiveReviewFilters } from "../schemas";
 import {
   REVIEW_QUEUE_STATUS_LABELS,
   type ReviewQueueFilter,
+  type ReviewQueueOwnerOption,
   type ReviewQueueSourceOption,
 } from "../types";
 
 type ReviewQueueFiltersProps = {
   filter: ReviewQueueFilter;
   sources: ReviewQueueSourceOption[];
+  owners: ReviewQueueOwnerOption[];
 };
 
 const STATUS_OPTIONS = Object.entries(REVIEW_QUEUE_STATUS_LABELS) as [
@@ -20,12 +22,13 @@ const STATUS_OPTIONS = Object.entries(REVIEW_QUEUE_STATUS_LABELS) as [
  * İnceleme kuyruğu filtre formu (AC-2.1.1-04).
  * Filtre değerleri GET formu ile sayfa adresinde (URL query params) tutulur.
  *
- * VARSAYIM (T-018 · AC-2.1.1-04):
- * - Ekip filtresi: "Başvuran ekip" tanımı PO kararı beklediği için pasif gösterilir.
- * - Sprint filtresi: `products.sprint_id` henüz olmadığı için gizlidir (AC'den çıkarılmadı).
+ * - Ürün Sahibi filtresi (`owner=<user_id>`): AC'deki "ekibe göre" filtresi Ürün Sahibi'ne göre
+ *   çalışır (PO kararı 7 Ara). Seçenekler kuyruktaki ürünlerin sahiplerinden gelir.
+ * - Sprint filtresi: Sprint alanı şemaya eklenene kadar gizli (PO kararı 7 Ara; T-013, T-018,
+ *   T-019 için aynı). AC'den çıkarılmadı.
  */
-export function ReviewQueueFilters({ filter, sources }: ReviewQueueFiltersProps) {
-  const formKey = `${filter.status ?? ""}|${filter.source ?? ""}`;
+export function ReviewQueueFilters({ filter, sources, owners }: ReviewQueueFiltersProps) {
+  const formKey = `${filter.status ?? ""}|${filter.source ?? ""}|${filter.owner ?? ""}`;
 
   return (
     <form
@@ -59,15 +62,19 @@ export function ReviewQueueFilters({ filter, sources }: ReviewQueueFiltersProps)
         </select>
       </div>
 
-      {/* VARSAYIM (T-018 · AC-2.1.1-04): Ekip filtresi PO kararı bekleniyor; şimdilik pasif. */}
       <div className="field">
-        <label htmlFor="review-filter-team">Başvuran ekip</label>
-        <select id="review-filter-team" disabled defaultValue="">
-          <option value="">PO kararı bekleniyor</option>
+        <label htmlFor="review-filter-owner">Ürün Sahibi</label>
+        <select id="review-filter-owner" name="owner" defaultValue={filter.owner ?? ""}>
+          <option value="">Tümü</option>
+          {owners.map((owner) => (
+            <option key={owner.userId} value={owner.userId}>
+              {owner.label}
+            </option>
+          ))}
         </select>
       </div>
 
-      {/* VARSAYIM (T-018 · AC-2.1.1-04): Sprint filtresi `products.sprint_id` henüz olmadığı için gizli; AC'den çıkarılmadı. */}
+      {/* Sprint alanı şemaya eklenene kadar gizli (PO kararı 7 Ara; T-013, T-018, T-019 için aynı). AC'den çıkarılmadı. */}
 
       <div style={{ display: "flex", gap: "0.75rem", alignItems: "center" }}>
         <button type="submit">Filtrele</button>

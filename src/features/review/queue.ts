@@ -4,7 +4,7 @@ import {
   type Maturity,
   type ProductStatus,
 } from "@/shared/product-status";
-import type { ReviewQueueFilter, ReviewQueueItem } from "./types";
+import type { ReviewQueueFilter, ReviewQueueItem, ReviewQueueOwnerOption } from "./types";
 
 export type PendingProductRow = {
   id: string;
@@ -39,11 +39,25 @@ export type OwnerUserRow = {
   surname: string;
 };
 
+/** Ürünün Ürün Sahibi: `product_members.user_id` ve `ortak.users` ad-soyadı (okunamazsa null). */
+export type ProductOwner = {
+  userId: string;
+  name: string | null;
+};
+
+/** Adı okunamayan Ürün Sahibi için filtre seçeneği etiketi. */
+export const UNKNOWN_OWNER_LABEL = "Adı görüntülenemiyor";
+
+export type BuildReviewQueueResult = {
+  items: ReviewQueueItem[];
+  owners: ReviewQueueOwnerOption[];
+};
+
 export type BuildReviewQueueInput = {
   pendingProducts: PendingProductRow[];
   pendingRevisions: PendingRevisionRow[];
   revisionProducts: RevisionProductRow[];
-  ownerNamesByProductId: ReadonlyMap<string, string>;
+  ownersByProductId: ReadonlyMap<string, ProductOwner>;
   sourceLabelsByCode: ReadonlyMap<string, string>;
   filter?: ReviewQueueFilter;
 };
@@ -57,7 +71,7 @@ function toProductStatus(value: string, fallback: ProductStatus): ProductStatus 
 }
 
 /** Kullanıcı ad ve soyadını tek metinde birleştirir; boşsa null döner. */
-export function formatApplicantName(
+export function formatOwnerName(
   user: Pick<OwnerUserRow, "name" | "surname"> | undefined,
 ): string | null {
   if (!user) return null;
@@ -72,6 +86,20 @@ export function formatApplicantName(
  */
 export function getReviewItemHref(item: Pick<ReviewQueueItem, "productId">): string {
   return `/review/${item.productId}`;
+}
+
+/**
+ * Satırlardaki Ürün Sahiplerinden tekil filtre seçenekleri üretir; ada göre (Türkçe) sıralar.
+ */
+function collectOwnerOptions(items: ReviewQueueItem[]): ReviewQueueOwnerOption[] {
+  const labelsByUserId = new Map<string, string>();
+  for (const item of items) {
+    if (!item.ownerUserId || labelsByUserId.has(item.ownerUserId)) continue;
+    labelsByUserId.set(item.ownerUserId, item.ownerName ?? UNKNOWN_OWNER_LABEL);
+  }
+  return Array.from(labelsByUserId, ([userId, label]) => ({ userId, label })).sort(
+    (a, b) => a.label.localeCompare(b.label, "tr") || a.userId.localeCompare(b.userId),
+  );
 }
 
 function compareSubmittedAtAsc(a: ReviewQueueItem, b: ReviewQueueItem): number {
@@ -93,15 +121,18 @@ function compareSubmittedAtAsc(a: ReviewQueueItem, b: ReviewQueueItem): number {
  * İki kaynaktan (`products.status = 'pending_review'` ve `product_revisions.status = 'pending'`)
  * gelen satırları birleştirir, filtreler ve gönderim tarihine göre en eskiden en yeniye sıralar
  * (AC-2.1.1-02, AC-2.1.1-04).
+ *
+ * Ürün Sahibi seçenekleri durum ve kaynak filtrelerinden geçen satırlardan, Ürün Sahibi
+ * filtresinden önce üretilir; böylece seçili sahip listede kalır.
  */
 export function buildReviewQueue({
   pendingProducts,
   pendingRevisions,
   revisionProducts,
-  ownerNamesByProductId,
+  ownersByProductId,
   sourceLabelsByCode,
   filter = {},
-}: BuildReviewQueueInput): ReviewQueueItem[] {
+}: BuildReviewQueueInput): BuildReviewQueueResult {
   const revisionProductsById = new Map<string, RevisionProductRow>();
   for (const product of revisionProducts) {
     if (!product.is_deleted) {
@@ -119,7 +150,8 @@ export function buildReviewQueue({
       productId: product.id,
       revisionId: null,
       name: product.name?.trim() || "Adsız ürün",
-      applicantName: ownerNamesByProductId.get(product.id) ?? null,
+      ownerUserId: ownersByProductId.get(product.id)?.userId ?? null,
+      ownerName: ownersByProductId.get(product.id)?.name ?? null,
       submittedAt: product.submitted_at ?? product.updated_at,
       maturity: toMaturity(product.maturity),
       sourceCode,
@@ -139,7 +171,8 @@ export function buildReviewQueue({
       productId: product.id,
       revisionId: revision.id,
       name: product.name?.trim() || "Adsız ürün",
-      applicantName: ownerNamesByProductId.get(product.id) ?? null,
+      ownerUserId: ownersByProductId.get(product.id)?.userId ?? null,
+      ownerName: ownersByProductId.get(product.id)?.name ?? null,
       submittedAt: revision.submitted_at ?? revision.updated_at,
       maturity: toMaturity(product.maturity),
       sourceCode,
@@ -148,12 +181,17 @@ export function buildReviewQueue({
     });
   }
 
-  const filtered = items.filter((item) => {
+  const matchingStatusAndSource = items.filter((item) => {
     if (filter.status === "pending_review" && item.kind !== "new_submission") return false;
     if (filter.status === "revision" && item.kind !== "revision") return false;
     if (filter.source && item.sourceCode !== filter.source) return false;
     return true;
   });
 
-  return filtered.sort(compareSubmittedAtAsc);
+  const owners = collectOwnerOptions(matchingStatusAndSource);
+  const filtered = filter.owner
+    ? matchingStatusAndSource.filter((item) => item.ownerUserId === filter.owner)
+    : matchingStatusAndSource;
+
+  return { items: filtered.sort(compareSubmittedAtAsc), owners };
 }

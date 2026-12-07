@@ -148,9 +148,15 @@ describe("listReviewQueue", () => {
       { code: "program", label: "Program" },
       { code: "hackathon", label: "Hackathon" },
     ]);
-    expect(result.data.items.map((item) => [item.kind, item.name, item.applicantName])).toEqual([
-      ["revision", "Örnek Revizyon Ürünü", "Ege Demir"],
-      ["new_submission", "Örnek Yeni Ürün", "Ada Kaya"],
+    expect(
+      result.data.items.map((item) => [item.kind, item.name, item.ownerUserId, item.ownerName]),
+    ).toEqual([
+      ["revision", "Örnek Revizyon Ürünü", USER_2, "Ege Demir"],
+      ["new_submission", "Örnek Yeni Ürün", USER_1, "Ada Kaya"],
+    ]);
+    expect(result.data.owners).toEqual([
+      { userId: USER_1, label: "Ada Kaya" },
+      { userId: USER_2, label: "Ege Demir" },
     ]);
 
     for (const call of calls) {
@@ -190,7 +196,7 @@ describe("listReviewQueue", () => {
     expect(calls.some((c) => c.table === "products")).toBe(false);
   });
 
-  it("ortak.users okunamazsa kuyruğu kırmaz, başvuran adını boş bırakır", async () => {
+  it("ortak.users okunamazsa kuyruğu kırmaz, sahip adını boş bırakır ama kimliğini korur", async () => {
     responders.set("marketplace.products", () => ({
       data: [
         {
@@ -218,7 +224,56 @@ describe("listReviewQueue", () => {
 
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    expect(result.data.items[0]?.applicantName).toBeNull();
+    expect(result.data.items[0]?.ownerName).toBeNull();
+    expect(result.data.items[0]?.ownerUserId).toBe(USER_1);
+    expect(result.data.owners).toEqual([{ userId: USER_1, label: "Adı görüntülenemiyor" }]);
+  });
+
+  it("owner filtresiyle yalnızca o Ürün Sahibi'nin satırlarını döner", async () => {
+    responders.set("marketplace.products", () => ({
+      data: [
+        {
+          id: PRODUCT_1,
+          name: "Birinci",
+          maturity: "demo",
+          source: null,
+          status: "pending_review",
+          submitted_at: "2026-12-03T10:00:00Z",
+          updated_at: "2026-12-03T10:00:00Z",
+        },
+        {
+          id: PRODUCT_2,
+          name: "İkinci",
+          maturity: "demo",
+          source: null,
+          status: "pending_review",
+          submitted_at: "2026-12-04T10:00:00Z",
+          updated_at: "2026-12-04T10:00:00Z",
+        },
+      ],
+      error: null,
+    }));
+    responders.set("marketplace.product_members", () => ({
+      data: [
+        { product_id: PRODUCT_1, user_id: USER_1 },
+        { product_id: PRODUCT_2, user_id: USER_2 },
+      ],
+      error: null,
+    }));
+    responders.set("ortak.users", () => ({
+      data: [
+        { id: USER_1, name: "Ada", surname: "Kaya" },
+        { id: USER_2, name: "Ege", surname: "Demir" },
+      ],
+      error: null,
+    }));
+
+    const result = await listReviewQueue({ owner: USER_2 });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.data.items.map((item) => item.name)).toEqual(["İkinci"]);
+    expect(result.data.owners.map((owner) => owner.userId)).toEqual([USER_1, USER_2]);
   });
 
   it("ana sorgu hatasında kullanıcı dostu hata döner", async () => {

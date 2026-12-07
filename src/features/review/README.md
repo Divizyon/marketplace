@@ -19,26 +19,26 @@ Rota: `src/app/(program)/review/page.tsx` (`/review`).
 - **Yeni başvurular:** `marketplace.products` (`status = 'pending_review'`, `is_deleted = false`).
 - **Güncelleme başvuruları:** `marketplace.product_revisions` (`status = 'pending'`) ve ilişkili silinmemiş `marketplace.products` satırı; kayıt durumu sütununda **"Güncelleme incelemede"** belirteciyle gösterilir.
 - **Sıralama:** İki kaynak birleştirilir ve gönderim tarihine (`submitted_at`, boşsa `updated_at`) göre en eskiden en yeniye sıralanır.
-- **Filtreler:** Durum (`status=pending_review` | `revision`) ve Kaynak (`source=<sources.code>`) değerleri URL arama parametrelerinde tutulur.
+- **Filtreler:** Durum (`status=pending_review` | `revision`), Kaynak (`source=<sources.code>`) ve Ürün Sahibi (`owner=<user_id>`) değerleri URL arama parametrelerinde tutulur. Geçersiz değerler `schemas.ts` içinde yok sayılır (`owner` UUID biçiminde olmalı).
+- **Ürün Sahibi (PO kararı 7 Ara · AC-2.1.1-03 / AC-2.1.1-04):** AC'deki "başvuran ekip" sütunu ve "ekibe göre" filtresi Ürün Sahibi'ne göre çalışır. Sahip `marketplace.product_members` (`is_owner = true`) üzerinden bulunur, ad-soyadı `ortak.users` (`name`, `surname`) tablosundan okunur. Filtre seçenekleri, durum ve kaynak filtrelerinden geçen kuyruk satırlarının sahiplerinden üretilir (sahip filtresinden önce; seçili sahip listede kalır) ve ada göre sıralanır.
 - **Önizleme bağlantısı (T-019):** Satır bağlantısı `/review/[id]` (`id = product.id`) olarak önerilir ve kullanılır; ürün başına en fazla bir açık `pending` revizyon olduğu için tek rota hem yeni başvuruyu hem güncelleme başvurusunu açar.
 
 ### Dosya haritası
 
-| Dosya                               | İş                                                                                                        |
-| ----------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| `types.ts`                          | Kuyruk satırı, başvuru türü, filtre ve kaynak seçenek tipleri                                             |
-| `schemas.ts`                        | URL `searchParams` çalışma anı doğrulaması (`parseReviewQueueFilter`)                                     |
-| `queue.ts`                          | İki kaynağın birleştirilmesi, filtrelenmesi, en eskiden yeniye sıralanması ve `/review/[id]` link üretimi |
-| `queries.ts`                        | Sunucu tarafı okuma (`listReviewQueue`, `select('*')` kullanılmaz)                                        |
-| `components/ReviewQueueSection.tsx` | Yetki kontrolü (`requireProgramTeam`) + sorgu + hata / boş durum / tablo                                  |
-| `components/ReviewQueueFilters.tsx` | URL tabanlı `GET` filtre formu                                                                            |
-| `components/ReviewQueueTable.tsx`   | Kuyruk tablosu                                                                                            |
+| Dosya                               | İş                                                                                                                                 |
+| ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `types.ts`                          | Kuyruk satırı, başvuru türü, filtre ve kaynak seçenek tipleri                                                                      |
+| `schemas.ts`                        | URL `searchParams` çalışma anı doğrulaması (`parseReviewQueueFilter`)                                                              |
+| `queue.ts`                          | İki kaynağın birleştirilmesi, filtrelenmesi, en eskiden yeniye sıralanması, Ürün Sahibi seçenekleri ve `/review/[id]` link üretimi |
+| `queries.ts`                        | Sunucu tarafı okuma (`listReviewQueue`, `select('*')` kullanılmaz)                                                                 |
+| `components/ReviewQueueSection.tsx` | Yetki kontrolü (`requireProgramTeam`) + sorgu + hata / boş durum / tablo                                                           |
+| `components/ReviewQueueFilters.tsx` | URL tabanlı `GET` filtre formu                                                                                                     |
+| `components/ReviewQueueTable.tsx`   | Kuyruk tablosu                                                                                                                     |
 
-### Varsayımlar (PO / şema kararı bekleniyor)
+### Notlar
 
-- **Başvuran ekip (AC-2.1.1-03 / AC-2.1.1-04):** Ürünlerde ekip alanı henüz yok; PO kararı bekleniyor. Tech Lead önerisiyle sütunda geçici olarak Ürün Sahibi (`product_members.is_owner = true` → `ortak.users`) gösterilir, ekip filtresi pasif bırakılır.
-- **Sprint (AC-2.1.1-03 / AC-2.1.1-04):** `products.sprint_id` henüz eklenmedi (ayrı teknik iş). AC'den çıkarılmadı; sütun ve filtre şimdilik gizlidir.
-- **`ortak.users` okuma izni:** Program Ekibi rolü `ortak.users` satırlarını okuyamazsa kuyruk kırılmaz, hata loglanır ve başvuran alanında `—` gösterilir.
+- **Sprint (AC-2.1.1-03 / AC-2.1.1-04):** Sprint alanı şemaya eklenene kadar gizli (PO kararı 7 Ara; T-013, T-018, T-019 için aynı). AC'den çıkarılmadı.
+- **`ortak.users` okuma izni:** Program Ekibi rolü `ortak.users` satırlarını okuyamazsa kuyruk kırılmaz, hata loglanır; Ürün Sahibi sütununda `—`, filtre seçeneğinde "Adı görüntülenemiyor" gösterilir ve filtre sahip kimliğiyle çalışmaya devam eder.
 
 ### Bekleyen bağımlılıklar
 

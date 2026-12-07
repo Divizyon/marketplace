@@ -14,17 +14,26 @@ export type ReviewQueueStatusFilter = keyof typeof REVIEW_QUEUE_STATUS_LABELS;
 /**
  * İnceleme kuyruğu URL filtreleri (AC-2.1.1-04).
  *
- * VARSAYIM (T-018 · AC-2.1.1-04):
- * - Ekip filtresi: "Başvuran ekip" tanımı PO kararı bekliyor; bu adımda pasif.
- * - Sprint filtresi: `products.sprint_id` henüz yok; AC'den çıkarılmadı, bu adımda gizli.
+ * - Ürün Sahibi filtresi (`owner=<user_id>`): AC'deki "ekibe göre" filtresi Ürün Sahibi'ne göre
+ *   çalışır (PO kararı 7 Ara).
+ * - Sprint filtresi: Sprint alanı şemaya eklenene kadar gizli (PO kararı 7 Ara; T-013, T-018,
+ *   T-019 için aynı). AC'den çıkarılmadı.
  */
 export type ReviewQueueFilter = {
   status?: ReviewQueueStatusFilter;
   source?: string;
+  /** Ürün Sahibi'nin `ortak.users.id` değeri (küçük harfli UUID). */
+  owner?: string;
 };
 
 export type ReviewQueueSourceOption = {
   code: string;
+  label: string;
+};
+
+/** Ürün Sahibi filtresi seçeneği; kuyruktaki ürünlerin sahiplerinden üretilir. */
+export type ReviewQueueOwnerOption = {
+  userId: string;
   label: string;
 };
 
@@ -35,11 +44,10 @@ export type ReviewQueueItem = {
   productId: string;
   revisionId: string | null;
   name: string;
-  /**
-   * VARSAYIM (T-018 · AC-2.1.1-03): "Başvuran ekip" sütunu için PO kararı bekleniyor.
-   * Tech Lead önerisi doğrultusunda geçici olarak Ürün Sahibi ad-soyadı gösterilir.
-   */
-  applicantName: string | null;
+  /** Ürün Sahibi (`product_members.is_owner = true`) kullanıcı kimliği; bulunamazsa null. */
+  ownerUserId: string | null;
+  /** Ürün Sahibi ad-soyadı (`ortak.users`); okunamazsa null (PO kararı 7 Ara). */
+  ownerName: string | null;
   /** ISO UTC; gönderim tarihi (`submitted_at`), boşsa `updated_at` yedeği. */
   submittedAt: string;
   maturity: Maturity | null;
@@ -51,4 +59,5 @@ export type ReviewQueueItem = {
 export type ReviewQueueData = {
   items: ReviewQueueItem[];
   sources: ReviewQueueSourceOption[];
+  owners: ReviewQueueOwnerOption[];
 };

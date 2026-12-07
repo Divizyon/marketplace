@@ -33,11 +33,11 @@ export async function ReviewQueueSection({ searchParams }: ReviewQueueSectionPro
     return <ErrorMessage message={result.error} />;
   }
 
-  const { items, sources } = result.data;
+  const { items, sources, owners } = result.data;
 
   return (
     <div className="stack">
-      <ReviewQueueFilters filter={filter} sources={sources} />
+      <ReviewQueueFilters filter={filter} sources={sources} owners={owners} />
       {items.length === 0 ? (
         <p className="muted">
           {hasActiveReviewFilters(filter)
