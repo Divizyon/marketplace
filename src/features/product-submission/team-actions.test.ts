@@ -32,7 +32,7 @@ vi.mock("./team-queries", () => ({
 }));
 
 /** Fonksiyon adına göre RPC sonucu. Tablolara yazım beklenmez; yalnızca üye okuma (select) izinli. */
-let rpcResults: Record<string, { error?: unknown }>;
+let rpcResults: Record<string, { error?: unknown; data?: boolean | null }>;
 let memberRow: { is_owner: boolean } | null;
 const rpc = vi.fn();
 const writes = vi.fn();
@@ -42,7 +42,10 @@ vi.mock("@/lib/supabase/server", () => ({
     schema: () => ({
       rpc: (name: string, args: unknown) => {
         rpc(name, args);
-        return Promise.resolve({ data: null, error: rpcResults[name]?.error ?? null });
+        return Promise.resolve({
+          data: rpcResults[name]?.data ?? null,
+          error: rpcResults[name]?.error ?? null,
+        });
       },
       from: (table: string) => {
         const query = {
@@ -83,7 +86,7 @@ beforeEach(() => {
   vi.spyOn(console, "error").mockImplementation(() => {});
   rpcResults = {};
   memberRow = { is_owner: false };
-  requireUser.mockResolvedValue({ id: "user-session" });
+  requireUser.mockResolvedValue({ id: USER_A });
   requireProductOwner.mockResolvedValue(undefined);
   requireProductMember.mockResolvedValue(undefined);
   isProductOwner.mockResolvedValue(false);
@@ -245,13 +248,15 @@ describe("leaveTeam", () => {
 
 describe("transferProductOwnership", () => {
   it("Ürün Sahibi ekipteki başka üyeye devreder; yalnızca devir fonksiyonu çağrılır (AC-1.7.2-01/02)", async () => {
+    rpcResults.transfer_product_ownership = { data: true };
     const state = await transferProductOwnership(PRODUCT_ID, INITIAL, form({ user_id: USER_B }));
     expect(requireUser).toHaveBeenCalled();
     expect(requireProductOwner).toHaveBeenCalledWith(PRODUCT_ID);
     expect(rpc).toHaveBeenCalledTimes(1);
-    expect(rpc).toHaveBeenCalledWith("transfer_ownership", {
+    expect(rpc).toHaveBeenCalledWith("transfer_product_ownership", {
       p_product_id: PRODUCT_ID,
       p_new_owner_id: USER_B,
+      p_expected_owner_id: USER_A,
     });
     // Ürün ve üye tablolarına doğrudan yazılmaz; durum ve bilgiler fonksiyon dışında değişmez.
     expect(writes).not.toHaveBeenCalled();
@@ -288,15 +293,28 @@ describe("transferProductOwnership", () => {
   });
 
   it("devir başarısız olursa sahip korunur ve kullanıcı bilgilendirilir (AC-1.7.2-04)", async () => {
-    rpcResults.transfer_ownership = { error: { code: "P0001", message: "iç hata" } };
+    rpcResults.transfer_product_ownership = { error: { code: "P0001", message: "iç hata" } };
     const state = await transferProductOwnership(PRODUCT_ID, INITIAL, form({ user_id: USER_B }));
     expect(state.error).toMatch(/Ürün Sahibi değişmedi/);
     expect(state.error).not.toMatch(/iç hata/);
     expect(revalidatePath).not.toHaveBeenCalled();
   });
 
+  it.each([false, null])(
+    "RPC %s döndürürse başarı göstermez ve sayfayı yenilemez",
+    async (data) => {
+      rpcResults.transfer_product_ownership = { data };
+      const state = await transferProductOwnership(PRODUCT_ID, INITIAL, form({ user_id: USER_B }));
+      expect(state.error).toBe(
+        "Devir uygulanmadı. Sayfayı yenileyip güncel ekip durumunu kontrol edin.",
+      );
+      expect(state.success).toBeUndefined();
+      expect(revalidatePath).not.toHaveBeenCalled();
+    },
+  );
+
   it("veritabanı yetki hatası (42501) anlaşılır mesaja çevrilir", async () => {
-    rpcResults.transfer_ownership = { error: { code: "42501", message: "denied" } };
+    rpcResults.transfer_product_ownership = { error: { code: "42501", message: "denied" } };
     const state = await transferProductOwnership(PRODUCT_ID, INITIAL, form({ user_id: USER_B }));
     expect(state.error).toBe("Bu işlem için yetkiniz yok.");
   });

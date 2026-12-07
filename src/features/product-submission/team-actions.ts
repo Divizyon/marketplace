@@ -34,6 +34,7 @@ const TEAM_MESSAGES = {
   transferTargetRequired: "Sahipliği devredeceğiniz üyeyi seçin.",
   transferTargetNotMember: "Seçilen kişi ürün ekibinde değil. Sayfayı yenileyip tekrar deneyin.",
   transferToSelf: "Sahiplik zaten sizde. Ekipten başka bir üye seçin.",
+  transferStale: "Devir uygulanmadı. Sayfayı yenileyip güncel ekip durumunu kontrol edin.",
   transferFailed:
     "Sahiplik devredilemedi; Ürün Sahibi değişmedi. Sayfayı yenileyip tekrar deneyin.",
 } as const;
@@ -202,7 +203,7 @@ export async function transferProductOwnership(
   formData: FormData,
 ): Promise<TeamActionState> {
   if (!isUuid(productId)) return { error: TEAM_MESSAGES.invalidRequest };
-  await requireUser(teamPath(productId));
+  const user = await requireUser(teamPath(productId));
   await requireProductOwner(productId);
 
   const newOwnerId = parseMemberId(formData);
@@ -218,7 +219,7 @@ export async function transferProductOwnership(
     .eq("user_id", newOwnerId)
     .maybeSingle();
   if (target.error) {
-    log("transfer_ownership · üye okuma", target.error);
+    log("transfer_product_ownership · üye okuma", target.error);
     return { error: TEAM_MESSAGES.transferFailed };
   }
   if (!target.data) return { fieldErrors: { user_id: TEAM_MESSAGES.transferTargetNotMember } };
@@ -227,10 +228,13 @@ export async function transferProductOwnership(
   const result = await transferOwnership(supabase, {
     p_product_id: productId,
     p_new_owner_id: newOwnerId,
+    p_expected_owner_id: user.id,
   });
   if (!result.ok) {
-    return { error: toMessage(result, TEAM_MESSAGES.transferFailed, "transfer_ownership") };
+    return { error: toMessage(result, TEAM_MESSAGES.transferFailed, "transfer_product_ownership") };
   }
+
+  if (!result.transferred) return { error: TEAM_MESSAGES.transferStale };
 
   // TODO(T-017 · AC-1.7.2-03): yeni sahibe devir bildirimi. Kanal AGENTS.md · Açık konular'da açık;
   // kanal belirlenince bildirim burada, devir veritabanına yazıldıktan sonra gönderilir. Bildirim

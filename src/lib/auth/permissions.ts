@@ -11,25 +11,41 @@ import { getSessionUser, requireUser } from "./session";
  * (2 Ara hedefi kaçtı, yeni tarih belirlenecek) doldurulacak. Gövdesi henüz yazılmamış olanlar (✅ olmayanlar)
  * çağrılırsa bilinçli olarak hata fırlatır.
  *
- * | Fonksiyon              | Kaynak                                   | ADR v8 §4.2 erişim satırı                |
- * | ---------------------- | ---------------------------------------- | ---------------------------------------- |
- * | requireProgramTeam     | ortak.user_roles (marketplace rolü)      | İnceleme, yayın, geri çevirme, arşiv     |
- * | requireProductMember ✅ | marketplace.product_members              | Görüntüleme, düzenleme, gönderim         |
- * | requireProductOwner ✅  | marketplace.product_members.is_owner     | Üye yönetimi, taslak silme, sahiplik devri |
- * | isProductOwner ✅       | marketplace.product_members.is_owner     | Ürün Sahibi mi? (fırlatmaz; arayüz görünürlüğü) |
- * | canCreateProduct       | oturum (session.ts · getSessionUser) ✅  | Ürün oluşturma — buton görünürlüğü, sayfa |
- * | requireProductCreator  | oturum (session.ts · requireUser) ✅     | Ürün oluşturma — server action           |
+ * | Fonksiyon              | Kaynak                                               | ADR v8 §4.2 erişim satırı                |
+ * | ---------------------- | ---------------------------------------------------- | ---------------------------------------- |
+ * | requireProgramTeam ✅   | ortak.has_permission('marketplace','products','read') | İnceleme, yayın, geri çevirme, arşiv     |
+ * | requireProductMember ✅ | marketplace.product_members                          | Görüntüleme, düzenleme, gönderim         |
+ * | requireProductOwner ✅  | marketplace.product_members.is_owner                 | Üye yönetimi, taslak silme, sahiplik devri |
+ * | isProductOwner ✅       | marketplace.product_members.is_owner                 | Ürün Sahibi mi? (fırlatmaz; arayüz görünürlüğü) |
+ * | canCreateProduct       | oturum (session.ts · getSessionUser) ✅              | Ürün oluşturma — buton görünürlüğü, sayfa |
+ * | requireProductCreator  | oturum (session.ts · requireUser) ✅                 | Ürün oluşturma — server action           |
  *
  * canCreateProduct / requireProductCreator: gövdeler Tech Lead onaylı (5 Ara, T-002 · CU-z8r3fe9afw).
  * Şimdilik oturum açan herkes ürün oluşturabilir; kim oluşturabilir kararı açıktır, rol gerekirse
  * gövdelere has_permission eklenir.
  */
-function notImplemented(name: string): never {
-  throw new Error(`${name} henüz yazılmadı (TODO Tech Lead · lib/auth/permissions.ts).`);
+
+async function programTeamPermission() {
+  const supabase = await createClient();
+  return supabase.schema("ortak").rpc("has_permission", {
+    p_app: "marketplace",
+    p_resource: "products",
+    p_action: "read",
+  });
 }
 
-export async function requireProgramTeam(): Promise<never> {
-  return notImplemented("requireProgramTeam");
+/** Oturumu önceden doğrulanmış kullanıcıya panel bağlantısı gösterilebilir mi? */
+export async function canViewProgramPanel(): Promise<boolean> {
+  const { data, error } = await programTeamPermission();
+  return !error && data === true;
+}
+
+/** Oturumdaki kullanıcı Program Ekibi yetkisine sahip değilse durdurur. Oturum yoksa /login'e yönlendirir. */
+export async function requireProgramTeam(): Promise<void> {
+  await requireUser();
+  const { data, error } = await programTeamPermission();
+  if (error) throw new Error(`Yetki kontrolü yapılamadı: ${error.message}`);
+  if (data !== true) throw new Error("Bu sayfa yalnızca Program Ekibine açıktır.");
 }
 
 /** Oturumdaki kullanıcı ürünün ekibinde değilse durdurur. Oturum yoksa /login'e yönlendirir. */
