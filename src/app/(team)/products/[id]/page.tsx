@@ -8,6 +8,18 @@ import { PublishedProductEditor } from "@/features/product-submission/components
 import { deleteDraftProduct } from "@/features/product-submission/delete-actions";
 import { getEditMode } from "@/features/product-submission/edit-rules";
 import { listProductImages } from "@/features/product-submission/image-queries";
+import { listProductLinks } from "@/features/product-submission/links-queries";
+import { SubmissionNotice } from "@/features/product-submission/components/SubmissionNotice";
+import { WithdrawSubmissionForm } from "@/features/product-submission/components/WithdrawSubmissionForm";
+import {
+  submitProduct,
+  withdrawSubmission,
+} from "@/features/product-submission/submission-actions";
+import {
+  parseSubmissionNotice,
+  SUBMISSION_NOTICE_PARAM,
+} from "@/features/product-submission/submission-notices";
+import { getTeamSummary } from "@/features/product-submission/submission-queries";
 import { FORM_ANCHOR } from "@/features/product-submission/status-bar";
 import {
   getProductForEdit,
@@ -21,11 +33,14 @@ import { ErrorMessage } from "@/shared/ui/ErrorMessage";
 
 export const metadata: Metadata = { title: "Ürünü düzenle" };
 
-type Params = { params: Promise<{ id: string }> };
+type Params = {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+};
 
 const EDIT_TITLE = "Ürünü düzenle";
 
-export default function EditProductPage({ params }: Params) {
+export default function EditProductPage({ params, searchParams }: Params) {
   return (
     <section className="stack">
       {/* Başlık ürünün durumuna göre değişir; Content içinde. Yüklenirken genel başlık gösterilir,
@@ -38,14 +53,16 @@ export default function EditProductPage({ params }: Params) {
           </>
         }
       >
-        <Content params={params} />
+        <Content params={params} searchParams={searchParams} />
       </Suspense>
     </section>
   );
 }
 
-async function Content({ params }: Params) {
+async function Content({ params, searchParams }: Params) {
   const { id } = await params;
+  // Gönderim ve geri çekme sonrası bilgi (T-014); action ?notice= ile yönlendirir.
+  const notice = parseSubmissionNotice((await searchParams)[SUBMISSION_NOTICE_PARAM]);
   await requireUser(`/products/${id}`);
   // Üyelik kontrolü lib/auth'ta (AC-1.1.2-02); saveDraft kaydederken ayrıca kontrol eder.
   await requireProductMember(id);
@@ -58,6 +75,7 @@ async function Content({ params }: Params) {
       <Suspense fallback={<p className="muted">Durum yükleniyor…</p>}>
         <ProductStatusBar productId={id} />
       </Suspense>
+      <SubmissionNotice notice={notice} />
       {content}
     </>
   );
@@ -72,34 +90,60 @@ async function Content({ params }: Params) {
   if (mode === "revision") {
     return titled("Yayındaki ürünü güncelle", <PublishedProductEditor productId={product.id} />);
   }
-  if (mode !== "open") return titled(EDIT_TITLE, <LockedNotice mode={mode} />);
+  if (mode !== "open") {
+    return titled(
+      EDIT_TITLE,
+      <LockedNotice mode={mode}>
+        {/* İncelemedeki ürün: ürün ekibindeki herkes başvuruyu geri çekebilir (AC-1.5.2-05). */}
+        {product.status === "pending_review" ? (
+          <WithdrawSubmissionForm
+            productId={product.id}
+            updatedAt={product.updated_at}
+            action={withdrawSubmission}
+          />
+        ) : null}
+      </LockedNotice>,
+    );
+  }
 
   // Sözlükler, ürünün teknolojileri, "Yayında" olgunluğu için bağlantı bilgisi ve "Sil" düğmesinin
   // görünürlüğü için sahiplik birlikte okunur (silme yetkisi deleteDraftProduct'ta ayrıca denetlenir).
   // Görsellerin imzalı URL'leri üyelik kontrolünden sonra üretilir (ADR v8 §4.3 · önizlemede yetki).
-  const [options, technologies, links, isOwner, images] = await Promise.all([
+  // Kontrol listesi (T-013) için kayıtlı bağlantılar (kontrol sonucuyla) ve ekip özeti (üye ve
+  // rolü seçilmemiş üye sayısı). Bu ikisi ve görseller okunamazsa form açık kalır, gönderim kapanır.
+  const [options, technologies, links, isOwner, images, productLinks, team] = await Promise.all([
     listProductFormOptions(),
     getProductTechnologies(id),
     hasLiveEligibleLink(id),
     isProductOwner(id),
     listProductImages(id),
+    listProductLinks(id),
+    getTeamSummary(id),
   ]);
   if (!options.ok) return titled(EDIT_TITLE, <ErrorMessage message={options.error} />);
   if (!technologies.ok) return titled(EDIT_TITLE, <ErrorMessage message={technologies.error} />);
   if (!links.ok) return titled(EDIT_TITLE, <ErrorMessage message={links.error} />);
+  // Geri çevrilmiş taslakta işaretli alanlar formda kırmızı görünür (AC-1.5.2-04).
+  const markedFields = product.rejection_reason?.trim() ? (product.rejected_fields ?? []) : [];
 
   return titled(
     EDIT_TITLE,
     // Çapa: "Düzenleyip Tekrar Gönder" bağlantısı buraya götürür (AC-2.4.2-02).
     <div id={FORM_ANCHOR}>
       <ProductEditPanel
+        // Sürüm değişince (gönderim çakışması sonrası yeniden okuma) panel güncel veriyle açılır.
+        key={product.updated_at}
         productId={product.id}
         status={product.status}
         isOwner={isOwner}
         options={options.data}
         hasLiveEligibleLink={links.data}
         images={images}
+        links={productLinks}
+        team={team}
+        markedFields={markedFields}
         deleteAction={deleteDraftProduct}
+        submitAction={submitProduct}
         initial={{
           updatedAt: product.updated_at,
           values: {

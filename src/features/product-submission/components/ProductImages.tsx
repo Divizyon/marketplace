@@ -52,6 +52,7 @@ export function ProductImages({
   productId,
   initialImages,
   onUploadingChange,
+  onImagesChange,
   upload = uploadImage,
   deleteImage = deleteProductImage,
   saveGalleryOrder = reorderGallery,
@@ -59,6 +60,8 @@ export function ProductImages({
   productId: string;
   initialImages: ProductImageView[];
   onUploadingChange: (uploading: boolean) => void;
+  /** Kayıtlı görsel listesi değişince (yükleme, silme, sıra) bildirilir: canlı kontrol listesi (T-013). */
+  onImagesChange?: (images: ProductImageView[]) => void;
   /** Testte taklit edilir. */
   upload?: (request: UploadRequest) => UploadHandle;
   /** Testte taklit edilir. */
@@ -67,6 +70,9 @@ export function ProductImages({
   saveGalleryOrder?: (productId: string, orderedIds: string[]) => Promise<ImageActionResult>;
 }) {
   const [images, setImages] = useState(initialImages);
+  useEffect(() => {
+    onImagesChange?.(images);
+  }, [images, onImagesChange]);
   const [items, setItemsState] = useState<UploadItem[]>([]);
   const [rejected, setRejected] = useState<string[]>([]);
   const [coverDraft, setCoverDraft] = useState<CoverDraft | null>(null);

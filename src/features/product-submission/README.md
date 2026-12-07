@@ -233,3 +233,66 @@ kapak değiştirme ve galeri sırası. Action'lar `image-actions.ts`'te; ekran `
 - **AC-1.2.1-06 · vitrinde gösterim:** herkese açık görsel görünümü (`public_product_images` gibi)
   için **migration gerekiyor** (`divizyon-veri`); `shared/product-detail` galerisi ve imzalı URL
   üretiminin `shared/`'a taşınması için onay gerekiyor.
+
+## Eksik kontrol listesi ve incelemeye gönderim (T-013 · US-1.5.1, T-014 · US-1.5.2)
+
+Taslak üründe düzenleme ekranının üstünde canlı kontrol listesi, altında "İncelemeye Gönder".
+
+- **Kurallar (`submission-checklist.ts`, saf):** Ad, özet, açıklama, kategori, platform, kaynak,
+  sayfa adresi (zorunluluk ve sınırlar `schemas.ts`'ten); en az bir çalışan Canlı Demo, App Store
+  ya da Play Store bağlantısı; kapak ve en az 2 galeri görseli; en az 1 ürün ekibi üyesi ve tüm
+  üyelerin proje rolü seçilmiş (AC-1.3.1-02; Ürün Sahibi rolsüz eklendiği için rolünü seçene kadar
+  madde eksiktir). Kaynak `partner_project` ise partner zorunludur; başka kaynakta madde listede
+  yoktur. Sprint ve partner yayın onayı listede yok (PO, 7 Ara: sprint alanı şemada yok; partner
+  onayı yayımlama adımında).
+  Durumlar `done`, `missing`, `invalid`, `pending`; bağlantı kontrol edilmemişse ya da görsel
+  yükleniyorsa `pending`, tamam sayılmaz (AC-1.5.1-02).
+- **Ekran (`ProductEditPanel`):** liste formun o anki değerleriyle (`ProductForm.onFieldsChange`),
+  görsellerin güncel hâliyle (`ProductImages.onImagesChange`) hesaplanır. Alan maddesi tıklanınca
+  alana kaydırır, odaklar ve kırmızı çerçeve + açıklama gösterir; görsel maddesi görseller bölümüne,
+  bağlantı ve ekip maddeleri ayrı sayfalara gider (ekip: `?focus=team`, "Üye ekle" vurgulanır).
+  Geri çevrilmiş taslakta `rejected_fields` alanları değiştirilene kadar kırmızıdır (AC-1.5.2-04).
+- **Gönderim (`submitProduct`):** oturum → `requireProductMember` → imza anahtarı yoksa RPC
+  çağrılmadan "İncelemeye gönderim şu anda kullanılamıyor" → kayıtlı ürün okunur (taslak ve
+  `updated_at` formdakiyle aynı METİN olmalı; DB değeri aynen kullanılır, `Date` mikrosaniyeyi
+  kaybeder) → Canlı Demo ve mağaza bağlantıları yeniden kontrol edilip `record_link_check` ile
+  kaydedilir (B-15) → liste kayıtlı veriyle yeniden çalışır; eksikte maddeler ve alan hataları döner
+  (AC-1.5.2-02) → doğrulanan ilk demo/mağaza bağlantısı imzalanır ve `submit_product`
+  `x-marketplace-submission-proof` başlığıyla çağrılır (`submission-proof.ts`, `submission-rpc.ts`).
+  Yeni sürüm dönerse Slack bildirimi `after()` ile gönderilir ve sayfa `?notice=submitted` ile açılır
+  (AC-1.5.2-03); `null` dönerse ya da sürüm tutmazsa sayfa güncel durumla `?notice=submit_stale`
+  ile açılır. Kaydedilmemiş değişiklik ya da süren yükleme varken buton pasiftir.
+- **Geri çekme (`withdrawSubmission`):** kilitli ekranda "Başvuruyu Geri Çek" ve onay penceresi
+  (`WithdrawSubmissionForm`). Anahtar ve başlık gerekmez; sayfanın DB'den okuduğu `updated_at` aynen
+  iletilir. Başarıda `?notice=withdrawn` (AC-1.5.2-05), `null` dönerse "bu arada sonuçlandı"
+  (`?notice=withdraw_stale` · AC-1.5.2-06).
+- **İmza sözleşmesi:** divizyon-veri `docs/marketplace/urun-gonderimi.md` (#125). Mesaj: önek,
+  kullanıcı, ürün, sürüm, bağlantı türü, son geçerlilik (şimdi + 30 sn), adres; LF ile. Anahtar
+  `MARKETPLACE_SUBMISSION_PROOF_KEY` (Vault: `marketplace_submission_proof_key`, aynı değer), en az
+  32 bayt; loglara ve istemciye girmez.
+- **Ortam değişkenleri:** `MARKETPLACE_SUBMISSION_PROOF_KEY` ve `SLACK_REVIEW_WEBHOOK_URL`
+  `lib/env.ts` · `optionalServerEnv()` ile istek anında, yalnızca sunucuda okunur; `required()`
+  değildir, CI ve yerel build değersiz çalışır (Tech Lead onayı, 7 Ara).
+- **Slack bildirimi (`submission-notify.ts`):** yalnızca `submit_product` yeni sürüm döndürünce;
+  adres boşsa atlanır ve adres içermeyen uyarı yazılır. 5 sn zaman aşımı; hata geçişi geri almaz.
+- **Görseller okunamazsa:** form açık kalır, hata görsel bölümünde görünür (#49); listede görsel
+  maddeleri "okunamadı" olarak bekler, eksik denmez.
+
+### Bekleyen bağımlılıklar
+
+- **Üretilen tipler:** `submit_product` ve `withdraw_product_submission` `database.types.ts`'e henüz
+  girmedi; `submission-rpc.ts` imzaları divizyon-veri SQL'inden alınmış yerel tiple çağırır.
+  `npm run db:types` sonrası yerel tip kaldırılır.
+- **Uçtan uca deneme:** anahtar Vault'ta ve Vercel `Preview / dev`'de. #64 `dev`'e birleşip dağıtım
+  hazır olunca Tech Lead ile sentetik ürünle Taslak → İnceleme Bekliyor → Taslak denenecek. Yerelde
+  anahtar yoksa gönderim kapalıdır.
+- **`.env.example`:** iki değişkenin satırları DevOps tarafından eklenecek.
+- **Yayından Kaldırıldı üründe yeniden gönderim (US-2.5.2):** kapsamı PO'ya soruldu; liste ve buton
+  şimdilik yalnızca taslakta.
+- **Platform çoklu seçim:** PO platformu çoklu seçim (en az 1) istedi; `products.platform` tek
+  kolon olduğu için şema değişikliği gerekiyor, Tech Lead'e soruldu. Liste şimdilik tek değeri
+  denetler.
+- **Kaynak kodu:** partner kuralı `sources` sözlüğünde `partner_project` kodunu bekler; dev'de
+  sözlük boş.
+- **Yerleşim:** PO masaüstünde formun yanında sabit panel istedi; CSS yaklaşımı seçilmediği için
+  liste formun üstünde açılır-kapanır kutudur.

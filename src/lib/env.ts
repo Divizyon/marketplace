@@ -35,3 +35,19 @@ export const env = {
     process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
   ),
 } as const;
+
+/**
+ * Yalnızca sunucuda okunan, isteğe bağlı değişkenler (Tech Lead onayı, 7 Ara · T-014 / #64).
+ * `required()` kullanılmaz: CI ve yerel build bu değerler olmadan da çalışır. İstek anında okunur;
+ * değerler tarayıcı koduna girmez (NEXT_PUBLIC_ değildir) ve loglara yazılmaz.
+ *  - MARKETPLACE_SUBMISSION_PROOF_KEY: incelemeye gönderim kanıtının imza anahtarı (divizyon-veri
+ *    docs/marketplace/urun-gonderimi.md). Eksikse gönderim kapalıdır; geri çekme etkilenmez.
+ *  - SLACK_REVIEW_WEBHOOK_URL: Program Ekibi'ne gönderim bildirimi. Eksikse bildirim atlanır.
+ * TODO: .env.example satırları DevOps tarafından eklenecek (.env* dosyaları onaysız değişmez).
+ */
+export function optionalServerEnv() {
+  return {
+    MARKETPLACE_SUBMISSION_PROOF_KEY: process.env.MARKETPLACE_SUBMISSION_PROOF_KEY || undefined,
+    SLACK_REVIEW_WEBHOOK_URL: process.env.SLACK_REVIEW_WEBHOOK_URL || undefined,
+  };
+}
