@@ -93,13 +93,17 @@ export type ChecklistInput = {
   productId: string;
   /** Form alanları; boş alan `null` ya da boş metin. */
   fields: Record<ChecklistField, string | null>;
-  links: readonly Pick<ProductLink, "link_type" | "check_status">[];
+  /** Bağlantılar ve kontrol sonuçları; okunamadıysa `null` (eksik sayılmaz, "okunamadı"). */
+  links: readonly ChecklistLink[] | null;
   /** Kayıtlı görseller; okunamadıysa `null` (eksik sayılmaz, "okunamadı" gösterilir · #49). */
   images: readonly { kind: string }[] | null;
   /** Görsel yüklemesi sürüyor mu (ekranda); sunucuda her zaman `false`. */
   imagesUploading: boolean;
-  team: TeamSummary;
+  /** Ekip özeti; okunamadıysa `null`. */
+  team: TeamSummary | null;
 };
+
+export type ChecklistLink = Pick<ProductLink, "link_type" | "check_status">;
 
 /** Ürün ekibinin özeti: üye sayısı ve proje rolü seçilmemiş üye sayısı. */
 export type TeamSummary = { memberCount: number; missingRoleCount: number };
@@ -111,6 +115,8 @@ export const CHECKLIST_MESSAGES = {
     "Canlı demo ya da mağaza bağlantısına ulaşılamadı. Adresi düzeltin ya da tekrar kontrol edin.",
   imagesUploading: "Görseller yükleniyor; yükleme bitince kontrol edilecek.",
   imagesUnavailable: "Görseller şu an okunamadı. Sayfayı yenileyip tekrar deneyin.",
+  linksUnavailable: "Bağlantılar şu an okunamadı. Sayfayı yenileyip tekrar deneyin.",
+  teamUnavailable: "Ürün ekibi şu an okunamadı. Sayfayı yenileyip tekrar deneyin.",
   memberMissing: "Ürün ekibine en az bir üye ekleyin.",
   partnerMissing: "Kaynak “Partner projesi” seçildiğinde partner zorunludur.",
 } as const;
@@ -154,6 +160,9 @@ function checkLinks(input: ChecklistInput): ChecklistItem {
     label: "Çalışan demo ya da mağaza bağlantısı",
     target: { kind: "page", href: `/products/${input.productId}/links` },
   } as const;
+  if (input.links === null) {
+    return { ...base, state: "pending", message: CHECKLIST_MESSAGES.linksUnavailable };
+  }
   const checked = input.links.filter((link) => isCheckedLinkType(link.link_type));
   if (checked.some((link) => link.check_status === "ok")) {
     return { ...base, state: "done", message: null };
@@ -213,6 +222,15 @@ function checkPartner(input: ChecklistInput): ChecklistItem | null {
 function checkMembers(input: ChecklistInput): ChecklistItem {
   const teamHref = `/products/${input.productId}/team`;
   const label = "Ürün ekibi ve proje rolleri";
+  if (input.team === null) {
+    return {
+      id: "members",
+      label,
+      target: { kind: "page", href: teamHref },
+      state: "pending",
+      message: CHECKLIST_MESSAGES.teamUnavailable,
+    };
+  }
   const { memberCount, missingRoleCount } = input.team;
   if (memberCount < 1) {
     const href = `${teamHref}?${TEAM_FOCUS_PARAM.name}=${TEAM_FOCUS_PARAM.value}`;
@@ -259,6 +277,11 @@ export type SubmitProductState = {
   error?: string;
   fieldErrors?: Partial<Record<ChecklistField, string>>;
   failed?: Pick<ChecklistItem, "id" | "label" | "message">[];
+  /**
+   * Gönderimde yeniden kontrol edilen bağlantıların güncel sonuçları. Ekrandaki liste bunlarla
+   * güncellenir: son kontrolde ulaşılamayan bağlantı "Tamam" kalmaz (Tech Lead bulgusu, 8 Ara).
+   */
+  links?: ChecklistLink[];
 };
 
 /** Gönderim formunun gizli alanları: ürün kimliği ve kayıtlı sürüm (`updated_at`). */

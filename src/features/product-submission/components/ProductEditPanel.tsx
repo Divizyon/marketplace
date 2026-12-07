@@ -6,11 +6,11 @@ import type { ProductStatus } from "@/shared/product-status";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
 import { canUploadImages } from "../image-rules";
 import type { ProductImageView } from "../image-types";
-import type { ProductLink } from "../links-types";
 import {
   buildSubmissionChecklist,
   CHECKLIST_FIELDS,
   type ChecklistField,
+  type ChecklistLink,
   type ChecklistItem,
   IMAGES_ANCHOR,
   isSubmittable,
@@ -62,8 +62,9 @@ export function ProductEditPanel({
   initial: ProductFormInitial;
   /** Görseller okunamazsa form açık kalır, hata görsel bölümünde gösterilir (#49). */
   images: Result<ProductImageView[]>;
-  links: Pick<ProductLink, "link_type" | "check_status">[];
-  team: TeamSummary;
+  /** Bağlantılar ve ekip okunamazsa form açık kalır, gönderim kapalıdır (Tech Lead, 8 Ara). */
+  links: Result<ChecklistLink[]>;
+  team: Result<TeamSummary>;
   /** Geri çevirmede işaretlenen alanlar (AC-1.5.2-04); geri çevrilmemişse boş. */
   markedFields: readonly string[];
   deleteAction: (productId: string, expectedUpdatedAt: string) => Promise<FormState>;
@@ -82,6 +83,14 @@ export function ProductEditPanel({
   const [currentImages, setCurrentImages] = useState<ProductImageView[] | null>(
     images.ok ? images.data : null,
   );
+  // Gönderimde sunucunun yeniden kontrol ettiği bağlantı sonuçları. Sayfa verisi değişene kadar
+  // listede bunlar kullanılır: son kontrolde ulaşılamayan bağlantı "Tamam" kalmaz.
+  const [checkedLinks, setCheckedLinks] = useState<{
+    base: Result<ChecklistLink[]>;
+    links: ChecklistLink[];
+  } | null>(null);
+  const linksForChecklist =
+    checkedLinks && checkedLinks.base === links ? checkedLinks.links : links.ok ? links.data : null;
   // Vurgulanan alanlar: listeden seçilen ya da gönderimde reddedilen. Düzelen alanın vurgusu kalkar.
   const [highlighted, setHighlighted] = useState<ReadonlySet<ChecklistField>>(new Set());
 
@@ -91,12 +100,12 @@ export function ProductEditPanel({
       buildSubmissionChecklist({
         productId,
         fields,
-        links,
+        links: linksForChecklist,
         images: currentImages,
         imagesUploading: uploading,
-        team,
+        team: team.ok ? team.data : null,
       }),
-    [productId, fields, links, currentImages, uploading, team],
+    [productId, fields, linksForChecklist, currentImages, uploading, team],
   );
 
   const externalErrors: ProductFieldErrors = {};
@@ -118,10 +127,14 @@ export function ProductEditPanel({
     }
   }
 
-  const onSubmitResult = useCallback((state: SubmitProductState) => {
-    const rejected = Object.keys(state.fieldErrors ?? {}) as ChecklistField[];
-    if (rejected.length > 0) setHighlighted((current) => new Set([...current, ...rejected]));
-  }, []);
+  const onSubmitResult = useCallback(
+    (state: SubmitProductState) => {
+      if (state.links) setCheckedLinks({ base: links, links: state.links });
+      const rejected = Object.keys(state.fieldErrors ?? {}) as ChecklistField[];
+      if (rejected.length > 0) setHighlighted((current) => new Set([...current, ...rejected]));
+    },
+    [links],
+  );
 
   return (
     <>

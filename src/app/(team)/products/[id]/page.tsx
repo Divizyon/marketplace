@@ -110,7 +110,7 @@ async function Content({ params, searchParams }: Params) {
   // görünürlüğü için sahiplik birlikte okunur (silme yetkisi deleteDraftProduct'ta ayrıca denetlenir).
   // Görsellerin imzalı URL'leri üyelik kontrolünden sonra üretilir (ADR v8 §4.3 · önizlemede yetki).
   // Kontrol listesi (T-013) için kayıtlı bağlantılar (kontrol sonucuyla) ve ekip özeti (üye ve
-  // rolü seçilmemiş üye sayısı).
+  // rolü seçilmemiş üye sayısı). Bu ikisi ve görseller okunamazsa form açık kalır, gönderim kapanır.
   const [options, technologies, links, isOwner, images, productLinks, team] = await Promise.all([
     listProductFormOptions(),
     getProductTechnologies(id),
@@ -123,8 +123,6 @@ async function Content({ params, searchParams }: Params) {
   if (!options.ok) return titled(EDIT_TITLE, <ErrorMessage message={options.error} />);
   if (!technologies.ok) return titled(EDIT_TITLE, <ErrorMessage message={technologies.error} />);
   if (!links.ok) return titled(EDIT_TITLE, <ErrorMessage message={links.error} />);
-  if (!productLinks.ok) return titled(EDIT_TITLE, <ErrorMessage message={productLinks.error} />);
-  if (!team.ok) return titled(EDIT_TITLE, <ErrorMessage message={team.error} />);
   // Geri çevrilmiş taslakta işaretli alanlar formda kırmızı görünür (AC-1.5.2-04).
   const markedFields = product.rejection_reason?.trim() ? (product.rejected_fields ?? []) : [];
 
@@ -141,8 +139,8 @@ async function Content({ params, searchParams }: Params) {
         options={options.data}
         hasLiveEligibleLink={links.data}
         images={images}
-        links={productLinks.data}
-        team={team.data}
+        links={productLinks}
+        team={team}
         markedFields={markedFields}
         deleteAction={deleteDraftProduct}
         submitAction={submitProduct}

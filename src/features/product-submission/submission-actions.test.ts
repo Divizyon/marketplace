@@ -223,6 +223,12 @@ describe("submitProduct · bağlantının yeniden kontrolü (B-15)", () => {
     expect(state.error).toMatch(/eksik ya da hatalı/);
     expect(state.failed?.map((f) => f.id)).toEqual(["links"]);
     expect(callSubmitProduct).not.toHaveBeenCalled();
+    // Ekrandaki liste güncel sonuçla yenilenir (Tech Lead bulgusu, 8 Ara).
+    expect(state.links).toEqual([
+      { link_type: "live_demo", check_status: "failed" },
+      { link_type: "source_code", check_status: null },
+    ]);
+    expect(revalidatePath).toHaveBeenCalledWith(`/products/${PRODUCT_ID}`);
   });
 
   it("sonuç kaydedilemese de karar yeni kontrolle verilir", async () => {

@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { fail, ok, type Result } from "@/shared/result";
 import type { ProductImageView } from "../image-types";
-import type { SubmitProductState } from "../submission-checklist";
+import type { ChecklistLink, SubmitProductState, TeamSummary } from "../submission-checklist";
 import type { ProductDraft, ProductFormOptions, SaveDraftState } from "../types";
 import { ProductEditPanel } from "./ProductEditPanel";
 import { MARKED_FIELD_ERROR } from "./ProductForm";
@@ -90,7 +90,8 @@ function setup(
     values = EMPTY_VALUES,
     options = OPTIONS,
     images = ok([]) as Result<ProductImageView[]>,
-    links = [] as { link_type: "live_demo"; check_status: "ok" | null }[],
+    links = ok([]) as Result<ChecklistLink[]>,
+    team = ok({ memberCount: 1, missingRoleCount: 0 }) as Result<TeamSummary>,
     markedFields = [] as string[],
   } = {},
 ) {
@@ -103,7 +104,7 @@ function setup(
       hasLiveEligibleLink={false}
       images={images}
       links={links}
-      team={{ memberCount: 1, missingRoleCount: 0 }}
+      team={team}
       markedFields={markedFields}
       deleteAction={deleteAction}
       submitAction={submitAction}
@@ -117,7 +118,7 @@ const completeSetup = () =>
     values: COMPLETE_VALUES,
     options: FULL_OPTIONS,
     images: ok(COMPLETE_IMAGES),
-    links: [{ link_type: "live_demo", check_status: "ok" }],
+    links: ok([{ link_type: "live_demo", check_status: "ok" }]),
   });
 
 const submitButton = () => screen.getByRole("button", { name: "İncelemeye Gönder" });
@@ -157,6 +158,27 @@ describe("ProductEditPanel", () => {
     await userEvent.click(screen.getByRole("button", { name: "Taslak Kaydet" }));
     await screen.findByText("Taslak kaydedildi.");
   });
+
+  it.each([
+    ["bağlantılar", { links: fail("x") }, "Bağlantılar şu an okunamadı"],
+    ["ürün ekibi", { team: fail("x") }, "Ürün ekibi şu an okunamadı"],
+  ] as const)(
+    "%s okunamazsa form ve Taslak Kaydet açık, gönderim kapalıdır (Tech Lead, 8 Ara)",
+    async (_name, patch, message) => {
+      saveDraft.mockResolvedValueOnce({ success: true, product: { id: ID, updated_at: V2 } });
+      setup(true, {
+        values: COMPLETE_VALUES,
+        options: FULL_OPTIONS,
+        images: ok(COMPLETE_IMAGES),
+        links: ok([{ link_type: "live_demo", check_status: "ok" }]),
+        ...patch,
+      });
+      expect(screen.getAllByText(new RegExp(message)).length).toBeGreaterThan(0);
+      expect(submitButton()).toBeDisabled();
+      await userEvent.click(screen.getByRole("button", { name: "Taslak Kaydet" }));
+      await screen.findByText("Taslak kaydedildi.");
+    },
+  );
 
   it("Ürün Sahibi değilse Sil düğmesi yoktur, form çalışır", () => {
     setup(false);
@@ -238,5 +260,23 @@ describe("ProductEditPanel · kontrol listesi ve gönderim (T-013, T-014)", () =
     expect(
       await screen.findByText("Çalışan demo ya da mağaza bağlantısı: Ulaşılamadı"),
     ).toBeInTheDocument();
+  });
+
+  it("son kontrolde ulaşılamayan bağlantı listede Hatalı olur, gönderim kapanır (Tech Lead, 8 Ara)", async () => {
+    submitAction.mockResolvedValueOnce({
+      error: "Ürün gönderilemedi",
+      failed: [
+        { id: "links", label: "Çalışan demo ya da mağaza bağlantısı", message: "Ulaşılamadı" },
+      ],
+      links: [{ link_type: "live_demo", check_status: "failed" }],
+    });
+    completeSetup();
+    expect(submitButton()).toBeEnabled();
+    await userEvent.click(submitButton());
+
+    const linkItem = await screen.findByRole("link", { name: /Çalışan demo ya da mağaza/ });
+    expect(linkItem).toHaveAttribute("href", `/products/${ID}/links`);
+    expect(linkItem.closest("li")).toHaveAttribute("data-state", "invalid");
+    expect(submitButton()).toBeDisabled();
   });
 });

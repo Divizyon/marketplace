@@ -103,10 +103,13 @@ export async function submitProduct(
         fieldErrors[item.target.field] = item.message;
       }
     }
+    // Kaydedilen yeni bağlantı sonuçları sayfaya da gelsin; sürüm değişmediği için form korunur.
+    revalidatePath(`/products/${id}`);
     return {
       error: MESSAGES.incomplete,
       fieldErrors,
       failed: failed.map(({ id: itemId, label, message }) => ({ id: itemId, label, message })),
+      links: links.map(({ link_type, check_status }) => ({ link_type, check_status })),
     };
   }
 

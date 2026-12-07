@@ -161,6 +161,20 @@ describe("görsel maddeleri (AC-1.2.1-01, AC-1.2.1-05)", () => {
     expect(isSubmittable(items)).toBe(false);
   });
 
+  it("bağlantılar ya da ekip okunamadıysa ilgili madde okunamadı olarak bekler", () => {
+    const items = build({ links: null, team: null });
+    expect(item(items, "links")).toMatchObject({
+      state: "pending",
+      message: CHECKLIST_MESSAGES.linksUnavailable,
+      target: { kind: "page", href: `/products/${PRODUCT_ID}/links` },
+    });
+    expect(item(items, "members")).toMatchObject({
+      state: "pending",
+      message: CHECKLIST_MESSAGES.teamUnavailable,
+    });
+    expect(isSubmittable(items)).toBe(false);
+  });
+
   it("yükleme sürerken eksik görsel maddesi bekliyor sayılır (AC-1.5.1-02)", () => {
     const items = build({ images: [{ kind: "cover" }], imagesUploading: true });
     expect(item(items, "cover").state).toBe("done");
