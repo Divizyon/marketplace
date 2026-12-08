@@ -569,6 +569,31 @@ export type Database = {
       }
     }
     Views: {
+      public_product_images: {
+        Row: {
+          kind: string | null
+          position: number | null
+          product_id: string | null
+          storage_key: string | null
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "product_images_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "product_images_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "public_products"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       public_product_links: {
         Row: {
           link_type: string | null
@@ -733,6 +758,10 @@ export type Database = {
       image_path_product_id: { Args: { p_name: string }; Returns: string }
       is_product_member: { Args: { p_product_id: string }; Returns: boolean }
       is_product_public: { Args: { p_product_id: string }; Returns: boolean }
+      reorder_product_images: {
+        Args: { p_ordered_ids: string[]; p_product_id: string }
+        Returns: boolean
+      }
       revision_fields: { Args: Record<PropertyKey, never>; Returns: string[] }
       save_product_links: {
         Args: {

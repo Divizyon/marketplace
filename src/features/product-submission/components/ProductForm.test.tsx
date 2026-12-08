@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ProductDraft, ProductFormOptions, SaveDraftState } from "../types";
@@ -401,10 +401,114 @@ describe("ProductForm · düzenleme (US-1.1.2)", () => {
     expect(unloadPrevented()).toBe(false);
   });
 
+  it("kayıt beklerken yapılan düzenleme, eski isteğin başarısıyla kaydedilmiş sayılmaz", async () => {
+    let finish: (state: SaveDraftState) => void = () => {};
+    saveDraft.mockImplementationOnce(() => new Promise((resolve) => (finish = resolve)));
+    saveDraft.mockResolvedValueOnce({
+      success: true,
+      product: { id: NEW_ID, updated_at: "2026-12-05T10:10:00+00:00" },
+    });
+    renderEdit();
+    const name = screen.getByLabelText("Ad (3–60 karakter)");
+    await userEvent.type(name, "x");
+    await userEvent.click(screen.getByRole("button", { name: "Taslak Kaydet" }));
+    await screen.findByRole("button", { name: "Kaydediliyor…" });
+
+    await userEvent.type(name, "y");
+    finish({ success: true, product: { id: NEW_ID, updated_at: "2026-12-05T10:05:00+00:00" } });
+    await screen.findByRole("button", { name: "Taslak Kaydet" });
+
+    expect(unloadPrevented()).toBe(true);
+    expect(screen.queryByText("Taslak kaydedildi.")).not.toBeInTheDocument();
+    // Sürüm yine son başarılı yanıttan alınır; sonraki kayıt temizler.
+    await userEvent.click(screen.getByRole("button", { name: "Taslak Kaydet" }));
+    await screen.findByText("Taslak kaydedildi.");
+    expect(saveDraft.mock.calls[1][1].get("updated_at")).toBe("2026-12-05T10:05:00+00:00");
+    expect(unloadPrevented()).toBe(false);
+  });
+
+  it("kayıt beklerken düzenleme yoksa başarıdan sonra uyarmaz", async () => {
+    let finish: (state: SaveDraftState) => void = () => {};
+    saveDraft.mockImplementationOnce(() => new Promise((resolve) => (finish = resolve)));
+    renderEdit();
+    await userEvent.type(screen.getByLabelText("Ad (3–60 karakter)"), "x");
+    await userEvent.click(screen.getByRole("button", { name: "Taslak Kaydet" }));
+    await screen.findByRole("button", { name: "Kaydediliyor…" });
+    expect(unloadPrevented()).toBe(true);
+
+    finish({ success: true, product: { id: NEW_ID, updated_at: "2026-12-05T10:05:00+00:00" } });
+    await screen.findByText("Taslak kaydedildi.");
+    expect(unloadPrevented()).toBe(false);
+  });
+
   it("yeni ürün formunda çıkış uyarısı çıkmaz", async () => {
     render(<ProductForm options={OPTIONS} newProductId={NEW_ID} />);
     await userEvent.type(screen.getByLabelText("Ad (3–60 karakter)"), "abc");
     expect(unloadPrevented()).toBe(false);
+  });
+
+  it.each(["yeni", "mevcut"])("%s üründe düzenleme tek başına kayıt başlatmaz", async (kind) => {
+    vi.useFakeTimers();
+    try {
+      if (kind === "mevcut") renderEdit();
+      else render(<ProductForm options={OPTIONS} newProductId={NEW_ID} />);
+
+      fireEvent.change(screen.getByLabelText("Ad (3–60 karakter)"), {
+        target: { value: "Bekleyen taslak" },
+      });
+      await act(async () => vi.advanceTimersByTimeAsync(4000));
+      expect(saveDraft).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("çevrimdışı elle kayıtta alanları korur ve bağlantı dönünce bir kez dener", async () => {
+    const online = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    try {
+      renderEdit();
+      const name = screen.getByLabelText("Ad (3–60 karakter)");
+      fireEvent.change(name, { target: { value: "Bağlantı bekleyen taslak" } });
+      await userEvent.click(screen.getByRole("button", { name: "Taslak Kaydet" }));
+
+      expect(screen.getByRole("alert")).toHaveTextContent("Taslak kaydedilemedi.");
+      expect(screen.getByRole("button", { name: "Tekrar dene" })).toBeEnabled();
+      expect(screen.queryByText("Taslak kaydedildi.")).not.toBeInTheDocument();
+      expect(saveDraft).not.toHaveBeenCalled();
+      expect(name).toHaveValue("Bağlantı bekleyen taslak");
+      expect(unloadPrevented()).toBe(true);
+
+      online.mockReturnValue(true);
+      await act(async () => window.dispatchEvent(new Event("online")));
+      expect(await screen.findByText("Taslak kaydedildi.")).toBeInTheDocument();
+      expect(saveDraft).toHaveBeenCalledOnce();
+      expect(saveDraft.mock.calls[0][1].get("name")).toBe("Bağlantı bekleyen taslak");
+      expect(unloadPrevented()).toBe(false);
+    } finally {
+      online.mockRestore();
+    }
+  });
+
+  it("uçuşta değişen değer için önceki kaydı başarılı göstermez ve çıkış uyarısını korur", async () => {
+    const first = Promise.withResolvers<SaveDraftState>();
+    saveDraft.mockReturnValueOnce(first.promise);
+    renderEdit();
+    const name = screen.getByLabelText("Ad (3–60 karakter)");
+    fireEvent.change(name, { target: { value: "Gönderilen değer" } });
+    await userEvent.click(screen.getByRole("button", { name: "Taslak Kaydet" }));
+    fireEvent.change(name, { target: { value: "Son girilen değer" } });
+
+    const newVersion = "2026-12-05T10:05:00+00:00";
+    await act(async () =>
+      first.resolve({ success: true, product: { id: NEW_ID, updated_at: newVersion } }),
+    );
+    expect(screen.queryByText("Taslak kaydedildi.")).not.toBeInTheDocument();
+    expect(unloadPrevented()).toBe(true);
+
+    await userEvent.click(screen.getByRole("button", { name: "Taslak Kaydet" }));
+    expect(await screen.findByText("Taslak kaydedildi.")).toBeInTheDocument();
+    expect(saveDraft.mock.calls[1][1].get("updated_at")).toBe(newVersion);
+    expect(saveDraft.mock.calls[1][1].get("name")).toBe("Son girilen değer");
   });
 });
 
@@ -454,5 +558,23 @@ describe("ProductForm · onSaved", () => {
     await userEvent.click(screen.getByRole("button", { name: "Taslak Kaydet" }));
     await screen.findByText("Kaydedilemedi.");
     expect(onSaved).not.toHaveBeenCalled();
+  });
+});
+
+describe("ProductForm · görsel yüklenirken (T-007 · AC-1.2.1-04)", () => {
+  it("yükleme bitmeden kaydettirmez: buton pasif, açıklama görünür, Enter de göndermez", async () => {
+    const { rerender } = render(
+      <ProductForm options={OPTIONS} newProductId={NEW_ID} saveBlocked />,
+    );
+    const button = screen.getByRole("button", { name: "Taslak Kaydet" });
+    expect(button).toBeDisabled();
+    expect(button).toHaveAccessibleDescription(/Görseller yüklenirken kaydedilemez/);
+
+    fireEvent.submit(button.closest("form")!);
+    expect(saveDraft).not.toHaveBeenCalled();
+
+    rerender(<ProductForm options={OPTIONS} newProductId={NEW_ID} saveBlocked={false} />);
+    expect(screen.getByRole("button", { name: "Taslak Kaydet" })).toBeEnabled();
+    expect(screen.queryByText(/Görseller yüklenirken kaydedilemez/)).toBeNull();
   });
 });

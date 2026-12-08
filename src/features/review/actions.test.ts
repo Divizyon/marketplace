@@ -1,0 +1,122 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { unpublish_product } from "./actions";
+
+const { createClient, requireProgramTeam, revalidatePath } = vi.hoisted(() => ({
+  createClient: vi.fn(),
+  requireProgramTeam: vi.fn(),
+  revalidatePath: vi.fn(),
+}));
+vi.mock("@/lib/auth/permissions", () => ({ requireProgramTeam }));
+vi.mock("@/lib/supabase/server", () => ({ createClient }));
+vi.mock("next/cache", () => ({ revalidatePath }));
+
+const PRODUCT_ID = "00000000-0000-4000-8000-000000000024";
+const UPDATED_AT = "2026-12-05T10:00:00.123456+00:00";
+const NEW_UPDATED_AT = "2026-12-05T10:00:00.654321+00:00";
+const REASON = "12345678901234567890";
+const NO_ACCESS = "Ürün okunamadı ya da yayından kaldırma yetkiniz yok.";
+
+const rpc = vi.fn();
+const query = {
+  select: vi.fn().mockReturnThis(),
+  eq: vi.fn().mockReturnThis(),
+  maybeSingle: vi.fn(),
+};
+const from = vi.fn(() => query);
+const schema = vi.fn(() => ({ from, rpc }));
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  requireProgramTeam.mockResolvedValue(undefined);
+  createClient.mockResolvedValue({ schema });
+  rpc.mockResolvedValue({ data: NEW_UPDATED_AT, error: null });
+  query.maybeSingle.mockResolvedValue({ data: null, error: null });
+});
+
+describe("unpublish_product action", () => {
+  it("RPC'ye kırpılmış gerekçeyi ve özgün sürümü iletir, dört rotayı doğru imzayla yeniler", async () => {
+    await expect(
+      unpublish_product(PRODUCT_ID, UPDATED_AT, {}, "  " + REASON + "  "),
+    ).resolves.toEqual({ success: true });
+
+    expect(requireProgramTeam).toHaveBeenCalledBefore(createClient);
+    expect(schema).toHaveBeenCalledExactlyOnceWith("marketplace");
+    expect(rpc).toHaveBeenCalledExactlyOnceWith("unpublish_product", {
+      p_product_id: PRODUCT_ID,
+      p_updated_at: UPDATED_AT,
+      p_reason: REASON,
+    });
+    expect(from).not.toHaveBeenCalled();
+    expect(revalidatePath).toHaveBeenCalledTimes(4);
+    expect(revalidatePath).toHaveBeenCalledWith("/review/published");
+    expect(revalidatePath).toHaveBeenCalledWith("/");
+    expect(revalidatePath).toHaveBeenCalledWith("/showcase/[slug]", "page");
+    expect(revalidatePath).toHaveBeenCalledWith("/products/" + PRODUCT_ID);
+  });
+
+  it("geçersiz girdide de önce yetkiyi denetler, yetki kontrolü düşerse DB'ye gitmez", async () => {
+    requireProgramTeam.mockRejectedValue(new Error("Program Ekibi yetkisi gerekiyor."));
+
+    await expect(unpublish_product("geçersiz", UPDATED_AT, {}, "")).rejects.toThrow(
+      "Program Ekibi yetkisi gerekiyor.",
+    );
+    expect(createClient).not.toHaveBeenCalled();
+  });
+
+  it("kısa gerekçeyi sunucuda reddeder ve RPC çağırmaz", async () => {
+    expect(await unpublish_product(PRODUCT_ID, UPDATED_AT, {}, " kısa ")).toEqual({
+      fieldErrors: { reason: "Gerekçe en az 20 karakter olmalı." },
+    });
+    expect(requireProgramTeam).toHaveBeenCalledOnce();
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("RPC 22023 dönerse gerekçe alanında hata gösterir", async () => {
+    rpc.mockResolvedValue({ data: null, error: { code: "22023", message: "invalid reason" } });
+
+    expect(await unpublish_product(PRODUCT_ID, UPDATED_AT, {}, REASON)).toEqual({
+      fieldErrors: { reason: "Gerekçe en az 20 karakter olmalı." },
+    });
+    expect(from).not.toHaveBeenCalled();
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
+
+  it("RPC 42501 dönerse erişim hatası gösterir", async () => {
+    rpc.mockResolvedValue({ data: null, error: { code: "42501", message: "not authenticated" } });
+
+    expect(await unpublish_product(PRODUCT_ID, UPDATED_AT, {}, REASON)).toEqual({
+      error: NO_ACCESS,
+    });
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
+
+  describe("RPC NULL dönerse", () => {
+    beforeEach(() => {
+      rpc.mockResolvedValue({ data: null, error: null });
+    });
+
+    it.each([
+      [{ status: "unpublished", updated_at: NEW_UPDATED_AT }, null, "Ürün artık yayında değil."],
+      [
+        { status: "published", updated_at: NEW_UPDATED_AT },
+        null,
+        "Ürün başka bir oturumda değişti. Sayfayı yenileyip tekrar deneyin.",
+      ],
+      [null, null, NO_ACCESS],
+      [null, { message: "read error" }, NO_ACCESS],
+      [{ status: "published", updated_at: UPDATED_AT }, null, NO_ACCESS],
+    ])("yeniden okunan duruma göre ayrı bir mesaj döner (%j, %j)", async (data, error, message) => {
+      query.maybeSingle.mockResolvedValue({ data, error });
+
+      expect(await unpublish_product(PRODUCT_ID, UPDATED_AT, {}, REASON)).toEqual({
+        error: message,
+      });
+      expect(from).toHaveBeenCalledExactlyOnceWith("products");
+      expect(query.select).toHaveBeenCalledExactlyOnceWith("status, updated_at");
+      expect(query.eq).toHaveBeenCalledWith("id", PRODUCT_ID);
+      expect(query.eq).toHaveBeenCalledWith("is_deleted", false);
+      expect(revalidatePath).not.toHaveBeenCalled();
+    });
+  });
+});

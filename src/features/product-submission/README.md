@@ -52,11 +52,30 @@ T-010'un ekranı ve action'ları üzerine kuruludur; yeni fonksiyon eklenmedi.
   kullanır (`delete-actions.ts`, T-005).
 - Ürün Sahibi kendini çıkaramaz ve ayrılamaz (AC-1.7.1-04): `removeTeamMember` sahip satırını,
   `leaveTeam` ise `isProductOwner` ile sahibi veritabanına gitmeden durdurur; fonksiyonlar da ayrıca engeller.
-- Sahiplik devri T-017'dedir (US-1.7.2). Devir ekranına bağlantının yeri
-  `components/ProductTeamLeave.tsx`'te `TODO(T-017)` ile işaretli.
+- Sahiplik devri T-017'dedir (US-1.7.2, aşağıda).
 - Ekip fonksiyonları (`add_product_member`, `remove_product_member`, `leave_product`,
   `update_member_role`, `list_active_participants`) 6 Ara itibarıyla `database.types.ts`'te hâlâ yok;
   `team-rpc.ts`'teki tahmini tip ve cast duruyor. **Migration gerekiyor** (`divizyon-veri`).
+
+### Sahiplik devri (T-017 · US-1.7.2)
+
+Ekip sayfasında yalnızca Ürün Sahibi'ne görünen "Sahiplik devri" bölümü (`#sahiplik-devri`,
+`components/ProductTeamTransfer.tsx`), action `team-actions.ts · transferProductOwnership`.
+
+- Ürün Sahibi ekipteki başka bir üyeyi seçer, onay penceresinde yeni sahibin adını görür (AC-1.7.2-01).
+  Sahibin "ayrılamazsınız" bilgisi bu bölüme bağlantı verir.
+- Sunucu: oturum, `requireProductOwner`, hedefin ürün ekibinde olup sahip olmadığı, sonra tek veritabanı
+  fonksiyonu. Yetkiler `is_owner`'dan okunduğu için devirden sonra kendiliğinden yeni sahibe geçer; eski
+  sahip normal üye kalır, ürünün durumu ve bilgileri değişmez (AC-1.7.2-02).
+- Hata olursa fonksiyon hiçbir şey yazmaz, mevcut sahip korunur; kullanıcıya iç hata metni gösterilmeden
+  bilgi verilir (AC-1.7.2-04).
+
+Bekleyenler:
+
+- Ortak dev migration’ı [veri #128](https://github.com/Divizyon/divizyon-veri/pull/128) ile uygulandı. `transfer_product_ownership(p_product_id, p_new_owner_id, p_expected_owner_id)` çağrısında mevcut sahip kimliği oturumdan alınır. Başarı yalnızca `true` dönerse gösterilir.
+- Yeni sahibe bildirim (AC-1.7.2-03): kanal açık (AGENTS.md · Açık konular). Yeri
+  `transferProductOwnership`'te `TODO(T-017)` ile işaretli.
+- İşlem geçmişinin hangi ekranda ve kime gösterileceği açık; bu task yalnızca kaydın yazılmasını şart koşar.
 
 ## Revizyon (T-006 · US-1.1.5)
 
@@ -142,3 +161,157 @@ açık (`draft` ya da `pending`) revizyon olur. Kararlar Tech Lead ile 5 Ara'da 
 
 - **K-8:** sözlükten kaldırılan bir teknoloji kodu formda seçenek olarak çıkmaz; kayıtta sessizce düşer
   ve `changes`'e "kaldırıldı" olarak girer.
+
+## Görseller (T-007 · US-1.2.1)
+
+Kapak ve galeri görseli yükleme. Yalnızca Taslak ve Yayından Kaldırıldı ürünlerde (Tech Lead, 5 Ara);
+yayındaki ürünün görselleri revizyondan geçer ve T-008'de gelir. Sunucu yayındaki, incelemedeki ve
+arşivlenmiş üründe yüklemeyi 409 ile reddeder.
+
+### Akış
+
+Tarayıcı → `POST /products/[id]/images` (XHR + FormData, istek başına tek dosya, B-14) →
+`image-upload.ts · uploadProductImage`:
+
+1. oturum (401) → `requireProductMember` (403) → ürün durumu (409)
+2. istek biçimi (`image-schemas.ts`); kapak varsa / galeri doluysa dosya işlenmeden 409
+3. `image-processing.ts · processImage` (sharp): ≤ 4 MB, sihirli bayt + sharp biçimi aynı, EXIF yönü
+   uygulanır, kapakta seçilen alan (görselin içinde, 16:9, ≥ 1280×720) kırpılır, uzun kenar ≤ 2000 px,
+   aynı biçimde yeniden kodlanır; üst veri (EXIF, konum) yazılmaz (422)
+4. bucket'a yazma: `<product_id>/<uuid>.<uzantı>`, kullanıcının oturumuyla, upsert yok
+5. `product_images` satırı. Eklenemezse yüklenen dosya silinir.
+
+İşlem kaydı yazılmaz: Taslak/Yayından Kaldırıldı üründe görsel satırları ekip tarafından RLS ile
+doğrudan yazılır, `activity_log` yalnızca DB fonksiyonlarından eklenir (ADR v8 §4.2 · Yazma yolları).
+
+### Kurallar ve sabitler (`image-rules.ts`)
+
+- **Boyut 4 MB** (Tech Lead, 5 Ara: Vercel 4,5 MB + FormData payı). AC-1.2.1-03 ve ADR 5 MB diyor;
+  PO teyidi bekleniyor, karar değişirse yalnızca `MAX_IMAGE_BYTES` değişir.
+- Kapak: tek (`product_images_one_cover_idx`), `position = 0`. Kapak değiştirme silme gerektirir (bkz. Görsel yönetimi).
+- Galeri: `position` mevcut en büyük + 1 (1'den). `position`'da benzersizlik yok; istemci dosyaları
+  sırayla gönderir. Üst sınır 8 (tetikleyici `23514`), alt sınır 2 gönderimde denetlenir.
+- Önizleme imzalı URL'si 5 dk (`image-queries.ts · SIGNED_URL_TTL_SECONDS`). ADR süre vermiyor; varsayım,
+  Tech Lead'e soruldu.
+- Yüklenen dosyanın `cacheControl`'ü aynı sabitten gelir: önbellek imza ömrünü aşmaz (ADR v8 §4.3).
+
+### Kırpma
+
+`react-easy-crop` (Tech Lead, 5 Ara). `components/CoverCropSelector.tsx` sarmalayıcıdır: dışarıya yalnızca
+`CropArea` (orijinal, EXIF yönü uygulanmış görselin pikselleri) verir. Tarayıcıda kırpma ve canvas yok;
+kırpmayı sunucu yapar. Yakınlaştırma, alan 1280 px genişliğin altına inmeyecek şekilde sınırlıdır.
+UI kütüphanesi seçilince yalnızca bu bileşen değişir.
+
+### Dosya haritası
+
+| Dosya                                      | İş                                                      |
+| ------------------------------------------ | ------------------------------------------------------- |
+| `image-rules.ts`, `image-types.ts`         | Sabitler, saf kurallar ve tipler (istemci + sunucu)     |
+| `image-schemas.ts`                         | FormData alanları ve doğrulaması                        |
+| `image-processing.ts`                      | sharp ile denetim ve işleme (server-only)               |
+| `image-upload.ts`                          | Yükleme akışı (server-only); route handler bunu çağırır |
+| `image-queries.ts`                         | Görsel listesi ve imzalı URL                            |
+| `upload-client.ts`                         | Tarayıcı tarafı XHR, ilerleme, yanıt okuma              |
+| `components/ProductImages.tsx`             | Yükleme alanı, sıralı kuyruk, kural metinleri           |
+| `components/ImageUploadField.tsx`          | İlerleme çubuğu, hata, "Tekrar yükle"                   |
+| `components/CoverCropSelector.tsx`         | 16:9 alan seçimi                                        |
+| `app/(team)/products/[id]/images/route.ts` | İnce route handler                                      |
+
+Yükleme sürerken `ProductEditPanel` "Taslak Kaydet"i kilitler (`ProductForm · saveBlocked`).
+
+## Görsel yönetimi (T-008 · US-1.2.1 · AC-1.2.1-05)
+
+Taslak ve Yayından Kaldırıldı üründe (yükleme ile aynı kural, `canUploadImages`) önizleme, silme,
+kapak değiştirme ve galeri sırası. Action'lar `image-actions.ts`'te; ekran `ProductImages.tsx`.
+
+- **Silme (`deleteProductImage`):** oturum → `requireProductMember` → ürün durumu → önce
+  `product_images` satırı, sonra Storage dosyası (Storage kayıtlı dosyanın silinmesine izin vermez).
+  Dosya silinemezse satır silinmiş kalır, hata kaydedilir; sahipsiz dosya temizliği açık konu
+  (AGENTS.md · Açık konular). Görsel zaten silinmişse başarı döner (mükerrer tıklama).
+- **Kapak değiştirme:** kapak silinir, yükleme alanı yeniden açılır; yeni kapak yüklenir.
+- **Galeri sırası (`reorderGallery`):** "Öne al / Geri al" düğmeleri (sürükle-bırak için paket
+  gerekir, seçilmedi). Her tıklamada tüm galeri sırası `marketplace.reorder_product_images`
+  (divizyon-veri #116) ile tek işlemde kaydedilir: fonksiyon ürünü ve galeri satırlarını kilitler,
+  kümenin mevcut galeriyle aynı olduğunu denetler ve sıraları 1'den ardışık yazar. Uygulamanın
+  `product_images` üzerinde UPDATE izni yoktur. `true` başarı; `null` (ürün durumu ya da galeri başka
+  oturumda değişmiş) olursa güncel galeri okunup ekrana döner ve tekrar deneme mesajı gösterilir.
+  Sıra kaydedilirken seçilen dosyalar kuyrukta bekler; yükleme sürerken sıra değiştirilemez.
+  RPC tipi ortak dev'den üretilen `lib/database.types.ts` dosyasından gelir. Yeni galeri görselinin
+  sırasını veritabanı tetikleyicisi atar (sona ekler).
+  Silmeden sonra sıralarda boşluk kalabilir; görüntüleme sıraya göre yapılır.
+- **Eksik kontrolü (`checkImagesComplete`):** kapak yoksa ya da galeri 2'nin altındaysa ekranda
+  "İncelemeye göndermeden önce" uyarısı. **Gönderimin sunucuda engellenmesi T-014'te** (incelemeye
+  gönderme akışı henüz yok): gönderim action'ı bu kuralı ürünün görselleriyle çağırmalı.
+- İşlem kaydı yazılmaz (yükleme ile aynı gerekçe).
+
+### T-008'de kalanlar (bloklu)
+
+- **AC-1.2.1-07 · yayındaki üründe görsel revizyonu:** `changes.images` biçimi, revizyon görsellerinin
+  bucket'taki yeri, onay/geri çevirme/geri çekmede dosyaların akıbeti Tech Lead'den bekleniyor
+  (`check_revision_images` veritabanında var).
+- **AC-1.2.1-06 · vitrinde gösterim:** herkese açık görsel görünümü (`public_product_images` gibi)
+  için **migration gerekiyor** (`divizyon-veri`); `shared/product-detail` galerisi ve imzalı URL
+  üretiminin `shared/`'a taşınması için onay gerekiyor.
+
+## Eksik kontrol listesi ve incelemeye gönderim (T-013 · US-1.5.1, T-014 · US-1.5.2)
+
+Taslak üründe düzenleme ekranının üstünde canlı kontrol listesi, altında "İncelemeye Gönder".
+
+- **Kurallar (`submission-checklist.ts`, saf):** Ad, özet, açıklama, kategori, platform, kaynak,
+  sayfa adresi (zorunluluk ve sınırlar `schemas.ts`'ten); en az bir çalışan Canlı Demo, App Store
+  ya da Play Store bağlantısı; kapak ve en az 2 galeri görseli; en az 1 ürün ekibi üyesi ve tüm
+  üyelerin proje rolü seçilmiş (AC-1.3.1-02; Ürün Sahibi rolsüz eklendiği için rolünü seçene kadar
+  madde eksiktir). Kaynak `partner_project` ise partner zorunludur; başka kaynakta madde listede
+  yoktur. Sprint ve partner yayın onayı listede yok (PO, 7 Ara: sprint alanı şemada yok; partner
+  onayı yayımlama adımında).
+  Durumlar `done`, `missing`, `invalid`, `pending`; bağlantı kontrol edilmemişse ya da görsel
+  yükleniyorsa `pending`, tamam sayılmaz (AC-1.5.1-02).
+- **Ekran (`ProductEditPanel`):** liste formun o anki değerleriyle (`ProductForm.onFieldsChange`),
+  görsellerin güncel hâliyle (`ProductImages.onImagesChange`) hesaplanır. Alan maddesi tıklanınca
+  alana kaydırır, odaklar ve kırmızı çerçeve + açıklama gösterir; görsel maddesi görseller bölümüne,
+  bağlantı ve ekip maddeleri ayrı sayfalara gider (ekip: `?focus=team`, "Üye ekle" vurgulanır).
+  Geri çevrilmiş taslakta `rejected_fields` alanları değiştirilene kadar kırmızıdır (AC-1.5.2-04).
+- **Gönderim (`submitProduct`):** oturum → `requireProductMember` → imza anahtarı yoksa RPC
+  çağrılmadan "İncelemeye gönderim şu anda kullanılamıyor" → kayıtlı ürün okunur (taslak ve
+  `updated_at` formdakiyle aynı METİN olmalı; DB değeri aynen kullanılır, `Date` mikrosaniyeyi
+  kaybeder) → Canlı Demo ve mağaza bağlantıları yeniden kontrol edilip `record_link_check` ile
+  kaydedilir (B-15) → liste kayıtlı veriyle yeniden çalışır; eksikte maddeler ve alan hataları döner
+  (AC-1.5.2-02) → doğrulanan ilk demo/mağaza bağlantısı imzalanır ve `submit_product`
+  `x-marketplace-submission-proof` başlığıyla çağrılır (`submission-proof.ts`, `submission-rpc.ts`).
+  Yeni sürüm dönerse Slack bildirimi `after()` ile gönderilir ve sayfa `?notice=submitted` ile açılır
+  (AC-1.5.2-03); `null` dönerse ya da sürüm tutmazsa sayfa güncel durumla `?notice=submit_stale`
+  ile açılır. Kaydedilmemiş değişiklik ya da süren yükleme varken buton pasiftir.
+- **Geri çekme (`withdrawSubmission`):** kilitli ekranda "Başvuruyu Geri Çek" ve onay penceresi
+  (`WithdrawSubmissionForm`). Anahtar ve başlık gerekmez; sayfanın DB'den okuduğu `updated_at` aynen
+  iletilir. Başarıda `?notice=withdrawn` (AC-1.5.2-05), `null` dönerse "bu arada sonuçlandı"
+  (`?notice=withdraw_stale` · AC-1.5.2-06).
+- **İmza sözleşmesi:** divizyon-veri `docs/marketplace/urun-gonderimi.md` (#125). Mesaj: önek,
+  kullanıcı, ürün, sürüm, bağlantı türü, son geçerlilik (şimdi + 30 sn), adres; LF ile. Anahtar
+  `MARKETPLACE_SUBMISSION_PROOF_KEY` (Vault: `marketplace_submission_proof_key`, aynı değer), en az
+  32 bayt; loglara ve istemciye girmez.
+- **Ortam değişkenleri:** `MARKETPLACE_SUBMISSION_PROOF_KEY` ve `SLACK_REVIEW_WEBHOOK_URL`
+  `lib/env.ts` · `optionalServerEnv()` ile istek anında, yalnızca sunucuda okunur; `required()`
+  değildir, CI ve yerel build değersiz çalışır (Tech Lead onayı, 7 Ara).
+- **Slack bildirimi (`submission-notify.ts`):** yalnızca `submit_product` yeni sürüm döndürünce;
+  adres boşsa atlanır ve adres içermeyen uyarı yazılır. 5 sn zaman aşımı; hata geçişi geri almaz.
+- **Görseller okunamazsa:** form açık kalır, hata görsel bölümünde görünür (#49); listede görsel
+  maddeleri "okunamadı" olarak bekler, eksik denmez.
+
+### Bekleyen bağımlılıklar
+
+- **Üretilen tipler:** `submit_product` ve `withdraw_product_submission` `database.types.ts`'e henüz
+  girmedi; `submission-rpc.ts` imzaları divizyon-veri SQL'inden alınmış yerel tiple çağırır.
+  `npm run db:types` sonrası yerel tip kaldırılır.
+- **Uçtan uca deneme:** anahtar Vault'ta ve Vercel `Preview / dev`'de. #64 `dev`'e birleşip dağıtım
+  hazır olunca Tech Lead ile sentetik ürünle Taslak → İnceleme Bekliyor → Taslak denenecek. Yerelde
+  anahtar yoksa gönderim kapalıdır.
+- **`.env.example`:** iki değişkenin satırları DevOps tarafından eklenecek.
+- **Yayından Kaldırıldı üründe yeniden gönderim (US-2.5.2):** kapsamı PO'ya soruldu; liste ve buton
+  şimdilik yalnızca taslakta.
+- **Platform çoklu seçim:** PO platformu çoklu seçim (en az 1) istedi; `products.platform` tek
+  kolon olduğu için şema değişikliği gerekiyor, Tech Lead'e soruldu. Liste şimdilik tek değeri
+  denetler.
+- **Kaynak kodu:** partner kuralı `sources` sözlüğünde `partner_project` kodunu bekler; dev'de
+  sözlük boş.
+- **Yerleşim:** PO masaüstünde formun yanında sabit panel istedi; CSS yaklaşımı seçilmediği için
+  liste formun üstünde açılır-kapanır kutudur.

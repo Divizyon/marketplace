@@ -1,16 +1,42 @@
 "use client";
 
-import { useState } from "react";
-import type { FormState } from "@/shared/result";
+import { useCallback, useMemo, useState } from "react";
+import type { FormState, Result } from "@/shared/result";
 import type { ProductStatus } from "@/shared/product-status";
-import type { ProductFormOptions } from "../types";
+import { ErrorMessage } from "@/shared/ui/ErrorMessage";
+import { canUploadImages } from "../image-rules";
+import type { ProductImageView } from "../image-types";
+import {
+  buildSubmissionChecklist,
+  CHECKLIST_FIELDS,
+  type ChecklistField,
+  type ChecklistLink,
+  type ChecklistItem,
+  IMAGES_ANCHOR,
+  isSubmittable,
+  type SubmitProductState,
+  type TeamSummary,
+} from "../submission-checklist";
+import type { ProductFieldErrors, ProductFormOptions } from "../types";
 import { DeleteProductDialog } from "./DeleteProductDialog";
 import { ProductForm, type ProductFormInitial } from "./ProductForm";
+import { ProductImages } from "./ProductImages";
+import { SubmissionChecklist } from "./SubmissionChecklist";
+import { SubmitProductForm } from "./SubmitProductForm";
 
 /**
  * Düzenleme ekranı: form ve silme düğmesi aynı ürün sürümünü (`updated_at`) paylaşır. "Taslak
  * Kaydet" sonrası silme, sayfa yüklendiğindeki eski sürümle değil güncel sürümle çağrılır
- * (AC-1.1.4-02, AC-1.1.2-07). Saf bileşen: sunucu işlemi prop olarak gelir.
+ * (AC-1.1.4-02, AC-1.1.2-07). Saf bileşen: sunucu işlemleri prop olarak gelir.
+ *
+ * Görseller (T-007 · US-1.2.1) formdan ayrı yüklenir; yükleme sürerken "Taslak Kaydet" kilitlenir
+ * (AC-1.2.1-04).
+ *
+ * Taslakta kontrol listesi ve "İncelemeye Gönder" (T-013, T-014): liste formun o anki değerleri,
+ * görsellerin güncel hâli, kayıtlı bağlantı kontrolü ve ekip üye sayısıyla canlı hesaplanır.
+ * Listeden seçilen ya da gönderimde reddedilen alan kırmızı çerçeveyle vurgulanır; düzelince
+ * vurgu kalkar. Yayından Kaldırıldı üründe yeniden gönderim PO'ya soruldu (US-2.5.2); şimdilik
+ * yalnızca taslakta görünür.
  *
  * shortcut: silme penceresindeki ürün adı sayfa yüklendiğindeki addır; kayıtla ad değişirse yenilenene kadar eski görünür.
  */
@@ -21,7 +47,12 @@ export function ProductEditPanel({
   options,
   hasLiveEligibleLink,
   initial,
+  images,
+  links,
+  team,
+  markedFields,
   deleteAction,
+  submitAction,
 }: {
   productId: string;
   status: ProductStatus;
@@ -29,18 +60,122 @@ export function ProductEditPanel({
   options: ProductFormOptions;
   hasLiveEligibleLink: boolean;
   initial: ProductFormInitial;
+  /** Görseller okunamazsa form açık kalır, hata görsel bölümünde gösterilir (#49). */
+  images: Result<ProductImageView[]>;
+  /** Bağlantılar ve ekip okunamazsa form açık kalır, gönderim kapalıdır (Tech Lead, 8 Ara). */
+  links: Result<ChecklistLink[]>;
+  team: Result<TeamSummary>;
+  /** Geri çevirmede işaretlenen alanlar (AC-1.5.2-04); geri çevrilmemişse boş. */
+  markedFields: readonly string[];
   deleteAction: (productId: string, expectedUpdatedAt: string) => Promise<FormState>;
+  submitAction: (prev: SubmitProductState, formData: FormData) => Promise<SubmitProductState>;
 }) {
   const [updatedAt, setUpdatedAt] = useState(initial.updatedAt);
+  const [uploading, setUploading] = useState(false);
+  const [dirty, setDirty] = useState(false);
+  const [fields, setFields] = useState<Record<ChecklistField, string | null>>(
+    () =>
+      Object.fromEntries(CHECKLIST_FIELDS.map((f) => [f, initial.values[f]])) as Record<
+        ChecklistField,
+        string | null
+      >,
+  );
+  const [currentImages, setCurrentImages] = useState<ProductImageView[] | null>(
+    images.ok ? images.data : null,
+  );
+  // Gönderimde sunucunun yeniden kontrol ettiği bağlantı sonuçları. Sayfa verisi değişene kadar
+  // listede bunlar kullanılır: son kontrolde ulaşılamayan bağlantı "Tamam" kalmaz.
+  const [checkedLinks, setCheckedLinks] = useState<{
+    base: Result<ChecklistLink[]>;
+    links: ChecklistLink[];
+  } | null>(null);
+  const linksForChecklist =
+    checkedLinks && checkedLinks.base === links ? checkedLinks.links : links.ok ? links.data : null;
+  // Vurgulanan alanlar: listeden seçilen ya da gönderimde reddedilen. Düzelen alanın vurgusu kalkar.
+  const [highlighted, setHighlighted] = useState<ReadonlySet<ChecklistField>>(new Set());
+
+  const showSubmission = status === "draft";
+  const items = useMemo(
+    () =>
+      buildSubmissionChecklist({
+        productId,
+        fields,
+        links: linksForChecklist,
+        images: currentImages,
+        imagesUploading: uploading,
+        team: team.ok ? team.data : null,
+      }),
+    [productId, fields, linksForChecklist, currentImages, uploading, team],
+  );
+
+  const externalErrors: ProductFieldErrors = {};
+  for (const item of items) {
+    if (item.target.kind === "field" && item.message && highlighted.has(item.target.field)) {
+      externalErrors[item.target.field] = item.message;
+    }
+  }
+
+  function select(item: ChecklistItem) {
+    const target = item.target;
+    if (target.kind === "field") {
+      setHighlighted((current) => new Set(current).add(target.field));
+      const element = document.getElementById(target.field);
+      element?.scrollIntoView({ behavior: "smooth", block: "center" });
+      element?.focus({ preventScroll: true });
+    } else if (target.kind === "section") {
+      document.getElementById(target.id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }
+
+  const onSubmitResult = useCallback(
+    (state: SubmitProductState) => {
+      if (state.links) setCheckedLinks({ base: links, links: state.links });
+      const rejected = Object.keys(state.fieldErrors ?? {}) as ChecklistField[];
+      if (rejected.length > 0) setHighlighted((current) => new Set([...current, ...rejected]));
+    },
+    [links],
+  );
+
   return (
     <>
+      {showSubmission ? <SubmissionChecklist items={items} onSelect={select} /> : null}
       <ProductForm
         options={options}
         newProductId={productId}
         hasLiveEligibleLink={hasLiveEligibleLink}
         initial={initial}
         onSaved={(version) => setUpdatedAt(version.updated_at)}
+        saveBlocked={uploading}
+        onFieldsChange={setFields}
+        onDirtyChange={setDirty}
+        externalErrors={externalErrors}
+        markedFields={markedFields}
       />
+      {canUploadImages(status) ? (
+        <div id={IMAGES_ANCHOR}>
+          {images.ok ? (
+            <ProductImages
+              productId={productId}
+              initialImages={images.data}
+              onUploadingChange={setUploading}
+              onImagesChange={setCurrentImages}
+            />
+          ) : (
+            <ErrorMessage message={images.error} />
+          )}
+        </div>
+      ) : null}
+      {showSubmission ? (
+        <SubmitProductForm
+          productId={productId}
+          updatedAt={updatedAt}
+          submittable={isSubmittable(items)}
+          unsavedChanges={dirty}
+          uploading={uploading}
+          action={submitAction}
+          onResult={onSubmitResult}
+        />
+      ) : null}
       <DeleteProductDialog
         productName={initial.values.name}
         status={status}
