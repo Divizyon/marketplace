@@ -12,11 +12,19 @@ const base: ReviewPreviewData = {
     status: "pending_review",
     maturity: "beta",
     updated_at: "2026-12-05T10:00:00Z",
+  },
+  content: {
+    name: "Örnek Ürün",
+    summary: "Kısa özet",
+    description: "Uzun açıklama",
+    category: "Web",
+    support_email: "destek@ornek.com",
     video_url: null,
   },
+  changed_fields: [],
   state: { kind: "submission", actionable: true, notice: null },
   revision: null,
-  images: [],
+  images: [{ id: "img-1", kind: "cover", position: 1, url: null }],
   links: [
     {
       link_type: "live_demo",
@@ -35,9 +43,21 @@ const base: ReviewPreviewData = {
       checked_at: null,
     },
   ],
-  members: [],
 };
 
+const pendingRevision: ReviewPreviewData = {
+  ...base,
+  product: { ...base.product, status: "published" },
+  content: { ...base.content, summary: "Yeni özet" },
+  changed_fields: ["summary"],
+  state: { kind: "revision", actionable: true, notice: null },
+  revision: { id: "rev-1", status: "pending", submitted_at: "2026-12-06T08:00:00Z" },
+};
+
+const cardSection = () => screen.getByRole("region", { name: "Vitrin kartı" });
+const detailSection = () => screen.getByRole("region", { name: "Ziyaretçinin göreceği sayfa" });
+
+const NOT_ON_PAGE_NOTE = "Bazı değişen alanlar ürün sayfasında görünmüyor.";
 const panel = () => screen.getByRole("complementary", { name: "İnceleme kontrolleri" });
 
 describe("ReviewPreview", () => {
@@ -52,13 +72,74 @@ describe("ReviewPreview", () => {
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
   });
 
-  it("başlıkta ürün adı ve başvuru türü; ana alanda önkoşul yer tutucusu", () => {
+  it("başlıkta ürün adı ve başvuru türü görünür", () => {
     render(<ReviewPreview preview={base} />);
     expect(
       screen.getByRole("heading", { level: 1, name: "İnceleme önizlemesi: Örnek Ürün" }),
     ).toBeInTheDocument();
     expect(screen.getByText(/İlk yayın başvurusu · İnceleme Bekliyor/)).toBeInTheDocument();
-    expect(screen.getByText(/ortak ürün bileşenleri hazır olunca/)).toBeInTheDocument();
+  });
+
+  it("vitrin kartı ortak ProductCard ile, bağlantısız çizilir", () => {
+    render(<ReviewPreview preview={base} />);
+    const card = cardSection();
+    expect(within(card).getByRole("heading", { level: 3, name: "Örnek Ürün" })).toBeInTheDocument();
+    expect(within(card).getByText("Kısa özet")).toBeInTheDocument();
+    expect(within(card).getByText("Beta")).toBeInTheDocument();
+    expect(within(card).queryByRole("link")).toBeNull();
+  });
+
+  it("ürün sayfası ortak ProductDetail ile; bağlantı ve destek e-postası verilir, ekip verilmez", () => {
+    render(<ReviewPreview preview={base} />);
+    const detail = detailSection();
+    expect(
+      within(detail).getByRole("heading", { level: 1, name: "Örnek Ürün" }),
+    ).toBeInTheDocument();
+    expect(within(detail).getByText("Uzun açıklama")).toBeInTheDocument();
+    expect(within(detail).getByRole("link", { name: "Demoyu aç" })).toHaveAttribute(
+      "href",
+      "https://ornek.com",
+    );
+    expect(within(detail).getByRole("link", { name: "destek@ornek.com" })).toHaveAttribute(
+      "href",
+      "mailto:destek@ornek.com",
+    );
+    // İmzalı URL yok: galeri çizilmez.
+    expect(within(detail).queryByRole("heading", { name: "Görseller" })).toBeNull();
+    expect(within(detail).queryByRole("heading", { name: "Ürün ekibi" })).toBeNull();
+    expect(within(detail).queryByText("Değişti")).toBeNull();
+  });
+
+  it("revizyonda değişen alan ürün sayfasında 'Değişti' rozetiyle işaretlenir", () => {
+    const { container } = render(<ReviewPreview preview={pendingRevision} />);
+    expect(within(detailSection()).getAllByText("Değişti")).toHaveLength(1);
+    expect(
+      container.querySelector('[data-field="summary"][data-highlighted="true"]'),
+    ).toHaveTextContent("Yeni özet");
+    expect(
+      within(panel()).getByText(
+        "1 alan değişti. Sayfada gösterilen alanlar 'Değişti' rozetiyle işaretli.",
+      ),
+    ).toBeInTheDocument();
+    // Yalnızca sayfada gösterilen alan değişti: not yok.
+    expect(within(panel()).queryByText(NOT_ON_PAGE_NOTE)).toBeNull();
+  });
+
+  it("sayfada gösterilmeyen bir alan değiştiyse yan panelde not çıkar", () => {
+    for (const field of ["platform", "source", "partner_id", "technologies"] as const) {
+      const { unmount } = render(
+        <ReviewPreview preview={{ ...pendingRevision, changed_fields: ["summary", field] }} />,
+      );
+      expect(
+        within(panel()).getByText(
+          "2 alan değişti. Sayfada gösterilen alanlar 'Değişti' rozetiyle işaretli.",
+        ),
+      ).toBeInTheDocument();
+      expect(within(panel()).getByText(NOT_ON_PAGE_NOTE)).toBeInTheDocument();
+      // Rozet yalnızca sayfada gösterilen alanda.
+      expect(within(detailSection()).getAllByText("Değişti")).toHaveLength(1);
+      unmount();
+    }
   });
 
   it("yan panelde kayıtlı bağlantı kontrolü sonucu görünür; kontrol yeniden çalışmaz", () => {
@@ -68,22 +149,29 @@ describe("ReviewPreview", () => {
     expect(within(panel()).queryByRole("button")).not.toBeInTheDocument();
   });
 
-  it("değişen alanlar bölümü yalnızca revizyonda görünür", () => {
+  it("değişen alanlar bölümü yalnızca incelemedeki revizyonda görünür", () => {
     const { rerender } = render(<ReviewPreview preview={base} />);
     expect(within(panel()).queryByRole("heading", { name: "Değişen alanlar" })).toBeNull();
+
+    rerender(<ReviewPreview preview={pendingRevision} />);
+    expect(within(panel()).getByRole("heading", { name: "Değişen alanlar" })).toBeInTheDocument();
+    expect(screen.getByText(/Yayındaki ürünün güncellemesi/)).toBeInTheDocument();
+
+    rerender(<ReviewPreview preview={{ ...pendingRevision, changed_fields: [] }} />);
+    expect(
+      within(panel()).getByText("Yayındaki sürüme göre değişen alan yok."),
+    ).toBeInTheDocument();
 
     rerender(
       <ReviewPreview
         preview={{
-          ...base,
-          product: { ...base.product, status: "published" },
-          state: { kind: "revision", actionable: true, notice: null },
-          revision: { id: "rev-1", status: "pending", submitted_at: "2026-12-06T08:00:00Z" },
+          ...pendingRevision,
+          changed_fields: [],
+          state: { kind: "revision", actionable: false, notice: "Geri çekildi." },
         }}
       />,
     );
-    expect(within(panel()).getByRole("heading", { name: "Değişen alanlar" })).toBeInTheDocument();
-    expect(screen.getByText(/Yayındaki ürünün güncellemesi/)).toBeInTheDocument();
+    expect(within(panel()).queryByRole("heading", { name: "Değişen alanlar" })).toBeNull();
   });
 
   it("geri çekilmiş başvuruda bilgilendirme gösterir, butonlar pasif", () => {

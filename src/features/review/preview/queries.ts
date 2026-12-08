@@ -8,8 +8,10 @@ import {
   type ProductStatus,
 } from "@/shared/product-status";
 import { fail, ok, type Result } from "@/shared/result";
+import type { RevisionField, RevisionValues } from "@/shared/revision/revision-fields";
+import { buildRevisionPreview } from "./revision-preview";
 import { resolvePreviewState } from "./review-state";
-import type { LinkCheckStatus, PreviewLink, PreviewMember, ReviewPreviewLookup } from "./types";
+import type { LinkCheckStatus, PreviewContent, PreviewLink, ReviewPreviewLookup } from "./types";
 
 const LOAD_ERROR = "Önizleme şu an yüklenemiyor.";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -17,13 +19,16 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /**
  * Ana tablolar okunur, vitrin görünümleri değil: görünümler yalnızca yayındaki ürünleri içerir.
  * Hedef tasarımdaki `get_review_item` RPC'si dev'de yok (envanter v2.1); gelince buradaki okumalar
- * onunla değiştirilir. Görsel, bağlantı ve ekip okumalarının Program Ekibi RLS'i dev'de teyit
- * bekliyor (README · T-019): izin yoksa RLS satırları süzer ve liste boş döner.
+ * onunla değiştirilir. Görsel ve bağlantı okumalarının Program Ekibi RLS'i dev'de teyit bekliyor
+ * (README · T-019): izin yoksa RLS satırları süzer ve liste boş döner.
+ *
+ * `platform`, `source`, `partner_id` ve teknolojiler ekranda gösterilmez; revizyon karşılaştırması
+ * (`diffRevision`) tüm REVISION_FIELDS değerlerini istediği için okunur.
  */
 const PRODUCT_COLUMNS =
-  "id, slug, name, status, maturity, updated_at, video_url, product_links(link_type, title, url, check_status, checked_at), product_images(id, kind, position), product_members(user_id, project_role, is_owner, created_at)" as const;
+  "id, slug, name, summary, description, category, platform, source, partner_id, support_email, status, maturity, updated_at, video_url, product_links(link_type, title, url, check_status, checked_at), product_images(id, kind, position), product_technologies(technology_code)" as const;
 
-const REVISION_COLUMNS = "id, status, submitted_at" as const;
+const REVISION_COLUMNS = "id, status, submitted_at, changes" as const;
 
 function isProductStatus(value: string): value is ProductStatus {
   return Object.hasOwn(PRODUCT_STATUS_LABELS, value);
@@ -46,6 +51,17 @@ type DictionaryResult = {
 function readDictionary(name: string, result: DictionaryResult) {
   if (result.error) console.error(`[review] getReviewPreview ${name}:`, result.error.message);
   return result.data ?? [];
+}
+
+function toContent(values: RevisionValues): PreviewContent {
+  return {
+    name: values.name,
+    summary: values.summary,
+    description: values.description,
+    category: values.category,
+    support_email: values.support_email,
+    video_url: values.video_url,
+  };
 }
 
 /**
@@ -79,9 +95,7 @@ export async function getReviewPreview(productId: string): Promise<Result<Review
     return fail(LOAD_ERROR);
   }
 
-  const memberIds = row.product_members.map((m) => m.user_id);
-
-  const [revision, linkTypes, projectRoles, users] = await Promise.all([
+  const [revision, linkTypes] = await Promise.all([
     // Revizyon yalnızca yayındaki üründe anlamlıdır. Ürün başına en fazla bir açık revizyon var;
     // en son oluşturulan, geri çekilmiş olsa da durumu bildirmek için okunur.
     row.status === "published"
@@ -94,29 +108,16 @@ export async function getReviewPreview(productId: string): Promise<Result<Review
           .maybeSingle()
       : Promise.resolve({ data: null, error: null }),
     db.from("link_types").select("code, label, position"),
-    db.from("project_roles").select("code, label"),
-    // VARSAYIM: ekip adları ortak.users'tan; ziyaretçiye görünürlük kararı açık (Profil görünürlük
-    // izni, AGENTS.md · Açık konular). Okunamazsa adlar boş kalır, önizleme durmaz.
-    memberIds.length
-      ? supabase.schema("ortak").from("users").select("id, name, surname").in("id", memberIds)
-      : Promise.resolve({ data: [], error: null }),
   ]);
 
   if (revision.error) {
     console.error("[review] getReviewPreview product_revisions:", revision.error.message);
     return fail(LOAD_ERROR);
   }
-  if (users.error) console.error("[review] getReviewPreview ortak.users:", users.error.message);
 
   const linkTypeRows = readDictionary("link_types", linkTypes);
   const linkLabels = new Map(linkTypeRows.map((t) => [t.code, t.label]));
   const linkOrder = new Map(linkTypeRows.map((t) => [t.code, t.position ?? 0]));
-  const roleLabels = new Map(
-    readDictionary("project_roles", projectRoles).map((r) => [r.code, r.label]),
-  );
-  const names = new Map(
-    (users.data ?? []).map((u) => [u.id, [u.name, u.surname].filter(Boolean).join(" ") || null]),
-  );
 
   const links: PreviewLink[] = row.product_links
     .map((link) => ({
@@ -133,20 +134,38 @@ export async function getReviewPreview(productId: string): Promise<Result<Review
         (linkOrder.get(b.link_type) ?? Number.MAX_SAFE_INTEGER),
     );
 
-  const members: PreviewMember[] = [...row.product_members]
-    .sort(
-      (a, b) => Number(b.is_owner) - Number(a.is_owner) || a.created_at.localeCompare(b.created_at),
-    )
-    .map((m) => ({
-      user_id: m.user_id,
-      name: names.get(m.user_id) ?? null,
-      project_role_label: m.project_role
-        ? (roleLabels.get(m.project_role) ?? m.project_role)
-        : null,
-      is_owner: m.is_owner,
-    }));
+  // products ve product_technologies her zaman kaydın kendisini (yayındaki üründe yayındaki
+  // sürümü) tutar; bekleyen güncelleme product_revisions.changes içindedir.
+  const published: RevisionValues = {
+    name: row.name,
+    summary: row.summary,
+    description: row.description,
+    category: row.category,
+    platform: row.platform,
+    source: row.source,
+    partner_id: row.partner_id,
+    support_email: row.support_email,
+    video_url: row.video_url,
+    technologies: (row.product_technologies ?? []).map((t) => t.technology_code),
+  };
 
   const latestRevision = revision.data;
+  let content = toContent(published);
+  let changed_fields: RevisionField[] = [];
+
+  // Yalnızca bekleyen revizyon uygulanır: onaylanmış revizyon zaten products'ta, geri çekilmiş ya
+  // da geri çevrilmiş revizyon vitrine çıkmayacak.
+  if (latestRevision?.status === "pending") {
+    const preview = buildRevisionPreview(published, latestRevision.changes);
+    if (preview.ignored_keys.length) {
+      console.error(
+        "[review] getReviewPreview: atlanan revizyon anahtarları",
+        preview.ignored_keys,
+      );
+    }
+    content = toContent(preview.edited);
+    changed_fields = preview.changed_fields;
+  }
 
   return ok({
     kind: "found",
@@ -158,8 +177,9 @@ export async function getReviewPreview(productId: string): Promise<Result<Review
         status: row.status,
         maturity: toMaturity(row.maturity),
         updated_at: row.updated_at,
-        video_url: row.video_url,
       },
+      content,
+      changed_fields,
       state: resolvePreviewState(row.status, latestRevision?.status ?? null),
       revision: latestRevision
         ? {
@@ -168,13 +188,12 @@ export async function getReviewPreview(productId: string): Promise<Result<Review
             submitted_at: latestRevision.submitted_at,
           }
         : null,
-      // TODO(önkoşul task — shared): imzalı URL. Repoda görsel URL'si üreten kod yok; bucket adı
-      // tahmin edilmez.
+      // Açık nokta: imzalı görsel URL'si product-submission'da; shared'a taşınması Tech Lead
+      // kararı bekliyor. O zamana kadar `url: null`; bucket adı tahmin edilmez.
       images: [...row.product_images]
         .sort((a, b) => a.position - b.position)
         .map((image) => ({ id: image.id, kind: image.kind, position: image.position, url: null })),
       links,
-      members,
     },
   });
 }

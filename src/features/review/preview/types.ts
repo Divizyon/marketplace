@@ -1,4 +1,5 @@
 import type { Maturity, ProductStatus } from "@/shared/product-status";
+import type { RevisionField } from "@/shared/revision/revision-fields";
 
 /**
  * Önizleme tipleri. Feature'lar arası import yok (Tech Lead, 7 Ara): product-submission'daki
@@ -21,8 +22,8 @@ export type PreviewState = {
 export type LinkCheckStatus = "ok" | "failed";
 
 /**
- * Ürün görseli. İmzalı URL üreten kod repoda yok (README · Bekleyen önkoşul); `url` o gelene
- * kadar `null`.
+ * Ürün görseli. İmzalı URL üreten kod product-submission'da; shared'a taşınması Tech Lead kararı
+ * bekliyor (README · Bekleyen önkoşul). `url` o gelene kadar `null`, ProductDetail galeriyi çizmez.
  */
 export type PreviewImage = { id: string; kind: string; position: number; url: string | null };
 
@@ -36,19 +37,25 @@ export type PreviewLink = {
   checked_at: string | null;
 };
 
-export type PreviewMember = {
-  user_id: string;
-  /** VARSAYIM: ortak.users adı; ziyaretçiye görünürlük kararı açık (AGENTS.md · Açık konular). */
+/**
+ * Ziyaretçinin göreceği içerik: ilk başvuruda kayıttaki değerler, bekleyen revizyonda yayındaki
+ * sürüme revizyon değişiklikleri uygulanmış hali. `category` vitrindeki gibi ham değerdir.
+ */
+export type PreviewContent = {
   name: string | null;
-  project_role_label: string | null;
-  is_owner: boolean;
+  summary: string | null;
+  description: string | null;
+  category: string | null;
+  support_email: string | null;
+  video_url: string | null;
 };
 
 /**
- * Önizleme verisi. Görseller, bağlantılar, ekip ve video şimdilik ekranda yer tutucudadır;
- * önkoşul task'ı (shared) gelince ProductDetail'e prop olarak verilecek.
+ * Önizleme verisi. Ürün ekibi bilinçli olarak YOK: ekip adlarının ziyaretçiye görünürlüğü açık
+ * konu (Profil görünürlük izni, AGENTS.md · Açık konular); karar gelince eklenecek.
  */
 export type ReviewPreviewData = {
+  /** Kaydın kendisi (yayındaki ürünse yayındaki sürüm). */
   product: {
     id: string;
     slug: string | null;
@@ -56,14 +63,15 @@ export type ReviewPreviewData = {
     status: ProductStatus;
     maturity: Maturity | null;
     updated_at: string;
-    video_url: string | null;
   };
+  content: PreviewContent;
+  /** Bekleyen revizyonda `diffRevision` sonucu; diğer durumlarda boş. */
+  changed_fields: RevisionField[];
   state: PreviewState;
   /** Yayındaki üründe en son revizyon; diğer durumlarda `null`. */
   revision: { id: string; status: string; submitted_at: string | null } | null;
   images: PreviewImage[];
   links: PreviewLink[];
-  members: PreviewMember[];
 };
 
 export type ReviewPreviewLookup =

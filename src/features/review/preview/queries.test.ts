@@ -36,13 +36,18 @@ vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({ schema })
 
 // Sentetik veri (repo public).
 const PRODUCT_ID = "00000000-0000-4000-8000-000000000001";
-const OWNER_ID = "00000000-0000-4000-8000-0000000000a1";
-const MEMBER_ID = "00000000-0000-4000-8000-0000000000a2";
 
 const productRow = {
   id: PRODUCT_ID,
   slug: "ornek-urun",
   name: "Örnek Ürün",
+  summary: "Kısa özet",
+  description: "Uzun açıklama",
+  category: "web",
+  platform: "web",
+  source: "program",
+  partner_id: null,
+  support_email: "destek@ornek.com",
   status: "pending_review",
   maturity: "beta",
   updated_at: "2026-12-05T10:00:00Z",
@@ -67,15 +72,7 @@ const productRow = {
     { id: "img-2", kind: "gallery", position: 2 },
     { id: "img-1", kind: "cover", position: 1 },
   ],
-  product_members: [
-    {
-      user_id: MEMBER_ID,
-      project_role: "dev",
-      is_owner: false,
-      created_at: "2026-12-01T00:00:00Z",
-    },
-    { user_id: OWNER_ID, project_role: null, is_owner: true, created_at: "2026-12-02T00:00:00Z" },
-  ],
+  product_technologies: [{ technology_code: "react" }, { technology_code: "postgres" }],
 };
 
 function seed(overrides: Record<string, TableResult> = {}) {
@@ -85,14 +82,6 @@ function seed(overrides: Record<string, TableResult> = {}) {
       data: [
         { code: "live_demo", label: "Canlı demo", position: 1 },
         { code: "source_code", label: "Kaynak kod", position: 4 },
-      ],
-      error: null,
-    },
-    "marketplace.project_roles": { data: [{ code: "dev", label: "Geliştirici" }], error: null },
-    "ortak.users": {
-      data: [
-        { id: OWNER_ID, name: "Deneme", surname: "Sahip" },
-        { id: MEMBER_ID, name: "Deneme", surname: "Üye" },
       ],
       error: null,
     },
@@ -143,6 +132,9 @@ describe("getReviewPreview · okuma", () => {
     expect(columns).not.toContain("*");
     expect(columns).toContain("product_links(link_type, title, url, check_status, checked_at)");
     expect(columns).toContain("product_images(id, kind, position)");
+    expect(columns).toContain("product_technologies(technology_code)");
+    // Ekip okunmaz: görünürlük kararı açık (A1).
+    expect(columns).not.toContain("product_members");
     expect(products.eq).toHaveBeenCalledWith("id", PRODUCT_ID);
     expect(products.eq).toHaveBeenCalledWith("is_deleted", false);
     expect(builders["marketplace.public_products"]).toBeUndefined();
@@ -164,7 +156,7 @@ describe("getReviewPreview · okuma", () => {
     });
   });
 
-  it("ilk yayın başvurusu: revizyon okunmaz; bağlantı, görsel, ekip ve video döner", async () => {
+  it("ilk yayın başvurusu: revizyon okunmaz; içerik, bağlantı ve görsel döner, vurgu yok", async () => {
     const preview = await found();
 
     expect(builders["marketplace.product_revisions"]).toBeUndefined();
@@ -174,8 +166,16 @@ describe("getReviewPreview · okuma", () => {
       name: "Örnek Ürün",
       status: "pending_review",
       maturity: "beta",
+    });
+    expect(preview.content).toEqual({
+      name: "Örnek Ürün",
+      summary: "Kısa özet",
+      description: "Uzun açıklama",
+      category: "web",
+      support_email: "destek@ornek.com",
       video_url: "https://www.youtube.com/watch?v=abcdefghijk",
     });
+    expect(preview.changed_fields).toEqual([]);
     // link_types.position sırası; saklı kontrol sonucu taşınır.
     expect(preview.links.map((l) => [l.link_type, l.label, l.check_status])).toEqual([
       ["live_demo", "Canlı demo", "ok"],
@@ -185,25 +185,14 @@ describe("getReviewPreview · okuma", () => {
       ["img-1", null],
       ["img-2", null],
     ]);
-    expect(preview.members).toEqual([
-      { user_id: OWNER_ID, name: "Deneme Sahip", project_role_label: null, is_owner: true },
-      {
-        user_id: MEMBER_ID,
-        name: "Deneme Üye",
-        project_role_label: "Geliştirici",
-        is_owner: false,
-      },
-    ]);
-    expect(builders["ortak.users"].in).toHaveBeenCalledWith("id", [MEMBER_ID, OWNER_ID]);
+    expect(preview).not.toHaveProperty("members");
+    expect(schema).not.toHaveBeenCalledWith("ortak");
+    expect(builders["marketplace.project_roles"]).toBeUndefined();
   });
 
-  it("ortak.users ya da sözlükler okunamazsa önizleme açılır; ad boş, etiket kod olur", async () => {
-    seed({
-      "ortak.users": { data: null, error: { message: "rls" } },
-      "marketplace.link_types": { data: null, error: { message: "rls" } },
-    });
+  it("sözlük okunamazsa önizleme açılır; etiket kod olur", async () => {
+    seed({ "marketplace.link_types": { data: null, error: { message: "rls" } } });
     const preview = await found();
-    expect(preview.members.every((m) => m.name === null)).toBe(true);
     expect(preview.links.map((l) => l.label).sort()).toEqual(["live_demo", "source_code"]);
   });
 });
@@ -211,18 +200,28 @@ describe("getReviewPreview · okuma", () => {
 describe("getReviewPreview · revizyon (AC-2.2.1-04)", () => {
   const publishedRow = { ...productRow, status: "published" };
 
-  it("bekleyen revizyon: işlem yapılabilir, en son revizyon okunur", async () => {
+  it("bekleyen revizyon: işlem yapılabilir, değişiklikler uygulanır ve vurgulanır", async () => {
     seed({
       "marketplace.products": { data: publishedRow, error: null },
       "marketplace.product_revisions": {
-        data: { id: "rev-1", status: "pending", submitted_at: "2026-12-06T08:00:00Z" },
+        data: {
+          id: "rev-1",
+          status: "pending",
+          submitted_at: "2026-12-06T08:00:00Z",
+          changes: {
+            summary: "Yeni özet",
+            technologies: ["postgres", "react"], // yalnızca sıra farkı: değişiklik değil
+            name: "  Örnek Ürün ", // yalnızca boşluk farkı: değişiklik değil
+            images: [], // sonraki adım anahtarı: atlanır
+          },
+        },
         error: null,
       },
     });
     const preview = await found();
 
     const revisions = builders["marketplace.product_revisions"];
-    expect(revisions.select).toHaveBeenCalledWith("id, status, submitted_at");
+    expect(revisions.select).toHaveBeenCalledWith("id, status, submitted_at, changes");
     expect(revisions.eq).toHaveBeenCalledWith("product_id", PRODUCT_ID);
     expect(revisions.order).toHaveBeenCalledWith("created_at", { ascending: false });
     expect(preview.state).toEqual({ kind: "revision", actionable: true, notice: null });
@@ -231,21 +230,34 @@ describe("getReviewPreview · revizyon (AC-2.2.1-04)", () => {
       status: "pending",
       submitted_at: "2026-12-06T08:00:00Z",
     });
+    expect(preview.content.summary).toBe("Yeni özet");
+    expect(preview.content.description).toBe("Uzun açıklama");
+    expect(preview.changed_fields).toEqual(["summary"]);
+    expect(preview.product.name).toBe("Örnek Ürün");
   });
 
   it("geri çekilmiş revizyon: butonlar pasif ve bilgilendirme", async () => {
     seed({
       "marketplace.products": { data: publishedRow, error: null },
       "marketplace.product_revisions": {
-        data: { id: "rev-1", status: "withdrawn", submitted_at: null },
+        data: {
+          id: "rev-1",
+          status: "withdrawn",
+          submitted_at: null,
+          changes: { summary: "Geri çekilen özet" },
+        },
         error: null,
       },
     });
-    expect((await found()).state).toEqual({
+    const preview = await found();
+    expect(preview.state).toEqual({
       kind: "revision",
       actionable: false,
       notice: NOTICE_REVISION_WITHDRAWN,
     });
+    // Geri çekilen değişiklik uygulanmaz; yayındaki sürüm gösterilir.
+    expect(preview.content.summary).toBe("Kısa özet");
+    expect(preview.changed_fields).toEqual([]);
   });
 
   it("revizyon okunamazsa hata mesajı döner", async () => {

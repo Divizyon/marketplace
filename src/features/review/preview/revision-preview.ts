@@ -1,0 +1,60 @@
+import { diffRevision } from "@/shared/revision/revision-diff";
+import {
+  REVISION_FIELDS,
+  revisionFieldKind,
+  type RevisionChanges,
+  type RevisionField,
+  type RevisionValues,
+} from "@/shared/revision/revision-fields";
+
+export type RevisionPreview = {
+  /** Onaydan sonra ziyaretçinin göreceği değerler: yayındaki sürüm + revizyondaki değişiklikler. */
+  edited: RevisionValues;
+  /** `diffRevision` sonucu; `ProductDetail.highlightedFields`'a verilir (REVISION_FIELDS anahtarları). */
+  changed_fields: RevisionField[];
+  /** Okunamayan ya da tanınmayan `changes` anahtarları; atlanır ve loglanır. */
+  ignored_keys: string[];
+};
+
+function isRevisionField(key: string): key is RevisionField {
+  return (REVISION_FIELDS as readonly string[]).includes(key);
+}
+
+function isValidValue(field: RevisionField, value: unknown): boolean {
+  if (revisionFieldKind(field) === "codes") {
+    return Array.isArray(value) && value.every((code) => typeof code === "string");
+  }
+  return value === null || typeof value === "string";
+}
+
+/**
+ * `product_revisions.changes` jsonb'si çalışma anında ayrıştırılır: üretilen tipte `Json`'dur.
+ * Yalnızca REVISION_FIELDS anahtarları ve türüne uyan değerler alınır. Diğerleri (ör. sonraki
+ * adımın `images`/`links` anahtarları) atlanır; önizleme durmaz.
+ */
+export function parseRevisionChanges(raw: unknown): {
+  changes: RevisionChanges;
+  ignored_keys: string[];
+} {
+  if (raw === null || typeof raw !== "object" || Array.isArray(raw)) {
+    return { changes: {}, ignored_keys: ["changes"] };
+  }
+
+  const changes: Record<string, unknown> = {};
+  const ignored_keys: string[] = [];
+  for (const [key, value] of Object.entries(raw)) {
+    if (isRevisionField(key) && isValidValue(key, value)) changes[key] = value;
+    else ignored_keys.push(key);
+  }
+  return { changes: changes as RevisionChanges, ignored_keys };
+}
+
+/**
+ * Revizyon önizlemesi (AC-2.2.1-04): yayındaki değerlere revizyon değişiklikleri uygulanır, vurgu
+ * listesi ortak `diffRevision` ile hesaplanır. Saf fonksiyon.
+ */
+export function buildRevisionPreview(published: RevisionValues, raw: unknown): RevisionPreview {
+  const { changes, ignored_keys } = parseRevisionChanges(raw);
+  const edited: RevisionValues = { ...published, ...changes };
+  return { edited, changed_fields: diffRevision(published, edited).changed_fields, ignored_keys };
+}
