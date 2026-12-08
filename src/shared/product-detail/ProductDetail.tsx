@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { formatDate } from "@/shared/format";
 import { MATURITY_LABELS, type Maturity } from "@/shared/product-status";
 import type { RevisionField, RevisionFieldNextStep } from "@/shared/revision/revision-fields";
+import { Gallery } from "./Gallery";
 
 /**
  * ORTAK ÜRÜN DETAY BİLEŞENİ — vitrin ve inceleme önizlemesi aynı bileşeni kullanır (ADR v8 §4.3).
@@ -38,8 +39,8 @@ export type ProductDetailMember = {
 
 /**
  * Vurgulanabilen alanlar: revizyon ad kümesi, sonraki adımın adları (`images`, `links`) ve ekip.
- * ProductDetail'in göstermediği alanlar (`platform`, `source`, `partner_id`, `technologies`)
- * kabul edilir ama vurgulanacak bölümleri olmadığı için yok sayılır.
+ * ProductDetail'in göstermediği alanlar (`source`, `technologies`) kabul edilir ama vurgulanacak
+ * bölümleri olmadığı için yok sayılır. `platform` ve `partner_id` yalnızca etiketleri verilince çizilir.
  */
 export type ProductDetailHighlightField = RevisionField | RevisionFieldNextStep | "members";
 
@@ -50,6 +51,10 @@ export type ProductDetailProps = {
   members?: readonly ProductDetailMember[];
   video_url?: string | null;
   support_email?: string | null;
+  /** Platformun görünen adı (`platforms.label`); çağıran sözlükten çözer. */
+  platform_label?: string | null;
+  /** Partnerin görünen adı (`partners.name`); partner yoksa verilmez. */
+  partner_name?: string | null;
   highlightedFields?: readonly ProductDetailHighlightField[];
 };
 
@@ -100,10 +105,13 @@ export function ProductDetail({
   members,
   video_url,
   support_email,
+  platform_label,
+  partner_name,
   highlightedFields,
 }: ProductDetailProps) {
   const highlighted = new Set(highlightedFields ?? []);
-  const visibleImages = images?.filter((image) => image.url !== null) ?? [];
+  const visibleImages =
+    images?.flatMap((image) => (image.url ? [{ id: image.id, url: image.url }] : [])) ?? [];
   const safeLinks = links?.filter((link) => isHttpsUrl(link.url)) ?? [];
   const safeVideoUrl = video_url && isHttpsUrl(video_url) ? video_url : null;
 
@@ -123,6 +131,20 @@ export function ProductDetail({
           {formatDate(product.updatedAt)}
         </p>
       </Highlight>
+      {platform_label ? (
+        <Highlight field="platform" highlighted={highlighted}>
+          <p>
+            <span className="muted">Platform:</span> {platform_label}
+          </p>
+        </Highlight>
+      ) : null}
+      {partner_name ? (
+        <Highlight field="partner_id" highlighted={highlighted}>
+          <p>
+            <span className="muted">Partner:</span> {partner_name}
+          </p>
+        </Highlight>
+      ) : null}
       <Highlight field="description" highlighted={highlighted}>
         {/* TODO: Markdown kütüphanesi seçilince güvenli alt kümeyle HTML'e çevrilecek (ADR v8 §4.1).
             O zamana kadar düz metin: ham HTML ve betik asla çalıştırılmaz. */}
@@ -132,15 +154,7 @@ export function ProductDetail({
       {visibleImages.length > 0 ? (
         <Highlight field="images" highlighted={highlighted} as="section" className="stack">
           <h2>Görseller</h2>
-          <ul className="grid">
-            {visibleImages.map((image, index) => (
-              <li key={image.id}>
-                {/* İmzalı URL kısa ömürlü ve dış kaynaklı: next/image optimizasyonu kullanılmaz. */}
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={image.url!} alt={`${product.name} görseli ${index + 1}`} loading="lazy" />
-              </li>
-            ))}
-          </ul>
+          <Gallery images={visibleImages} productName={product.name} />
         </Highlight>
       ) : null}
 

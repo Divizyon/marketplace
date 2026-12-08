@@ -73,6 +73,51 @@ describe("ProductDetail", () => {
     );
   });
 
+  it("platform ve partner verilince satırlarını gösterir, verilmezse çizmez", () => {
+    const { rerender } = render(
+      <ProductDetail product={base} platform_label="Web" partner_name="Örnek Partner" />,
+    );
+    expect(screen.getByText("Web", { selector: "p" })).toBeInTheDocument();
+    expect(screen.getByText(/Örnek Partner/)).toBeInTheDocument();
+
+    rerender(<ProductDetail product={base} platform_label={null} partner_name={null} />);
+    expect(screen.queryByText("Platform:")).not.toBeInTheDocument();
+    expect(screen.queryByText("Partner:")).not.toBeInTheDocument();
+  });
+
+  it("platform ve partner verilince vurgulanabilir", () => {
+    const { container } = render(
+      <ProductDetail
+        product={base}
+        platform_label="Web"
+        partner_name="Örnek Partner"
+        highlightedFields={["platform", "partner_id"]}
+      />,
+    );
+    const highlighted = [...container.querySelectorAll('[data-highlighted="true"]')].map((el) =>
+      el.getAttribute("data-field"),
+    );
+    expect(highlighted).toEqual(["platform", "partner_id"]);
+  });
+
+  it("galeri görsellerini büyütme düğmesiyle ve verilen sırayla gösterir", () => {
+    render(
+      <ProductDetail
+        product={base}
+        images={[
+          { id: "b", url: "https://depo.ornek.com/2" },
+          { id: "a", url: "https://depo.ornek.com/1" },
+        ]}
+      />,
+    );
+    const buttons = screen.getAllByRole("button", { name: /büyüt/ });
+    expect(buttons.map((b) => b.getAttribute("aria-label"))).toEqual([
+      "Örnek Ürün görseli 1, büyüt",
+      "Örnek Ürün görseli 2, büyüt",
+    ]);
+    expect(screen.getAllByRole("img")[0]).toHaveAttribute("src", "https://depo.ornek.com/2");
+  });
+
   it("bağlantı ve videoda yalnızca https: adresleri çizer (B-15)", () => {
     render(
       <ProductDetail
