@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { ProductDetail, isSafeHttpUrl, type ProductDetailData } from "./ProductDetail";
+import { ProductDetail, isHttpsUrl, type ProductDetailData } from "./ProductDetail";
 
 // Sentetik veri (repo public, gerçek kişi/ürün verisi kullanılmaz).
 const base: ProductDetailData = {
@@ -73,7 +73,7 @@ describe("ProductDetail", () => {
     );
   });
 
-  it("bağlantı ve videoda yalnızca http: ve https: adresleri çizer", () => {
+  it("bağlantı ve videoda yalnızca https: adresleri çizer (B-15)", () => {
     render(
       <ProductDetail
         product={base}
@@ -92,17 +92,33 @@ describe("ProductDetail", () => {
     expect(screen.queryByText("Betik")).not.toBeInTheDocument();
     expect(screen.queryByText("Veri")).not.toBeInTheDocument();
     expect(screen.queryByText("Göreli")).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Kod" })).toBeInTheDocument();
+    expect(screen.queryByText("Kod")).not.toBeInTheDocument();
+    expect(screen.getAllByRole("link")).toHaveLength(1);
     expect(screen.getByRole("link", { name: "Mağaza" })).toBeInTheDocument();
   });
 
-  it("isSafeHttpUrl yalnızca http: ve https: kabul eder", () => {
-    expect(isSafeHttpUrl("https://ornek.com")).toBe(true);
-    expect(isSafeHttpUrl("http://ornek.com")).toBe(true);
-    expect(isSafeHttpUrl("JavaScript:alert(1)")).toBe(false);
-    expect(isSafeHttpUrl("mailto:a@ornek.com")).toBe(false);
-    expect(isSafeHttpUrl("ftp://ornek.com")).toBe(false);
-    expect(isSafeHttpUrl("ornek.com")).toBe(false);
+  it("http: video ve bağlantıları çizmez (B-15)", () => {
+    render(
+      <ProductDetail
+        product={base}
+        video_url="http://www.youtube.com/watch?v=ornek"
+        links={[{ link_type: "live_demo", title: "Düz HTTP", url: "http://ornek.com" }]}
+      />,
+    );
+
+    expect(screen.queryByText("Tanıtım videosu")).not.toBeInTheDocument();
+    expect(screen.queryByText("Bağlantılar")).not.toBeInTheDocument();
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
+  });
+
+  it("isHttpsUrl yalnızca https: kabul eder", () => {
+    expect(isHttpsUrl("https://ornek.com")).toBe(true);
+    expect(isHttpsUrl("HTTPS://ornek.com")).toBe(true);
+    expect(isHttpsUrl("http://ornek.com")).toBe(false);
+    expect(isHttpsUrl("JavaScript:alert(1)")).toBe(false);
+    expect(isHttpsUrl("mailto:a@ornek.com")).toBe(false);
+    expect(isHttpsUrl("ftp://ornek.com")).toBe(false);
+    expect(isHttpsUrl("ornek.com")).toBe(false);
   });
 
   it("highlightedFields'taki gösterilen alanları vurgular, gösterilmeyenleri yok sayar", () => {

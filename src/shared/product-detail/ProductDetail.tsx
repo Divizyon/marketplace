@@ -53,11 +53,13 @@ export type ProductDetailProps = {
   highlightedFields?: readonly ProductDetailHighlightField[];
 };
 
-/** Bağlantı ve video adreslerinde yalnızca http: ve https: çizilir (`javascript:` vb. asla). */
-export function isSafeHttpUrl(value: string): boolean {
+/**
+ * Bağlantı ve video adreslerinde yalnızca https: çizilir (docs/kararlar.md · B-15); http:,
+ * `javascript:` ve diğer protokoller asla.
+ */
+export function isHttpsUrl(value: string): boolean {
   try {
-    const { protocol } = new URL(value);
-    return protocol === "http:" || protocol === "https:";
+    return new URL(value).protocol === "https:";
   } catch {
     return false;
   }
@@ -102,8 +104,8 @@ export function ProductDetail({
 }: ProductDetailProps) {
   const highlighted = new Set(highlightedFields ?? []);
   const visibleImages = images?.filter((image) => image.url !== null) ?? [];
-  const safeLinks = links?.filter((link) => isSafeHttpUrl(link.url)) ?? [];
-  const safeVideoUrl = video_url && isSafeHttpUrl(video_url) ? video_url : null;
+  const safeLinks = links?.filter((link) => isHttpsUrl(link.url)) ?? [];
+  const safeVideoUrl = video_url && isHttpsUrl(video_url) ? video_url : null;
 
   return (
     <article className="stack">
