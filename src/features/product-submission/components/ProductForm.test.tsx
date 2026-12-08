@@ -1,15 +1,22 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { read_draft_backup, write_draft_backup } from "../draft_backup";
+import {
+  read_draft_backup,
+  read_draft_nav,
+  write_draft_backup,
+  write_draft_nav,
+} from "../draft_backup";
 import type { ProductDraft, ProductFormOptions, SaveDraftState } from "../types";
 import { ProductForm } from "./ProductForm";
 
 const saveDraft = vi.fn<(prev: SaveDraftState, fd: FormData) => Promise<SaveDraftState>>();
+const check_draft_target = vi.fn<(id: string) => Promise<"editable" | "gone" | "unknown">>();
 const replace_address = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: replace_address }) }));
 vi.mock("../actions", () => ({
   saveDraft: (prev: SaveDraftState, fd: FormData) => saveDraft(prev, fd),
+  checkDraftTarget: (id: string) => check_draft_target(id),
 }));
 
 // Sayfanın sunucuda ürettiği ürün id'si (sentetik).
@@ -38,6 +45,8 @@ beforeEach(() => {
   saveDraft.mockReset();
   saveDraft.mockResolvedValue({ success: true });
   replace_address.mockClear();
+  check_draft_target.mockReset();
+  check_draft_target.mockResolvedValue("editable");
   localStorage.clear();
 });
 
@@ -552,7 +561,8 @@ describe("ProductForm · düzenleme (US-1.1.2)", () => {
 
     expect(saveDraft.mock.calls[0][1].get("product_id")).toBe(recovered_id);
     await waitFor(() => expect(replace_address).toHaveBeenCalledWith(`/products/${recovered_id}`));
-    expect(read_draft_backup(owner_id)?.backup.navigation_only).toBe(true);
+    expect(read_draft_nav(owner_id)?.product_id).toBe(recovered_id);
+    expect(read_draft_backup(owner_id)).toBeUndefined();
     mounted.unmount();
     render(
       <ProductForm
@@ -564,6 +574,59 @@ describe("ProductForm · düzenleme (US-1.1.2)", () => {
     );
     expect(draft_name()).toHaveValue("Sunucudaki doğrulanmış ad");
     await waitFor(() => expect(read_draft_backup(owner_id)).toBeUndefined());
+  });
+
+  it("iki sekme: ilk kayıt yönlendirme kaydı bıraksa da diğer sekmenin eski yedeği seçime sunulur", async () => {
+    write_draft_backup(owner_id, "sekme-b", {
+      product_id: recovered_id,
+      from_new: false,
+      saved_at: 1,
+      base_updated_at: "2026-12-05T09:00:00+00:00",
+      values: { ...VALUES, name: "B sekmesinin yedeği" },
+    });
+    write_draft_nav(owner_id, recovered_id); // A ilk kaydı yaptı; kayıt B'nin yedeğinden daha yeni.
+    render(
+      <ProductForm
+        options={OPTIONS}
+        newProductId={recovered_id}
+        draft_owner_id={owner_id}
+        initial={{ values: VALUES, updatedAt: SAVED_AT }}
+      />,
+    );
+
+    expect(await screen.findByRole("group", { name: "Taslak sürümünü seçin" })).toBeVisible();
+    expect(read_draft_nav(owner_id)).toBeUndefined();
+    await userEvent.click(screen.getByRole("button", { name: "Bu cihazdaki sürüm" }));
+    expect(draft_name()).toHaveValue("B sekmesinin yedeği");
+  });
+
+  it("yönlendirme kaydı tek kullanımlıktır: düzenleme ekranı açılınca silinir, sonraki yeni ürün ziyaretinde yönlendirme olmaz", async () => {
+    write_draft_nav(owner_id, recovered_id);
+    const first = render(
+      <ProductForm options={OPTIONS} newProductId={NEW_ID} draft_owner_id={owner_id} />,
+    );
+    await waitFor(() => expect(replace_address).toHaveBeenCalledWith(`/products/${recovered_id}`));
+    expect(read_draft_nav(owner_id)?.product_id).toBe(recovered_id); // düzenleme ekranı açılana dek durur
+    first.unmount();
+
+    const edit = render(
+      <ProductForm
+        options={OPTIONS}
+        newProductId={recovered_id}
+        draft_owner_id={owner_id}
+        initial={{ values: VALUES, updatedAt: SAVED_AT }}
+      />,
+    );
+    await waitFor(() => expect(read_draft_nav(owner_id)).toBeUndefined());
+    edit.unmount();
+
+    replace_address.mockClear();
+    check_draft_target.mockClear();
+    render(<ProductForm options={OPTIONS} newProductId={NEW_ID} draft_owner_id={owner_id} />);
+    await act(async () => {});
+    expect(replace_address).not.toHaveBeenCalled();
+    expect(check_draft_target).not.toHaveBeenCalled();
+    expect(draft_name()).toBeEnabled();
   });
 
   it("kayıtlı bilgilerle dolu açılır (AC-1.1.2-01)", () => {

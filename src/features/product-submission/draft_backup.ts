@@ -20,6 +20,7 @@ export type DraftBackup = {
   from_new: boolean;
   base_updated_at: string | null;
   saved_at: number;
+  /** Eski biçim: artık yazılmaz, okunurken yedek sayılmaz (yönlendirme kaydı ayrı anahtardadır). */
   navigation_only?: boolean;
   values: ProductDraft;
 };
@@ -68,7 +69,8 @@ export function read_draft_backup(owner_id: string, product_id?: string) {
       const raw = storage.getItem(key);
       if (!raw) continue;
       const backup = parse_backup(raw);
-      if (!backup || !key.startsWith(`${prefix}${backup.product_id}:`)) continue;
+      if (!backup || backup.navigation_only) continue;
+      if (!key.startsWith(`${prefix}${backup.product_id}:`)) continue;
       if (product_id ? backup.product_id !== product_id : !backup.from_new) continue;
       if (!latest || backup.saved_at >= latest.backup.saved_at) latest = { key, raw, backup };
     }
@@ -94,6 +96,63 @@ export function remove_draft_backup(entry?: BackupEntry) {
   try {
     const storage = window.localStorage;
     if (storage.getItem(entry.key) === entry.raw) storage.removeItem(entry.key);
+  } catch {
+    // Depolamaya erişilemediğinde form ve sunucu kaydı çalışmaya devam eder.
+  }
+}
+
+/**
+ * İlk kayıttan sonra /products/new'in aynı ürüne devam etmesi için tek kullanımlık kayıt. Gerçek
+ * yedekten ayrı anahtardadır: başka bir sekmenin kaydedilmemiş yedeğini gizleyemez.
+ */
+type NavEntry = { product_id: string; saved_at: number };
+
+function nav_prefix(owner_id: string) {
+  return `marketplace:draft-nav:v1:${owner_id}:`;
+}
+
+export function write_draft_nav(owner_id: string, product_id: string) {
+  try {
+    const entry: NavEntry = { product_id, saved_at: Date.now() };
+    window.localStorage.setItem(`${nav_prefix(owner_id)}${product_id}`, JSON.stringify(entry));
+  } catch {
+    // Depolamaya erişilemediğinde form ve sunucu kaydı çalışmaya devam eder.
+  }
+}
+
+export function read_draft_nav(owner_id: string): NavEntry | undefined {
+  try {
+    const storage = window.localStorage;
+    const prefix = nav_prefix(owner_id);
+    let latest: NavEntry | undefined;
+    for (let index = 0; index < storage.length; index++) {
+      const key = storage.key(index);
+      if (!key?.startsWith(prefix)) continue;
+      try {
+        const entry = JSON.parse(storage.getItem(key) ?? "") as Partial<NavEntry> | null;
+        if (
+          typeof entry?.product_id !== "string" ||
+          !isUuid(entry.product_id) ||
+          key !== `${prefix}${entry.product_id}` ||
+          !Number.isFinite(entry.saved_at)
+        )
+          continue;
+        if (!latest || entry.saved_at! >= latest.saved_at) {
+          latest = { product_id: entry.product_id, saved_at: entry.saved_at! };
+        }
+      } catch {
+        continue;
+      }
+    }
+    return latest;
+  } catch {
+    return;
+  }
+}
+
+export function remove_draft_nav(owner_id: string, product_id: string) {
+  try {
+    window.localStorage.removeItem(`${nav_prefix(owner_id)}${product_id}`);
   } catch {
     // Depolamaya erişilemediğinde form ve sunucu kaydı çalışmaya devam eder.
   }
@@ -158,17 +217,19 @@ export function useDraftRecovery({
 
   const restore_at_start = useEffectEvent(() => {
     if (!owner_id) return;
+    // Hedef düzenleme ekranı açıldı: yönlendirme kaydı tek kullanımlıktır.
+    if (initial) remove_draft_nav(owner_id, initial_product_id);
     const entry = read_draft_backup(owner_id, initial ? initial_product_id : undefined);
+    const nav = initial ? undefined : read_draft_nav(owner_id);
+    if (nav && (!entry || nav.saved_at >= entry.backup.saved_at)) {
+      set_continue_at(nav.product_id);
+      return;
+    }
     if (!entry) return;
     entries.current.recovered = entry;
     const { backup } = entry;
     if (!initial && backup.base_updated_at) {
       set_continue_at(backup.product_id);
-      return;
-    }
-    if (initial && backup.navigation_only) {
-      remove_draft_backup(entry);
-      entries.current.recovered = undefined;
       return;
     }
     if (initial && backup.base_updated_at !== initial.updatedAt) {
@@ -195,7 +256,7 @@ export function useDraftRecovery({
     };
   }, [owner_id]);
 
-  function persist(values: ProductDraft, navigation_only = false) {
+  function persist(values: ProductDraft) {
     if (!owner_id) return;
     const current = entries.current;
     current.editor_id ??= crypto.randomUUID();
@@ -204,7 +265,6 @@ export function useDraftRecovery({
       from_new: !initial,
       base_updated_at: base_updated_at.current,
       saved_at: Date.now(),
-      ...(navigation_only ? { navigation_only } : {}),
       values,
     });
     if (!entry) return;
@@ -236,7 +296,8 @@ export function useDraftRecovery({
       set_restored(false);
       if (!initial) {
         // Geçişten önce yenileme olursa /products/new aynı ürüne devam eder.
-        persist(draft_values(new FormData(form)), true);
+        clear_backup();
+        write_draft_nav(owner_id, version.id);
         set_continue_at(version.id);
       } else clear_backup();
       return;
@@ -258,8 +319,8 @@ export function useDraftRecovery({
   function choose_server() {
     if (!selection) return;
     base_updated_at.current = selection.version.updated_at;
-    if (initial) clear_backup();
-    else persist(selection.values, true);
+    clear_backup();
+    if (!initial && owner_id) write_draft_nav(owner_id, selection.version.id);
     set_pending_backup(undefined);
     set_restored(false);
     apply_values(selection.values);

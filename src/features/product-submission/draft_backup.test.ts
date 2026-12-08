@@ -1,5 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { read_draft_backup, remove_draft_backup, write_draft_backup } from "./draft_backup";
+import {
+  read_draft_backup,
+  read_draft_nav,
+  remove_draft_backup,
+  remove_draft_nav,
+  write_draft_backup,
+  write_draft_nav,
+} from "./draft_backup";
 
 const product_id = "00000000-0000-4000-8000-000000000001";
 const backup = {
@@ -58,5 +65,47 @@ describe("taslak yedeği", () => {
     expect(read_draft_backup("hesap-a")).toBeUndefined();
     expect(write_draft_backup("hesap-a", "sekme-a", backup)).toBeUndefined();
     expect(() => remove_draft_backup(entry)).not.toThrow();
+  });
+
+  it("yönlendirme kaydı gerçek yedek sayılmaz; başka sekmenin daha eski yedeğini gizlemez", () => {
+    write_draft_backup("hesap-a", "sekme-b", { ...backup, from_new: false, saved_at: 1 });
+    write_draft_nav("hesap-a", product_id);
+
+    expect(read_draft_backup("hesap-a", product_id)?.backup.saved_at).toBe(1);
+    expect(read_draft_nav("hesap-a")?.product_id).toBe(product_id);
+    remove_draft_nav("hesap-a", product_id);
+    expect(read_draft_nav("hesap-a")).toBeUndefined();
+    expect(read_draft_backup("hesap-a", product_id)?.backup.saved_at).toBe(1);
+  });
+
+  it("yalnız yönlendirme kaydı varken gerçek yedek bulunmaz; başka hesabın kaydı görünmez", () => {
+    write_draft_nav("hesap-a", product_id);
+
+    expect(read_draft_backup("hesap-a", product_id)).toBeUndefined();
+    expect(read_draft_backup("hesap-a")).toBeUndefined();
+    expect(read_draft_nav("hesap-b")).toBeUndefined();
+  });
+
+  it("eski biçimdeki navigation_only kaydını yedek saymaz", () => {
+    write_draft_backup("hesap-a", "sekme-a", {
+      ...backup,
+      base_updated_at: "2026-12-05T10:00:00+00:00",
+      navigation_only: true,
+    } as Parameters<typeof write_draft_backup>[2]);
+
+    expect(read_draft_backup("hesap-a", product_id)).toBeUndefined();
+    expect(read_draft_backup("hesap-a")).toBeUndefined();
+  });
+
+  it("bozuk yönlendirme kaydını yok sayar ve depolama kapalıyken hata fırlatmaz", () => {
+    localStorage.setItem(`marketplace:draft-nav:v1:hesap-a:${product_id}`, "bozuk");
+    expect(read_draft_nav("hesap-a")).toBeUndefined();
+
+    vi.spyOn(window, "localStorage", "get").mockImplementation(() => {
+      throw new DOMException("Depolama erişimi yok", "SecurityError");
+    });
+    expect(read_draft_nav("hesap-a")).toBeUndefined();
+    expect(() => write_draft_nav("hesap-a", product_id)).not.toThrow();
+    expect(() => remove_draft_nav("hesap-a", product_id)).not.toThrow();
   });
 });
