@@ -4,14 +4,15 @@ import { unstable_rethrow } from "next/navigation";
 import { requireProductMember } from "@/lib/auth/permissions";
 import { getSessionUser } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
+import { IMAGE_BUCKET } from "@/shared/product-images/bucket";
+import { SIGNED_URL_TTL_SECONDS } from "@/shared/product-images/signed-urls";
 import type { ProductStatus } from "@/shared/product-status";
 import { processImage } from "./image-processing";
-import { SIGNED_URL_TTL_SECONDS, toImageViews, type ImageRow } from "./image-queries";
+import { toImageViews, type ImageRow } from "./image-queries";
 import {
   canUploadImages,
   COVER_POSITION,
   GALLERY_LIMITS,
-  IMAGE_BUCKET,
   IMAGE_MESSAGES,
   MAX_IMAGE_BYTES,
   MAX_IMAGES_PER_PRODUCT,

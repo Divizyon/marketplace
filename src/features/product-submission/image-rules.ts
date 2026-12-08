@@ -6,9 +6,6 @@ import type { CropArea, ImageSize } from "./image-types";
  * istemci (yükleme öncesi kontrol, kural metinleri) ve sunucu (asıl denetim) aynı sabitleri kullanır.
  */
 
-/** Özel bucket (divizyon-veri · 20261208190100_marketplace_medya_bucket.sql). Ad yalnızca burada. */
-export const IMAGE_BUCKET = "marketplace-product-images";
-
 /**
  * Dosya başına üst sınır: 4 MB (Tech Lead, 5 Ara). Vercel'in istek gövdesi sınırı 4,5 MB; FormData
  * gövdeyi biraz büyüttüğü için pay bırakıldı.
