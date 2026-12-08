@@ -20,9 +20,13 @@ vi.mock("@/lib/auth/permissions", () => ({
 
 const listProductFormOptions = vi.fn();
 const hasLiveEligibleLink = vi.fn();
+const get_product_for_edit = vi.fn();
+const get_product_technologies = vi.fn();
 vi.mock("./queries", () => ({
   listProductFormOptions: () => listProductFormOptions(),
   hasLiveEligibleLink: (id: string) => hasLiveEligibleLink(id),
+  getProductForEdit: (id: string) => get_product_for_edit(id),
+  getProductTechnologies: (id: string) => get_product_technologies(id),
 }));
 
 /** Fonksiyon adına göre RPC sonucu. Tablolara doğrudan yazım beklenmez: `from` çağrılırsa test düşer. */
@@ -91,6 +95,29 @@ beforeEach(() => {
   requireProductMember.mockResolvedValue(undefined);
   listProductFormOptions.mockResolvedValue({ ok: true, data: OPTIONS });
   hasLiveEligibleLink.mockResolvedValue({ ok: true, data: false });
+  get_product_for_edit.mockImplementation(() => {
+    const [operation, args] = rpc.mock.lastCall ?? [];
+    if (operation !== "create_draft_product") return { ok: true, data: { kind: "not_found" } };
+    const values = Object.fromEntries(
+      Object.keys(FIELD_ARGS).map((key) => [key.slice(2), args[key]]),
+    );
+    return {
+      ok: true,
+      data: {
+        kind: "found",
+        product: {
+          ...values,
+          id: PRODUCT_ID,
+          updated_at: V1,
+          status: "draft",
+        },
+      },
+    };
+  });
+  get_product_technologies.mockImplementation(() => ({
+    ok: true,
+    data: rpc.mock.lastCall?.[1]?.p_technologies ?? [],
+  }));
   rpcResults = {
     create_draft_product: { data: [{ id: PRODUCT_ID, updated_at: V1 }] },
     update_draft_product: { data: V2 },
@@ -110,6 +137,50 @@ const FIELD_ARGS = {
   p_maturity: null,
   p_support_email: null,
 };
+
+it("önceden oluşturulan ürünün farklı değerleri varsa ilk kayıt tekrarı başarı dönmez", async () => {
+  get_product_for_edit.mockResolvedValue({
+    ok: true,
+    data: {
+      kind: "found",
+      product: {
+        id: PRODUCT_ID,
+        updated_at: V1,
+        status: "draft",
+        name: "Önceden kaydedilen ad",
+      },
+    },
+  });
+  const result = await save(fresh({ name: "Cihazdaki yeni ad" }));
+
+  expect(result.success).toBeUndefined();
+  expect(result.server_draft?.values.name).toBe("Önceden kaydedilen ad");
+  expect(result.server_draft?.version.updated_at).toBe(V1);
+  expect(rpc).toHaveBeenCalledOnce();
+});
+
+it("koşullu güncelleme reddedilince yetkili güncel sürümü yazmadan döndürür", async () => {
+  rpcResults.update_draft_product = { data: null };
+  get_product_for_edit.mockResolvedValue({
+    ok: true,
+    data: {
+      kind: "found",
+      product: {
+        id: PRODUCT_ID,
+        updated_at: V2,
+        status: "unpublished",
+        name: "Diğer sekmenin kaydı",
+      },
+    },
+  });
+
+  const result = await save(existing({ name: "Eski sekmenin değeri" }));
+  expect(result.success).toBeUndefined();
+  expect(result.product?.updated_at).toBe(V1);
+  expect(result.server_draft?.version.updated_at).toBe(V2);
+  expect(result.server_draft?.values.name).toBe("Diğer sekmenin kaydı");
+  expect(rpc).toHaveBeenCalledOnce();
+});
 
 describe("saveDraft · yeni taslak (AC-1.1.1-08)", () => {
   it("create_draft_product'a formdaki id'yi p_id olarak gönderir, dönen sürümü kullanır", async () => {

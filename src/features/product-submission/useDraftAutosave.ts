@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { DRAFT_VERSION_FIELDS } from "./schemas";
-import type { SaveDraftState } from "./types";
+import type { DraftVersion, SaveDraftState } from "./types";
 
 const SAVE_DELAY = 3000;
 const NETWORK_ERROR = "Taslak kaydedilemedi. Bağlantınızı kontrol edip tekrar deneyin.";
@@ -50,10 +50,12 @@ export function useDraftAutosave({
   automatic,
   save,
   saveBlocked = false,
+  on_saved,
 }: {
   automatic: boolean;
   save: SaveDraft;
   saveBlocked?: boolean;
+  on_saved?: (version: DraftVersion, unsaved: boolean, form: HTMLFormElement) => void;
 }) {
   const formRef = useRef<HTMLFormElement>(null);
   const blocked = useRef(saveBlocked);
@@ -118,7 +120,7 @@ export function useDraftAutosave({
       const result = await save(queue.result, attempt.data);
       if (!queue.mounted) return;
       queue.result = { ...result, product: result.product ?? product };
-      if (result.kind === "session_expired") {
+      if (result.kind === "session_expired" || result.server_draft) {
         clearTimer(queue);
         queue.next = null;
         queue.paused = true;
@@ -126,9 +128,11 @@ export function useDraftAutosave({
         return;
       }
       if (result.success) {
-        if (attempt.edits === queue.edits) setDirty(false);
+        const unsaved = attempt.edits !== queue.edits;
+        if (!unsaved) setDirty(false);
         else if (replayFirstSave) queue.next = "manual";
         else if (automatic) queue.next ??= "automatic";
+        if (result.product) on_saved?.(result.product, unsaved, form);
       }
       // saveDraft henüz çakışmayı ayrı bir kodla belirtmiyor. Alan dışı sunucu hatası
       // gelince otomatik kayıt, bir sonraki elle kayda kadar bekler.
@@ -210,6 +214,18 @@ export function useDraftAutosave({
     void run("manual");
   }
 
+  function reset_draft(product: DraftVersion | undefined, unsaved: boolean) {
+    const queue = queueRef.current;
+    clearTimer(queue);
+    queue.next = null;
+    queue.retry = null;
+    queue.paused = unsaved;
+    queue.result = { product };
+    setRetryAvailable(false);
+    setDirty(unsaved);
+    setState(queue.result);
+  }
+
   return {
     formRef,
     state,
@@ -218,6 +234,7 @@ export function useDraftAutosave({
     retryAvailable,
     markEdited,
     submit,
+    reset_draft,
     retry: () => void run("retry"),
   };
 }

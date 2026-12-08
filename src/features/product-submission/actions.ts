@@ -4,7 +4,13 @@ import type { PostgrestError } from "@supabase/supabase-js";
 import { requireProductCreator, requireProductMember } from "@/lib/auth/permissions";
 import { getSessionUser } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
-import { hasLiveEligibleLink, listProductFormOptions } from "./queries";
+import { getEditMode } from "./edit-rules";
+import {
+  getProductForEdit,
+  getProductTechnologies,
+  hasLiveEligibleLink,
+  listProductFormOptions,
+} from "./queries";
 import { createDraftProduct, updateDraftProduct, type DraftProductResult } from "./rpc";
 import {
   parseDraftVersion,
@@ -13,7 +19,7 @@ import {
   TECHNOLOGIES_LIMIT_ERROR,
   toAllowedCodes,
 } from "./schemas";
-import type { DraftVersion, SaveDraftState } from "./types";
+import type { DraftVersion, ProductDraft, SaveDraftState } from "./types";
 
 // "use server" dosyası yalnızca async fonksiyon dışa açabilir; mesajlar bu yüzden yerel.
 const SAVE_DRAFT_MESSAGES = {
@@ -76,7 +82,87 @@ export async function saveDraft(
   const result = current
     ? await updateDraftProduct(supabase, current, parsed.data)
     : await createDraftProduct(supabase, id, parsed.data);
+
+  if (!result.ok && result.kind === "conflict") {
+    const server = await read_draft_version(id);
+    if (server.kind === "editable" && server.draft.version.updated_at !== current?.updated_at) {
+      return keep(current, changed_draft(server.draft));
+    }
+    if (server.kind === "locked") {
+      return keep(current, {
+        error: "Bu ürün artık düzenlenebilir durumda değil. Üzerine yazılmadı.",
+      });
+    }
+  }
+  if (result.ok && !current) {
+    // Aynı id ile yinelenen create, gönderilen alanları yeniden yazmadan eski kaydı döndürebilir.
+    const server = await read_draft_version(result.data.id);
+    if (server.kind !== "editable") return { error: SAVE_DRAFT_MESSAGES.failed };
+    if (
+      server.draft.version.updated_at !== result.data.updated_at ||
+      !same_draft_values(parsed.data, server.draft.values)
+    ) {
+      return changed_draft(server.draft);
+    }
+  }
   return toState(result, current);
+}
+
+type ServerDraft = NonNullable<SaveDraftState["server_draft"]>;
+
+async function read_draft_version(
+  id: string,
+): Promise<{ kind: "editable"; draft: ServerDraft } | { kind: "locked" | "unavailable" }> {
+  const lookup = await getProductForEdit(id);
+  if (!lookup.ok || lookup.data.kind !== "found") return { kind: "unavailable" };
+  const { product } = lookup.data;
+  if (getEditMode(product.status) !== "open") return { kind: "locked" };
+
+  const technologies = await getProductTechnologies(id);
+  if (!technologies.ok) return { kind: "unavailable" };
+  const checked = await getProductForEdit(id);
+  if (
+    !checked.ok ||
+    checked.data.kind !== "found" ||
+    checked.data.product.updated_at !== product.updated_at
+  ) {
+    return { kind: "unavailable" };
+  }
+  return {
+    kind: "editable",
+    draft: {
+      version: { id: product.id, updated_at: product.updated_at },
+      values: {
+        name: product.name,
+        summary: product.summary,
+        description: product.description,
+        category: product.category,
+        platform: product.platform,
+        source: product.source,
+        slug: product.slug,
+        partner_id: product.partner_id,
+        maturity: product.maturity,
+        support_email: product.support_email,
+        technologies: technologies.data,
+      },
+    },
+  };
+}
+
+function changed_draft(server_draft: ServerDraft): SaveDraftState {
+  return {
+    error: "Bu ürün başka bir yerde daha yeni kaydedilmiş. Üzerine yazılmadı.",
+    server_draft,
+  };
+}
+
+function same_draft_values(submitted: ProductDraft, saved: ProductDraft) {
+  const { technologies, ...text } = submitted;
+  return (
+    (Object.keys(text) as (keyof typeof text)[]).every((field) => text[field] === saved[field]) &&
+    technologies.length === saved.technologies.length &&
+    technologies.every((code) => saved.technologies.includes(code))
+  );
 }
 
 /** Mevcut taslak bilgisi her yanıtta geri döner: hata sonrası tekrar kaydetmek yeni ürün açmaz. */

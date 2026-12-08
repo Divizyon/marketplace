@@ -1,10 +1,13 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { read_draft_backup, write_draft_backup } from "../draft_backup";
 import type { ProductDraft, ProductFormOptions, SaveDraftState } from "../types";
 import { ProductForm } from "./ProductForm";
 
 const saveDraft = vi.fn<(prev: SaveDraftState, fd: FormData) => Promise<SaveDraftState>>();
+const replace_address = vi.fn();
+vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: replace_address }) }));
 vi.mock("../actions", () => ({
   saveDraft: (prev: SaveDraftState, fd: FormData) => saveDraft(prev, fd),
 }));
@@ -34,6 +37,8 @@ const OPTIONS: ProductFormOptions = {
 beforeEach(() => {
   saveDraft.mockReset();
   saveDraft.mockResolvedValue({ success: true });
+  replace_address.mockClear();
+  localStorage.clear();
 });
 
 describe("ProductForm", () => {
@@ -345,6 +350,221 @@ describe("ProductForm · düzenleme (US-1.1.2)", () => {
     window.dispatchEvent(event);
     return event.defaultPrevented;
   };
+
+  const owner_id = "00000000-0000-4000-8000-000000000001";
+  const recovered_id = "00000000-0000-4000-8000-000000000002";
+  const draft_name = () => screen.getByLabelText("Ad (3–60 karakter)");
+
+  it("oturum kaybında formu ve yedeğini korur, yeniden açıldığında geri yükler", async () => {
+    saveDraft.mockResolvedValueOnce({
+      kind: "session_expired",
+      error: "Oturumunuz sona erdi, değişiklikleriniz kaydedilemedi",
+    });
+    const editor = () => (
+      <ProductForm
+        options={OPTIONS}
+        newProductId={NEW_ID}
+        draft_owner_id={owner_id}
+        initial={{ values: VALUES, updatedAt: SAVED_AT }}
+      />
+    );
+    const mounted = render(editor());
+    fireEvent.change(draft_name(), { target: { value: "Yedeklenen değer" } });
+    await userEvent.click(screen.getByRole("button", { name: "Taslak Kaydet" }));
+    expect(
+      await screen.findByText("Oturumunuz sona erdi, değişiklikleriniz kaydedilemedi"),
+    ).toBeVisible();
+    expect(draft_name()).toHaveValue("Yedeklenen değer");
+    expect(read_draft_backup(owner_id, NEW_ID)?.backup.values.name).toBe("Yedeklenen değer");
+    expect(screen.queryByText("Taslak kaydedildi.")).not.toBeInTheDocument();
+
+    mounted.unmount();
+    render(editor());
+    await waitFor(() => expect(draft_name()).toHaveValue("Yedeklenen değer"));
+    expect(saveDraft).toHaveBeenCalledOnce();
+  });
+
+  it("eski yerel yedeği açık bir kayıt isteği olmadan yeni sunucu sürümünün üzerine yazmaz", async () => {
+    write_draft_backup(owner_id, "önceki-sekme", {
+      product_id: NEW_ID,
+      from_new: false,
+      saved_at: 1,
+      base_updated_at: "2026-12-04T10:00:00+00:00",
+      values: { ...VALUES, name: "Yerel değer", slug: "yerel-adres" },
+    });
+    render(
+      <ProductForm
+        options={OPTIONS}
+        newProductId={NEW_ID}
+        draft_owner_id={owner_id}
+        initial={{ values: VALUES, updatedAt: SAVED_AT }}
+      />,
+    );
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Taslak Kaydet" })).toBeDisabled(),
+    );
+    expect(draft_name()).toHaveValue(VALUES.name);
+
+    await userEvent.click(screen.getByRole("button", { name: "Bu cihazdaki sürüm" }));
+    expect(draft_name()).toHaveValue("Yerel değer");
+    expect(screen.getByLabelText("Sayfa adresi (slug)")).toHaveValue("yerel-adres");
+    expect(saveDraft).not.toHaveBeenCalled();
+
+    await userEvent.click(screen.getByRole("button", { name: "Taslak Kaydet" }));
+    expect(saveDraft.mock.calls[0][1].get("updated_at")).toBe(SAVED_AT);
+    expect(saveDraft.mock.calls[0][1].get("name")).toBe("Yerel değer");
+  });
+
+  it("sunucu sürümü seçildiğinde yerel yedeği atar ve kayıt isteği göndermez", async () => {
+    write_draft_backup(owner_id, "önceki-sekme", {
+      product_id: NEW_ID,
+      from_new: false,
+      saved_at: 1,
+      base_updated_at: "2026-12-04T10:00:00+00:00",
+      values: { ...VALUES, name: "Yerel değer" },
+    });
+    render(
+      <ProductForm
+        options={OPTIONS}
+        newProductId={NEW_ID}
+        draft_owner_id={owner_id}
+        initial={{ values: VALUES, updatedAt: SAVED_AT }}
+      />,
+    );
+    await userEvent.click(await screen.findByRole("button", { name: "Sunucudaki güncel sürüm" }));
+
+    expect(draft_name()).toHaveValue(VALUES.name);
+    expect(read_draft_backup(owner_id, NEW_ID)).toBeUndefined();
+    expect(saveDraft).not.toHaveBeenCalled();
+  });
+
+  it("kayıt anındaki sürüm çakışmasında yerel veriyi bekletir ve açık onayda yeni sürümü kullanır", async () => {
+    const new_version = "2026-12-05T10:05:00+00:00";
+    saveDraft.mockResolvedValueOnce({
+      error: "Üzerine yazılmadı.",
+      product: { id: NEW_ID, updated_at: SAVED_AT },
+      server_draft: {
+        version: { id: NEW_ID, updated_at: new_version },
+        values: { ...VALUES, name: "Diğer sekme" },
+      },
+    });
+    render(
+      <ProductForm
+        options={OPTIONS}
+        newProductId={NEW_ID}
+        draft_owner_id={owner_id}
+        initial={{ values: VALUES, updatedAt: SAVED_AT }}
+      />,
+    );
+    fireEvent.change(draft_name(), { target: { value: "Benim düzenlemem" } });
+    await userEvent.click(screen.getByRole("button", { name: "Taslak Kaydet" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Bu cihazdaki sürüm" }));
+    expect(draft_name()).toHaveValue("Benim düzenlemem");
+    expect(saveDraft).toHaveBeenCalledOnce();
+    await userEvent.click(screen.getByRole("button", { name: "Taslak Kaydet" }));
+    expect(saveDraft.mock.calls[1][1].get("updated_at")).toBe(new_version);
+  });
+
+  it("depolama erişilemezken elle kaydetmeye devam eder", async () => {
+    const storage = vi.spyOn(window, "localStorage", "get").mockImplementation(() => {
+      throw new DOMException("Depolama kapalı", "SecurityError");
+    });
+    try {
+      saveDraft.mockResolvedValueOnce({
+        success: true,
+        product: { id: NEW_ID, updated_at: SAVED_AT },
+      });
+      render(
+        <ProductForm
+          options={OPTIONS}
+          newProductId={NEW_ID}
+          draft_owner_id={owner_id}
+          initial={{ values: VALUES, updatedAt: SAVED_AT }}
+        />,
+      );
+      fireEvent.change(draft_name(), { target: { value: "Tarayıcıda yedeklenemeyen değer" } });
+      await userEvent.click(screen.getByRole("button", { name: "Taslak Kaydet" }));
+      expect(await screen.findByText("Taslak kaydedildi.")).toBeVisible();
+      expect(saveDraft.mock.calls[0][1].get("name")).toBe("Tarayıcıda yedeklenemeyen değer");
+    } finally {
+      storage.mockRestore();
+    }
+  });
+
+  it("uzun yapıştırmada formda kalan kırpılmış değeri yedekler", async () => {
+    render(<ProductForm options={OPTIONS} newProductId={NEW_ID} draft_owner_id={owner_id} />);
+    await userEvent.click(draft_name());
+    await userEvent.paste("a".repeat(75));
+
+    expect(draft_name()).toHaveValue("a".repeat(60));
+    expect(read_draft_backup(owner_id)?.backup.values.name).toBe("a".repeat(60));
+    expect(saveDraft).not.toHaveBeenCalled();
+  });
+
+  it("ilk kayıt sürerken girilen değeri yeni ürün adresinde geri yüklenebilir tutar", async () => {
+    const first_save = Promise.withResolvers<SaveDraftState>();
+    saveDraft.mockReturnValueOnce(first_save.promise);
+    const mounted = render(
+      <ProductForm options={OPTIONS} newProductId={NEW_ID} draft_owner_id={owner_id} />,
+    );
+    fireEvent.change(draft_name(), { target: { value: "İlk değer" } });
+    await userEvent.click(screen.getByRole("button", { name: "Taslak Kaydet" }));
+    fireEvent.change(draft_name(), { target: { value: "Uçuşta değişen değer" } });
+    await act(async () =>
+      first_save.resolve({ success: true, product: { id: NEW_ID, updated_at: SAVED_AT } }),
+    );
+    await waitFor(() => expect(replace_address).toHaveBeenCalledWith(`/products/${NEW_ID}`));
+    expect(read_draft_backup(owner_id, NEW_ID)?.backup.values.name).toBe("Uçuşta değişen değer");
+    expect(read_draft_backup(owner_id, NEW_ID)?.backup.base_updated_at).toBe(SAVED_AT);
+
+    mounted.unmount();
+    render(
+      <ProductForm
+        options={OPTIONS}
+        newProductId={NEW_ID}
+        draft_owner_id={owner_id}
+        initial={{ values: { ...VALUES, name: "İlk değer" }, updatedAt: SAVED_AT }}
+      />,
+    );
+    await waitFor(() => expect(draft_name()).toHaveValue("Uçuşta değişen değer"));
+    expect(read_draft_backup(owner_id)).toBeUndefined();
+    expect(saveDraft).toHaveBeenCalledOnce();
+  });
+
+  it("yeni ürün yedeğinde aynı kimlikle kaydeder ve onaydan sonra düzenleme adresine geçer", async () => {
+    write_draft_backup(owner_id, "önceki-sekme", {
+      product_id: recovered_id,
+      from_new: true,
+      saved_at: 1,
+      base_updated_at: null,
+      values: { ...VALUES, name: "İlk kaydı bekleyen ürün" },
+    });
+    saveDraft.mockResolvedValueOnce({
+      success: true,
+      product: { id: recovered_id, updated_at: SAVED_AT },
+    });
+    const mounted = render(
+      <ProductForm options={OPTIONS} newProductId={NEW_ID} draft_owner_id={owner_id} />,
+    );
+    await waitFor(() => expect(draft_name()).toHaveValue("İlk kaydı bekleyen ürün"));
+    expect(saveDraft).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Taslak Kaydet" }));
+
+    expect(saveDraft.mock.calls[0][1].get("product_id")).toBe(recovered_id);
+    await waitFor(() => expect(replace_address).toHaveBeenCalledWith(`/products/${recovered_id}`));
+    expect(read_draft_backup(owner_id)?.backup.navigation_only).toBe(true);
+    mounted.unmount();
+    render(
+      <ProductForm
+        options={OPTIONS}
+        newProductId={recovered_id}
+        draft_owner_id={owner_id}
+        initial={{ values: { ...VALUES, name: "Sunucudaki doğrulanmış ad" }, updatedAt: SAVED_AT }}
+      />,
+    );
+    expect(draft_name()).toHaveValue("Sunucudaki doğrulanmış ad");
+    await waitFor(() => expect(read_draft_backup(owner_id)).toBeUndefined());
+  });
 
   it("kayıtlı bilgilerle dolu açılır (AC-1.1.2-01)", () => {
     renderEdit();

@@ -80,6 +80,17 @@ describe("useDraftAutosave", () => {
     expect(save).toHaveBeenCalledOnce();
   });
 
+  it("geri yüklenen sürümü kullanıcı elle kaydedene kadar otomatik yazmaz", async () => {
+    const { result, edit, advance, save, submit } = setup(true);
+    act(() => result.current.reset_draft({ id: ID, updated_at: V2 }, true));
+    edit("Cihazdan gelen değer");
+    await advance(6000);
+    expect(save).not.toHaveBeenCalled();
+
+    await submit();
+    expect(save.mock.calls[0][1].get("updated_at")).toBe(V2);
+  });
+
   it.each([true, false])(
     "oturum sona erince sıradaki kayıtları durdurur (%s)",
     async (automatic) => {
