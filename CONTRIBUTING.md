@@ -7,16 +7,16 @@ Kod kuralları ve mimari: [`AGENTS.md`](AGENTS.md) · Kararlar: [`docs/kararlar.
 ```text
 feature/CU-xxx-ad ──PR (squash)──▶ dev ──yayın PR'ı (merge commit)──▶ main ──▶ Vercel Production (demo)
                                     │
-                                    └─ her push'ta CI ("dev'de testler")
+                                    └─ her push'ta CI ("dev'de testler") + Vercel önizlemesi
 ```
 
-| Dal                         | Ne                                                                                                                            | Kim yazar                                                       |
-| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
-| `dev`                       | Varsayılan dal, entegrasyon. Kendi Vercel deploy'u yok; yalnızca CI.                                                          | Yalnızca PR ile; merge Tech Lead (yoksa DevOps)                 |
-| `main`                      | Demo. Vercel production dalı.                                                                                                 | Yalnızca `dev` → `main` yayın PR'ı ile; onay ve merge Tech Lead |
-| `feature/CU-<id>-<kisa-ad>` | Normal iş. `dev`'den açılır, `dev`'e PR olur.                                                                                 | Developer                                                       |
-| `hotfix/CU-<id>-<kisa-ad>`  | Acil düzeltme. Yine `dev`'den açılır ve `dev`'e gider; Tech Lead öne alır, ardından yayın PR'ı. `main`'e doğrudan hotfix yok. | Developer                                                       |
-| `dependabot/**`             | Otomatik bağımlılık güncellemesi, `dev`'e.                                                                                    | Dependabot                                                      |
+| Dal                         | Ne                                                                                                                             | Kim yazar                                                       |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------- |
+| `dev`                       | Varsayılan dal, entegrasyon. CI ve Vercel önizlemesi: `marketplace-git-dev-divizyons-projects.vercel.app` (merge öncesi test). | Yalnızca PR ile; merge Tech Lead (yoksa DevOps)                 |
+| `main`                      | Demo. Vercel production dalı.                                                                                                  | Yalnızca `dev` → `main` yayın PR'ı ile; onay ve merge Tech Lead |
+| `feature/CU-<id>-<kisa-ad>` | Normal iş. `dev`'den açılır, `dev`'e PR olur.                                                                                  | Developer                                                       |
+| `hotfix/CU-<id>-<kisa-ad>`  | Acil düzeltme. Yine `dev`'den açılır ve `dev`'e gider; Tech Lead öne alır, ardından yayın PR'ı. `main`'e doğrudan hotfix yok.  | Developer                                                       |
+| `dependabot/**`             | Otomatik bağımlılık güncellemesi, `dev`'e.                                                                                     | Dependabot                                                      |
 
 Bu desenlerin dışındaki dallar oluşturulamaz.
 
