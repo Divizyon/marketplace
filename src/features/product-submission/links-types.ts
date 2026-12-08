@@ -3,11 +3,12 @@
  *
  * Bağlantı türü kodları AGENTS.md · Alan sözlüğü'ndendir; Türkçe etiketler `marketplace.link_types`
  * tablosundan okunur. Erişilebilirlik kontrolü yalnızca Canlı Demo ve mağaza bağlantılarında yapılır
- * (docs/kararlar.md · B-15).
+ * (docs/kararlar.md · B-15). `LINK_TYPES` ve `LinkType` `@/shared/product-rules/links`'tedir (T-058);
+ * buradan da dışa açılır, importlar değişmez.
  */
-export const LINK_TYPES = ["live_demo", "app_store", "play_store", "source_code", "docs"] as const;
+import type { LinkType } from "@/shared/product-rules/links";
 
-export type LinkType = (typeof LINK_TYPES)[number];
+export { LINK_TYPES, type LinkType } from "@/shared/product-rules/links";
 
 /** Erişilebilirlik kontrolü yapılan türler (B-15); gönderim için en az birinde çalışan bağlantı gerekir (AC-1.2.2-01). */
 export const CHECKED_LINK_TYPES = ["live_demo", "app_store", "play_store"] as const;
