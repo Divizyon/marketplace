@@ -186,7 +186,7 @@ Dört squad paylaşır.
 
 ### Git ve PR
 
-- Dal modeli `dev` / `main`'dir (`docs/kararlar.md` · D-01). Dalını `dev`'den aç, PR'ı `dev`'e aç. `dev` varsayılan dal ve entegrasyon dalıdır; her push'ta Vercel önizlemesi alır (sabit adres `marketplace-git-dev-divizyons-projects.vercel.app`, Supabase `dev`). Merge öncesi test ve QA burada yapılır. `main` demodur (Vercel production, `marketplace.divizyon.dev`). `main`'e yalnızca `dev` → `main` yayın PR'ı (`Yayın: YYYY-AA-GG`) gider; onu DevOps veya QA açar, Tech Lead merge eder. Ara dal ve `prod` dalı yoktur.
+- Dal modeli `dev` / `main`'dir (`docs/kararlar.md` · D-01). Dalını `dev`'den aç, PR'ı `dev`'e aç. `dev` varsayılan dal ve entegrasyon dalıdır; her push'ta Vercel önizlemesi alır (sabit adres `marketplace-git-dev-divizyons-projects.vercel.app`). QA bu adreste sentetik veri kullanır. Önizleme ve demo geçici olarak aynı Supabase projesini kullanır. Ayrı ortam hedefi ADR v8 belgesinde kayıtlıdır. `main` demodur (Vercel production, `marketplace.divizyon.dev`). `main`'e yalnızca `dev` → `main` yayın PR'ı (`Yayın: YYYY-AA-GG`) gider; onu DevOps veya QA açar, Tech Lead merge eder. Ara dal ve `prod` dalı yoktur.
 - Acil düzeltme: `hotfix/CU-<clickup-id>-<kisa-ad>`, yine `dev`'den açılır ve `dev`'e gider. `main`'e doğrudan hotfix yok.
 - Dal adı: `feature/CU-<clickup-id>-<kisa-ad>`. Bu desenlerin dışında dal açılamaz (CI `pr-dal` denetler).
 - PR başlığı: `CU-<clickup-id>: Türkçe kısa açıklama`. CI bu formatı denetler, squash merge'de commit mesajı olur. Commit mesajları Türkçedir; dal içindekiler serbesttir.

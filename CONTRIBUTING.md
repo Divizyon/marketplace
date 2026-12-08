@@ -7,7 +7,7 @@ Kod kuralları ve mimari: [`AGENTS.md`](AGENTS.md) · Kararlar: [`docs/kararlar.
 ```text
 feature/CU-xxx-ad ──PR (squash)──▶ dev ──yayın PR'ı (merge commit)──▶ main ──▶ Vercel Production (demo)
                                     │
-                                    └─ her push'ta CI ("dev'de testler") + Vercel önizlemesi (Supabase dev)
+                                    └─ her push'ta CI ("dev'de testler") + Vercel önizlemesi
 ```
 
 | Dal                         | Ne                                                                                                                             | Kim yazar                                                       |
