@@ -1,9 +1,16 @@
 import type { Database } from "@/lib/database.types";
 import type { FormState } from "@/shared/result";
 
-export type PublishedProduct = Pick<
+export type ArchivedProduct = Pick<
   Database["marketplace"]["Tables"]["products"]["Row"],
-  "id" | "name" | "slug" | "updated_at" | "published_at"
+  "id" | "name" | "slug" | "updated_at" | "published_at" | "maturity"
 >;
 
+export type PublishedProduct = ArchivedProduct & {
+  /** İncelemede bekleyen güncellemesi var; arşivlenirse kuyruktan çıkar (AC-2.5.1-04). */
+  has_pending_revision: boolean;
+};
+
 export type UnpublishProductAction = (state: FormState, reason: string) => Promise<FormState>;
+
+export type ArchiveProductAction = (state: FormState) => Promise<FormState>;

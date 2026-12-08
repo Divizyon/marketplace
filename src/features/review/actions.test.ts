@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { unpublish_product } from "./actions";
+import { archive_product, unarchive_product, unpublish_product } from "./actions";
 
 const { createClient, requireProgramTeam, revalidatePath } = vi.hoisted(() => ({
   createClient: vi.fn(),
@@ -9,6 +9,7 @@ const { createClient, requireProgramTeam, revalidatePath } = vi.hoisted(() => ({
 vi.mock("@/lib/auth/permissions", () => ({ requireProgramTeam }));
 vi.mock("@/lib/supabase/server", () => ({ createClient }));
 vi.mock("next/cache", () => ({ revalidatePath }));
+vi.mock("server-only", () => ({}));
 
 const PRODUCT_ID = "00000000-0000-4000-8000-000000000024";
 const UPDATED_AT = "2026-12-05T10:00:00.123456+00:00";
@@ -118,5 +119,76 @@ describe("unpublish_product action", () => {
       expect(query.eq).toHaveBeenCalledWith("is_deleted", false);
       expect(revalidatePath).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe.each([
+  {
+    name: "archive_product",
+    action: archive_product,
+    from_status: "published",
+    other_status: "unpublished",
+    wrong_status: "Ürün artık yayında değil.",
+    no_access: "Ürün okunamadı ya da arşivleme yetkiniz yok.",
+  },
+  {
+    name: "unarchive_product",
+    action: unarchive_product,
+    from_status: "archived",
+    other_status: "published",
+    wrong_status: "Ürün artık arşivde değil.",
+    no_access: "Ürün okunamadı ya da yayına alma yetkiniz yok.",
+  },
+])("$name action", ({ name, action, from_status, other_status, wrong_status, no_access }) => {
+  it("RPC'ye id ve özgün sürümü iletir, dört rotayı yeniler", async () => {
+    await expect(action(PRODUCT_ID, UPDATED_AT)).resolves.toEqual({ success: true });
+
+    expect(requireProgramTeam).toHaveBeenCalledBefore(createClient);
+    expect(rpc).toHaveBeenCalledExactlyOnceWith(name, {
+      p_product_id: PRODUCT_ID,
+      p_updated_at: UPDATED_AT,
+    });
+    expect(revalidatePath.mock.calls).toEqual([
+      ["/review/published"],
+      ["/"],
+      ["/showcase/[slug]", "page"],
+      ["/products/" + PRODUCT_ID],
+    ]);
+  });
+
+  it("yetki kontrolü düşerse ya da girdi geçersizse RPC çağırmaz", async () => {
+    expect(await action("geçersiz", UPDATED_AT)).toEqual({
+      error: "İstek geçersiz. Sayfayı yenileyip tekrar deneyin.",
+    });
+    requireProgramTeam.mockRejectedValue(new Error("Program Ekibi yetkisi gerekiyor."));
+    await expect(action(PRODUCT_ID, UPDATED_AT)).rejects.toThrow("Program Ekibi yetkisi");
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("42501 yetki hatasına, diğer RPC hatası genel mesaja çevrilir; yenileme yoktur", async () => {
+    rpc.mockResolvedValueOnce({ data: null, error: { code: "42501", message: "x" } });
+    expect(await action(PRODUCT_ID, UPDATED_AT)).toEqual({ error: no_access });
+    rpc.mockResolvedValueOnce({ data: null, error: { code: "PGRST202", message: "x" } });
+    expect((await action(PRODUCT_ID, UPDATED_AT)).error).toMatch(/Lütfen tekrar deneyin/);
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["durum değişmiş", { status: other_status, updated_at: NEW_UPDATED_AT }, null, wrong_status],
+    [
+      "sürüm değişmiş",
+      { status: from_status, updated_at: NEW_UPDATED_AT },
+      null,
+      "Ürün başka bir oturumda değişti. Sayfayı yenileyip tekrar deneyin.",
+    ],
+    ["ürün okunamıyor", null, null, no_access],
+    ["okuma hatası", null, { message: "read error" }, no_access],
+    ["durum ve sürüm aynı", { status: from_status, updated_at: UPDATED_AT }, null, no_access],
+  ])("RPC null döndü, %s", async (_case, data, error, message) => {
+    rpc.mockResolvedValue({ data: null, error: null });
+    query.maybeSingle.mockResolvedValue({ data, error });
+
+    expect(await action(PRODUCT_ID, UPDATED_AT)).toEqual({ error: message });
+    expect(revalidatePath).not.toHaveBeenCalled();
   });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parse_unpublish_input } from "./schemas";
+import { parse_product_version, parse_unpublish_input } from "./schemas";
 
 const PRODUCT_ID = "00000000-0000-4000-8000-000000000024";
 const UPDATED_AT = "2026-12-05T10:00:00.123456+00:00";
@@ -40,5 +40,22 @@ describe("yayından kaldırma doğrulaması", () => {
       ok: false,
       state: { error: "İstek geçersiz. Sayfayı yenileyip tekrar deneyin." },
     });
+  });
+});
+
+describe("parse_product_version", () => {
+  it("geçerli id ve sürümü değiştirmeden döndürür", () => {
+    expect(parse_product_version(PRODUCT_ID, UPDATED_AT)).toEqual({
+      ok: true,
+      data: { product_id: PRODUCT_ID, updated_at: UPDATED_AT },
+    });
+  });
+
+  it.each([
+    ["geçersiz", UPDATED_AT],
+    [PRODUCT_ID, "dün"],
+    [undefined, UPDATED_AT],
+  ])("geçersiz girdiyi reddeder (%j, %j)", (id, version) => {
+    expect(parse_product_version(id, version).ok).toBe(false);
   });
 });
