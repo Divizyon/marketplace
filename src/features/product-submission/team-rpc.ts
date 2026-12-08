@@ -18,6 +18,8 @@
  * Program Ekibi bu rolde değildir, listeye girmez. Süzme fonksiyonun içindedir, burada yapılmaz.
  * `ortak` şeması Data API'ye açık olmadığı için liste supabase-js ile doğrudan okunamaz.
  *
+ * Sahiplik devri (T-017) ortak veri #128 ile gelir. Başarı yalnızca true döndüğünde kesinleşir.
+ *
  * `npm run db:types` gerçek imzaları getirince `DatabaseWithTeamFunctions` tipi ve cast silinir;
  * imza farklıysa derleyici yalnızca bu dosyayı gösterir.
  */
@@ -37,6 +39,11 @@ export type AddProductMemberArgs = {
 export type RemoveProductMemberArgs = { p_product_id: string; p_user_id: string };
 export type LeaveProductArgs = { p_product_id: string };
 export type UpdateMemberRoleArgs = AddProductMemberArgs;
+export type TransferOwnershipArgs = {
+  p_product_id: string;
+  p_new_owner_id: string;
+  p_expected_owner_id: string;
+};
 
 type DatabaseWithTeamFunctions = Omit<Database, "marketplace"> & {
   marketplace: Omit<Database["marketplace"], "Functions"> & {
@@ -46,6 +53,7 @@ type DatabaseWithTeamFunctions = Omit<Database, "marketplace"> & {
       remove_product_member: { Args: RemoveProductMemberArgs; Returns: undefined };
       leave_product: { Args: LeaveProductArgs; Returns: undefined };
       update_member_role: { Args: UpdateMemberRoleArgs; Returns: undefined };
+      transfer_product_ownership: { Args: TransferOwnershipArgs; Returns: boolean };
     };
   };
 };
@@ -98,4 +106,12 @@ export async function updateMemberRole(
   args: UpdateMemberRoleArgs,
 ): Promise<TeamRpcResult> {
   return toResult(await marketplace(supabase).rpc("update_member_role", args));
+}
+
+export async function transferOwnership(
+  supabase: ServerClient,
+  args: TransferOwnershipArgs,
+): Promise<{ ok: true; transferred: boolean } | Extract<TeamRpcResult, { ok: false }>> {
+  const { data, error } = await marketplace(supabase).rpc("transfer_product_ownership", args);
+  return error ? { ok: false, error } : { ok: true, transferred: data === true };
 }

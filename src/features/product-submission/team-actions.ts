@@ -11,6 +11,7 @@ import {
   addProductMember,
   leaveProduct,
   removeProductMember,
+  transferOwnership,
   updateMemberRole,
   type TeamRpcResult,
 } from "./team-rpc";
@@ -30,6 +31,12 @@ const TEAM_MESSAGES = {
   removeFailed: "Üye şu an çıkarılamadı. Lütfen tekrar deneyin.",
   roleFailed: "Rol şu an güncellenemedi. Lütfen tekrar deneyin.",
   leaveFailed: "Ekipten şu an ayrılamadınız. Lütfen tekrar deneyin.",
+  transferTargetRequired: "Sahipliği devredeceğiniz üyeyi seçin.",
+  transferTargetNotMember: "Seçilen kişi ürün ekibinde değil. Sayfayı yenileyip tekrar deneyin.",
+  transferToSelf: "Sahiplik zaten sizde. Ekipten başka bir üye seçin.",
+  transferStale: "Devir uygulanmadı. Sayfayı yenileyip güncel ekip durumunu kontrol edin.",
+  transferFailed:
+    "Sahiplik devredilemedi; Ürün Sahibi değişmedi. Sayfayı yenileyip tekrar deneyin.",
 } as const;
 
 /**
@@ -176,6 +183,63 @@ export async function leaveTeam(productId: string): Promise<TeamActionState> {
 
   revalidatePath("/products");
   redirect("/products");
+}
+
+/**
+ * Sahiplik devri (T-017 · US-1.7.2): yalnızca Ürün Sahibi, ürün ekibindeki başka bir üyeye devreder
+ * (AC-1.7.2-01). Devir tek veritabanı fonksiyonunda (team-rpc.ts · transfer_ownership) yapılır:
+ * `is_owner` değişimi ve işlem kaydı (`activity_log`, kim ve ne zaman · AC-1.7.2-03) aynı işlemdedir;
+ * hata olursa hiçbir şey yazılmaz, mevcut sahip korunur (AC-1.7.2-04). Ürünün durumu ve bilgileri
+ * değişmez (AC-1.7.2-02).
+ *
+ * Yetkiler `is_owner`'dan okunduğu için (requireProductOwner) devirden sonra üye yönetimi, taslak silme
+ * ve sahiplik devri kendiliğinden yeni sahibe geçer; eski sahip normal üye olarak kalır (AC-1.7.2-02).
+ * Çift tıklamada ikinci çağrı artık sahip olmayan kişiden gelir: requireProductOwner ya da fonksiyon
+ * reddeder, ikinci bir devir yazılmaz.
+ */
+export async function transferProductOwnership(
+  productId: string,
+  _prev: TeamActionState,
+  formData: FormData,
+): Promise<TeamActionState> {
+  if (!isUuid(productId)) return { error: TEAM_MESSAGES.invalidRequest };
+  const user = await requireUser(teamPath(productId));
+  await requireProductOwner(productId);
+
+  const newOwnerId = parseMemberId(formData);
+  if (!newOwnerId) return { fieldErrors: { user_id: TEAM_MESSAGES.transferTargetRequired } };
+
+  const supabase = await createClient();
+  // Hedef ürün ekibinde olmalı ve sahip olmamalı; veritabanı fonksiyonu da ayrıca denetler.
+  const target = await supabase
+    .schema("marketplace")
+    .from("product_members")
+    .select("is_owner")
+    .eq("product_id", productId)
+    .eq("user_id", newOwnerId)
+    .maybeSingle();
+  if (target.error) {
+    log("transfer_product_ownership · üye okuma", target.error);
+    return { error: TEAM_MESSAGES.transferFailed };
+  }
+  if (!target.data) return { fieldErrors: { user_id: TEAM_MESSAGES.transferTargetNotMember } };
+  if (target.data.is_owner) return { fieldErrors: { user_id: TEAM_MESSAGES.transferToSelf } };
+
+  const result = await transferOwnership(supabase, {
+    p_product_id: productId,
+    p_new_owner_id: newOwnerId,
+    p_expected_owner_id: user.id,
+  });
+  if (!result.ok) {
+    return { error: toMessage(result, TEAM_MESSAGES.transferFailed, "transfer_product_ownership") };
+  }
+
+  if (!result.transferred) return { error: TEAM_MESSAGES.transferStale };
+
+  // TODO(T-017 · AC-1.7.2-03): yeni sahibe devir bildirimi. Kanal AGENTS.md · Açık konular'da açık;
+  // kanal belirlenince bildirim burada, devir veritabanına yazıldıktan sonra gönderilir. Bildirim
+  // hatası devri geri almaz, yalnızca kaydedilir (AGENTS.md · Mimari ve güvenlik).
+  return done(productId);
 }
 
 function teamPath(productId: string) {

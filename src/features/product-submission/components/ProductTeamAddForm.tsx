@@ -1,7 +1,16 @@
 "use client";
 
-import { startTransition, useActionState, useState, type FormEvent } from "react";
+import { useSearchParams } from "next/navigation";
+import {
+  startTransition,
+  useActionState,
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
+import { TEAM_FOCUS_PARAM } from "../submission-checklist";
 import { addTeamMember } from "../team-actions";
 import { TEAM_FIELDS } from "../team-schemas";
 import type { TeamActionState, TeamField } from "../team-types";
@@ -23,6 +32,15 @@ export function ProductTeamAddForm({
   candidates: SelectOption[];
   roles: SelectOption[];
 }) {
+  // Kontrol listesinin ekip maddesinden gelindiyse (?focus=team) "Üye ekle" vurgulanır ve
+  // katılımcı seçimine odaklanılır (T-013 · AC-1.5.1-03, PO 7 Ara).
+  const focused = useSearchParams()?.get(TEAM_FOCUS_PARAM.name) === TEAM_FOCUS_PARAM.value;
+  const userSelect = useRef<HTMLSelectElement>(null);
+  useEffect(() => {
+    if (!focused) return;
+    userSelect.current?.scrollIntoView({ block: "center" });
+    userSelect.current?.focus({ preventScroll: true });
+  }, [focused]);
   const [state, formAction, pending] = useActionState(
     addTeamMember.bind(null, productId),
     INITIAL_STATE,
@@ -56,7 +74,11 @@ export function ProductTeamAddForm({
       onSubmit={handleSubmit}
       onChange={markEdited}
       className="stack"
-      style={{ maxWidth: "40rem" }}
+      style={{
+        maxWidth: "40rem",
+        ...(focused ? { outline: "2px solid currentColor", outlineOffset: "0.5rem" } : {}),
+      }}
+      data-focused={focused ? true : undefined}
       noValidate
     >
       <h2>Üye ekle</h2>
@@ -71,6 +93,7 @@ export function ProductTeamAddForm({
         <label htmlFor="team-new-user">Katılımcı</label>
         <select
           id="team-new-user"
+          ref={userSelect}
           name={TEAM_FIELDS.userId}
           defaultValue=""
           aria-invalid={userError ? true : undefined}

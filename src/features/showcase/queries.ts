@@ -33,14 +33,14 @@ const DETAIL_COLUMNS =
 
 const PAGE_SIZE = 24; // TODO: sayfa boyutu uygulamada belirlenecek (ADR v8 §4.5)
 
-// Sıralama kolonları (AC-3.4.1-01). A–Z sırası veritabanının harf sıralama (collation) ayarına bağlıdır.
+// A–Z sırası sayfa sınırından önce Türkçe kolasyonlu görünüm kolonuyla uygulanır.
 const SORT_COLUMNS: Record<
   SortKey,
-  { column: "published_at" | "updated_at" | "name"; ascending: boolean }
+  { column: "published_at" | "updated_at" | "name_sort_tr"; ascending: boolean }
 > = {
   newest: { column: "published_at", ascending: false },
   updated: { column: "updated_at", ascending: false },
-  name: { column: "name", ascending: true },
+  name: { column: "name_sort_tr", ascending: true },
 };
 
 const NO_FILTER: ShowcaseQuery = {

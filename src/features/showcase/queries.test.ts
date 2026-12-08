@@ -77,7 +77,7 @@ describe("listPublishedProducts", () => {
 
   it.each([
     ["updated", "updated_at", false],
-    ["name", "name", true],
+    ["name", "name_sort_tr", true],
   ] as const)(
     "%s sıralamasında %s kolonuna, sonra id'ye göre sıralar",
     async (sort, column, ascending) => {

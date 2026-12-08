@@ -4,6 +4,7 @@ import {
   startTransition,
   useActionState,
   useEffect,
+  useLayoutEffect,
   useState,
   type FormEvent,
   type ReactNode,
@@ -21,14 +22,17 @@ import {
   SLUG_LIMITS,
   SUPPORT_EMAIL_MAX,
 } from "../schemas";
+import { type ChecklistField, readChecklistFields } from "../submission-checklist";
 import type {
   DraftVersion,
   ProductDraft,
   ProductDraftField,
+  ProductFieldErrors,
   ProductFormOptions,
   SaveDraftState,
   SelectOption,
 } from "../types";
+import { useDraftAutosave } from "../useDraftAutosave";
 import { CountedField } from "./CountedField";
 import { MaturityField } from "./MaturityField";
 import { SubmitRevisionForm } from "./SubmitRevisionForm";
@@ -38,6 +42,9 @@ type FormActionState = SaveDraftState & RevisionActionState;
 type FormAction = (prev: FormActionState, formData: FormData) => Promise<FormActionState>;
 
 const INITIAL_STATE: FormActionState = {};
+
+/** Geri çevirmede işaretlenen alanın açıklaması (AC-1.5.2-04); gerekçe formun üstünde gösterilir. */
+export const MARKED_FIELD_ERROR = "Program Ekibi bu alanı düzeltilmesi için işaretledi.";
 
 /**
  * Düzenleme ekranında formun kayıtlı bilgilerle dolu açılması (US-1.1.2 · AC-1.1.2-01).
@@ -75,6 +82,19 @@ type ProductFormProps = {
       revision?: never;
       /** Her başarılı kayıtta yeni sürüm bildirilir (ör. silme düğmesi güncel sürümle çalışsın). */
       onSaved?: (version: DraftVersion) => void;
+      /** Görsel yüklemesi sürerken kaydetme kilitli (AC-1.2.1-04). */
+      saveBlocked?: boolean;
+      /** Her alan değişikliğinde formdaki o anki değerler (canlı kontrol listesi · AC-1.5.1-02). */
+      onFieldsChange?: (fields: Record<ChecklistField, string | null>) => void;
+      /** Kaydedilmemiş değişiklik durumu değişince bildirilir ("İncelemeye Gönder" pasifliği). */
+      onDirtyChange?: (dirty: boolean) => void;
+      /**
+       * Dışarıdan gelen alan hataları: kontrol listesinden seçilen ya da gönderimde reddedilen alanlar
+       * (AC-1.5.1-03, AC-1.5.2-02). Çağıran düzelen alanı listeden çıkarır.
+       */
+      externalErrors?: ProductFieldErrors;
+      /** Program Ekibi'nin geri çevirmede işaretlediği alanlar (AC-1.5.2-04); alan değişene kadar kırmızı. */
+      markedFields?: readonly string[];
     }
   | {
       mode: "revision";
@@ -82,6 +102,12 @@ type ProductFormProps = {
       revision: ProductFormRevision;
       /** Revizyonda yok: kayıt sonucu taslak sürümü değil, revizyon sürümüdür. */
       onSaved?: never;
+      /** Revizyonda görsel yükleme yok (T-008). */
+      saveBlocked?: never;
+      onFieldsChange?: never;
+      onDirtyChange?: never;
+      externalErrors?: never;
+      markedFields?: never;
     }
 );
 
@@ -110,12 +136,21 @@ export function ProductForm({
   mode = "draft",
   revision,
   onSaved,
+  saveBlocked = false,
+  onFieldsChange,
+  onDirtyChange,
+  externalErrors,
+  markedFields,
 }: ProductFormProps) {
   const isRevision = mode === "revision" && revision !== undefined;
   const locked = isRevision && revision.locked === true;
   // Mod bileşenin ömrü boyunca değişmez; action bu yüzden ilk render'da seçilir.
   const action = (isRevision ? revision.actions.save : saveDraft) as FormAction;
-  const [state, formAction, pending] = useActionState(action, INITIAL_STATE);
+  const [revisionState, formAction, revisionPending] = useActionState(action, INITIAL_STATE);
+  // T-015 A: oturum yönlendirmesi ve yeni ürün yedeği çözülene kadar düzenleme kayıt başlatmaz.
+  const draft = useDraftAutosave({ save: saveDraft, automatic: false, saveBlocked });
+  const state = isRevision ? revisionState : draft.state;
+  const pending = isRevision ? revisionPending : draft.pending;
   // Revizyonda son başarılı kaydın sürümü; hata yanıtı bilinen sürümü silmez.
   const [savedRevision, setSavedRevision] = useState<SavedRevision | null>(
     isRevision ? revision.current : null,
@@ -129,21 +164,24 @@ export function ProductForm({
   const [maturity, setMaturity] = useState(values?.maturity ?? "");
   // Çıkış uyarısı yalnızca düzenlemede (AC-1.1.2-07): son başarılı kayıttan sonra değişiklik var mı.
   // shortcut: yalnızca sekme kapatma/yenileme yakalanır, uygulama içi link tıklaması yakalanmaz (Next.js App Router'da olay yok); istenirse tıklama yakalama eklenir.
-  const [dirty, setDirty] = useState(false);
-  // Her düzenlemede artan sürüm; gönderimde o anki değer saklanır. Kayıt beklerken yapılan
-  // düzenleme, eski isteğin başarı yanıtıyla kaydedilmiş sayılmasın.
-  const [editVersion, setEditVersion] = useState(0);
-  const [submittedVersion, setSubmittedVersion] = useState(0);
-  const [seenState, setSeenState] = useState(state);
-  if (seenState !== state) {
-    setSeenState(state);
-    if (state.success && editVersion === submittedVersion) setDirty(false);
-    // Sürüm her başarılı yanıttan güncellenir: sonraki koşullu kayıt doğru sürümle gitsin.
-    if (state.success && state.revision) {
-      setSavedRevision({ ...state.revision, hasChanges: state.hasChanges ?? false });
+  const [revisionDirty, setRevisionDirty] = useState(false);
+  const [revisionEditVersion, setRevisionEditVersion] = useState(0);
+  const [submittedRevisionVersion, setSubmittedRevisionVersion] = useState(0);
+  const dirty = isRevision ? revisionDirty : draft.dirty;
+  const [seenState, setSeenState] = useState(revisionState);
+  if (seenState !== revisionState) {
+    setSeenState(revisionState);
+    if (revisionState.success && revisionEditVersion === submittedRevisionVersion) {
+      setRevisionDirty(false);
+    }
+    if (revisionState.success && revisionState.revision) {
+      setSavedRevision({
+        ...revisionState.revision,
+        hasChanges: revisionState.hasChanges ?? false,
+      });
     }
   }
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!initial || !dirty) return;
     const warn = (event: BeforeUnloadEvent) => event.preventDefault();
     window.addEventListener("beforeunload", warn);
@@ -153,25 +191,42 @@ export function ProductForm({
   useEffect(() => {
     if (!isRevision && state.success && state.product) onSaved?.(state.product);
   }, [state, onSaved, isRevision]);
+  useEffect(() => {
+    onDirtyChange?.(dirty);
+  }, [dirty, onDirtyChange]);
   // Son gönderimden sonra değiştirilen alanların hatası gizlenir (düzeltilen alan kırmızı kalmasın).
   const [editedSinceSubmit, setEditedSinceSubmit] = useState<ReadonlySet<string>>(new Set());
+  // Açılıştan beri değiştirilen alanlar: geri çevirmede işaretlenen alanın vurgusu ilk değişiklikte kalkar.
+  const [editedSinceLoad, setEditedSinceLoad] = useState<ReadonlySet<string>>(new Set());
   const errors = state.fieldErrors ?? {};
+  // Sıra: kayıt hatası, dışarıdan gelen hata (liste/gönderim), geri çevirme işareti.
   const errorFor = (field: ProductDraftField) =>
-    editedSinceSubmit.has(field) ? undefined : errors[field];
+    (editedSinceSubmit.has(field) ? undefined : errors[field]) ??
+    externalErrors?.[field] ??
+    (markedFields?.includes(field) && !editedSinceLoad.has(field) ? MARKED_FIELD_ERROR : undefined);
 
   // <form action> React 19'da gönderimden sonra formu sıfırlar; doğrulama hatasında kullanıcının
   // yazdıkları kaybolmasın diye action elle çağrılır.
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const formData = new FormData(event.currentTarget);
+    if (saveBlocked) return;
     setEditedSinceSubmit(new Set());
-    setSubmittedVersion(editVersion);
+    if (!isRevision) {
+      draft.submit();
+      return;
+    }
+    const formData = new FormData(event.currentTarget);
+    setSubmittedRevisionVersion(revisionEditVersion);
     startTransition(() => formAction(formData));
   }
 
   function markDirty() {
-    setDirty(true);
-    setEditVersion((current) => current + 1);
+    if (isRevision) {
+      setRevisionDirty(true);
+      setRevisionEditVersion((current) => current + 1);
+      return;
+    }
+    draft.markEdited();
   }
 
   function markEdited(event: FormEvent<HTMLFormElement>) {
@@ -180,6 +235,10 @@ export function ProductForm({
     if (field && !editedSinceSubmit.has(field)) {
       setEditedSinceSubmit((current) => new Set(current).add(field));
     }
+    if (field && !editedSinceLoad.has(field)) {
+      setEditedSinceLoad((current) => new Set(current).add(field));
+    }
+    onFieldsChange?.(readChecklistFields(new FormData(event.currentTarget)));
   }
 
   function toggleTechnology(code: string, checked: boolean) {
@@ -193,6 +252,7 @@ export function ProductForm({
 
   const form = (
     <form
+      ref={isRevision ? undefined : draft.formRef}
       onSubmit={handleSubmit}
       onChange={markEdited}
       className="stack"
@@ -200,8 +260,7 @@ export function ProductForm({
       noValidate
     >
       {state.error ? <ErrorMessage message={state.error} /> : null}
-      {/* Kaydedilmemiş değişiklik varken "kaydedildi" gösterilmez. */}
-      {state.success && !dirty ? (
+      {state.success && !dirty && !pending ? (
         <p role="status" className="muted">
           {isRevision
             ? "Değişiklikler kaydedildi. Yayına çıkması için incelemeye gönderin."
@@ -441,10 +500,24 @@ export function ProductForm({
       </LockedFields>
 
       {locked ? null : (
-        <button type="submit" disabled={pending}>
+        <button
+          type="submit"
+          disabled={pending || saveBlocked}
+          aria-describedby={saveBlocked ? "save-blocked-hint" : undefined}
+        >
           {pending ? "Kaydediliyor…" : isRevision ? "Değişiklikleri kaydet" : "Taslak Kaydet"}
         </button>
       )}
+      {saveBlocked ? (
+        <p id="save-blocked-hint" className="muted">
+          Görseller yüklenirken kaydedilemez. Yükleme bitince kaydedebilirsiniz.
+        </p>
+      ) : null}
+      {!isRevision && draft.retryAvailable ? (
+        <button type="button" disabled={saveBlocked} onClick={draft.retry}>
+          Tekrar dene
+        </button>
+      ) : null}
     </form>
   );
 
