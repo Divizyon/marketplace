@@ -4,6 +4,7 @@ import { formatDate } from "@/shared/format";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
 import { unpublish_product } from "../actions";
 import { list_published_products } from "../queries";
+import { formatDateTime } from "../republish/format";
 import { UnpublishProductDialog } from "./unpublish_product_dialog";
 
 export async function PublishedProducts() {
@@ -27,8 +28,16 @@ export async function PublishedProducts() {
                 )}
                 {product.published_at ? (
                   <div className="muted">
-                    Yayın tarihi{" "}
+                    İlk yayın{" "}
                     <time dateTime={product.published_at}>{formatDate(product.published_at)}</time>
+                  </div>
+                ) : null}
+                {product.last_published_at ? (
+                  <div className="muted">
+                    Son yayın{" "}
+                    <time dateTime={product.last_published_at}>
+                      {formatDateTime(product.last_published_at)}
+                    </time>
                   </div>
                 ) : null}
               </div>
