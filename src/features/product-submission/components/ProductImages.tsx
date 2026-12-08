@@ -34,8 +34,10 @@ const ACCEPT = ACCEPTED_IMAGE_TYPES.join(",");
 const KIND_LABEL: Record<ImageKind, string> = { cover: "Kapak", gallery: "Galeri" };
 
 /**
- * Kapak ve galeri görseli yükleme (US-1.2.1 · AC-1.2.1-01…04). Yalnızca Taslak ve Yayından
- * Kaldırıldı ürünün düzenleme ekranında gösterilir; sunucu durumu ayrıca denetler.
+ * Kapak ve galeri görseli yükleme (US-1.2.1 · AC-1.2.1-01…04). Taslak ve Yayından Kaldırıldı ürünün
+ * düzenleme ekranında görseller doğrudan kaydedilir. Yayındaki üründe (T-008 · AC-1.2.1-07) aynı
+ * bileşen revizyon önerisini düzenler: yükleme, silme ve sıra işlevleri çağırandan gelir
+ * (PublishedRevisionWorkspace), kimlik olarak `storage_key` kullanılır. Sunucu durumu ayrıca denetler.
  *
  * Dosyalar sırayla, birer birer yüklenir (istek başına tek dosya · B-14); her biri için ilerleme
  * çubuğu, hata ve "Tekrar yükle" gösterilir. Kuyrukta bekleyen ya da yüklenen dosya varken
@@ -47,6 +49,10 @@ const KIND_LABEL: Record<ImageKind, string> = { cover: "Kapak", gallery: "Galeri
  * aynı anda çalışmaz: yükleme sürerken sıra değiştirilemez (yeni görselin sırası sunucuda atanır),
  * sıra kaydedilirken seçilen dosyalar kuyrukta bekler. Sonuç güncel listeye uygulanır. Kapak yoksa ya da galeri 2'nin
  * altındaysa eksikler uyarı olarak gösterilir; gönderimi sunucu aynı kuralla engeller (T-014).
+ *
+ * `exclusive` (revizyon): her işlem revizyonun sürümünü değiştirdiği için işlemler sırayla yapılır;
+ * yükleme sürerken silinmez, silme ya da sıra kaydı sürerken kuyruk bekler.
+ * `locked` (revizyon incelemede): görseller yalnızca gösterilir, düğme ve dosya seçici yoktur.
  */
 export function ProductImages({
   productId,
@@ -56,9 +62,15 @@ export function ProductImages({
   upload = uploadImage,
   deleteImage = deleteProductImage,
   saveGalleryOrder = reorderGallery,
+  exclusive = false,
+  locked = false,
 }: {
   productId: string;
   initialImages: ProductImageView[];
+  /** İşlemler sırayla: yükleme sürerken silme yok, yönetim sürerken kuyruk bekler (revizyon). */
+  exclusive?: boolean;
+  /** Yalnızca gösterim (revizyon incelemede). */
+  locked?: boolean;
   onUploadingChange: (uploading: boolean) => void;
   /** Kayıtlı görsel listesi değişince (yükleme, silme, sıra) bildirilir: canlı kontrol listesi (T-013). */
   onImagesChange?: (images: ProductImageView[]) => void;
@@ -184,13 +196,26 @@ export function ProductImages({
 
   function removeImage(image: ProductImageView) {
     setActionError(null);
+    if (exclusive) reorderingRef.current = true;
     startManaging(async () => {
-      const result = await deleteImage(productId, image.id);
-      if (unmountedRef.current) return;
-      if (result.ok) setImages((current) => current.filter((i) => i.id !== image.id));
-      else setActionError(result.error);
+      try {
+        const result = await deleteImage(productId, image.id);
+        if (unmountedRef.current) return;
+        if (result.ok) setImages((current) => current.filter((i) => i.id !== image.id));
+        else {
+          setActionError(result.error);
+          if (result.images) setImages(result.images);
+        }
+      } finally {
+        if (exclusive) {
+          reorderingRef.current = false;
+          if (!unmountedRef.current) void runQueue();
+        }
+      }
     });
   }
+
+  const removeDisabled = managing || (exclusive && uploading);
 
   function moveGalleryImage(index: number, step: -1 | 1) {
     const orderedIds = moveItem(gallery, index, step).map((i) => i.id);
@@ -270,6 +295,8 @@ export function ProductImages({
       : IMAGE_MESSAGES.coverTooSmall
     : null;
 
+  if (locked) return <LockedImages cover={cover} gallery={gallery} />;
+
   return (
     <section className="stack" aria-labelledby="product-images-title" style={{ maxWidth: "40rem" }}>
       <h2 id="product-images-title">Görseller</h2>
@@ -315,7 +342,7 @@ export function ProductImages({
           <>
             <Thumbnail image={cover} alt="Kapak görseli" />
             <div style={{ display: "flex", gap: "0.5rem", alignItems: "center" }}>
-              <button type="button" onClick={() => removeImage(cover)} disabled={managing}>
+              <button type="button" onClick={() => removeImage(cover)} disabled={removeDisabled}>
                 Kapağı sil
               </button>
               <span className="muted">
@@ -394,7 +421,7 @@ export function ProductImages({
                     type="button"
                     aria-label={`Galeri görseli ${index + 1}: sil`}
                     onClick={() => removeImage(image)}
-                    disabled={managing}
+                    disabled={removeDisabled}
                   >
                     Sil
                   </button>
@@ -449,6 +476,47 @@ export function applyGalleryOrder(
     ...images.filter((i) => i.kind !== "gallery"),
     ...[...ordered, ...rest].map((image, i) => ({ ...image, position: i + 1 })),
   ];
+}
+
+/** Kilitli görünüm (revizyon incelemede): önerilen görseller, düğmesiz. */
+function LockedImages({
+  cover,
+  gallery,
+}: {
+  cover: ProductImageView | null;
+  gallery: ProductImageView[];
+}) {
+  return (
+    <section className="stack" aria-labelledby="product-images-title" style={{ maxWidth: "40rem" }}>
+      <h2 id="product-images-title">Görseller</h2>
+      <h3>Kapak görseli</h3>
+      {cover ? (
+        <Thumbnail image={cover} alt="Kapak görseli" />
+      ) : (
+        <p className="muted">Kapak görseli yok.</p>
+      )}
+      <h3>Galeri ekran görüntüleri · {gallery.length}</h3>
+      {gallery.length > 0 ? (
+        <ul
+          style={{
+            listStyle: "none",
+            padding: 0,
+            display: "grid",
+            gap: "0.5rem",
+            gridTemplateColumns: "repeat(auto-fill, minmax(8rem, 1fr))",
+          }}
+        >
+          {gallery.map((image, index) => (
+            <li key={image.id}>
+              <Thumbnail image={image} alt={`Galeri görseli ${index + 1}`} />
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="muted">Galeri görseli yok.</p>
+      )}
+    </section>
+  );
 }
 
 function FilePicker({

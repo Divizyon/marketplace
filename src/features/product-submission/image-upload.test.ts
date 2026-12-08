@@ -134,8 +134,9 @@ describe("uploadProductImage · yetki ve durum", () => {
     expect((await uploadProductImage(PRODUCT_ID, request(GALLERY))).status).toBe(404);
   });
 
-  it.each(["published", "pending_review", "archived"])(
-    "%s üründe yüklemeyi sunucuda reddeder (409; yayındaki ürün T-008)",
+  // Yayındaki ürün revizyon yoluna gider: image-upload.revision.test.ts (T-008).
+  it.each(["pending_review", "archived"])(
+    "%s üründe yüklemeyi sunucuda reddeder (409)",
     async (status) => {
       productResult = { data: { status }, error: null };
       const out = await uploadProductImage(PRODUCT_ID, request(GALLERY));

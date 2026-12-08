@@ -124,7 +124,7 @@ açık (`draft` ya da `pending`) revizyon olur. Kararlar Tech Lead ile 5 Ara'da 
 | `support_email` | `products.support_email`       | `string \| null`                                                 |
 | `video_url`     | `products.video_url`           | `string \| null` (bu adımda `changes`'e girmez)                  |
 | `technologies`  | `product_technologies` (tablo) | `string[]` (`technologies.code`, sırasız, tekrarsız, en fazla 5) |
-| `images`        | `product_images`               | sonraki adım (`REVISION_FIELDS_NEXT_STEP`)                       |
+| `images`        | `product_images`               | önerilen tam liste (T-008, `revision-images.ts`; aşağıya bkz.)   |
 | `links`         | `product_links`                | sonraki adım (`REVISION_FIELDS_NEXT_STEP`)                       |
 
 ### Dosya haritası
@@ -151,7 +151,7 @@ açık (`draft` ya da `pending`) revizyon olur. Kararlar Tech Lead ile 5 Ara'da 
   anahtarlar yazılır.
 - **T-021 (geri çevirme):** `rejected_fields` `REVISION_FIELDS` adlarından seçilir. Ürün ekibi
   tarafında `RejectionNotice` kullanılır; revizyon için başlık `title` prop'uyla verilir.
-- **T-008 / T-009 (görsel, bağlantı, video):** görsel ve bağlantı revizyonu sonraki adımdır. `video_url`
+- **T-008 (görsel):** geldi; bkz. "Görsel revizyonu". **T-009 (bağlantı, video):** sonraki adımdır. `video_url`
   `changes`'e girdiğinde `toRevisionValues` güncellenmeli: şimdi yayındaki değeri veriyor (K-5).
   Bağlantılar sayfası yayındaki üründe kilitlidir (`edit-rules.ts`, `LockedNotice`).
 - **T-024 (yayından kaldırma):** kaldırınca açık revizyon `cancelled` olur.
@@ -165,8 +165,8 @@ açık (`draft` ya da `pending`) revizyon olur. Kararlar Tech Lead ile 5 Ara'da 
 
 ## Görseller (T-007 · US-1.2.1)
 
-Kapak ve galeri görseli yükleme. Yalnızca Taslak ve Yayından Kaldırıldı ürünlerde (Tech Lead, 5 Ara);
-yayındaki ürünün görselleri revizyondan geçer ve T-008'de gelir. Sunucu yayındaki, incelemedeki ve
+Kapak ve galeri görseli yükleme. Taslak ve Yayından Kaldırıldı ürünlerde doğrudan (Tech Lead, 5 Ara);
+yayındaki üründe yükleme revizyona gider (bkz. "Görsel revizyonu", T-008). Sunucu incelemedeki ve
 arşivlenmiş üründe yüklemeyi 409 ile reddeder.
 
 ### Akış
@@ -245,11 +245,43 @@ kapak değiştirme ve galeri sırası. Action'lar `image-actions.ts`'te; ekran `
   gönderme akışı henüz yok): gönderim action'ı bu kuralı ürünün görselleriyle çağırmalı.
 - İşlem kaydı yazılmaz (yükleme ile aynı gerekçe).
 
-### T-008'de kalanlar (bloklu)
+## Görsel revizyonu (T-008 · AC-1.2.1-07)
 
-- **AC-1.2.1-07 · yayındaki üründe görsel revizyonu:** `changes.images` biçimi, revizyon görsellerinin
-  bucket'taki yeri, onay/geri çevirme/geri çekmede dosyaların akıbeti Tech Lead'den bekleniyor
-  (`check_revision_images` veritabanında var).
+Yayındaki üründe kapak ve galeri değişikliği vitrine doğrudan yansımaz; taslak revizyonun
+`changes.images` listesine yazılır, Program Ekibi onayıyla canlıya geçer (ADR v8 §4.4). Sözleşme:
+divizyon-veri · `docs/marketplace-gorsel-revizyon.md` (migration `20261210000000_marketplace_gorsel_revizyon.sql`).
+
+- **Biçim:** `changes.images` önerilen TAM listedir: `[{ storage_key, kind, position }]`, korunan
+  dosyalar dahil; imzalı URL ve satır id gönderilmez. Kanonik sıra: kapak 0, galeri 1'den ardışık.
+  Liste yayındakiyle aynıya dönerse `images` anahtarı çıkarılır. Taslakta eksik liste kaydedilebilir;
+  gönderimde 1 kapak ve 2–8 galeri gerekir (uygulama ve DB `22023`).
+- **Yükleme:** aynı route (`image-upload.ts · uploadRevisionImage`). Dosya yeni uuid ile bucket'a yazılır,
+  `product_images`'a SATIR EKLENMEZ; önerilen listeye eklenip `save_product_revision` ile kaydedilir.
+  Kayıt olmazsa yüklenen dosya silinir. İstek, istemcinin bildiği taslak sürümünü
+  (`revision_updated_at`) taşır.
+- **Silme ve sıra:** `revision-image-actions.ts` listeyi günceller ve kaydeder. Kaldırılan dosya
+  Storage'dan **silinmez** (Tech Lead'e soruldu: canlı listede olmayan dosya hemen silinsin mi?).
+- **Birleştirme:** `save_product_revision` `changes`'i tamamen değiştirir. Görsel kaydı taslağın diğer
+  anahtarlarını, metin formunun kaydı (`saveRevision`) taslaktaki `images`'ı korur.
+- **Sürüm:** form ve görsel bölümü aynı revizyon sürümünü paylaşır (`PublishedRevisionWorkspace`). Görsel
+  yüklenirken form kaydı kilitlidir. Çakışmada sürüm devralınmaz; kullanıcı sayfayı yeniler.
+- **İncelemede:** görseller yalnızca gösterilir; Storage kuralı da yüklemeyi reddeder.
+- **Görünürlük:** ürün ekibi revizyon dosyalarını imzalı URL'le görür (`requireProductMember` sonrası).
+  Vitrin `public_product_images` (yalnızca canlı satırlar) okur; ret, geri çekme ve kaldırma canlı listeyi
+  değiştirmez.
+- **Geçici yer:** `images` henüz `shared/revision/revision-fields.ts`'teki etkin alanlarda değil (korumalı
+  dosya, ayrı onay bekliyor). Tip, fark ve doğrulama `revision-images.ts`'te; taşındığında
+  `RevisionChangeSet` → `RevisionChanges`, `RevisionChangedField` → `RevisionField` olur.
+
+| Dosya                                       | İş                                                           |
+| ------------------------------------------- | ------------------------------------------------------------ |
+| `revision-images.ts`                        | Saf kurallar: biçim, kanonik sıra, fark, ekle/çıkar/sırala   |
+| `revision-image-save.ts`                    | Bağlam (durum, kilit, sürüm) ve listenin kaydı (server-only) |
+| `revision-image-actions.ts`                 | Silme ve galeri sırası action'ları                           |
+| `components/PublishedRevisionWorkspace.tsx` | Görsel bölümü + form, ortak revizyon sürümü                  |
+
+### T-008'de kalanlar
+
 - **AC-1.2.1-06 · vitrinde gösterim:** herkese açık görsel görünümü
   (`marketplace.public_product_images`) ortak dev'de hazır. İmzalı URL üretimi `shared/product-images`'a
   taşındı (T-056); kart kapağı T-029'da, detay galerisi T-027'de bağlanacak.

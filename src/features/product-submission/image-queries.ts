@@ -51,6 +51,35 @@ export async function toImageViews(
   }));
 }
 
+/** `toRevisionImageViews` kullanıcının oturumuyla (sayfa bileşenleri için). */
+export async function listRevisionImageViews(
+  images: readonly { storage_key: string; kind: ImageKind; position: number }[],
+): Promise<ProductImageView[]> {
+  return toRevisionImageViews(await createClient(), images);
+}
+
+/**
+ * Revizyon listesini (T-008) imzalı URL'lerle ekran modeline çevirir. Revizyondaki dosyanın satırı
+ * yoktur; kimlik olarak `storage_key` kullanılır. Ürün ekibi klasördeki bütün dosyaları okuyabilir
+ * (`can_read_product_image`); yetki çağıranda `requireProductMember` ile denetlenir.
+ */
+export async function toRevisionImageViews(
+  supabase: SupabaseClient,
+  images: readonly { storage_key: string; kind: ImageKind; position: number }[],
+): Promise<ProductImageView[]> {
+  if (images.length === 0) return [];
+  const urls = await signStorageKeys(
+    supabase,
+    images.map((i) => i.storage_key),
+  );
+  return images.map((i) => ({
+    id: i.storage_key,
+    kind: i.kind,
+    position: i.position,
+    url: urls.get(i.storage_key) ?? null,
+  }));
+}
+
 function byKindThenPosition(a: ImageRow, b: ImageRow): number {
   if (a.kind !== b.kind) return a.kind === "cover" ? -1 : 1;
   return a.position - b.position;

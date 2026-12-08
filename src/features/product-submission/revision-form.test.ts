@@ -24,6 +24,7 @@ const PUBLISHED: PublishedRevisionSource = {
     video_url: "https://youtu.be/x",
     technologies: ["t1"],
   },
+  images: [],
 };
 
 const revision = (overrides: Partial<OpenRevision> = {}): OpenRevision => ({

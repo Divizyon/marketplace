@@ -4,6 +4,7 @@ import {
   IMAGE_UPLOAD_FIELDS,
   parseGalleryOrder,
   parseImageUpload,
+  parseRevisionVersionField,
 } from "./image-schemas";
 
 function form(fields: Record<string, string>, file: File | null = new File(["x"], "a.png")) {
@@ -64,5 +65,23 @@ describe("parseGalleryOrder (T-008)", () => {
     expect(parseGalleryOrder(Array.from({ length: 9 }, (_, i) => id(i)))).toBeNull();
     expect(parseGalleryOrder([id(1), "x"])).toBeNull();
     expect(parseGalleryOrder([id(1), id(1)])).toBeNull();
+  });
+});
+
+describe("parseRevisionVersionField (T-008)", () => {
+  const withVersion = (value?: string) => {
+    const fd = new FormData();
+    if (value !== undefined) fd.set("revision_updated_at", value);
+    return fd;
+  };
+
+  it("alan yoksa ya da boşsa null, geçerli zamanda değer, geçersizde undefined", () => {
+    expect(parseRevisionVersionField(withVersion())).toBeNull();
+    expect(parseRevisionVersionField(withVersion(""))).toBeNull();
+    expect(parseRevisionVersionField(withVersion("2026-12-09T10:00:00.123456+00:00"))).toBe(
+      "2026-12-09T10:00:00.123456+00:00",
+    );
+    expect(parseRevisionVersionField(withVersion("dün"))).toBeUndefined();
+    expect(parseRevisionVersionField(withVersion("1"))).toBeUndefined();
   });
 });

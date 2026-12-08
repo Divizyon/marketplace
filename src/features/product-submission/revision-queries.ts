@@ -6,10 +6,18 @@ import { fail, ok, type Result } from "@/shared/result";
 import {
   REVISION_FIELDS,
   revisionFieldKind,
-  type RevisionChanges,
   type RevisionField,
   type RevisionValues,
 } from "@/shared/revision/revision-fields";
+import {
+  isRevisionChangedField,
+  normalizeRevisionImages,
+  parseRevisionImages,
+  REVISION_IMAGES_FIELD,
+  type RevisionChangedField,
+  type RevisionChangeSet,
+  type RevisionImage,
+} from "./revision-images";
 import { OPEN_REVISION_STATUSES, type OpenRevisionStatus } from "./revision-types";
 
 const OPEN_COLUMNS =
@@ -25,8 +33,9 @@ export type OpenRevision = {
   id: string;
   product_id: string;
   status: OpenRevisionStatus;
-  changes: RevisionChanges;
-  changed_fields: RevisionField[];
+  /** Görsel listesi `images` anahtarında (revision-images.ts). */
+  changes: RevisionChangeSet;
+  changed_fields: RevisionChangedField[];
   submitted_at: string | null;
   updated_at: string;
 };
@@ -44,16 +53,27 @@ const isRevisionField = (key: string): key is RevisionField =>
 
 /**
  * `changes` jsonb'yi ad kümesine göre okur: bilinmeyen anahtar ya da türü uymayan değer atılır.
+ * `images` görsel listesi kuralıyla (revision-images.ts) okunur.
  * Veritabanındaki biçim bozulsa da ekrana yalnızca beklenen alanlar ulaşır. Atılan her anahtar
  * loglanır (yalnızca revizyon id ve anahtar; değer loglanmaz).
  */
-function readChanges(revisionId: string, json: Json): RevisionChanges {
+function readChanges(revisionId: string, productId: string, json: Json): RevisionChangeSet {
   if (!json || typeof json !== "object" || Array.isArray(json)) {
     console.error("[product-submission] readChanges: changes nesne değil", { revisionId });
     return {};
   }
   const changes: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(json)) {
+    if (key === REVISION_IMAGES_FIELD) {
+      const images = parseRevisionImages(value, productId);
+      if (images) changes[key] = images;
+      else {
+        console.error("[product-submission] readChanges: geçersiz görsel listesi atıldı", {
+          revisionId,
+        });
+      }
+      continue;
+    }
     if (!isRevisionField(key)) {
       console.error("[product-submission] readChanges: bilinmeyen anahtar atıldı", {
         revisionId,
@@ -74,7 +94,7 @@ function readChanges(revisionId: string, json: Json): RevisionChanges {
     }
     changes[key] = value;
   }
-  return changes as RevisionChanges;
+  return changes as RevisionChangeSet;
 }
 
 /**
@@ -104,8 +124,8 @@ export async function getOpenRevision(productId: string): Promise<Result<OpenRev
     product_id: data.product_id,
     // status: check kısıtlı kolon, üretilen tipte string; sorgu yalnızca açık durumları süzer.
     status: data.status as OpenRevisionStatus,
-    changes: readChanges(data.id, data.changes),
-    changed_fields: (data.changed_fields ?? []).filter(isRevisionField),
+    changes: readChanges(data.id, data.product_id, data.changes),
+    changed_fields: (data.changed_fields ?? []).filter(isRevisionChangedField),
     submitted_at: data.submitted_at,
     updated_at: data.updated_at,
   });
@@ -145,7 +165,7 @@ export async function getLatestRejectedRevision(
 }
 
 const PUBLISHED_COLUMNS =
-  "id, status, updated_at, slug, maturity, name, summary, description, category, platform, source, partner_id, support_email, video_url, product_technologies(technology_code)" as const;
+  "id, status, updated_at, slug, maturity, name, summary, description, category, platform, source, partner_id, support_email, video_url, product_technologies(technology_code), product_images(storage_key, kind, position)" as const;
 
 /** Fark hesabı için ürünün yayındaki değerleri ve revizyona girmeyen alanları. */
 export type PublishedRevisionSource = {
@@ -158,13 +178,15 @@ export type PublishedRevisionSource = {
   /** Revizyona girmez; ayrı ve incelemesiz yazılır. */
   maturity: string | null;
   values: RevisionValues;
+  /** Yayındaki görsel listesi (kanonik sıra); revizyonda önerilen listeyle karşılaştırılır. */
+  images: RevisionImage[];
 };
 
 export type PublishedRevisionLookup =
   { kind: "found"; product: PublishedRevisionSource } | { kind: "not_found" };
 
 /**
- * Ürünün `products` ve `product_technologies`'teki (her zaman yayındaki sürüm) değerleri.
+ * Ürünün `products`, `product_technologies` ve `product_images`'taki (her zaman yayındaki sürüm) değerleri.
  * Silinmiş ya da bulunamayan ürün `not_found`. Durum burada süzülmez; çağıran `published`
  * olduğunu denetler. Oturumla çalışır (RLS); yetki kontrolü çağıranda yapılır.
  */
@@ -206,6 +228,14 @@ export async function getPublishedRevisionValues(
         video_url: data.video_url,
         technologies: (data.product_technologies ?? []).map((t) => t.technology_code),
       },
+      images: normalizeRevisionImages(
+        (data.product_images ?? []).map((i) => ({
+          storage_key: i.storage_key,
+          // kind: check kısıtlı kolon, üretilen tipte string (docs/kararlar.md · B-16).
+          kind: i.kind as RevisionImage["kind"],
+          position: i.position,
+        })),
+      ),
     },
   });
 }

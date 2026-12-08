@@ -33,6 +33,28 @@ vi.mock("../revision-actions", () => ({
 }));
 vi.mock("../actions", () => ({ saveDraft: vi.fn() }));
 
+// İmzalı URL: listedeki anahtarlar ekran modeline çevrilir (kimlik = storage_key).
+const listRevisionImageViews = vi.fn(
+  async (images: { storage_key: string; kind: string; position: number }[]) =>
+    images.map((i) => ({
+      id: i.storage_key,
+      kind: i.kind,
+      position: i.position,
+      url: `https://imza.test/${i.storage_key}`,
+    })),
+);
+vi.mock("../image-queries", () => ({
+  listRevisionImageViews: (images: never) => listRevisionImageViews(images),
+}));
+
+const removeRevisionImageAction = vi.fn();
+const reorderRevisionGalleryAction = vi.fn();
+vi.mock("../revision-image-actions", () => ({
+  removeRevisionImageAction: (...a: unknown[]) => removeRevisionImageAction(...a),
+  reorderRevisionGalleryAction: (...a: unknown[]) => reorderRevisionGalleryAction(...a),
+}));
+vi.mock("../image-actions", () => ({ deleteProductImage: vi.fn(), reorderGallery: vi.fn() }));
+
 const { PublishedProductEditor } = await import("./PublishedProductEditor");
 
 const PRODUCT_ID = "00000000-0000-4000-8000-000000000001";
@@ -72,7 +94,21 @@ const PUBLISHED = {
     video_url: null,
     technologies: ["t1"],
   },
+  images: [
+    {
+      storage_key: `${PRODUCT_ID}/00000000-0000-4000-8000-00000000000a.webp`,
+      kind: "cover",
+      position: 0,
+    },
+    {
+      storage_key: `${PRODUCT_ID}/00000000-0000-4000-8000-00000000000b.webp`,
+      kind: "gallery",
+      position: 1,
+    },
+  ],
 };
+
+const NEW_COVER = `${PRODUCT_ID}/00000000-0000-4000-8000-00000000000c.webp`;
 
 const DRAFT = {
   id: REVISION_ID,
@@ -196,6 +232,80 @@ describe("PublishedProductEditor", () => {
       expect(screen.queryByText(/Güncelleme son kaydedildi/)).not.toBeInTheDocument();
       expect(revisionVersion(container)).toBe("");
       expect(screen.getByRole("button", { name: "İncelemeye Gönder" })).toBeDisabled();
+    });
+  });
+
+  describe("görseller (T-008 · AC-1.2.1-07)", () => {
+    it("açık revizyon yoksa yayındaki görseller düzenlenir", async () => {
+      await renderEditor();
+      expect(listRevisionImageViews).toHaveBeenCalledWith(PUBLISHED.images);
+      expect(screen.getByRole("img", { name: "Kapak görseli" })).toHaveAttribute(
+        "src",
+        `https://imza.test/${PUBLISHED.images[0].storage_key}`,
+      );
+      expect(screen.getByRole("button", { name: "Kapağı sil" })).toBeEnabled();
+    });
+
+    it("taslak revizyonda önerilen liste gösterilir, yayındaki değil", async () => {
+      const proposed = [
+        { storage_key: NEW_COVER, kind: "cover", position: 0 },
+        PUBLISHED.images[1],
+      ];
+      getOpenRevision.mockResolvedValue({
+        ok: true,
+        data: { ...DRAFT, changes: { images: proposed }, changed_fields: ["images"] },
+      });
+      await renderEditor();
+      expect(listRevisionImageViews).toHaveBeenCalledWith(proposed);
+      expect(screen.getByRole("img", { name: "Kapak görseli" })).toHaveAttribute(
+        "src",
+        `https://imza.test/${NEW_COVER}`,
+      );
+    });
+
+    it("görsel işlemi revizyonun sürümüyle yapılır; yeni sürümü form da kullanır", async () => {
+      getOpenRevision.mockResolvedValue({ ok: true, data: DRAFT });
+      removeRevisionImageAction.mockResolvedValue({
+        ok: true,
+        revision: { id: REVISION_ID, updated_at: V2, hasChanges: true },
+        images: [],
+      });
+      const { container } = await renderEditor();
+
+      await userEvent.click(screen.getByRole("button", { name: "Kapağı sil" }));
+
+      expect(removeRevisionImageAction).toHaveBeenCalledWith(
+        PRODUCT_ID,
+        V1,
+        PUBLISHED.images[0].storage_key,
+      );
+      expect(await screen.findByLabelText("Kapak görseli seç")).toBeInTheDocument();
+      // Form ve "İncelemeye Gönder" yeni sürümü bilir (sahte çakışma yok).
+      for (const input of container.querySelectorAll<HTMLInputElement>(
+        'input[name="revision_updated_at"]',
+      )) {
+        expect(input.value).toBe(V2);
+      }
+    });
+
+    it("görsel işlemi çakışırsa sürüm değişmez, hata gösterilir", async () => {
+      getOpenRevision.mockResolvedValue({ ok: true, data: DRAFT });
+      removeRevisionImageAction.mockResolvedValue({ ok: false, error: "Çakışma mesajı" });
+      const { container } = await renderEditor();
+
+      await userEvent.click(screen.getByRole("button", { name: "Kapağı sil" }));
+
+      expect(await screen.findByText("Çakışma mesajı")).toBeInTheDocument();
+      expect(revisionVersion(container)).toBe(V1);
+      expect(screen.getByRole("img", { name: "Kapak görseli" })).toBeInTheDocument();
+    });
+
+    it("incelemede görseller yalnızca gösterilir", async () => {
+      getOpenRevision.mockResolvedValue({ ok: true, data: { ...DRAFT, status: "pending" } });
+      await renderEditor();
+      expect(screen.getByRole("img", { name: "Kapak görseli" })).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Kapağı sil" })).not.toBeInTheDocument();
+      expect(screen.queryByLabelText("Galeri görseli ekle")).not.toBeInTheDocument();
     });
   });
 

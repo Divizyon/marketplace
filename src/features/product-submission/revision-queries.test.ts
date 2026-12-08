@@ -93,6 +93,65 @@ describe("getOpenRevision", () => {
     });
   });
 
+  it("images'ı görsel listesi kuralıyla okur; changed_fields'ta images kalır (T-008)", async () => {
+    const cover = `${PRODUCT_ID}/00000000-0000-4000-8000-00000000000a.webp`;
+    const shot = `${PRODUCT_ID}/00000000-0000-4000-8000-00000000000b.png`;
+    maybeSingle.mockResolvedValue({
+      data: {
+        id: REVISION_ID,
+        product_id: PRODUCT_ID,
+        status: "draft",
+        changes: {
+          images: [
+            { storage_key: cover, kind: "cover", position: 0 },
+            { storage_key: shot, kind: "gallery", position: 1 },
+          ],
+        },
+        changed_fields: ["images"],
+        submitted_at: null,
+        updated_at: "2026-12-05T10:00:00Z",
+      },
+      error: null,
+    });
+
+    const result = await getOpenRevision(PRODUCT_ID);
+    expect(result.ok && result.data?.changes.images).toEqual([
+      { storage_key: cover, kind: "cover", position: 0 },
+      { storage_key: shot, kind: "gallery", position: 1 },
+    ]);
+    expect(result.ok && result.data?.changed_fields).toEqual(["images"]);
+  });
+
+  it("geçersiz görsel listesini (başka ürünün klasörü, null) atar ve loglar", async () => {
+    const OTHER = "00000000-0000-4000-8000-000000000099";
+    for (const images of [
+      [
+        {
+          storage_key: `${OTHER}/00000000-0000-4000-8000-00000000000a.webp`,
+          kind: "cover",
+          position: 0,
+        },
+      ],
+      null,
+    ]) {
+      maybeSingle.mockResolvedValueOnce({
+        data: {
+          id: REVISION_ID,
+          product_id: PRODUCT_ID,
+          status: "draft",
+          changes: { images },
+          changed_fields: ["images"],
+          submitted_at: null,
+          updated_at: "2026-12-05T10:00:00Z",
+        },
+        error: null,
+      });
+      const result = await getOpenRevision(PRODUCT_ID);
+      expect(result.ok && result.data?.changes).toEqual({});
+    }
+    expect(console.error).toHaveBeenCalledTimes(2);
+  });
+
   it("atılan her anahtarı revizyon id ve anahtar adıyla loglar, değeri loglamaz", async () => {
     maybeSingle.mockResolvedValue({
       data: {
@@ -245,6 +304,23 @@ describe("getPublishedRevisionValues", () => {
     support_email: "ekip@ornek.com",
     video_url: null,
     product_technologies: [{ technology_code: "react" }, { technology_code: "postgres" }],
+    product_images: [
+      {
+        storage_key: `${PRODUCT_ID}/00000000-0000-4000-8000-00000000000c.webp`,
+        kind: "gallery",
+        position: 5,
+      },
+      {
+        storage_key: `${PRODUCT_ID}/00000000-0000-4000-8000-00000000000a.webp`,
+        kind: "cover",
+        position: 0,
+      },
+      {
+        storage_key: `${PRODUCT_ID}/00000000-0000-4000-8000-00000000000b.webp`,
+        kind: "gallery",
+        position: 2,
+      },
+    ],
   };
 
   it("products'tan silinmemiş ürünü etiketleriyle tek sorguda okur", async () => {
@@ -254,6 +330,7 @@ describe("getPublishedRevisionValues", () => {
     expect(from).toHaveBeenCalledWith("products");
     const columns = query.select.mock.calls[0][0];
     expect(columns).toContain("product_technologies(technology_code)");
+    expect(columns).toContain("product_images(storage_key, kind, position)");
     expect(columns).toContain("video_url");
     expect(columns).toContain("updated_at"); // olgunluk kaydının sürümü (Ö-2)
     expect(query.eq).toHaveBeenCalledWith("id", PRODUCT_ID);
@@ -284,6 +361,24 @@ describe("getPublishedRevisionValues", () => {
             video_url: null,
             technologies: ["react", "postgres"],
           },
+          // Kanonik sıra: kapak önce, galeri 1'den ardışık (T-008).
+          images: [
+            {
+              storage_key: `${PRODUCT_ID}/00000000-0000-4000-8000-00000000000a.webp`,
+              kind: "cover",
+              position: 0,
+            },
+            {
+              storage_key: `${PRODUCT_ID}/00000000-0000-4000-8000-00000000000b.webp`,
+              kind: "gallery",
+              position: 1,
+            },
+            {
+              storage_key: `${PRODUCT_ID}/00000000-0000-4000-8000-00000000000c.webp`,
+              kind: "gallery",
+              position: 2,
+            },
+          ],
         },
       },
     });
