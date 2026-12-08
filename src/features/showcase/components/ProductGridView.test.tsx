@@ -42,6 +42,19 @@ describe("ProductGridView", () => {
     expect(screen.queryByText("Henüz yayımlanmış ürün yok.")).not.toBeInTheDocument();
   });
 
+  it("aramayla eşleşen ürün yoksa mesaj ve sıfırlama bağlantısı gösterir (AC-3.4.2-02)", () => {
+    render(<ProductGridView result={ok([])} filtered searched resetHref="/?sort=name" />);
+
+    expect(screen.getByRole("status")).toHaveTextContent("Aramanızla eşleşen ürün bulunamadı");
+    expect(screen.getByRole("link", { name: "Aramayı ve Filtreleri Sıfırla" })).toHaveAttribute(
+      "href",
+      "/?sort=name",
+    );
+    expect(
+      screen.queryByText("Seçilen filtrelerle eşleşen ürün bulunamadı."),
+    ).not.toBeInTheDocument();
+  });
+
   it("dolu listede ürün kartlarını gösterir", () => {
     const secondProduct: ShowcaseProduct = {
       ...product,

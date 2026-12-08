@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { Result } from "@/shared/result";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
 import type { ShowcaseProduct } from "../types";
@@ -8,9 +9,18 @@ type Props = {
   result: Result<ShowcaseProduct[]>;
   /** Filtre seçiliyse boş sonuç "hiç ürün yok" değil "eşleşen yok" demektir (AC-3.4.1-02). */
   filtered?: boolean;
+  /** Arama metni varsa boş sonuçta arama mesajı ve sıfırlama bağlantısı çıkar (AC-3.4.2-02). */
+  searched?: boolean;
+  /** "Aramayı ve Filtreleri Sıfırla" adresi: arama ve filtreler kalkar, sıralama korunur. */
+  resetHref?: string;
 };
 
-export function ProductGridView({ result, filtered = false }: Props) {
+export function ProductGridView({
+  result,
+  filtered = false,
+  searched = false,
+  resetHref = "/",
+}: Props) {
   if (!result.ok) {
     return (
       <div className="stack">
@@ -22,6 +32,20 @@ export function ProductGridView({ result, filtered = false }: Props) {
     );
   }
   if (result.data.length === 0) {
+    if (searched) {
+      return (
+        <div className="stack">
+          <p className="muted" role="status">
+            Aramanızla eşleşen ürün bulunamadı
+          </p>
+          <div>
+            <Link href={resetHref} scroll={false}>
+              Aramayı ve Filtreleri Sıfırla
+            </Link>
+          </div>
+        </div>
+      );
+    }
     return filtered ? (
       <p className="muted" role="status">
         Seçilen filtrelerle eşleşen ürün bulunamadı.

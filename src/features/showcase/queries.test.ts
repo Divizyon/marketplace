@@ -9,8 +9,8 @@ import type { ShowcaseQuery } from "./types";
 
 vi.mock("server-only", () => ({}));
 
-// Zincirlenebilir sorgu taklidi: her adım kendini döner; liste `limit`, detay `maybeSingle` ile çözülür.
-const limit = vi.fn();
+// Zincirlenebilir sorgu taklidi: her adım kendini döner; detay `maybeSingle` ile çözülür.
+// Liste `rpc` (list_public_products) ile tek çağrıdır.
 const maybeSingle = vi.fn();
 type Query = {
   select: (columns: string) => Query;
@@ -23,11 +23,11 @@ const query = {
   eq: vi.fn<Query["eq"]>().mockReturnThis(),
   in: vi.fn<Query["in"]>().mockReturnThis(),
   order: vi.fn().mockReturnThis(),
-  limit,
   maybeSingle,
 };
 const from = vi.fn(() => query);
-const schema = vi.fn(() => ({ from }));
+const rpc = vi.fn();
+const schema = vi.fn(() => ({ from, rpc }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({ schema }) }));
 
 const PRODUCT_ID = "00000000-0000-4000-8000-000000000001";
@@ -42,55 +42,78 @@ afterEach(() => {
 });
 
 describe("listPublishedProducts", () => {
-  it("yalnızca public_products görünümünden, Yayında ürünleri en yeni yayın üstte okur", async () => {
-    limit.mockResolvedValue({ data: [], error: null });
+  it("varsayılanla list_public_products fonksiyonunu aramasız, filtresiz, en yeni sırayla çağırır", async () => {
+    rpc.mockResolvedValue({ data: [], error: null });
     await listPublishedProducts();
 
     expect(schema).toHaveBeenCalledWith("marketplace");
-    expect(from).toHaveBeenCalledExactlyOnceWith("public_products");
-    expect(query.select).toHaveBeenCalledExactlyOnceWith(
-      "id, slug, name, summary, category, maturity",
-    );
-    expect(query.eq).toHaveBeenCalledExactlyOnceWith("status", "published");
-    expect(query.order).toHaveBeenNthCalledWith(1, "published_at", { ascending: false });
-    expect(query.order).toHaveBeenNthCalledWith(2, "id");
-    expect(query.in).not.toHaveBeenCalled();
+    expect(rpc).toHaveBeenCalledExactlyOnceWith("list_public_products", {
+      p_query: "",
+      p_categories: [],
+      p_maturities: [],
+      p_platforms: [],
+      p_sources: [],
+      p_sort: "newest",
+      p_limit: 24,
+    });
+    expect(from).not.toHaveBeenCalled();
   });
 
-  it("seçilen filtrelerin hepsini uygular, boş filtreyi sorguya eklemez (AC-3.4.1-01)", async () => {
-    limit.mockResolvedValue({ data: [], error: null });
+  it("arama metnini, filtreleri ve sıralamayı aynı çağrıda iletir (AC-3.4.1-01, AC-3.4.2-01)", async () => {
+    rpc.mockResolvedValue({ data: [], error: null });
     const filters: ShowcaseQuery = {
+      q: "İstanbul",
       category: ["web", "mobile"],
       maturity: ["beta"],
       platform: [],
       source: ["hackathon"],
-      sort: "newest",
+      sort: "name",
     };
     await listPublishedProducts(filters);
 
-    expect(query.eq).toHaveBeenCalledExactlyOnceWith("status", "published");
-    expect(query.in).toHaveBeenCalledTimes(3);
-    expect(query.in).toHaveBeenCalledWith("category", ["web", "mobile"]);
-    expect(query.in).toHaveBeenCalledWith("maturity", ["beta"]);
-    expect(query.in).toHaveBeenCalledWith("source", ["hackathon"]);
+    expect(rpc).toHaveBeenCalledExactlyOnceWith("list_public_products", {
+      p_query: "İstanbul",
+      p_categories: ["web", "mobile"],
+      p_maturities: ["beta"],
+      p_platforms: [],
+      p_sources: ["hackathon"],
+      p_sort: "name",
+      p_limit: 24,
+    });
   });
 
-  it.each([
-    ["updated", "updated_at", false],
-    ["name", "name_sort_tr", true],
-  ] as const)(
-    "%s sıralamasında %s kolonuna, sonra id'ye göre sıralar",
-    async (sort, column, ascending) => {
-      limit.mockResolvedValue({ data: [], error: null });
-      await listPublishedProducts({ category: [], maturity: [], platform: [], source: [], sort });
+  it("veritabanının alaka sırasını korur", async () => {
+    rpc.mockResolvedValue({
+      data: [
+        { id: "2", slug: "ad-eslesmesi", name: "B", summary: "", category: "", maturity: null },
+        {
+          id: "1",
+          slug: "aciklama-eslesmesi",
+          name: "A",
+          summary: "",
+          category: "",
+          maturity: null,
+        },
+      ],
+      error: null,
+    });
 
-      expect(query.order).toHaveBeenNthCalledWith(1, column, { ascending });
-      expect(query.order).toHaveBeenNthCalledWith(2, "id");
-    },
-  );
+    const result = await listPublishedProducts({
+      q: "harita",
+      category: [],
+      maturity: [],
+      platform: [],
+      source: [],
+      sort: "name",
+    });
+    expect(result.ok && result.data.map((p) => p.slug)).toEqual([
+      "ad-eslesmesi",
+      "aciklama-eslesmesi",
+    ]);
+  });
 
   it("boş alanları doldurur, kimliği ya da adresi olmayan satırı atlar", async () => {
-    limit.mockResolvedValue({
+    rpc.mockResolvedValue({
       data: [
         { id: "1", slug: "a", name: "A", summary: null, category: null, maturity: "beta" },
         { id: null, slug: "b", name: "B", summary: "", category: "", maturity: null },
@@ -106,7 +129,7 @@ describe("listPublishedProducts", () => {
   });
 
   it("hata olursa kullanıcı mesajı döner", async () => {
-    limit.mockResolvedValue({ data: null, error: { message: "permission denied" } });
+    rpc.mockResolvedValue({ data: null, error: { message: "permission denied" } });
     await expect(listPublishedProducts()).resolves.toEqual({
       ok: false,
       error: "Ürünler şu an yüklenemiyor.",
