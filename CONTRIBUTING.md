@@ -7,12 +7,12 @@ Kod kuralları ve mimari: [`AGENTS.md`](AGENTS.md) · Kararlar: [`docs/kararlar.
 ```text
 feature/CU-xxx-ad ──PR (squash)──▶ dev ──yayın PR'ı (merge commit)──▶ main ──▶ Vercel Production (demo)
                                     │
-                                    └─ her push'ta CI ("dev'de testler")
+                                    └─ her push'ta CI ("dev'de testler") + Vercel deploy'u
 ```
 
 | Dal                         | Ne                                                                                                                            | Kim yazar                                                       |
 | --------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
-| `dev`                       | Varsayılan dal, entegrasyon. Kendi Vercel deploy'u yok; yalnızca CI.                                                          | Yalnızca PR ile; merge Tech Lead (yoksa DevOps)                 |
+| `dev`                       | Varsayılan dal, entegrasyon. Her push'ta CI ve Vercel deploy'u.                                                               | Yalnızca PR ile; merge Tech Lead (yoksa DevOps)                 |
 | `main`                      | Demo. Vercel production dalı.                                                                                                 | Yalnızca `dev` → `main` yayın PR'ı ile; onay ve merge Tech Lead |
 | `feature/CU-<id>-<kisa-ad>` | Normal iş. `dev`'den açılır, `dev`'e PR olur.                                                                                 | Developer                                                       |
 | `hotfix/CU-<id>-<kisa-ad>`  | Acil düzeltme. Yine `dev`'den açılır ve `dev`'e gider; Tech Lead öne alır, ardından yayın PR'ı. `main`'e doğrudan hotfix yok. | Developer                                                       |
@@ -34,7 +34,7 @@ gh pr create --base dev --draft --title "CU-z8r3fe7ztc: Giriş sayfası eklendi"
 1. **Dal adı:** `feature/CU-<clickup-id>-<kisa-ad>`. ClickUp ID küçük harf ve rakamdır (ör. `z8r3fe7ztc`).
 2. **PR başlığı:** `CU-<clickup-id>: Türkçe kısa açıklama`. Squash merge'de `dev`'deki commit mesajı bu başlık olur.
 3. **PR şablonunu doldur:** Ne değişti · ClickUp linki · Nasıl test ettim · Migration · AI notu · Ekran görüntüsü.
-4. **Önizleme:** Vercel yalnızca PR'ı olan dalları build eder. Dalı push edince hemen (taslak) PR aç; sonraki push'ta önizleme linki PR'a yorum olarak gelir. PR'dan önceki ilk push'ta build atlanır, bu normaldir.
+4. **Önizleme:** Taslak PR'da önizleme açılmaz. PR'ı "Ready for review" yapınca, kontroller yeşilse ve ekranı etkileyen bir dosya değiştiyse önizleme linki PR'a yorum olarak gelir. Ayrıntı: [Vercel önizlemesi](#vercel-önizlemesi).
 5. **Onay ve merge:** Tech Lead onaylar ve squash merge eder (Tech Lead yoksa DevOps). Onaydan sonra yeni commit gelirse onay düşer. Yorumlar çözülmeden merge olmaz. Merge sonrası dal otomatik silinir.
 
 ## Zorunlu kontroller
@@ -58,6 +58,21 @@ bash .github/scripts/pr-kurallari-test.sh
 3. `pr-baslik` kırmızıysa PR başlığını düzenle; kontrol kendiliğinden yeniden çalışır.
 4. `pr-dal` kırmızıysa dal adı yanlıştır: doğru adla yeni dal aç (`git switch -c feature/CU-...`), push et, eski PR'ı kapat.
 5. Senin değişikliğinle ilgisiz görünen bir hata varsa (ör. `dev`'deki son push CI'ı da kırmızı) Tech Lead'e ve DevOps'a yaz.
+
+## Vercel önizlemesi
+
+Takımın Vercel planında günde 100 deployment hakkı var ve dört squad bu hakkı ortak kullanıyor. Bu yüzden önizleme her push'ta değil, yalnızca gerektiğinde açılır (`.github/workflows/onizleme.yml`):
+
+- Vercel'in kendi Git entegrasyonu (`vercel.json`) yalnızca `dev` ve `main` için açıktır. `feature/…` ve `hotfix/…` dalları Vercel'de kendiliğinden deployment açmaz.
+- PR önizlemesi şu durumların hepsinde açılır:
+  - PR taslak değil;
+  - `kontrol` bu commit için yeşil;
+  - `src/`, `public/`, CSS, `next.config.ts`, `package*.json`, `tsconfig.json`, `vercel.json` ya da `.nvmrc` değişti (test ve `.md` dosyaları sayılmaz);
+  - günlük bütçe aşılmadı (aşağıda).
+- PR'a `preview` etiketi eklenirse taslak ve dosya şartı aranmaz. Etiketi ekleyince önizleme işi yeniden çalışır.
+- **Günlük bütçe:** Takımın son 24 saatteki deployment sayısı 80'e ulaştıysa önizleme açılmaz, etiket de bunu aşamaz (kalan hak `dev` ve `main` için). Marketplace'in kendi sayısı 25'e ulaştıysa yalnızca `preview` etiketli PR önizleme alır. Eşikler repo değişkenidir: `ONIZLEME_TAKIM_SINIRI`, `ONIZLEME_PROJE_PAYI`.
+- Build GitHub'da alınır ve Vercel'e hazır yüklenir; build kırılırsa deployment açılmaz. Önizleme linki PR'a tek bir yorum olarak yazılır, her yeni önizlemede güncellenir.
+- Önizleme atlanınca nedeni `onizleme` işinin özetinde (notice) yazar. Fork ve Dependabot PR'larında önizleme yoktur. `onizleme` zorunlu kontrol değildir; merge'ü engellemez.
 
 ## Yayın (dev → main)
 
