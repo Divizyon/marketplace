@@ -34,7 +34,7 @@ gh pr create --base dev --draft --title "CU-z8r3fe7ztc: Giriş sayfası eklendi"
 1. **Dal adı:** `feature/CU-<clickup-id>-<kisa-ad>`. ClickUp ID küçük harf ve rakamdır (ör. `z8r3fe7ztc`).
 2. **PR başlığı:** `CU-<clickup-id>: Türkçe kısa açıklama`. Squash merge'de `dev`'deki commit mesajı bu başlık olur.
 3. **PR şablonunu doldur:** Ne değişti · ClickUp linki · Nasıl test ettim · Migration · AI notu · Ekran görüntüsü.
-4. **Önizleme:** Taslak PR'da önizleme açılmaz. PR'ı "Ready for review" yapınca, kontroller yeşilse ve ekranı etkileyen bir dosya değiştiyse önizleme linki PR'a yorum olarak gelir. Ayrıntı: [Vercel önizlemesi](#vercel-önizlemesi).
+4. **Önizleme:** Kendiliğinden açılmaz. Gerekirse terminalde `gh pr edit <PR_NO> --add-label preview` çalıştır; kontroller yeşilse link PR'a yorum olarak gelir. Ayrıntı: [Vercel önizlemesi](#vercel-önizlemesi).
 5. **Onay ve merge:** Tech Lead onaylar ve squash merge eder (Tech Lead yoksa DevOps). Onaydan sonra yeni commit gelirse onay düşer. Yorumlar çözülmeden merge olmaz. Merge sonrası dal otomatik silinir.
 
 ## Zorunlu kontroller
@@ -61,18 +61,20 @@ bash .github/scripts/pr-kurallari-test.sh
 
 ## Vercel önizlemesi
 
-Takımın Vercel planında günde 100 deployment hakkı var ve dört squad bu hakkı ortak kullanıyor. Bu yüzden önizleme her push'ta değil, yalnızca gerektiğinde açılır (`.github/workflows/onizleme.yml`):
+Takımın Vercel planında günde 100 deployment hakkı var ve dört squad bu hakkı ortak kullanıyor. Bu yüzden **PR önizlemesi hiçbir zaman kendiliğinden açılmaz; yalnızca elle istenir** (`.github/workflows/onizleme.yml`).
 
-- Vercel'in kendi Git entegrasyonu (`vercel.json`) yalnızca `dev` ve `main` için açıktır. `feature/…` ve `hotfix/…` dalları Vercel'de kendiliğinden deployment açmaz.
-- PR önizlemesi şu durumların hepsinde açılır:
-  - PR taslak değil;
-  - `kontrol` bu commit için yeşil;
-  - `src/`, `public/`, CSS, `next.config.ts`, `package*.json`, `tsconfig.json`, `vercel.json` ya da `.nvmrc` değişti (test ve `.md` dosyaları sayılmaz);
-  - günlük bütçe aşılmadı (aşağıda).
-- PR'a `preview` etiketi eklenirse taslak ve dosya şartı aranmaz. Etiketi ekleyince önizleme işi yeniden çalışır.
-- **Günlük bütçe:** Takımın son 24 saatteki deployment sayısı 80'e ulaştıysa önizleme açılmaz, etiket de bunu aşamaz (kalan hak `dev` ve `main` için). Marketplace'in kendi sayısı 25'e ulaştıysa yalnızca `preview` etiketli PR önizleme alır. Eşikler repo değişkenidir: `ONIZLEME_TAKIM_SINIRI`, `ONIZLEME_PROJE_PAYI`.
-- Build GitHub'da alınır ve Vercel'e hazır yüklenir; build kırılırsa deployment açılmaz. Önizleme linki PR'a tek bir yorum olarak yazılır, her yeni önizlemede güncellenir.
-- Önizleme atlanınca nedeni `onizleme` işinin özetinde (notice) yazar. Fork ve Dependabot PR'larında önizleme yoktur. `onizleme` zorunlu kontrol değildir; merge'ü engellemez.
+- Vercel'in kendi Git entegrasyonu (`vercel.json`) yalnızca `dev` ve `main` için açıktır; bu iki dal merge sonrası kendiliğinden deploy alır. `feature/…` ve `hotfix/…` dalları Vercel'de deployment açmaz.
+- **Önizleme istemek için terminalde kendin çalıştır:**
+
+  ```bash
+  gh pr edit <PR_NO> --add-label preview
+  ```
+
+- Etiket eklenince tek bir önizleme açılır. Etiket iş sonunda kendiliğinden kaldırılır; yeni push'ta önizleme yeniden açılmaz. Yeni commit'i görmek için komutu yeniden çalıştır.
+- Önizleme yalnızca `kontrol` PR'ın son commit'inde yeşilse açılır. Takımın son 24 saatteki deployment sayısı 80'e ulaştıysa açılmaz; kalan hak `dev` ve `main` için ayrılır (eşik: repo değişkeni `ONIZLEME_TAKIM_SINIRI`).
+- Build GitHub'da alınır ve Vercel'e hazır yüklenir; build kırılırsa deployment açılmaz. Önizleme linki PR'a tek bir yorum olarak yazılır. Atlanırsa nedeni `onizleme` işinin özetinde (notice) yazar.
+- **Yapay zekâ araçları önizleme ya da deploy açmaz.** Claude Code, Cursor vb. `preview` etiketini eklemez ve `vercel deploy` / `redeploy` / `promote` çalıştırmaz; gerekirse komutu yazar, sen elle çalıştırırsın. Claude Code için `.claude/settings.json`'da bu komutlar yasaklıdır.
+- Fork ve Dependabot PR'larında önizleme yoktur. `onizleme` zorunlu kontrol değildir; merge'ü engellemez.
 
 ## Yayın (dev → main)
 
