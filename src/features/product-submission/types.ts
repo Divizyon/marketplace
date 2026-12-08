@@ -63,6 +63,27 @@ export type DraftVersion = { id: string; updated_at: string };
 export type SaveDraftState = FormState & { product?: DraftVersion };
 
 /**
+ * Ret kararı: kim ve ne zaman (T-021 · AC-2.3.2-03). `activity_log`'un en son `rejected` ya da
+ * `revision_rejected` kaydından okunur; ürün ve revizyon tablolarında karar veren kolonu yoktur.
+ * TODO(AC-2.3.2-03, Tech Lead kararı): Tech Lead'in ürün ekibine son ret kaydının
+ * gerekçe/zaman/görünen adını döndüren dar veri sözleşmesi gelince `readLatestRejection` ona
+ * geçecek; ad `rejectionActorLabel`'dan (status-bar.ts) eklenecek. `ortak.users` erişimi genişletilmez.
+ */
+export type RejectionDecision = {
+  /** Karar veren Program Ekibi üyesi (`ortak.users.id`). Şimdilik ekranda gösterilmez. */
+  actor_id: string;
+  /** Karar zamanı (UTC). */
+  at: string;
+};
+
+/** Gösterilecek ret: gerekçe (düz metin), işaretli alanlar ve karar. Kayıt yoksa `decision` null. */
+export type RejectionInfo = {
+  reason: string;
+  fields: string[] | null;
+  decision: RejectionDecision | null;
+};
+
+/**
  * Durum çubuğunun verisi (T-022 · US-2.4.1, T-023 · US-2.4.2). Gerekçeler düz metindir.
  * Her alan yalnızca ilgili durumda dolar; gerisi `null`.
  */
@@ -71,12 +92,12 @@ export type StatusBarData = {
   /** En son durum geçişi kaydının zamanı (UTC); kayıt yoksa `null`. */
   last_action_at: string | null;
   /** Taslak + gerekçe (geri çevrilmiş taslak). */
-  rejection: { reason: string; fields: string[] | null } | null;
+  rejection: RejectionInfo | null;
   /** Yayından kaldırıldı: gerekçe ve en son `unpublished` kaydının zamanı. */
   unpublish: { reason: string | null; at: string | null } | null;
   /** Yayında: açık revizyonun durumu ve gösterilecek ret; gösterilecek bir şey yoksa `null`. */
   revision: {
     open_status: OpenRevisionStatus | null;
-    last_rejection: { reason: string; fields: string[] | null } | null;
+    last_rejection: RejectionInfo | null;
   } | null;
 };
