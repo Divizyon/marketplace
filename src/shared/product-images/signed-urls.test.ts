@@ -1,4 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
+vi.mock("server-only", () => ({}));
+
 import { IMAGE_BUCKET } from "./bucket";
 import { SIGNED_URL_TTL_SECONDS, signStorageKeys } from "./signed-urls";
 
