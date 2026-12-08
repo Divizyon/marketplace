@@ -626,6 +626,36 @@ export type Database = {
           },
         ]
       }
+      public_product_technologies: {
+        Row: {
+          product_id: string | null
+          technology_code: string | null
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "product_technologies_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "product_technologies_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "public_products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "product_technologies_technology_code_fkey"
+            columns: ["technology_code"]
+            isOneToOne: false
+            referencedRelation: "technologies"
+            referencedColumns: ["code"]
+          },
+        ]
+      }
       public_products: {
         Row: {
           category: string | null
@@ -761,6 +791,29 @@ export type Database = {
       image_path_product_id: { Args: { p_name: string }; Returns: string }
       is_product_member: { Args: { p_product_id: string }; Returns: boolean }
       is_product_public: { Args: { p_product_id: string }; Returns: boolean }
+      list_public_products: {
+        Args: {
+          p_categories?: string[]
+          p_limit?: number
+          p_maturities?: string[]
+          p_offset?: number
+          p_platforms?: string[]
+          p_query?: string
+          p_sort?: string
+          p_sources?: string[]
+        }
+        Returns: {
+          category: string
+          id: string
+          maturity: string
+          name: string
+          platform: string
+          published_at: string
+          slug: string
+          summary: string
+          updated_at: string
+        }[]
+      }
       reorder_product_images: {
         Args: { p_ordered_ids: string[]; p_product_id: string }
         Returns: boolean
@@ -786,6 +839,7 @@ export type Database = {
           updated_at: string
         }[]
       }
+      search_normalize: { Args: { p_text: string }; Returns: string }
       set_product_maturity: {
         Args: { p_maturity: string; p_product_id: string; p_updated_at: string }
         Returns: string
