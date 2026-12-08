@@ -1,3 +1,4 @@
+import { COVER_MISSING_MESSAGE, GALLERY_LIMITS } from "@/shared/product-rules/images";
 import type { ProductStatus } from "@/shared/product-status";
 import type { CropArea, ImageSize } from "./image-types";
 
@@ -33,8 +34,11 @@ export const COVER_ASPECT_TOLERANCE = 0.01;
 /** Uzun kenar en fazla 2.000 px'e küçültülür, büyütülmez (AC-1.2.1-03). */
 export const MAX_LONG_EDGE = 2000;
 
-/** Galeri 2–8, toplam en fazla 9 (ADR v8 §4.3). Üst sınırı veritabanı tetikleyicisi de korur. */
-export const GALLERY_LIMITS = { min: 2, max: 8 } as const;
+/**
+ * Galeri 2–8, toplam en fazla 9 (ADR v8 §4.3). `GALLERY_LIMITS` `shared/product-rules/images.ts`'tedir
+ * (T-058; gönderim kontrolü de kullanır); buradan da dışa açılır.
+ */
+export { GALLERY_LIMITS };
 export const MAX_IMAGES_PER_PRODUCT = 9;
 
 /** Kapağın sırası her zaman 0; galeri 1'den başlar (divizyon-veri · `product_images.position`). */
@@ -63,7 +67,7 @@ export const IMAGE_MESSAGES = {
     "Bu ürünün kapak görseli zaten var. Kapağı değiştirmek için önce mevcut kapağı silmeniz gerekir.",
   galleryFull: `Galeride en fazla ${GALLERY_LIMITS.max} görsel olabilir.`,
   productFull: `Bir üründe en fazla ${MAX_IMAGES_PER_PRODUCT} görsel olabilir.`,
-  coverMissing: "Kapak görseli ekleyin.",
+  coverMissing: COVER_MISSING_MESSAGE,
 } as const;
 
 /**
