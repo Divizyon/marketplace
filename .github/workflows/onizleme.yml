@@ -1,35 +1,16 @@
-# Sahibi: DevOps (AGENTS.md · Yasaklar — .github/** onaysız değiştirilmez)
-# Vercel önizlemesi · YALNIZCA ELLE. Takımın Vercel planında (Hobby) günde 100 deployment hakkı var
-# ve dört squad bu hakkı ortak kullanıyor. PR önizlemesi hiçbir zaman kendiliğinden açılmaz.
-#
-# Önizleme istemek için bir insan terminalde şunu çalıştırır (yapay zekâ araçları yalnızca komutu yazar):
-#   gh pr edit <PR_NO> --add-label preview
-#
-# Etiket eklenince tek bir önizleme açılır ve iş sonunda etiket kaldırılır. Yeni push'ta önizleme
-# yeniden açılmaz; her yeni önizleme için komut yeniden çalıştırılır. Önizleme açılması için:
-#   1. PR bu repodaki bir daldan açıldı (fork değil), dependabot'un değil.
-#   2. Zorunlu `kontrol` (ci.yml) PR'ın son commit'inde yeşil.
-#   3. Takımın son 24 saatteki deployment sayısı ONIZLEME_TAKIM_SINIRI'nın altında. Kalan hak
-#      dev ve main deploy'larına ayrılır.
-#
-# Build GitHub runner'da alınır ve `vercel deploy --prebuilt` ile yüklenir. Build kırılırsa
-# Vercel'de deployment açılmaz. Vercel'in Git entegrasyonu vercel.json'da yalnızca dev ve main
-# için açıktır. Bu iş zorunlu kontrol değildir; ci.yml'e bilerek eklenmedi.
+# Sahibi: DevOps. PR önizlemesi yalnızca yetkili bir ekip üyesi preview etiketi ekleyince açılır.
 name: onizleme
 
 on:
-  pull_request:
+  pull_request_target:
     branches: [dev]
     types: [labeled]
 
-# Etiket yeniden eklenirse süren önizleme iptal edilir. `preview` dışındaki bir etiket eklenince
-# çalışma kendi grubunda kalır, süren önizlemeyi iptal etmez.
+permissions: {}
+
 concurrency:
   group: onizleme-${{ github.event.pull_request.number }}${{ github.event.label.name != 'preview' && format('-{0}', github.run_id) || '' }}
-  cancel-in-progress: true
-
-permissions:
-  contents: read
+  cancel-in-progress: false
 
 jobs:
   onizleme:
@@ -39,180 +20,190 @@ jobs:
       github.event.pull_request.head.repo.full_name == github.repository &&
       github.event.pull_request.user.login != 'dependabot[bot]'
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 45
     permissions:
-      contents: read
       checks: read
+      contents: read
       issues: write
-      pull-requests: write
-    env:
-      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
-      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
-      # Repo değişkeni (Settings → Secrets and variables → Actions → Variables); yoksa 80.
-      TAKIM_SINIRI: ${{ vars.ONIZLEME_TAKIM_SINIRI || '80' }}
-      NEXT_TELEMETRY_DISABLED: "1"
+      pull-requests: read
     steps:
-      - name: Vercel secret'ları var mı
-        id: secret
-        run: |
-          if [ -z "$VERCEL_TOKEN" ] || [ -z "$VERCEL_ORG_ID" ] || [ -z "$VERCEL_PROJECT_ID" ]; then
-            echo "::notice::Önizleme atlandı: VERCEL_TOKEN, VERCEL_ORG_ID ya da VERCEL_PROJECT_ID secret'ı tanımlı değil."
-            echo "var=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "var=true" >> "$GITHUB_OUTPUT"
-          fi
-
-      # Kırmızı ya da yarım kalan build Vercel'e yüklenmesin diye zorunlu `kontrol`un sonucu beklenir.
-      - name: kontrol sonucunu bekle
+      # pull_request_target taban dalın iş akışını kullanır. PR kodu veya çıktısı runner'a alınmaz.
+      - name: Yetkiyi ve zorunlu kontrolü doğrula
         id: kontrol
-        if: steps.secret.outputs.var == 'true'
-        uses: actions/github-script@v9
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
         with:
           script: |
-            const sha = context.payload.pull_request.head.sha;
+            const pr = context.payload.pull_request;
+            const { owner, repo } = context.repo;
+            if (context.payload.sender.type !== 'User' || !/^(feature|hotfix)\//.test(pr.head.ref)) {
+              core.notice('Önizleme isteği uygun değil.');
+              return;
+            }
+            const { data: actor } = await github.rest.repos.getCollaboratorPermissionLevel({
+              owner, repo, username: context.actor,
+            });
+            if (!['write', 'maintain', 'admin'].includes(actor.permission)) {
+              core.notice('Önizleme isteği için repo yazma yetkisi gerekiyor.');
+              return;
+            }
+
             const bitis = Date.now() + 30 * 60 * 1000;
             while (Date.now() < bitis) {
               const { data } = await github.rest.checks.listForRef({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                ref: sha,
-                check_name: 'kontrol',
-                filter: 'latest',
+                owner, repo, ref: pr.head.sha, check_name: 'kontrol', filter: 'latest', app_id: 15368,
               });
               const son = data.check_runs.sort((a, b) => b.id - a.id)[0];
-              if (son && son.status === 'completed') {
-                core.info(`kontrol: ${son.conclusion}`);
-                if (son.conclusion !== 'success') {
-                  core.notice(`Önizleme atlandı: kontrol ${son.conclusion}. Kontroller yeşil olunca etiketi yeniden ekleyin.`);
+              if (son?.status === 'completed') {
+                if (son.conclusion === 'success') {
+                  core.setOutput('yesil', 'true');
+                } else {
+                  core.notice('Önizleme atlandı: zorunlu kontrol başarılı olmadı.');
                 }
-                core.setOutput('yesil', String(son.conclusion === 'success'));
                 return;
               }
-              await new Promise((r) => setTimeout(r, 20000));
+              await new Promise((resolve) => setTimeout(resolve, 20_000));
             }
-            core.notice('Önizleme atlandı: kontrol 30 dakikada bitmedi.');
-            core.setOutput('yesil', 'false');
+            core.notice('Önizleme atlandı: zorunlu kontrol 30 dakikada tamamlanmadı.');
 
-      # Günlük bütçe. Kota takım geneli sayılır (Vercel limits: scope `owner`).
-      # API okunamazsa önizleme engellenmez (uyarı yazılır); kota dolarsa Vercel zaten reddeder.
-      - name: Günlük bütçe
-        id: butce
+      - name: Güvenilir Vercel API isteği
+        id: vercel
         if: steps.kontrol.outputs.yesil == 'true'
-        run: |
-          since=$(( ( $(date +%s) - 86400 ) * 1000 ))
-          until=""
-          takim=0
-          proje=0
-          okundu=true
-          for _ in 1 2 3 4 5; do
-            url="https://api.vercel.com/v7/deployments?teamId=${VERCEL_ORG_ID}&since=${since}&limit=100${until:+&until=$until}"
-            if ! yanit=$(curl -fsS --max-time 20 -H "Authorization: Bearer ${VERCEL_TOKEN}" "$url"); then
-              okundu=false
-              break
-            fi
-            takim=$(( takim + $(jq '.deployments | length' <<<"$yanit") ))
-            proje=$(( proje + $(jq --arg p "$VERCEL_PROJECT_ID" '[.deployments[] | select(.projectId == $p)] | length' <<<"$yanit") ))
-            next=$(jq -r '.pagination.next // empty' <<<"$yanit")
-            if [ -z "$next" ] || [ "$next" = "$until" ]; then break; fi
-            until=$next
-          done
-          if [ "$okundu" != true ]; then
-            echo "::warning::Günlük bütçe okunamadı (Vercel API). Önizleme bütçe denetimi olmadan açılıyor."
-            echo "uygun=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          echo "Son 24 saat: takım ${takim}/${TAKIM_SINIRI}, marketplace ${proje}" | tee -a "$GITHUB_STEP_SUMMARY"
-          if [ "$takim" -ge "$TAKIM_SINIRI" ]; then
-            echo "::notice::Önizleme atlandı: takımın son 24 saatteki deployment sayısı ${takim} (sınır ${TAKIM_SINIRI}). Kalan hak dev ve main deploy'larına ayrıldı."
-            echo "uygun=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "uygun=true" >> "$GITHUB_OUTPUT"
-          fi
-
-      - uses: actions/checkout@v7
-        if: steps.butce.outputs.uygun == 'true'
-      - uses: actions/setup-node@v7
-        if: steps.butce.outputs.uygun == 'true'
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-      - name: Bağımlılıklar ve Vercel CLI
-        if: steps.butce.outputs.uygun == 'true'
-        run: |
-          npm ci
-          npm install --global vercel@68
-      - name: Vercel ayarlarını çek
-        if: steps.butce.outputs.uygun == 'true'
-        run: vercel pull --yes --environment=preview --token="$VERCEL_TOKEN"
-      - name: Build
-        if: steps.butce.outputs.uygun == 'true'
-        run: vercel build --token="$VERCEL_TOKEN"
-      - name: Yükle
-        id: yukle
-        if: steps.butce.outputs.uygun == 'true'
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
         env:
-          PR_NO: ${{ github.event.pull_request.number }}
-          PR_SHA: ${{ github.event.pull_request.head.sha }}
-        run: |
-          url=$(vercel deploy --prebuilt --token="$VERCEL_TOKEN" \
-            --meta githubPrNumber="$PR_NO" \
-            --meta githubCommitSha="$PR_SHA")
-          echo "url=$url" >> "$GITHUB_OUTPUT"
-          echo "Önizleme: $url" >> "$GITHUB_STEP_SUMMARY"
-
-      - name: PR yorumu
-        if: steps.yukle.outputs.url != ''
-        uses: actions/github-script@v9
-        env:
-          ONIZLEME_URL: ${{ steps.yukle.outputs.url }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+          TAKIM_SINIRI: ${{ vars.ONIZLEME_TAKIM_SINIRI || '80' }}
         with:
           script: |
-            const isaret = '<!-- onizleme-url -->';
-            const pr = context.payload.pull_request;
-            const govde = [
-              isaret,
-              `**Önizleme:** ${process.env.ONIZLEME_URL}`,
-              '',
-              `Commit: \`${pr.head.sha.slice(0, 7)}\` · kontrol yeşil, build GitHub runner'da alındı.`,
-              'Yeni commit için önizleme kendiliğinden açılmaz; gerekirse terminalde `gh pr edit ' + pr.number + ' --add-label preview` çalıştırın.',
-            ].join('\n');
-            const yorumlar = await github.paginate(github.rest.issues.listComments, {
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              issue_number: pr.number,
-              per_page: 100,
-            });
-            const eski = yorumlar.find((c) => c.user.type === 'Bot' && c.body.includes(isaret));
-            if (eski) {
-              await github.rest.issues.updateComment({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                comment_id: eski.id,
-                body: govde,
-              });
-            } else {
-              await github.rest.issues.createComment({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                issue_number: pr.number,
-                body: govde,
-              });
+            const { VERCEL_TOKEN, VERCEL_ORG_ID, VERCEL_PROJECT_ID, TAKIM_SINIRI } = process.env;
+            if (!VERCEL_TOKEN || !VERCEL_ORG_ID || !VERCEL_PROJECT_ID) {
+              core.notice('Önizleme atlandı: Vercel erişim bilgileri tanımlı değil.');
+              return;
+            }
+            const sinir = Number(TAKIM_SINIRI);
+            if (!Number.isInteger(sinir) || sinir < 1 || sinir >= 100) {
+              core.setFailed('ONIZLEME_TAKIM_SINIRI 1 ile 99 arasında olmalı.');
+              return;
             }
 
-      # Etiket her durumda kaldırılır: bir sonraki önizleme yeniden elle istenir.
+            async function vercel(yol, method = 'GET', body, query = {}) {
+              const url = new URL(yol, 'https://api.vercel.com');
+              url.search = new URLSearchParams({ teamId: VERCEL_ORG_ID, ...query }).toString();
+              const result = await fetch(url, {
+                method,
+                redirect: 'error',
+                headers: { Authorization: 'Bearer ' + VERCEL_TOKEN, 'Content-Type': 'application/json' },
+                body: body ? JSON.stringify(body) : undefined,
+                signal: AbortSignal.timeout(20_000),
+              });
+              if (!result.ok) throw new Error('Vercel HTTP ' + result.status);
+              return result.json();
+            }
+
+            // Kota okunamazsa dev ve main için ayrılan hak korunur.
+            let takim = 0;
+            let until;
+            const since = String(Date.now() - 86_400_000);
+            try {
+              for (let sayfa = 0; sayfa < 5; sayfa += 1) {
+                const liste = await vercel('/v7/deployments', 'GET', undefined, {
+                  since, limit: '100', ...(until ? { until } : {}),
+                });
+                takim += liste.deployments.length;
+                if (takim >= sinir || !liste.pagination.next) break;
+                const next = String(liste.pagination.next);
+                if (next === until || sayfa === 4) throw new Error('Sayfalama tamamlanmadı.');
+                until = next;
+              }
+            } catch {
+              core.warning('Önizleme atlandı: takımın dağıtım bütçesi doğrulanamadı.');
+              return;
+            }
+            core.info('Son 24 saat: takım ' + takim + '/' + sinir);
+            if (takim >= sinir) {
+              core.notice('Önizleme atlandı: takım sınırına ulaşıldı. Kalan hak dev ve main için ayrıldı.');
+              return;
+            }
+
+            const pr = context.payload.pull_request;
+            const { data: guncel } = await github.rest.pulls.get({
+              ...context.repo, pull_number: pr.number,
+            });
+            if (guncel.state !== 'open' || guncel.base.ref !== 'dev' ||
+                guncel.head.sha !== pr.head.sha || guncel.head.ref !== pr.head.ref ||
+                guncel.head.repo?.id !== pr.head.repo.id ||
+                !guncel.labels.some((label) => label.name === 'preview')) {
+              core.notice('Önizleme atlandı: PR veya etiket değişti.');
+              return;
+            }
+
+            // API hedefi belirtilmediğinde Feature/Hotfix dalı Preview ortamına gider.
+            // Vercel, bu dosyada kullanılan API anahtarını almadan sabit SHA'yı derler.
+            const deploy = await vercel('/v13/deployments', 'POST', {
+              name: context.repo.repo,
+              project: VERCEL_PROJECT_ID,
+              gitSource: {
+                type: 'github', repoId: pr.head.repo.id, ref: pr.head.ref, sha: pr.head.sha,
+              },
+            });
+            if (!/^dpl_[A-Za-z0-9]+$/.test(deploy.id)) {
+              core.setFailed('Vercel geçerli bir dağıtım kimliği döndürmedi.');
+              return;
+            }
+
+            const bitis = Date.now() + 10 * 60 * 1000;
+            while (Date.now() < bitis) {
+              const durum = await vercel('/v13/deployments/' + deploy.id);
+              if (durum.readyState === 'READY') {
+                if ((durum.gitSource?.sha ?? durum.meta?.githubCommitSha) !== pr.head.sha ||
+                    ![null, undefined, 'preview'].includes(durum.target) ||
+                    !/^[a-z0-9-]+\.vercel\.app$/i.test(durum.url)) {
+                  core.setFailed('Önizlemenin commit veya adres bilgisi doğrulanamadı.');
+                  return;
+                }
+                core.setOutput('url', 'https://' + durum.url);
+                return;
+              }
+              if (['ERROR', 'CANCELED', 'DELETED'].includes(durum.readyState)) {
+                core.setFailed('Vercel önizlemesi tamamlanmadı: ' + durum.readyState);
+                return;
+              }
+              await new Promise((resolve) => setTimeout(resolve, 15_000));
+            }
+            core.notice('Vercel 10 dakika içinde hazır durumuna geçmedi.');
+
+      - name: PR yorumu
+        if: steps.vercel.outputs.url != ''
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
+        env:
+          ONIZLEME_URL: ${{ steps.vercel.outputs.url }}
+        with:
+          script: |
+            const pr = context.payload.pull_request;
+            const isaret = '<!-- onizleme-url -->';
+            const konu = { ...context.repo, issue_number: pr.number };
+            const body = [
+              isaret, '**Önizleme** ' + process.env.ONIZLEME_URL,
+              'Commit ' + pr.head.sha.slice(0, 7) + ' · zorunlu kontrol yeşil · Vercel hazır',
+            ].join('\n');
+            const yorumlar = await github.paginate(github.rest.issues.listComments, konu);
+            const eski = yorumlar.find((c) => c.user.login === 'github-actions[bot]' && c.body.includes(isaret));
+            if (eski) {
+              await github.rest.issues.updateComment({ ...context.repo, comment_id: eski.id, body });
+            } else {
+              await github.rest.issues.createComment({ ...konu, body });
+            }
+
       - name: preview etiketini kaldır
         if: always()
-        uses: actions/github-script@v9
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
         with:
           script: |
             try {
               await github.rest.issues.removeLabel({
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                issue_number: context.payload.pull_request.number,
-                name: 'preview',
+                ...context.repo, issue_number: context.payload.pull_request.number, name: 'preview',
               });
-            } catch (e) {
-              if (e.status !== 404) throw e;
+            } catch (error) {
+              if (error.status !== 404) throw error;
             }

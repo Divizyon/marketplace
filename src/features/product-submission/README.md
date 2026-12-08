@@ -87,7 +87,7 @@ açık (`draft` ya da `pending`) revizyon olur. Kararlar Tech Lead ile 5 Ara'da 
 
 - **`changes`:** yalnızca değişen alanları taşır. **Olmayan anahtar = değişmedi**; onayda yalnızca
   gelen anahtarlar yazılır. `null` "alan temizlendi" demektir.
-- **Ad kümesi tek kaynak:** `revision-types.ts` · `REVISION_FIELDS`. `changes` anahtarları,
+- **Ad kümesi tek kaynak:** `shared/revision/revision-fields.ts` · `REVISION_FIELDS`. `changes` anahtarları,
   `changed_fields` ve `rejected_fields` aynı adları kullanır; `products` alanlarında ad kolon adıdır.
   Bir ad eklenir ya da değişirse `apply_product_revision` ve `RejectionNotice` de güncellenir.
 - **`REVISION_FIELDS` ile DB'deki `revision_fields()` aynı tutulmalı:** ikisi aynı ad kümesidir;
@@ -131,8 +131,9 @@ açık (`draft` ya da `pending`) revizyon olur. Kararlar Tech Lead ile 5 Ara'da 
 
 | Dosya                                                                 | İş                                                                                 |
 | --------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| `revision-types.ts`                                                   | Ad kümesi (`REVISION_FIELDS`), durum kodları, tipler                               |
-| `revision-diff.ts`                                                    | `diffRevision`: yayındaki ve düzenlenmiş değerlerden `changes` ve `changed_fields` |
+| `revision-types.ts`                                                   | Revizyon durum kodları ve action tipleri                                           |
+| `shared/revision/revision-fields.ts`                                  | Ad kümesi (`REVISION_FIELDS`) ve değer tipleri (inceleme tarafıyla ortak)          |
+| `shared/revision/revision-diff.ts`                                    | `diffRevision`: yayındaki ve düzenlenmiş değerlerden `changes` ve `changed_fields` |
 | `revision-schemas.ts`                                                 | Gizli alanlar, form verisinin doğrulamaya hazırlanması, `toRevisionValues`         |
 | `revision-queries.ts`                                                 | Yayındaki değerler, açık revizyon, son geri çevrilen revizyon                      |
 | `revision-form.ts`                                                    | Formun açılış değerleri ve görünüm (`edit` / `pending`)                            |

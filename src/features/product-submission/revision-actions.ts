@@ -7,7 +7,7 @@ import { refresh } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import type { FormState } from "@/shared/result";
 import { hasLiveEligibleLink, listProductFormOptions } from "./queries";
-import { diffRevision } from "./revision-diff";
+import { diffRevision } from "@/shared/revision/revision-diff";
 import { getOpenRevision, getPublishedRevisionValues } from "./revision-queries";
 import {
   saveProductRevision,
