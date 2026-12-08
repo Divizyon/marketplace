@@ -21,10 +21,7 @@ export type PreviewState = {
 /** B-15: saklı kontrol sonucu; `null` "kontrol edilmedi". */
 export type LinkCheckStatus = "ok" | "failed";
 
-/**
- * Ürün görseli. İmzalı URL üreten kod product-submission'da; shared'a taşınması Tech Lead kararı
- * bekliyor (README · Bekleyen önkoşul). `url` o gelene kadar `null`, ProductDetail galeriyi çizmez.
- */
+/** Ürün görseli. `url` kısa ömürlü imzalı URL; üretilemediyse `null` ve ProductDetail çizmez. */
 export type PreviewImage = { id: string; kind: string; position: number; url: string | null };
 
 export type PreviewLink = {
@@ -67,6 +64,8 @@ export type ReviewPreviewData = {
   content: PreviewContent;
   /** Bekleyen revizyonda `diffRevision` sonucu; diğer durumlarda boş. */
   changed_fields: RevisionField[];
+  /** `checkProductSubmission` hata mesajları; boşsa zorunlu alanlar tamam. Görseller denetlenmez. */
+  submission_errors: string[];
   state: PreviewState;
   /** Yayındaki üründe en son revizyon; diğer durumlarda `null`. */
   revision: { id: string; status: string; submitted_at: string | null } | null;

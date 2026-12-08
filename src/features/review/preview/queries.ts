@@ -7,6 +7,8 @@ import {
   type Maturity,
   type ProductStatus,
 } from "@/shared/product-status";
+import { signStorageKeys } from "@/shared/product-images/signed-urls";
+import { checkProductSubmission } from "@/shared/product-rules/fields";
 import { fail, ok, type Result } from "@/shared/result";
 import type { RevisionField, RevisionValues } from "@/shared/revision/revision-fields";
 import { buildRevisionPreview } from "./revision-preview";
@@ -26,9 +28,18 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  * (`diffRevision`) tüm REVISION_FIELDS değerlerini istediği için okunur.
  */
 const PRODUCT_COLUMNS =
-  "id, slug, name, summary, description, category, platform, source, partner_id, support_email, status, maturity, updated_at, video_url, product_links(link_type, title, url, check_status, checked_at), product_images(id, kind, position), product_technologies(technology_code)" as const;
+  "id, slug, name, summary, description, category, platform, source, partner_id, support_email, status, maturity, updated_at, video_url, product_links(link_type, title, url, check_status, checked_at), product_images(id, kind, position, storage_key), product_technologies(technology_code)" as const;
 
 const REVISION_COLUMNS = "id, status, submitted_at, changes" as const;
+
+/** Ürün düzenleme sayfasıyla aynı sıra: kapak önce, sonra galeri `position` sırasıyla. */
+function byKindThenPosition(
+  a: { kind: string; position: number },
+  b: { kind: string; position: number },
+): number {
+  if (a.kind !== b.kind) return a.kind === "cover" ? -1 : 1;
+  return a.position - b.position;
+}
 
 function isProductStatus(value: string): value is ProductStatus {
   return Object.hasOwn(PRODUCT_STATUS_LABELS, value);
@@ -152,6 +163,7 @@ export async function getReviewPreview(productId: string): Promise<Result<Review
   const latestRevision = revision.data;
   let content = toContent(published);
   let changed_fields: RevisionField[] = [];
+  let checked: RevisionValues = published;
 
   // Yalnızca bekleyen revizyon uygulanır: onaylanmış revizyon zaten products'ta, geri çekilmiş ya
   // da geri çevrilmiş revizyon vitrine çıkmayacak.
@@ -165,7 +177,24 @@ export async function getReviewPreview(productId: string): Promise<Result<Review
     }
     content = toContent(preview.edited);
     changed_fields = preview.changed_fields;
+    checked = preview.edited;
   }
+
+  // Zorunlu alanlar (shared/product-rules): ürün ekibinin gönderimde gördüğü kuralın aynısı.
+  // Revizyonda onaydan sonra yayına çıkacak değerler denetlenir; slug ve maturity revizyona girmez.
+  // TODO(T-058 kalan PR): görsel kuralları (GALLERY_LIMITS, submission-checklist) shared'a gelince
+  // eklenecek; şimdilik kapak ve galeri denetlenmez.
+  const submission_errors = Object.values(
+    checkProductSubmission({ ...checked, slug: row.slug, maturity: row.maturity }),
+  ).filter((message): message is string => Boolean(message));
+
+  // Görseller: yetki fonksiyonun başında denetlendi (requireProgramTeam); imza kullanıcının
+  // oturumuyla üretilir, Storage kuralı ayrıca uygulanır. Üretilemeyen URL `null`, çizilmez.
+  const imageRows = [...row.product_images].sort(byKindThenPosition);
+  const imageUrls = await signStorageKeys(
+    supabase,
+    imageRows.map((image) => image.storage_key),
+  );
 
   return ok({
     kind: "found",
@@ -180,6 +209,7 @@ export async function getReviewPreview(productId: string): Promise<Result<Review
       },
       content,
       changed_fields,
+      submission_errors,
       state: resolvePreviewState(row.status, latestRevision?.status ?? null),
       revision: latestRevision
         ? {
@@ -188,11 +218,12 @@ export async function getReviewPreview(productId: string): Promise<Result<Review
             submitted_at: latestRevision.submitted_at,
           }
         : null,
-      // Açık nokta: imzalı görsel URL'si product-submission'da; shared'a taşınması Tech Lead
-      // kararı bekliyor. O zamana kadar `url: null`; bucket adı tahmin edilmez.
-      images: [...row.product_images]
-        .sort((a, b) => a.position - b.position)
-        .map((image) => ({ id: image.id, kind: image.kind, position: image.position, url: null })),
+      images: imageRows.map((image) => ({
+        id: image.id,
+        kind: image.kind,
+        position: image.position,
+        url: imageUrls.get(image.storage_key) ?? null,
+      })),
       links,
     },
   });

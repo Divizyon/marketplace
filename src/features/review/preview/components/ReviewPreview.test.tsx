@@ -22,9 +22,13 @@ const base: ReviewPreviewData = {
     video_url: null,
   },
   changed_fields: [],
+  submission_errors: [],
   state: { kind: "submission", actionable: true, notice: null },
   revision: null,
-  images: [{ id: "img-1", kind: "cover", position: 1, url: null }],
+  images: [
+    { id: "img-1", kind: "cover", position: 1, url: "https://signed.example/cover.webp" },
+    { id: "img-2", kind: "gallery", position: 1, url: null },
+  ],
   links: [
     {
       link_type: "live_demo",
@@ -104,8 +108,13 @@ describe("ReviewPreview", () => {
       "href",
       "mailto:destek@ornek.com",
     );
-    // İmzalı URL yok: galeri çizilmez.
-    expect(within(detail).queryByRole("heading", { name: "Görseller" })).toBeNull();
+    // İmzalı URL'si olan görsel çizilir, `null` olan çizilmez.
+    expect(within(detail).getByRole("heading", { name: "Görseller" })).toBeInTheDocument();
+    expect(within(detail).getAllByRole("img")).toHaveLength(1);
+    expect(within(detail).getByRole("img")).toHaveAttribute(
+      "src",
+      "https://signed.example/cover.webp",
+    );
     expect(within(detail).queryByRole("heading", { name: "Ürün ekibi" })).toBeNull();
     expect(within(detail).queryByText("Değişti")).toBeNull();
   });
@@ -123,6 +132,40 @@ describe("ReviewPreview", () => {
     ).toBeInTheDocument();
     // Yalnızca sayfada gösterilen alan değişti: not yok.
     expect(within(panel()).queryByText(NOT_ON_PAGE_NOTE)).toBeNull();
+  });
+
+  it("yan panelde zorunlu alan sonucu ve görsel kuralları notu görünür", () => {
+    const { rerender } = render(<ReviewPreview preview={base} />);
+    expect(within(panel()).getByText("Zorunlu alanlar tamam.")).toBeInTheDocument();
+    expect(
+      within(panel()).getByText("Görsel kuralları (kapak, galeri) bu listede henüz denetlenmiyor."),
+    ).toBeInTheDocument();
+
+    rerender(
+      <ReviewPreview
+        preview={{
+          ...base,
+          submission_errors: ["Özet en az 20 karakter olmalı.", "Sayfa adresi zorunludur."],
+        }}
+      />,
+    );
+    expect(within(panel()).queryByText("Zorunlu alanlar tamam.")).toBeNull();
+    expect(within(panel()).getByText("Özet en az 20 karakter olmalı.")).toBeInTheDocument();
+    expect(within(panel()).getByText("Sayfa adresi zorunludur.")).toBeInTheDocument();
+  });
+
+  it("değişen alanların adları shared FIELD_LABELS ile listelenir", () => {
+    render(
+      <ReviewPreview
+        preview={{ ...pendingRevision, changed_fields: ["summary", "video_url", "technologies"] }}
+      />,
+    );
+    const names = within(panel()).getByRole("list", { name: "Değişen alan adları" });
+    expect(
+      within(names)
+        .getAllByRole("listitem")
+        .map((li) => li.textContent),
+    ).toEqual(["Özet", "Tanıtım videosu", "Teknoloji etiketleri"]);
   });
 
   it("sayfada gösterilmeyen bir alan değiştiyse yan panelde not çıkar", () => {

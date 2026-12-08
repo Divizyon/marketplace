@@ -31,6 +31,13 @@ function builder(key: string): Builder {
   return b;
 }
 
+// İmzalama ortak yardımcıda (#75); burada taklit edilir, sırası ve anahtarları denetlenir.
+const signStorageKeys = vi.fn();
+vi.mock("@/shared/product-images/signed-urls", () => ({
+  signStorageKeys: (...args: unknown[]) => signStorageKeys(...args),
+}));
+const UNSIGNABLE_KEY = "products/p1/gallery-2.webp";
+
 const schema = vi.fn((name: string) => ({ from: (table: string) => builder(`${name}.${table}`) }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({ schema }) }));
 
@@ -68,9 +75,11 @@ const productRow = {
       checked_at: "2026-12-05T09:00:00Z",
     },
   ],
+  // Kapak position'ı galeriden büyük: sıralama yine kapak önce olmalı (ürün düzenleme sayfası gibi).
   product_images: [
-    { id: "img-2", kind: "gallery", position: 2 },
-    { id: "img-1", kind: "cover", position: 1 },
+    { id: "img-g2", kind: "gallery", position: 2, storage_key: UNSIGNABLE_KEY },
+    { id: "img-c", kind: "cover", position: 3, storage_key: "products/p1/cover.webp" },
+    { id: "img-g1", kind: "gallery", position: 1, storage_key: "products/p1/gallery-1.webp" },
   ],
   product_technologies: [{ technology_code: "react" }, { technology_code: "postgres" }],
 };
@@ -99,6 +108,11 @@ beforeEach(() => {
   vi.clearAllMocks();
   builders = {};
   requireProgramTeam.mockResolvedValue(undefined);
+  signStorageKeys.mockImplementation(async (_client: unknown, keys: string[]) => {
+    return new Map(
+      keys.map((key) => [key, key === UNSIGNABLE_KEY ? null : `https://signed.example/${key}`]),
+    );
+  });
   vi.spyOn(console, "error").mockImplementation(() => {});
   seed();
 });
@@ -112,6 +126,7 @@ describe("getReviewPreview · yetki (AC-2.2.1-02)", () => {
     requireProgramTeam.mockRejectedValue(new Error("Yetkisiz"));
     await expect(getReviewPreview(PRODUCT_ID)).rejects.toThrow("Yetkisiz");
     expect(schema).not.toHaveBeenCalled();
+    expect(signStorageKeys).not.toHaveBeenCalled();
   });
 
   it("geçersiz kimlikte veritabanına gitmeden not_found döner", async () => {
@@ -131,7 +146,7 @@ describe("getReviewPreview · okuma", () => {
     const columns = products.select.mock.calls[0][0] as string;
     expect(columns).not.toContain("*");
     expect(columns).toContain("product_links(link_type, title, url, check_status, checked_at)");
-    expect(columns).toContain("product_images(id, kind, position)");
+    expect(columns).toContain("product_images(id, kind, position, storage_key)");
     expect(columns).toContain("product_technologies(technology_code)");
     // Ekip okunmaz: görünürlük kararı açık (A1).
     expect(columns).not.toContain("product_members");
@@ -181,13 +196,46 @@ describe("getReviewPreview · okuma", () => {
       ["live_demo", "Canlı demo", "ok"],
       ["source_code", "Kaynak kod", null],
     ]);
+    // Kapak önce, galeri position sırasıyla; imzalanamayan görsel `null`.
     expect(preview.images.map((i) => [i.id, i.url])).toEqual([
-      ["img-1", null],
-      ["img-2", null],
+      ["img-c", "https://signed.example/products/p1/cover.webp"],
+      ["img-g1", "https://signed.example/products/p1/gallery-1.webp"],
+      ["img-g2", null],
     ]);
     expect(preview).not.toHaveProperty("members");
     expect(schema).not.toHaveBeenCalledWith("ortak");
     expect(builders["marketplace.project_roles"]).toBeUndefined();
+  });
+
+  it("görseller Program Ekibi kontrolünden sonra, kullanıcının oturumuyla imzalanır", async () => {
+    await found();
+    expect(signStorageKeys).toHaveBeenCalledOnce();
+    const [client, keys] = signStorageKeys.mock.calls[0];
+    expect(client).toHaveProperty("schema", schema);
+    expect(keys).toEqual(["products/p1/cover.webp", "products/p1/gallery-1.webp", UNSIGNABLE_KEY]);
+    expect(requireProgramTeam.mock.invocationCallOrder[0]).toBeLessThan(
+      signStorageKeys.mock.invocationCallOrder[0],
+    );
+  });
+
+  it("zorunlu alanlar ortak gönderim kuralıyla denetlenir", async () => {
+    expect((await found()).submission_errors).toEqual([
+      "Özet en az 20 karakter olmalı.",
+      "Açıklama en az 300 karakter olmalı.",
+    ]);
+
+    seed({
+      "marketplace.products": {
+        data: {
+          ...productRow,
+          summary: "Yirmi karakterden uzun bir özet",
+          description: "a".repeat(300),
+          slug: null,
+        },
+        error: null,
+      },
+    });
+    expect((await found()).submission_errors).toEqual(["Sayfa adresi zorunludur."]);
   });
 
   it("sözlük okunamazsa önizleme açılır; etiket kod olur", async () => {
@@ -234,6 +282,8 @@ describe("getReviewPreview · revizyon (AC-2.2.1-04)", () => {
     expect(preview.content.description).toBe("Uzun açıklama");
     expect(preview.changed_fields).toEqual(["summary"]);
     expect(preview.product.name).toBe("Örnek Ürün");
+    // Zorunlu alanlar yayına çıkacak (düzenlenmiş) değerlerle denetlenir.
+    expect(preview.submission_errors).toContain("Özet en az 20 karakter olmalı.");
   });
 
   it("geri çekilmiş revizyon: butonlar pasif ve bilgilendirme", async () => {
@@ -258,6 +308,22 @@ describe("getReviewPreview · revizyon (AC-2.2.1-04)", () => {
     // Geri çekilen değişiklik uygulanmaz; yayındaki sürüm gösterilir.
     expect(preview.content.summary).toBe("Kısa özet");
     expect(preview.changed_fields).toEqual([]);
+  });
+
+  it("bekleyen revizyonda zorunlu alanlar düzenlenmiş değerlerle denetlenir", async () => {
+    seed({
+      "marketplace.products": { data: publishedRow, error: null },
+      "marketplace.product_revisions": {
+        data: {
+          id: "rev-1",
+          status: "pending",
+          submitted_at: "2026-12-06T08:00:00Z",
+          changes: { description: "a".repeat(300), summary: null },
+        },
+        error: null,
+      },
+    });
+    expect((await found()).submission_errors).toEqual(["Özet zorunludur."]);
   });
 
   it("revizyon okunamazsa hata mesajı döner", async () => {

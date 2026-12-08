@@ -1,4 +1,5 @@
 import { formatDate } from "@/shared/format";
+import { FIELD_LABELS } from "@/shared/product-rules/fields";
 import type { RevisionField } from "@/shared/revision/revision-fields";
 import type { PreviewLink, PreviewState } from "../types";
 
@@ -13,16 +14,28 @@ const FIELDS_NOT_ON_PAGE: ReadonlySet<RevisionField> = new Set([
 ]);
 
 /**
+ * Revizyon alanının Türkçe adı. `video_url` ürün alanı kurallarında (ProductDraft) yok; adı ürün
+ * ekibinin formundaki ve ret notundaki ile aynı.
+ */
+function fieldLabel(field: RevisionField): string {
+  return field === "video_url" ? "Tanıtım videosu" : FIELD_LABELS[field];
+}
+
+/**
  * Yan panel (AC-2.2.1-01, AC-2.2.1-04). Bağlantılar için kayıtlı kontrol sonucu gösterilir; önizleme
- * kontrolü yeniden çalıştırmaz (B-15). Zorunlu alan listesi T-058 PR2'yi bekliyor.
+ * kontrolü yeniden çalıştırmaz (B-15). Zorunlu alanlar ürün ekibinin gönderim kuralıyla
+ * (shared/product-rules) denetlenir.
  */
 export function ReviewSidePanel({
   state,
   links,
   changedFields,
+  submissionErrors,
 }: {
   state: PreviewState;
   links: PreviewLink[];
+  /** `checkProductSubmission` hata mesajları; boşsa zorunlu alanlar tamam. */
+  submissionErrors: readonly string[];
   /** Bekleyen revizyonda `diffRevision` ile değişen alanlar. */
   changedFields: readonly RevisionField[];
 }) {
@@ -32,8 +45,20 @@ export function ReviewSidePanel({
     <aside aria-label="İnceleme kontrolleri" className="stack">
       <section aria-labelledby="required-heading" className="stack">
         <h2 id="required-heading">Zorunlu alanlar</h2>
-        {/* TODO(T-058 PR2): ortak zorunlu alan doğrulaması (T-013 ile birleşecek). */}
-        <p className="muted">Zorunlu alan kontrolü ortak doğrulama gelince eklenecek.</p>
+        {submissionErrors.length > 0 ? (
+          <ul>
+            {submissionErrors.map((message) => (
+              <li key={message}>{message}</li>
+            ))}
+          </ul>
+        ) : (
+          <p>Zorunlu alanlar tamam.</p>
+        )}
+        {/* TODO(T-058 kalan PR): GALLERY_LIMITS ve submission-checklist shared/product-rules'a
+            taşınınca görsel kuralları (kapak, galeri) ayrı commit ile eklenecek. */}
+        <p className="muted">
+          <small>Görsel kuralları (kapak, galeri) bu listede henüz denetlenmiyor.</small>
+        </p>
       </section>
 
       <section aria-labelledby="link-check-heading" className="stack">
@@ -63,14 +88,17 @@ export function ReviewSidePanel({
       {state.kind === "revision" && state.actionable ? (
         <section aria-labelledby="changes-heading" className="stack">
           <h2 id="changes-heading">Değişen alanlar</h2>
-          {/* TODO(T-058 PR2): FIELD_LABELS shared/product-rules'a taşınınca alan adları oradan
-              listelenecek. */}
           {changedFields.length > 0 ? (
             <>
               <p>
                 {changedFields.length} alan değişti. Sayfada gösterilen alanlar &apos;Değişti&apos;
                 rozetiyle işaretli.
               </p>
+              <ul aria-label="Değişen alan adları">
+                {changedFields.map((field) => (
+                  <li key={field}>{fieldLabel(field)}</li>
+                ))}
+              </ul>
               {hasChangesNotOnPage ? (
                 <p className="muted">
                   <small>Bazı değişen alanlar ürün sayfasında görünmüyor.</small>
