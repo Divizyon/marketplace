@@ -4,8 +4,12 @@ import type { SaveDraftState } from "./types";
 // Sunucu modülleri ve bağımlılıklar taklit edilir; veritabanına gidilmez, veriler sentetiktir.
 vi.mock("server-only", () => ({}));
 
+const get_session_user = vi.fn();
 const requireUser = vi.fn();
-vi.mock("@/lib/auth/session", () => ({ requireUser: (...a: unknown[]) => requireUser(...a) }));
+vi.mock("@/lib/auth/session", () => ({
+  getSessionUser: () => get_session_user(),
+  requireUser: (...a: unknown[]) => requireUser(...a),
+}));
 
 const requireProductCreator = vi.fn();
 const requireProductMember = vi.fn();
@@ -82,7 +86,7 @@ const save = (fd: FormData) => saveDraft({} as SaveDraftState, fd);
 beforeEach(() => {
   vi.clearAllMocks();
   vi.spyOn(console, "error").mockImplementation(() => {});
-  requireUser.mockResolvedValue({ id: "user-session" });
+  get_session_user.mockResolvedValue({ id: "user-session" });
   requireProductCreator.mockResolvedValue(undefined);
   requireProductMember.mockResolvedValue(undefined);
   listProductFormOptions.mockResolvedValue({ ok: true, data: OPTIONS });
@@ -345,19 +349,17 @@ describe("saveDraft · yetki (AC-1.1.1-09)", () => {
     expect(rpc).not.toHaveBeenCalled();
   });
 
-  it("oturum düşmüşse giriş sonrası dönülecek yolu ürüne göre verir", async () => {
-    await save(existing());
-    expect(requireUser).toHaveBeenLastCalledWith(`/products/${PRODUCT_ID}`);
-    await save(fresh());
-    expect(requireUser).toHaveBeenLastCalledWith("/products/new");
-    await save(existing({ product_id: "geçersiz" }));
-    expect(requireUser).toHaveBeenLastCalledWith("/products/new");
-  });
-
-  it("önce oturumu doğrular", async () => {
-    requireUser.mockRejectedValue(new Error("NEXT_REDIRECT"));
-    await expect(save(fresh())).rejects.toThrow("NEXT_REDIRECT");
+  it.each([fresh, existing])("oturum yoksa işlemi başlatmadan uyarı döndürür", async (data) => {
+    get_session_user.mockResolvedValue(null);
+    await expect(save(data())).resolves.toEqual({
+      kind: "session_expired",
+      error: "Oturumunuz sona erdi, değişiklikleriniz kaydedilemedi",
+    });
+    expect(get_session_user).toHaveBeenCalledOnce();
+    expect(requireUser).not.toHaveBeenCalled();
     expect(requireProductCreator).not.toHaveBeenCalled();
+    expect(requireProductMember).not.toHaveBeenCalled();
+    expect(rpc).not.toHaveBeenCalled();
   });
 });
 

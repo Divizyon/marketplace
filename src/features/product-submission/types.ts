@@ -74,7 +74,7 @@ export type ProductFieldErrors = Partial<Record<ProductDraftField, string>>;
 export type DraftVersion = { id: string; updated_at: string };
 
 /** "Taslak Kaydet" action durumu. `shared/result.ts`'teki FormState'i yerelde genişletir. */
-export type SaveDraftState = FormState & { product?: DraftVersion };
+export type SaveDraftState = FormState & { product?: DraftVersion; kind?: "session_expired" };
 
 /**
  * Durum çubuğunun verisi (T-022 · US-2.4.1, T-023 · US-2.4.2). Gerekçeler düz metindir.

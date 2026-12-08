@@ -118,6 +118,13 @@ export function useDraftAutosave({
       const result = await save(queue.result, attempt.data);
       if (!queue.mounted) return;
       queue.result = { ...result, product: result.product ?? product };
+      if (result.kind === "session_expired") {
+        clearTimer(queue);
+        queue.next = null;
+        queue.paused = true;
+        setState(queue.result);
+        return;
+      }
       if (result.success) {
         if (attempt.edits === queue.edits) setDirty(false);
         else if (replayFirstSave) queue.next = "manual";

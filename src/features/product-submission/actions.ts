@@ -2,7 +2,7 @@
 
 import type { PostgrestError } from "@supabase/supabase-js";
 import { requireProductCreator, requireProductMember } from "@/lib/auth/permissions";
-import { requireUser } from "@/lib/auth/session";
+import { getSessionUser } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { hasLiveEligibleLink, listProductFormOptions } from "./queries";
 import { createDraftProduct, updateDraftProduct, type DraftProductResult } from "./rpc";
@@ -17,6 +17,7 @@ import type { DraftVersion, SaveDraftState } from "./types";
 
 // "use server" dosyası yalnızca async fonksiyon dışa açabilir; mesajlar bu yüzden yerel.
 const SAVE_DRAFT_MESSAGES = {
+  session_expired: "Oturumunuz sona erdi, değişiklikleriniz kaydedilemedi",
   invalidVersion: "Form bilgisi geçersiz. Sayfayı yenileyip tekrar deneyin.",
   conflict:
     "Bu ürün başka bir yerde daha yeni kaydedilmiş ya da artık düzenlenebilir durumda değil. Üzerine yazılmadı; sayfayı yenileyip değişikliklerinizi tekrar uygulayın.",
@@ -44,12 +45,10 @@ export async function saveDraft(
   _prev: SaveDraftState,
   formData: FormData,
 ): Promise<SaveDraftState> {
+  if (!(await getSessionUser())) {
+    return { kind: "session_expired", error: SAVE_DRAFT_MESSAGES.session_expired };
+  }
   const version = parseDraftVersion(formData);
-  // Oturum düşmüşse giriş sonrası ürünün düzenleme sayfasına dönülür (id UUID doğrulamasından geçmiştir).
-  await requireUser(
-    version.ok && version.current ? `/products/${version.current.id}` : "/products/new",
-  );
-
   if (!version.ok) return { error: SAVE_DRAFT_MESSAGES.invalidVersion };
   const { id, current } = version;
 
