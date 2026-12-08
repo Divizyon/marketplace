@@ -258,7 +258,7 @@ kapak değiştirme ve galeri sırası. Action'lar `image-actions.ts`'te; ekran `
 
 Taslak üründe düzenleme ekranının üstünde canlı kontrol listesi, altında "İncelemeye Gönder".
 
-- **Kurallar (`submission-checklist.ts`, saf):** Ad, özet, açıklama, kategori, platform, kaynak,
+- **Kurallar (`shared/product-rules/submission-checklist.ts`, saf; forma özel parçalar `submission-checklist.ts`'te):** Ad, özet, açıklama, kategori, platform, kaynak,
   sayfa adresi (zorunluluk ve sınırlar `shared/product-rules/fields.ts`'ten, `schemas.ts` yeniden
   dışa açar); en az bir çalışan Canlı Demo, App Store
   ya da Play Store bağlantısı; kapak ve en az 2 galeri görseli; en az 1 ürün ekibi üyesi ve tüm
