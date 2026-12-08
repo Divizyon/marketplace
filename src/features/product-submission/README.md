@@ -23,7 +23,7 @@ Başlamadan önce gerekenler:
   (oturum kontrolü, Tech Lead onayı 5 Ara).
 - `marketplace.create_draft_product` ve `update_draft_product`: imzalar Tech Lead yorumundan, şema PR'ında
   doğrulanacak (`rpc.ts` başındaki not). `npm run db:types` sonrası `rpc.ts`'teki yerel tip ve cast silinir.
-- Slug biçimi (`SLUG_PATTERN`) Tech Lead onaylı; uzunluk (`SLUG_LIMITS`, 3–60) hâlâ karar bekleyen varsayım.
+- Slug biçimi (`SLUG_PATTERN`, `shared/product-rules/fields.ts`) Tech Lead onaylı; uzunluk (`SLUG_LIMITS`, 3–60) hâlâ karar bekleyen varsayım.
 
 ## Ürün ekibi (T-010 · US-1.3.1) · bekleyen bağımlılıklar
 
@@ -259,7 +259,8 @@ kapak değiştirme ve galeri sırası. Action'lar `image-actions.ts`'te; ekran `
 Taslak üründe düzenleme ekranının üstünde canlı kontrol listesi, altında "İncelemeye Gönder".
 
 - **Kurallar (`submission-checklist.ts`, saf):** Ad, özet, açıklama, kategori, platform, kaynak,
-  sayfa adresi (zorunluluk ve sınırlar `schemas.ts`'ten); en az bir çalışan Canlı Demo, App Store
+  sayfa adresi (zorunluluk ve sınırlar `shared/product-rules/fields.ts`'ten, `schemas.ts` yeniden
+  dışa açar); en az bir çalışan Canlı Demo, App Store
   ya da Play Store bağlantısı; kapak ve en az 2 galeri görseli; en az 1 ürün ekibi üyesi ve tüm
   üyelerin proje rolü seçilmiş (AC-1.3.1-02; Ürün Sahibi rolsüz eklendiği için rolünü seçene kadar
   madde eksiktir). Kaynak `partner_project` ise partner zorunludur; başka kaynakta madde listede

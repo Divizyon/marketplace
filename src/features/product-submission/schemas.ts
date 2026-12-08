@@ -8,70 +8,41 @@
  *  - checkProductSubmission → gönderim: zorunlu alanlar ve alt sınırlar (taslak doğrulamasından sonra).
  *  - parseProductForSubmission → ikisi birlikte; gönderim akışı (T-014) bunu kullanır (AC-1.1.1-07).
  */
+import {
+  checkProductSubmission,
+  FIELD_LABELS,
+  charLength as length,
+  type LimitedTextField,
+  PRODUCT_TEXT_LIMITS,
+  SLUG_FORMAT_ERROR,
+  SLUG_LIMITS,
+  SLUG_PATTERN,
+} from "@/shared/product-rules/fields";
 import { normalizeRaw, normalizeText } from "@/shared/text";
 import type {
   DraftVersion,
   MaturityContext,
   ProductDraft,
-  ProductDraftField,
   ProductFieldErrors,
   ProductFormOptions,
 } from "./types";
 
-/** Alan sınırları (ADR v8 §4.4, AC-1.1.1-01). Sayıma boşluk ve noktalama dahildir. */
-export const PRODUCT_TEXT_LIMITS = {
-  name: { min: 3, max: 60 },
-  summary: { min: 20, max: 120 },
-  description: { min: 300, max: 3000 },
-} as const;
-
-export type LimitedTextField = keyof typeof PRODUCT_TEXT_LIMITS;
+/**
+ * Alan sınırları, slug kuralları ve gönderim seviyesi kontrolü `shared/product-rules/fields.ts`'e
+ * taşındı (T-058; önizleme ve inceleme de kullanır). Buradan da dışa açılır, importlar değişmez.
+ */
+export {
+  checkProductSubmission,
+  type LimitedTextField,
+  PRODUCT_TEXT_LIMITS,
+  SLUG_FORMAT_ERROR,
+  SLUG_LIMITS,
+  SLUG_PATTERN,
+} from "@/shared/product-rules/fields";
 
 export const MAX_TECHNOLOGIES = 5;
 
 export const TECHNOLOGIES_LIMIT_ERROR = `En fazla ${MAX_TECHNOLOGIES} teknoloji etiketi seçilebilir.`;
-
-/**
- * Ürün sayfa adresi (slug) uzunluk sınırı. Taslakta yalnızca `max`, gönderimde `min`–`max` aranır.
- * ADR v8 §4.4 slug için "zorunlu, benzersiz, geçerli adres biçiminde" der; uzunluk 3–60 kalıcıdır
- * (Tech Lead kararı, ADR'a işlenecek).
- */
-export const SLUG_LIMITS = { min: 3, max: 60 } as const;
-
-/**
- * Ürün sayfa adresi (slug) biçimi (AC-1.1.1-06), Tech Lead onaylı: küçük harf (a–z), rakam ve
- * kelimeler arasında tek tire; Türkçe karakter yok. Uzunluk SLUG_LIMITS'tedir.
- * Benzersizliği (silinmiş ürünler dahil) veritabanındaki unique kısıt sağlar; ihlal slug alanına döner.
- */
-export const SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
-
-const FIELD_LABELS: Record<ProductDraftField, string> = {
-  name: "Ad",
-  summary: "Özet",
-  description: "Açıklama",
-  category: "Kategori",
-  platform: "Platform",
-  source: "Kaynak",
-  slug: "Sayfa adresi",
-  partner_id: "Partner",
-  technologies: "Teknoloji etiketleri",
-  maturity: "Olgunluk seviyesi",
-  support_email: "Destek e-postası",
-};
-
-/** Gönderimde zorunlu alanlar. Sprint ortak şemayı bekliyor; netleşince eklenecek. */
-const REQUIRED_FOR_SUBMISSION = [
-  "name",
-  "summary",
-  "description",
-  "category",
-  "platform",
-  "source",
-  "slug",
-] as const satisfies readonly ProductDraftField[];
-
-export const SLUG_FORMAT_ERROR =
-  "Sayfa adresi yalnızca küçük harf (a–z), rakam ve kelimeler arasında tek tire (-) içerebilir.";
 
 export const SLUG_TAKEN_ERROR = "Bu sayfa adresi kullanılıyor; başka bir adres seçin.";
 
@@ -139,11 +110,6 @@ export function toAllowedCodes(options: ProductFormOptions): AllowedCodes {
 
 /** Metin normalleştirme `shared/text.ts`'e taşındı (revizyon karşılaştırması da kullanır). */
 export { normalizeText };
-
-/** Karakter sayısı: kod noktası (Postgres `char_length` ile aynı); emoji ikiye bölünmez. */
-function length(value: string): number {
-  return [...value].length;
-}
 
 /** Sayaçta ve sınır kontrolünde kullanılan uzunluk: kırpılmış metnin karakter sayısı. */
 export function countChars(value: string): number {
@@ -260,35 +226,6 @@ export function parseProductDraft(
   };
 
   return Object.keys(fieldErrors).length ? { ok: false, fieldErrors } : { ok: true, data };
-}
-
-/** Gönderim seviyesi: zorunlu alan, alt sınır ve slug uzunluğu. Taslak doğrulamasından geçmiş veriye uygulanır. */
-export function checkProductSubmission(draft: ProductDraft): ProductFieldErrors {
-  const fieldErrors: ProductFieldErrors = {};
-
-  for (const field of REQUIRED_FOR_SUBMISSION) {
-    if (!draft[field]) fieldErrors[field] = `${FIELD_LABELS[field]} zorunludur.`;
-  }
-
-  for (const field of Object.keys(PRODUCT_TEXT_LIMITS) as LimitedTextField[]) {
-    const value = draft[field];
-    const { min } = PRODUCT_TEXT_LIMITS[field];
-    if (value && length(value) < min) {
-      fieldErrors[field] = `${FIELD_LABELS[field]} en az ${min} karakter olmalı.`;
-    }
-  }
-
-  // Gönderimde slug iki uçtan da sınırlanır; taslak doğrulaması atlanmış veriye karşı üst sınır yeniden aranır.
-  if (draft.slug) {
-    const slugLength = length(draft.slug);
-    if (slugLength < SLUG_LIMITS.min) {
-      fieldErrors.slug = `${FIELD_LABELS.slug} en az ${SLUG_LIMITS.min} karakter olmalı.`;
-    } else if (slugLength > SLUG_LIMITS.max) {
-      fieldErrors.slug = `${FIELD_LABELS.slug} en fazla ${SLUG_LIMITS.max} karakter olabilir.`;
-    }
-  }
-
-  return fieldErrors;
 }
 
 /**
