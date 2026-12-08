@@ -1,6 +1,8 @@
 import "server-only";
 import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
+import type { ProductDetailImage } from "@/shared/product-detail/ProductDetail";
+import { signStorageKeys } from "@/shared/product-images/signed-urls";
 import { fail, ok, type Result } from "@/shared/result";
 import type { Maturity } from "@/shared/product-status";
 import { toLookup, type ProductLookup, type PublicProductRow } from "./lookup";
@@ -21,7 +23,7 @@ const VIEW = "public_products";
 // Ziyaretçiye açık alanlar (ADR v8 §2). Gerekçe, Ürün Sahibi, işlem geçmişi görünümde de yoktur.
 const CARD_COLUMNS = "id, slug, name, summary, category, maturity" as const;
 const DETAIL_COLUMNS =
-  "id, slug, name, summary, description, category, maturity, status, updated_at" as const;
+  "id, slug, name, summary, description, category, platform, partner_id, maturity, status, updated_at" as const;
 
 const PAGE_SIZE = 24; // TODO: sayfa boyutu uygulamada belirlenecek (ADR v8 §4.5)
 
@@ -86,6 +88,71 @@ export const getPublicProductBySlug = cache(
     return ok(toLookup(data as PublicProductRow)); // maturity: yukarıdaki not
   },
 );
+
+/**
+ * Detay galerisi: kayıtlı sırayla galeri görselleri, kısa ömürlü imzalı URL ile (AC-3.1.1-02, AC-1.2.1-06).
+ * Yalnızca `public_product_images` görünümünden okunur: görünüm yalnızca Yayında ve Arşivlendi,
+ * silinmemiş ürünlerin canlı görsellerini döndürür. Durum kontrolü imzalamadan önce böylece yapılmış
+ * olur (ADR v8 §4.3); onay bekleyen revizyon görseli görünümde yoktur, vitrinde görünmez (§4.4).
+ * İmzası üretilemeyen görsel `url: null` döner ve bileşen onu çizmez.
+ */
+export async function listPublicGallery(productId: string): Promise<Result<ProductDetailImage[]>> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .schema("marketplace")
+    .from("public_product_images")
+    .select("storage_key, position")
+    .eq("product_id", productId)
+    .eq("kind", "gallery")
+    .order("position", { ascending: true });
+
+  if (error) {
+    console.error("[showcase] listPublicGallery:", error.message);
+    return fail("Görseller şu an yüklenemiyor.");
+  }
+
+  const keys = data.flatMap(({ storage_key }) => (storage_key ? [storage_key] : []));
+  const urls = await signStorageKeys(supabase, keys);
+  // Görünümde satır kimliği yok; storage_key üründe benzersizdir ve anahtar olarak kullanılır.
+  return ok(keys.map((key) => ({ id: key, url: urls.get(key) ?? null })));
+}
+
+/** Detayda gösterilen sözlük etiketleri. Bulunamayan değer `null` döner ve satırı çizilmez. */
+export type ProductLabels = { platform: string | null; partner: string | null };
+
+/**
+ * Platform etiketi ve partner adı sözlüklerden okunur (ikisi de ziyaretçiye açık). Platform şemada
+ * tek değerlidir (`products.platform`); çoklu seçim kararı Tech Lead'de açık.
+ * Sözlük okunamazsa detay bozulmaz: hata loglanır, ilgili satır gösterilmez.
+ */
+export async function getProductLabels(
+  platform: string | null,
+  partnerId: string | null,
+): Promise<ProductLabels> {
+  const supabase = await createClient();
+  const db = supabase.schema("marketplace");
+
+  const [platformResult, partnerResult] = await Promise.all([
+    platform
+      ? db.from("platforms").select("label").eq("code", platform).maybeSingle()
+      : Promise.resolve(null),
+    partnerId
+      ? db.from("partners").select("name").eq("id", partnerId).maybeSingle()
+      : Promise.resolve(null),
+  ]);
+
+  if (platformResult?.error) {
+    console.error("[showcase] getProductLabels platform:", platformResult.error.message);
+  }
+  if (partnerResult?.error) {
+    console.error("[showcase] getProductLabels partner:", partnerResult.error.message);
+  }
+
+  return {
+    platform: platformResult?.data?.label ?? null,
+    partner: partnerResult?.data?.name ?? null,
+  };
+}
 
 /** Herkese açık bağlantılar (AC-3.2.1-01). Kontrol sonucu ve zamanı görünümde yer almaz. */
 export async function listPublicProductLinks(productId: string): Promise<Result<ShowcaseLink[]>> {
