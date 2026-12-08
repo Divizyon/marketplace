@@ -18,7 +18,7 @@ vi.mock("./submission-queries", () => ({
 }));
 
 const checkLink = vi.fn();
-vi.mock("./link-check", () => ({
+vi.mock("@/shared/link-check/link-check", () => ({
   checkLink: (type: string, url: string) => checkLink(type, url),
 }));
 
