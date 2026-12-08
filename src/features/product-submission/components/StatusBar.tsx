@@ -144,7 +144,13 @@ export function StatusBar({ data }: { data: StatusBarData }) {
         </p>
       ) : null}
 
-      {rejection ? <RejectionNotice reason={rejection.reason} fields={rejection.fields} /> : null}
+      {rejection ? (
+        <RejectionNotice
+          reason={rejection.reason}
+          fields={rejection.fields}
+          decision={rejection.decision}
+        />
+      ) : null}
       {unpublish ? <UnpublishAlert unpublish={unpublish} /> : null}
       {revision ? (
         <section aria-labelledby="revision-title" className="stack">
