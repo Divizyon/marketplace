@@ -59,6 +59,15 @@ bash .github/scripts/pr-kurallari-test.sh
 4. `pr-dal` kırmızıysa dal adı yanlıştır: doğru adla yeni dal aç (`git switch -c feature/CU-...`), push et, eski PR'ı kapat.
 5. Senin değişikliğinle ilgisiz görünen bir hata varsa (ör. `dev`'deki son push CI'ı da kırmızı) Tech Lead'e ve DevOps'a yaz.
 
+## Vercel önizlemesi
+
+Takım kotasını korumak için PR önizlemesi yalnızca elle istenir. Vercel Git entegrasyonu `dev` ve `main` dallarında otomatik çalışır. Kalıcı `dev` önizlemesi ve mevcut Supabase ortamı için D-01 geçerlidir.
+
+- Repo yazma yetkisi olan bir ekip üyesi `gh pr edit <PR_NO> --add-label preview` komutuyla önizleme ister. Bu işlem yapay zekâ araçlarına verilmez.
+- İş yalnız aynı repodaki `feature/` veya `hotfix/` dalı ve `kontrol`ü başarılı olan son commit için çalışır. Takımın son 24 saatlik kotası okunamazsa veya `ONIZLEME_TAKIM_SINIRI` eşiğine ulaşılmışsa isteği atlar.
+- Güvenilir iş akışı Vercel API’sine yalnızca belirli commit için Preview isteği gönderir. PR kodu Vercel’de derlenir. Vercel erişim anahtarı yalnız GitHub’daki API adımına verilir. Hassas Preview ortam değişkenleri yetkili dallarla sınırlandırılmalıdır.
+- Vercel dağıtımın commit’ini ve hazır durumunu doğruladığında PR’a önizleme bağlantısı yazılır. İş bitince etiket kaldırılır. Yeni push için yeniden etiket gerekir.
+
 ## Yayın (dev → main)
 
 - Yayın PR'ını DevOps veya QA açar: `gh pr create --base main --head dev --title "Yayın: 2026-12-02" --template yayin.md`.
