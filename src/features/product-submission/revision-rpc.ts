@@ -26,7 +26,8 @@ import "server-only";
 import type { PostgrestError } from "@supabase/supabase-js";
 import type { Database, Json } from "@/lib/database.types";
 import type { createClient } from "@/lib/supabase/server";
-import type { RevisionChanges, RevisionVersion } from "./revision-types";
+import type { RevisionChanges } from "@/shared/revision/revision-fields";
+import type { RevisionVersion } from "./revision-types";
 
 type MarketplaceFunctions = Database["marketplace"]["Functions"];
 

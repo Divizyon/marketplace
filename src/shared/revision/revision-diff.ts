@@ -1,11 +1,11 @@
-import { normalizeText } from "./schemas";
+import { normalizeText } from "@/shared/text";
 import {
   REVISION_FIELDS,
   revisionFieldKind,
   type RevisionChanges,
   type RevisionField,
   type RevisionValues,
-} from "./revision-types";
+} from "./revision-fields";
 
 export type RevisionDiff = {
   /** Yalnızca değişen anahtarlar, düzenlenmiş (normalleştirilmiş) değerleriyle. */
@@ -14,7 +14,7 @@ export type RevisionDiff = {
   changed_fields: RevisionField[];
 };
 
-/** Kaydedilen biçimle aynı kural (schemas.ts): satır sonu, NFC, kırpma; boş metin null. */
+/** Kaydedilen biçimle aynı kural (features/product-submission/schemas.ts): satır sonu, NFC, kırpma; boş metin null. */
 function normalizeNullable(value: string | null): string | null {
   if (value === null) return null;
   const text = normalizeText(value);

@@ -15,7 +15,23 @@
       "Bash(npx supabase)",
       "Bash(npx supabase *)",
       "Read(./.env*)",
-      "Read(**/.env*)"
+      "Read(**/.env*)",
+      "Bash(vercel)",
+      "Bash(vercel -*)",
+      "Bash(vercel deploy *)",
+      "Bash(vercel redeploy *)",
+      "Bash(vercel promote *)",
+      "Bash(vercel rollback *)",
+      "Bash(npx vercel)",
+      "Bash(npx vercel -*)",
+      "Bash(npx *vercel* deploy*)",
+      "Bash(npx *vercel* redeploy*)",
+      "Bash(npx *vercel* promote*)",
+      "Bash(npx *vercel* rollback*)",
+      "Bash(npx *vercel* --prod*)",
+      "Bash(gh pr edit *preview*)",
+      "Bash(gh issue edit *preview*)",
+      "Bash(gh api *labels*)"
     ]
   }
 }
