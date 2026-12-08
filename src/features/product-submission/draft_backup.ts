@@ -197,6 +197,8 @@ export function useDraftRecovery({
   const [product_id, set_product_id] = useState(initial_product_id);
   const [restored, set_restored] = useState(false);
   const [continue_at, set_continue_at] = useState<string>();
+  // Yerelden bulunan hedef sunucuda doğrulanır; ilk kaydın kendi yönlendirmesi doğrulanmaz.
+  const [verify_continue, set_verify_continue] = useState(false);
   const [pending_backup, set_pending_backup] = useState<BackupEntry>();
   const entries = useRef<{ editor_id?: string; own?: BackupEntry; recovered?: BackupEntry }>({});
   const last_values = useRef<ProductDraft | undefined>(undefined);
@@ -223,6 +225,7 @@ export function useDraftRecovery({
     const nav = initial ? undefined : read_draft_nav(owner_id);
     if (nav && (!entry || nav.saved_at >= entry.backup.saved_at)) {
       set_continue_at(nav.product_id);
+      set_verify_continue(true);
       return;
     }
     if (!entry) return;
@@ -230,6 +233,7 @@ export function useDraftRecovery({
     const { backup } = entry;
     if (!initial && backup.base_updated_at) {
       set_continue_at(backup.product_id);
+      set_verify_continue(true);
       return;
     }
     if (initial && backup.base_updated_at !== initial.updatedAt) {
@@ -305,6 +309,15 @@ export function useDraftRecovery({
     if (persist(draft_values(new FormData(form))) && !initial) set_continue_at(version.id);
   }
 
+  // Hedef düzenlenemiyor: kayıt silinir, kullanıcı boş yeni formla devam eder, eski adrese dönülmez.
+  function drop_continue() {
+    if (owner_id && continue_at) remove_draft_nav(owner_id, continue_at);
+    remove_draft_backup(entries.current.recovered);
+    entries.current.recovered = undefined;
+    set_continue_at(undefined);
+    set_verify_continue(false);
+  }
+
   function choose_local() {
     if (!selection) return;
     const values = pending_backup?.backup.values ?? last_values.current;
@@ -334,6 +347,8 @@ export function useDraftRecovery({
     product_id,
     restored,
     continue_at,
+    verify_continue,
+    drop_continue,
     selection,
     record_edit,
     reconcile_save,

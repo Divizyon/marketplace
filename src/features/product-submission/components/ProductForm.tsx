@@ -4,6 +4,7 @@ import {
   startTransition,
   useActionState,
   useEffect,
+  useEffectEvent,
   useLayoutEffect,
   useState,
   type FormEvent,
@@ -13,7 +14,7 @@ import { useRouter } from "next/navigation";
 import { formatDate } from "@/shared/format";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
 import { TextField } from "@/shared/ui/TextField";
-import { saveDraft } from "../actions";
+import { checkDraftTarget, saveDraft } from "../actions";
 import { useDraftRecovery } from "../draft_backup";
 import { REVISION_VERSION_FIELDS } from "../revision-schemas";
 import type { RevisionActionState, RevisionVersion } from "../revision-types";
@@ -351,7 +352,13 @@ export function ProductForm({
           </button>
         </div>
       ) : null}
-      {recovery.continue_at ? <Draft_address product_id={recovery.continue_at} /> : null}
+      {recovery.continue_at ? (
+        <Draft_address
+          product_id={recovery.continue_at}
+          verify={recovery.verify_continue}
+          on_gone={recovery.drop_continue}
+        />
+      ) : null}
       {state.success && !dirty && !pending ? (
         <p role="status" className="muted">
           {isRevision
@@ -625,11 +632,34 @@ export function ProductForm({
   );
 }
 
-function Draft_address({ product_id }: { product_id: string }) {
+function Draft_address({
+  product_id,
+  verify,
+  on_gone,
+}: {
+  product_id: string;
+  verify: boolean;
+  on_gone: () => void;
+}) {
   const router = useRouter();
+  const gone = useEffectEvent(on_gone);
   useEffect(() => {
-    router.replace(`/products/${product_id}`);
-  }, [product_id, router]);
+    if (!verify) {
+      router.replace(`/products/${product_id}`);
+      return;
+    }
+    let current = true;
+    checkDraftTarget(product_id)
+      .catch(() => "unknown" as const)
+      .then((target) => {
+        if (!current) return;
+        if (target === "gone") gone();
+        else router.replace(`/products/${product_id}`);
+      });
+    return () => {
+      current = false;
+    };
+  }, [product_id, verify, router]);
   return null;
 }
 

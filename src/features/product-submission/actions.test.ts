@@ -49,7 +49,7 @@ vi.mock("@/lib/supabase/server", () => ({
   }),
 }));
 
-const { saveDraft } = await import("./actions");
+const { checkDraftTarget, saveDraft } = await import("./actions");
 
 const PRODUCT_ID = "00000000-0000-4000-8000-000000000001";
 const V1 = "2026-12-05T10:00:00.000000+00:00";
@@ -473,5 +473,40 @@ describe("saveDraft · destek e-postası (AC-1.3.2-02)", () => {
     const state = await save(fresh({ support_email: "yanlis" }));
     expect(state.fieldErrors?.support_email).toBeDefined();
     expect(rpc).not.toHaveBeenCalled();
+  });
+});
+
+describe("checkDraftTarget", () => {
+  const found = (status: string) => ({
+    ok: true,
+    data: { kind: "found", product: { id: PRODUCT_ID, status, updated_at: V1 } },
+  });
+
+  it.each(["draft", "unpublished"])("%s durumundaki ürünü düzenlenebilir sayar", async (status) => {
+    get_product_for_edit.mockResolvedValue(found(status));
+    expect(await checkDraftTarget(PRODUCT_ID)).toBe("editable");
+  });
+
+  it.each(["pending_review", "published", "archived"])(
+    "%s durumundaki ürünü düzenlenemez sayar",
+    async (status) => {
+      get_product_for_edit.mockResolvedValue(found(status));
+      expect(await checkDraftTarget(PRODUCT_ID)).toBe("gone");
+    },
+  );
+
+  it("bulunamayan ya da erişilemeyen ürünü düzenlenemez sayar", async () => {
+    get_product_for_edit.mockResolvedValue({ ok: true, data: { kind: "not_found" } });
+    expect(await checkDraftTarget(PRODUCT_ID)).toBe("gone");
+  });
+
+  it("okuma hatasında ve oturum yokken karar vermez", async () => {
+    get_product_for_edit.mockResolvedValue({ ok: false, error: "Ürün okunamadı." });
+    expect(await checkDraftTarget(PRODUCT_ID)).toBe("unknown");
+
+    get_session_user.mockResolvedValue(null);
+    get_product_for_edit.mockClear();
+    expect(await checkDraftTarget(PRODUCT_ID)).toBe("unknown");
+    expect(get_product_for_edit).not.toHaveBeenCalled();
   });
 });

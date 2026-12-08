@@ -108,6 +108,19 @@ export async function saveDraft(
   return toState(result, current);
 }
 
+/**
+ * Yerel yönlendirme kaydının hedefi hâlâ düzenlenebilir bir taslak mı? "gone": bulunamıyor, erişim
+ * yok ya da durumu düzenlemeye kapalı; istemci kaydı silip boş formla devam eder. "unknown": karar
+ * verilemedi (okuma hatası, oturum yok); istemci eskisi gibi yönlendirir, düzenleme ekranı karar verir.
+ */
+export async function checkDraftTarget(id: string): Promise<"editable" | "gone" | "unknown"> {
+  if (!(await getSessionUser())) return "unknown";
+  const lookup = await getProductForEdit(id);
+  if (!lookup.ok) return "unknown";
+  if (lookup.data.kind !== "found") return "gone";
+  return getEditMode(lookup.data.product.status) === "open" ? "editable" : "gone";
+}
+
 type ServerDraft = NonNullable<SaveDraftState["server_draft"]>;
 
 async function read_draft_version(

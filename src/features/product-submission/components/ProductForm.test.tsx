@@ -600,6 +600,35 @@ describe("ProductForm · düzenleme (US-1.1.2)", () => {
     expect(draft_name()).toHaveValue("B sekmesinin yedeği");
   });
 
+  it("hedef düzenlenemiyorsa yönlendirme kaydı silinir, form boş açılır ve eski adrese dönülmez", async () => {
+    write_draft_nav(owner_id, recovered_id);
+    check_draft_target.mockResolvedValue("gone"); // silinmiş, erişim yok ya da pending_review/published
+    render(<ProductForm options={OPTIONS} newProductId={NEW_ID} draft_owner_id={owner_id} />);
+
+    await waitFor(() => expect(read_draft_nav(owner_id)).toBeUndefined());
+    expect(check_draft_target).toHaveBeenCalledWith(recovered_id);
+    expect(replace_address).not.toHaveBeenCalled();
+    expect(draft_name()).toBeEnabled();
+    expect(draft_name()).toHaveValue("");
+  });
+
+  it("hedefi düzenlenemeyen, sunucuya ulaşmış yedek de forma yönlendirmez ve silinir", async () => {
+    write_draft_backup(owner_id, "önceki-sekme", {
+      product_id: recovered_id,
+      from_new: true,
+      saved_at: 1,
+      base_updated_at: SAVED_AT,
+      values: { ...VALUES, name: "Hedefi kilitlenen ürün" },
+    });
+    check_draft_target.mockResolvedValue("gone");
+    render(<ProductForm options={OPTIONS} newProductId={NEW_ID} draft_owner_id={owner_id} />);
+
+    await waitFor(() => expect(read_draft_backup(owner_id)).toBeUndefined());
+    expect(replace_address).not.toHaveBeenCalled();
+    expect(draft_name()).toBeEnabled();
+    expect(draft_name()).toHaveValue("");
+  });
+
   it("yönlendirme kaydı tek kullanımlıktır: düzenleme ekranı açılınca silinir, sonraki yeni ürün ziyaretinde yönlendirme olmaz", async () => {
     write_draft_nav(owner_id, recovered_id);
     const first = render(
