@@ -8,6 +8,7 @@
  *  - checkProductSubmission → gönderim: zorunlu alanlar ve alt sınırlar (taslak doğrulamasından sonra).
  *  - parseProductForSubmission → ikisi birlikte; gönderim akışı (T-014) bunu kullanır (AC-1.1.1-07).
  */
+import { normalizeRaw, normalizeText } from "@/shared/text";
 import type {
   DraftVersion,
   MaturityContext,
@@ -136,19 +137,8 @@ export function toAllowedCodes(options: ProductFormOptions): AllowedCodes {
   };
 }
 
-/**
- * Kırpmasız normalleştirme:
- *  - satır sonları `\n`'e çevrilir (textarea form gönderiminde `\r\n` yollar, tarayıcıdaki sayaç `\n` sayar)
- *  - Unicode NFC'ye çevrilir (macOS'tan yapıştırılan ayrık "ü"/"ş" tek karakter sayılsın)
- */
-function normalizeRaw(value: string): string {
-  return value.replace(/\r\n?/g, "\n").normalize("NFC");
-}
-
-/** Kaydedilen biçim: normalleştirilmiş ve baş/son boşluğu kırpılmış metin (AC-1.1.1-04). */
-export function normalizeText(value: string): string {
-  return normalizeRaw(value).trim();
-}
+/** Metin normalleştirme `shared/text.ts`'e taşındı (revizyon karşılaştırması da kullanır). */
+export { normalizeText };
 
 /** Karakter sayısı: kod noktası (Postgres `char_length` ile aynı); emoji ikiye bölünmez. */
 function length(value: string): number {

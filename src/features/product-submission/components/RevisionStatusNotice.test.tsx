@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import { REVISION_FIELDS } from "../revision-types";
+import { REVISION_FIELDS } from "@/shared/revision/revision-fields";
 import { RevisionStatusNotice } from "./RevisionStatusNotice";
 
 const REJECTION = { reason: "Özet ürünü anlatmıyor.", fields: ["summary"] };

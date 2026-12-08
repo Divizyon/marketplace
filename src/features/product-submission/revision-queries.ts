@@ -4,14 +4,13 @@ import { createClient } from "@/lib/supabase/server";
 import type { ProductStatus } from "@/shared/product-status";
 import { fail, ok, type Result } from "@/shared/result";
 import {
-  OPEN_REVISION_STATUSES,
   REVISION_FIELDS,
   revisionFieldKind,
-  type OpenRevisionStatus,
   type RevisionChanges,
   type RevisionField,
   type RevisionValues,
-} from "./revision-types";
+} from "@/shared/revision/revision-fields";
+import { OPEN_REVISION_STATUSES, type OpenRevisionStatus } from "./revision-types";
 
 const OPEN_COLUMNS =
   "id, product_id, status, changes, changed_fields, submitted_at, updated_at" as const;
