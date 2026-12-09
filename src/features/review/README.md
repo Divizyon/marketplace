@@ -33,9 +33,9 @@ partner_id, support_email, status, maturity, updated_at, video_url`), gömülü 
   Hedef tasarımdaki `get_review_item` RPC'si dev'de yok (envanter v2.1); gelince okumalar onunla
   değiştirilir.
 - **dev'de RLS teyidi bekliyor:** Program Ekibi'nin `pending_review` ürünü ve `pending` revizyonu
-  okuyabildiği teyitli. `product_images`, `product_links`, `product_technologies` ve
-  `product_members` için Program Ekibi okuması teyitli değil (teyit Yankı'da); izin yoksa RLS
-  satırları süzer ve liste boş döner, hata vermez. `product_members` 0 satır dönerse ekip maddesi
+  okuyabildiği teyitli. `product_members` okumasını Yankı ortak dev'de Program Ekibi oturumuyla
+  doğruladı (9 Ara). `product_images`, `product_links` ve `product_technologies` için Program Ekibi
+  okuması teyitli değil; izin yoksa RLS satırları süzer ve liste boş döner, hata vermez. `product_members` 0 satır dönerse ekip maddesi
   "okunamadı" gösterir: her üründe bir Ürün Sahibi olduğu için 0 satır "üye yok" olamaz.
 - **Kart:** `ProductCard` önizlemede bağlantısız `<div className="card">` içinde çizilir.
 - **Ürün sayfası:** `ProductDetail`'e `images`, `links`, `video_url` ve `support_email` verilir.
@@ -80,7 +80,5 @@ partner_id, support_email, status, maturity, updated_at, video_url`), gömülü 
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Revizyondaki görseller     | `changes.images` farkı ve önerilen görsellerin imzalı listesi; #79 dev'e girince ayrı commit. Şimdilik revizyonda yayındaki görseller gösterilir. |
 | Platform ve partner adları | `platform_label` / `partner_name`; #78 dev'e girince ayrı commit.                                                                                 |
-| `product_members` RLS      | Program Ekibi okumasının dev'de teyidi (Yankı).                                                                                                   |
-| #56 → #66 ekran testi      | Kuyruk satırından (`/review/${productId}`) önizlemeye geçişin Program Ekibi oturumunda elle denenmesi; #56 dev'e girince.                         |
 | Ekip                       | Profil görünürlük izni kararı (AGENTS.md · Açık konular).                                                                                         |
 | Video                      | `ProductDetail` videoyu bağlantı olarak gösterir; sayfa içinde oynatma (embed) ortak bileşende yok.                                               |
