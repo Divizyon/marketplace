@@ -48,4 +48,22 @@ describe("Ekip dışı kullanıcının ürün sayfalarına erişimi", () => {
       expect(from).not.toHaveBeenCalled();
     },
   );
+
+  it.each(productPages)(
+    "%s sayfası RPC hatasını üyelik reddi olarak göstermez",
+    async (_, page) => {
+      rpc.mockResolvedValue({ data: null, error: { message: "bağlantı yok" } });
+      const onError = vi.fn();
+      const stream = await renderToReadableStream(page(), { onError });
+      await stream.allReady;
+
+      const html = await new Response(stream).text();
+      expect(onError).toHaveBeenCalledOnce();
+      expect(onError.mock.calls[0][0]).toMatchObject({
+        message: "Üyelik kontrolü yapılamadı: bağlantı yok",
+      });
+      expect(html).not.toContain("Bu ürünün ekibinde değilsiniz.");
+      expect(from).not.toHaveBeenCalled();
+    },
+  );
 });
