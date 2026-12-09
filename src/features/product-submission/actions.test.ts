@@ -4,8 +4,12 @@ import type { SaveDraftState } from "./types";
 // Sunucu modülleri ve bağımlılıklar taklit edilir; veritabanına gidilmez, veriler sentetiktir.
 vi.mock("server-only", () => ({}));
 
+const get_session_user = vi.fn();
 const requireUser = vi.fn();
-vi.mock("@/lib/auth/session", () => ({ requireUser: (...a: unknown[]) => requireUser(...a) }));
+vi.mock("@/lib/auth/session", () => ({
+  getSessionUser: () => get_session_user(),
+  requireUser: (...a: unknown[]) => requireUser(...a),
+}));
 
 const requireProductCreator = vi.fn();
 const requireProductMember = vi.fn();
@@ -16,9 +20,13 @@ vi.mock("@/lib/auth/permissions", () => ({
 
 const listProductFormOptions = vi.fn();
 const hasLiveEligibleLink = vi.fn();
+const get_product_for_edit = vi.fn();
+const get_product_technologies = vi.fn();
 vi.mock("./queries", () => ({
   listProductFormOptions: () => listProductFormOptions(),
   hasLiveEligibleLink: (id: string) => hasLiveEligibleLink(id),
+  getProductForEdit: (id: string) => get_product_for_edit(id),
+  getProductTechnologies: (id: string) => get_product_technologies(id),
 }));
 
 /** Fonksiyon adına göre RPC sonucu. Tablolara doğrudan yazım beklenmez: `from` çağrılırsa test düşer. */
@@ -41,7 +49,7 @@ vi.mock("@/lib/supabase/server", () => ({
   }),
 }));
 
-const { saveDraft } = await import("./actions");
+const { checkDraftTarget, saveDraft } = await import("./actions");
 
 const PRODUCT_ID = "00000000-0000-4000-8000-000000000001";
 const V1 = "2026-12-05T10:00:00.000000+00:00";
@@ -82,11 +90,34 @@ const save = (fd: FormData) => saveDraft({} as SaveDraftState, fd);
 beforeEach(() => {
   vi.clearAllMocks();
   vi.spyOn(console, "error").mockImplementation(() => {});
-  requireUser.mockResolvedValue({ id: "user-session" });
+  get_session_user.mockResolvedValue({ id: "user-session" });
   requireProductCreator.mockResolvedValue(undefined);
   requireProductMember.mockResolvedValue(undefined);
   listProductFormOptions.mockResolvedValue({ ok: true, data: OPTIONS });
   hasLiveEligibleLink.mockResolvedValue({ ok: true, data: false });
+  get_product_for_edit.mockImplementation(() => {
+    const [operation, args] = rpc.mock.lastCall ?? [];
+    if (operation !== "create_draft_product") return { ok: true, data: { kind: "not_found" } };
+    const values = Object.fromEntries(
+      Object.keys(FIELD_ARGS).map((key) => [key.slice(2), args[key]]),
+    );
+    return {
+      ok: true,
+      data: {
+        kind: "found",
+        product: {
+          ...values,
+          id: PRODUCT_ID,
+          updated_at: V1,
+          status: "draft",
+        },
+      },
+    };
+  });
+  get_product_technologies.mockImplementation(() => ({
+    ok: true,
+    data: rpc.mock.lastCall?.[1]?.p_technologies ?? [],
+  }));
   rpcResults = {
     create_draft_product: { data: [{ id: PRODUCT_ID, updated_at: V1 }] },
     update_draft_product: { data: V2 },
@@ -106,6 +137,50 @@ const FIELD_ARGS = {
   p_maturity: null,
   p_support_email: null,
 };
+
+it("önceden oluşturulan ürünün farklı değerleri varsa ilk kayıt tekrarı başarı dönmez", async () => {
+  get_product_for_edit.mockResolvedValue({
+    ok: true,
+    data: {
+      kind: "found",
+      product: {
+        id: PRODUCT_ID,
+        updated_at: V1,
+        status: "draft",
+        name: "Önceden kaydedilen ad",
+      },
+    },
+  });
+  const result = await save(fresh({ name: "Cihazdaki yeni ad" }));
+
+  expect(result.success).toBeUndefined();
+  expect(result.server_draft?.values.name).toBe("Önceden kaydedilen ad");
+  expect(result.server_draft?.version.updated_at).toBe(V1);
+  expect(rpc).toHaveBeenCalledOnce();
+});
+
+it("koşullu güncelleme reddedilince yetkili güncel sürümü yazmadan döndürür", async () => {
+  rpcResults.update_draft_product = { data: null };
+  get_product_for_edit.mockResolvedValue({
+    ok: true,
+    data: {
+      kind: "found",
+      product: {
+        id: PRODUCT_ID,
+        updated_at: V2,
+        status: "unpublished",
+        name: "Diğer sekmenin kaydı",
+      },
+    },
+  });
+
+  const result = await save(existing({ name: "Eski sekmenin değeri" }));
+  expect(result.success).toBeUndefined();
+  expect(result.product?.updated_at).toBe(V1);
+  expect(result.server_draft?.version.updated_at).toBe(V2);
+  expect(result.server_draft?.values.name).toBe("Diğer sekmenin kaydı");
+  expect(rpc).toHaveBeenCalledOnce();
+});
 
 describe("saveDraft · yeni taslak (AC-1.1.1-08)", () => {
   it("create_draft_product'a formdaki id'yi p_id olarak gönderir, dönen sürümü kullanır", async () => {
@@ -345,19 +420,17 @@ describe("saveDraft · yetki (AC-1.1.1-09)", () => {
     expect(rpc).not.toHaveBeenCalled();
   });
 
-  it("oturum düşmüşse giriş sonrası dönülecek yolu ürüne göre verir", async () => {
-    await save(existing());
-    expect(requireUser).toHaveBeenLastCalledWith(`/products/${PRODUCT_ID}`);
-    await save(fresh());
-    expect(requireUser).toHaveBeenLastCalledWith("/products/new");
-    await save(existing({ product_id: "geçersiz" }));
-    expect(requireUser).toHaveBeenLastCalledWith("/products/new");
-  });
-
-  it("önce oturumu doğrular", async () => {
-    requireUser.mockRejectedValue(new Error("NEXT_REDIRECT"));
-    await expect(save(fresh())).rejects.toThrow("NEXT_REDIRECT");
+  it.each([fresh, existing])("oturum yoksa işlemi başlatmadan uyarı döndürür", async (data) => {
+    get_session_user.mockResolvedValue(null);
+    await expect(save(data())).resolves.toEqual({
+      kind: "session_expired",
+      error: "Oturumunuz sona erdi, değişiklikleriniz kaydedilemedi",
+    });
+    expect(get_session_user).toHaveBeenCalledOnce();
+    expect(requireUser).not.toHaveBeenCalled();
     expect(requireProductCreator).not.toHaveBeenCalled();
+    expect(requireProductMember).not.toHaveBeenCalled();
+    expect(rpc).not.toHaveBeenCalled();
   });
 });
 
@@ -400,5 +473,40 @@ describe("saveDraft · destek e-postası (AC-1.3.2-02)", () => {
     const state = await save(fresh({ support_email: "yanlis" }));
     expect(state.fieldErrors?.support_email).toBeDefined();
     expect(rpc).not.toHaveBeenCalled();
+  });
+});
+
+describe("checkDraftTarget", () => {
+  const found = (status: string) => ({
+    ok: true,
+    data: { kind: "found", product: { id: PRODUCT_ID, status, updated_at: V1 } },
+  });
+
+  it.each(["draft", "unpublished"])("%s durumundaki ürünü düzenlenebilir sayar", async (status) => {
+    get_product_for_edit.mockResolvedValue(found(status));
+    expect(await checkDraftTarget(PRODUCT_ID)).toBe("editable");
+  });
+
+  it.each(["pending_review", "published", "archived"])(
+    "%s durumundaki ürünü düzenlenemez sayar",
+    async (status) => {
+      get_product_for_edit.mockResolvedValue(found(status));
+      expect(await checkDraftTarget(PRODUCT_ID)).toBe("gone");
+    },
+  );
+
+  it("bulunamayan ya da erişilemeyen ürünü düzenlenemez sayar", async () => {
+    get_product_for_edit.mockResolvedValue({ ok: true, data: { kind: "not_found" } });
+    expect(await checkDraftTarget(PRODUCT_ID)).toBe("gone");
+  });
+
+  it("okuma hatasında ve oturum yokken karar vermez", async () => {
+    get_product_for_edit.mockResolvedValue({ ok: false, error: "Ürün okunamadı." });
+    expect(await checkDraftTarget(PRODUCT_ID)).toBe("unknown");
+
+    get_session_user.mockResolvedValue(null);
+    get_product_for_edit.mockClear();
+    expect(await checkDraftTarget(PRODUCT_ID)).toBe("unknown");
+    expect(get_product_for_edit).not.toHaveBeenCalled();
   });
 });

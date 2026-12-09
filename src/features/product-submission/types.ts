@@ -1,4 +1,5 @@
 import type { FormState } from "@/shared/result";
+import type { ProductDraft } from "@/shared/product-rules/fields";
 import type { ProductStatus } from "@/shared/product-status";
 import type { OpenRevisionStatus } from "./revision-types";
 
@@ -60,7 +61,11 @@ export type MaturityContext = { hasLiveEligibleLink: boolean };
 export type DraftVersion = { id: string; updated_at: string };
 
 /** "Taslak Kaydet" action durumu. `shared/result.ts`'teki FormState'i yerelde genişletir. */
-export type SaveDraftState = FormState & { product?: DraftVersion };
+export type SaveDraftState = FormState & {
+  product?: DraftVersion;
+  kind?: "session_expired";
+  server_draft?: { version: DraftVersion; values: ProductDraft };
+};
 
 /**
  * Durum çubuğunun verisi (T-022 · US-2.4.1, T-023 · US-2.4.2). Gerekçeler düz metindir.
