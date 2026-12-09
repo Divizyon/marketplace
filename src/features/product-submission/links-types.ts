@@ -6,17 +6,17 @@
  * (docs/kararlar.md · B-15). `LINK_TYPES` ve `LinkType` `@/shared/product-rules/links`'tedir (T-058);
  * buradan da dışa açılır, importlar değişmez.
  */
+import type { CheckedLinkType, LinkCheckStatus } from "@/shared/link-check/types";
 import type { LinkType } from "@/shared/product-rules/links";
 
 export { LINK_TYPES, type LinkType } from "@/shared/product-rules/links";
 
-/** Erişilebilirlik kontrolü yapılan türler (B-15); gönderim için en az birinde çalışan bağlantı gerekir (AC-1.2.2-01). */
-export const CHECKED_LINK_TYPES = ["live_demo", "app_store", "play_store"] as const;
-
-export type CheckedLinkType = (typeof CHECKED_LINK_TYPES)[number];
-
-/** B-15: yalnızca `ok` ya da `failed`; boş (`null`) "kontrol edilmedi" demektir. */
-export type LinkCheckStatus = "ok" | "failed";
+/** Kontrol tipleri `@/shared/link-check/types`'tadır (yayın onayı da kullanır); buradan da dışa açılır. */
+export {
+  CHECKED_LINK_TYPES,
+  type CheckedLinkType,
+  type LinkCheckStatus,
+} from "@/shared/link-check/types";
 
 /** Kaydedilmiş bağlantı (`marketplace.product_links` satırı). */
 export type ProductLink = {
