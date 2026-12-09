@@ -3,10 +3,9 @@
  * (server action, asıl kontrol) hem istemcide (kaydetmeden önce uyarı) kullanılır.
  * Doğrulama kütüphanesi henüz seçilmedi (AGENTS.md · Açık konular); `schemas.ts` gibi elle yazıldı.
  */
+import { isCheckedLinkType } from "@/shared/product-rules/links";
 import { normalizeText } from "./schemas";
 import {
-  CHECKED_LINK_TYPES,
-  type CheckedLinkType,
   LINK_TYPES,
   type LinkCheckStatus,
   type LinkFieldErrors,
@@ -187,9 +186,8 @@ export function parseProductLinks(
     : { ok: true, data: { links, video_url } };
 }
 
-export function isCheckedLinkType(type: LinkType): type is CheckedLinkType {
-  return (CHECKED_LINK_TYPES as readonly LinkType[]).includes(type);
-}
+/** `isCheckedLinkType` `shared/product-rules/links.ts`'tedir (T-058); buradan da dışa açılır. */
+export { isCheckedLinkType };
 
 /**
  * Gönderim kuralı (AC-1.2.2-01): en az 1 çalışan (`ok`) Canlı Demo, App Store ya da Play Store
