@@ -4,15 +4,18 @@ import {
   startTransition,
   useActionState,
   useEffect,
+  useEffectEvent,
   useLayoutEffect,
   useState,
   type FormEvent,
   type ReactNode,
 } from "react";
+import { useRouter } from "next/navigation";
 import { formatDate } from "@/shared/format";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
 import { TextField } from "@/shared/ui/TextField";
-import { saveDraft } from "../actions";
+import { checkDraftTarget, saveDraft } from "../actions";
+import { useDraftRecovery } from "../draft_backup";
 import { REVISION_VERSION_FIELDS } from "../revision-schemas";
 import type { RevisionActionState, RevisionVersion } from "../revision-types";
 import {
@@ -22,7 +25,11 @@ import {
   SLUG_LIMITS,
   SUPPORT_EMAIL_MAX,
 } from "../schemas";
-import { type ChecklistField, readChecklistFields } from "../submission-checklist";
+import {
+  CHECKLIST_FIELDS,
+  type ChecklistField,
+  readChecklistFields,
+} from "../submission-checklist";
 import type {
   DraftVersion,
   ProductDraft,
@@ -86,6 +93,7 @@ type ProductFormProps = {
   | {
       mode?: "draft";
       initial?: ProductFormInitial;
+      draft_owner_id?: string;
       revision?: never;
       /** Her başarılı kayıtta yeni sürüm bildirilir (ör. silme düğmesi güncel sürümle çalışsın). */
       onSaved?: (version: DraftVersion) => void;
@@ -106,6 +114,7 @@ type ProductFormProps = {
   | {
       mode: "revision";
       initial: ProductFormInitial;
+      draft_owner_id?: never;
       revision: ProductFormRevision;
       /** Revizyonda yok: kayıt sonucu taslak sürümü değil, revizyon sürümüdür. */
       onSaved?: never;
@@ -140,6 +149,7 @@ export function ProductForm({
   newProductId,
   hasLiveEligibleLink = false,
   initial,
+  draft_owner_id,
   mode = "draft",
   revision,
   onSaved,
@@ -154,8 +164,13 @@ export function ProductForm({
   // Mod bileşenin ömrü boyunca değişmez; action bu yüzden ilk render'da seçilir.
   const action = (isRevision ? revision.actions.save : saveDraft) as FormAction;
   const [revisionState, formAction, revisionPending] = useActionState(action, INITIAL_STATE);
-  // T-015 A: oturum yönlendirmesi ve yeni ürün yedeği çözülene kadar düzenleme kayıt başlatmaz.
-  const draft = useDraftAutosave({ save: saveDraft, automatic: false, saveBlocked });
+  // T-015: Otomatik tetikleme, Proxy doğrulaması ve açma onayı tamamlanana kadar kapalıdır.
+  const draft = useDraftAutosave({
+    save: saveDraft,
+    automatic: false,
+    saveBlocked,
+    on_saved: save_draft_backup,
+  });
   const state = isRevision ? revisionState : draft.state;
   const pending = isRevision ? revisionPending : draft.pending;
   // Revizyonda son başarılı kaydın sürümü; hata yanıtı bilinen sürümü silmez.
@@ -173,7 +188,9 @@ export function ProductForm({
   useEffect(() => {
     if (savedRevision) onRevisionSaved?.(savedRevision);
   }, [savedRevision, onRevisionSaved]);
-  const values = initial?.values;
+  const [restored_values, set_restored_values] = useState<ProductDraft>();
+  const [restore_key, set_restore_key] = useState(0);
+  const values = restored_values ?? initial?.values;
   const [name, setName] = useState(values?.name ?? "");
   const [summary, setSummary] = useState(values?.summary ?? "");
   const [description, setDescription] = useState(values?.description ?? "");
@@ -185,7 +202,18 @@ export function ProductForm({
   const [revisionDirty, setRevisionDirty] = useState(false);
   const [revisionEditVersion, setRevisionEditVersion] = useState(0);
   const [submittedRevisionVersion, setSubmittedRevisionVersion] = useState(0);
-  const dirty = isRevision ? revisionDirty : draft.dirty;
+  const recovery = useDraftRecovery({
+    owner_id: draft_owner_id,
+    initial_product_id: newProductId,
+    initial,
+    save_state: draft.state,
+    dirty: draft.dirty,
+    apply_values: apply_draft_values,
+    reset_draft: draft.reset_draft,
+    on_version: onSaved,
+  });
+  const recovery_blocked = Boolean(recovery.selection || recovery.continue_at);
+  const dirty = isRevision ? revisionDirty : draft.dirty || Boolean(recovery.selection);
   const [seenState, setSeenState] = useState(revisionState);
   if (seenState !== revisionState) {
     setSeenState(revisionState);
@@ -200,11 +228,11 @@ export function ProductForm({
     }
   }
   useLayoutEffect(() => {
-    if (!initial || !dirty) return;
+    if ((!initial && !draft_owner_id) || !dirty) return;
     const warn = (event: BeforeUnloadEvent) => event.preventDefault();
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
-  }, [initial, dirty]);
+  }, [initial, draft_owner_id, dirty]);
   // Yalnızca taslak modunda (#45): revizyonun kayıt sonucu taslak sürümü değildir.
   useEffect(() => {
     if (!isRevision && state.success && state.product) onSaved?.(state.product);
@@ -223,11 +251,31 @@ export function ProductForm({
     externalErrors?.[field] ??
     (markedFields?.includes(field) && !editedSinceLoad.has(field) ? MARKED_FIELD_ERROR : undefined);
 
+  function save_draft_backup(version: DraftVersion, unsaved: boolean, form: HTMLFormElement): void {
+    recovery.reconcile_save(version, unsaved, form);
+  }
+
+  function apply_draft_values(next: ProductDraft) {
+    set_restored_values(next);
+    set_restore_key((current) => current + 1);
+    setName(next.name ?? "");
+    setSummary(next.summary ?? "");
+    setDescription(next.description ?? "");
+    setTechnologies(next.technologies);
+    setMaturity(next.maturity ?? "");
+    onFieldsChange?.(
+      Object.fromEntries(CHECKLIST_FIELDS.map((field) => [field, next[field]])) as Record<
+        ChecklistField,
+        string | null
+      >,
+    );
+  }
+
   // <form action> React 19'da gönderimden sonra formu sıfırlar; doğrulama hatasında kullanıcının
   // yazdıkları kaybolmasın diye action elle çağrılır.
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (saveBlocked) return;
+    if (saveBlocked || recovery_blocked) return;
     setEditedSinceSubmit(new Set());
     if (!isRevision) {
       draft.submit();
@@ -247,16 +295,43 @@ export function ProductForm({
     draft.markEdited();
   }
 
-  function markEdited(event: FormEvent<HTMLFormElement>) {
+  function mark_field_edited(field: string) {
     markDirty();
-    const field = (event.target as HTMLInputElement).name;
     if (field && !editedSinceSubmit.has(field)) {
       setEditedSinceSubmit((current) => new Set(current).add(field));
     }
     if (field && !editedSinceLoad.has(field)) {
       setEditedSinceLoad((current) => new Set(current).add(field));
     }
-    onFieldsChange?.(readChecklistFields(new FormData(event.currentTarget)));
+  }
+
+  function record_draft_fields(data: FormData) {
+    recovery.record_edit(data);
+    onFieldsChange?.(readChecklistFields(data));
+  }
+
+  function markEdited(event: FormEvent<HTMLFormElement>) {
+    const field = (event.target as HTMLInputElement).name;
+    // Kırpma, özel yapıştırma ve seçim temizleme kontrollü alanın kendi değişiminde izlenir.
+    if (!isRevision && ["name", "summary", "description", "maturity"].includes(field)) return;
+    mark_field_edited(field);
+    if (!isRevision) record_draft_fields(new FormData(event.currentTarget));
+  }
+
+  function edit_controlled_field(
+    field: ProductDraftField,
+    value: string,
+    set_value: (value: string) => void,
+  ) {
+    set_value(value);
+    if (isRevision) return;
+    mark_field_edited(field);
+    const form = draft.formRef.current;
+    if (form) {
+      const data = new FormData(form);
+      data.set(field, value);
+      record_draft_fields(data);
+    }
   }
 
   function toggleTechnology(code: string, checked: boolean) {
@@ -278,6 +353,43 @@ export function ProductForm({
       noValidate
     >
       {state.error ? <ErrorMessage message={state.error} /> : null}
+      {recovery.restored && !recovery.selection ? (
+        <p role="status">Kaydedilmemiş değişiklikleriniz geri yüklendi.</p>
+      ) : null}
+      {recovery.selection ? (
+        <div className="stack" role="group" aria-label="Taslak sürümünü seçin">
+          <p>
+            Bu cihazdaki taslakla sunucudaki güncel sürüm farklı. Hangi sürümle devam etmek
+            istersiniz?
+          </p>
+          <button type="button" onClick={recovery.choose_local}>
+            Bu cihazdaki sürüm
+          </button>
+          <button type="button" onClick={recovery.choose_server}>
+            Sunucudaki güncel sürüm
+          </button>
+        </div>
+      ) : null}
+      {recovery.orphan_backup ? (
+        <div className="stack" role="group" aria-label="Kaydedilmemiş yedek">
+          <p>
+            Bu ürün artık düzenlenemiyor; kaydedilmemiş değişiklikleriniz bu cihazda saklanıyor.
+          </p>
+          <button type="button" onClick={recovery.adopt_orphan}>
+            Yeni forma aktar
+          </button>
+          <button type="button" onClick={recovery.discard_orphan}>
+            Yedeği sil
+          </button>
+        </div>
+      ) : null}
+      {recovery.continue_at ? (
+        <Draft_address
+          product_id={recovery.continue_at}
+          verify={recovery.verify_continue}
+          on_gone={recovery.drop_continue}
+        />
+      ) : null}
       {state.success && !dirty && !pending ? (
         <p role="status" className="muted">
           {isRevision
@@ -316,7 +428,7 @@ export function ProductForm({
           <input
             type="hidden"
             name={DRAFT_VERSION_FIELDS.id}
-            value={state.product?.id ?? newProductId}
+            value={state.product?.id ?? recovery.product_id}
             readOnly
           />
           <input
@@ -328,12 +440,15 @@ export function ProductForm({
         </>
       )}
 
-      <LockedFields locked={isRevision ? locked : null}>
+      <LockedFields
+        key={restore_key}
+        locked={isRevision ? locked : draft_owner_id ? recovery_blocked : null}
+      >
         <CountedField
           label="Ad"
           name="name"
           value={name}
-          onValueChange={setName}
+          onValueChange={(value) => edit_controlled_field("name", value, setName)}
           {...PRODUCT_TEXT_LIMITS.name}
           error={errorFor("name")}
         />
@@ -341,7 +456,7 @@ export function ProductForm({
           label="Özet"
           name="summary"
           value={summary}
-          onValueChange={setSummary}
+          onValueChange={(value) => edit_controlled_field("summary", value, setSummary)}
           {...PRODUCT_TEXT_LIMITS.summary}
           error={errorFor("summary")}
         />
@@ -351,7 +466,7 @@ export function ProductForm({
             label="Açıklama"
             name="description"
             value={description}
-            onValueChange={setDescription}
+            onValueChange={(value) => edit_controlled_field("description", value, setDescription)}
             {...PRODUCT_TEXT_LIMITS.description}
             error={errorFor("description")}
             multiline
@@ -484,12 +599,7 @@ export function ProductForm({
           <MaturityField
             options={options.maturity_levels}
             value={maturity}
-            onValueChange={(next) => {
-              setMaturity(next);
-              markDirty();
-              // Düğmeyle temizleme form onChange'i tetiklemez; hata burada gizlenir.
-              setEditedSinceSubmit((current) => new Set(current).add("maturity"));
-            }}
+            onValueChange={(value) => edit_controlled_field("maturity", value, setMaturity)}
             hasLiveEligibleLink={hasLiveEligibleLink}
             error={errorFor("maturity")}
           />
@@ -520,7 +630,7 @@ export function ProductForm({
       {locked ? null : (
         <button
           type="submit"
-          disabled={pending || saveBlocked}
+          disabled={pending || saveBlocked || recovery_blocked}
           aria-describedby={saveBlocked ? "save-blocked-hint" : undefined}
         >
           {pending ? "Kaydediliyor…" : isRevision ? "Değişiklikleri kaydet" : "Taslak Kaydet"}
@@ -532,7 +642,7 @@ export function ProductForm({
         </p>
       ) : null}
       {!isRevision && draft.retryAvailable ? (
-        <button type="button" disabled={saveBlocked} onClick={draft.retry}>
+        <button type="button" disabled={saveBlocked || recovery_blocked} onClick={draft.retry}>
           Tekrar dene
         </button>
       ) : null}
@@ -551,6 +661,37 @@ export function ProductForm({
       />
     </>
   );
+}
+
+function Draft_address({
+  product_id,
+  verify,
+  on_gone,
+}: {
+  product_id: string;
+  verify: boolean;
+  on_gone: () => void;
+}) {
+  const router = useRouter();
+  const gone = useEffectEvent(on_gone);
+  useEffect(() => {
+    if (!verify) {
+      router.replace(`/products/${product_id}`);
+      return;
+    }
+    let current = true;
+    checkDraftTarget(product_id)
+      .catch(() => "unknown" as const)
+      .then((target) => {
+        if (!current) return;
+        if (target === "gone") gone();
+        else router.replace(`/products/${product_id}`);
+      });
+    return () => {
+      current = false;
+    };
+  }, [product_id, verify, router]);
+  return null;
 }
 
 /**

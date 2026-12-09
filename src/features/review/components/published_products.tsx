@@ -1,10 +1,41 @@
 import Link from "next/link";
 import { connection } from "next/server";
 import { formatDate } from "@/shared/format";
+import { MATURITY_LABELS, type Maturity } from "@/shared/product-status";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
-import { unpublish_product } from "../actions";
+import { archive_product, unpublish_product } from "../actions";
 import { list_published_products } from "../queries";
+import type { ArchivedProduct } from "../types";
+import { ArchiveProductDialog } from "./archive_product_dialog";
 import { UnpublishProductDialog } from "./unpublish_product_dialog";
+
+export function product_display_name(product: ArchivedProduct) {
+  return product.name?.trim() || "Adsız ürün";
+}
+
+/** Yayındaki ve arşivdeki ürün kartlarının ortak bilgisi. */
+export function ProductSummary({ product }: { product: ArchivedProduct }) {
+  const product_name = product_display_name(product);
+  return (
+    <div>
+      {product.slug ? (
+        <Link href={`/showcase/${encodeURIComponent(product.slug)}`}>{product_name}</Link>
+      ) : (
+        <span>{product_name}</span>
+      )}
+      {product.published_at ? (
+        <div className="muted">
+          Yayın tarihi{" "}
+          <time dateTime={product.published_at}>{formatDate(product.published_at)}</time>
+        </div>
+      ) : null}
+      {product.maturity ? (
+        // Değer kümesini veritabanı kısıtı garanti eder; tipte string gelir.
+        <div className="muted">Olgunluk: {MATURITY_LABELS[product.maturity as Maturity]}</div>
+      ) : null}
+    </div>
+  );
+}
 
 export async function PublishedProducts() {
   await connection();
@@ -15,28 +46,28 @@ export async function PublishedProducts() {
   return (
     <ul className="stack">
       {result.data.map((product) => {
-        const product_name = product.name?.trim() || "Adsız ürün";
+        const product_name = product_display_name(product);
         return (
           <li className="card" key={product.id}>
             <div className="stack">
-              <div>
-                {product.slug ? (
-                  <Link href={`/showcase/${encodeURIComponent(product.slug)}`}>{product_name}</Link>
-                ) : (
-                  <span>{product_name}</span>
-                )}
-                {product.published_at ? (
-                  <div className="muted">
-                    Yayın tarihi{" "}
-                    <time dateTime={product.published_at}>{formatDate(product.published_at)}</time>
-                  </div>
-                ) : null}
-              </div>
-              <div>
+              <ProductSummary product={product} />
+              {product.maturity === "discontinued" ? (
+                <div>
+                  <span className="badge">Arşiv adayı</span>
+                </div>
+              ) : null}
+              <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
                 <UnpublishProductDialog
                   product_name={product_name}
                   status="published"
                   action={unpublish_product.bind(null, product.id, product.updated_at)}
+                />
+                <ArchiveProductDialog
+                  mode="archive"
+                  product_name={product_name}
+                  status="published"
+                  has_pending_revision={product.has_pending_revision}
+                  action={archive_product.bind(null, product.id, product.updated_at)}
                 />
               </div>
             </div>

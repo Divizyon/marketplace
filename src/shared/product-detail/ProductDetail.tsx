@@ -2,6 +2,20 @@ import type { ReactNode } from "react";
 import { formatDate } from "@/shared/format";
 import { MATURITY_LABELS, type Maturity } from "@/shared/product-status";
 import type { RevisionField, RevisionFieldNextStep } from "@/shared/revision/revision-fields";
+import { CopySupportEmail } from "./CopySupportEmail";
+import { Gallery } from "./Gallery";
+import { toVideoEmbedUrl } from "./video-embed";
+
+// Bağlantı butonu: global stilde buton görünümlü bağlantı sınıfı yok; `button` ile aynı görünüm.
+const LINK_BUTTON_STYLE = {
+  display: "inline-block",
+  padding: "0.5rem 1rem",
+  border: "1px solid var(--border)",
+  borderRadius: "0.375rem",
+  background: "var(--foreground)",
+  color: "var(--background)",
+  textDecoration: "none",
+} as const;
 
 /**
  * ORTAK ÜRÜN DETAY BİLEŞENİ — vitrin ve inceleme önizlemesi aynı bileşeni kullanır (ADR v8 §4.3).
@@ -23,23 +37,29 @@ export type ProductDetailData = {
 /** Galeri görseli. `url` kısa ömürlü imzalı URL'dir; üretilemediyse `null` ve görsel çizilmez. */
 export type ProductDetailImage = { id: string; url: string | null };
 
-/** Ürün bağlantısı (`product_links` satırının gösterilen alanları). */
-export type ProductDetailLink = { link_type: string; title: string; url: string };
+/**
+ * Ürün bağlantısı (`product_links` satırının gösterilen alanları). `label` bağlantı türünün görünen
+ * adıdır (`link_types.label`, ör. "Canlı Demo"): verilirse butonda o yazar, ekibin girdiği başlık
+ * butonun altında her zaman görünen küçük açıklama olur; erişilebilir ad "Canlı Demo – başlık"tır
+ * (AC-3.2.1-01, AC-1.2.2-05; PO kararı, 9 Ara: mobilde "üzerine gelme" yok). Verilmezse butonda başlık yazar.
+ */
+export type ProductDetailLink = { link_type: string; title: string; url: string; label?: string };
 
 /**
  * Ürün ekibi üyesi. Ürün Sahibi işareti bilinçli olarak YOKTUR: ziyaretçiye Ürün Sahibi bilgisi
- * dönmez (ADR v8 §2). Adı olmayan üye "Ekip üyesi" olarak gösterilir.
+ * dönmez (ADR v8 §2). Adı olmayan üye "Ekip üyesi" olarak gösterilir. Vitrin üye kimliği almaz
+ * (`public_product_members` yalnızca rol etiketi döner, T-028); `user_id` bu yüzden isteğe bağlıdır.
  */
 export type ProductDetailMember = {
-  user_id: string;
+  user_id?: string;
   name: string | null;
   project_role_label: string | null;
 };
 
 /**
  * Vurgulanabilen alanlar: revizyon ad kümesi, sonraki adımın adları (`images`, `links`) ve ekip.
- * ProductDetail'in göstermediği alanlar (`platform`, `source`, `partner_id`, `technologies`)
- * kabul edilir ama vurgulanacak bölümleri olmadığı için yok sayılır.
+ * ProductDetail'in göstermediği alanlar (`source`, `technologies`) kabul edilir ama vurgulanacak
+ * bölümleri olmadığı için yok sayılır. `platform` ve `partner_id` yalnızca etiketleri verilince çizilir.
  */
 export type ProductDetailHighlightField = RevisionField | RevisionFieldNextStep | "members";
 
@@ -50,6 +70,10 @@ export type ProductDetailProps = {
   members?: readonly ProductDetailMember[];
   video_url?: string | null;
   support_email?: string | null;
+  /** Platformun görünen adı (`platforms.label`); çağıran sözlükten çözer. */
+  platform_label?: string | null;
+  /** Partnerin görünen adı (`partners.name`); partner yoksa verilmez. */
+  partner_name?: string | null;
   highlightedFields?: readonly ProductDetailHighlightField[];
 };
 
@@ -100,12 +124,17 @@ export function ProductDetail({
   members,
   video_url,
   support_email,
+  platform_label,
+  partner_name,
   highlightedFields,
 }: ProductDetailProps) {
   const highlighted = new Set(highlightedFields ?? []);
-  const visibleImages = images?.filter((image) => image.url !== null) ?? [];
+  const visibleImages =
+    images?.flatMap((image) => (image.url ? [{ id: image.id, url: image.url }] : [])) ?? [];
   const safeLinks = links?.filter((link) => isHttpsUrl(link.url)) ?? [];
-  const safeVideoUrl = video_url && isHttpsUrl(video_url) ? video_url : null;
+  // Oynatıcı adresi doğrulanmış YouTube/Loom kimliğinden üretilir; uymayan video çizilmez (AC-3.2.1-02/04).
+  const videoEmbedUrl = toVideoEmbedUrl(video_url);
+  const supportEmail = support_email?.trim() || null;
 
   return (
     <article className="stack">
@@ -123,6 +152,20 @@ export function ProductDetail({
           {formatDate(product.updatedAt)}
         </p>
       </Highlight>
+      {platform_label ? (
+        <Highlight field="platform" highlighted={highlighted}>
+          <p>
+            <span className="muted">Platform:</span> {platform_label}
+          </p>
+        </Highlight>
+      ) : null}
+      {partner_name ? (
+        <Highlight field="partner_id" highlighted={highlighted}>
+          <p>
+            <span className="muted">Partner:</span> {partner_name}
+          </p>
+        </Highlight>
+      ) : null}
       <Highlight field="description" highlighted={highlighted}>
         {/* TODO: Markdown kütüphanesi seçilince güvenli alt kümeyle HTML'e çevrilecek (ADR v8 §4.1).
             O zamana kadar düz metin: ham HTML ve betik asla çalıştırılmaz. */}
@@ -132,40 +175,64 @@ export function ProductDetail({
       {visibleImages.length > 0 ? (
         <Highlight field="images" highlighted={highlighted} as="section" className="stack">
           <h2>Görseller</h2>
-          <ul className="grid">
-            {visibleImages.map((image, index) => (
-              <li key={image.id}>
-                {/* İmzalı URL kısa ömürlü ve dış kaynaklı: next/image optimizasyonu kullanılmaz. */}
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={image.url!} alt={`${product.name} görseli ${index + 1}`} loading="lazy" />
-              </li>
-            ))}
-          </ul>
+          <Gallery images={visibleImages} productName={product.name} />
         </Highlight>
       ) : null}
 
-      {safeVideoUrl ? (
+      {videoEmbedUrl ? (
         <Highlight field="video_url" highlighted={highlighted} as="section" className="stack">
           <h2>Tanıtım videosu</h2>
-          <p>
-            <a href={safeVideoUrl} target="_blank" rel="noopener noreferrer">
-              Videoyu izle
-            </a>
-          </p>
+          <div style={{ position: "relative", width: "100%", aspectRatio: "16 / 9" }}>
+            <iframe
+              src={videoEmbedUrl}
+              title={`${product.name} tanıtım videosu`}
+              loading="lazy"
+              allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+              allowFullScreen
+              referrerPolicy="strict-origin-when-cross-origin"
+              style={{ position: "absolute", inset: 0, width: "100%", height: "100%", border: 0 }}
+            />
+          </div>
         </Highlight>
       ) : null}
 
       {safeLinks.length > 0 ? (
         <Highlight field="links" highlighted={highlighted} as="section" className="stack">
           <h2>Bağlantılar</h2>
-          <ul>
-            {safeLinks.map((link) => (
-              <li key={link.link_type}>
-                <a href={link.url} target="_blank" rel="noopener noreferrer">
-                  {link.title}
-                </a>
-              </li>
-            ))}
+          <ul
+            style={{
+              display: "flex",
+              flexWrap: "wrap",
+              gap: "0.75rem",
+              listStyle: "none",
+              padding: 0,
+            }}
+          >
+            {safeLinks.map((link) => {
+              const text = link.label?.trim() || link.title;
+              const description = text === link.title ? null : link.title;
+              return (
+                <li
+                  key={link.link_type}
+                  style={{ display: "flex", flexDirection: "column", gap: "0.25rem" }}
+                >
+                  <a
+                    href={link.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={description ? `${text} – ${description}` : undefined}
+                    style={LINK_BUTTON_STYLE}
+                  >
+                    {text}
+                  </a>
+                  {description ? (
+                    <small className="muted" aria-hidden="true">
+                      {description}
+                    </small>
+                  ) : null}
+                </li>
+              );
+            })}
           </ul>
         </Highlight>
       ) : null}
@@ -174,8 +241,8 @@ export function ProductDetail({
         <Highlight field="members" highlighted={highlighted} as="section" className="stack">
           <h2>Ürün ekibi</h2>
           <ul>
-            {members.map((member) => (
-              <li key={member.user_id}>
+            {members.map((member, index) => (
+              <li key={member.user_id ?? index}>
                 {member.name ?? "Ekip üyesi"}
                 {member.project_role_label ? (
                   <span className="muted"> · {member.project_role_label}</span>
@@ -186,12 +253,10 @@ export function ProductDetail({
         </Highlight>
       ) : null}
 
-      {support_email ? (
+      {supportEmail ? (
         <Highlight field="support_email" highlighted={highlighted} as="section" className="stack">
           <h2>Destek</h2>
-          <p>
-            <a href={`mailto:${support_email}`}>{support_email}</a>
-          </p>
+          <CopySupportEmail email={supportEmail} />
         </Highlight>
       ) : null}
     </article>

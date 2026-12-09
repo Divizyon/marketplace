@@ -88,9 +88,9 @@ CI her PR'da `npm ci`, lint, typecheck, build ve test çalıştırır. Bir göre
 
 Her oturum TEK bir göreve (ClickUp task) aittir. Kullanıcının verdiği görev dışında hiçbir iş yapma.
 
-**Şema ön kontrolü:** Her görevin planından önce [Marketplace A3 şeması v2.1](docs/veritabani/marketplace-db-tasarimi-v2-1-a3.pdf) belgesini incele. Tablo, görünüm, RPC, RLS veya sözlük kullanan işlerde [teknik envanter v2.1](docs/veritabani/marketplace-db-teknik-envanter-v2-1.pdf) içindeki ilgili nesneleri ve açık kararları da oku.
+**Şema ön kontrolü:** Her görevin planından önce [Marketplace ve ortak Supabase A3 şeması](docs/veritabani/marketplace-ortak-supabase-semasi-a3-2026-12-09.pdf) belgesini incele. Tablo, görünüm, RPC, RLS veya sözlük kullanan işlerde [teknik envanter v2.1](docs/veritabani/marketplace-db-teknik-envanter-v2-1.pdf) içindeki ilgili nesneleri ve açık kararları da oku.
 
-PDF'ler 6 Aralık 2026 tarihli tasarım ve denetim kesitidir. Hedef tasarımı dev'de uygulanmış nesnelerden ayır; kullanacağın ad, imza ve izinleri `divizyon-veri` SQL/migration kayıtları, üretilmiş veritabanı tipleri ve hedef ortama uygulanma kanıtıyla doğrula. Planında belge sürümünü, ilgili nesneleri ve eksik DB bağımlılıklarını belirt. Doğrulanamayan ad veya imzayı tahmin ederek uygulama yazma; eksik sözleşmeyi Tech Lead'e bildir.
+A3 şema 9 Aralık 2026 ortak dev kataloğunu, teknik envanter 6 Aralık 2026 tasarım ve denetim kesitini gösterir. Hedef tasarımı dev'de uygulanmış nesnelerden ayır; kullanacağın ad, imza ve izinleri `divizyon-veri` SQL/migration kayıtları, üretilmiş veritabanı tipleri ve hedef ortama uygulanma kanıtıyla doğrula. Planında belge sürümünü, ilgili nesneleri ve eksik DB bağımlılıklarını belirt. Doğrulanamayan ad veya imzayı tahmin ederek uygulama yazma; eksik sözleşmeyi Tech Lead'e bildir.
 
 Kararlarda önce Marketplace Teknik Dokümantasyon artifact'ını, sonra güncel Drive belgelerini esas al. PDF'lerle çelişen veya erişilemeyen bir karar varsa kullanıcıya bildir.
 

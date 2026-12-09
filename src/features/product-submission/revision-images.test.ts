@@ -1,12 +1,11 @@
+import { isRevisionStorageKey, parseRevisionImages } from "@/shared/revision/revision-image-schema";
 import { describe, expect, it } from "vitest";
 import { IMAGE_MESSAGES } from "./image-rules";
 import {
   addRevisionImage,
   changedFieldsOf,
   currentRevisionImages,
-  isRevisionStorageKey,
   parseRevisionGalleryOrder,
-  parseRevisionImages,
   removeRevisionImage,
   reorderRevisionGallery,
   withRevisionImages,

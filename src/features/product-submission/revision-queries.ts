@@ -1,3 +1,4 @@
+import { parseRevisionImages } from "@/shared/revision/revision-image-schema";
 import "server-only";
 import type { Json } from "@/lib/database.types";
 import { createClient } from "@/lib/supabase/server";
@@ -12,7 +13,6 @@ import {
   type RevisionImage,
   type RevisionValues,
 } from "@/shared/revision/revision-fields";
-import { parseRevisionImages } from "./revision-images";
 import { OPEN_REVISION_STATUSES, type OpenRevisionStatus } from "./revision-types";
 
 const OPEN_COLUMNS =

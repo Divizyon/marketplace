@@ -21,7 +21,7 @@ export default function NewProductPage() {
 }
 
 async function Content() {
-  await requireUser("/products/new");
+  const user = await requireUser("/products/new");
   // AC-1.1.1-09: doğrudan adrese giren yetkisiz kullanıcı formu görmez. saveDraft ayrıca kontrol eder.
   if (!(await canCreateProduct())) {
     return <ErrorMessage message="Yeni ürün oluşturma yetkiniz yok." />;
@@ -30,5 +30,11 @@ async function Content() {
   if (!options.ok) return <ErrorMessage message={options.error} />;
   // Ürün id'si burada üretilir, create_draft_product'a p_id olarak gider (tekrar basışta aynı ürün).
   // requireUser cookie okuduğu için bu nokta istek anındadır; io() gerekmez.
-  return <ProductForm options={options.data} newProductId={crypto.randomUUID()} />;
+  return (
+    <ProductForm
+      options={options.data}
+      newProductId={crypto.randomUUID()}
+      draft_owner_id={user.id}
+    />
+  );
 }

@@ -1,5 +1,6 @@
 "use server";
 
+import { isRevisionStorageKey } from "@/shared/revision/revision-image-schema";
 import { requireProductMember } from "@/lib/auth/permissions";
 import { requireUser } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
@@ -7,7 +8,6 @@ import type { RevisionImage } from "@/shared/revision/revision-fields";
 import { toRevisionImageViews } from "./image-queries";
 import type { ProductImageView } from "./image-types";
 import {
-  isRevisionStorageKey,
   parseRevisionGalleryOrder,
   removeRevisionImage,
   reorderRevisionGallery,
