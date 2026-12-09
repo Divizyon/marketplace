@@ -45,8 +45,9 @@ export function WithdrawSubmissionForm({
         <div className="stack">
           <h2 id={titleId}>Başvuruyu geri çek</h2>
           <p>
-            Başvuru geri çekilirse ürün yeniden Taslak olur ve inceleme kuyruğundan çıkar.
-            Düzenleyip tekrar gönderebilirsiniz.
+            Başvuru geri çekilirse ürün inceleme kuyruğundan çıkar ve düzenlemeye açılır. İlk
+            başvuruysa Taslak durumuna, daha önce yayından kaldırılmışsa Yayından Kaldırıldı
+            durumuna döner.
           </p>
           {state.error ? <ErrorMessage message={state.error} /> : null}
           <button type="button" disabled={pending} onClick={() => dialog.current?.close()}>

@@ -19,6 +19,7 @@ import {
   SUBMISSION_VERSION_FIELDS,
   type SubmitProductState,
 } from "./submission-checklist";
+import { canSubmitFrom } from "./submit-rules";
 import { productNoticePath, type SubmissionNoticeCode } from "./submission-notices";
 import { notifyReviewSubmission } from "./submission-notify";
 import { buildSubmissionProof, isUsableProofKey } from "./submission-proof";
@@ -46,7 +47,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  *  1) gizli alanlar: ürün kimliği ve kayıtlı sürüm; geçersizse işlem yok
  *  2) oturum + ürün ekibi üyeliği (lib/auth)
  *  3) imza anahtarı yoksa gönderim kapalı: RPC çağrılmaz (Tech Lead, 7 Ara)
- *  4) kayıtlı veri okunur: ürün taslak olmalı ve sürüm formdakiyle AYNI METİN olmalı (DB'den gelen
+ *  4) kayıtlı veri okunur: ürün taslak ya da yayından kaldırılmış olmalı (T-025 · US-2.5.2) ve sürüm formdakiyle AYNI METİN olmalı (DB'den gelen
  *     `updated_at` aynen kullanılır; JS `Date` mikrosaniyeyi kaybeder). Tutmazsa güncel durum
  *     yüklenir ve tekrar denemesi istenir
  *  5) Canlı Demo ve mağaza bağlantıları yeniden kontrol edilir ve sonuç kaydedilir (B-15)
@@ -81,7 +82,7 @@ export async function submitProduct(
   if (!candidate.ok) return { error: candidate.error };
   if (candidate.data.kind === "not_found") return { error: MESSAGES.notFound };
   const product = candidate.data.product;
-  if (product.status !== "draft" || product.updated_at !== updatedAt) {
+  if (!canSubmitFrom(product.status) || product.updated_at !== updatedAt) {
     reloadWithNotice(id, "submit_stale");
   }
 

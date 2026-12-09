@@ -3,11 +3,13 @@
  * İmzalar divizyon-veri `supabase/schemas/marketplace/functions/product_submission.sql`'den:
  *
  * submit_product(p_product_id uuid, p_updated_at timestamptz) → timestamptz (yeni sürüm) | null
- *   - taslak, silinmemiş, sürüm eşit, ürün ekibi üyesi; tutmazsa null (hiçbir şey yazılmaz)
+ *   - taslak ya da yayından kaldırılmış (Veri #157), silinmemiş, sürüm eşit, ürün ekibi üyesi;
+ *     tutmazsa null (hiçbir şey yazılmaz)
  *   - zorunlu alanlar, kapak + 2–8 galeri, `x-marketplace-submission-proof` başlığı; eksikse 23514
  *   - status = pending_review, submitted_at, ret alanları temizlenir; activity_log `submitted`
  * withdraw_product_submission(p_product_id uuid, p_updated_at timestamptz) → timestamptz | null
- *   - pending_review ve sürüm eşitse taslağa döner; activity_log `withdrawn`; başlık gerekmez
+ *   - pending_review ve sürüm eşitse ilk başvuruda taslağa, daha önce yayınlanmış/kaldırılmış ürünün
+ *     yeniden gönderiminde yayından kaldırıldıya döner; activity_log `withdrawn`; başlık gerekmez
  * İkisi de oturum yoksa 42501.
  *
  * TODO(T-014): Fonksiyonlar üretilen tipe (`npm run db:types`) girince yerel tip kaldırılır.

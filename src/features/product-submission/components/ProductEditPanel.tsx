@@ -5,6 +5,7 @@ import type { FormState, Result } from "@/shared/result";
 import type { ProductStatus } from "@/shared/product-status";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
 import { canUploadImages } from "../image-rules";
+import { canSubmitFrom } from "../submit-rules";
 import type { ProductImageView } from "../image-types";
 import {
   buildSubmissionChecklist,
@@ -35,8 +36,8 @@ import { SubmitProductForm } from "./SubmitProductForm";
  * Taslakta kontrol listesi ve "İncelemeye Gönder" (T-013, T-014): liste formun o anki değerleri,
  * görsellerin güncel hâli, kayıtlı bağlantı kontrolü ve ekip üye sayısıyla canlı hesaplanır.
  * Listeden seçilen ya da gönderimde reddedilen alan kırmızı çerçeveyle vurgulanır; düzelince
- * vurgu kalkar. Yayından Kaldırıldı üründe yeniden gönderim PO'ya soruldu (US-2.5.2); şimdilik
- * yalnızca taslakta görünür.
+ * vurgu kalkar. Yayından Kaldırıldı üründe aynı akış "Tekrar İncelemeye Gönder" adıyla çalışır
+ * (T-025 · AC-2.5.2-02).
  *
  * shortcut: silme penceresindeki ürün adı sayfa yüklendiğindeki addır; kayıtla ad değişirse yenilenene kadar eski görünür.
  */
@@ -96,7 +97,7 @@ export function ProductEditPanel({
   // Vurgulanan alanlar: listeden seçilen ya da gönderimde reddedilen. Düzelen alanın vurgusu kalkar.
   const [highlighted, setHighlighted] = useState<ReadonlySet<ChecklistField>>(new Set());
 
-  const showSubmission = status === "draft";
+  const showSubmission = canSubmitFrom(status);
   const items = useMemo(
     () =>
       buildSubmissionChecklist({
@@ -171,6 +172,7 @@ export function ProductEditPanel({
       {showSubmission ? (
         <SubmitProductForm
           productId={productId}
+          resubmit={status === "unpublished"}
           updatedAt={updatedAt}
           submittable={isSubmittable(items)}
           unsavedChanges={dirty}
