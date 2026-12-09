@@ -1,5 +1,10 @@
 import { fail } from "@/shared/result";
-import { hasActiveFilters, parseShowcaseQuery, showcaseHref } from "../filters";
+import {
+  hasActiveFilters,
+  parseShowcaseQuery,
+  selectionKey,
+  withoutSearchAndFilters,
+} from "../filters";
 import { listPublishedProducts, listShowcaseFilterOptions } from "../queries";
 import { ActiveFilters } from "./ActiveFilters";
 import { ProductGridView } from "./ProductGridView";
@@ -9,10 +14,9 @@ type SearchParams = Promise<{ [key: string]: string | string[] | undefined }>;
 
 /**
  * Veri çeken sunucu bileşeni; searchParams okuduğu için sayfada <Suspense> içinde kullanılır
- * (docs/kararlar.md · B-06). Filtre ve sıralama adresten okunur (AC-3.4.1-03).
+ * (docs/kararlar.md · B-06). Arama, filtre ve sıralama adresten okunur (AC-3.4.1-03, AC-3.4.2-03).
  *
  * Önce sözlükler okunur: adresteki değerler onlarla doğrulanmadan liste sorgusuna gitmez.
- * TODO: arama (T-032, `q` parametresi).
  */
 export async function ProductGrid({ searchParams }: { searchParams: SearchParams }) {
   const raw = await searchParams;
@@ -30,10 +34,16 @@ export async function ProductGrid({ searchParams }: { searchParams: SearchParams
 
   return (
     <div className="stack" data-showcase-content>
-      {/* Adres değişince (etiketten kaldırma, geri tuşu) form yeni seçimlerle yeniden kurulur. */}
-      <ShowcaseFilters key={showcaseHref(query)} options={options.data} query={query} />
+      {/* Seçimler başka yoldan değişince (etiketten kaldırma, geri tuşu) form yeniden kurulur.
+          Anahtarda arama metni yok: yazarken form yeniden kurulup odak kaybolmasın. */}
+      <ShowcaseFilters key={selectionKey(query)} options={options.data} query={query} />
       <ActiveFilters options={options.data} query={query} />
-      <ProductGridView result={result} filtered={hasActiveFilters(query)} />
+      <ProductGridView
+        result={result}
+        filtered={hasActiveFilters(query)}
+        searched={query.q !== ""}
+        resetHref={withoutSearchAndFilters(query)}
+      />
     </div>
   );
 }

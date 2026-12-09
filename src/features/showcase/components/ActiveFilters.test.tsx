@@ -14,11 +14,13 @@ const options: FilterOptions = {
 };
 
 const empty: ShowcaseQuery = {
+  q: "",
   category: [],
   maturity: [],
   platform: [],
   source: [],
   sort: "newest",
+  page: 1,
 };
 
 describe("ActiveFilters (AC-3.4.1-02)", () => {
@@ -56,5 +58,27 @@ describe("ActiveFilters (AC-3.4.1-02)", () => {
       "href",
       "/?sort=name",
     );
+  });
+
+  it("arama metnini etiket olarak gösterir; etiket yalnızca aramayı kaldırır", () => {
+    render(
+      <ActiveFilters options={options} query={{ ...empty, q: "harita", category: ["web"] }} />,
+    );
+
+    expect(screen.getByRole("link", { name: "Arama: harita aramasını kaldır" })).toHaveAttribute(
+      "href",
+      "/?category=web",
+    );
+    expect(screen.getByRole("link", { name: "Filtreleri Temizle" })).toHaveAttribute(
+      "href",
+      "/?q=harita",
+    );
+  });
+
+  it("yalnızca arama varsa Filtreleri Temizle göstermez", () => {
+    render(<ActiveFilters options={options} query={{ ...empty, q: "harita" }} />);
+
+    expect(screen.getByRole("link", { name: "Arama: harita aramasını kaldır" })).toBeVisible();
+    expect(screen.queryByRole("link", { name: "Filtreleri Temizle" })).not.toBeInTheDocument();
   });
 });

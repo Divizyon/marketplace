@@ -1,5 +1,5 @@
-import { fireEvent, render, screen } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FilterOptions, ShowcaseQuery } from "../types";
 import { ShowcaseFilters } from "./ShowcaseFilters";
 
@@ -22,15 +22,21 @@ const options: FilterOptions = {
 };
 
 const empty: ShowcaseQuery = {
+  q: "",
   category: [],
   maturity: [],
   platform: [],
   source: [],
   sort: "newest",
+  page: 1,
 };
 
 beforeEach(() => {
   push.mockClear();
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 describe("ShowcaseFilters", () => {
@@ -83,5 +89,88 @@ describe("ShowcaseFilters", () => {
       target: { value: "name" },
     });
     expect(push).toHaveBeenLastCalledWith("/?sort=name", { scroll: false });
+  });
+
+  it("seçim ya da sıralama değişince 1. sayfaya döner", () => {
+    render(<ShowcaseFilters options={options} query={{ ...empty, category: ["web"], page: 3 }} />);
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "Mobil" }));
+    expect(push).toHaveBeenLastCalledWith("/?category=web&category=mobile", { scroll: false });
+
+    fireEvent.change(screen.getByRole("combobox", { name: "Sırala" }), {
+      target: { value: "name" },
+    });
+    expect(push).toHaveBeenLastCalledWith("/?category=web&category=mobile&sort=name", {
+      scroll: false,
+    });
+  });
+
+  it("arama kutusunu adresteki metinle gösterir", () => {
+    render(<ShowcaseFilters options={options} query={{ ...empty, q: "harita" }} />);
+
+    expect(screen.getByRole("searchbox", { name: "Ara" })).toHaveValue("harita");
+    expect(screen.getByRole("searchbox", { name: "Ara" })).toHaveAttribute("maxLength", "100");
+  });
+
+  it("yazma durunca aramayı filtrelerle birlikte adrese yazar, her tuşta değil (AC-3.4.2-03)", () => {
+    vi.useFakeTimers();
+    render(<ShowcaseFilters options={options} query={{ ...empty, category: ["web"] }} />);
+    const box = screen.getByRole("searchbox", { name: "Ara" });
+
+    fireEvent.change(box, { target: { value: "İst" } });
+    act(() => vi.advanceTimersByTime(200));
+    fireEvent.change(box, { target: { value: "  İstanbul  " } });
+    expect(push).not.toHaveBeenCalled();
+
+    act(() => vi.advanceTimersByTime(300));
+    expect(push).toHaveBeenCalledExactlyOnceWith("/?q=%C4%B0stanbul&category=web", {
+      scroll: false,
+    });
+  });
+
+  it("Enter'da beklemeden arar", () => {
+    vi.useFakeTimers();
+    render(<ShowcaseFilters options={options} query={empty} />);
+    const box = screen.getByRole("searchbox", { name: "Ara" });
+
+    fireEvent.change(box, { target: { value: "harita" } });
+    fireEvent.submit(screen.getByRole("search"));
+    expect(push).toHaveBeenCalledExactlyOnceWith("/?q=harita", { scroll: false });
+
+    act(() => vi.advanceTimersByTime(1000));
+    expect(push).toHaveBeenCalledOnce();
+  });
+
+  it("filtre değişince yazılan aramayı da taşır", () => {
+    render(<ShowcaseFilters options={options} query={empty} />);
+
+    fireEvent.change(screen.getByRole("searchbox", { name: "Ara" }), {
+      target: { value: "harita" },
+    });
+    fireEvent.click(screen.getByRole("checkbox", { name: "Web" }));
+
+    expect(push).toHaveBeenLastCalledWith("/?q=harita&category=web", { scroll: false });
+  });
+
+  it("adresteki arama başka yoldan değişince (geri tuşu) kutuyu günceller", () => {
+    const { rerender } = render(
+      <ShowcaseFilters options={options} query={{ ...empty, q: "harita" }} />,
+    );
+
+    rerender(<ShowcaseFilters options={options} query={{ ...empty, q: "rehber" }} />);
+    expect(screen.getByRole("searchbox", { name: "Ara" })).toHaveValue("rehber");
+  });
+
+  it("kendi gönderdiği aramanın adrese yansıması, sonradan yazılanı silmez", () => {
+    const { rerender } = render(<ShowcaseFilters options={options} query={empty} />);
+    const box = screen.getByRole("searchbox", { name: "Ara" });
+
+    fireEvent.change(box, { target: { value: "har" } });
+    fireEvent.submit(screen.getByRole("search"));
+    fireEvent.change(box, { target: { value: "harita" } });
+    // Gönderilen "har" adrese yansır; kullanıcı bu arada "harita" yazmıştır.
+    rerender(<ShowcaseFilters options={options} query={{ ...empty, q: "har" }} />);
+
+    expect(screen.getByRole("searchbox", { name: "Ara" })).toHaveValue("harita");
   });
 });

@@ -15,9 +15,9 @@ import type {
   FilterOption,
   FilterOptions,
   ShowcaseLink,
+  ShowcasePage,
   ShowcaseProduct,
   ShowcaseQuery,
-  SortKey,
 } from "./types";
 
 /**
@@ -26,83 +26,86 @@ import type {
  *  2) Yalnızca gereken kolonları seç (`*` değil) — vitrinde sadece herkese açık alanlar
  *  3) Hata varsa logla ve Result döndür; exception fırlatma
  *
- * Vitrin YALNIZCA `marketplace.public_products` görünümünden okur, tablolardan okumaz: eski tablo
- * okuma izinleri kapatılacak (Tech Lead). Görünüm silinmiş ürünü ve Yayında / Arşivlendi dışındaki
+ * Vitrin tablolardan okumaz: eski tablo okuma izinleri kapatılacak (Tech Lead). Detay
+ * `marketplace.public_products` görünümünden, liste ve arama yalnızca vitrin görünümlerini okuyan
+ * `marketplace.list_public_products` fonksiyonundan gelir. Görünüm silinmiş ürünü ve Yayında / Arşivlendi dışındaki
  * durumları döndürmez, `is_deleted` kolonu da yoktur. Bu yüzden kodda silinmişlik süzülmez.
  */
 const VIEW = "public_products";
 
 // Ziyaretçiye açık alanlar (ADR v8 §2). Gerekçe, Ürün Sahibi, işlem geçmişi görünümde de yoktur.
-const CARD_COLUMNS = "id, slug, name, summary, category, maturity" as const;
 const DETAIL_COLUMNS =
   "id, slug, name, summary, description, category, platform, partner_id, maturity, status, updated_at, video_url, support_email" as const;
 
-const PAGE_SIZE = 24; // TODO: sayfa boyutu uygulamada belirlenecek (ADR v8 §4.5)
+/** Vitrin listesinde sayfa başına kart sayısı (AC-3.3.1-01; #69 ve #78 arasındaki sayfalama sözleşmesi). */
+export const PAGE_SIZE = 12;
 
-// A–Z sırası sayfa sınırından önce Türkçe kolasyonlu görünüm kolonuyla uygulanır.
-const SORT_COLUMNS: Record<
-  SortKey,
-  { column: "published_at" | "updated_at" | "name_sort_tr"; ascending: boolean }
-> = {
-  newest: { column: "published_at", ascending: false },
-  updated: { column: "updated_at", ascending: false },
-  name: { column: "name_sort_tr", ascending: true },
-};
+/** `p_offset` Postgres `integer`'dır; bunu aşan sayfa sorguya gitmez, boş sayfa döner. */
+const MAX_OFFSET = 2_147_483_647;
 
 const NO_FILTER: ShowcaseQuery = {
+  q: "",
   category: [],
   maturity: [],
   platform: [],
   source: [],
   sort: DEFAULT_SORT,
+  page: 1,
 };
 
 /**
- * Vitrin listesi: yalnızca Yayında ürünler (AC-3.3.1-01). Seçilen filtrelerin hepsiyle eşleşir; bir
- * filtrede birden fazla değer "veya" demektir (AC-3.4.1-01). Varsayılan sıra en yeni yayın üstte.
- * Görünümde Arşivlendi ürünler de vardır (doğrudan bağlantı için), bu yüzden `status` süzgeci gereklidir.
- * Filtre değerleri çağırana gelmeden sözlükle doğrulanmıştır (filters.ts · parseShowcaseQuery).
+ * Vitrin listesi ve araması: yalnızca Yayında ürünler (AC-3.3.1-01). Liste, filtre, arama ve sıralama
+ * tek sorguda, `marketplace.list_public_products` fonksiyonunda yapılır (divizyon-veri; ADR v8 §4.5):
+ * - Filtrelerin hepsiyle eşleşir; bir filtrede birden fazla değer "veya" demektir (AC-3.4.1-01).
+ * - Arama ad, özet, açıklama ve teknoloji etiketinde, büyük/küçük harf ve Türkçe İ/i, I/ı farkı
+ *   gözetmeden yapılır; ad/özet eşleşmeleri üstte gelir (AC-3.4.2-01). Normalizasyon veritabanındadır.
+ * - Seçilen sıralama (her alaka grubunun içinde) sayfa sınırından önce uygulanır, en sonda `id`;
+ *   bu kararlı sıra sayesinde `p_offset` ile sayfalama tekrar ya da atlama üretmez.
+ * - Sayfa başına PAGE_SIZE kart. Fonksiyon toplam sayı döndürmez: bir fazla satır istenir, o satır
+ *   yalnızca sonraki sayfanın varlığını gösterir ve listeye girmez.
+ * Fonksiyon yalnızca vitrin görünümlerini okur; arşiv, taslak ve silinmiş ürün dönmez.
+ * Filtre değerleri ve arama metni çağırana gelmeden doğrulanmıştır (filters.ts · parseShowcaseQuery).
  */
 export async function listPublishedProducts(
   query: ShowcaseQuery = NO_FILTER,
-): Promise<Result<ShowcaseProduct[]>> {
+): Promise<Result<ShowcasePage>> {
+  const offset = (query.page - 1) * PAGE_SIZE;
+  if (offset > MAX_OFFSET) return ok({ products: [], hasNextPage: false });
+
   const supabase = await createClient();
-  let request = supabase
-    .schema("marketplace")
-    .from(VIEW)
-    .select(CARD_COLUMNS)
-    .eq("status", "published");
-  for (const key of FILTER_KEYS) {
-    if (query[key].length > 0) request = request.in(key, query[key]);
-  }
-  const { column, ascending } = SORT_COLUMNS[query.sort];
-  const { data, error } = await request
-    .order(column, { ascending })
-    .order("id") // aynı değerli kayıtlar her açılışta aynı sırada gelsin
-    .limit(PAGE_SIZE);
+  const { data, error } = await supabase.schema("marketplace").rpc("list_public_products", {
+    p_query: query.q,
+    p_categories: query.category,
+    p_maturities: query.maturity,
+    p_platforms: query.platform,
+    p_sources: query.source,
+    p_sort: query.sort,
+    p_limit: PAGE_SIZE + 1,
+    p_offset: offset,
+  });
 
   if (error) {
     console.error("[showcase] listPublishedProducts:", error.message);
     return fail("Ürünler şu an yüklenemiyor.");
   }
-  // Görünüm kolonları tipte hep nullable gelir. Kimliği ya da adresi olmayan kart açılamaz, atlanır.
-  return ok(
-    data.flatMap((p) =>
-      p.id && p.slug
-        ? [
-            {
-              id: p.id,
-              slug: p.slug,
-              name: p.name ?? "",
-              summary: p.summary ?? "",
-              category: p.category ?? "",
-              // Değer kümesini tablodaki check kısıtı garanti eder; tipte string gelir.
-              maturity: p.maturity as Maturity | null,
-            },
-          ]
-        : [],
-    ),
+  const rows = data ?? [];
+  // Kimliği ya da adresi olmayan kart açılamaz, atlanır.
+  const products: ShowcaseProduct[] = rows.slice(0, PAGE_SIZE).flatMap((p) =>
+    p.id && p.slug
+      ? [
+          {
+            id: p.id,
+            slug: p.slug,
+            name: p.name ?? "",
+            summary: p.summary ?? "",
+            category: p.category ?? "",
+            // Değer kümesini tablodaki check kısıtı garanti eder; tipte string gelir.
+            maturity: p.maturity as Maturity | null,
+          },
+        ]
+      : [],
   );
+  return ok({ products, hasNextPage: rows.length > PAGE_SIZE });
 }
 
 const DICTIONARIES = {
