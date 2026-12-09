@@ -12,6 +12,8 @@ const row = (over: Partial<PublicProductRow> = {}): PublicProductRow => ({
   maturity: "beta",
   status: "published",
   updated_at: "2026-11-28T10:00:00Z",
+  video_url: null,
+  support_email: null,
   ...over,
 });
 
@@ -54,5 +56,38 @@ describe("toLookup", () => {
 
   it("kayıt yoksa (silinmiş ürün dahil, görünüm satır döndürmez) 404 verir", () => {
     expect(toLookup(null)).toEqual({ kind: "not_found" });
+  });
+});
+
+describe("toLookup · video ve destek e-postası (T-028)", () => {
+  it("video adresini tek tip YouTube/Loom biçimine çevirir (AC-3.2.1-02)", () => {
+    expect(toLookup(row({ video_url: "https://youtu.be/dQw4w9WgXcQ" }))).toMatchObject({
+      videoUrl: "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+    });
+  });
+
+  it.each([null, "", "https://vimeo.com/123456", "javascript:alert(1)"])(
+    "geçersiz video (%s) null döner (AC-3.2.1-04)",
+    (video_url) => {
+      expect(toLookup(row({ video_url }))).toMatchObject({ videoUrl: null });
+    },
+  );
+
+  it("destek e-postasını kırparak taşır (AC-3.2.1-03)", () => {
+    expect(toLookup(row({ support_email: "  destek@ornek.com " }))).toMatchObject({
+      supportEmail: "destek@ornek.com",
+    });
+  });
+
+  it.each([
+    null,
+    "",
+    "   ",
+    "destek",
+    "a@b@ornek.com",
+    "destek@ornek.com?cc=x@y.com",
+    "a b@ornek.com",
+  ])("gösterilemeyecek e-posta (%s) null döner (AC-3.2.1-04)", (support_email) => {
+    expect(toLookup(row({ support_email }))).toMatchObject({ supportEmail: null });
   });
 });

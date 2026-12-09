@@ -1,4 +1,5 @@
 import type { ProductDetailData } from "@/shared/product-detail/ProductDetail";
+import { parseVideoUrl } from "@/shared/product-rules/links";
 
 /**
  * Vitrin ürün sayfasının sonucu (AC-3.1.1-04, AC-1.1.4-04):
@@ -18,6 +19,10 @@ export type ProductLookup =
       platform: string | null;
       /** Partner kimliği (`partners.id`); adı sözlükten okunur. */
       partnerId: string | null;
+      /** Tanıtım videosu (AC-3.2.1-02): tek tip YouTube/Loom adresi; yoksa ya da kurala uymuyorsa `null`. */
+      videoUrl: string | null;
+      /** Destek e-postası (AC-3.2.1-03); yoksa ya da biçimi bozuksa `null`. */
+      supportEmail: string | null;
     }
   | { kind: "not_found" };
 
@@ -33,7 +38,18 @@ export type PublicProductRow = {
   maturity: ProductDetailData["maturity"];
   status: string | null;
   updated_at: string | null;
+  video_url: string | null;
+  support_email: string | null;
 };
+
+// Kayıtta e-posta biçimi doğrulanır (AC-1.3.2-02). Burada yalnızca `mailto:` adresini bozabilecek
+// değer elenir: boşluk, birden çok @, sorgu ve yol karakterleri (AC-3.2.1-04: bozuk bağlantı yok).
+const DISPLAYABLE_EMAIL = /^[^\s@?&#/\\<>"]+@[^\s@?&#/\\<>"]+\.[^\s@?&#/\\<>"]+$/;
+
+function toSupportEmail(raw: string | null): string | null {
+  const value = raw?.trim();
+  return value && DISPLAYABLE_EMAIL.test(value) ? value : null;
+}
 
 export function toLookup(row: PublicProductRow | null): ProductLookup {
   if (!row) return { kind: "not_found" };
@@ -46,6 +62,8 @@ export function toLookup(row: PublicProductRow | null): ProductLookup {
     productId: row.id,
     platform: row.platform,
     partnerId: row.partner_id,
+    videoUrl: (row.video_url && parseVideoUrl(row.video_url)?.url) || null,
+    supportEmail: toSupportEmail(row.support_email),
     product: {
       name: row.name ?? "",
       summary: row.summary ?? "",
