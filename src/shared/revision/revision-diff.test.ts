@@ -1,6 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { diffRevision } from "./revision-diff";
-import { REVISION_FIELDS, type RevisionValues } from "./revision-fields";
+import { diffRevision, normalizeRevisionImages, sameRevisionImages } from "./revision-diff";
+import { REVISION_FIELDS, type RevisionImage, type RevisionValues } from "./revision-fields";
+
+const PRODUCT_ID = "00000000-0000-4000-8000-0000000000aa";
+const key = (n: number) =>
+  `${PRODUCT_ID}/00000000-0000-4000-8000-${String(n).padStart(12, "0")}.jpg`;
+const cover = (n = 1): RevisionImage => ({ storage_key: key(n), kind: "cover", position: 0 });
+const shot = (n: number, position: number): RevisionImage => ({
+  storage_key: key(n),
+  kind: "gallery",
+  position,
+});
 
 const PUBLISHED: RevisionValues = {
   name: "Kampüs Rehberi",
@@ -13,6 +23,7 @@ const PUBLISHED: RevisionValues = {
   support_email: "ekip@ornek.com",
   video_url: "https://ornek.com/video",
   technologies: ["react", "postgres"],
+  images: [cover(), shot(2, 1), shot(3, 2)],
 };
 
 describe("diffRevision", () => {
@@ -92,10 +103,51 @@ describe("diffRevision", () => {
     });
   });
 
-  it("slug ve maturity ad kümesinde yok", () => {
+  it("görsel listesi: yalnızca sıra numarası boşluğu farkı değişiklik sayılmaz", () => {
+    const gaps = [shot(3, 9), shot(2, 4), cover()];
+    expect(diffRevision(PUBLISHED, { ...PUBLISHED, images: gaps }).changed_fields).toEqual([]);
+  });
+
+  it("görsel listesi değişince kanonik biçimde tam liste yazılır", () => {
+    const diff = diffRevision(PUBLISHED, {
+      ...PUBLISHED,
+      name: "Yeni Ad",
+      images: [shot(3, 5), cover(9), shot(2, 7)],
+    });
+    expect(diff.changed_fields).toEqual(["name", "images"]);
+    expect(diff.changes.images).toEqual([cover(9), shot(3, 1), shot(2, 2)]);
+  });
+
+  it("galeri sırası, kapak ya da dosya kümesi farkı değişikliktir", () => {
+    const changed = (images: RevisionImage[]) =>
+      diffRevision(PUBLISHED, { ...PUBLISHED, images }).changed_fields;
+    expect(changed([cover(), shot(3, 1), shot(2, 2)])).toEqual(["images"]);
+    expect(changed([shot(2, 1), shot(3, 2)])).toEqual(["images"]);
+    expect(changed([cover(), shot(2, 1)])).toEqual(["images"]);
+    expect(changed([])).toEqual(["images"]);
+  });
+
+  it("slug ve maturity ad kümesinde yok; images en sonda, links henüz yok", () => {
     expect(REVISION_FIELDS).not.toContain("slug");
     expect(REVISION_FIELDS).not.toContain("maturity");
-    expect(REVISION_FIELDS).not.toContain("images");
+    expect(REVISION_FIELDS.at(-1)).toBe("images");
     expect(REVISION_FIELDS).not.toContain("links");
+  });
+});
+
+describe("normalizeRevisionImages / sameRevisionImages", () => {
+  it("kapak önce, galeri 1'den ardışık", () => {
+    expect(normalizeRevisionImages([shot(3, 7), cover(), shot(2, 4)])).toEqual([
+      cover(),
+      shot(2, 1),
+      shot(3, 2),
+    ]);
+  });
+
+  it("aynı dosya, tür ve sıra eşittir", () => {
+    const live = [cover(), shot(2, 1), shot(3, 2)];
+    expect(sameRevisionImages(live, [shot(3, 9), shot(2, 5), cover()])).toBe(true);
+    expect(sameRevisionImages(live, [cover(), shot(3, 1), shot(2, 2)])).toBe(false);
+    expect(sameRevisionImages(live, [cover(9), shot(2, 1), shot(3, 2)])).toBe(false);
   });
 });

@@ -1,9 +1,11 @@
 import { normalizeText } from "@/shared/text";
 import {
+  REVISION_COVER_POSITION,
   REVISION_FIELDS,
   revisionFieldKind,
   type RevisionChanges,
   type RevisionField,
+  type RevisionImage,
   type RevisionValues,
 } from "./revision-fields";
 
@@ -32,16 +34,55 @@ function sameCodes(a: readonly string[], b: readonly string[]): boolean {
 }
 
 /**
+ * Görsel listesinin kanonik biçimi: kapak önce, galeri sırasıyla ve 1'den ardışık. Karşılaştırma ve
+ * kayıt bu biçimle yapılır; yalnızca sıra numarası boşluğu farkı değişiklik sayılmaz.
+ */
+export function normalizeRevisionImages(images: readonly RevisionImage[]): RevisionImage[] {
+  const cover = images
+    .filter((i) => i.kind === "cover")
+    .map((i) => ({ ...i, position: REVISION_COVER_POSITION }));
+  const gallery = images
+    .filter((i) => i.kind === "gallery")
+    .sort((a, b) => a.position - b.position)
+    .map((i, index) => ({ ...i, position: index + 1 }));
+  return [...cover, ...gallery];
+}
+
+/** İki liste aynı dosyaları aynı tür ve sırayla mı içeriyor? */
+export function sameRevisionImages(
+  a: readonly RevisionImage[],
+  b: readonly RevisionImage[],
+): boolean {
+  const x = normalizeRevisionImages(a);
+  const y = normalizeRevisionImages(b);
+  return (
+    x.length === y.length &&
+    x.every(
+      (image, i) =>
+        image.storage_key === y[i].storage_key &&
+        image.kind === y[i].kind &&
+        image.position === y[i].position,
+    )
+  );
+}
+
+/**
  * Yayındaki değerlerle düzenlenmiş değerleri karşılaştırır (saf fonksiyon). Metinler kaydedilen
  * biçimde karşılaştırılır: yalnızca boşluk, satır sonu ya da Unicode biçimi farkı değişiklik sayılmaz.
- * Teknoloji etiketleri sırasızdır.
+ * Teknoloji etiketleri sırasızdır. Görsel listesi kanonik biçimde karşılaştırılır ve öyle yazılır.
  */
 export function diffRevision(published: RevisionValues, edited: RevisionValues): RevisionDiff {
   const changes: Record<string, unknown> = {};
   const changed_fields: RevisionField[] = [];
 
   for (const field of REVISION_FIELDS) {
-    if (revisionFieldKind(field) === "codes") {
+    const kind = revisionFieldKind(field);
+    if (kind === "images") {
+      const before = published[field] as RevisionImage[];
+      const after = edited[field] as RevisionImage[];
+      if (sameRevisionImages(before, after)) continue;
+      changes[field] = normalizeRevisionImages(after);
+    } else if (kind === "codes") {
       const before = normalizeCodes(published[field] as string[]);
       const after = normalizeCodes(edited[field] as string[]);
       if (sameCodes(before, after)) continue;
