@@ -13,6 +13,7 @@ import { ReviewSidePanel } from "./ReviewSidePanel";
  */
 export function ReviewPreview({ preview }: { preview: ReviewPreviewData }) {
   const { product, content, state, revision } = preview;
+  const hasVisibleImages = preview.images.some(({ url }) => Boolean(url));
 
   return (
     <div className="stack">
@@ -80,7 +81,13 @@ export function ReviewPreview({ preview }: { preview: ReviewPreviewData }) {
             state={state}
             links={preview.links}
             changedFields={preview.changed_fields}
-            notOnPage={fieldsNotOnPage(content)}
+            notOnPage={fieldsNotOnPage({
+              platform_label: content.platform_label,
+              partner_name: content.partner_name,
+              // ProductDetail yalnızca URL'si olan görselleri çizer.
+              has_visible_images: hasVisibleImages,
+            })}
+            hasPartiallyVisibleImages={hasVisibleImages && preview.images.some(({ url }) => !url)}
             checklist={preview.checklist}
           />
         </div>

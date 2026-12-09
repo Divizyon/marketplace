@@ -511,3 +511,183 @@ describe("getReviewPreview · revizyon (AC-2.2.1-04)", () => {
     await expect(getReviewPreview(PRODUCT_ID)).resolves.toMatchObject({ ok: false });
   });
 });
+
+describe("getReviewPreview · revizyon görselleri (AC-1.2.1-07, AC-2.2.1-04)", () => {
+  // Revizyon listesi `<product_id>/<uuid>.<uzantı>` anahtarı ister; canlı satırlar da bu biçimde.
+  const key = (n: number) =>
+    `${PRODUCT_ID}/00000000-0000-4000-8000-${String(n).padStart(12, "0")}.webp`;
+  const liveImages = [
+    { id: "img-c", kind: "cover", position: 0, storage_key: key(1) },
+    { id: "img-g1", kind: "gallery", position: 1, storage_key: key(2) },
+    { id: "img-g2", kind: "gallery", position: 2, storage_key: key(3) },
+  ];
+  const signed = (k: string) => `https://signed.example/${k}`;
+
+  function seedRevision(
+    changes: Record<string, unknown>,
+    {
+      status = "pending",
+      product_images = liveImages,
+    }: { status?: string; product_images?: unknown[] } = {},
+  ) {
+    seed({
+      "marketplace.products": {
+        data: { ...productRow, status: "published", product_images },
+        error: null,
+      },
+      "marketplace.product_revisions": {
+        data: {
+          id: "rev-1",
+          status,
+          submitted_at: "2026-12-06T08:00:00Z",
+          updated_at: "2026-12-06T08:00:00.123456+00:00",
+          changes,
+        },
+        error: null,
+      },
+    });
+  }
+
+  const imageProblems = (preview: Preview) =>
+    problems(preview).filter(([id]) => id === "cover" || id === "gallery");
+
+  it("images anahtarı yoksa yayındaki görseller imzalanır; kimlik satırınki, vurgu yok", async () => {
+    seedRevision({ summary: "Yeni ve yeterince uzun bir özet metni" });
+    const preview = await found();
+
+    expect(signStorageKeys).toHaveBeenCalledWith(expect.anything(), [key(1), key(2), key(3)]);
+    expect(preview.images).toEqual([
+      { id: "img-c", kind: "cover", position: 0, url: signed(key(1)) },
+      { id: "img-g1", kind: "gallery", position: 1, url: signed(key(2)) },
+      { id: "img-g2", kind: "gallery", position: 2, url: signed(key(3)) },
+    ]);
+    expect(preview.changed_fields).toEqual(["summary"]);
+    expect(imageProblems(preview)).toEqual([]);
+  });
+
+  it("geçersiz images atlanır ve loglanır; yayındaki görseller gösterilir", async () => {
+    const otherProduct =
+      "00000000-0000-4000-8000-0000000000ff/00000000-0000-4000-8000-000000000009.webp";
+    const invalidLists = [
+      [{ storage_key: otherProduct, kind: "cover", position: 0 }], // başka ürünün klasörü
+      [
+        { storage_key: key(1), kind: "cover", position: 0 },
+        { storage_key: key(9), kind: "cover", position: 0 }, // iki kapak
+      ],
+    ];
+    for (const images of invalidLists) {
+      vi.mocked(console.error).mockClear();
+      signStorageKeys.mockClear();
+      seedRevision({ images });
+      const preview = await found();
+
+      expect(console.error).toHaveBeenCalledWith(
+        "[review] getReviewPreview: atlanan revizyon anahtarları",
+        ["images"],
+      );
+      expect(signStorageKeys).toHaveBeenCalledWith(expect.anything(), [key(1), key(2), key(3)]);
+      expect(preview.images.map((image) => image.id)).toEqual(["img-c", "img-g1", "img-g2"]);
+      expect(preview.changed_fields).toEqual([]);
+    }
+  });
+
+  it("korunan ve yeni dosyalar: hepsi imzalanır, kapak önce ve galeri sırasıyla", async () => {
+    // jsonb sırası karışık: önizleme kapak önce, galeri position sırasıyla gösterir.
+    seedRevision({
+      images: [
+        { storage_key: key(8), kind: "gallery", position: 3 }, // yeni
+        { storage_key: key(2), kind: "gallery", position: 2 }, // korunan, sırası değişti
+        { storage_key: key(9), kind: "cover", position: 0 }, // yeni kapak
+        { storage_key: key(3), kind: "gallery", position: 1 }, // korunan, sırası değişti
+      ],
+    });
+    const preview = await found();
+
+    expect(preview.changed_fields).toEqual(["images"]);
+    expect(signStorageKeys).toHaveBeenCalledWith(expect.anything(), [
+      key(9),
+      key(3),
+      key(2),
+      key(8),
+    ]);
+    // Korunan görsel canlı satırın kimliğini, yeni görsel storage_key'ini taşır. Kaldırılan eski
+    // kapak (key 1) imzalanmaz ve gösterilmez.
+    expect(preview.images).toEqual([
+      { id: key(9), kind: "cover", position: 0, url: signed(key(9)) },
+      { id: "img-g2", kind: "gallery", position: 1, url: signed(key(3)) },
+      { id: "img-g1", kind: "gallery", position: 2, url: signed(key(2)) },
+      { id: key(8), kind: "gallery", position: 3, url: signed(key(8)) },
+    ]);
+  });
+
+  it("kontrol listesi önerilen tam listeye göre: yayındaki eksik olsa da kapak ve galeri tamam", async () => {
+    seedRevision(
+      {
+        images: [
+          { storage_key: key(1), kind: "cover", position: 0 },
+          { storage_key: key(2), kind: "gallery", position: 1 },
+          { storage_key: key(3), kind: "gallery", position: 2 },
+        ],
+      },
+      { product_images: [liveImages[0]] },
+    );
+    const preview = await found();
+
+    expect(preview.changed_fields).toEqual(["images"]);
+    expect(imageProblems(preview)).toEqual([]);
+  });
+
+  it("kontrol listesi önerilen listedeki eksikleri gösterir: kapak yok, galeride 1 görsel", async () => {
+    seedRevision({ images: [{ storage_key: key(2), kind: "gallery", position: 1 }] });
+    const preview = await found();
+
+    expect(imageProblems(preview)).toEqual([
+      ["cover", "missing", "Kapak görseli yok."],
+      ["gallery", "missing", "Galeride 1 görsel var, en az 2 gerekli."],
+    ]);
+  });
+
+  it("yalnızca sıra numarası boşluğu farkı değişiklik sayılmaz", async () => {
+    seedRevision({
+      images: [
+        { storage_key: key(1), kind: "cover", position: 0 },
+        { storage_key: key(2), kind: "gallery", position: 1 },
+        { storage_key: key(3), kind: "gallery", position: 5 },
+      ],
+    });
+    const preview = await found();
+
+    expect(preview.changed_fields).toEqual([]);
+    expect(preview.images.map((image) => image.id)).toEqual(["img-c", "img-g1", "img-g2"]);
+  });
+
+  // Kapanmış revizyon: reject_product_revision `rejected` yapar (T-020 sözleşmesi); geri çekilen ya
+  // da arşivde taslağa dönen revizyon `draft` olur. İkisinde de önerilen görseller uygulanmaz.
+  it.each([
+    ["rejected", "geri çevrilmiş"],
+    ["draft", "geri çekilmiş"],
+  ])("%s (%s) revizyonun görselleri uygulanmaz", async (status) => {
+    seedRevision({ images: [{ storage_key: key(9), kind: "cover", position: 0 }] }, { status });
+    const preview = await found();
+
+    expect(signStorageKeys).toHaveBeenCalledWith(expect.anything(), [key(1), key(2), key(3)]);
+    expect(preview.images.map((image) => image.id)).toEqual(["img-c", "img-g1", "img-g2"]);
+    expect(preview.changed_fields).toEqual([]);
+  });
+
+  it("imzalanamayan önerilen görsel url: null kalır", async () => {
+    signStorageKeys.mockImplementation(async (_client: unknown, keys: string[]) => {
+      return new Map(keys.map((k) => [k, k === key(8) ? null : signed(k)]));
+    });
+    seedRevision({
+      images: [
+        { storage_key: key(1), kind: "cover", position: 0 },
+        { storage_key: key(2), kind: "gallery", position: 1 },
+        { storage_key: key(8), kind: "gallery", position: 2 },
+      ],
+    });
+    const preview = await found();
+
+    expect(preview.images).toContainEqual({ id: key(8), kind: "gallery", position: 2, url: null });
+  });
+});

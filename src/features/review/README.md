@@ -76,13 +76,25 @@ partner_id, support_email, status, maturity, updated_at, video_url`), gömülü 
 - **Galeri:** `requireProgramTeam()` sonrası `storage_key`'ler `shared/product-images`
   `signStorageKeys(supabase, keys)` ile kullanıcının oturumuyla imzalanır (#75). Kapak ve galeri tek
   listede, ürün düzenleme sayfasıyla aynı sırada: kapak önce, galeri `position` sırasıyla. İmza
-  üretilemeyen görsel `url: null` kalır ve çizilmez. Revizyon görsellere girmez; her zaman yayındaki
-  görseller gösterilir.
+  üretilemeyen görsel `url: null` kalır ve çizilmez.
+- **Revizyon görselleri (AC-1.2.1-07, #79):** bekleyen revizyonda `changes.images` varsa önerilen
+  TAM liste (`shared/revision` `RevisionImage`; kapak 0, galeri 1'den) gösterilir, yoksa ya da
+  geçersizse (`parseRevisionImages`, atlanır ve loglanır) yayındaki `product_images`. İmzalama aynı
+  yoldan, `requireProgramTeam()` sonrası: korunan dosya canlı satırın `id`'sini, yeni dosya
+  `storage_key`'ini kimlik olarak taşır; kaldırılan dosya imzalanmaz. Fark `diffRevision` ile kanonik
+  biçimde hesaplanır: yalnızca sıra numarası boşluğu değişiklik sayılmaz. Değiştiyse görsel bölümü
+  'Değişti' rozeti alır; kontrol listesinin kapak ve galeri maddeleri önerilen listeye göre çalışır.
+  Kapanmış revizyonun görselleri uygulanmaz: geri çevrilmiş (`rejected`) ya da geri çekilmiş veya
+  arşivde taslağa dönmüş (`draft`).
+  **dev'de teyit bekliyor (Yankı):** Program Ekibi oturumuyla `product_images` okuması ve önerilen
+  (henüz `product_images`'ta satırı olmayan) dosyaların imzalanabilmesi. `product_images` RLS ile
+  süzülürse yayındaki liste boş görünür ve görseller yanlışlıkla "değişti" sayılır.
 - **Kontrol listesi:** `shared/product-rules` `buildSubmissionChecklist` (#77), ürün ekibinin
   gönderim değerlendirmesiyle aynı: zorunlu alanlar, partner (kaynak "Partner projesi" ise),
   çalışan demo ya da mağaza bağlantısı, kapak, en az 2 galeri görseli, ekip ve proje rolleri.
   Alanlarda ilk başvuruda kayıttaki, bekleyen revizyonda düzenlenmiş (yayına çıkacak) değerler
-  denetlenir; `slug`, bağlantılar, görseller ve ekip kayıttan gelir. `checklist.ts` maddeleri Program
+  denetlenir; görseller de bekleyen revizyonda önerilen listeden gelir. `slug`, bağlantılar ve ekip
+  kayıttan gelir. `checklist.ts` maddeleri Program
   Ekibi görünümüne çevirir: düzenleme hedefi (`target`: `/products/…`, `?focus=team`, görsel
   çapası) sunucuda atılır; alan mesajları olduğu gibi kalır, bağlantı, görsel ve ekip mesajları
   ürün ekibine talimat ("ekleyin", "sayfasından seçin") yerine durum bildiren nötr metinle
@@ -96,7 +108,8 @@ partner_id, support_email, status, maturity, updated_at, video_url`), gömülü 
   orada olmadığı için "Tanıtım videosu"). Sayfada görünmeyen bir alan değiştiyse "Bazı değişen
   alanlar ürün sayfasında görünmüyor." notu. Görünmeyen alanlar (`fieldsNotOnPage`): `source` ve
   `technologies` her zaman; `platform` etiketi yoksa, `partner_id` partner adı yoksa (partner
-  kaldırıldı ya da okunamadı).
+  kaldırıldı ya da okunamadı), `images` hiçbir görselin imzalı URL'si yoksa (`ProductDetail` görsel
+  bölümünü ve rozetini çizmez). Görsellerin bir kısmı gösterilemiyorsa yan panelde ayrı bir not çıkar.
 - **Ürün ekibi gösterilmez:** `members` verilmez. `product_members`'tan yalnızca `project_role`
   okunur (kontrol listesi için sayı); ad, `is_owner` ve `ortak.users` okunmaz. Ekip adlarının
   ziyaretçiye görünürlüğü açık konu (Profil görünürlük izni, AGENTS.md · Açık konular).

@@ -23,6 +23,7 @@ export function ReviewSidePanel({
   links,
   changedFields,
   notOnPage,
+  hasPartiallyVisibleImages,
   checklist,
 }: {
   state: PreviewState;
@@ -32,6 +33,7 @@ export function ReviewSidePanel({
   changedFields: readonly RevisionField[];
   /** Ürün sayfasında görünmeyen alanlar (`fieldsNotOnPage`); değişirlerse not çıkar. */
   notOnPage: readonly RevisionField[];
+  hasPartiallyVisibleImages: boolean;
 }) {
   const hasChangesNotOnPage = changedFields.some((field) => notOnPage.includes(field));
 
@@ -87,6 +89,9 @@ export function ReviewSidePanel({
                   <li key={field}>{revisionFieldLabel(field)}</li>
                 ))}
               </ul>
+              {hasPartiallyVisibleImages && changedFields.includes("images") ? (
+                <p className="muted">Önerilen görsellerin bir kısmı önizlemede gösterilemiyor.</p>
+              ) : null}
               {hasChangesNotOnPage ? (
                 <p className="muted">
                   <small>Bazı değişen alanlar ürün sayfasında görünmüyor.</small>

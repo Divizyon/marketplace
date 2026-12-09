@@ -276,6 +276,38 @@ describe("ReviewPreview", () => {
     }
   });
 
+  it("görsel listesi kısmen görünüyorsa rozeti korur ve eksik görseli bildirir", () => {
+    const { container } = render(
+      <ReviewPreview preview={{ ...pendingRevision, changed_fields: ["images"] }} />,
+    );
+    expect(within(detailSection()).getAllByText("Değişti")).toHaveLength(1);
+    expect(
+      container.querySelector('[data-field="images"][data-highlighted="true"]'),
+    ).not.toBeNull();
+    expect(within(panel()).getByRole("list", { name: "Değişen alan adları" })).toHaveTextContent(
+      "Görseller",
+    );
+    expect(within(panel()).queryByText(NOT_ON_PAGE_NOTE)).toBeNull();
+    expect(
+      within(panel()).getByText("Önerilen görsellerin bir kısmı önizlemede gösterilemiyor."),
+    ).toBeInTheDocument();
+  });
+
+  it("değişen görsellerin hiçbiri çizilemezse rozet görünmez, yan panelde not çıkar", () => {
+    const { container } = render(
+      <ReviewPreview
+        preview={{
+          ...pendingRevision,
+          changed_fields: ["images"],
+          images: pendingRevision.images.map((image) => ({ ...image, url: null })),
+        }}
+      />,
+    );
+    expect(container.querySelector('[data-field="images"]')).toBeNull();
+    expect(within(detailSection()).queryByText("Değişti")).toBeNull();
+    expect(within(panel()).getByText(NOT_ON_PAGE_NOTE)).toBeInTheDocument();
+  });
+
   it("yan panelde kayıtlı bağlantı kontrolü sonucu görünür; kontrol yeniden çalışmaz", () => {
     render(<ReviewPreview preview={base} />);
     expect(within(panel()).getByText(/Canlı demo: Erişilemedi/)).toBeInTheDocument();
