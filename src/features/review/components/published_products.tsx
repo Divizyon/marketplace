@@ -4,6 +4,7 @@ import { formatDate } from "@/shared/format";
 import { MATURITY_LABELS, type Maturity } from "@/shared/product-status";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
 import { archive_product, unpublish_product } from "../actions";
+import { formatDateTime } from "../republish/format";
 import { list_published_products } from "../queries";
 import type { ArchivedProduct } from "../types";
 import { ArchiveProductDialog } from "./archive_product_dialog";
@@ -14,7 +15,13 @@ export function product_display_name(product: ArchivedProduct) {
 }
 
 /** Yayındaki ve arşivdeki ürün kartlarının ortak bilgisi. */
-export function ProductSummary({ product }: { product: ArchivedProduct }) {
+export function ProductSummary({
+  product,
+  last_published_at,
+}: {
+  product: ArchivedProduct;
+  last_published_at?: string | null;
+}) {
   const product_name = product_display_name(product);
   return (
     <div>
@@ -25,8 +32,13 @@ export function ProductSummary({ product }: { product: ArchivedProduct }) {
       )}
       {product.published_at ? (
         <div className="muted">
-          Yayın tarihi{" "}
+          {last_published_at === undefined ? "Yayın tarihi" : "İlk yayın"}{" "}
           <time dateTime={product.published_at}>{formatDate(product.published_at)}</time>
+        </div>
+      ) : null}
+      {last_published_at ? (
+        <div className="muted">
+          Son yayın <time dateTime={last_published_at}>{formatDateTime(last_published_at)}</time>
         </div>
       ) : null}
       {product.maturity ? (
@@ -50,7 +62,7 @@ export async function PublishedProducts() {
         return (
           <li className="card" key={product.id}>
             <div className="stack">
-              <ProductSummary product={product} />
+              <ProductSummary product={product} last_published_at={product.last_published_at} />
               {product.maturity === "discontinued" ? (
                 <div>
                   <span className="badge">Arşiv adayı</span>

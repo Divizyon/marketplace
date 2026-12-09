@@ -9,6 +9,8 @@ export type ArchivedProduct = Pick<
 export type PublishedProduct = ArchivedProduct & {
   /** İncelemede bekleyen güncellemesi var; arşivlenirse incelemeden çekilip Taslak olarak korunur (AC-2.5.1-04). */
   has_pending_revision: boolean;
+  /** Son yayın kaydı yoksa veya okunamazsa null. */
+  last_published_at: string | null;
 };
 
 export type UnpublishProductAction = (state: FormState, reason: string) => Promise<FormState>;

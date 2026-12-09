@@ -90,6 +90,7 @@ describe("listReviewQueue", () => {
         {
           id: PRODUCT_1,
           name: "Örnek Yeni Ürün",
+          published_at: "2026-12-01T09:00:00Z",
           maturity: "beta",
           source: "program",
           status: "pending_review",
@@ -154,6 +155,9 @@ describe("listReviewQueue", () => {
       ["revision", "Örnek Revizyon Ürünü", USER_2, "Ege Demir"],
       ["new_submission", "Örnek Yeni Ürün", USER_1, "Ada Kaya"],
     ]);
+    expect(result.data.items.find((item) => item.productId === PRODUCT_1)?.isResubmission).toBe(
+      true,
+    );
     expect(result.data.owners).toEqual([
       { userId: USER_1, label: "Ada Kaya" },
       { userId: USER_2, label: "Ege Demir" },

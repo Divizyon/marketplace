@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { ReviewPreview } from "@/features/review/preview/components/ReviewPreview";
 import { getReviewPreview } from "@/features/review/preview/queries";
+import { ResubmissionNotice } from "@/features/review/republish/components/ResubmissionNotice";
+import { get_resubmission_info } from "@/features/review/republish/queries";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
 
 /** Önizleme indekslenmez; ürünü herkese açık yapmaz (AC-2.2.1-02). */
@@ -28,5 +30,16 @@ async function Content({ params }: Params) {
 
   if (!result.ok) return <ErrorMessage message={result.error} />;
   if (result.data.kind === "not_found") notFound();
-  return <ReviewPreview preview={result.data.preview} />;
+  const { preview } = result.data;
+  const resubmission =
+    preview.product.status === "pending_review"
+      ? await get_resubmission_info(preview.product.id)
+      : null;
+
+  return (
+    <>
+      {resubmission?.ok ? <ResubmissionNotice info={resubmission.data} /> : null}
+      <ReviewPreview preview={preview} />
+    </>
+  );
 }

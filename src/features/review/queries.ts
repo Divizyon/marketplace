@@ -2,6 +2,7 @@ import "server-only";
 import { requireProgramTeam } from "@/lib/auth/permissions";
 import { createClient } from "@/lib/supabase/server";
 import { fail, ok, type Result } from "@/shared/result";
+import { get_last_published_at } from "./republish/queries";
 import type { ArchivedProduct, PublishedProduct } from "./types";
 
 const PRODUCT_COLUMNS = "id, name, slug, updated_at, published_at, maturity" as const;
@@ -25,10 +26,13 @@ export async function list_published_products(): Promise<Result<PublishedProduct
     return fail("Yayındaki ürünler şu an yüklenemiyor.");
   }
 
+  const last = await get_last_published_at(data.map(({ id }) => id));
+  const last_by_id = last.ok ? last.data : {};
   return ok(
     data.map(({ product_revisions, ...product }) => ({
       ...product,
       has_pending_revision: product_revisions.length > 0,
+      last_published_at: last_by_id[product.id] ?? null,
     })),
   );
 }

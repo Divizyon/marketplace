@@ -1,11 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { list_archived_products, list_published_products } from "./queries";
 
-const { createClient, requireProgramTeam } = vi.hoisted(() => ({
+const { createClient, requireProgramTeam, get_last_published_at } = vi.hoisted(() => ({
   createClient: vi.fn(),
   requireProgramTeam: vi.fn(),
+  get_last_published_at: vi.fn(),
 }));
 vi.mock("server-only", () => ({}));
+vi.mock("./republish/queries", () => ({ get_last_published_at }));
 vi.mock("@/lib/auth/permissions", () => ({ requireProgramTeam }));
 vi.mock("@/lib/supabase/server", () => ({ createClient }));
 
@@ -31,13 +33,14 @@ beforeEach(() => {
   requireProgramTeam.mockResolvedValue(undefined);
   createClient.mockResolvedValue({ schema });
   query.order.mockResolvedValue({ data: [{ ...PRODUCT, product_revisions: [] }], error: null });
+  get_last_published_at.mockResolvedValue({ ok: true, data: {} });
 });
 
 describe("list_published_products", () => {
   it("Program Ekibi için yalnızca yayımlanmış, silinmemiş ürünleri seçilen kolonlarla okur", async () => {
     await expect(list_published_products()).resolves.toEqual({
       ok: true,
-      data: [{ ...PRODUCT, has_pending_revision: false }],
+      data: [{ ...PRODUCT, has_pending_revision: false, last_published_at: null }],
     });
 
     expect(requireProgramTeam).toHaveBeenCalledBefore(createClient);
@@ -59,7 +62,7 @@ describe("list_published_products", () => {
     });
     await expect(list_published_products()).resolves.toEqual({
       ok: true,
-      data: [{ ...PRODUCT, has_pending_revision: true }],
+      data: [{ ...PRODUCT, has_pending_revision: true, last_published_at: null }],
     });
   });
 
@@ -79,6 +82,26 @@ describe("list_published_products", () => {
       error: "Yayındaki ürünler şu an yüklenemiyor.",
     });
     await expect(list_published_products()).resolves.toEqual({ ok: true, data: [] });
+  });
+
+  it("son yayın tarih-saatini son published kaydından ekler (T-026)", async () => {
+    const LAST = "2026-12-08T12:30:00.5+00:00";
+    get_last_published_at.mockResolvedValueOnce({ ok: true, data: { [PRODUCT.id]: LAST } });
+
+    await expect(list_published_products()).resolves.toEqual({
+      ok: true,
+      data: [{ ...PRODUCT, has_pending_revision: false, last_published_at: LAST }],
+    });
+    expect(get_last_published_at).toHaveBeenCalledExactlyOnceWith([PRODUCT.id]);
+  });
+
+  it("son yayın okunamazsa liste yine döner, son yayın null olur", async () => {
+    get_last_published_at.mockResolvedValueOnce({ ok: false, error: "x" });
+
+    await expect(list_published_products()).resolves.toEqual({
+      ok: true,
+      data: [{ ...PRODUCT, has_pending_revision: false, last_published_at: null }],
+    });
   });
 });
 

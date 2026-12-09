@@ -71,6 +71,7 @@ export function ReviewQueueTable({ items }: ReviewQueueTableProps) {
               <td style={cellStyle}>
                 <div style={{ display: "flex", flexWrap: "wrap", gap: "0.375rem" }}>
                   <span className="badge">{PRODUCT_STATUS_LABELS[item.productStatus]}</span>
+                  {item.isResubmission ? <span className="badge">Yeniden gönderim</span> : null}
                   {item.kind === "revision" ? (
                     <span className="badge">Güncelleme incelemede</span>
                   ) : null}

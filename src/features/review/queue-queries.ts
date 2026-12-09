@@ -21,7 +21,7 @@ import type { ReviewQueueData, ReviewQueueFilter, ReviewQueueSourceOption } from
  * `select('*')` kullanılmaz; yalnızca tabloda gereken kolonlar okunur.
  */
 const PENDING_PRODUCT_COLUMNS =
-  "id, name, maturity, source, status, submitted_at, updated_at" as const;
+  "id, name, maturity, source, status, submitted_at, updated_at, published_at" as const;
 const PENDING_REVISION_COLUMNS = "id, product_id, status, submitted_at, updated_at" as const;
 const REVISION_PRODUCT_COLUMNS = "id, name, maturity, source, status, is_deleted" as const;
 const OWNER_MEMBER_COLUMNS = "product_id, user_id" as const;

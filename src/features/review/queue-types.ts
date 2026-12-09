@@ -41,6 +41,7 @@ export type ReviewQueueItem = {
   /** Satırın benzersiz anahtarı: `product:<productId>` ya da `revision:<revisionId>` */
   key: string;
   kind: ReviewQueueKind;
+  isResubmission?: boolean;
   productId: string;
   revisionId: string | null;
   name: string;

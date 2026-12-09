@@ -14,6 +14,7 @@ export type PendingProductRow = {
   status: string;
   submitted_at: string | null;
   updated_at: string;
+  published_at?: string | null;
 };
 
 export type PendingRevisionRow = {
@@ -147,6 +148,8 @@ export function buildReviewQueue({
     items.push({
       key: `product:${product.id}`,
       kind: "new_submission",
+      // Önceden yayımlanmış bekleyen başvurular kaldırılmış bir üründen gelir.
+      isResubmission: product.published_at != null,
       productId: product.id,
       revisionId: null,
       name: product.name?.trim() || "Adsız ürün",

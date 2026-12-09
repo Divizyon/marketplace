@@ -87,6 +87,7 @@ describe("buildReviewQueue", () => {
     expect(items[1]).toEqual({
       key: `product:${PRODUCT_A}`,
       kind: "new_submission",
+      isResubmission: false,
       productId: PRODUCT_A,
       revisionId: null,
       name: "Yeni Başvuru Ürünü",
