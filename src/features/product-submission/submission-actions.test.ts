@@ -198,6 +198,52 @@ describe("submitProduct · durum ve sürüm", () => {
     expect(callSubmitProduct).not.toHaveBeenCalled();
   });
 
+  it("Yayından Kaldırıldı ürün aynı akışla gönderilir: yeniden kontrol, kanıt, RPC, bildirim (T-025)", async () => {
+    serverEnv.mockReturnValue({
+      MARKETPLACE_SUBMISSION_PROOF_KEY: PROOF_KEY,
+      SLACK_REVIEW_WEBHOOK_URL: WEBHOOK,
+    });
+    getSubmissionCandidate.mockResolvedValueOnce({
+      ok: true,
+      data: { kind: "found", product: { ...COMPLETE_PRODUCT, status: "unpublished" } },
+    });
+    expect(await redirectedTo(submit())).toBe(noticePath("submitted"));
+    expect(checkLink).toHaveBeenCalled();
+    const [args, proof] = callSubmitProduct.mock.calls[0];
+    expect(args).toEqual({ p_product_id: PRODUCT_ID, p_updated_at: V1 });
+    expect(JSON.parse(proof)).toMatchObject({ version: V1, linkType: "live_demo" });
+    await afterTasks[0]();
+    expect(notifyReviewSubmission).toHaveBeenCalledTimes(1);
+  });
+
+  it("Yayından Kaldırıldı üründe eksik alan gönderimi engeller, RPC çağrılmaz (T-025)", async () => {
+    getSubmissionCandidate.mockResolvedValueOnce({
+      ok: true,
+      data: {
+        kind: "found",
+        product: {
+          ...COMPLETE_PRODUCT,
+          status: "unpublished",
+          fields: { ...COMPLETE_PRODUCT.fields, summary: null },
+        },
+      },
+    });
+    const state = await submit();
+    expect(state.error).toMatch(/eksik ya da hatalı/);
+    expect(state.fieldErrors).toHaveProperty("summary");
+    expect(callSubmitProduct).not.toHaveBeenCalled();
+    expect(afterTasks).toHaveLength(0);
+  });
+
+  it.each(["published", "archived"] as const)("%s ürün gönderilmez (T-025)", async (status) => {
+    getSubmissionCandidate.mockResolvedValueOnce({
+      ok: true,
+      data: { kind: "found", product: { ...COMPLETE_PRODUCT, status } },
+    });
+    expect(await redirectedTo(submit())).toBe(noticePath("submit_stale"));
+    expect(callSubmitProduct).not.toHaveBeenCalled();
+  });
+
   it("bulunamayan ürün", async () => {
     getSubmissionCandidate.mockResolvedValueOnce({ ok: true, data: { kind: "not_found" } });
     expect((await submit()).error).toBe("Ürün bulunamadı.");

@@ -1,6 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import type { ProductStatus } from "@/shared/product-status";
 import { fail, ok, type Result } from "@/shared/result";
 import type { ProductImageView } from "../image-types";
 import type { ChecklistLink, SubmitProductState, TeamSummary } from "../submission-checklist";
@@ -93,12 +94,13 @@ function setup(
     links = ok([]) as Result<ChecklistLink[]>,
     team = ok({ memberCount: 1, missingRoleCount: 0 }) as Result<TeamSummary>,
     markedFields = [] as string[],
+    status = "draft" as ProductStatus,
   } = {},
 ) {
   render(
     <ProductEditPanel
       productId={ID}
-      status="draft"
+      status={status}
       isOwner={isOwner}
       options={options}
       hasLiveEligibleLink={false}
@@ -239,6 +241,33 @@ describe("ProductEditPanel · kontrol listesi ve gönderim (T-013, T-014)", () =
     expect(fd.get("product_id")).toBe(ID);
     expect(fd.get("updated_at")).toBe(V1);
     expect(await screen.findByText("henüz etkin değil")).toBeInTheDocument();
+  });
+
+  it("Yayından Kaldırıldı üründe düğme 'Tekrar İncelemeye Gönder'dir ve aynı akışla gönderir (AC-2.5.2-02)", async () => {
+    submitAction.mockResolvedValueOnce({ error: "henüz etkin değil" });
+    setup(false, {
+      status: "unpublished",
+      values: COMPLETE_VALUES,
+      options: FULL_OPTIONS,
+      images: ok(COMPLETE_IMAGES),
+      links: ok([{ link_type: "live_demo", check_status: "ok" }]),
+    });
+    expect(screen.queryByRole("button", { name: "İncelemeye Gönder" })).not.toBeInTheDocument();
+    const button = screen.getByRole("button", { name: "Tekrar İncelemeye Gönder" });
+    expect(button).toBeEnabled();
+    await userEvent.click(button);
+    expect(submitAction.mock.calls[0][1].get("product_id")).toBe(ID);
+    expect(await screen.findByText("henüz etkin değil")).toBeInTheDocument();
+  });
+
+  it("Yayından Kaldırıldı üründe eksik alan varken gönderim kapalıdır", () => {
+    setup(false, { status: "unpublished" });
+    expect(screen.getByRole("button", { name: "Tekrar İncelemeye Gönder" })).toBeDisabled();
+  });
+
+  it("Yayından Kaldırıldı üründe Ürün Sahibi bile Sil düğmesi görmez (AC-1.1.4-01)", () => {
+    setup(true, { status: "unpublished" });
+    expect(screen.queryByRole("button", { name: "Sil" })).not.toBeInTheDocument();
   });
 
   it("kaydedilmemiş değişiklik varken gönderilemez", async () => {

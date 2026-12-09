@@ -19,7 +19,7 @@ export const SUBMISSION_NOTICES = {
   /** AC-1.5.2-05 */
   withdrawn: {
     tone: "success",
-    text: "Başvuru geri çekildi. Ürün yeniden Taslak; düzenleyip tekrar gönderebilirsiniz.",
+    text: "Başvuru geri çekildi ve inceleme kuyruğundan çıktı. Ürün düzenlemeye açık; düzenleyip tekrar gönderebilirsiniz.",
   },
   /** AC-1.5.2-06: withdraw_product_submission null döndü. */
   withdraw_stale: {

@@ -18,6 +18,7 @@ const INITIAL_STATE: SubmitProductState = {};
  */
 export function SubmitProductForm({
   productId,
+  resubmit = false,
   updatedAt,
   submittable,
   unsavedChanges,
@@ -26,6 +27,8 @@ export function SubmitProductForm({
   onResult,
 }: {
   productId: string;
+  /** Yayından Kaldırıldı ürün: düğme "Tekrar İncelemeye Gönder" (AC-2.5.2-02). */
+  resubmit?: boolean;
   /** Kayıtlı sürüm (son "Taslak Kaydet"ten). */
   updatedAt: string;
   submittable: boolean;
@@ -40,6 +43,7 @@ export function SubmitProductForm({
     if (state !== INITIAL_STATE) onResult?.(state);
   }, [state, onResult]);
 
+  const label = resubmit ? "Tekrar İncelemeye Gönder" : "İncelemeye Gönder";
   const reason = !submittable
     ? NOT_SUBMITTABLE_TEXT
     : uploading
@@ -57,7 +61,7 @@ export function SubmitProductForm({
 
   return (
     <form onSubmit={handleSubmit} className="stack" style={{ maxWidth: "40rem" }} noValidate>
-      <h2>İncelemeye gönder</h2>
+      <h2>{label}</h2>
       {state.error ? <ErrorMessage message={state.error} /> : null}
       {state.failed && state.failed.length > 0 ? (
         <ul>
@@ -82,7 +86,7 @@ export function SubmitProductForm({
         aria-describedby={reason ? "submit-product-reason" : undefined}
         style={{ alignSelf: "flex-start" }}
       >
-        {pending ? "Gönderiliyor…" : "İncelemeye Gönder"}
+        {pending ? "Gönderiliyor…" : label}
       </button>
     </form>
   );
