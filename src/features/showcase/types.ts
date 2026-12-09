@@ -1,3 +1,4 @@
+import type { ProductCardPlatform } from "@/shared/product-card/ProductCard";
 import type { ProductDetailLink } from "@/shared/product-detail/ProductDetail";
 import type { LinkType } from "@/shared/product-rules/links";
 import type { Maturity } from "@/shared/product-status";
@@ -10,6 +11,7 @@ export type ShowcaseProduct = {
   summary: string;
   category: string;
   maturity: Maturity | null;
+  platform?: ProductCardPlatform;
 };
 
 /**

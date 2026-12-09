@@ -166,6 +166,25 @@ describe("listPublishedProducts", () => {
     });
   });
 
+  it("liste RPC'sindeki platform kodunu mevcut filtre sözlüğünden eşler", async () => {
+    const [first, second] = rows(2);
+    rpc.mockResolvedValue({
+      data: [
+        { ...first, platform: "mobile" },
+        { ...second, platform: "unknown" },
+      ],
+      error: null,
+    });
+
+    const result = await listPublishedProducts(EMPTY_QUERY, [{ value: "mobile", label: "Mobil" }]);
+
+    expect(result.ok && result.data.products.map((product) => product.platform)).toEqual([
+      { code: "mobile", label: "Mobil" },
+      undefined,
+    ]);
+    expect(from).not.toHaveBeenCalled();
+  });
+
   it("sayfa için 12 kart ve bir fazlasını ister, offset sayfadan hesaplanır (AC-3.3.1-01)", async () => {
     rpc.mockResolvedValue({ data: [], error: null });
     await listPublishedProducts({ ...EMPTY_QUERY, page: 3 });

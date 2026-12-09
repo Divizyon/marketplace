@@ -31,7 +31,7 @@ export async function ProductGrid({ searchParams }: { searchParams: SearchParams
   }
 
   const query = parseShowcaseQuery(raw, options.data);
-  const result = await listPublishedProducts(query);
+  const result = await listPublishedProducts(query, options.data.platform);
   const hasNextPage = result.ok && result.data.hasNextPage;
   // Kapaklar sayfadaki ürünler için tek sorguda okunur (AC-3.3.1-02). Okuma hatası listeyi
   // bozmaz: hata sorguda loglanır, kartlar yer tutucuyla çizilir.

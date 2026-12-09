@@ -68,6 +68,7 @@ const NO_FILTER: ShowcaseQuery = {
  */
 export async function listPublishedProducts(
   query: ShowcaseQuery = NO_FILTER,
+  platformOptions: readonly FilterOption[] = [],
 ): Promise<Result<ShowcasePage>> {
   const offset = (query.page - 1) * PAGE_SIZE;
   if (offset > MAX_OFFSET) return ok({ products: [], hasNextPage: false });
@@ -90,21 +91,23 @@ export async function listPublishedProducts(
   }
   const rows = data ?? [];
   // Kimliği ya da adresi olmayan kart açılamaz, atlanır.
-  const products: ShowcaseProduct[] = rows.slice(0, PAGE_SIZE).flatMap((p) =>
-    p.id && p.slug
-      ? [
-          {
-            id: p.id,
-            slug: p.slug,
-            name: p.name ?? "",
-            summary: p.summary ?? "",
-            category: p.category ?? "",
-            // Değer kümesini tablodaki check kısıtı garanti eder; tipte string gelir.
-            maturity: p.maturity as Maturity | null,
-          },
-        ]
-      : [],
-  );
+  const platformLabels = new Map(platformOptions.map(({ value, label }) => [value, label]));
+  const products: ShowcaseProduct[] = rows.slice(0, PAGE_SIZE).flatMap((p) => {
+    if (!p.id || !p.slug) return [];
+    const platformLabel = platformLabels.get(p.platform);
+    return [
+      {
+        id: p.id,
+        slug: p.slug,
+        name: p.name ?? "",
+        summary: p.summary ?? "",
+        category: p.category ?? "",
+        // Değer kümesini tablodaki check kısıtı garanti eder; tipte string gelir.
+        maturity: p.maturity as Maturity | null,
+        ...(platformLabel ? { platform: { code: p.platform, label: platformLabel } } : {}),
+      },
+    ];
+  });
   return ok({ products, hasNextPage: rows.length > PAGE_SIZE });
 }
 

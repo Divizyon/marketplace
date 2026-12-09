@@ -129,11 +129,16 @@ describe("ProductGridView", () => {
     };
     const covers = new Map([[product.id, "https://example.test/kapak.webp"]]);
     const { container } = render(
-      <ProductGridView result={ok(page([product, second]))} covers={covers} />,
+      <ProductGridView
+        result={ok(page([{ ...product, platform: { code: "mobile", label: "Mobil" } }, second]))}
+        covers={covers}
+      />,
     );
 
     const cards = screen.getAllByRole("listitem");
     expect(cards[0].querySelector("img")).toHaveAttribute("src", "https://example.test/kapak.webp");
+    expect(within(cards[0]).getByText("Mobil")).toBeVisible();
+    expect(within(cards[1]).queryByText("Mobil")).not.toBeInTheDocument();
     expect(within(cards[1]).getByTestId("cover-placeholder")).toBeInTheDocument();
     expect(container.querySelectorAll("img")).toHaveLength(1);
   });
