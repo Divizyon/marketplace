@@ -33,7 +33,6 @@ const query = {
   eq: vi.fn<Query["eq"]>().mockReturnThis(),
   in: vi.fn<Query["in"]>().mockReturnThis(),
   order: vi.fn().mockReturnThis(),
-  in: vi.fn().mockReturnThis(),
   limit,
   maybeSingle,
 };
@@ -356,11 +355,13 @@ describe("listPublicGallery", () => {
 });
 
 describe("listPublicCoverUrls (AC-3.3.1-02)", () => {
+  // Dev'deki "in" taklidi zincir için tiplidir; burada zincirin son adımı olarak sonuç döner.
+  const inAsResult = query.in as unknown as ReturnType<typeof vi.fn>;
   const SECOND_ID = "00000000-0000-4000-8000-000000000002";
   const THIRD_ID = "00000000-0000-4000-8000-000000000003";
 
   it("sayfadaki ürünlerin kapaklarını tek sorguda okur ve tek çağrıda imzalar", async () => {
-    query.in.mockResolvedValueOnce({
+    inAsResult.mockResolvedValueOnce({
       data: [
         { product_id: PRODUCT_ID, storage_key: "p1/kapak.webp" },
         { product_id: SECOND_ID, storage_key: "p2/kapak.jpg" },
@@ -402,7 +403,7 @@ describe("listPublicCoverUrls (AC-3.3.1-02)", () => {
   });
 
   it("okuma hatasında imza üretmez, ayrıntı vermeyen hata döner", async () => {
-    query.in.mockResolvedValueOnce({ data: null, error: { message: "veritabanı ayrıntısı" } });
+    inAsResult.mockResolvedValueOnce({ data: null, error: { message: "veritabanı ayrıntısı" } });
 
     await expect(listPublicCoverUrls([PRODUCT_ID])).resolves.toEqual({
       ok: false,
