@@ -1,8 +1,12 @@
 import "server-only";
 import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
-import type { ProductDetailImage } from "@/shared/product-detail/ProductDetail";
+import type {
+  ProductDetailImage,
+  ProductDetailMember,
+} from "@/shared/product-detail/ProductDetail";
 import { signStorageKeys } from "@/shared/product-images/signed-urls";
+import { checkHttpsUrl, LINK_TYPES, type LinkType } from "@/shared/product-rules/links";
 import { fail, ok, type Result } from "@/shared/result";
 import type { Maturity } from "@/shared/product-status";
 import { toLookup, type ProductLookup, type PublicProductRow } from "./lookup";
@@ -23,7 +27,7 @@ const VIEW = "public_products";
 // Ziyaretçiye açık alanlar (ADR v8 §2). Gerekçe, Ürün Sahibi, işlem geçmişi görünümde de yoktur.
 const CARD_COLUMNS = "id, slug, name, summary, category, maturity" as const;
 const DETAIL_COLUMNS =
-  "id, slug, name, summary, description, category, platform, partner_id, maturity, status, updated_at" as const;
+  "id, slug, name, summary, description, category, platform, partner_id, maturity, status, updated_at, video_url, support_email" as const;
 
 const PAGE_SIZE = 24; // TODO: sayfa boyutu uygulamada belirlenecek (ADR v8 §4.5)
 
@@ -210,27 +214,74 @@ export async function getProductLabels(
   };
 }
 
-/** Herkese açık bağlantılar (AC-3.2.1-01). Kontrol sonucu ve zamanı görünümde yer almaz. */
+const isLinkType = (value: string): value is LinkType =>
+  (LINK_TYPES as readonly string[]).includes(value);
+
+/**
+ * Herkese açık bağlantılar (AC-3.2.1-01, AC-3.2.1-04). Kontrol sonucu ve zamanı görünümde yer almaz.
+ * Yalnızca bilinen türde, başlıklı ve geçerli https adresli bağlantı döner (kural:
+ * `@/shared/product-rules/links`); bozuk ya da boş bağlantı hiç gösterilmez. Sıra `LINK_TYPES`'tır.
+ * Buton etiketi `link_types` sözlüğündendir; sözlük okunamazsa detay bozulmaz, başlık etiket olur.
+ */
 export async function listPublicProductLinks(productId: string): Promise<Result<ShowcaseLink[]>> {
+  const supabase = await createClient();
+  const db = supabase.schema("marketplace");
+  const [links, types] = await Promise.all([
+    db
+      .from("public_product_links")
+      .select("link_type, title, url")
+      .eq("product_id", productId)
+      .order("link_type"),
+    db.from("link_types").select("code, label").order("position"),
+  ]);
+
+  if (links.error) {
+    console.error("[showcase] listPublicProductLinks:", links.error.message);
+    return fail("Bağlantılar şu an yüklenemiyor.");
+  }
+  if (types.error) {
+    console.error("[showcase] listPublicProductLinks link_types:", types.error.message);
+  }
+  const labels = new Map((types.data ?? []).map(({ code, label }) => [code, label.trim()]));
+
+  return ok(
+    links.data
+      .flatMap(({ link_type, title, url }) => {
+        const cleanTitle = title?.trim();
+        if (!link_type || !isLinkType(link_type) || !cleanTitle || !url) return [];
+        const checked = checkHttpsUrl(url);
+        if (!checked.ok) return [];
+        const label = labels.get(link_type) || cleanTitle;
+        return [{ link_type, label, title: cleanTitle, url: checked.url }];
+      })
+      .sort((a, b) => LINK_TYPES.indexOf(a.link_type) - LINK_TYPES.indexOf(b.link_type)),
+  );
+}
+
+/**
+ * Ürün ekibi (AC-3.2.1-03): yalnızca `public_product_members` görünümünden, üye başına proje rolü
+ * etiketi (Veri #168). Görünüm Yayında ve Arşivlendi, silinmemiş ürünlerin üyelerini döndürür; üye
+ * kimliği, Ürün Sahibi işareti, isim ve profil bilgisi taşımaz (ADR v8 §2). Profil görünürlüğü
+ * tanımlanana kadar herkes "Ekip üyesi · rol" olarak gösterilir (PO kararı, 8–9 Ara): `name` her
+ * zaman `null`. Rolü atanmamış üye yalnızca "Ekip üyesi" olur.
+ */
+export async function listPublicProductMembers(
+  productId: string,
+): Promise<Result<ProductDetailMember[]>> {
   const supabase = await createClient();
   const { data, error } = await supabase
     .schema("marketplace")
-    .from("public_product_links")
-    .select("link_type, title, url")
+    .from("public_product_members")
+    .select("role_label")
     .eq("product_id", productId)
-    .order("link_type");
+    .order("role_label", { nullsFirst: false });
 
   if (error) {
-    console.error("[showcase] listPublicProductLinks:", error.message);
-    return fail("Bağlantılar şu an yüklenemiyor.");
+    console.error("[showcase] listPublicProductMembers:", error.message);
+    return fail("Ürün ekibi şu an yüklenemiyor.");
   }
 
   return ok(
-    data.flatMap(({ link_type, title, url }) => {
-      if (!link_type || !title?.trim() || !url) return [];
-      const parsed = URL.parse(url);
-      if (!parsed || parsed.protocol !== "https:" || parsed.username || parsed.password) return [];
-      return [{ linkType: link_type, title, url: parsed.href }];
-    }),
+    data.map(({ role_label }) => ({ name: null, project_role_label: role_label?.trim() || null })),
   );
 }

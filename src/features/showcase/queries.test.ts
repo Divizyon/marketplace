@@ -5,6 +5,7 @@ import {
   getPublicProductBySlug,
   listPublicGallery,
   listPublicProductLinks,
+  listPublicProductMembers,
   listPublishedProducts,
 } from "./queries";
 
@@ -106,7 +107,7 @@ describe("getPublicProductBySlug", () => {
     expect(schema).toHaveBeenCalledWith("marketplace");
     expect(from).toHaveBeenCalledExactlyOnceWith("public_products");
     expect(query.select).toHaveBeenCalledExactlyOnceWith(
-      "id, slug, name, summary, description, category, platform, partner_id, maturity, status, updated_at",
+      "id, slug, name, summary, description, category, platform, partner_id, maturity, status, updated_at, video_url, support_email",
     );
     expect(query.eq).toHaveBeenCalledExactlyOnceWith("slug", "ornek");
   });
@@ -290,33 +291,124 @@ describe("getProductLabels", () => {
 });
 
 describe("listPublicProductLinks", () => {
+  // Sorgular `Promise.all` sırasıyla çözülür: önce bağlantılar, sonra `link_types` sözlüğü.
+  const LINK_TYPE_ROWS = {
+    data: [
+      { code: "live_demo", label: "Canlı Demo" },
+      { code: "app_store", label: "App Store" },
+      { code: "docs", label: "Dokümantasyon" },
+    ],
+    error: null,
+  };
+
   it("yalnızca ürünün açık link alanlarını okur ve güvenli HTTPS adreslerini döndürür", async () => {
-    query.order.mockResolvedValueOnce({
-      data: [
-        { link_type: "live_demo", title: "Demo", url: "https://example.com/demo" },
-        { link_type: "source_code", title: "Kod", url: "http://example.com/code" },
-        { link_type: "docs", title: "Kılavuz", url: "https://user@example.com/docs" },
-        { link_type: "app_store", title: "Mağaza", url: "geçersiz adres" },
-        { link_type: "play_store", title: null, url: "https://example.com/store" },
-      ],
-      error: null,
-    });
+    query.order
+      .mockResolvedValueOnce({
+        data: [
+          { link_type: "live_demo", title: "Demo", url: "https://example.com/demo" },
+          { link_type: "source_code", title: "Kod", url: "http://example.com/code" },
+          { link_type: "docs", title: "Kılavuz", url: "https://user@example.com/docs" },
+          { link_type: "app_store", title: "Mağaza", url: "geçersiz adres" },
+          { link_type: "play_store", title: null, url: "https://example.com/store" },
+          { link_type: "bilinmeyen", title: "Diğer", url: "https://example.com/diger" },
+        ],
+        error: null,
+      })
+      .mockResolvedValueOnce(LINK_TYPE_ROWS);
 
     await expect(listPublicProductLinks(PRODUCT_ID)).resolves.toEqual({
       ok: true,
-      data: [{ linkType: "live_demo", title: "Demo", url: "https://example.com/demo" }],
+      data: [
+        {
+          link_type: "live_demo",
+          label: "Canlı Demo",
+          title: "Demo",
+          url: "https://example.com/demo",
+        },
+      ],
     });
-    expect(from).toHaveBeenCalledExactlyOnceWith("public_product_links");
-    expect(query.select).toHaveBeenCalledExactlyOnceWith("link_type, title, url");
+    expect(from).toHaveBeenNthCalledWith(1, "public_product_links");
+    expect(from).toHaveBeenNthCalledWith(2, "link_types");
+    expect(query.select).toHaveBeenNthCalledWith(1, "link_type, title, url");
+    expect(query.select).toHaveBeenNthCalledWith(2, "code, label");
     expect(query.eq).toHaveBeenCalledExactlyOnceWith("product_id", PRODUCT_ID);
   });
 
+  it("bağlantıları tür sırasıyla, sözlük etiketiyle döndürür (AC-3.2.1-01)", async () => {
+    query.order
+      .mockResolvedValueOnce({
+        data: [
+          { link_type: "docs", title: "Kılavuz", url: "https://example.com/docs" },
+          { link_type: "app_store", title: "iOS", url: "https://example.com/ios" },
+          { link_type: "live_demo", title: "Dene", url: "https://example.com/demo" },
+        ],
+        error: null,
+      })
+      .mockResolvedValueOnce(LINK_TYPE_ROWS);
+
+    const result = await listPublicProductLinks(PRODUCT_ID);
+    expect(result.ok && result.data.map((link) => [link.link_type, link.label])).toEqual([
+      ["live_demo", "Canlı Demo"],
+      ["app_store", "App Store"],
+      ["docs", "Dokümantasyon"],
+    ]);
+  });
+
+  it("sözlük okunamazsa başlığı etiket yapar, detayı bozmaz", async () => {
+    query.order
+      .mockResolvedValueOnce({
+        data: [{ link_type: "live_demo", title: "Dene", url: "https://example.com/demo" }],
+        error: null,
+      })
+      .mockResolvedValueOnce({ data: null, error: { message: "permission denied" } });
+
+    await expect(listPublicProductLinks(PRODUCT_ID)).resolves.toEqual({
+      ok: true,
+      data: [
+        { link_type: "live_demo", label: "Dene", title: "Dene", url: "https://example.com/demo" },
+      ],
+    });
+  });
+
   it("bağlantı okuma hatasında kullanıcıya genel hata döndürür", async () => {
-    query.order.mockResolvedValueOnce({ data: null, error: { message: "veritabanı ayrıntısı" } });
+    query.order
+      .mockResolvedValueOnce({ data: null, error: { message: "veritabanı ayrıntısı" } })
+      .mockResolvedValueOnce(LINK_TYPE_ROWS);
 
     await expect(listPublicProductLinks(PRODUCT_ID)).resolves.toEqual({
       ok: false,
       error: "Bağlantılar şu an yüklenemiyor.",
+    });
+  });
+});
+
+describe("listPublicProductMembers (AC-3.2.1-03)", () => {
+  it("yalnızca public_product_members görünümünden rol etiketini okur, isim göstermez", async () => {
+    query.order.mockResolvedValueOnce({
+      data: [{ role_label: "Frontend" }, { role_label: " Backend " }, { role_label: null }],
+      error: null,
+    });
+
+    await expect(listPublicProductMembers(PRODUCT_ID)).resolves.toEqual({
+      ok: true,
+      data: [
+        { name: null, project_role_label: "Frontend" },
+        { name: null, project_role_label: "Backend" },
+        { name: null, project_role_label: null },
+      ],
+    });
+    expect(schema).toHaveBeenCalledWith("marketplace");
+    expect(from).toHaveBeenCalledExactlyOnceWith("public_product_members");
+    expect(query.select).toHaveBeenCalledExactlyOnceWith("role_label");
+    expect(query.eq).toHaveBeenCalledExactlyOnceWith("product_id", PRODUCT_ID);
+  });
+
+  it("okuma hatasında veritabanı ayrıntısı olmadan genel hata döndürür", async () => {
+    query.order.mockResolvedValueOnce({ data: null, error: { message: "permission denied" } });
+
+    await expect(listPublicProductMembers(PRODUCT_ID)).resolves.toEqual({
+      ok: false,
+      error: "Ürün ekibi şu an yüklenemiyor.",
     });
   });
 });
