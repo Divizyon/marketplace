@@ -73,7 +73,7 @@ describe("ProductDetail", () => {
     );
   });
 
-  it("bağlantıyı tür etiketiyle buton olarak çizer, başlığı açıklama yapar (AC-3.2.1-01)", () => {
+  it("bağlantıyı tür etiketiyle buton olarak çizer, başlığı altında gösterir (AC-3.2.1-01, AC-1.2.2-05)", () => {
     render(
       <ProductDetail
         product={base}
@@ -89,11 +89,14 @@ describe("ProductDetail", () => {
       />,
     );
 
-    const demo = screen.getByRole("link", { name: "Canlı Demo" });
-    expect(demo).toHaveAttribute("title", "Uygulamayı dene");
+    // Butonda tür etiketi; başlık altta her zaman görünür, ekran okuyucu ikisini birlikte okur.
+    const demo = screen.getByRole("link", { name: "Canlı Demo – Uygulamayı dene" });
+    expect(demo).toHaveTextContent(/^Canlı Demo$/);
     expect(demo).toHaveAttribute("target", "_blank");
+    expect(screen.getByText("Uygulamayı dene")).toBeVisible();
     // Etiket verilmezse başlık yazar, açıklama tekrarlanmaz.
-    expect(screen.getByRole("link", { name: "Belgeler" })).not.toHaveAttribute("title");
+    expect(screen.getByRole("link", { name: "Belgeler" })).not.toHaveAttribute("aria-label");
+    expect(screen.getAllByText("Belgeler")).toHaveLength(1);
   });
 
   it("Loom videosunu sayfa içinde oynatır (AC-3.2.1-02)", () => {

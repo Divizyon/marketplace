@@ -40,7 +40,8 @@ export type ProductDetailImage = { id: string; url: string | null };
 /**
  * Ürün bağlantısı (`product_links` satırının gösterilen alanları). `label` bağlantı türünün görünen
  * adıdır (`link_types.label`, ör. "Canlı Demo"): verilirse butonda o yazar, ekibin girdiği başlık
- * açıklama (`title`) olur (AC-3.2.1-01). Verilmezse butonda başlık yazar.
+ * butonun altında her zaman görünen küçük açıklama olur; erişilebilir ad "Canlı Demo – başlık"tır
+ * (AC-3.2.1-01, AC-1.2.2-05; PO kararı, 9 Ara: mobilde "üzerine gelme" yok). Verilmezse butonda başlık yazar.
  */
 export type ProductDetailLink = { link_type: string; title: string; url: string; label?: string };
 
@@ -209,17 +210,26 @@ export function ProductDetail({
           >
             {safeLinks.map((link) => {
               const text = link.label?.trim() || link.title;
+              const description = text === link.title ? null : link.title;
               return (
-                <li key={link.link_type}>
+                <li
+                  key={link.link_type}
+                  style={{ display: "flex", flexDirection: "column", gap: "0.25rem" }}
+                >
                   <a
                     href={link.url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    title={text === link.title ? undefined : link.title}
+                    aria-label={description ? `${text} – ${description}` : undefined}
                     style={LINK_BUTTON_STYLE}
                   >
                     {text}
                   </a>
+                  {description ? (
+                    <small className="muted" aria-hidden="true">
+                      {description}
+                    </small>
+                  ) : null}
                 </li>
               );
             })}
