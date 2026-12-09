@@ -23,7 +23,7 @@ Başlamadan önce gerekenler:
   (oturum kontrolü, Tech Lead onayı 5 Ara).
 - `marketplace.create_draft_product` ve `update_draft_product`: imzalar Tech Lead yorumundan, şema PR'ında
   doğrulanacak (`rpc.ts` başındaki not). `npm run db:types` sonrası `rpc.ts`'teki yerel tip ve cast silinir.
-- Slug biçimi (`SLUG_PATTERN`) Tech Lead onaylı; uzunluk (`SLUG_LIMITS`, 3–60) hâlâ karar bekleyen varsayım.
+- Slug biçimi (`SLUG_PATTERN`, `shared/product-rules/fields.ts`) Tech Lead onaylı; uzunluk (`SLUG_LIMITS`, 3–60) hâlâ karar bekleyen varsayım.
 
 ## Ürün ekibi (T-010 · US-1.3.1) · bekleyen bağımlılıklar
 
@@ -192,8 +192,8 @@ doğrudan yazılır, `activity_log` yalnızca DB fonksiyonlarından eklenir (ADR
 - Kapak: tek (`product_images_one_cover_idx`), `position = 0`. Kapak değiştirme silme gerektirir (bkz. Görsel yönetimi).
 - Galeri: `position` mevcut en büyük + 1 (1'den). `position`'da benzersizlik yok; istemci dosyaları
   sırayla gönderir. Üst sınır 8 (tetikleyici `23514`), alt sınır 2 gönderimde denetlenir.
-- Önizleme imzalı URL'si 5 dk (`image-queries.ts · SIGNED_URL_TTL_SECONDS`). ADR süre vermiyor; varsayım,
-  Tech Lead'e soruldu.
+- Bucket adı ve imzalı URL üretimi ortak: `shared/product-images` (T-056). İmza süresi 5 dk
+  (`signed-urls.ts · SIGNED_URL_TTL_SECONDS`). ADR süre vermiyor; varsayım, Tech Lead'e soruldu.
 - Yüklenen dosyanın `cacheControl`'ü aynı sabitten gelir: önbellek imza ömrünü aşmaz (ADR v8 §4.3).
 
 ### Kırpma
@@ -211,7 +211,7 @@ UI kütüphanesi seçilince yalnızca bu bileşen değişir.
 | `image-schemas.ts`                         | FormData alanları ve doğrulaması                        |
 | `image-processing.ts`                      | sharp ile denetim ve işleme (server-only)               |
 | `image-upload.ts`                          | Yükleme akışı (server-only); route handler bunu çağırır |
-| `image-queries.ts`                         | Görsel listesi ve imzalı URL                            |
+| `image-queries.ts`                         | Görsel listesi; imzalama `shared/product-images`'ta     |
 | `upload-client.ts`                         | Tarayıcı tarafı XHR, ilerleme, yanıt okuma              |
 | `components/ProductImages.tsx`             | Yükleme alanı, sıralı kuyruk, kural metinleri           |
 | `components/ImageUploadField.tsx`          | İlerleme çubuğu, hata, "Tekrar yükle"                   |
@@ -250,16 +250,17 @@ kapak değiştirme ve galeri sırası. Action'lar `image-actions.ts`'te; ekran `
 - **AC-1.2.1-07 · yayındaki üründe görsel revizyonu:** `changes.images` biçimi, revizyon görsellerinin
   bucket'taki yeri, onay/geri çevirme/geri çekmede dosyaların akıbeti Tech Lead'den bekleniyor
   (`check_revision_images` veritabanında var).
-- **AC-1.2.1-06 · vitrinde gösterim:** herkese açık görsel görünümü (`public_product_images` gibi)
-  için **migration gerekiyor** (`divizyon-veri`); `shared/product-detail` galerisi ve imzalı URL
-  üretiminin `shared/`'a taşınması için onay gerekiyor.
+- **AC-1.2.1-06 · vitrinde gösterim:** herkese açık görsel görünümü
+  (`marketplace.public_product_images`) ortak dev'de hazır. İmzalı URL üretimi `shared/product-images`'a
+  taşındı (T-056); kart kapağı T-029'da, detay galerisi T-027'de bağlanacak.
 
 ## Eksik kontrol listesi ve incelemeye gönderim (T-013 · US-1.5.1, T-014 · US-1.5.2)
 
 Taslak üründe düzenleme ekranının üstünde canlı kontrol listesi, altında "İncelemeye Gönder".
 
-- **Kurallar (`submission-checklist.ts`, saf):** Ad, özet, açıklama, kategori, platform, kaynak,
-  sayfa adresi (zorunluluk ve sınırlar `schemas.ts`'ten); en az bir çalışan Canlı Demo, App Store
+- **Kurallar (`shared/product-rules/submission-checklist.ts`, saf; forma özel parçalar `submission-checklist.ts`'te):** Ad, özet, açıklama, kategori, platform, kaynak,
+  sayfa adresi (zorunluluk ve sınırlar `shared/product-rules/fields.ts`'ten, `schemas.ts` yeniden
+  dışa açar); en az bir çalışan Canlı Demo, App Store
   ya da Play Store bağlantısı; kapak ve en az 2 galeri görseli; en az 1 ürün ekibi üyesi ve tüm
   üyelerin proje rolü seçilmiş (AC-1.3.1-02; Ürün Sahibi rolsüz eklendiği için rolünü seçene kadar
   madde eksiktir). Kaynak `partner_project` ise partner zorunludur; başka kaynakta madde listede

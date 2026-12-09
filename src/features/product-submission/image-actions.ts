@@ -3,9 +3,10 @@
 import { requireProductMember } from "@/lib/auth/permissions";
 import { requireUser } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
+import { IMAGE_BUCKET } from "@/shared/product-images/bucket";
 import type { ProductStatus } from "@/shared/product-status";
 import { listProductImages } from "./image-queries";
-import { canUploadImages, IMAGE_BUCKET } from "./image-rules";
+import { canUploadImages } from "./image-rules";
 import { parseGalleryOrder } from "./image-schemas";
 import type { ProductImageView } from "./image-types";
 import { isUuid } from "./team-schemas";
