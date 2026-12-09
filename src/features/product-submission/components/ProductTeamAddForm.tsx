@@ -12,7 +12,7 @@ import {
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
 import { TEAM_FOCUS_PARAM } from "../submission-checklist";
 import { addTeamMember } from "../team-actions";
-import { TEAM_FIELDS } from "../team-schemas";
+import { parseNewMember, TEAM_FIELDS } from "../team-schemas";
 import type { TeamActionState, TeamField } from "../team-types";
 import type { SelectOption } from "../types";
 
@@ -42,7 +42,19 @@ export function ProductTeamAddForm({
     userSelect.current?.focus({ preventScroll: true });
   }, [focused]);
   const [state, formAction, pending] = useActionState(
-    addTeamMember.bind(null, productId),
+    async (previous: TeamActionState, formData: FormData): Promise<TeamActionState> => {
+      const parsed = parseNewMember(formData, {
+        roles: new Set(roles.map((role) => role.value)),
+        users: new Set(candidates.map((candidate) => candidate.value)),
+      });
+      if (!parsed.ok) return { fieldErrors: parsed.fieldErrors };
+
+      try {
+        return await addTeamMember(productId, previous, formData);
+      } catch {
+        return { error: "Üye şu an eklenemedi. Bağlantınızı kontrol edip tekrar deneyin." };
+      }
+    },
     INITIAL_STATE,
   );
   // Son gönderimden sonra değiştirilen alanın hatası gizlenir (ProductForm ile aynı davranış).
