@@ -23,6 +23,7 @@ export const DECISION_MESSAGES = {
   invalidRequest: "İstek geçersiz. Sayfayı yenileyip tekrar deneyin.",
   notFound: "Ürün bulunamadı.",
   stale: "Başvuru artık incelemeye açık değil. Sayfayı yenileyin.",
+  forbidden: "Bu ürün için yayın veya geri çevirme yetkiniz yok.",
   unauthenticated: "Oturumunuz sona ermiş. Yeniden giriş yapıp tekrar deneyin.",
   // Anahtar yoksa onay kapalıdır; RPC çağrılmaz (sözleşme · Anahtar).
   approvalUnavailable: "Yayın onayı şu anda kullanılamıyor.",

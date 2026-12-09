@@ -3,7 +3,7 @@
 import type { PostgrestError } from "@supabase/supabase-js";
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
-import { requireProgramTeam } from "@/lib/auth/permissions";
+import { canDecideMarketplaceProducts, requireProgramTeam } from "@/lib/auth/permissions";
 import { requireUser } from "@/lib/auth/session";
 import { optionalServerEnv } from "@/lib/env";
 import { createClient } from "@/lib/supabase/server";
@@ -41,6 +41,7 @@ export async function publish_product(
 ): Promise<DecisionState> {
   const user = await requireUser();
   await requireProgramTeam();
+  if (!(await canDecideMarketplaceProducts())) return { error: M.forbidden };
 
   const input = parse_approval_input(product_id, updated_at, partner_approved);
   if (!input.ok) return input.state;
@@ -96,6 +97,7 @@ export async function approve_product_revision(
 ): Promise<DecisionState> {
   const user = await requireUser();
   await requireProgramTeam();
+  if (!(await canDecideMarketplaceProducts())) return { error: M.forbidden };
 
   const input = parse_approval_input(revision_id, updated_at, partner_approved);
   if (!input.ok) return input.state;
@@ -163,6 +165,7 @@ export async function reject_product(
 ): Promise<DecisionState> {
   await requireUser();
   await requireProgramTeam();
+  if (!(await canDecideMarketplaceProducts())) return { error: M.forbidden };
 
   const input = parse_rejection_input(
     product_id,
@@ -197,6 +200,7 @@ export async function reject_product_revision(
 ): Promise<DecisionState> {
   await requireUser();
   await requireProgramTeam();
+  if (!(await canDecideMarketplaceProducts())) return { error: M.forbidden };
 
   const input = parse_rejection_input(
     revision_id,

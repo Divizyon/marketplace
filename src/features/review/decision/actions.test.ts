@@ -7,7 +7,11 @@ vi.mock("server-only", () => ({}));
 const requireUser = vi.fn();
 vi.mock("@/lib/auth/session", () => ({ requireUser: () => requireUser() }));
 const requireProgramTeam = vi.fn();
-vi.mock("@/lib/auth/permissions", () => ({ requireProgramTeam: () => requireProgramTeam() }));
+const canDecideMarketplaceProducts = vi.fn();
+vi.mock("@/lib/auth/permissions", () => ({
+  requireProgramTeam: () => requireProgramTeam(),
+  canDecideMarketplaceProducts: () => canDecideMarketplaceProducts(),
+}));
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({}) }));
 
 // Sentetik, gerçek olmayan anahtar (en az 32 bayt kuralını karşılar).
@@ -77,6 +81,7 @@ beforeEach(() => {
   vi.spyOn(console, "warn").mockImplementation(() => {});
   requireUser.mockResolvedValue({ id: USER_ID });
   requireProgramTeam.mockResolvedValue(undefined);
+  canDecideMarketplaceProducts.mockResolvedValue(true);
   serverEnv.mockReturnValue({ MARKETPLACE_APPROVAL_PROOF_KEY: PROOF_KEY });
   checkLink.mockResolvedValue("ok");
   get_publish_candidate.mockResolvedValue({
@@ -112,6 +117,23 @@ function expectValidProof(
   expect(header.signature).toBe(expected);
   return header;
 }
+
+it("salt okuma yetkisiyle hiçbir yayın veya ret RPC'sini çağırmaz", async () => {
+  canDecideMarketplaceProducts.mockResolvedValue(false);
+  const expected = { error: "Bu ürün için yayın veya geri çevirme yetkiniz yok." };
+
+  await expect(publish_product(PRODUCT_ID, V1, {}, true)).resolves.toEqual(expected);
+  await expect(approve_product_revision(REVISION_ID, V1, {}, true)).resolves.toEqual(expected);
+  await expect(reject_product(PRODUCT_ID, V1, {}, { reason: REASON })).resolves.toEqual(expected);
+  await expect(reject_product_revision(REVISION_ID, V1, {}, { reason: REASON })).resolves.toEqual(
+    expected,
+  );
+
+  expect(call_publish_product).not.toHaveBeenCalled();
+  expect(call_approve_product_revision).not.toHaveBeenCalled();
+  expect(call_reject_product).not.toHaveBeenCalled();
+  expect(call_reject_product_revision).not.toHaveBeenCalled();
+});
 
 describe("publish_product", () => {
   it("bağlantıları yeniden kontrol eder, ilk geçen demo/mağaza bağlantısını imzalar ve yayımlar", async () => {
