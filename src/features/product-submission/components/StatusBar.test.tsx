@@ -14,6 +14,7 @@ const base: StatusBarData = {
   rejection: null,
   unpublish: null,
   revision: null,
+  archive_notice: null,
 };
 const bar = (over: Partial<StatusBarData>) => render(<StatusBar data={{ ...base, ...over }} />);
 
@@ -61,6 +62,21 @@ describe("StatusBar · ana akış (AC-2.4.1-01/02)", () => {
       screen.getAllByRole("listitem").some((li) => li.getAttribute("aria-current") === "step"),
     ).toBe(false);
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+});
+
+describe("StatusBar · arşivlenen ürünün korunan güncellemesi (AC-2.5.1-04)", () => {
+  it("bildirimi ve arşivlenme tarihini gösterir", () => {
+    bar({ status: "archived", archive_notice: { at: AT } });
+    const notice = screen.getByRole("status");
+    expect(within(notice).getByText("Ürün arşivlendi")).toBeInTheDocument();
+    expect(notice).toHaveTextContent("Taslak olarak korunuyor");
+    expect(notice).toHaveTextContent(AT_TEXT);
+  });
+
+  it("korunan güncelleme yoksa bildirim çıkmaz", () => {
+    bar({ status: "archived" });
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
   });
 });
 

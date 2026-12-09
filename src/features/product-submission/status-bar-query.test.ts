@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getProductStatusBar } from "./queries";
+import { getOpenRevision } from "./revision-queries";
 
 vi.mock("server-only", () => ({}));
 vi.mock("./revision-queries", () => ({
@@ -136,6 +137,35 @@ describe("getProductStatusBar · kaldırma tarihi", () => {
     log_rows = [{ id: 1, action: "unpublished", created_at: T1 }];
     const result = await getProductStatusBar(PRODUCT_ID);
     expect(result).toMatchObject({ ok: true, data: { unpublish: null } });
+  });
+});
+
+describe("getProductStatusBar · arşiv bildirimi (AC-2.5.1-04)", () => {
+  const open = (status: string) =>
+    vi.mocked(getOpenRevision).mockResolvedValue({
+      ok: true,
+      data: { status },
+    } as Awaited<ReturnType<typeof getOpenRevision>>);
+
+  it("arşivli üründe Taslak revizyon varsa bildirim son 'archived' zamanını taşır", async () => {
+    product_row = product("archived");
+    open("draft");
+    log_rows = [
+      { id: 1, action: "archived", created_at: T1 },
+      { id: 2, action: "member_added", created_at: T2 },
+    ];
+    expect(await getProductStatusBar(PRODUCT_ID)).toMatchObject({
+      data: { archive_notice: { at: T1 } },
+    });
+  });
+
+  it("Taslak revizyon yoksa bildirim yoktur", async () => {
+    product_row = product("archived");
+    vi.mocked(getOpenRevision).mockResolvedValue({ ok: true, data: null });
+    log_rows = [{ id: 1, action: "archived", created_at: T1 }];
+    expect(await getProductStatusBar(PRODUCT_ID)).toMatchObject({
+      data: { archive_notice: null },
+    });
   });
 });
 

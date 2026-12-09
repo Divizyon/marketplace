@@ -4,9 +4,57 @@ import { revalidatePath } from "next/cache";
 import { requireProgramTeam } from "@/lib/auth/permissions";
 import { createClient } from "@/lib/supabase/server";
 import type { FormState } from "@/shared/result";
-import { parse_unpublish_input, UNPUBLISH_REASON_ERROR } from "./schemas";
+import { parse_product_version, parse_unpublish_input, UNPUBLISH_REASON_ERROR } from "./schemas";
 
 const NO_ACCESS = "Ürün okunamadı ya da yayından kaldırma yetkiniz yok.";
+const CHANGED = "Ürün başka bir oturumda değişti. Sayfayı yenileyip tekrar deneyin.";
+
+type ArchiveTransition = "archive_product" | "unarchive_product";
+
+const ARCHIVE_TRANSITIONS = {
+  archive_product: {
+    expected_status: "published",
+    wrong_status: "Ürün artık yayında değil.",
+    no_access: "Ürün okunamadı ya da arşivleme yetkiniz yok.",
+    failed: "Ürün şu an arşivlenemiyor. Lütfen tekrar deneyin.",
+  },
+  unarchive_product: {
+    expected_status: "archived",
+    wrong_status: "Ürün artık arşivde değil.",
+    no_access: "Ürün okunamadı ya da yayına alma yetkiniz yok.",
+    failed: "Ürün şu an yayına alınamıyor. Lütfen tekrar deneyin.",
+  },
+} as const;
+
+type ServerClient = Awaited<ReturnType<typeof createClient>>;
+
+/** RPC `null` döndüğünde nedeni ayırmak için ürün yeniden okunur. */
+async function explain_no_change(
+  supabase: ServerClient,
+  version: { product_id: string; updated_at: string },
+  messages: { expected_status: string; wrong_status: string; no_access: string },
+): Promise<FormState> {
+  const { data: product, error } = await supabase
+    .schema("marketplace")
+    .from("products")
+    .select("status, updated_at")
+    .eq("id", version.product_id)
+    .eq("is_deleted", false)
+    .maybeSingle();
+
+  if (error) console.error("[review] ürün okuma:", error.message);
+  if (error || !product) return { error: messages.no_access };
+  if (product.status !== messages.expected_status) return { error: messages.wrong_status };
+  if (product.updated_at !== version.updated_at) return { error: CHANGED };
+  return { error: messages.no_access };
+}
+
+function revalidate_product(product_id: string) {
+  revalidatePath("/review/published");
+  revalidatePath("/");
+  revalidatePath("/showcase/[slug]", "page");
+  revalidatePath(`/products/${product_id}`);
+}
 
 export async function unpublish_product(
   product_id: string,
@@ -36,25 +84,54 @@ export async function unpublish_product(
   }
 
   if (data === null) {
-    const { data: product, error: read_error } = await marketplace
-      .from("products")
-      .select("status, updated_at")
-      .eq("id", input.data.product_id)
-      .eq("is_deleted", false)
-      .maybeSingle();
-
-    if (read_error) console.error("[review] unpublish_product ürün okuma:", read_error.message);
-    if (read_error || !product) return { error: NO_ACCESS };
-    if (product.status !== "published") return { error: "Ürün artık yayında değil." };
-    if (product.updated_at !== input.data.updated_at) {
-      return { error: "Ürün başka bir oturumda değişti. Sayfayı yenileyip tekrar deneyin." };
-    }
-    return { error: NO_ACCESS };
+    return explain_no_change(supabase, input.data, {
+      expected_status: "published",
+      wrong_status: "Ürün artık yayında değil.",
+      no_access: NO_ACCESS,
+    });
   }
 
-  revalidatePath("/review/published");
-  revalidatePath("/");
-  revalidatePath("/showcase/[slug]", "page");
-  revalidatePath(`/products/${input.data.product_id}`);
+  revalidate_product(input.data.product_id);
   return { success: true };
+}
+
+async function change_archive_status(
+  transition: ArchiveTransition,
+  product_id: string,
+  updated_at: string,
+): Promise<FormState> {
+  await requireProgramTeam();
+
+  const input = parse_product_version(product_id, updated_at);
+  if (!input.ok) return input.state;
+
+  const messages = ARCHIVE_TRANSITIONS[transition];
+  const supabase = await createClient();
+  const { data, error } = await supabase.schema("marketplace").rpc(transition, {
+    p_product_id: input.data.product_id,
+    p_updated_at: input.data.updated_at,
+  });
+
+  if (error) {
+    if (error.code === "42501") return { error: messages.no_access };
+
+    console.error(`[review] ${transition}:`, error.message);
+    return { error: messages.failed };
+  }
+
+  if (data === null) return explain_no_change(supabase, input.data, messages);
+
+  revalidate_product(input.data.product_id);
+  return { success: true };
+}
+
+export async function archive_product(product_id: string, updated_at: string): Promise<FormState> {
+  return change_archive_status("archive_product", product_id, updated_at);
+}
+
+export async function unarchive_product(
+  product_id: string,
+  updated_at: string,
+): Promise<FormState> {
+  return change_archive_status("unarchive_product", product_id, updated_at);
 }

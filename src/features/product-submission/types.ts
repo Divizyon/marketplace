@@ -100,4 +100,6 @@ export type StatusBarData = {
     open_status: OpenRevisionStatus | null;
     last_rejection: RejectionInfo | null;
   } | null;
+  /** Arşivlendi + Taslak olarak korunan revizyon var: arşivleme zamanı; yoksa `null` (AC-2.5.1-04). */
+  archive_notice: { at: string | null } | null;
 };
