@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { ProductTeam } from "@/features/product-submission/components/ProductTeam";
 import { getProductTeam } from "@/features/product-submission/team-queries";
-import { requireProductMember } from "@/lib/auth/permissions";
+import { isProductMember, PRODUCT_MEMBERSHIP_REQUIRED } from "@/lib/auth/permissions";
 import { requireUser } from "@/lib/auth/session";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
 
@@ -27,7 +27,9 @@ async function Content({ params }: Params) {
   const { id } = await params;
   const user = await requireUser(`/products/${id}/team`);
   // Ürün ekibindeki herkes görüntüler (AC-1.7.1-02); ekipte olmayan durdurulur.
-  await requireProductMember(id);
+  if (!(await isProductMember(id))) {
+    return <ErrorMessage message={PRODUCT_MEMBERSHIP_REQUIRED} />;
+  }
 
   const result = await getProductTeam(id, user.id);
   if (!result.ok) return <ErrorMessage message={result.error} />;

@@ -27,7 +27,11 @@ import {
   hasLiveEligibleLink,
   listProductFormOptions,
 } from "@/features/product-submission/queries";
-import { isProductOwner, requireProductMember } from "@/lib/auth/permissions";
+import {
+  isProductMember,
+  isProductOwner,
+  PRODUCT_MEMBERSHIP_REQUIRED,
+} from "@/lib/auth/permissions";
 import { requireUser } from "@/lib/auth/session";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
 
@@ -65,7 +69,14 @@ async function Content({ params, searchParams }: Params) {
   const notice = parseSubmissionNotice((await searchParams)[SUBMISSION_NOTICE_PARAM]);
   const user = await requireUser(`/products/${id}`);
   // Üyelik kontrolü lib/auth'ta (AC-1.1.2-02); saveDraft kaydederken ayrıca kontrol eder.
-  await requireProductMember(id);
+  if (!(await isProductMember(id))) {
+    return (
+      <>
+        <h1>{EDIT_TITLE}</h1>
+        <ErrorMessage message={PRODUCT_MEMBERSHIP_REQUIRED} />
+      </>
+    );
+  }
 
   // Başlık ürünün durumuna göre değişir (yayındaki ürün: "Yayındaki ürünü güncelle"). Durum
   // çubuğu her modda başlığın altında görünür (T-022, T-023).

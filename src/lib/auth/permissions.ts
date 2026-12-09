@@ -54,8 +54,10 @@ export async function requireProgramTeam(): Promise<void> {
   if (data !== true) throw new Error("Bu sayfa yalnızca Program Ekibine açıktır.");
 }
 
-/** Oturumdaki kullanıcı ürünün ekibinde değilse durdurur. Oturum yoksa /login'e yönlendirir. */
-export async function requireProductMember(productId: string): Promise<void> {
+export const PRODUCT_MEMBERSHIP_REQUIRED = "Bu ürünün ekibinde değilsiniz.";
+
+/** Oturumdaki kullanıcının ürün ekibi üyeliğini döndürür; sorgu hatasında fırlatır. */
+export async function isProductMember(productId: string): Promise<boolean> {
   await requireUser();
   const supabase = await createClient();
   // shortcut: database.types.ts yer tutucu, rpc tipsiz çağrılıyor; db:types gelince cast kalkar.
@@ -63,7 +65,12 @@ export async function requireProductMember(productId: string): Promise<void> {
     .schema("marketplace")
     .rpc("is_product_member", { p_product_id: productId });
   if (error) throw new Error(`Üyelik kontrolü yapılamadı: ${error.message}`);
-  if (data !== true) throw new Error("Bu ürünün ekibinde değilsiniz.");
+  return data === true;
+}
+
+/** Oturumdaki kullanıcı ürünün ekibinde değilse durdurur. Oturum yoksa /login'e yönlendirir. */
+export async function requireProductMember(productId: string): Promise<void> {
+  if (!(await isProductMember(productId))) throw new Error(PRODUCT_MEMBERSHIP_REQUIRED);
 }
 
 /**
