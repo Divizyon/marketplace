@@ -14,16 +14,19 @@ const ALWAYS_NOT_ON_PAGE = ["source", "technologies"] as const satisfies readonl
 /**
  * Ürün sayfasında görünmeyen revizyon alanları. `platform` ve `partner_id` yalnızca etiketleri
  * varsa çizilir (#81); etiket yoksa (alan boşaltıldı ya da okunamadı) değişiklikleri sayfada
- * görünmez.
+ * görünmez. Görsel bölümü de yalnızca imzalı URL'si olan görsel varsa çizilir: hiçbiri
+ * imzalanamadıysa `images` değişikliği sayfada (rozetiyle birlikte) görünmez.
  */
-export function fieldsNotOnPage(labels: {
+export function fieldsNotOnPage(page: {
   platform_label: string | null;
   partner_name: string | null;
+  has_visible_images: boolean;
 }): RevisionField[] {
   return [
     ...ALWAYS_NOT_ON_PAGE,
-    ...(labels.platform_label ? [] : (["platform"] as const)),
-    ...(labels.partner_name ? [] : (["partner_id"] as const)),
+    ...(page.platform_label ? [] : (["platform"] as const)),
+    ...(page.partner_name ? [] : (["partner_id"] as const)),
+    ...(page.has_visible_images ? [] : (["images"] as const)),
   ];
 }
 

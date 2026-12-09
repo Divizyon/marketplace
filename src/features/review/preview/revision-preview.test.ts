@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { RevisionValues } from "@/shared/revision/revision-fields";
-import { buildRevisionPreview, parseRevisionChanges } from "./revision-preview";
+import { buildRevisionPreview, fieldsNotOnPage, parseRevisionChanges } from "./revision-preview";
 
 // Sentetik veri (repo public).
 const published: RevisionValues = {
@@ -64,5 +64,27 @@ describe("buildRevisionPreview", () => {
     const result = buildRevisionPreview(published, {});
     expect(result.edited).toEqual(published);
     expect(result.changed_fields).toEqual([]);
+  });
+});
+
+describe("fieldsNotOnPage", () => {
+  const page = { platform_label: "Web", partner_name: "Örnek Partner", has_visible_images: true };
+
+  it("çizilebilen görsel varsa images sayfada görünür", () => {
+    expect(fieldsNotOnPage(page)).toEqual(["source", "technologies"]);
+  });
+
+  it("hiçbir görsel çizilemiyorsa images sayfada görünmez", () => {
+    expect(fieldsNotOnPage({ ...page, has_visible_images: false })).toEqual([
+      "source",
+      "technologies",
+      "images",
+    ]);
+  });
+
+  it("etiketsiz platform ve partner de sayfada görünmez", () => {
+    expect(
+      fieldsNotOnPage({ platform_label: null, partner_name: null, has_visible_images: false }),
+    ).toEqual(["source", "technologies", "platform", "partner_id", "images"]);
   });
 });

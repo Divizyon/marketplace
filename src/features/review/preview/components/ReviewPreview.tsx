@@ -79,7 +79,12 @@ export function ReviewPreview({ preview }: { preview: ReviewPreviewData }) {
             state={state}
             links={preview.links}
             changedFields={preview.changed_fields}
-            notOnPage={fieldsNotOnPage(content)}
+            notOnPage={fieldsNotOnPage({
+              platform_label: content.platform_label,
+              partner_name: content.partner_name,
+              // ProductDetail yalnızca URL'si olan görselleri çizer.
+              has_visible_images: preview.images.some((image) => image.url !== null),
+            })}
             checklist={preview.checklist}
           />
         </div>
