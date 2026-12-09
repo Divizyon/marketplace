@@ -10,7 +10,16 @@ import type { ProductDetailData } from "@/shared/product-detail/ProductDetail";
  * görünüm ileride genişlese bile yalnızca Yayında ve Arşivlendi ürünü açar.
  */
 export type ProductLookup =
-  { kind: "found"; productId: string; product: ProductDetailData } | { kind: "not_found" };
+  | {
+      kind: "found";
+      productId: string;
+      product: ProductDetailData;
+      /** Platform kodu (`platforms.code`); etiketi sözlükten okunur. Şemada tek değerlidir. */
+      platform: string | null;
+      /** Partner kimliği (`partners.id`); adı sözlükten okunur. */
+      partnerId: string | null;
+    }
+  | { kind: "not_found" };
 
 // Görünüm kolonları üretilen tipte hep nullable gelir; içerik alanları taslakta da boş olabilir (şema v1).
 export type PublicProductRow = {
@@ -19,6 +28,8 @@ export type PublicProductRow = {
   summary: string | null;
   description: string | null;
   category: string | null;
+  platform: string | null;
+  partner_id: string | null;
   maturity: ProductDetailData["maturity"];
   status: string | null;
   updated_at: string | null;
@@ -33,6 +44,8 @@ export function toLookup(row: PublicProductRow | null): ProductLookup {
   return {
     kind: "found",
     productId: row.id,
+    platform: row.platform,
+    partnerId: row.partner_id,
     product: {
       name: row.name ?? "",
       summary: row.summary ?? "",

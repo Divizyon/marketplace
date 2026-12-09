@@ -7,16 +7,16 @@ Kod kuralları ve mimari: [`AGENTS.md`](AGENTS.md) · Kararlar: [`docs/kararlar.
 ```text
 feature/CU-xxx-ad ──PR (squash)──▶ dev ──yayın PR'ı (merge commit)──▶ main ──▶ Vercel Production (demo)
                                     │
-                                    └─ her push'ta CI ("dev'de testler")
+                                    └─ her push'ta CI ("dev'de testler") + Vercel önizlemesi
 ```
 
-| Dal                         | Ne                                                                                                                            | Kim yazar                                                       |
-| --------------------------- | ----------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
-| `dev`                       | Varsayılan dal, entegrasyon. Kendi Vercel deploy'u yok; yalnızca CI.                                                          | Yalnızca PR ile; merge Tech Lead (yoksa DevOps)                 |
-| `main`                      | Demo. Vercel production dalı.                                                                                                 | Yalnızca `dev` → `main` yayın PR'ı ile; onay ve merge Tech Lead |
-| `feature/CU-<id>-<kisa-ad>` | Normal iş. `dev`'den açılır, `dev`'e PR olur.                                                                                 | Developer                                                       |
-| `hotfix/CU-<id>-<kisa-ad>`  | Acil düzeltme. Yine `dev`'den açılır ve `dev`'e gider; Tech Lead öne alır, ardından yayın PR'ı. `main`'e doğrudan hotfix yok. | Developer                                                       |
-| `dependabot/**`             | Otomatik bağımlılık güncellemesi, `dev`'e.                                                                                    | Dependabot                                                      |
+| Dal                         | Ne                                                                                                                             | Kim yazar                                                       |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------- |
+| `dev`                       | Varsayılan dal, entegrasyon. CI ve Vercel önizlemesi: `marketplace-git-dev-divizyons-projects.vercel.app` (merge öncesi test). | Yalnızca PR ile; merge Tech Lead (yoksa DevOps)                 |
+| `main`                      | Demo. Vercel production dalı.                                                                                                  | Yalnızca `dev` → `main` yayın PR'ı ile; onay ve merge Tech Lead |
+| `feature/CU-<id>-<kisa-ad>` | Normal iş. `dev`'den açılır, `dev`'e PR olur.                                                                                  | Developer                                                       |
+| `hotfix/CU-<id>-<kisa-ad>`  | Acil düzeltme. Yine `dev`'den açılır ve `dev`'e gider; Tech Lead öne alır, ardından yayın PR'ı. `main`'e doğrudan hotfix yok.  | Developer                                                       |
+| `dependabot/**`             | Otomatik bağımlılık güncellemesi, `dev`'e.                                                                                     | Dependabot                                                      |
 
 Bu desenlerin dışındaki dallar oluşturulamaz.
 
@@ -58,6 +58,15 @@ bash .github/scripts/pr-kurallari-test.sh
 3. `pr-baslik` kırmızıysa PR başlığını düzenle; kontrol kendiliğinden yeniden çalışır.
 4. `pr-dal` kırmızıysa dal adı yanlıştır: doğru adla yeni dal aç (`git switch -c feature/CU-...`), push et, eski PR'ı kapat.
 5. Senin değişikliğinle ilgisiz görünen bir hata varsa (ör. `dev`'deki son push CI'ı da kırmızı) Tech Lead'e ve DevOps'a yaz.
+
+## Vercel önizlemesi
+
+Takım kotasını korumak için PR önizlemesi yalnızca elle istenir. Vercel Git entegrasyonu `dev` ve `main` dallarında otomatik çalışır. Kalıcı `dev` önizlemesi ve mevcut Supabase ortamı için D-01 geçerlidir.
+
+- Repo yazma yetkisi olan bir ekip üyesi `gh pr edit <PR_NO> --add-label preview` komutuyla önizleme ister. Bu işlem yapay zekâ araçlarına verilmez.
+- İş yalnız aynı repodaki `feature/` veya `hotfix/` dalı ve `kontrol`ü başarılı olan son commit için çalışır. Takımın son 24 saatlik kotası okunamazsa veya `ONIZLEME_TAKIM_SINIRI` eşiğine ulaşılmışsa isteği atlar.
+- Güvenilir iş akışı Vercel API’sine yalnızca belirli commit için Preview isteği gönderir. PR kodu Vercel’de derlenir. Vercel erişim anahtarı yalnız GitHub’daki API adımına verilir. Hassas Preview ortam değişkenleri yetkili dallarla sınırlandırılmalıdır.
+- Vercel dağıtımın commit’ini ve hazır durumunu doğruladığında PR’a önizleme bağlantısı yazılır. İş bitince etiket kaldırılır. Yeni push için yeniden etiket gerekir.
 
 ## Yayın (dev → main)
 

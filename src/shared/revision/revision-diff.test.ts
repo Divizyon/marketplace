@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { diffRevision } from "./revision-diff";
-import { REVISION_FIELDS, type RevisionValues } from "./revision-types";
+import { REVISION_FIELDS, type RevisionValues } from "./revision-fields";
 
 const PUBLISHED: RevisionValues = {
   name: "Kampüs Rehberi",

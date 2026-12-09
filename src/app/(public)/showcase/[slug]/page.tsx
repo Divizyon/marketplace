@@ -2,23 +2,30 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { ProductLinks } from "@/features/showcase/components/ProductLinks";
+import { ShowcaseProductDetail } from "@/features/showcase/components/ShowcaseProductDetail";
 import { getPublicProductBySlug } from "@/features/showcase/queries";
-import { ProductDetail } from "@/shared/product-detail/ProductDetail";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
 
 type Params = { params: Promise<{ slug: string }> };
 
 /**
  * Arşivlendi ürün doğrudan bağlantıyla açılır ama indekslenmez (AC-3.1.1-04).
+ * Paylaşım önizlemesinde ürün adı ve özet görünür (AC-3.1.1-03); kapak görselini aynı klasördeki
+ * `opengraph-image.tsx` sabit bir adresle verir, Next.js `og:image`'i oradan ekler.
  * Sorgu sayfayla paylaşılır (`cache`, queries.ts). Botlar metadata'yı akış olmadan <head>'de alır.
- * TODO: sosyal medya önizlemesi (AC-3.1.1-03).
  */
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { slug } = await params;
   const result = await getPublicProductBySlug(slug);
   if (!result.ok || result.data.kind !== "found") return {};
 
-  return result.data.product.isArchived ? { robots: { index: false } } : {};
+  const { name, summary, isArchived } = result.data.product;
+  return {
+    title: name,
+    description: summary,
+    openGraph: { title: name, description: summary, type: "website" },
+    ...(isArchived ? { robots: { index: false } } : {}),
+  };
 }
 
 export default function ProductPage({ params }: Params) {
@@ -38,7 +45,12 @@ async function ProductContent({ params }: Params) {
     case "found":
       return (
         <>
-          <ProductDetail product={result.data.product} />
+          <ShowcaseProductDetail
+            productId={result.data.productId}
+            product={result.data.product}
+            platform={result.data.platform}
+            partnerId={result.data.partnerId}
+          />
           <ProductLinks productId={result.data.productId} />
         </>
       );
