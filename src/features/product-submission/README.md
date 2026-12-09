@@ -124,7 +124,7 @@ açık (`draft` ya da `pending`) revizyon olur. Kararlar Tech Lead ile 5 Ara'da 
 | `support_email` | `products.support_email`       | `string \| null`                                                 |
 | `video_url`     | `products.video_url`           | `string \| null` (bu adımda `changes`'e girmez)                  |
 | `technologies`  | `product_technologies` (tablo) | `string[]` (`technologies.code`, sırasız, tekrarsız, en fazla 5) |
-| `images`        | `product_images`               | önerilen tam liste (T-008, `revision-images.ts`; aşağıya bkz.)   |
+| `images`        | `product_images`               | `RevisionImage[]`, önerilen tam liste (T-008; aşağıya bkz.)      |
 | `links`         | `product_links`                | sonraki adım (`REVISION_FIELDS_NEXT_STEP`)                       |
 
 ### Dosya haritası
@@ -260,22 +260,24 @@ divizyon-veri · `docs/marketplace-gorsel-revizyon.md` (migration `2026121000000
   Kayıt olmazsa yüklenen dosya silinir. İstek, istemcinin bildiği taslak sürümünü
   (`revision_updated_at`) taşır.
 - **Silme ve sıra:** `revision-image-actions.ts` listeyi günceller ve kaydeder. Kaldırılan dosya
-  Storage'dan **silinmez** (Tech Lead'e soruldu: canlı listede olmayan dosya hemen silinsin mi?).
+  Storage'dan **silinmez** (Tech Lead, 9 Ara: genel temizlik ayrı iş; yalnızca kaydedilemeyen yeni
+  yükleme telafi olarak silinir).
 - **Birleştirme:** `save_product_revision` `changes`'i tamamen değiştirir. Görsel kaydı taslağın diğer
   anahtarlarını, metin formunun kaydı (`saveRevision`) taslaktaki `images`'ı korur.
 - **Sürüm:** form ve görsel bölümü aynı revizyon sürümünü paylaşır (`PublishedRevisionWorkspace`). Görsel
-  yüklenirken form kaydı kilitlidir. Çakışmada sürüm devralınmaz; kullanıcı sayfayı yeniler.
+  yüklenirken form kaydı kilitlidir. Kayıt, istemcinin bildiği TAM sürüme koşulludur (metin eşitliği;
+  mikrosaniye farkı da çakışmadır). Çakışmada sürüm devralınmaz; kullanıcı sayfayı yeniler.
 - **İncelemede:** görseller yalnızca gösterilir; Storage kuralı da yüklemeyi reddeder.
 - **Görünürlük:** ürün ekibi revizyon dosyalarını imzalı URL'le görür (`requireProductMember` sonrası).
   Vitrin `public_product_images` (yalnızca canlı satırlar) okur; ret, geri çekme ve kaldırma canlı listeyi
   değiştirmez.
-- **Geçici yer:** `images` henüz `shared/revision/revision-fields.ts`'teki etkin alanlarda değil (korumalı
-  dosya, ayrı onay bekliyor). Tip, fark ve doğrulama `revision-images.ts`'te; taşındığında
-  `RevisionChangeSet` → `RevisionChanges`, `RevisionChangedField` → `RevisionField` olur.
+- **Ad kümesi:** `images` `shared/revision`'da etkin alandır (Tech Lead onayı, 9 Ara): `RevisionImage`
+  tipi `revision-fields.ts`'te, kanonik sıra ve fark `revision-diff.ts`'te. Ürün ekibinin düzenleme
+  kuralları (biçim doğrulama, ekle/çıkar/sırala) `revision-images.ts`'tedir.
 
 | Dosya                                       | İş                                                           |
 | ------------------------------------------- | ------------------------------------------------------------ |
-| `revision-images.ts`                        | Saf kurallar: biçim, kanonik sıra, fark, ekle/çıkar/sırala   |
+| `revision-images.ts`                        | Saf kurallar: biçim doğrulama, ekle/çıkar/sırala             |
 | `revision-image-save.ts`                    | Bağlam (durum, kilit, sürüm) ve listenin kaydı (server-only) |
 | `revision-image-actions.ts`                 | Silme ve galeri sırası action'ları                           |
 | `components/PublishedRevisionWorkspace.tsx` | Görsel bölümü + form, ortak revizyon sürümü                  |

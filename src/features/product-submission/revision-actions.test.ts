@@ -87,6 +87,7 @@ const PUBLISHED = {
     support_email: null,
     video_url: "https://youtu.be/x",
     technologies: ["t1"],
+    images: [],
   },
 };
 

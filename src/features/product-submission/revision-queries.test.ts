@@ -360,25 +360,26 @@ describe("getPublishedRevisionValues", () => {
             support_email: "ekip@ornek.com",
             video_url: null,
             technologies: ["react", "postgres"],
+
+            // Kanonik sıra: kapak önce, galeri 1'den ardışık (T-008).
+            images: [
+              {
+                storage_key: `${PRODUCT_ID}/00000000-0000-4000-8000-00000000000a.webp`,
+                kind: "cover",
+                position: 0,
+              },
+              {
+                storage_key: `${PRODUCT_ID}/00000000-0000-4000-8000-00000000000b.webp`,
+                kind: "gallery",
+                position: 1,
+              },
+              {
+                storage_key: `${PRODUCT_ID}/00000000-0000-4000-8000-00000000000c.webp`,
+                kind: "gallery",
+                position: 2,
+              },
+            ],
           },
-          // Kanonik sıra: kapak önce, galeri 1'den ardışık (T-008).
-          images: [
-            {
-              storage_key: `${PRODUCT_ID}/00000000-0000-4000-8000-00000000000a.webp`,
-              kind: "cover",
-              position: 0,
-            },
-            {
-              storage_key: `${PRODUCT_ID}/00000000-0000-4000-8000-00000000000b.webp`,
-              kind: "gallery",
-              position: 1,
-            },
-            {
-              storage_key: `${PRODUCT_ID}/00000000-0000-4000-8000-00000000000c.webp`,
-              kind: "gallery",
-              position: 2,
-            },
-          ],
         },
       },
     });

@@ -5,15 +5,13 @@ import {
   changedFieldsOf,
   currentRevisionImages,
   isRevisionStorageKey,
-  normalizeRevisionImages,
   parseRevisionGalleryOrder,
   parseRevisionImages,
   removeRevisionImage,
   reorderRevisionGallery,
-  sameRevisionImages,
   withRevisionImages,
-  type RevisionImage,
 } from "./revision-images";
+import type { RevisionImage } from "@/shared/revision/revision-fields";
 
 // Sentetik kimlikler.
 const PRODUCT_ID = "00000000-0000-4000-8000-000000000001";
@@ -67,24 +65,6 @@ describe("parseRevisionImages", () => {
     ["başka ürünün klasörü", [{ ...cover(), storage_key: key(1, "webp", OTHER_ID) }]],
   ])("geçersiz: %s", (_label, value) => {
     expect(parseRevisionImages(value, PRODUCT_ID)).toBeNull();
-  });
-});
-
-describe("normalizeRevisionImages / sameRevisionImages", () => {
-  it("kapak önce, galeri sırasıyla ve 1'den ardışık", () => {
-    expect(normalizeRevisionImages([shot(3, 7), cover(), shot(2, 4)])).toEqual([
-      cover(),
-      shot(2, 1),
-      shot(3, 2),
-    ]);
-  });
-
-  it("sıra numarası boşluğu değişiklik sayılmaz; sıra, kapak ve dosya farkı sayılır", () => {
-    const live = [cover(), shot(2, 1), shot(3, 2)];
-    expect(sameRevisionImages(live, [shot(3, 9), shot(2, 5), cover()])).toBe(true);
-    expect(sameRevisionImages(live, [cover(), shot(3, 1), shot(2, 2)])).toBe(false);
-    expect(sameRevisionImages(live, [cover(9), shot(2, 1), shot(3, 2)])).toBe(false);
-    expect(sameRevisionImages(live, [cover(), shot(2, 1)])).toBe(false);
   });
 });
 

@@ -2,7 +2,7 @@
  * Revizyon formunun gizli alanları ve doğrulamaya hazırlık (T-006 · Aşama B). Saf fonksiyonlar:
  * "use server" dosyası (revision-actions.ts) yalnızca async fonksiyon dışa açabildiği için burada.
  */
-import type { RevisionValues } from "@/shared/revision/revision-fields";
+import type { RevisionImage, RevisionValues } from "@/shared/revision/revision-fields";
 import type { ProductDraft } from "./types";
 
 /**
@@ -94,6 +94,8 @@ export function prepareRevisionFormData(formData: FormData, publishedSlug: strin
  * Doğrulanmış form verisinden revizyon değerleri. `video_url` ürün formunda yok (bağlantılar
  * ekranında); bu adımda yayındaki değer verilir, böylece fark çıkmaz ve `changes`'e girmez.
  * Sonraki adım: bağlantılarla birlikte.
+ * `images` formda yok (görsel bölümü ayrı kaydeder); verilen liste taslaktaki öneri ya da yayındaki
+ * listedir: böylece form kaydı görsel önerisini korur, değiştirmez.
  *
  * TODO(T-008/T-009): video_url bağlantı revizyonuyla `changes`'e girdiğinde bu fonksiyon yayındaki
  * değeri değil, gelen değeri almalı; yoksa değişiklik sessizce kaybolur (K-5).
@@ -101,6 +103,7 @@ export function prepareRevisionFormData(formData: FormData, publishedSlug: strin
 export function toRevisionValues(
   draft: ProductDraft,
   publishedVideoUrl: string | null,
+  images: readonly RevisionImage[],
 ): RevisionValues {
   return {
     name: draft.name,
@@ -113,5 +116,6 @@ export function toRevisionValues(
     support_email: draft.support_email,
     video_url: publishedVideoUrl,
     technologies: draft.technologies,
+    images: [...images],
   };
 }

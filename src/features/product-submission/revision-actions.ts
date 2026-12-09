@@ -9,7 +9,7 @@ import type { FormState } from "@/shared/result";
 import { hasLiveEligibleLink, listProductFormOptions } from "./queries";
 import { diffRevision } from "@/shared/revision/revision-diff";
 import { checkImagesComplete } from "./image-rules";
-import { changedFieldsOf, REVISION_IMAGES_FIELD, type RevisionChangeSet } from "./revision-images";
+import { currentRevisionImages } from "./revision-images";
 import { getOpenRevision, getPublishedRevisionValues } from "./revision-queries";
 import {
   saveProductRevision,
@@ -76,7 +76,7 @@ const productPath = (productId: string) => `/products/${productId}`;
  *  6) save_product_revision: sürüme koşullu; koşul tutmazsa çakışma mesajı
  *
  * `changes` kayıtta tamamen değiştirilir: açık taslaktaki `images` (görsel bölümünün kaydı · T-008)
- * bu yüzden aynen taşınır; metin formu görselleri bilmez ve silmez.
+ * düzenlenmiş değerlere taslaktaki liste olarak girer; fark onu aynen taşır, metin formu silmez.
  *
  * Açık revizyon yokken hiç değişiklik yoksa revizyon açılmaz. Açık taslak varken tüm değişiklikler
  * geri alındıysa boş `changes` kaydedilir (taslak açık kalır, gönderilemez).
@@ -120,16 +120,16 @@ export async function saveRevision(
     return { fieldErrors };
   }
 
-  const diff = diffRevision(
-    product.values,
-    toRevisionValues(parsed.data, product.values.video_url),
-  );
   // Görsel önerisi yalnızca formun bildiği taslaktan taşınır; sürüm tutmazsa kayıt zaten çakışır.
-  const draftImages = open.data?.status === "draft" ? open.data.changes.images : undefined;
-  const changes: RevisionChangeSet = draftImages
-    ? { ...diff.changes, [REVISION_IMAGES_FIELD]: draftImages }
-    : diff.changes;
-  const changed_fields = changedFieldsOf(changes);
+  const draft = open.data?.status === "draft" ? open.data : null;
+  const { changes, changed_fields } = diffRevision(
+    product.values,
+    toRevisionValues(
+      parsed.data,
+      product.values.video_url,
+      currentRevisionImages(product.values.images, draft?.changes),
+    ),
+  );
   if (revisionUpdatedAt === null && changed_fields.length === 0) {
     return { error: MESSAGES.noChanges };
   }

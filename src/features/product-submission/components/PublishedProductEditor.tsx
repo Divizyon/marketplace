@@ -46,7 +46,7 @@ export async function PublishedProductEditor({ productId }: { productId: string 
   const revision = open.data;
   const view = getRevisionView(revision);
   const images = await listRevisionImageViews(
-    currentRevisionImages(product.images, revision?.changes),
+    currentRevisionImages(product.values.images, revision?.changes),
   );
 
   return (

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { RevisionImage } from "./revision-images";
+import type { RevisionImage } from "@/shared/revision/revision-fields";
 
 // Sunucu modülleri taklit edilir; veritabanına gidilmez, veriler sentetiktir.
 vi.mock("server-only", () => ({}));

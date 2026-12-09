@@ -1,8 +1,9 @@
 import "server-only";
 import type { createClient } from "@/lib/supabase/server";
+import type { RevisionImage } from "@/shared/revision/revision-fields";
 import { getOpenRevision, getPublishedRevisionValues } from "./revision-queries";
 import type { OpenRevision, PublishedRevisionSource } from "./revision-queries";
-import { currentRevisionImages, withRevisionImages, type RevisionImage } from "./revision-images";
+import { currentRevisionImages, withRevisionImages } from "./revision-images";
 import { saveProductRevision } from "./revision-rpc";
 import type { RevisionVersion } from "./revision-types";
 
@@ -91,7 +92,7 @@ export async function loadRevisionImageContext(
     data: {
       published: product,
       draft: revision,
-      images: currentRevisionImages(product.images, revision?.changes),
+      images: currentRevisionImages(product.values.images, revision?.changes),
       revisionUpdatedAt,
     },
   };
@@ -108,7 +109,7 @@ export async function saveRevisionImageList(
 ): Promise<{ ok: true; revision: SavedRevisionInfo } | RevisionImageFailure> {
   const { changes, changed_fields } = withRevisionImages(
     context.draft?.changes ?? {},
-    context.published.images,
+    context.published.values.images,
     proposed,
   );
   if (!context.draft && changed_fields.length === 0) {

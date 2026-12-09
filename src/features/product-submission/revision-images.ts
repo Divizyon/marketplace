@@ -10,16 +10,15 @@
  *  - Yeni dosya aynı bucket'a `<product_id>/<uuid>.<uzantı>` ile yüklenir; `product_images`'a satır
  *    eklenmez. Canlı liste onaya kadar değişmez.
  *
- * GEÇİCİ YER: `images` henüz `shared/revision/revision-fields.ts`'teki etkin alanlarda değil
- * (`REVISION_FIELDS_NEXT_STEP`). O dosya korumalı ve ayrı onay bekliyor (Tech Lead, Soru 1). O zamana
- * kadar `images` anahtarı ve türü burada tutulur; `diffRevision` görselleri bilmez, fark bu modülde
- * hesaplanır. Taşındığında `RevisionChangeSet` → `RevisionChanges`, `RevisionChangedField` →
- * `RevisionField` olur ve fark `diffRevision`'a geçer.
+ * Ad kümesi, `RevisionImage` tipi ve liste karşılaştırması `shared/revision`'dadır (`images`
+ * alanı, Tech Lead onayı 9 Ara). Bu modül ürün ekibinin düzenleme kurallarını tutar.
  */
+import { normalizeRevisionImages, sameRevisionImages } from "@/shared/revision/revision-diff";
 import {
   REVISION_FIELDS,
   type RevisionChanges,
   type RevisionField,
+  type RevisionImage,
 } from "@/shared/revision/revision-fields";
 import {
   COVER_POSITION,
@@ -28,27 +27,6 @@ import {
   MAX_IMAGES_PER_PRODUCT,
 } from "./image-rules";
 import type { ImageKind } from "./image-types";
-
-/** `changes` içindeki anahtar (divizyon-veri · `marketplace.revision_fields()`). */
-export const REVISION_IMAGES_FIELD = "images" as const;
-
-/** Revizyon listesindeki bir görsel; `storage_key` dosyanın Storage yoludur. */
-export type RevisionImage = { storage_key: string; kind: ImageKind; position: number };
-
-/** `changes` biçimi, görsellerle. Olmayan anahtar "değişmedi" demektir. */
-export type RevisionChangeSet = RevisionChanges & { images?: RevisionImage[] };
-
-/** `changed_fields` / `rejected_fields` kodu; DB sırası `revision_fields()` (images en sonda). */
-export type RevisionChangedField = RevisionField | typeof REVISION_IMAGES_FIELD;
-
-export const REVISION_CHANGED_FIELDS: readonly RevisionChangedField[] = [
-  ...REVISION_FIELDS,
-  REVISION_IMAGES_FIELD,
-];
-
-export function isRevisionChangedField(value: string): value is RevisionChangedField {
-  return (REVISION_CHANGED_FIELDS as readonly string[]).includes(value);
-}
 
 const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 const STORAGE_KEY = new RegExp(`^(${UUID})/${UUID}\\.(jpg|jpeg|png|webp)$`);
@@ -89,43 +67,10 @@ export function parseRevisionImages(value: unknown, productId?: string): Revisio
   return images;
 }
 
-/**
- * Kanonik biçim: kapak önce, galeri sırasıyla ve 1'den ardışık. Karşılaştırma ve kayıt bu biçimle
- * yapılır; yalnızca sıra numarası boşluğu farkı değişiklik sayılmaz.
- */
-export function normalizeRevisionImages(images: readonly RevisionImage[]): RevisionImage[] {
-  const cover = images
-    .filter((i) => i.kind === "cover")
-    .map((i) => ({ ...i, position: COVER_POSITION }));
-  const gallery = images
-    .filter((i) => i.kind === "gallery")
-    .sort((a, b) => a.position - b.position)
-    .map((i, index) => ({ ...i, position: index + 1 }));
-  return [...cover, ...gallery];
-}
-
-/** İki liste aynı dosyaları aynı tür ve sırayla mı içeriyor? */
-export function sameRevisionImages(
-  a: readonly RevisionImage[],
-  b: readonly RevisionImage[],
-): boolean {
-  const x = normalizeRevisionImages(a);
-  const y = normalizeRevisionImages(b);
-  return (
-    x.length === y.length &&
-    x.every(
-      (image, i) =>
-        image.storage_key === y[i].storage_key &&
-        image.kind === y[i].kind &&
-        image.position === y[i].position,
-    )
-  );
-}
-
 /** Ekranda düzenlenen liste: açık taslaktaki öneri, yoksa yayındaki liste. */
 export function currentRevisionImages(
   published: readonly RevisionImage[],
-  changes: RevisionChangeSet | null | undefined,
+  changes: RevisionChanges | null | undefined,
 ): RevisionImage[] {
   return normalizeRevisionImages(changes?.images ?? published);
 }
@@ -133,21 +78,21 @@ export function currentRevisionImages(
 /**
  * Kaydedilecek `changes`: önceki taslak `changes`'in görsel dışı anahtarları korunur, `images`
  * önerilen listeyle değiştirilir. Liste yayındakiyle aynıysa `images` anahtarı çıkarılır.
- * `changed_fields` DB'nin sırasıyla (REVISION_CHANGED_FIELDS).
+ * `changed_fields` DB'nin sırasıyla (REVISION_FIELDS).
  */
 export function withRevisionImages(
-  base: RevisionChangeSet,
+  base: RevisionChanges,
   published: readonly RevisionImage[],
   proposed: readonly RevisionImage[],
-): { changes: RevisionChangeSet; changed_fields: RevisionChangedField[] } {
-  const changes: RevisionChangeSet = { ...base };
+): { changes: RevisionChanges; changed_fields: RevisionField[] } {
+  const changes: RevisionChanges = { ...base };
   if (sameRevisionImages(published, proposed)) delete changes.images;
   else changes.images = normalizeRevisionImages(proposed);
   return { changes, changed_fields: changedFieldsOf(changes) };
 }
 
-export function changedFieldsOf(changes: RevisionChangeSet): RevisionChangedField[] {
-  return REVISION_CHANGED_FIELDS.filter((field) => Object.hasOwn(changes, field));
+export function changedFieldsOf(changes: RevisionChanges): RevisionField[] {
+  return REVISION_FIELDS.filter((field) => Object.hasOwn(changes, field));
 }
 
 export type RevisionImageEdit =

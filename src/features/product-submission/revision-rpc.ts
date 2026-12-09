@@ -27,7 +27,7 @@ import "server-only";
 import type { PostgrestError } from "@supabase/supabase-js";
 import type { Database, Json } from "@/lib/database.types";
 import type { createClient } from "@/lib/supabase/server";
-import type { RevisionChangeSet } from "./revision-images";
+import type { RevisionChanges } from "@/shared/revision/revision-fields";
 import type { RevisionVersion } from "./revision-types";
 
 type MarketplaceFunctions = Database["marketplace"]["Functions"];
@@ -72,7 +72,7 @@ export async function saveProductRevision(
   supabase: ServerClient,
   productId: string,
   currentUpdatedAt: string | null,
-  changes: RevisionChangeSet,
+  changes: RevisionChanges,
 ): Promise<RevisionRpcResult<RevisionVersion>> {
   const { data, error } = await callRevisionRpc(supabase, "save_product_revision", {
     p_product_id: productId,

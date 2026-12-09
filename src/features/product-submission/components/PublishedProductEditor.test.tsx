@@ -93,19 +93,20 @@ const PUBLISHED = {
     support_email: null,
     video_url: null,
     technologies: ["t1"],
+
+    images: [
+      {
+        storage_key: `${PRODUCT_ID}/00000000-0000-4000-8000-00000000000a.webp`,
+        kind: "cover",
+        position: 0,
+      },
+      {
+        storage_key: `${PRODUCT_ID}/00000000-0000-4000-8000-00000000000b.webp`,
+        kind: "gallery",
+        position: 1,
+      },
+    ],
   },
-  images: [
-    {
-      storage_key: `${PRODUCT_ID}/00000000-0000-4000-8000-00000000000a.webp`,
-      kind: "cover",
-      position: 0,
-    },
-    {
-      storage_key: `${PRODUCT_ID}/00000000-0000-4000-8000-00000000000b.webp`,
-      kind: "gallery",
-      position: 1,
-    },
-  ],
 };
 
 const NEW_COVER = `${PRODUCT_ID}/00000000-0000-4000-8000-00000000000c.webp`;
@@ -238,10 +239,10 @@ describe("PublishedProductEditor", () => {
   describe("görseller (T-008 · AC-1.2.1-07)", () => {
     it("açık revizyon yoksa yayındaki görseller düzenlenir", async () => {
       await renderEditor();
-      expect(listRevisionImageViews).toHaveBeenCalledWith(PUBLISHED.images);
+      expect(listRevisionImageViews).toHaveBeenCalledWith(PUBLISHED.values.images);
       expect(screen.getByRole("img", { name: "Kapak görseli" })).toHaveAttribute(
         "src",
-        `https://imza.test/${PUBLISHED.images[0].storage_key}`,
+        `https://imza.test/${PUBLISHED.values.images[0].storage_key}`,
       );
       expect(screen.getByRole("button", { name: "Kapağı sil" })).toBeEnabled();
     });
@@ -249,7 +250,7 @@ describe("PublishedProductEditor", () => {
     it("taslak revizyonda önerilen liste gösterilir, yayındaki değil", async () => {
       const proposed = [
         { storage_key: NEW_COVER, kind: "cover", position: 0 },
-        PUBLISHED.images[1],
+        PUBLISHED.values.images[1],
       ];
       getOpenRevision.mockResolvedValue({
         ok: true,
@@ -277,7 +278,7 @@ describe("PublishedProductEditor", () => {
       expect(removeRevisionImageAction).toHaveBeenCalledWith(
         PRODUCT_ID,
         V1,
-        PUBLISHED.images[0].storage_key,
+        PUBLISHED.values.images[0].storage_key,
       );
       expect(await screen.findByLabelText("Kapak görseli seç")).toBeInTheDocument();
       // Form ve "İncelemeye Gönder" yeni sürümü bilir (sahte çakışma yok).

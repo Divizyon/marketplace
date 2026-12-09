@@ -23,8 +23,8 @@ const PUBLISHED: PublishedRevisionSource = {
     support_email: "ekip@ornek.com",
     video_url: "https://youtu.be/x",
     technologies: ["t1"],
+    images: [],
   },
-  images: [],
 };
 
 const revision = (overrides: Partial<OpenRevision> = {}): OpenRevision => ({

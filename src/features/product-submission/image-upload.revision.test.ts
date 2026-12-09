@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { RevisionImage } from "./revision-images";
+import type { RevisionImage } from "@/shared/revision/revision-fields";
 
 // Yayındaki üründe yükleme (T-008 · AC-1.2.1-07). Sunucu modülleri taklit edilir; veriler sentetiktir.
 vi.mock("server-only", () => ({}));
@@ -98,7 +98,7 @@ const GALLERY = { kind: "gallery", revision_updated_at: V1 };
 function context(images: RevisionImage[]) {
   return {
     ok: true,
-    data: { published: { id: PRODUCT_ID, images }, draft: null, images },
+    data: { published: { id: PRODUCT_ID, values: { images } }, draft: null, images },
   };
 }
 

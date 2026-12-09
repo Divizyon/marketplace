@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { RevisionImage } from "./revision-images";
+import type { RevisionImage } from "@/shared/revision/revision-fields";
 
 // Sunucu modülleri taklit edilir; veritabanına gidilmez, veriler sentetiktir.
 vi.mock("server-only", () => ({}));
@@ -33,7 +33,7 @@ const shot = (n: number, position: number): RevisionImage => ({
 });
 const LIVE = [COVER, shot(2, 1), shot(3, 2)];
 
-const PRODUCT = { id: PRODUCT_ID, status: "published", images: LIVE };
+const PRODUCT = { id: PRODUCT_ID, status: "published", values: { images: LIVE } };
 const DRAFT = {
   id: REVISION_ID,
   product_id: PRODUCT_ID,
