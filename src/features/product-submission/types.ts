@@ -40,31 +40,17 @@ export type ProductFormOptions = {
 };
 
 /**
- * Taslak seviyesinde doğrulanmış ürün alanları. Boş alan `null`, teknoloji yoksa boş dizi.
- * Sprint alanı ortak şemayı bekliyor (AGENTS.md · Açık konular); netleşene kadar burada yok.
+ * Ürün alanı tipleri `shared/product-rules/fields.ts`'e taşındı (T-058; gönderim kuralı da orada).
+ * Buradan da dışa açılır, importlar değişmez.
  */
-export type ProductDraft = {
-  name: string | null;
-  summary: string | null;
-  description: string | null;
-  category: string | null;
-  platform: string | null;
-  source: string | null;
-  slug: string | null;
-  partner_id: string | null;
-  technologies: string[];
-  /** Olgunluk seviyesi kodu (maturity_levels.code); ürün durumundan ayrı bir küme. */
-  maturity: string | null;
-  /** Destek e-postası (US-1.3.2); herkese açık görünür. */
-  support_email: string | null;
-};
+export type {
+  ProductDraft,
+  ProductDraftField,
+  ProductFieldErrors,
+} from "@/shared/product-rules/fields";
 
 /** Olgunluk seviyesi kuralı için ürün bilgisi: "Yayında" yalnızca uygun bağlantı varsa (AC-1.4.1-02). */
 export type MaturityContext = { hasLiveEligibleLink: boolean };
-
-export type ProductDraftField = keyof ProductDraft;
-
-export type ProductFieldErrors = Partial<Record<ProductDraftField, string>>;
 
 /**
  * Kaydedilmiş taslağın kimliği ve sürümü. İlk kayıttan sonra formda gizli alanlarda tutulur:

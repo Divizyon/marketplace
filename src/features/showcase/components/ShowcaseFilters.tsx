@@ -32,10 +32,7 @@ const SEARCH_DELAY_MS = 300;
  * önceki sonuca döner. Arama yazarken her tuş geçmişe eklenmesin diye yazma durunca (SEARCH_DELAY_MS)
  * ya da Enter'da çalışır.
  *
- * Vitrin JavaScript gerektirir: `cacheComponents` açıkken adresi okuyan liste ve bu form <Suspense>
- * içinde akışla gelir (docs/kararlar.md · B-06). React akışlı içeriği önce gizli bir kapta gönderir,
- * görünür yapan betiktir; JavaScript kapalıyken form da liste de görünmez. Bu yüzden JavaScript'siz
- * "Uygula" düğmesi yoktur.
+ * JavaScript kapalıysa form arama ve filtreleri yerel GET isteğiyle gönderir.
  *
  * Kutular denetimsizdir (defaultChecked). Adres başka yoldan değişince (etiketten kaldırma, geri tuşu)
  * ProductGrid formu `key` ile yeniden kurar; anahtar arama metnini içermez ki yazarken odak kaybolmasın.
@@ -141,6 +138,9 @@ export function ShowcaseFilters({ options, query }: Props) {
         ),
       )}
 
+      <noscript>
+        <button type="submit">Uygula</button>
+      </noscript>
       {pending ? (
         <p className="muted" role="status">
           Liste güncelleniyor…

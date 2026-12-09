@@ -1,0 +1,89 @@
+import { formatDate } from "@/shared/format";
+import { ProductCard } from "@/shared/product-card/ProductCard";
+import { ProductDetail } from "@/shared/product-detail/ProductDetail";
+import { PRODUCT_STATUS_LABELS } from "@/shared/product-status";
+import { fieldsNotOnPage } from "../revision-preview";
+import type { ReviewPreviewData } from "../types";
+import { ReviewActions } from "./ReviewActions";
+import { ReviewSidePanel } from "./ReviewSidePanel";
+
+/**
+ * İnceleme önizlemesi (US-2.2.1). Saf bileşen: veri çekmez, yetki bilmez (yetki queries.ts'te).
+ * Kart ve ürün sayfası vitrinle aynı ortak bileşenlerdir (shared/product-card, shared/product-detail).
+ */
+export function ReviewPreview({ preview }: { preview: ReviewPreviewData }) {
+  const { product, content, state, revision } = preview;
+
+  return (
+    <div className="stack">
+      <header className="stack">
+        <h1>İnceleme önizlemesi{product.name ? `: ${product.name}` : null}</h1>
+        <p className="muted">
+          {state.kind === "revision" ? "Yayındaki ürünün güncellemesi" : "İlk yayın başvurusu"} ·{" "}
+          {PRODUCT_STATUS_LABELS[product.status]}
+          {revision?.submitted_at ? ` · Gönderim ${formatDate(revision.submitted_at)}` : null}
+        </p>
+        <ReviewActions actionable={state.actionable} notice={state.notice} />
+      </header>
+
+      <div style={{ display: "flex", flexWrap: "wrap", gap: "2rem", alignItems: "flex-start" }}>
+        <div className="stack" style={{ flex: "3 1 32rem", minWidth: 0 }}>
+          <section aria-labelledby="preview-card-heading" className="stack">
+            <h2 id="preview-card-heading">Vitrin kartı</h2>
+            {/* Vitrinde kart bir bağlantıdır; önizlemede bağlantısız kapsayıcı kullanılır. */}
+            <div className="card">
+              <ProductCard
+                product={{
+                  name: content.name ?? "",
+                  summary: content.summary ?? "",
+                  category: content.category ?? "",
+                  maturity: product.maturity,
+                }}
+              />
+            </div>
+          </section>
+
+          <section aria-labelledby="preview-detail-heading" className="stack">
+            <h2 id="preview-detail-heading">Ziyaretçinin göreceği sayfa</h2>
+            {/* Ürün ekibi (members) verilmez: ekip adlarının ziyaretçiye görünürlüğü açık konu
+                (Profil görünürlük izni, AGENTS.md · Açık konular).
+                Sprint alanı şemaya eklenene kadar gizli (PO kararı 7 Ara; T-013, T-018, T-019 için
+                aynı). AC'den çıkarılmadı. */}
+            <ProductDetail
+              product={{
+                name: content.name ?? "",
+                summary: content.summary ?? "",
+                description: content.description ?? "",
+                category: content.category ?? "",
+                maturity: product.maturity,
+                updatedAt: product.updated_at,
+                isArchived: product.status === "archived",
+              }}
+              images={preview.images.map((image) => ({ id: image.id, url: image.url }))}
+              links={preview.links.map((link) => ({
+                link_type: link.link_type,
+                title: link.title,
+                url: link.url,
+              }))}
+              video_url={content.video_url}
+              support_email={content.support_email}
+              platform_label={content.platform_label}
+              partner_name={content.partner_name}
+              highlightedFields={preview.changed_fields}
+            />
+          </section>
+        </div>
+
+        <div style={{ flex: "1 1 16rem" }}>
+          <ReviewSidePanel
+            state={state}
+            links={preview.links}
+            changedFields={preview.changed_fields}
+            notOnPage={fieldsNotOnPage(content)}
+            checklist={preview.checklist}
+          />
+        </div>
+      </div>
+    </div>
+  );
+}
