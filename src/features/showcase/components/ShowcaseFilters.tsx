@@ -17,7 +17,11 @@ type Props = { options: FilterOptions; query: ShowcaseQuery };
 /**
  * Filtre ve sıralama formu (AC-3.4.1-01, -03). Seçim değişince liste anında güncellenir: adres
  * `router.push` ile değişir, her değişiklik tarayıcı geçmişine eklenir, geri tuşu önceki sonuca döner.
- * JavaScript yoksa form, "Uygula" düğmesiyle aynı parametrelerle GET isteği gönderir.
+ *
+ * Vitrin JavaScript gerektirir: `cacheComponents` açıkken adresi okuyan liste ve bu form <Suspense>
+ * içinde akışla gelir (docs/kararlar.md · B-06). React akışlı içeriği önce gizli bir kapta gönderir,
+ * görünür yapan betiktir; JavaScript kapalıyken form da liste de görünmez. Bu yüzden JavaScript'siz
+ * "Uygula" düğmesi yoktur.
  *
  * Kutular denetimsizdir (defaultChecked). Adres başka yoldan değişince (etiketten kaldırma, geri tuşu)
  * ProductGrid formu `key` ile yeniden kurar.
@@ -80,9 +84,6 @@ export function ShowcaseFilters({ options, query }: Props) {
         ),
       )}
 
-      <noscript>
-        <button type="submit">Uygula</button>
-      </noscript>
       {pending ? (
         <p className="muted" role="status">
           Liste güncelleniyor…
