@@ -1,7 +1,19 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { getPublicProductBySlug, listPublicProductLinks, listPublishedProducts } from "./queries";
+import {
+  getProductLabels,
+  getPublicCoverImage,
+  getPublicProductBySlug,
+  listPublicGallery,
+  listPublicProductLinks,
+  listPublishedProducts,
+} from "./queries";
 
 vi.mock("server-only", () => ({}));
+
+const signStorageKeys = vi.fn();
+vi.mock("@/shared/product-images/signed-urls", () => ({
+  signStorageKeys: (...args: unknown[]) => signStorageKeys(...args),
+}));
 
 // Zincirlenebilir sorgu taklidi: her adım kendini döner; liste `limit`, detay `maybeSingle` ile çözülür.
 const limit = vi.fn();
@@ -80,6 +92,8 @@ describe("getPublicProductBySlug", () => {
     summary: "Özet",
     description: "Açıklama",
     category: "Web",
+    platform: "web",
+    partner_id: null,
     maturity: "beta",
     status: "archived",
     updated_at: "2026-11-28T10:00:00Z",
@@ -92,7 +106,7 @@ describe("getPublicProductBySlug", () => {
     expect(schema).toHaveBeenCalledWith("marketplace");
     expect(from).toHaveBeenCalledExactlyOnceWith("public_products");
     expect(query.select).toHaveBeenCalledExactlyOnceWith(
-      "id, slug, name, summary, description, category, maturity, status, updated_at",
+      "id, slug, name, summary, description, category, platform, partner_id, maturity, status, updated_at",
     );
     expect(query.eq).toHaveBeenCalledExactlyOnceWith("slug", "ornek");
   });
@@ -127,6 +141,150 @@ describe("getPublicProductBySlug", () => {
     await expect(getPublicProductBySlug("ornek")).resolves.toEqual({
       ok: false,
       error: "Ürün yüklenemedi.",
+    });
+  });
+});
+
+describe("listPublicGallery", () => {
+  it("public_product_images'tan galeriyi kayıtlı sırayla okur ve imzalar", async () => {
+    query.order.mockResolvedValueOnce({
+      data: [
+        { storage_key: "p/1.jpg", position: 1 },
+        { storage_key: null, position: 2 },
+        { storage_key: "p/3.jpg", position: 3 },
+      ],
+      error: null,
+    });
+    signStorageKeys.mockResolvedValueOnce(
+      new Map([
+        ["p/1.jpg", "https://imza.test/1"],
+        ["p/3.jpg", null],
+      ]),
+    );
+
+    await expect(listPublicGallery(PRODUCT_ID)).resolves.toEqual({
+      ok: true,
+      data: [
+        { id: "p/1.jpg", url: "https://imza.test/1" },
+        { id: "p/3.jpg", url: null },
+      ],
+    });
+    expect(from).toHaveBeenCalledExactlyOnceWith("public_product_images");
+    expect(query.select).toHaveBeenCalledExactlyOnceWith("storage_key, position");
+    expect(query.eq).toHaveBeenCalledWith("product_id", PRODUCT_ID);
+    expect(query.eq).toHaveBeenCalledWith("kind", "gallery");
+    expect(query.order).toHaveBeenCalledWith("position", { ascending: true });
+    expect(signStorageKeys).toHaveBeenCalledWith(expect.anything(), ["p/1.jpg", "p/3.jpg"]);
+  });
+
+  it("okuma hatasında imza üretmez, kullanıcıya genel hata döner", async () => {
+    query.order.mockResolvedValueOnce({ data: null, error: { message: "veritabanı ayrıntısı" } });
+
+    await expect(listPublicGallery(PRODUCT_ID)).resolves.toEqual({
+      ok: false,
+      error: "Görseller şu an yüklenemiyor.",
+    });
+    expect(signStorageKeys).not.toHaveBeenCalled();
+  });
+});
+
+describe("getPublicCoverImage", () => {
+  const fetchMock = vi.fn();
+  beforeEach(() => {
+    vi.stubGlobal("fetch", fetchMock);
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    fetchMock.mockReset();
+  });
+
+  function coverRow(storage_key: string | null) {
+    limit.mockResolvedValueOnce({ data: storage_key ? [{ storage_key }] : [], error: null });
+  }
+
+  it("kapağı public_product_images'tan okur, sunucuda çekip baytlarını döndürür", async () => {
+    coverRow("p/kapak.webp");
+    signStorageKeys.mockResolvedValueOnce(new Map([["p/kapak.webp", "https://imza.test/k"]]));
+    fetchMock.mockResolvedValueOnce(
+      new Response(new Uint8Array([1, 2, 3]), { headers: { "content-type": "image/webp" } }),
+    );
+
+    const result = await getPublicCoverImage(PRODUCT_ID);
+
+    expect(result.ok && result.data?.contentType).toBe("image/webp");
+    expect(result.ok && result.data && new Uint8Array(result.data.body)).toEqual(
+      new Uint8Array([1, 2, 3]),
+    );
+    expect(from).toHaveBeenCalledExactlyOnceWith("public_product_images");
+    expect(query.eq).toHaveBeenCalledWith("product_id", PRODUCT_ID);
+    expect(query.eq).toHaveBeenCalledWith("kind", "cover");
+    expect(fetchMock).toHaveBeenCalledWith(
+      "https://imza.test/k",
+      expect.objectContaining({ cache: "no-store", redirect: "error" }),
+    );
+  });
+
+  it("kapak yoksa ya da imzalanamazsa null döner, görsel çekilmez", async () => {
+    coverRow(null);
+    await expect(getPublicCoverImage(PRODUCT_ID)).resolves.toEqual({ ok: true, data: null });
+
+    coverRow("p/k.jpg");
+    signStorageKeys.mockResolvedValueOnce(new Map([["p/k.jpg", null]]));
+    await expect(getPublicCoverImage(PRODUCT_ID)).resolves.toEqual({ ok: true, data: null });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("görsel olmayan ya da başarısız yanıtta hata döner", async () => {
+    coverRow("p/k.jpg");
+    signStorageKeys.mockResolvedValueOnce(new Map([["p/k.jpg", "https://imza.test/k"]]));
+    fetchMock.mockResolvedValueOnce(
+      new Response("<html>", { headers: { "content-type": "text/html" } }),
+    );
+    await expect(getPublicCoverImage(PRODUCT_ID)).resolves.toMatchObject({ ok: false });
+
+    coverRow("p/k.jpg");
+    signStorageKeys.mockResolvedValueOnce(new Map([["p/k.jpg", "https://imza.test/k"]]));
+    fetchMock.mockRejectedValueOnce(new Error("zaman aşımı"));
+    await expect(getPublicCoverImage(PRODUCT_ID)).resolves.toMatchObject({ ok: false });
+  });
+
+  it("okuma hatasında imza üretmez", async () => {
+    limit.mockResolvedValueOnce({ data: null, error: { message: "boom" } });
+    await expect(getPublicCoverImage(PRODUCT_ID)).resolves.toEqual({
+      ok: false,
+      error: "Kapak görseli şu an yüklenemiyor.",
+    });
+    expect(signStorageKeys).not.toHaveBeenCalled();
+  });
+});
+
+describe("getProductLabels", () => {
+  it("platform etiketini ve partner adını sözlüklerden okur", async () => {
+    maybeSingle
+      .mockResolvedValueOnce({ data: { label: "Web" }, error: null })
+      .mockResolvedValueOnce({ data: { name: "Örnek Partner" }, error: null });
+
+    await expect(getProductLabels("web", "partner-1")).resolves.toEqual({
+      platform: "Web",
+      partner: "Örnek Partner",
+    });
+    expect(from).toHaveBeenCalledWith("platforms");
+    expect(from).toHaveBeenCalledWith("partners");
+    expect(query.eq).toHaveBeenCalledWith("code", "web");
+    expect(query.eq).toHaveBeenCalledWith("id", "partner-1");
+  });
+
+  it("değer yoksa sözlüğe gitmez", async () => {
+    await expect(getProductLabels(null, null)).resolves.toEqual({ platform: null, partner: null });
+    expect(from).not.toHaveBeenCalled();
+  });
+
+  it("sözlük okunamazsa satırı boş bırakır, hata fırlatmaz", async () => {
+    maybeSingle.mockResolvedValueOnce({ data: null, error: { message: "boom" } });
+
+    await expect(getProductLabels("web", null)).resolves.toEqual({
+      platform: null,
+      partner: null,
     });
   });
 });

@@ -7,6 +7,8 @@ const row = (over: Partial<PublicProductRow> = {}): PublicProductRow => ({
   summary: "Özet",
   description: "Açıklama",
   category: "Web",
+  platform: "web",
+  partner_id: null,
   maturity: "beta",
   status: "published",
   updated_at: "2026-11-28T10:00:00Z",
@@ -21,6 +23,15 @@ describe("toLookup", () => {
       expect(r.product.isArchived).toBe(false);
       expect(r.productId).toBe(row().id);
     }
+  });
+
+  it("platform kodunu ve partner kimliğini etiket çözümü için taşır", () => {
+    const partnerId = "00000000-0000-4000-8000-000000000009";
+    expect(toLookup(row({ partner_id: partnerId }))).toMatchObject({
+      kind: "found",
+      platform: "web",
+      partnerId,
+    });
   });
 
   it("Arşivlendi ürünü arşiv işaretiyle açar", () => {
