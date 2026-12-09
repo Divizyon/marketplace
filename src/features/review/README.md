@@ -109,7 +109,7 @@ partner_id, support_email, status, maturity, updated_at, video_url`), gömülü 
   alanlar ürün sayfasında görünmüyor." notu. Görünmeyen alanlar (`fieldsNotOnPage`): `source` ve
   `technologies` her zaman; `platform` etiketi yoksa, `partner_id` partner adı yoksa (partner
   kaldırıldı ya da okunamadı), `images` hiçbir görselin imzalı URL'si yoksa (`ProductDetail` görsel
-  bölümünü ve rozetini çizmez).
+  bölümünü ve rozetini çizmez). Görsellerin bir kısmı gösterilemiyorsa yan panelde ayrı bir not çıkar.
 - **Ürün ekibi gösterilmez:** `members` verilmez. `product_members`'tan yalnızca `project_role`
   okunur (kontrol listesi için sayı); ad, `is_owner` ve `ortak.users` okunmaz. Ekip adlarının
   ziyaretçiye görünürlüğü açık konu (Profil görünürlük izni, AGENTS.md · Açık konular).

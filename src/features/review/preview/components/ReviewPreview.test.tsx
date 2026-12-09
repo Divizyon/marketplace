@@ -254,7 +254,7 @@ describe("ReviewPreview", () => {
     }
   });
 
-  it("görseller değiştiyse görsel bölümü 'Değişti' rozeti alır, not çıkmaz", () => {
+  it("görsel listesi kısmen görünüyorsa rozeti korur ve eksik görseli bildirir", () => {
     const { container } = render(
       <ReviewPreview preview={{ ...pendingRevision, changed_fields: ["images"] }} />,
     );
@@ -266,6 +266,9 @@ describe("ReviewPreview", () => {
       "Görseller",
     );
     expect(within(panel()).queryByText(NOT_ON_PAGE_NOTE)).toBeNull();
+    expect(
+      within(panel()).getByText("Önerilen görsellerin bir kısmı önizlemede gösterilemiyor."),
+    ).toBeInTheDocument();
   });
 
   it("değişen görsellerin hiçbiri çizilemezse rozet görünmez, yan panelde not çıkar", () => {
