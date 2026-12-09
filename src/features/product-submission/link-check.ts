@@ -18,7 +18,7 @@ import "server-only";
 import { lookup as dnsLookup, type LookupAddress } from "node:dns";
 import { request } from "node:https";
 import { BlockList, isIP, type LookupFunction } from "node:net";
-import type { CheckedLinkType, LinkCheckStatus } from "./types";
+import type { CheckedLinkType, LinkCheckStatus } from "./links-types";
 
 /** B-15 / AGENTS.md: toplam süre (yönlendirmeler dahil) en fazla 10 sn. */
 export const LINK_CHECK_TIMEOUT_MS = 10_000;

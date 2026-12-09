@@ -19,7 +19,7 @@ vi.mock("./links-queries", () => ({
 }));
 
 const checkLink = vi.fn();
-vi.mock("@/shared/link-check/link-check", () => ({
+vi.mock("./link-check", () => ({
   checkLink: (type: string, url: string) => checkLink(type, url),
 }));
 

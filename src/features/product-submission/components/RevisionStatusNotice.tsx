@@ -1,13 +1,12 @@
 import { PRODUCT_STATUS_LABELS } from "@/shared/product-status";
 import type { OpenRevisionStatus } from "../revision-types";
-import type { RejectionInfo } from "../types";
 import { RejectionNotice } from "./RejectionNotice";
 
 type Props = {
   /** Ürünün açık revizyonunun durumu; açık revizyon yoksa `null`. */
   openRevisionStatus: OpenRevisionStatus | null;
   /** En son geri çevrilen revizyon; yoksa `null`. */
-  lastRejection: RejectionInfo | null;
+  lastRejection: { reason: string; fields: string[] | null } | null;
 };
 
 /**
@@ -34,7 +33,6 @@ export function RevisionStatusNotice({ openRevisionStatus, lastRejection }: Prop
           title="Güncelleme geri çevrildi"
           reason={lastRejection.reason}
           fields={lastRejection.fields}
-          decision={lastRejection.decision}
         />
       ) : null}
     </div>

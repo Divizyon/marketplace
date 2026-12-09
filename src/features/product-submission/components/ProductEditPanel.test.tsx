@@ -1,7 +1,8 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { fail, ok, type Result } from "@/shared/result";
+import { write_draft_backup } from "../draft_backup";
 import type { ProductImageView } from "../image-types";
 import type { ChecklistLink, SubmitProductState, TeamSummary } from "../submission-checklist";
 import type { ProductDraft, ProductFormOptions, SaveDraftState } from "../types";
@@ -93,11 +94,13 @@ function setup(
     links = ok([]) as Result<ChecklistLink[]>,
     team = ok({ memberCount: 1, missingRoleCount: 0 }) as Result<TeamSummary>,
     markedFields = [] as string[],
+    draft_owner_id = undefined as string | undefined,
   } = {},
 ) {
   render(
     <ProductEditPanel
       productId={ID}
+      draft_owner_id={draft_owner_id}
       status="draft"
       isOwner={isOwner}
       options={options}
@@ -113,12 +116,13 @@ function setup(
   );
 }
 
-const completeSetup = () =>
+const completeSetup = (draft_owner_id?: string) =>
   setup(true, {
     values: COMPLETE_VALUES,
     options: FULL_OPTIONS,
     images: ok(COMPLETE_IMAGES),
     links: ok([{ link_type: "live_demo", check_status: "ok" }]),
+    draft_owner_id,
   });
 
 const submitButton = () => screen.getByRole("button", { name: "İncelemeye Gönder" });
@@ -130,6 +134,7 @@ async function confirmDelete() {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  localStorage.clear();
 });
 
 describe("ProductEditPanel", () => {
@@ -246,6 +251,22 @@ describe("ProductEditPanel · kontrol listesi ve gönderim (T-013, T-014)", () =
     await userEvent.type(screen.getByLabelText(/^Ad/), "x");
     expect(submitButton()).toBeDisabled();
     expect(screen.getByText(/Göndermeden önce taslağı kaydedin/)).toBeInTheDocument();
+  });
+
+  it("geri yüklenen yerel taslağı incelemeye göndermeden önce kayıt bekler", async () => {
+    const owner_id = "00000000-0000-4000-8000-000000000031";
+    write_draft_backup(owner_id, "eski-sekme", {
+      product_id: ID,
+      base_updated_at: V1,
+      from_new: false,
+      saved_at: 1,
+      values: { ...COMPLETE_VALUES, name: "Kaydedilmemiş sentetik ad" },
+    });
+    completeSetup(owner_id);
+
+    expect(await screen.findByText("Kaydedilmemiş değişiklikleriniz geri yüklendi.")).toBeVisible();
+    await waitFor(() => expect(submitButton()).toBeDisabled());
+    expect(saveDraft).not.toHaveBeenCalled();
   });
 
   it("sunucunun reddettiği maddeler listelenir (AC-1.5.2-02)", async () => {

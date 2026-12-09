@@ -5,7 +5,7 @@ import { requireProductMember } from "@/lib/auth/permissions";
 import { requireUser } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { fail, ok, type Result } from "@/shared/result";
-import { checkLink } from "@/shared/link-check/link-check";
+import { checkLink } from "./link-check";
 import { listLinkTypeOptions, listProductLinks } from "./links-queries";
 import { recordLinkCheck, saveProductLinks as saveProductLinksRpc } from "./links-rpc";
 import { isCheckedLinkType, LINK_VERSION_FIELDS, parseProductLinks } from "./links-schemas";

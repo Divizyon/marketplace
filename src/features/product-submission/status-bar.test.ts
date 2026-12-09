@@ -1,23 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  isRejectionStale,
-  isSideStatus,
-  MAIN_FLOW,
-  rejectionActorLabel,
-  stageState,
-} from "./status-bar";
-
-describe("rejectionActorLabel (AC-2.3.2-03)", () => {
-  it("ad yoksa (bugünkü sorgu ad okumaz) 'Program Ekibi'", () => {
-    const actor_id = "00000000-0000-4000-8000-0000000000bb";
-    expect(rejectionActorLabel({ actor_id })).toBe("Program Ekibi");
-    expect(rejectionActorLabel({ actor_id, actor_name: "  " })).toBe("Program Ekibi");
-  });
-
-  it("ad sözleşmesi gelince ad tek noktadan gösterilir", () => {
-    expect(rejectionActorLabel({ actor_id: "x", actor_name: "Ayşe Yılmaz" })).toBe("Ayşe Yılmaz");
-  });
-});
+import { isRejectionStale, isSideStatus, MAIN_FLOW, stageState } from "./status-bar";
 
 describe("stageState", () => {
   it("ana akışta geçilen aşama done, mevcut active, gelecek upcoming", () => {

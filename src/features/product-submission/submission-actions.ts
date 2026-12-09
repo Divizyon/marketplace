@@ -8,7 +8,7 @@ import { optionalServerEnv } from "@/lib/env";
 import { requireProductMember } from "@/lib/auth/permissions";
 import { requireUser } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
-import { checkLink } from "@/shared/link-check/link-check";
+import { checkLink } from "./link-check";
 import { recordLinkCheck } from "./links-rpc";
 import { isCheckedLinkType } from "./links-schemas";
 import type { CheckedLinkType, LinkCheckStatus, LinkType, ProductLink } from "./links-types";

@@ -7,7 +7,7 @@ import type { PublishedProduct } from "../types";
 const { list_published_products } = vi.hoisted(() => ({ list_published_products: vi.fn() }));
 vi.mock("next/server", () => ({ connection: async () => {} }));
 vi.mock("../queries", () => ({ list_published_products }));
-vi.mock("../actions", () => ({ unpublish_product: vi.fn() }));
+vi.mock("../actions", () => ({ archive_product: vi.fn(), unpublish_product: vi.fn() }));
 
 const { PublishedProducts } = await import("./published_products");
 
@@ -17,6 +17,8 @@ const PRODUCT: PublishedProduct = {
   slug: "ornek-urun",
   updated_at: "2026-12-08T10:00:00.123456+00:00",
   published_at: "2026-11-01T08:00:00+00:00",
+  maturity: "live",
+  has_pending_revision: false,
   last_published_at: "2026-12-08T12:30:00+00:00",
 };
 

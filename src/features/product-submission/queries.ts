@@ -7,13 +7,7 @@ import { isRejected, PAGE_SIZE, type ListParams } from "./my-products";
 import { getLatestRejectedRevision, getOpenRevision } from "./revision-queries";
 import { LIVE_ELIGIBLE_LINK_TYPES } from "./schemas";
 import { isRejectionStale } from "./status-bar";
-import type {
-  MyProductsPage,
-  ProductFormOptions,
-  RejectionDecision,
-  SelectOption,
-  StatusBarData,
-} from "./types";
+import type { MyProductsPage, ProductFormOptions, SelectOption, StatusBarData } from "./types";
 
 // product_members!inner: yalnızca kullanıcının üyesi olduğu ürünler (AC-1.1.3-01).
 const COLUMNS =
@@ -248,36 +242,6 @@ async function readLatestActionAt(
   return ok(data?.created_at ?? null);
 }
 
-/**
- * En son ret kararı: kim ve ne zaman (T-021 · AC-2.3.2-03). `revisionId` verilirse o revizyonun
- * `revision_rejected` kaydı, verilmezse başvurunun `rejected` kaydı; `created_at DESC, id DESC`.
- * Okuma hatası durum çubuğunu düşürmez: gerekçe yine gösterilir, kim/ne zaman satırı gizlenir.
- */
-async function readLatestRejection(
-  productId: string,
-  revisionId?: string,
-): Promise<RejectionDecision | null> {
-  const supabase = await createClient();
-  let query = supabase
-    .schema("marketplace")
-    .from("activity_log")
-    .select("actor_id, created_at")
-    .eq("product_id", productId);
-  query = revisionId
-    ? query.eq("action", "revision_rejected").eq("revision_id", revisionId)
-    : query.eq("action", "rejected");
-  const { data, error } = await query
-    .order("created_at", { ascending: false })
-    .order("id", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-  if (error) {
-    console.error("[product-submission] readLatestRejection:", error.message);
-    return null;
-  }
-  return data ? { actor_id: data.actor_id, at: data.created_at } : null;
-}
-
 /** En son onaylanan revizyonun karar zamanı; bayat ret ayıklamak için (AC-2.4.1-04). */
 async function readLatestApprovedAt(productId: string): Promise<Result<string | null>> {
   const supabase = await createClient();
@@ -319,14 +283,26 @@ async function readRevisionInfo(productId: string): Promise<Result<StatusBarData
     !isRejectionStale(last.decided_at, approvedAt.data);
   const last_rejection =
     showRejection && last?.rejection_reason
-      ? {
-          reason: last.rejection_reason,
-          fields: last.rejected_fields,
-          decision: await readLatestRejection(productId, last.id),
-        }
+      ? { reason: last.rejection_reason, fields: last.rejected_fields }
       : null;
   const open_status = open.data?.status ?? null;
   return ok(open_status === "pending" || last_rejection ? { open_status, last_rejection } : null);
+}
+
+/**
+ * Arşivlenen üründe `archive_product`, bekleyen revizyonu Taslak olarak korur ve `archived` kaydı
+ * yazar (AC-2.5.1-04). Taslak revizyon varsa ürün ekibine gösterilecek bildirimin verisi.
+ */
+async function readArchiveNotice(
+  productId: string,
+): Promise<Result<StatusBarData["archive_notice"]>> {
+  const [open, at] = await Promise.all([
+    getOpenRevision(productId),
+    readLatestActionAt(productId, "archived"),
+  ]);
+  if (!open.ok) return open;
+  if (!at.ok) return at;
+  return ok(open.data?.status === "draft" ? { at: at.data } : null);
 }
 
 /**
@@ -355,30 +331,27 @@ export async function getProductStatusBar(
   // status: check kısıtlı kolon, üretilen tipte string (listMyProducts'taki not).
   const status = product.status as ProductStatus;
 
-  const rejected = isRejected(status, product.rejection_reason) && !!product.rejection_reason;
-  const [lastAction, removedAt, revision, rejectionDecision] = await Promise.all([
+  const [lastAction, removedAt, revision, archiveNotice] = await Promise.all([
     readLatestActionAt(productId),
     status === "unpublished" ? readLatestActionAt(productId, "unpublished") : ok(null),
     status === "published" ? readRevisionInfo(productId) : ok(null),
-    rejected ? readLatestRejection(productId) : null,
+    status === "archived" ? readArchiveNotice(productId) : ok(null),
   ]);
   if (!lastAction.ok) return lastAction;
   if (!removedAt.ok) return removedAt;
   if (!revision.ok) return revision;
+  if (!archiveNotice.ok) return archiveNotice;
 
   return ok({
     status,
     last_action_at: lastAction.data,
     rejection:
-      rejected && product.rejection_reason
-        ? {
-            reason: product.rejection_reason,
-            fields: product.rejected_fields,
-            decision: rejectionDecision,
-          }
+      isRejected(status, product.rejection_reason) && product.rejection_reason
+        ? { reason: product.rejection_reason, fields: product.rejected_fields }
         : null,
     unpublish:
       status === "unpublished" ? { reason: product.unpublish_reason, at: removedAt.data } : null,
     revision: revision.data,
+    archive_notice: archiveNotice.data,
   });
 }

@@ -28,19 +28,6 @@ export function stageState(status: ProductStatus, stage: MainStage): StageState 
 }
 
 /**
- * Ret kararını verenin ekrandaki adı (AC-2.3.2-03 "kim"). Tek nokta: ad yoksa "Program Ekibi".
- * TODO(AC-2.3.2-03, Tech Lead kararı): Tech Lead'in ürün ekibine son ret kaydının
- * gerekçe/zaman/görünen adını döndüren dar veri sözleşmesi gelince `readLatestRejection` ona
- * geçecek; ad buradan (`actor_name`) eklenecek. Bugün sorgu ad okumaz, sonuç her zaman "Program Ekibi"dir.
- */
-export function rejectionActorLabel(decision: {
-  actor_id: string;
-  actor_name?: string | null;
-}): string {
-  return decision.actor_name?.trim() || "Program Ekibi";
-}
-
-/**
  * Yayındaki üründe, ret kararından sonra onaylanmış bir revizyon varsa eski ret bayattır
  * ve gösterilmez. Karar zamanı bilinmeyen ret bayat sayılmaz.
  */

@@ -3,11 +3,7 @@ import { describe, expect, it } from "vitest";
 import { REVISION_FIELDS } from "@/shared/revision/revision-fields";
 import { RevisionStatusNotice } from "./RevisionStatusNotice";
 
-const DECISION = {
-  actor_id: "00000000-0000-4000-8000-0000000000bb",
-  at: "2026-12-08T11:05:00.123456+00:00",
-};
-const REJECTION = { reason: "Özet ürünü anlatmıyor.", fields: ["summary"], decision: DECISION };
+const REJECTION = { reason: "Özet ürünü anlatmıyor.", fields: ["summary"] };
 
 describe("RevisionStatusNotice", () => {
   it("açık revizyon yoksa yalnızca 'Yayında' rozeti", () => {
@@ -33,9 +29,6 @@ describe("RevisionStatusNotice", () => {
     expect(screen.getByRole("heading", { name: "Güncelleme geri çevrildi" })).toBeInTheDocument();
     expect(screen.getByText("Özet ürünü anlatmıyor.")).toBeInTheDocument();
     expect(screen.getByText("Özet")).toBeInTheDocument();
-    // Kim ve ne zaman (AC-2.3.2-03); saat Europe/Istanbul.
-    expect(screen.getByText(/Geri çeviren: Program Ekibi/)).toBeInTheDocument();
-    expect(screen.getByText(/14:05/)).toBeInTheDocument();
   });
 
   it.each(["draft", "pending"] as const)(
@@ -51,7 +44,7 @@ describe("RevisionStatusNotice", () => {
     render(
       <RevisionStatusNotice
         openRevisionStatus={null}
-        lastRejection={{ reason: "Tümü.", fields: [...REVISION_FIELDS], decision: null }}
+        lastRejection={{ reason: "Tümü.", fields: [...REVISION_FIELDS] }}
       />,
     );
     for (const field of REVISION_FIELDS) {

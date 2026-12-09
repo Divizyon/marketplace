@@ -118,7 +118,7 @@ function UnpublishAlert({ unpublish }: { unpublish: NonNullable<StatusBarData["u
  * Gerekçeler düz metindir, HTML çalışmaz.
  */
 export function StatusBar({ data }: { data: StatusBarData }) {
-  const { status, unpublish, rejection, revision } = data;
+  const { status, unpublish, rejection, revision, archive_notice } = data;
   const isUnpublished = status === "unpublished";
   return (
     <section
@@ -144,12 +144,18 @@ export function StatusBar({ data }: { data: StatusBarData }) {
         </p>
       ) : null}
 
-      {rejection ? (
-        <RejectionNotice
-          reason={rejection.reason}
-          fields={rejection.fields}
-          decision={rejection.decision}
-        />
+      {rejection ? <RejectionNotice reason={rejection.reason} fields={rejection.fields} /> : null}
+      {archive_notice ? (
+        <section role="status" aria-labelledby="archive-title" className="stack">
+          <h2 id="archive-title">Ürün arşivlendi</h2>
+          <p>
+            Bekleyen güncellemeniz incelemeden çekildi ve Taslak olarak korunuyor. Ürün yayına geri
+            alınınca güncellemeyi yeniden gönderebilirsiniz.
+          </p>
+          {archive_notice.at ? (
+            <p className="muted">Arşivlenme tarihi: {formatDate(archive_notice.at)}</p>
+          ) : null}
+        </section>
       ) : null}
       {unpublish ? <UnpublishAlert unpublish={unpublish} /> : null}
       {revision ? (
