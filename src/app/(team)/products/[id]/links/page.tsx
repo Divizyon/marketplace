@@ -8,7 +8,7 @@ import {
   getProductLinksForEdit,
   listLinkTypeOptions,
 } from "@/features/product-submission/links-queries";
-import { requireProductMember } from "@/lib/auth/permissions";
+import { isProductMember, PRODUCT_MEMBERSHIP_REQUIRED } from "@/lib/auth/permissions";
 import { requireUser } from "@/lib/auth/session";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
 
@@ -30,7 +30,9 @@ export default function ProductLinksPage({ params }: Params) {
 async function Content({ params }: Params) {
   const { id } = await params;
   await requireUser(`/products/${id}/links`);
-  await requireProductMember(id);
+  if (!(await isProductMember(id))) {
+    return <ErrorMessage message={PRODUCT_MEMBERSHIP_REQUIRED} />;
+  }
 
   const [result, options] = await Promise.all([getProductLinksForEdit(id), listLinkTypeOptions()]);
   if (!result.ok) return <ErrorMessage message={result.error} />;
