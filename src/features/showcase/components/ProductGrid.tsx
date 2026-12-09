@@ -17,13 +17,19 @@ type SearchParams = Promise<{ [key: string]: string | string[] | undefined }>;
 export async function ProductGrid({ searchParams }: { searchParams: SearchParams }) {
   const raw = await searchParams;
   const options = await listShowcaseFilterOptions();
-  if (!options.ok) return <ProductGridView result={fail(options.error)} />;
+  if (!options.ok) {
+    return (
+      <div className="stack" data-showcase-content>
+        <ProductGridView result={fail(options.error)} />
+      </div>
+    );
+  }
 
   const query = parseShowcaseQuery(raw, options.data);
   const result = await listPublishedProducts(query);
 
   return (
-    <div className="stack">
+    <div className="stack" data-showcase-content>
       {/* Adres değişince (etiketten kaldırma, geri tuşu) form yeni seçimlerle yeniden kurulur. */}
       <ShowcaseFilters key={showcaseHref(query)} options={options.data} query={query} />
       <ActiveFilters options={options.data} query={query} />

@@ -15,9 +15,16 @@ export default function ShowcasePage({
   return (
     <section className="stack">
       <h1>Vitrin</h1>
+      {/* Betik çalışmadığında React akışla gelen vitrin içeriğini kendi taşıyamaz. */}
+      <noscript>
+        <style>{`
+          div[hidden]:has(> [data-showcase-content]) { display: contents !important; }
+          body:has([data-showcase-content]) [data-showcase-loading] { display: none; }
+        `}</style>
+      </noscript>
       <Suspense
         fallback={
-          <p className="muted" role="status">
+          <p className="muted" role="status" data-showcase-loading>
             Ürünler yükleniyor…
           </p>
         }

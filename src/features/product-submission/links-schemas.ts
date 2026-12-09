@@ -3,10 +3,15 @@
  * (server action, asıl kontrol) hem istemcide (kaydetmeden önce uyarı) kullanılır.
  * Doğrulama kütüphanesi henüz seçilmedi (AGENTS.md · Açık konular); `schemas.ts` gibi elle yazıldı.
  */
+import {
+  checkHttpsUrl as checkSharedHttpsUrl,
+  isCheckedLinkType,
+  LINK_URL_MAX,
+  parseVideoUrl,
+  type HttpsUrlError,
+} from "@/shared/product-rules/links";
 import { normalizeText } from "./schemas";
 import {
-  CHECKED_LINK_TYPES,
-  type CheckedLinkType,
   LINK_TYPES,
   type LinkCheckStatus,
   type LinkFieldErrors,
@@ -24,10 +29,11 @@ import {
 export const LINK_TITLE_LIMITS = { min: 1, max: 60 } as const;
 
 /**
- * Adres uzunluk üst sınırı. VARSAYIM: teknik güvenlik sınırı (tarayıcıların pratik sınırı); ADR'da
- * yoksa Tech Lead onayıyla kalıcılaşır.
+ * Adres kuralı, uzunluk sınırı ve tanıtım videosu ayrıştırıcısı `@/shared/product-rules/links`'tedir
+ * (T-028: vitrin de kullanır). Buradan da dışa açılır, importlar değişmez.
  */
-export const LINK_URL_MAX = 2048;
+export { LINK_URL_MAX, parseVideoUrl };
+export type { VideoReference } from "@/shared/product-rules/links";
 
 export const linkFieldName = (type: LinkType, part: "title" | "url"): LinkFieldName =>
   `link.${type}.${part}`;
@@ -51,79 +57,20 @@ export const LINK_MESSAGES = {
 
 export type UrlCheck = { ok: true; url: string } | { ok: false; error: string };
 
+const URL_ERROR_MESSAGES: Record<HttpsUrlError, string> = {
+  required: LINK_MESSAGES.urlRequired,
+  too_long: LINK_MESSAGES.urlTooLong,
+  not_https: LINK_MESSAGES.urlNotHttps,
+  invalid: LINK_MESSAGES.urlInvalid,
+};
+
 /**
- * https adres kuralı (AC-1.2.2-02): `https://` ile başlamalı, ayrıştırılabilmeli, kullanıcı adı ya da
- * parola içermemeli. Kaydedilen biçim: kırpılmış metin, olduğu gibi (kullanıcının yazdığı adres).
+ * https adres kuralı (AC-1.2.2-02). Kural `@/shared/product-rules/links`'tedir; burada yalnızca
+ * hata kodu forma özel metne çevrilir. Kaydedilen biçim: kırpılmış metin, olduğu gibi.
  */
 export function checkHttpsUrl(raw: string): UrlCheck {
-  const value = normalizeText(raw);
-  if (!value) return { ok: false, error: LINK_MESSAGES.urlRequired };
-  if ([...value].length > LINK_URL_MAX) return { ok: false, error: LINK_MESSAGES.urlTooLong };
-  if (!/^https:\/\//i.test(value)) {
-    return /^[a-z][a-z0-9+.-]*:/i.test(value)
-      ? { ok: false, error: LINK_MESSAGES.urlNotHttps }
-      : { ok: false, error: LINK_MESSAGES.urlInvalid };
-  }
-  let url: URL;
-  try {
-    url = new URL(value);
-  } catch {
-    return { ok: false, error: LINK_MESSAGES.urlInvalid };
-  }
-  if (url.protocol !== "https:" || !url.hostname || url.username || url.password) {
-    return { ok: false, error: LINK_MESSAGES.urlInvalid };
-  }
-  // Tek etiketli adlar (ör. https://intranet) geçerli bir genel adres değildir.
-  if (!url.hostname.includes(".") && !url.hostname.startsWith("[")) {
-    return { ok: false, error: LINK_MESSAGES.urlInvalid };
-  }
-  return { ok: true, url: value };
-}
-
-export type VideoReference = { provider: "youtube" | "loom"; id: string; url: string };
-
-const YOUTUBE_ID = /^[A-Za-z0-9_-]{11}$/;
-const LOOM_ID = /^[A-Za-z0-9]{10,64}$/;
-const YOUTUBE_HOSTS = ["youtube.com", "www.youtube.com", "m.youtube.com"];
-const LOOM_HOSTS = ["loom.com", "www.loom.com"];
-
-/**
- * Tanıtım videosu (AC-1.2.2-04): yalnızca YouTube ya da Loom. Desteklenen biçimler:
- * youtube.com/watch?v=ID, youtu.be/ID, youtube.com/shorts/ID, youtube.com/embed/ID,
- * loom.com/share/ID, loom.com/embed/ID. Kaydedilen biçim tek tiptir (Tech Lead kararı: URL saklanır):
- * `https://www.youtube.com/watch?v=ID` ya da `https://www.loom.com/share/ID`.
- * Sayfa içinde oynatma (embed) vitrin detay task'ındadır (AC-3.1.1-02); kimlik oradan da okunur.
- */
-export function parseVideoUrl(raw: string): VideoReference | null {
-  const checked = checkHttpsUrl(raw);
-  if (!checked.ok) return null;
-  const url = new URL(checked.url);
-  const host = url.hostname.toLowerCase();
-  const segments = url.pathname.split("/").filter(Boolean);
-
-  let youtubeId: string | null = null;
-  if (host === "youtu.be" && segments.length === 1) youtubeId = segments[0];
-  if (YOUTUBE_HOSTS.includes(host)) {
-    if (segments.length === 1 && segments[0] === "watch") youtubeId = url.searchParams.get("v");
-    if (segments.length === 2 && (segments[0] === "shorts" || segments[0] === "embed")) {
-      youtubeId = segments[1];
-    }
-  }
-  if (youtubeId && YOUTUBE_ID.test(youtubeId)) {
-    return {
-      provider: "youtube",
-      id: youtubeId,
-      url: `https://www.youtube.com/watch?v=${youtubeId}`,
-    };
-  }
-
-  if (LOOM_HOSTS.includes(host) && segments.length === 2) {
-    const [kind, id] = segments;
-    if ((kind === "share" || kind === "embed") && LOOM_ID.test(id)) {
-      return { provider: "loom", id, url: `https://www.loom.com/share/${id}` };
-    }
-  }
-  return null;
+  const checked = checkSharedHttpsUrl(raw);
+  return checked.ok ? checked : { ok: false, error: URL_ERROR_MESSAGES[checked.error] };
 }
 
 export type LinksValidation =
@@ -187,9 +134,8 @@ export function parseProductLinks(
     : { ok: true, data: { links, video_url } };
 }
 
-export function isCheckedLinkType(type: LinkType): type is CheckedLinkType {
-  return (CHECKED_LINK_TYPES as readonly LinkType[]).includes(type);
-}
+/** `isCheckedLinkType` `shared/product-rules/links.ts`'tedir (T-058); buradan da dışa açılır. */
+export { isCheckedLinkType };
 
 /**
  * Gönderim kuralı (AC-1.2.2-01): en az 1 çalışan (`ok`) Canlı Demo, App Store ya da Play Store

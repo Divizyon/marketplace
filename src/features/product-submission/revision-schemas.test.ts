@@ -5,7 +5,7 @@ import {
   prepareRevisionFormData,
   toRevisionValues,
 } from "./revision-schemas";
-import { REVISION_FIELDS } from "./revision-types";
+import { REVISION_FIELDS } from "@/shared/revision/revision-fields";
 import type { ProductDraft } from "./types";
 
 const PRODUCT_ID = "00000000-0000-4000-8000-000000000001";

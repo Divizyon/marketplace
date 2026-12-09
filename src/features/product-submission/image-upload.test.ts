@@ -71,7 +71,7 @@ vi.mock("@/lib/supabase/server", () => ({
 }));
 
 const { uploadProductImage } = await import("./image-upload");
-const { SIGNED_URL_TTL_SECONDS } = await import("./image-queries");
+const { SIGNED_URL_TTL_SECONDS } = await import("@/shared/product-images/signed-urls");
 
 const PRODUCT_ID = "00000000-0000-4000-8000-000000000001";
 const KEY_PATTERN = new RegExp(

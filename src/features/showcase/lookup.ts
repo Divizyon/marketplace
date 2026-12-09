@@ -1,4 +1,5 @@
 import type { ProductDetailData } from "@/shared/product-detail/ProductDetail";
+import { parseVideoUrl } from "@/shared/product-rules/links";
 
 /**
  * Vitrin ürün sayfasının sonucu (AC-3.1.1-04, AC-1.1.4-04):
@@ -10,7 +11,20 @@ import type { ProductDetailData } from "@/shared/product-detail/ProductDetail";
  * görünüm ileride genişlese bile yalnızca Yayında ve Arşivlendi ürünü açar.
  */
 export type ProductLookup =
-  { kind: "found"; productId: string; product: ProductDetailData } | { kind: "not_found" };
+  | {
+      kind: "found";
+      productId: string;
+      product: ProductDetailData;
+      /** Platform kodu (`platforms.code`); etiketi sözlükten okunur. Şemada tek değerlidir. */
+      platform: string | null;
+      /** Partner kimliği (`partners.id`); adı sözlükten okunur. */
+      partnerId: string | null;
+      /** Tanıtım videosu (AC-3.2.1-02): tek tip YouTube/Loom adresi; yoksa ya da kurala uymuyorsa `null`. */
+      videoUrl: string | null;
+      /** Destek e-postası (AC-3.2.1-03); yoksa ya da biçimi bozuksa `null`. */
+      supportEmail: string | null;
+    }
+  | { kind: "not_found" };
 
 // Görünüm kolonları üretilen tipte hep nullable gelir; içerik alanları taslakta da boş olabilir (şema v1).
 export type PublicProductRow = {
@@ -19,10 +33,23 @@ export type PublicProductRow = {
   summary: string | null;
   description: string | null;
   category: string | null;
+  platform: string | null;
+  partner_id: string | null;
   maturity: ProductDetailData["maturity"];
   status: string | null;
   updated_at: string | null;
+  video_url: string | null;
+  support_email: string | null;
 };
+
+// Kayıtta e-posta biçimi doğrulanır (AC-1.3.2-02). Burada yalnızca `mailto:` adresini bozabilecek
+// değer elenir: boşluk, birden çok @, sorgu ve yol karakterleri (AC-3.2.1-04: bozuk bağlantı yok).
+const DISPLAYABLE_EMAIL = /^[^\s@?&#/\\<>"]+@[^\s@?&#/\\<>"]+\.[^\s@?&#/\\<>"]+$/;
+
+function toSupportEmail(raw: string | null): string | null {
+  const value = raw?.trim();
+  return value && DISPLAYABLE_EMAIL.test(value) ? value : null;
+}
 
 export function toLookup(row: PublicProductRow | null): ProductLookup {
   if (!row) return { kind: "not_found" };
@@ -33,6 +60,10 @@ export function toLookup(row: PublicProductRow | null): ProductLookup {
   return {
     kind: "found",
     productId: row.id,
+    platform: row.platform,
+    partnerId: row.partner_id,
+    videoUrl: (row.video_url && parseVideoUrl(row.video_url)?.url) || null,
+    supportEmail: toSupportEmail(row.support_email),
     product: {
       name: row.name ?? "",
       summary: row.summary ?? "",

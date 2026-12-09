@@ -2,7 +2,7 @@
  * Revizyon formunun gizli alanları ve doğrulamaya hazırlık (T-006 · Aşama B). Saf fonksiyonlar:
  * "use server" dosyası (revision-actions.ts) yalnızca async fonksiyon dışa açabildiği için burada.
  */
-import type { RevisionValues } from "./revision-types";
+import type { RevisionValues } from "@/shared/revision/revision-fields";
 import type { ProductDraft } from "./types";
 
 /**
