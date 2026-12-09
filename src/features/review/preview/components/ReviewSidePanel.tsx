@@ -55,7 +55,7 @@ export function ReviewSidePanel({
           <ul>
             {links.map((link) => (
               <li key={link.link_type}>
-                {link.label}:{" "}
+                {link.label ?? link.link_type}:{" "}
                 {link.check_status ? CHECK_LABELS[link.check_status] : "Kontrol edilmedi"}
                 {link.checked_at ? (
                   <span className="muted"> · {formatDate(link.checked_at)}</span>

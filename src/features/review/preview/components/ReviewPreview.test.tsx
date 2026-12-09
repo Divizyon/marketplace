@@ -156,6 +156,17 @@ describe("ReviewPreview", () => {
     ).toHaveTextContent(/^App Store$/);
   });
 
+  it("sözlük etiketi yoksa buton başlığı, kontrol paneli tür kodunu gösterir", () => {
+    const links = base.links.map((link) =>
+      link.link_type === "live_demo" ? { ...link, label: undefined } : link,
+    );
+    render(<ReviewPreview preview={{ ...base, links }} />);
+
+    const demo = within(detailSection()).getByRole("link", { name: "Demoyu aç" });
+    expect(demo).toHaveTextContent(/^Demoyu aç$/);
+    expect(within(panel()).getByText(/live_demo: Erişilemedi/)).toBeInTheDocument();
+  });
+
   it("revizyonda değişen alan ürün sayfasında 'Değişti' rozetiyle işaretlenir", () => {
     const { container } = render(<ReviewPreview preview={pendingRevision} />);
     expect(within(detailSection()).getAllByText("Değişti")).toHaveLength(1);

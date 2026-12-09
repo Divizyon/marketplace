@@ -85,7 +85,7 @@ type DictionaryResult = {
   error: { message: string } | null;
 };
 
-/** Sözlük okunamazsa önizleme durmaz; etiket yerine kod gösterilir. */
+/** Sözlük okunamazsa önizleme diğer verilerle çalışır. */
 function readDictionary(name: string, result: DictionaryResult) {
   if (result.error) console.error(`[review] getReviewPreview ${name}:`, result.error.message);
   return result.data ?? [];
@@ -162,7 +162,7 @@ export async function getReviewPreview(productId: string): Promise<Result<Review
   const links: PreviewLink[] = row.product_links
     .map((link) => ({
       link_type: link.link_type,
-      label: linkLabels.get(link.link_type) ?? link.link_type,
+      label: linkLabels.get(link.link_type)?.trim() || undefined,
       title: link.title,
       url: link.url,
       check_status: toCheckStatus(link.check_status),
