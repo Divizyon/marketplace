@@ -1,6 +1,6 @@
 "use client";
 
-import { startTransition, useActionState, type FormEvent } from "react";
+import { startTransition, useActionState, useRef, type FormEvent } from "react";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
 import { changeTeamMemberRole, removeTeamMember } from "../team-actions";
 import { TEAM_FIELDS } from "../team-schemas";
@@ -30,8 +30,22 @@ export function ProductTeamMemberRow({
   roles: SelectOption[];
   canRemove: boolean;
 }) {
+  const roleSelect = useRef<HTMLSelectElement>(null);
   const [roleState, roleAction, rolePending] = useActionState(
-    changeTeamMemberRole.bind(null, productId),
+    async (previous: TeamActionState, formData: FormData): Promise<TeamActionState> => {
+      let result: TeamActionState;
+      try {
+        result = await changeTeamMemberRole(productId, previous, formData);
+      } catch {
+        result = {
+          error: "Rol şu an güncellenemedi. Bağlantınızı kontrol edip tekrar deneyin.",
+        };
+      }
+      if (!result.success && roleSelect.current) {
+        roleSelect.current.value = member.project_role ?? "";
+      }
+      return result;
+    },
     INITIAL_STATE,
   );
   const [removeState, removeAction, removePending] = useActionState(
@@ -70,8 +84,10 @@ export function ProductTeamMemberRow({
         <label htmlFor={roleSelectId}>Proje rolü</label>
         <select
           id={roleSelectId}
+          ref={roleSelect}
           name={TEAM_FIELDS.projectRole}
           defaultValue={member.project_role ?? ""}
+          disabled={rolePending}
           aria-invalid={roleError ? true : undefined}
           aria-describedby={roleError ? `${roleSelectId}-error` : undefined}
           required
