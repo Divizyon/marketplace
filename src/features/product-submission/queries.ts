@@ -290,6 +290,22 @@ async function readRevisionInfo(productId: string): Promise<Result<StatusBarData
 }
 
 /**
+ * Arşivlenen üründe `archive_product`, bekleyen revizyonu Taslak olarak korur ve `archived` kaydı
+ * yazar (AC-2.5.1-04). Taslak revizyon varsa ürün ekibine gösterilecek bildirimin verisi.
+ */
+async function readArchiveNotice(
+  productId: string,
+): Promise<Result<StatusBarData["archive_notice"]>> {
+  const [open, at] = await Promise.all([
+    getOpenRevision(productId),
+    readLatestActionAt(productId, "archived"),
+  ]);
+  if (!open.ok) return open;
+  if (!at.ok) return at;
+  return ok(open.data?.status === "draft" ? { at: at.data } : null);
+}
+
+/**
  * Durum çubuğunun verisi (T-022, T-023). Silinmiş ya da bulunamayan ürün için `null`.
  * Oturumla çalışır (RLS); yetki kontrolü çağıranda `requireProductMember` ile yapılır.
  * "Son işlem tarihi" ürünün tüm `activity_log` kayıtlarının sonuncusudur (T-022 sözleşmesi);
@@ -315,14 +331,16 @@ export async function getProductStatusBar(
   // status: check kısıtlı kolon, üretilen tipte string (listMyProducts'taki not).
   const status = product.status as ProductStatus;
 
-  const [lastAction, removedAt, revision] = await Promise.all([
+  const [lastAction, removedAt, revision, archiveNotice] = await Promise.all([
     readLatestActionAt(productId),
     status === "unpublished" ? readLatestActionAt(productId, "unpublished") : ok(null),
     status === "published" ? readRevisionInfo(productId) : ok(null),
+    status === "archived" ? readArchiveNotice(productId) : ok(null),
   ]);
   if (!lastAction.ok) return lastAction;
   if (!removedAt.ok) return removedAt;
   if (!revision.ok) return revision;
+  if (!archiveNotice.ok) return archiveNotice;
 
   return ok({
     status,
@@ -334,5 +352,6 @@ export async function getProductStatusBar(
     unpublish:
       status === "unpublished" ? { reason: product.unpublish_reason, at: removedAt.data } : null,
     revision: revision.data,
+    archive_notice: archiveNotice.data,
   });
 }
