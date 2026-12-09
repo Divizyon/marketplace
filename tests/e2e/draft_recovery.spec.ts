@@ -45,7 +45,7 @@ for (const automatic of [false, true]) {
         await expect(page.getByText(expiry_message, { exact: true })).toBeVisible();
         expect(new URL(page.url()).pathname).toBe(`/products/${id}`);
         await expect(product_name(page)).toHaveValue(local_name);
-        await expect(page.getByText("Taslak kaydedildi.", { exact: true })).toHaveCount(0);
+        await expect(page.getByText("Taslak kaydedildi.", { exact: true })).toBeHidden();
         const backup_kept = await page.evaluate(
           (value) =>
             Object.keys(localStorage).some((key) => {

@@ -5,7 +5,7 @@ import { cp, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises"
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { parseEnv } from "node:util";
 import { expect, type Browser, type Page, type Request } from "@playwright/test";
@@ -75,7 +75,11 @@ async function isolated_project(root: string, automatic: boolean) {
   for (const path of ["src", "package.json", "tsconfig.json", "next.config.ts"]) {
     await cp(resolve(path), join(root, path), { recursive: true });
   }
-  await symlink(resolve("node_modules"), join(root, "node_modules"), "dir");
+  await symlink(
+    resolve("node_modules"),
+    join(root, "node_modules"),
+    process.platform === "win32" ? "junction" : "dir",
+  );
   if (!automatic) return;
   const form = join(root, "src/features/product-submission/components/ProductForm.tsx");
   const source = await readFile(form, "utf8");
@@ -118,7 +122,12 @@ export async function start_draft_fixture(
     const chunks: Buffer[] = [];
     for await (const chunk of request) chunks.push(Buffer.from(chunk));
     const body = chunks.length ? Buffer.concat(chunks).toString("utf8") : undefined;
-    if (url.pathname.startsWith("/rest/") && method !== "GET" && method !== "HEAD") {
+    const read_rpc =
+      method === "POST" &&
+      authorization === verified_authorization &&
+      Boolean(authorization) &&
+      ["/rest/v1/rpc/is_product_member", "/rest/v1/rpc/has_permission"].includes(url.pathname);
+    if (url.pathname.startsWith("/rest/") && method !== "GET" && method !== "HEAD" && !read_rpc) {
       const rpc = url.pathname.split("/").at(-1);
       const input = JSON.parse(body ?? "{}");
       if (
@@ -182,7 +191,14 @@ export async function start_draft_fixture(
     }
     await close(relay_server);
     // Yalnız fixture'ın mkdtemp ile açtığı proje kopyası.
-    await rm(root, { recursive: true, force: true });
+    const target = resolve(root);
+    if (
+      dirname(target) !== resolve(tmpdir()) ||
+      !basename(target).startsWith("marketplace-t015-e2e-")
+    ) {
+      throw new Error("T-015 geçici test yolu doğrulanamadı.");
+    }
+    await rm(target, { recursive: true, force: true });
   }
 
   let app_origin = "";
