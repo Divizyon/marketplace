@@ -45,6 +45,10 @@ function activity_log(supabase: ServerClient) {
  * İncelemedeki ürün yayından kaldırılmış bir üründen mi geldi? Ürün `pending_review` iken son
  * `submitted` kaydı geçerli başvurudur; giriş durumu `details.previous_status` alanındadır (#157).
  * Yeniden gönderimse son kaldırma ve önceki geri çevirme kayıtları da okunur.
+ *
+ * Önceki geri çevirmeler yalnızca son `unpublished` kaydından sonraki (`created_at >` son kaldırma)
+ * `rejected` kayıtlarıdır; ilk yayın öncesi retler gösterilmez, işlem geçmişinde kalır. Kaldırma
+ * kaydı yoksa liste boştur (Yankı kararı, #76).
  */
 export async function get_resubmission_info(product_id: string): Promise<Result<ResubmissionInfo>> {
   await requireProgramTeam();
@@ -78,35 +82,36 @@ export async function get_resubmission_info(product_id: string): Promise<Result<
     return ok({ is_resubmission: false });
   }
 
-  const [unpublished, rejected] = await Promise.all([
-    activity_log(supabase)
-      .select("details, created_at")
-      .eq("product_id", product_id)
-      .eq("action", "unpublished")
-      .order("id", { ascending: false })
-      .limit(1)
-      .maybeSingle(),
-    activity_log(supabase)
-      .select("details, created_at")
-      .eq("product_id", product_id)
-      .eq("action", "rejected")
-      .order("id", { ascending: false })
-      .limit(PAST_REJECTION_LIMIT),
-  ]);
-  if (unpublished.error || rejected.error) {
-    console.error(
-      "[review] republish · activity_log geçmiş:",
-      unpublished.error?.message ?? rejected.error?.message,
-    );
+  const unpublished = await activity_log(supabase)
+    .select("details, created_at")
+    .eq("product_id", product_id)
+    .eq("action", "unpublished")
+    .order("id", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (unpublished.error) {
+    console.error("[review] republish · activity_log unpublished:", unpublished.error.message);
+    return fail(READ_FAILED);
+  }
+  if (!unpublished.data) return ok({ is_resubmission: true, unpublish: null, rejections: [] });
+
+  const unpublish: PastUnpublish = {
+    reason: detail_string(unpublished.data.details, "reason"),
+    unpublished_at: unpublished.data.created_at,
+  };
+
+  const rejected = await activity_log(supabase)
+    .select("details, created_at")
+    .eq("product_id", product_id)
+    .eq("action", "rejected")
+    .gt("created_at", unpublish.unpublished_at)
+    .order("id", { ascending: false })
+    .limit(PAST_REJECTION_LIMIT);
+  if (rejected.error) {
+    console.error("[review] republish · activity_log rejected:", rejected.error.message);
     return fail(READ_FAILED);
   }
 
-  const unpublish: PastUnpublish | null = unpublished.data
-    ? {
-        reason: detail_string(unpublished.data.details, "reason"),
-        unpublished_at: unpublished.data.created_at,
-      }
-    : null;
   const rejections: PastRejection[] = (rejected.data ?? []).map((row) => ({
     reason: detail_string(row.details, "reason"),
     rejected_at: row.created_at,

@@ -28,7 +28,10 @@ export type ResubmissionInfo =
       is_resubmission: true;
       /** Kaldırma kaydı okunamazsa ya da yoksa `null`. */
       unpublish: PastUnpublish | null;
-      /** En yeniden eskiye, en fazla `PAST_REJECTION_LIMIT` kayıt. */
+      /**
+       * Son kaldırmadan sonraki retler; en yeniden eskiye, en fazla `PAST_REJECTION_LIMIT` kayıt.
+       * Kaldırma kaydı yoksa boş.
+       */
       rejections: PastRejection[];
     };
 

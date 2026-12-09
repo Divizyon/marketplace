@@ -4,18 +4,29 @@ vi.mock("server-only", () => ({}));
 const requireProgramTeam = vi.fn();
 vi.mock("@/lib/auth/permissions", () => ({ requireProgramTeam: () => requireProgramTeam() }));
 
-// Tablo adına göre sırayla verilen yanıtlar; zincir metotları kaydedilir.
-const responses: Record<string, unknown[]> = {};
+// Tablo adına göre sırayla verilen yanıtlar; zincir metotları kaydedilir. `gt("created_at", t)`
+// DB gibi davranır: dizi yanıtında `created_at > t` olmayan satırları eler.
+type Row = { created_at?: string };
+type Response = { data: unknown; error: unknown };
+const responses: Record<string, Response[]> = {};
 const calls: [string, string, unknown[]][] = [];
 function table(name: string) {
   const chain: Record<string, unknown> = {};
-  for (const method of ["select", "eq", "in", "order", "limit"]) {
+  let after: string | null = null;
+  for (const method of ["select", "eq", "in", "order", "limit", "gt"]) {
     chain[method] = (...args: unknown[]) => {
       calls.push([name, method, args]);
+      if (method === "gt" && args[0] === "created_at") after = args[1] as string;
       return chain;
     };
   }
-  const next = () => Promise.resolve(responses[name].shift());
+  const apply = (response: Response | undefined) => {
+    if (!response || after === null || !Array.isArray(response.data)) return response;
+    const bound = Date.parse(after);
+    const data = (response.data as Row[]).filter((row) => Date.parse(row.created_at!) > bound);
+    return { ...response, data };
+  };
+  const next = () => Promise.resolve(apply(responses[name].shift()));
   chain.maybeSingle = next;
   chain.then = (resolve: (v: unknown) => unknown) => next().then(resolve);
   return chain;
@@ -28,7 +39,9 @@ const { get_last_published_at, get_resubmission_info } = await import("./queries
 const PRODUCT_ID = "00000000-0000-4000-8000-000000000026";
 const OTHER_ID = "00000000-0000-4000-8000-000000000027";
 const UNPUBLISHED_AT = "2026-12-05T09:15:00+00:00";
-const REJECTED_AT = "2026-11-20T14:00:00+00:00";
+// Kaldırmadan sonraki ret (yeniden gönderimin geri çevrilmesi) ve ilk yayın öncesi ret.
+const REJECTED_AT = "2026-12-06T14:00:00+00:00";
+const OLD_REJECTED_AT = "2026-11-20T14:00:00+00:00";
 const UNPUBLISH_REASON = "Canlı demo bağlantısı bir haftadır erişilemiyor.";
 const REJECTION_REASON = "Açıklama ürünün ne yaptığını anlatmıyor, lütfen genişletin.";
 
@@ -72,8 +85,67 @@ describe("get_resubmission_info", () => {
     expect(calls).toContainEqual(["activity_log", "eq", ["action", "submitted"]]);
     expect(calls).toContainEqual(["activity_log", "eq", ["action", "unpublished"]]);
     expect(calls).toContainEqual(["activity_log", "eq", ["action", "rejected"]]);
+    expect(calls).toContainEqual(["activity_log", "gt", ["created_at", UNPUBLISHED_AT]]);
     expect(calls).toContainEqual(["activity_log", "order", ["id", { ascending: false }]]);
     expect(calls).toContainEqual(["activity_log", "limit", [5]]);
+  });
+
+  it("kaldırmadan önceki retleri listelemez, sonrakileri listeler", async () => {
+    responses.products = [pending];
+    responses.activity_log = [
+      submitted({ previous_status: "unpublished" }),
+      { data: { details: { reason: UNPUBLISH_REASON }, created_at: UNPUBLISHED_AT }, error: null },
+      {
+        data: [
+          { details: { reason: REJECTION_REASON }, created_at: REJECTED_AT },
+          {
+            details: { reason: "İlk yayın öncesi ret gerekçesi, listede olmamalı." },
+            created_at: OLD_REJECTED_AT,
+          },
+          { details: { reason: "Kaldırmayla aynı anda, sınır dışı." }, created_at: UNPUBLISHED_AT },
+        ],
+        error: null,
+      },
+    ];
+
+    const result = await get_resubmission_info(PRODUCT_ID);
+    expect(result).toEqual({
+      ok: true,
+      data: {
+        is_resubmission: true,
+        unpublish: { reason: UNPUBLISH_REASON, unpublished_at: UNPUBLISHED_AT },
+        rejections: [{ reason: REJECTION_REASON, rejected_at: REJECTED_AT }],
+      },
+    });
+  });
+
+  it("kaldırmadan sonra ret yoksa liste boştur", async () => {
+    responses.products = [pending];
+    responses.activity_log = [
+      submitted({ previous_status: "unpublished" }),
+      { data: { details: { reason: UNPUBLISH_REASON }, created_at: UNPUBLISHED_AT }, error: null },
+      {
+        data: [{ details: { reason: REJECTION_REASON }, created_at: OLD_REJECTED_AT }],
+        error: null,
+      },
+    ];
+    await expect(get_resubmission_info(PRODUCT_ID)).resolves.toMatchObject({
+      ok: true,
+      data: { is_resubmission: true, rejections: [] },
+    });
+  });
+
+  it("kaldırma kaydı yoksa ret listesi boştur ve retler okunmaz", async () => {
+    responses.products = [pending];
+    responses.activity_log = [
+      submitted({ previous_status: "unpublished" }),
+      { data: null, error: null },
+    ];
+    await expect(get_resubmission_info(PRODUCT_ID)).resolves.toEqual({
+      ok: true,
+      data: { is_resubmission: true, unpublish: null, rejections: [] },
+    });
+    expect(calls).not.toContainEqual(["activity_log", "eq", ["action", "rejected"]]);
   });
 
   it("Program Ekibi yetkisini DB'den önce kontrol eder", async () => {
@@ -118,18 +190,18 @@ describe("get_resubmission_info", () => {
     expect(calls.some(([name]) => name === "activity_log")).toBe(false);
   });
 
-  it("kaldırma kaydı yoksa ve gerekçeler okunamıyorsa null döner, çökmez", async () => {
+  it("gerekçeler okunamıyorsa null döner, çökmez", async () => {
     responses.products = [pending];
     responses.activity_log = [
       submitted({ previous_status: "unpublished" }),
-      { data: null, error: null },
+      { data: { details: null, created_at: UNPUBLISHED_AT }, error: null },
       { data: [{ details: { reason: 42 }, created_at: REJECTED_AT }], error: null },
     ];
     await expect(get_resubmission_info(PRODUCT_ID)).resolves.toEqual({
       ok: true,
       data: {
         is_resubmission: true,
-        unpublish: null,
+        unpublish: { reason: null, unpublished_at: UNPUBLISHED_AT },
         rejections: [{ reason: null, rejected_at: REJECTED_AT }],
       },
     });
@@ -151,7 +223,14 @@ describe("get_resubmission_info", () => {
     responses.products = [pending];
     responses.activity_log = [
       submitted({ previous_status: "unpublished" }),
-      { data: null, error: null },
+      { data: null, error: { message: "unpublished down" } },
+    ];
+    await expect(get_resubmission_info(PRODUCT_ID)).resolves.toEqual(failed);
+
+    responses.products = [pending];
+    responses.activity_log = [
+      submitted({ previous_status: "unpublished" }),
+      { data: { details: { reason: UNPUBLISH_REASON }, created_at: UNPUBLISHED_AT }, error: null },
       { data: null, error: { message: "rejected down" } },
     ];
     await expect(get_resubmission_info(PRODUCT_ID)).resolves.toEqual(failed);
