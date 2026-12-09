@@ -36,7 +36,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const PRODUCT_COLUMNS =
   "id, slug, name, summary, description, category, platform, source, partner_id, support_email, status, maturity, updated_at, video_url, product_links(link_type, title, url, check_status, checked_at), product_images(id, kind, position, storage_key), product_technologies(technology_code), product_members(project_role)" as const;
 
-const REVISION_COLUMNS = "id, status, submitted_at, changes" as const;
+const REVISION_COLUMNS = "id, status, submitted_at, updated_at, changes" as const;
 
 /** Ürün düzenleme sayfasıyla aynı sıra: kapak önce, sonra galeri `position` sırasıyla. */
 function byKindThenPosition(
@@ -288,8 +288,10 @@ export async function getReviewPreview(productId: string): Promise<Result<Review
             id: latestRevision.id,
             status: latestRevision.status,
             submitted_at: latestRevision.submitted_at,
+            updated_at: latestRevision.updated_at,
           }
         : null,
+      has_partner: checked.partner_id !== null,
       images: imageRows.map((image) => ({
         id: image.id,
         kind: image.kind,

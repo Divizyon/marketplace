@@ -329,6 +329,7 @@ describe("getReviewPreview · okuma", () => {
     expect(builders["marketplace.partners"]).toBeUndefined();
     expect(preview.content.platform_label).toBe("Web");
     expect(preview.content.partner_name).toBeNull();
+    expect(preview.has_partner).toBe(false);
   });
 
   it("platform ya da partner okunamazsa önizleme açılır, etiket boş kalır", async () => {
@@ -343,6 +344,8 @@ describe("getReviewPreview · okuma", () => {
     const preview = await found();
     expect(preview.content.platform_label).toBeNull();
     expect(preview.content.partner_name).toBeNull();
+    // Partner adı okunamasa da onay kutusu kimliğe göre zorunlu kalır (T-020).
+    expect(preview.has_partner).toBe(true);
   });
 
   it("sözlük okunamazsa önizleme açılır; etiket kod olur", async () => {
@@ -363,6 +366,7 @@ describe("getReviewPreview · revizyon (AC-2.2.1-04)", () => {
           id: "rev-1",
           status: "pending",
           submitted_at: "2026-12-06T08:00:00Z",
+          updated_at: "2026-12-06T08:00:00.123456+00:00",
           changes: {
             summary: "Yeni özet",
             technologies: ["postgres", "react"], // yalnızca sıra farkı: değişiklik değil
@@ -376,15 +380,18 @@ describe("getReviewPreview · revizyon (AC-2.2.1-04)", () => {
     const preview = await found();
 
     const revisions = builders["marketplace.product_revisions"];
-    expect(revisions.select).toHaveBeenCalledWith("id, status, submitted_at, changes");
+    expect(revisions.select).toHaveBeenCalledWith("id, status, submitted_at, updated_at, changes");
     expect(revisions.eq).toHaveBeenCalledWith("product_id", PRODUCT_ID);
     expect(revisions.order).toHaveBeenCalledWith("created_at", { ascending: false });
     expect(preview.state).toEqual({ kind: "revision", actionable: true, notice: null });
+    // Sürüm metni DB'den geldiği gibi taşınır (onay/ret beklenen sürümü, Date'e çevrilmez).
     expect(preview.revision).toEqual({
       id: "rev-1",
       status: "pending",
       submitted_at: "2026-12-06T08:00:00Z",
+      updated_at: "2026-12-06T08:00:00.123456+00:00",
     });
+    expect(preview.has_partner).toBe(false);
     expect(preview.content.summary).toBe("Yeni özet");
     expect(preview.content.description).toBe("Uzun açıklama");
     expect(preview.changed_fields).toEqual(["summary"]);
@@ -462,6 +469,8 @@ describe("getReviewPreview · revizyon (AC-2.2.1-04)", () => {
       partner_name: "Örnek Partner",
     });
     expect(preview.changed_fields).toEqual(["platform", "partner_id"]);
+    // Yayına çıkacak değerde partner var: onayda partner onay kutusu zorunlu.
+    expect(preview.has_partner).toBe(true);
   });
 
   it("revizyon okunamazsa hata mesajı döner", async () => {

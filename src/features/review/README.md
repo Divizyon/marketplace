@@ -72,9 +72,10 @@ partner_id, support_email, status, maturity, updated_at, video_url`), gömülü 
   ziyaretçiye görünürlüğü açık konu (Profil görünürlük izni, AGENTS.md · Açık konular).
 - **Geri çekilme (AC-2.2.1-04):** `review-state.ts`. Ürün `pending_review` değilse ya da son revizyon
   `pending` değilse onay/ret butonları pasif ve bilgilendirme gösterilir. Kontrol yalnızca sayfa
-  açılışında; canlı izleme yok (öneri: gerekirse T-020/T-021'de karar anında koşullu güncelleme
-  zaten çakışmayı yakalar, ek olarak sayfa odaklanınca yenileme düşünülebilir).
-- **Onay/ret butonları:** yalnızca yerleşim; işlev T-020 (onay) ve T-021 (geri çevirme) ile gelir.
+  açılışında; canlı izleme yok. Karar anında DB koşullu günceller: arada durum ya da sürüm
+  değiştiyse "Başvuru artık incelemeye açık değil" gösterilir ve sayfa yenilenir.
+- **Onay/ret butonları:** T-020/T-021 karar action'larına (`decision/actions.ts`) bağlı; aşağıda
+  "Onay ve geri çevirme" bölümü.
 - **Bağlantı kontrolü:** kayıtlı `check_status` / `checked_at` gösterilir; önizleme kontrolü
   yeniden çalıştırmaz (B-15).
 - **Sprint:** Sprint alanı şemaya eklenene kadar gizli (PO kararı 7 Ara; T-013, T-018, T-019 için
@@ -88,3 +89,40 @@ partner_id, support_email, status, maturity, updated_at, video_url`), gömülü 
 | `platforms` / `partners` RLS | Program Ekibi okumasının dev'de teyidi.                                                                                                           |
 | Ekip                         | Profil görünürlük izni kararı (AGENTS.md · Açık konular).                                                                                         |
 | Video                        | `ProductDetail` videoyu bağlantı olarak gösterir; sayfa içinde oynatma (embed) ortak bileşende yok.                                               |
+| Onay/ret yetki farkı         | `requireProgramTeam` okuma, DB yazma iznine bakıyor; `lib/auth`'a yazma kontrolü (Tech Lead).                                                     |
+| Onay anahtarı                | Her ortamda Vault `marketplace_approval_proof_key` + `MARKETPLACE_APPROVAL_PROOF_KEY`; yoksa onay "kullanılamıyor" der.                           |
+
+## Onay ve geri çevirme (T-020, T-021)
+
+Kod `decision/` alt klasöründe; önizlemedeki düğmeler `preview/components/ReviewActions.tsx` ve
+`DecisionPanel.tsx` ile bağlanır. Sözleşme: divizyon-veri #129 (onay, ortak dev'de
+`20261211050200`) ve #130 (ret).
+
+- **Hangi action:** `ReviewActions` (sunucu bileşeni) action'ları kimlik ve beklenen sürümle
+  `.bind` eder. İlk başvuru → `publish_product` / `reject_product` (`products.id`, ürünün
+  `updated_at` metni). Bekleyen revizyon → `approve_product_revision` / `reject_product_revision`
+  (`product_revisions.id`, revizyonun `updated_at` metni). Sürüm metni DB'den geldiği gibi gider,
+  `Date`'e çevrilmez. Başvuru incelemede değilse düğmeler pasif.
+- **Partner:** yayına çıkacak değerde `partner_id` varsa (`has_partner`, revizyonda düzenlenmiş
+  değer) "Partner bu ürünün yayımlanmasını onayladı" kutusu işaretlenmeden onay düğmesi pasif.
+  DB de `p_partner_approved` olmadan 22023 döner; mesaj kutunun altında gösterilir.
+- **Geri çevirme:** gerekçe (kırpılmış, en az 20 karakter, sayaçlı) ve isteğe bağlı işaretli alanlar
+  (`REVISION_FIELDS`, ekrandaki sırayla). Gerekçe düz metindir.
+- **Sonuçlar:** mesajlar `decision/types.ts` · `DECISION_MESSAGES`; ham hata gösterilmez.
+
+  | Sonuç      | Ekranda                                                                         |
+  | ---------- | ------------------------------------------------------------------------------- |
+  | yeni sürüm | action revalidate eder, istemci kuyruğa döner (`router.push("/review")`)        |
+  | `null`     | "Başvuru artık incelemeye açık değil" + `router.refresh()`; düğmeler kilitlenir |
+  | 22023      | onayda partner kutusunda; retde gerekçe/alan hatası                             |
+  | 23514      | "Ürün yayın koşullarını karşılamıyor ya da bağlantı doğrulaması geçersiz…"      |
+  | 42501      | "Oturumunuz sona ermiş…"                                                        |
+
+- **Yönlendirme istemcide:** Next 16'da `redirect` olay işleyicisinde kullanılamaz; action'da
+  `redirect` ise yalnızca başarı yolunda olabilir, hata durumları formda kalmalı. Bu yüzden action
+  durum döndürür, kuyruğa dönüş `useRouter` ile yapılır (`functions/redirect`,
+  `functions/use-router`).
+- **Mükerrer tıklama:** işlem sürerken iki düğme de pasif; DB'de ilk karar geçerli olur.
+- **Yetki farkı (açık):** `requireProgramTeam` okuma iznine bakıyor, DB onay/ret için yazma iznine.
+  Okuma yetkili ama yazma yetkisiz kullanıcı DB'den `null` alır ve "artık incelemeye açık değil"
+  görür. Düzeltme `lib/auth`'ta (Tech Lead).

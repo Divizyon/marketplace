@@ -1,35 +1,63 @@
 import Link from "next/link";
+import {
+  approve_product_revision,
+  publish_product,
+  reject_product,
+  reject_product_revision,
+} from "../../decision/actions";
+import type { PreviewKind } from "../types";
+import { DecisionPanel, type DecisionTarget } from "./DecisionPanel";
+
+/** İncelemedeki başvuru: kimlik ve beklenen sürüm (DB'den geldiği gibi, Date'e çevrilmez). */
+export type DecisionSubject = {
+  kind: PreviewKind;
+  /** İlk başvuruda `products.id`, revizyonda `product_revisions.id`. */
+  id: string;
+  /** İlk başvuruda ürünün, revizyonda revizyonun `updated_at` metni. */
+  updated_at: string;
+  has_partner: boolean;
+};
 
 /**
- * Üst bar (AC-2.2.1-01, AC-2.2.1-04): kuyruğa dönüş, onay/ret butonları ve geri çekilme bildirimi.
- * TODO(T-020/T-021): butonlar şimdilik yalnızca yerleşim için; işlevleri T-020 (onay ve yayın) ve
- * T-021 (gerekçeyle geri çevirme) ile gelir. O zamana kadar her durumda pasif.
+ * Üst bar (AC-2.2.1-01, AC-2.2.1-04): kuyruğa dönüş, onay/ret ve geri çekilme bildirimi.
+ * Karar action'ları (review/decision, T-020/T-021) burada sunucuda kimlik ve sürümle bağlanır:
+ *  - ilk başvuru → `publish_product` / `reject_product`
+ *  - bekleyen revizyon → `approve_product_revision` / `reject_product_revision`
+ * `subject` yoksa (başvuru incelemede değil) düğmeler pasif ve bilgilendirme görünür.
  */
 export function ReviewActions({
-  actionable,
+  subject,
   notice,
 }: {
-  actionable: boolean;
+  subject: DecisionSubject | null;
   notice: string | null;
 }) {
   return (
     <div className="stack">
       <Link href="/review">← İnceleme kuyruğuna dön</Link>
-      <div role="group" aria-label="İnceleme kararı" style={{ display: "flex", gap: "0.5rem" }}>
-        {/* TODO(T-020): `actionable` ise etkinleşecek. */}
-        <button type="button" disabled title={actionable ? "T-020 ile gelecek" : undefined}>
-          Onayla ve yayımla
-        </button>
-        {/* TODO(T-021): `actionable` ise etkinleşecek. */}
-        <button type="button" disabled title={actionable ? "T-021 ile gelecek" : undefined}>
-          Geri çevir
-        </button>
-      </div>
-      {!actionable && notice ? (
+      <DecisionPanel target={subject ? bind(subject) : null} />
+      {!subject && notice ? (
         <p role="status" className="alert">
           {notice}
         </p>
       ) : null}
     </div>
   );
+}
+
+function bind(subject: DecisionSubject): DecisionTarget {
+  const { kind, id, updated_at, has_partner } = subject;
+  return kind === "submission"
+    ? {
+        kind,
+        has_partner,
+        approve: publish_product.bind(null, id, updated_at),
+        reject: reject_product.bind(null, id, updated_at),
+      }
+    : {
+        kind,
+        has_partner,
+        approve: approve_product_revision.bind(null, id, updated_at),
+        reject: reject_product_revision.bind(null, id, updated_at),
+      };
 }

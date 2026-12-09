@@ -1,7 +1,7 @@
 import { formatDate } from "@/shared/format";
-import { FIELD_LABELS } from "@/shared/product-rules/fields";
 import type { RevisionField } from "@/shared/revision/revision-fields";
 import type { ReviewChecklistItem } from "../checklist";
+import { revisionFieldLabel } from "../field-labels";
 import type { PreviewLink, PreviewState } from "../types";
 
 const CHECK_LABELS = { ok: "Erişilebilir", failed: "Erişilemedi" } as const;
@@ -12,14 +12,6 @@ const STATE_LABELS = {
   invalid: "Hatalı",
   pending: "Bekliyor",
 } as const;
-
-/**
- * Revizyon alanının Türkçe adı. `video_url` ürün alanı kurallarında (ProductDraft) yok; adı ürün
- * ekibinin formundaki ve ret notundaki ile aynı.
- */
-function fieldLabel(field: RevisionField): string {
-  return field === "video_url" ? "Tanıtım videosu" : FIELD_LABELS[field];
-}
 
 /**
  * Yan panel (AC-2.2.1-01, AC-2.2.1-04). Bağlantılar için kayıtlı kontrol sonucu gösterilir; önizleme
@@ -92,7 +84,7 @@ export function ReviewSidePanel({
               </p>
               <ul aria-label="Değişen alan adları">
                 {changedFields.map((field) => (
-                  <li key={field}>{fieldLabel(field)}</li>
+                  <li key={field}>{revisionFieldLabel(field)}</li>
                 ))}
               </ul>
               {hasChangesNotOnPage ? (
