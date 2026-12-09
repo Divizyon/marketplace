@@ -126,7 +126,7 @@ describe("ReviewPreview", () => {
       within(detail).getByRole("heading", { level: 1, name: "Örnek Ürün" }),
     ).toBeInTheDocument();
     expect(within(detail).getByText("Uzun açıklama")).toBeInTheDocument();
-    expect(within(detail).getByRole("link", { name: "Demoyu aç" })).toHaveAttribute(
+    expect(within(detail).getByRole("link", { name: "Canlı demo – Demoyu aç" })).toHaveAttribute(
       "href",
       "https://ornek.com",
     );
@@ -143,6 +143,17 @@ describe("ReviewPreview", () => {
     );
     expect(within(detail).queryByRole("heading", { name: "Ürün ekibi" })).toBeNull();
     expect(within(detail).queryByText("Değişti")).toBeNull();
+  });
+
+  it("bağlantı butonunda vitrindeki gibi tür adı yazar, ekibin başlığı açıklama olur", () => {
+    render(<ReviewPreview preview={base} />);
+    const detail = detailSection();
+    const demo = within(detail).getByRole("link", { name: "Canlı demo – Demoyu aç" });
+    expect(demo).toHaveTextContent(/^Canlı demo$/);
+    expect(within(detail).getByText("Demoyu aç")).toHaveAttribute("aria-hidden", "true");
+    expect(
+      within(detail).getByRole("link", { name: "App Store – App Store'da aç" }),
+    ).toHaveTextContent(/^App Store$/);
   });
 
   it("revizyonda değişen alan ürün sayfasında 'Değişti' rozetiyle işaretlenir", () => {
