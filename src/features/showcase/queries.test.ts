@@ -7,7 +7,9 @@ import {
   listPublicProductLinks,
   listPublicProductMembers,
   listPublishedProducts,
+  listShowcaseFilterOptions,
 } from "./queries";
+import type { ShowcaseQuery } from "./types";
 
 vi.mock("server-only", () => ({}));
 
@@ -22,11 +24,13 @@ const maybeSingle = vi.fn();
 type Query = {
   select: (columns: string) => Query;
   eq: (column: string, value: unknown) => Query;
-  order: (column: string, options: object) => Query;
+  in: (column: string, values: unknown[]) => Query;
+  order: (column: string, options?: object) => Query;
 };
 const query = {
   select: vi.fn<Query["select"]>().mockReturnThis(),
   eq: vi.fn<Query["eq"]>().mockReturnThis(),
+  in: vi.fn<Query["in"]>().mockReturnThis(),
   order: vi.fn().mockReturnThis(),
   limit,
   maybeSingle,
@@ -57,8 +61,42 @@ describe("listPublishedProducts", () => {
       "id, slug, name, summary, category, maturity",
     );
     expect(query.eq).toHaveBeenCalledExactlyOnceWith("status", "published");
-    expect(query.order).toHaveBeenCalledWith("published_at", { ascending: false });
+    expect(query.order).toHaveBeenNthCalledWith(1, "published_at", { ascending: false });
+    expect(query.order).toHaveBeenNthCalledWith(2, "id");
+    expect(query.in).not.toHaveBeenCalled();
   });
+
+  it("seçilen filtrelerin hepsini uygular, boş filtreyi sorguya eklemez (AC-3.4.1-01)", async () => {
+    limit.mockResolvedValue({ data: [], error: null });
+    const filters: ShowcaseQuery = {
+      category: ["web", "mobile"],
+      maturity: ["beta"],
+      platform: [],
+      source: ["hackathon"],
+      sort: "newest",
+    };
+    await listPublishedProducts(filters);
+
+    expect(query.eq).toHaveBeenCalledExactlyOnceWith("status", "published");
+    expect(query.in).toHaveBeenCalledTimes(3);
+    expect(query.in).toHaveBeenCalledWith("category", ["web", "mobile"]);
+    expect(query.in).toHaveBeenCalledWith("maturity", ["beta"]);
+    expect(query.in).toHaveBeenCalledWith("source", ["hackathon"]);
+  });
+
+  it.each([
+    ["updated", "updated_at", false],
+    ["name", "name_sort_tr", true],
+  ] as const)(
+    "%s sıralamasında %s kolonuna, sonra id'ye göre sıralar",
+    async (sort, column, ascending) => {
+      limit.mockResolvedValue({ data: [], error: null });
+      await listPublishedProducts({ category: [], maturity: [], platform: [], source: [], sort });
+
+      expect(query.order).toHaveBeenNthCalledWith(1, column, { ascending });
+      expect(query.order).toHaveBeenNthCalledWith(2, "id");
+    },
+  );
 
   it("boş alanları doldurur, kimliği ya da adresi olmayan satırı atlar", async () => {
     limit.mockResolvedValue({
@@ -81,6 +119,47 @@ describe("listPublishedProducts", () => {
     await expect(listPublishedProducts()).resolves.toEqual({
       ok: false,
       error: "Ürünler şu an yüklenemiyor.",
+    });
+  });
+});
+
+describe("listShowcaseFilterOptions", () => {
+  it("dört sözlüğü sözlük sırasıyla okur ve seçeneklere çevirir", async () => {
+    query.order
+      .mockResolvedValueOnce({ data: [{ code: "web", label: "Web" }], error: null })
+      .mockResolvedValueOnce({ data: [{ code: "beta", label: "Beta" }], error: null })
+      .mockResolvedValueOnce({ data: [], error: null })
+      .mockResolvedValueOnce({ data: [{ code: "hackathon", label: "Hackathon" }], error: null });
+
+    await expect(listShowcaseFilterOptions()).resolves.toEqual({
+      ok: true,
+      data: {
+        category: [{ value: "web", label: "Web" }],
+        maturity: [{ value: "beta", label: "Beta" }],
+        platform: [],
+        source: [{ value: "hackathon", label: "Hackathon" }],
+      },
+    });
+    expect(from.mock.calls).toEqual([
+      ["categories"],
+      ["maturity_levels"],
+      ["platforms"],
+      ["sources"],
+    ]);
+    expect(query.select).toHaveBeenCalledWith("code, label");
+    expect(query.order).toHaveBeenCalledWith("position");
+  });
+
+  it("bir sözlük okunamazsa kullanıcı mesajı döner", async () => {
+    query.order
+      .mockResolvedValueOnce({ data: [], error: null })
+      .mockResolvedValueOnce({ data: null, error: { message: "permission denied" } })
+      .mockResolvedValueOnce({ data: [], error: null })
+      .mockResolvedValueOnce({ data: [], error: null });
+
+    await expect(listShowcaseFilterOptions()).resolves.toEqual({
+      ok: false,
+      error: "Filtreler şu an yüklenemiyor.",
     });
   });
 });

@@ -4,7 +4,13 @@ import type { ShowcaseProduct } from "../types";
 import { ProductCard } from "./ProductCard";
 import { RetryButton } from "./RetryButton";
 
-export function ProductGridView({ result }: { result: Result<ShowcaseProduct[]> }) {
+type Props = {
+  result: Result<ShowcaseProduct[]>;
+  /** Filtre seçiliyse boş sonuç "hiç ürün yok" değil "eşleşen yok" demektir (AC-3.4.1-02). */
+  filtered?: boolean;
+};
+
+export function ProductGridView({ result, filtered = false }: Props) {
   if (!result.ok) {
     return (
       <div className="stack">
@@ -16,7 +22,13 @@ export function ProductGridView({ result }: { result: Result<ShowcaseProduct[]> 
     );
   }
   if (result.data.length === 0) {
-    return <p className="muted">Henüz yayımlanmış ürün yok.</p>;
+    return filtered ? (
+      <p className="muted" role="status">
+        Seçilen filtrelerle eşleşen ürün bulunamadı.
+      </p>
+    ) : (
+      <p className="muted">Henüz yayımlanmış ürün yok.</p>
+    );
   }
 
   return (
