@@ -86,6 +86,9 @@ const detailSection = () => screen.getByRole("region", { name: "Ziyaretçinin g�
 
 const NOT_ON_PAGE_NOTE = "Bazı değişen alanlar ürün sayfasında görünmüyor.";
 const panel = () => screen.getByRole("complementary", { name: "İnceleme kontrolleri" });
+// İnceleme bildirimi (ReviewActions) başlık alanındadır. Sorgu oraya daraltılır: ürün sayfasındaki
+// diğer role="status" öğeleri (ör. destek e-postası kopyalama sonucu) bildirimle karışmaz.
+const header = () => screen.getByRole("banner");
 
 describe("ReviewPreview", () => {
   it("kuyruğa dönüş linki ve incelemedeki başvuruda etkin onay/ret butonları (T-020/T-021) gösterir", () => {
@@ -96,7 +99,7 @@ describe("ReviewPreview", () => {
     );
     expect(screen.getByRole("button", { name: "Onayla ve yayımla" })).toBeEnabled();
     expect(screen.getByRole("button", { name: "Geri çevir" })).toBeEnabled();
-    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expect(within(header()).queryByRole("status")).not.toBeInTheDocument();
   });
 
   it("başlıkta ürün adı ve başvuru türü görünür", () => {
@@ -292,7 +295,7 @@ describe("ReviewPreview", () => {
         }}
       />,
     );
-    expect(screen.getByRole("status")).toHaveTextContent("Başvuru geri çekildi.");
+    expect(within(header()).getByRole("status")).toHaveTextContent("Başvuru geri çekildi.");
     expect(screen.getByRole("button", { name: "Onayla ve yayımla" })).toBeDisabled();
   });
 

@@ -46,7 +46,7 @@ describe("ProductDetail", () => {
           { id: "img-1", url: "https://depo.ornek.com/imzali-1" },
           { id: "img-2", url: null },
         ]}
-        video_url="https://www.youtube.com/watch?v=ornek"
+        video_url="https://www.youtube.com/watch?v=dQw4w9WgXcQ"
         links={[{ link_type: "live_demo", title: "Canlı Demo", url: "https://ornek.com" }]}
         members={[
           { user_id: "u1", name: "Deneme Kişi", project_role_label: "Geliştirici" },
@@ -57,20 +57,79 @@ describe("ProductDetail", () => {
     );
 
     expect(screen.getAllByRole("img")).toHaveLength(1);
-    expect(screen.getByRole("link", { name: "Videoyu izle" })).toHaveAttribute(
-      "href",
-      "https://www.youtube.com/watch?v=ornek",
+    expect(screen.getByTitle("Örnek Ürün tanıtım videosu")).toHaveAttribute(
+      "src",
+      "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ",
     );
-    expect(screen.getByRole("link", { name: "Canlı Demo" })).toHaveAttribute(
-      "rel",
-      "noopener noreferrer",
-    );
+    const demo = screen.getByRole("link", { name: "Canlı Demo" });
+    expect(demo).toHaveAttribute("rel", "noopener noreferrer");
+    expect(demo).toHaveAttribute("target", "_blank");
+    expect(screen.getByRole("button", { name: /adresini kopyala/ })).toBeInTheDocument();
     expect(screen.getByText("Deneme Kişi")).toBeInTheDocument();
     expect(screen.getByText("Ekip üyesi")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "destek@ornek.com" })).toHaveAttribute(
       "href",
       "mailto:destek@ornek.com",
     );
+  });
+
+  it("bağlantıyı tür etiketiyle buton olarak çizer, başlığı altında gösterir (AC-3.2.1-01, AC-1.2.2-05)", () => {
+    render(
+      <ProductDetail
+        product={base}
+        links={[
+          {
+            link_type: "live_demo",
+            label: "Canlı Demo",
+            title: "Uygulamayı dene",
+            url: "https://ornek.com",
+          },
+          { link_type: "docs", title: "Belgeler", url: "https://ornek.com/belge" },
+        ]}
+      />,
+    );
+
+    // Butonda tür etiketi; başlık altta her zaman görünür, ekran okuyucu ikisini birlikte okur.
+    const demo = screen.getByRole("link", { name: "Canlı Demo – Uygulamayı dene" });
+    expect(demo).toHaveTextContent(/^Canlı Demo$/);
+    expect(demo).toHaveAttribute("target", "_blank");
+    expect(screen.getByText("Uygulamayı dene")).toBeVisible();
+    // Etiket verilmezse başlık yazar, açıklama tekrarlanmaz.
+    expect(screen.getByRole("link", { name: "Belgeler" })).not.toHaveAttribute("aria-label");
+    expect(screen.getAllByText("Belgeler")).toHaveLength(1);
+  });
+
+  it("Loom videosunu sayfa içinde oynatır (AC-3.2.1-02)", () => {
+    render(
+      <ProductDetail product={base} video_url="https://www.loom.com/share/0123456789abcdef" />,
+    );
+    expect(screen.getByTitle("Örnek Ürün tanıtım videosu")).toHaveAttribute(
+      "src",
+      "https://www.loom.com/embed/0123456789abcdef",
+    );
+  });
+
+  it("YouTube/Loom kuralına uymayan videoyu ve boş e-postayı çizmez (AC-3.2.1-04)", () => {
+    const { container } = render(
+      <ProductDetail product={base} video_url="https://vimeo.com/123456" support_email="   " />,
+    );
+    expect(screen.queryByText("Tanıtım videosu")).not.toBeInTheDocument();
+    expect(screen.queryByText("Destek")).not.toBeInTheDocument();
+    expect(container.querySelector("iframe")).toBeNull();
+  });
+
+  it("kimliği olmayan ekip üyesini rolüyle gösterir (vitrin, AC-3.2.1-03)", () => {
+    render(
+      <ProductDetail
+        product={base}
+        members={[
+          { name: null, project_role_label: "Frontend" },
+          { name: null, project_role_label: null },
+        ]}
+      />,
+    );
+    expect(screen.getAllByText("Ekip üyesi")).toHaveLength(2);
+    expect(screen.getByText("· Frontend")).toBeInTheDocument();
   });
 
   it("platform ve partner verilince satırlarını gösterir, verilmezse çizmez", () => {

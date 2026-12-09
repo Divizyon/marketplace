@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { ProductLinks } from "@/features/showcase/components/ProductLinks";
 import { ShowcaseProductDetail } from "@/features/showcase/components/ShowcaseProductDetail";
 import { getPublicProductBySlug } from "@/features/showcase/queries";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
@@ -44,15 +43,14 @@ async function ProductContent({ params }: Params) {
   switch (result.data.kind) {
     case "found":
       return (
-        <>
-          <ShowcaseProductDetail
-            productId={result.data.productId}
-            product={result.data.product}
-            platform={result.data.platform}
-            partnerId={result.data.partnerId}
-          />
-          <ProductLinks productId={result.data.productId} />
-        </>
+        <ShowcaseProductDetail
+          productId={result.data.productId}
+          product={result.data.product}
+          platform={result.data.platform}
+          partnerId={result.data.partnerId}
+          videoUrl={result.data.videoUrl}
+          supportEmail={result.data.supportEmail}
+        />
       );
     case "not_found":
       notFound();
