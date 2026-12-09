@@ -46,14 +46,18 @@ export type RejectProductRevisionArgs = {
   p_rejected_fields: string[] | null;
 };
 
+type DecisionFunctions = {
+  publish_product: { Args: PublishProductArgs; Returns: string | null };
+  approve_product_revision: { Args: ApproveProductRevisionArgs; Returns: string | null };
+  reject_product: { Args: RejectProductArgs; Returns: string | null };
+  reject_product_revision: { Args: RejectProductRevisionArgs; Returns: string | null };
+};
+
 type DatabaseWithDecisionFunctions = Omit<Database, "marketplace"> & {
   marketplace: Omit<Database["marketplace"], "Functions"> & {
-    Functions: Database["marketplace"]["Functions"] & {
-      publish_product: { Args: PublishProductArgs; Returns: string | null };
-      approve_product_revision: { Args: ApproveProductRevisionArgs; Returns: string | null };
-      reject_product: { Args: RejectProductArgs; Returns: string | null };
-      reject_product_revision: { Args: RejectProductRevisionArgs; Returns: string | null };
-    };
+    // Üretilen RPC tipleri, SQL imzasındaki geçerli null argümanları ve sonuçları içermez.
+    Functions: Omit<Database["marketplace"]["Functions"], keyof DecisionFunctions> &
+      DecisionFunctions;
   };
 };
 
