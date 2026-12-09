@@ -117,6 +117,62 @@ export async function listPublicGallery(productId: string): Promise<Result<Produ
   return ok(keys.map((key) => ({ id: key, url: urls.get(key) ?? null })));
 }
 
+/** Paylaşım önizlemesinde dönen kapak görseli. */
+export type CoverImage = { body: ArrayBuffer; contentType: string };
+
+// Yükleme yalnızca bu biçimleri kabul eder (product-submission · processImage).
+const COVER_CONTENT_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
+const COVER_FETCH_TIMEOUT_MS = 10_000;
+
+/**
+ * Paylaşım önizlemesi için onaylı kapak görselinin kendisi (AC-3.1.1-03). Çağıran ürünün Yayında ya da
+ * Arşivlendi olduğunu `getPublicProductBySlug` ile kontrol etmiş olmalıdır.
+ * Kapak `public_product_images` görünümünden okunur (revizyon görseli burada yoktur, §4.4). İmzalı
+ * Storage adresi sunucuda kalır: görsel sunucuda çekilir ve baytları döner, adres dışarı verilmez.
+ * Kapak yoksa ya da imzası üretilemiyorsa `null` döner.
+ */
+export async function getPublicCoverImage(productId: string): Promise<Result<CoverImage | null>> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .schema("marketplace")
+    .from("public_product_images")
+    .select("storage_key")
+    .eq("product_id", productId)
+    .eq("kind", "cover")
+    .order("position", { ascending: true })
+    .limit(1);
+
+  if (error) {
+    console.error("[showcase] getPublicCoverImage:", error.message);
+    return fail("Kapak görseli şu an yüklenemiyor.");
+  }
+
+  const key = data[0]?.storage_key;
+  if (!key) return ok(null);
+  const url = (await signStorageKeys(supabase, [key])).get(key);
+  if (!url) return ok(null);
+
+  try {
+    const response = await fetch(url, {
+      cache: "no-store",
+      redirect: "error",
+      signal: AbortSignal.timeout(COVER_FETCH_TIMEOUT_MS),
+    });
+    const contentType = response.headers.get("content-type")?.split(";")[0]?.trim() ?? "";
+    if (!response.ok || !COVER_CONTENT_TYPES.has(contentType)) {
+      console.error("[showcase] getPublicCoverImage: yanıt", response.status, contentType);
+      return fail("Kapak görseli şu an yüklenemiyor.");
+    }
+    return ok({ body: await response.arrayBuffer(), contentType });
+  } catch (cause) {
+    console.error(
+      "[showcase] getPublicCoverImage:",
+      cause instanceof Error ? cause.message : cause,
+    );
+    return fail("Kapak görseli şu an yüklenemiyor.");
+  }
+}
+
 /** Detayda gösterilen sözlük etiketleri. Bulunamayan değer `null` döner ve satırı çizilmez. */
 export type ProductLabels = { platform: string | null; partner: string | null };
 

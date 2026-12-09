@@ -10,9 +10,8 @@ type Params = { params: Promise<{ slug: string }> };
 
 /**
  * Arşivlendi ürün doğrudan bağlantıyla açılır ama indekslenmez (AC-3.1.1-04).
- * Paylaşım önizlemesinde ürün adı ve özet görünür (AC-3.1.1-03).
- * TODO: önizlemede kapak görseli. İmzalı URL kısa ömürlü olduğu için paylaşılan önizlemede süresi
- * dolabilir; nasıl sunulacağı Tech Lead'e soruldu.
+ * Paylaşım önizlemesinde ürün adı ve özet görünür (AC-3.1.1-03); kapak görselini aynı klasördeki
+ * `opengraph-image.tsx` sabit bir adresle verir, Next.js `og:image`'i oradan ekler.
  * Sorgu sayfayla paylaşılır (`cache`, queries.ts). Botlar metadata'yı akış olmadan <head>'de alır.
  */
 export async function generateMetadata({ params }: Params): Promise<Metadata> {

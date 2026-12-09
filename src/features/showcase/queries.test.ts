@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   getProductLabels,
+  getPublicCoverImage,
   getPublicProductBySlug,
   listPublicGallery,
   listPublicProductLinks,
@@ -182,6 +183,76 @@ describe("listPublicGallery", () => {
     await expect(listPublicGallery(PRODUCT_ID)).resolves.toEqual({
       ok: false,
       error: "Görseller şu an yüklenemiyor.",
+    });
+    expect(signStorageKeys).not.toHaveBeenCalled();
+  });
+});
+
+describe("getPublicCoverImage", () => {
+  const fetchMock = vi.fn();
+  beforeEach(() => {
+    vi.stubGlobal("fetch", fetchMock);
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    fetchMock.mockReset();
+  });
+
+  function coverRow(storage_key: string | null) {
+    limit.mockResolvedValueOnce({ data: storage_key ? [{ storage_key }] : [], error: null });
+  }
+
+  it("kapağı public_product_images'tan okur, sunucuda çekip baytlarını döndürür", async () => {
+    coverRow("p/kapak.webp");
+    signStorageKeys.mockResolvedValueOnce(new Map([["p/kapak.webp", "https://imza.test/k"]]));
+    fetchMock.mockResolvedValueOnce(
+      new Response(new Uint8Array([1, 2, 3]), { headers: { "content-type": "image/webp" } }),
+    );
+
+    const result = await getPublicCoverImage(PRODUCT_ID);
+
+    expect(result.ok && result.data?.contentType).toBe("image/webp");
+    expect(result.ok && result.data && new Uint8Array(result.data.body)).toEqual(
+      new Uint8Array([1, 2, 3]),
+    );
+    expect(from).toHaveBeenCalledExactlyOnceWith("public_product_images");
+    expect(query.eq).toHaveBeenCalledWith("product_id", PRODUCT_ID);
+    expect(query.eq).toHaveBeenCalledWith("kind", "cover");
+    expect(fetchMock).toHaveBeenCalledWith(
+      "https://imza.test/k",
+      expect.objectContaining({ cache: "no-store", redirect: "error" }),
+    );
+  });
+
+  it("kapak yoksa ya da imzalanamazsa null döner, görsel çekilmez", async () => {
+    coverRow(null);
+    await expect(getPublicCoverImage(PRODUCT_ID)).resolves.toEqual({ ok: true, data: null });
+
+    coverRow("p/k.jpg");
+    signStorageKeys.mockResolvedValueOnce(new Map([["p/k.jpg", null]]));
+    await expect(getPublicCoverImage(PRODUCT_ID)).resolves.toEqual({ ok: true, data: null });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("görsel olmayan ya da başarısız yanıtta hata döner", async () => {
+    coverRow("p/k.jpg");
+    signStorageKeys.mockResolvedValueOnce(new Map([["p/k.jpg", "https://imza.test/k"]]));
+    fetchMock.mockResolvedValueOnce(
+      new Response("<html>", { headers: { "content-type": "text/html" } }),
+    );
+    await expect(getPublicCoverImage(PRODUCT_ID)).resolves.toMatchObject({ ok: false });
+
+    coverRow("p/k.jpg");
+    signStorageKeys.mockResolvedValueOnce(new Map([["p/k.jpg", "https://imza.test/k"]]));
+    fetchMock.mockRejectedValueOnce(new Error("zaman aşımı"));
+    await expect(getPublicCoverImage(PRODUCT_ID)).resolves.toMatchObject({ ok: false });
+  });
+
+  it("okuma hatasında imza üretmez", async () => {
+    limit.mockResolvedValueOnce({ data: null, error: { message: "boom" } });
+    await expect(getPublicCoverImage(PRODUCT_ID)).resolves.toEqual({
+      ok: false,
+      error: "Kapak görseli şu an yüklenemiyor.",
     });
     expect(signStorageKeys).not.toHaveBeenCalled();
   });
