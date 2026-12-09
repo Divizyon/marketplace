@@ -1,4 +1,5 @@
 import type { FormState } from "@/shared/result";
+import type { ProductDraft } from "@/shared/product-rules/fields";
 import type { ProductStatus } from "@/shared/product-status";
 import type { OpenRevisionStatus } from "./revision-types";
 

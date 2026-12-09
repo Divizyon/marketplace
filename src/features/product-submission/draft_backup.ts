@@ -200,6 +200,8 @@ export function useDraftRecovery({
   // Yerelden bulunan hedef sunucuda doğrulanır; ilk kaydın kendi yönlendirmesi doğrulanmaz.
   const [verify_continue, set_verify_continue] = useState(false);
   const [pending_backup, set_pending_backup] = useState<BackupEntry>();
+  // Hedefi düzenlenemeyen ürünün kaydedilmemiş yedeği: kullanıcı karar verene dek silinmez.
+  const [orphan_backup, set_orphan_backup] = useState<BackupEntry>();
   const entries = useRef<{ editor_id?: string; own?: BackupEntry; recovered?: BackupEntry }>({});
   const last_values = useRef<ProductDraft | undefined>(undefined);
   const base_updated_at = useRef(initial?.updatedAt ?? null);
@@ -309,13 +311,32 @@ export function useDraftRecovery({
     if (persist(draft_values(new FormData(form))) && !initial) set_continue_at(version.id);
   }
 
-  // Hedef düzenlenemiyor: kayıt silinir, kullanıcı boş yeni formla devam eder, eski adrese dönülmez.
+  // Hedef düzenlenemiyor: yalnız yönlendirme kaydı silinir, form boş açılır, eski adrese dönülmez.
+  // Gerçek yedek silinmez; kullanıcı aktarma ya da vazgeçme kararını verene dek ayrı tutulur.
   function drop_continue() {
-    if (owner_id && continue_at) remove_draft_nav(owner_id, continue_at);
-    remove_draft_backup(entries.current.recovered);
+    if (owner_id && continue_at) {
+      remove_draft_nav(owner_id, continue_at);
+      const orphan = entries.current.recovered ?? read_draft_backup(owner_id, continue_at);
+      if (orphan) set_orphan_backup(orphan);
+    }
     entries.current.recovered = undefined;
     set_continue_at(undefined);
     set_verify_continue(false);
+  }
+
+  function adopt_orphan() {
+    if (!orphan_backup) return;
+    const { values } = orphan_backup.backup;
+    restore(values);
+    // Yeni kayıt yazılamazsa eski yedek korunur.
+    if (!persist(values)) return;
+    remove_draft_backup(orphan_backup);
+    set_orphan_backup(undefined);
+  }
+
+  function discard_orphan() {
+    remove_draft_backup(orphan_backup);
+    set_orphan_backup(undefined);
   }
 
   function choose_local() {
@@ -349,6 +370,9 @@ export function useDraftRecovery({
     continue_at,
     verify_continue,
     drop_continue,
+    orphan_backup: Boolean(orphan_backup),
+    adopt_orphan,
+    discard_orphan,
     selection,
     record_edit,
     reconcile_save,

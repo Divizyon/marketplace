@@ -612,21 +612,98 @@ describe("ProductForm · düzenleme (US-1.1.2)", () => {
     expect(draft_name()).toHaveValue("");
   });
 
-  it("hedefi düzenlenemeyen, sunucuya ulaşmış yedek de forma yönlendirmez ve silinir", async () => {
-    write_draft_backup(owner_id, "önceki-sekme", {
-      product_id: recovered_id,
-      from_new: true,
-      saved_at: 1,
-      base_updated_at: SAVED_AT,
-      values: { ...VALUES, name: "Hedefi kilitlenen ürün" },
-    });
-    check_draft_target.mockResolvedValue("gone");
-    render(<ProductForm options={OPTIONS} newProductId={NEW_ID} draft_owner_id={owner_id} />);
+  describe("hedef düzenlenemiyorken gerçek yedek", () => {
+    const orphan_values = { ...VALUES, name: "Hedefi kilitlenen ürün" };
+    const put_backup = (editor = "önceki-sekme") =>
+      write_draft_backup(owner_id, editor, {
+        product_id: recovered_id,
+        from_new: true,
+        saved_at: 1,
+        base_updated_at: SAVED_AT,
+        values: orphan_values,
+      });
+    const open_new = () =>
+      render(<ProductForm options={OPTIONS} newProductId={NEW_ID} draft_owner_id={owner_id} />);
 
-    await waitFor(() => expect(read_draft_backup(owner_id)).toBeUndefined());
-    expect(replace_address).not.toHaveBeenCalled();
-    expect(draft_name()).toBeEnabled();
-    expect(draft_name()).toHaveValue("");
+    it.each(["gone"] as const)(
+      "hedef kilitli, silinmiş ya da erişilemez (%s): yönlendirme yok, nav silinir, yedek durur ve bilgi çıkar",
+      async (target) => {
+        put_backup();
+        write_draft_nav(owner_id, recovered_id);
+        check_draft_target.mockResolvedValue(target);
+        open_new();
+
+        const group = await screen.findByRole("group", { name: "Kaydedilmemiş yedek" });
+        expect(group).toHaveTextContent(
+          "Bu ürün artık düzenlenemiyor; kaydedilmemiş değişiklikleriniz bu cihazda saklanıyor",
+        );
+        expect(read_draft_nav(owner_id)).toBeUndefined();
+        expect(read_draft_backup(owner_id)?.backup.values.name).toBe("Hedefi kilitlenen ürün");
+        expect(replace_address).not.toHaveBeenCalled();
+        expect(draft_name()).toHaveValue("");
+      },
+    );
+
+    it("yalnız gerçek yedek varken de (nav yok) yedek silinmez", async () => {
+      put_backup();
+      check_draft_target.mockResolvedValue("gone");
+      open_new();
+      await screen.findByRole("group", { name: "Kaydedilmemiş yedek" });
+      expect(read_draft_backup(owner_id)).toBeDefined();
+      expect(replace_address).not.toHaveBeenCalled();
+    });
+
+    it("boş formda yazmak korunan yedeği silmez", async () => {
+      put_backup();
+      check_draft_target.mockResolvedValue("gone");
+      open_new();
+      await screen.findByRole("group", { name: "Kaydedilmemiş yedek" });
+      await userEvent.type(draft_name(), "Yeni");
+      expect(
+        localStorage.getItem(`marketplace:draft:v1:${owner_id}:${recovered_id}:önceki-sekme`),
+      ).not.toBeNull();
+    });
+
+    it("iki sekme: A yönlendirme kaydı yazarken B'nin yerel yedeği korunur", async () => {
+      put_backup("sekme-b");
+      write_draft_nav(owner_id, recovered_id); // A ilk kaydı yaptı
+      check_draft_target.mockResolvedValue("gone"); // hedef bu arada incelemeye geçti
+      open_new();
+      await screen.findByRole("group", { name: "Kaydedilmemiş yedek" });
+      expect(read_draft_nav(owner_id)).toBeUndefined();
+      expect(read_draft_backup(owner_id)?.backup.values.name).toBe("Hedefi kilitlenen ürün");
+    });
+
+    it("yalnız nav kaydı varsa uyarı çıkmaz", async () => {
+      write_draft_nav(owner_id, recovered_id);
+      check_draft_target.mockResolvedValue("gone");
+      open_new();
+      await waitFor(() => expect(read_draft_nav(owner_id)).toBeUndefined());
+      expect(screen.queryByRole("group", { name: "Kaydedilmemiş yedek" })).toBeNull();
+    });
+
+    it("'Yedeği sil' açıkça vazgeçmektir: yedek silinir", async () => {
+      put_backup();
+      check_draft_target.mockResolvedValue("gone");
+      open_new();
+      await screen.findByRole("group", { name: "Kaydedilmemiş yedek" });
+      await userEvent.click(screen.getByRole("button", { name: "Yedeği sil" }));
+      expect(read_draft_backup(owner_id)).toBeUndefined();
+      expect(screen.queryByRole("group", { name: "Kaydedilmemiş yedek" })).toBeNull();
+    });
+
+    it("'Yeni forma aktar' değerleri yeni forma yükler ve yedeği yeni kayda dönüştürür", async () => {
+      put_backup();
+      check_draft_target.mockResolvedValue("gone");
+      open_new();
+      await screen.findByRole("group", { name: "Kaydedilmemiş yedek" });
+      await userEvent.click(screen.getByRole("button", { name: "Yeni forma aktar" }));
+      expect(draft_name()).toHaveValue("Hedefi kilitlenen ürün");
+      const kept = read_draft_backup(owner_id);
+      expect(kept?.backup.product_id).toBe(NEW_ID);
+      expect(kept?.backup.values.name).toBe("Hedefi kilitlenen ürün");
+      expect(screen.queryByRole("group", { name: "Kaydedilmemiş yedek" })).toBeNull();
+    });
   });
 
   it("yönlendirme kaydı tek kullanımlıktır: düzenleme ekranı açılınca silinir, sonraki yeni ürün ziyaretinde yönlendirme olmaz", async () => {

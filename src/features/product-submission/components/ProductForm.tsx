@@ -352,6 +352,19 @@ export function ProductForm({
           </button>
         </div>
       ) : null}
+      {recovery.orphan_backup ? (
+        <div className="stack" role="group" aria-label="Kaydedilmemiş yedek">
+          <p>
+            Bu ürün artık düzenlenemiyor; kaydedilmemiş değişiklikleriniz bu cihazda saklanıyor.
+          </p>
+          <button type="button" onClick={recovery.adopt_orphan}>
+            Yeni forma aktar
+          </button>
+          <button type="button" onClick={recovery.discard_orphan}>
+            Yedeği sil
+          </button>
+        </div>
+      ) : null}
       {recovery.continue_at ? (
         <Draft_address
           product_id={recovery.continue_at}
