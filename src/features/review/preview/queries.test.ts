@@ -82,7 +82,16 @@ const productRow = {
     { id: "img-g1", kind: "gallery", position: 1, storage_key: "products/p1/gallery-1.webp" },
   ],
   product_technologies: [{ technology_code: "react" }, { technology_code: "postgres" }],
+  // Yalnızca proje rolü okunur; biri seçilmemiş.
+  product_members: [{ project_role: "dev" }, { project_role: null }],
 };
+
+type Preview = Awaited<ReturnType<typeof found>>;
+/** Tamam olmayan maddeler: [id, durum, mesaj]. */
+const problems = (preview: Preview) =>
+  preview.checklist
+    .filter((item) => item.state !== "done")
+    .map((item) => [item.id, item.state, item.message]);
 
 function seed(overrides: Record<string, TableResult> = {}) {
   results = {
@@ -148,8 +157,9 @@ describe("getReviewPreview · okuma", () => {
     expect(columns).toContain("product_links(link_type, title, url, check_status, checked_at)");
     expect(columns).toContain("product_images(id, kind, position, storage_key)");
     expect(columns).toContain("product_technologies(technology_code)");
-    // Ekip okunmaz: görünürlük kararı açık (A1).
-    expect(columns).not.toContain("product_members");
+    // Ekipten yalnızca proje rolü: ad, Ürün Sahibi ve ortak.users okunmaz (görünürlük kararı açık).
+    expect(columns).toContain("product_members(project_role)");
+    expect(columns).not.toMatch(/is_owner|user_id/);
     expect(products.eq).toHaveBeenCalledWith("id", PRODUCT_ID);
     expect(products.eq).toHaveBeenCalledWith("is_deleted", false);
     expect(builders["marketplace.public_products"]).toBeUndefined();
@@ -218,12 +228,82 @@ describe("getReviewPreview · okuma", () => {
     );
   });
 
-  it("zorunlu alanlar ortak gönderim kuralıyla denetlenir", async () => {
-    expect((await found()).submission_errors).toEqual([
-      "Özet en az 20 karakter olmalı.",
-      "Açıklama en az 300 karakter olmalı.",
+  it("kontrol listesi ortak değerlendirmeyle kurulur; nötr mesaj, düzenleme hedefi yok", async () => {
+    const preview = await found();
+    expect(preview.checklist.map((item) => item.id)).toEqual([
+      "name",
+      "summary",
+      "description",
+      "category",
+      "platform",
+      "source",
+      "slug",
+      "links",
+      "cover",
+      "gallery",
+      "members",
     ]);
+    expect(problems(preview)).toEqual([
+      ["summary", "invalid", "Özet en az 20 karakter olmalı."],
+      ["description", "invalid", "Açıklama en az 300 karakter olmalı."],
+      ["members", "missing", "1 üyenin proje rolü seçilmemiş."],
+    ]);
+    expect(JSON.stringify(preview.checklist)).not.toMatch(/target|\/products\/|focus=team/);
+  });
 
+  it("kapak ve galeri eksikse kontrol listesi gösterir", async () => {
+    seed({
+      "marketplace.products": {
+        data: {
+          ...productRow,
+          product_images: [{ id: "g", kind: "gallery", position: 1, storage_key: "k" }],
+        },
+        error: null,
+      },
+    });
+    expect(problems(await found()).filter(([id]) => id === "cover" || id === "gallery")).toEqual([
+      ["cover", "missing", "Kapak görseli yok."],
+      ["gallery", "missing", "Galeride 1 görsel var, en az 2 gerekli."],
+    ]);
+  });
+
+  it("ekip satırı dönmezse (RLS) ekip maddesi 'okunamadı', 'üye yok' değil", async () => {
+    seed({ "marketplace.products": { data: { ...productRow, product_members: [] }, error: null } });
+    const members = (await found()).checklist.find((item) => item.id === "members");
+    expect(members).toEqual({
+      id: "members",
+      label: "Ürün ekibi ve proje rolleri",
+      state: "pending",
+      message: "Ürün ekibi okunamadı.",
+    });
+  });
+
+  it("kontrol edilmemiş bağlantıda bağlantı maddesi bekler", async () => {
+    seed({
+      "marketplace.products": {
+        data: {
+          ...productRow,
+          product_links: [
+            {
+              link_type: "app_store",
+              title: "a",
+              url: "https://a",
+              check_status: null,
+              checked_at: null,
+            },
+          ],
+        },
+        error: null,
+      },
+    });
+    expect(problems(await found())).toContainEqual([
+      "links",
+      "pending",
+      "Bağlantı kontrolü henüz sonuçlanmadı.",
+    ]);
+  });
+
+  it("alan kuralları: eksik sayfa adresi", async () => {
     seed({
       "marketplace.products": {
         data: {
@@ -231,11 +311,12 @@ describe("getReviewPreview · okuma", () => {
           summary: "Yirmi karakterden uzun bir özet",
           description: "a".repeat(300),
           slug: null,
+          product_members: [{ project_role: "dev" }],
         },
         error: null,
       },
     });
-    expect((await found()).submission_errors).toEqual(["Sayfa adresi zorunludur."]);
+    expect(problems(await found())).toEqual([["slug", "missing", "Sayfa adresi zorunludur."]]);
   });
 
   it("sözlük okunamazsa önizleme açılır; etiket kod olur", async () => {
@@ -283,7 +364,11 @@ describe("getReviewPreview · revizyon (AC-2.2.1-04)", () => {
     expect(preview.changed_fields).toEqual(["summary"]);
     expect(preview.product.name).toBe("Örnek Ürün");
     // Zorunlu alanlar yayına çıkacak (düzenlenmiş) değerlerle denetlenir.
-    expect(preview.submission_errors).toContain("Özet en az 20 karakter olmalı.");
+    expect(problems(preview)).toContainEqual([
+      "summary",
+      "invalid",
+      "Özet en az 20 karakter olmalı.",
+    ]);
   });
 
   it("geri çekilmiş revizyon: butonlar pasif ve bilgilendirme", async () => {
@@ -323,7 +408,9 @@ describe("getReviewPreview · revizyon (AC-2.2.1-04)", () => {
         error: null,
       },
     });
-    expect((await found()).submission_errors).toEqual(["Özet zorunludur."]);
+    const checked = problems(await found());
+    expect(checked).toContainEqual(["summary", "missing", "Özet zorunludur."]);
+    expect(checked.map(([id]) => id)).not.toContain("description");
   });
 
   it("revizyon okunamazsa hata mesajı döner", async () => {

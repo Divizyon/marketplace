@@ -8,9 +8,15 @@ import {
   type ProductStatus,
 } from "@/shared/product-status";
 import { signStorageKeys } from "@/shared/product-images/signed-urls";
-import { checkProductSubmission } from "@/shared/product-rules/fields";
+import { LINK_TYPES, type LinkType } from "@/shared/product-rules/links";
+import {
+  buildSubmissionChecklist,
+  type ChecklistLink,
+  type TeamSummary,
+} from "@/shared/product-rules/submission-checklist";
 import { fail, ok, type Result } from "@/shared/result";
 import type { RevisionField, RevisionValues } from "@/shared/revision/revision-fields";
+import { toReviewChecklist } from "./checklist";
 import { buildRevisionPreview } from "./revision-preview";
 import { resolvePreviewState } from "./review-state";
 import type { LinkCheckStatus, PreviewContent, PreviewLink, ReviewPreviewLookup } from "./types";
@@ -28,7 +34,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  * (`diffRevision`) tüm REVISION_FIELDS değerlerini istediği için okunur.
  */
 const PRODUCT_COLUMNS =
-  "id, slug, name, summary, description, category, platform, source, partner_id, support_email, status, maturity, updated_at, video_url, product_links(link_type, title, url, check_status, checked_at), product_images(id, kind, position, storage_key), product_technologies(technology_code)" as const;
+  "id, slug, name, summary, description, category, platform, source, partner_id, support_email, status, maturity, updated_at, video_url, product_links(link_type, title, url, check_status, checked_at), product_images(id, kind, position, storage_key), product_technologies(technology_code), product_members(project_role)" as const;
 
 const REVISION_COLUMNS = "id, status, submitted_at, changes" as const;
 
@@ -39,6 +45,23 @@ function byKindThenPosition(
 ): number {
   if (a.kind !== b.kind) return a.kind === "cover" ? -1 : 1;
   return a.position - b.position;
+}
+
+function isLinkType(value: string): value is LinkType {
+  return (LINK_TYPES as readonly string[]).includes(value);
+}
+
+/**
+ * Kontrol listesi için ekip özeti; yalnızca proje rolü okunur (ad, `is_owner` ve `ortak.users`
+ * okunmaz). Her üründe bir Ürün Sahibi olduğundan 0 satır, Program Ekibi okumasının RLS ile
+ * süzüldüğü anlamına gelir (dev'de teyit bekliyor): "okunamadı" (`null`), "üye yok" değil.
+ */
+function toTeamSummary(rows: readonly { project_role: string | null }[]): TeamSummary | null {
+  if (rows.length === 0) return null;
+  return {
+    memberCount: rows.length,
+    missingRoleCount: rows.filter((member) => !member.project_role).length,
+  };
 }
 
 function isProductStatus(value: string): value is ProductStatus {
@@ -180,13 +203,38 @@ export async function getReviewPreview(productId: string): Promise<Result<Review
     checked = preview.edited;
   }
 
-  // Zorunlu alanlar (shared/product-rules): ürün ekibinin gönderimde gördüğü kuralın aynısı.
-  // Revizyonda onaydan sonra yayına çıkacak değerler denetlenir; slug ve maturity revizyona girmez.
-  // TODO(T-058 kalan PR): görsel kuralları (GALLERY_LIMITS, submission-checklist) shared'a gelince
-  // eklenecek; şimdilik kapak ve galeri denetlenmez.
-  const submission_errors = Object.values(
-    checkProductSubmission({ ...checked, slug: row.slug, maturity: row.maturity }),
-  ).filter((message): message is string => Boolean(message));
+  // Kontrol listesi (shared/product-rules): ürün ekibinin gönderimde gördüğü değerlendirmenin
+  // aynısı. Revizyonda onaydan sonra yayına çıkacak değerler denetlenir; slug revizyona girmez.
+  // Bağlantılar, görseller ve ekip revizyona girmez: kayıttaki hâlleri denetlenir.
+  const checklistLinks: ChecklistLink[] = row.product_links.flatMap((link) =>
+    isLinkType(link.link_type)
+      ? [{ link_type: link.link_type, check_status: toCheckStatus(link.check_status) }]
+      : [],
+  );
+  const team = toTeamSummary(row.product_members ?? []);
+  const checklist = toReviewChecklist(
+    buildSubmissionChecklist({
+      productId: row.id,
+      fields: {
+        name: checked.name,
+        summary: checked.summary,
+        description: checked.description,
+        category: checked.category,
+        platform: checked.platform,
+        source: checked.source,
+        slug: row.slug,
+        partner_id: checked.partner_id,
+      },
+      links: checklistLinks,
+      images: row.product_images.map((image) => ({ kind: image.kind })),
+      imagesUploading: false,
+      team,
+    }),
+    {
+      galleryCount: row.product_images.filter((image) => image.kind === "gallery").length,
+      missingRoleCount: team?.missingRoleCount ?? 0,
+    },
+  );
 
   // Görseller: yetki fonksiyonun başında denetlendi (requireProgramTeam); imza kullanıcının
   // oturumuyla üretilir, Storage kuralı ayrıca uygulanır. Üretilemeyen URL `null`, çizilmez.
@@ -209,7 +257,7 @@ export async function getReviewPreview(productId: string): Promise<Result<Review
       },
       content,
       changed_fields,
-      submission_errors,
+      checklist,
       state: resolvePreviewState(row.status, latestRevision?.status ?? null),
       revision: latestRevision
         ? {

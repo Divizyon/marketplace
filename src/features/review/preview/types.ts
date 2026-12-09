@@ -1,5 +1,6 @@
 import type { Maturity, ProductStatus } from "@/shared/product-status";
 import type { RevisionField } from "@/shared/revision/revision-fields";
+import type { ReviewChecklistItem } from "./checklist";
 
 /**
  * Önizleme tipleri. Feature'lar arası import yok (Tech Lead, 7 Ara): product-submission'daki
@@ -64,8 +65,8 @@ export type ReviewPreviewData = {
   content: PreviewContent;
   /** Bekleyen revizyonda `diffRevision` sonucu; diğer durumlarda boş. */
   changed_fields: RevisionField[];
-  /** `checkProductSubmission` hata mesajları; boşsa zorunlu alanlar tamam. Görseller denetlenmez. */
-  submission_errors: string[];
+  /** Ortak kontrol listesi, Program Ekibi görünümünde (düzenleme hedefi yok, nötr mesajlar). */
+  checklist: ReviewChecklistItem[];
   state: PreviewState;
   /** Yayındaki üründe en son revizyon; diğer durumlarda `null`. */
   revision: { id: string; status: string; submitted_at: string | null } | null;

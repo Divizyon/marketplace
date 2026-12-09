@@ -1,9 +1,17 @@
 import { formatDate } from "@/shared/format";
 import { FIELD_LABELS } from "@/shared/product-rules/fields";
 import type { RevisionField } from "@/shared/revision/revision-fields";
+import type { ReviewChecklistItem } from "../checklist";
 import type { PreviewLink, PreviewState } from "../types";
 
 const CHECK_LABELS = { ok: "Erişilebilir", failed: "Erişilemedi" } as const;
+
+const STATE_LABELS = {
+  done: "Tamam",
+  missing: "Eksik",
+  invalid: "Hatalı",
+  pending: "Bekliyor",
+} as const;
 
 /** REVISION_FIELDS içinde olup ProductDetail'in göstermediği, bu yüzden rozet almayan alanlar. */
 const FIELDS_NOT_ON_PAGE: ReadonlySet<RevisionField> = new Set([
@@ -23,19 +31,18 @@ function fieldLabel(field: RevisionField): string {
 
 /**
  * Yan panel (AC-2.2.1-01, AC-2.2.1-04). Bağlantılar için kayıtlı kontrol sonucu gösterilir; önizleme
- * kontrolü yeniden çalıştırmaz (B-15). Zorunlu alanlar ürün ekibinin gönderim kuralıyla
- * (shared/product-rules) denetlenir.
+ * kontrolü yeniden çalıştırmaz (B-15). Kontrol listesi ürün ekibinin gönderim değerlendirmesidir
+ * (shared/product-rules); düzenleme bağlantısı yoktur, yalnızca durum ve mesaj gösterilir.
  */
 export function ReviewSidePanel({
   state,
   links,
   changedFields,
-  submissionErrors,
+  checklist,
 }: {
   state: PreviewState;
   links: PreviewLink[];
-  /** `checkProductSubmission` hata mesajları; boşsa zorunlu alanlar tamam. */
-  submissionErrors: readonly string[];
+  checklist: readonly ReviewChecklistItem[];
   /** Bekleyen revizyonda `diffRevision` ile değişen alanlar. */
   changedFields: readonly RevisionField[];
 }) {
@@ -45,20 +52,14 @@ export function ReviewSidePanel({
     <aside aria-label="İnceleme kontrolleri" className="stack">
       <section aria-labelledby="required-heading" className="stack">
         <h2 id="required-heading">Zorunlu alanlar</h2>
-        {submissionErrors.length > 0 ? (
-          <ul>
-            {submissionErrors.map((message) => (
-              <li key={message}>{message}</li>
-            ))}
-          </ul>
-        ) : (
-          <p>Zorunlu alanlar tamam.</p>
-        )}
-        {/* TODO(T-058 kalan PR): GALLERY_LIMITS ve submission-checklist shared/product-rules'a
-            taşınınca görsel kuralları (kapak, galeri) ayrı commit ile eklenecek. */}
-        <p className="muted">
-          <small>Görsel kuralları (kapak, galeri) bu listede henüz denetlenmiyor.</small>
-        </p>
+        <ul aria-label="Kontrol listesi">
+          {checklist.map((item) => (
+            <li key={item.id} data-state={item.state}>
+              {item.label}: {STATE_LABELS[item.state]}
+              {item.message ? <span className="muted"> · {item.message}</span> : null}
+            </li>
+          ))}
+        </ul>
       </section>
 
       <section aria-labelledby="link-check-heading" className="stack">

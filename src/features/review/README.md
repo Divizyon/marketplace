@@ -27,14 +27,16 @@ vitrinle aynı ortak bileşenlerdir (T-058 PR1, #71): `shared/product-card/Produ
 - **Okuma:** vitrin görünümleri değil, ana tablolar okunur (görünümler yalnızca yayındaki ürünleri
   içerir): `products` (`id, slug, name, summary, description, category, platform, source,
 partner_id, support_email, status, maturity, updated_at, video_url`), gömülü `product_links`,
-  `product_images`, `product_technologies`; yayındaki üründe en son `product_revisions`
+  `product_images`, `product_technologies`, `product_members(project_role)`; yayındaki üründe en son `product_revisions`
   (`id, status, submitted_at, changes`); bağlantı etiketleri için `link_types`. `platform`, `source`,
   `partner_id` ve teknolojiler ekranda gösterilmez, yalnızca revizyon karşılaştırması için okunur.
   Hedef tasarımdaki `get_review_item` RPC'si dev'de yok (envanter v2.1); gelince okumalar onunla
   değiştirilir.
 - **dev'de RLS teyidi bekliyor:** Program Ekibi'nin `pending_review` ürünü ve `pending` revizyonu
-  okuyabildiği teyitli. `product_images`, `product_links` ve `product_technologies` için Program
-  Ekibi okuması teyitli değil; izin yoksa RLS satırları süzer ve liste boş döner, hata vermez.
+  okuyabildiği teyitli. `product_images`, `product_links`, `product_technologies` ve
+  `product_members` için Program Ekibi okuması teyitli değil (teyit Yankı'da); izin yoksa RLS
+  satırları süzer ve liste boş döner, hata vermez. `product_members` 0 satır dönerse ekip maddesi
+  "okunamadı" gösterir: her üründe bir Ürün Sahibi olduğu için 0 satır "üye yok" olamaz.
 - **Kart:** `ProductCard` önizlemede bağlantısız `<div className="card">` içinde çizilir.
 - **Ürün sayfası:** `ProductDetail`'e `images`, `links`, `video_url` ve `support_email` verilir.
 - **Galeri:** `requireProgramTeam()` sonrası `storage_key`'ler `shared/product-images`
@@ -42,10 +44,15 @@ partner_id, support_email, status, maturity, updated_at, video_url`), gömülü 
   listede, ürün düzenleme sayfasıyla aynı sırada: kapak önce, galeri `position` sırasıyla. İmza
   üretilemeyen görsel `url: null` kalır ve çizilmez. Revizyon görsellere girmez; her zaman yayındaki
   görseller gösterilir.
-- **Zorunlu alanlar:** `shared/product-rules` `checkProductSubmission` (#74), ürün ekibinin gönderim
-  kuralıyla aynı. İlk başvuruda kayıttaki, bekleyen revizyonda düzenlenmiş (yayına çıkacak) değerler
-  denetlenir; `slug` ve `maturity` üründen gelir. Görsel kuralları (kapak, galeri) henüz
-  denetlenmez; panelde not ve TODO var (Açık noktalar).
+- **Kontrol listesi:** `shared/product-rules` `buildSubmissionChecklist` (#77), ürün ekibinin
+  gönderim değerlendirmesiyle aynı: zorunlu alanlar, partner (kaynak "Partner projesi" ise),
+  çalışan demo ya da mağaza bağlantısı, kapak, en az 2 galeri görseli, ekip ve proje rolleri.
+  Alanlarda ilk başvuruda kayıttaki, bekleyen revizyonda düzenlenmiş (yayına çıkacak) değerler
+  denetlenir; `slug`, bağlantılar, görseller ve ekip kayıttan gelir. `checklist.ts` maddeleri Program
+  Ekibi görünümüne çevirir: düzenleme hedefi (`target`: `/products/…`, `?focus=team`, görsel
+  çapası) sunucuda atılır; alan mesajları olduğu gibi kalır, bağlantı, görsel ve ekip mesajları
+  ürün ekibine talimat ("ekleyin", "sayfasından seçin") yerine durum bildiren nötr metinle
+  değiştirilir. Panelde her madde için ad, durum (Tamam / Eksik / Hatalı / Bekliyor) ve mesaj var.
 - **Revizyon (AC-2.2.1-04):** yalnızca `pending` revizyonda, yayındaki değerlere `changes` uygulanır
   (`revision-preview.ts`): ekranda onaydan sonra ziyaretçinin göreceği sayfa görünür.
   `highlightedFields` = `diffRevision(yayındaki, düzenlenmiş).changed_fields` (REVISION_FIELDS
@@ -54,8 +61,9 @@ partner_id, support_email, status, maturity, updated_at, video_url`), gömülü 
   rozetiyle işaretli." ve altında alan adları (`shared/product-rules` `FIELD_LABELS`; `video_url`
   orada olmadığı için "Tanıtım videosu"). Sayfada gösterilmeyen bir alan (`platform`, `source`,
   `partner_id`, `technologies`) değiştiyse "Bazı değişen alanlar ürün sayfasında görünmüyor." notu.
-- **Ürün ekibi gösterilmez:** `members` verilmez, `product_members` ve `ortak.users` okunmaz. Ekip
-  adlarının ziyaretçiye görünürlüğü açık konu (Profil görünürlük izni, AGENTS.md · Açık konular).
+- **Ürün ekibi gösterilmez:** `members` verilmez. `product_members`'tan yalnızca `project_role`
+  okunur (kontrol listesi için sayı); ad, `is_owner` ve `ortak.users` okunmaz. Ekip adlarının
+  ziyaretçiye görünürlüğü açık konu (Profil görünürlük izni, AGENTS.md · Açık konular).
 - **Geri çekilme (AC-2.2.1-04):** `review-state.ts`. Ürün `pending_review` değilse ya da son revizyon
   `pending` değilse onay/ret butonları pasif ve bilgilendirme gösterilir. Kontrol yalnızca sayfa
   açılışında; canlı izleme yok (öneri: gerekirse T-020/T-021'de karar anında koşullu güncelleme
@@ -68,8 +76,11 @@ partner_id, support_email, status, maturity, updated_at, video_url`), gömülü 
 
 ### Açık noktalar
 
-| Önizleme parçası | Bekleyen                                                                                                                                                                         |
-| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Görsel kuralları | Zorunlu alan listesinde kapak ve galeri denetlenmiyor. T-058 kalan PR'ı (`GALLERY_LIMITS` ve `submission-checklist` → `shared/product-rules`) girince ayrı commit ile eklenecek. |
-| Ekip             | Profil görünürlük izni kararı (AGENTS.md · Açık konular).                                                                                                                        |
-| Video            | `ProductDetail` videoyu bağlantı olarak gösterir; sayfa içinde oynatma (embed) ortak bileşende yok.                                                                              |
+| Konu                       | Bekleyen                                                                                                                                          |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Revizyondaki görseller     | `changes.images` farkı ve önerilen görsellerin imzalı listesi; #79 dev'e girince ayrı commit. Şimdilik revizyonda yayındaki görseller gösterilir. |
+| Platform ve partner adları | `platform_label` / `partner_name`; #78 dev'e girince ayrı commit.                                                                                 |
+| `product_members` RLS      | Program Ekibi okumasının dev'de teyidi (Yankı).                                                                                                   |
+| #56 → #66 ekran testi      | Kuyruk satırından (`/review/${productId}`) önizlemeye geçişin Program Ekibi oturumunda elle denenmesi; #56 dev'e girince.                         |
+| Ekip                       | Profil görünürlük izni kararı (AGENTS.md · Açık konular).                                                                                         |
+| Video                      | `ProductDetail` videoyu bağlantı olarak gösterir; sayfa içinde oynatma (embed) ortak bileşende yok.                                               |

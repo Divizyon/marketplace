@@ -76,7 +76,7 @@ export function ReviewPreview({ preview }: { preview: ReviewPreviewData }) {
             state={state}
             links={preview.links}
             changedFields={preview.changed_fields}
-            submissionErrors={preview.submission_errors}
+            checklist={preview.checklist}
           />
         </div>
       </div>

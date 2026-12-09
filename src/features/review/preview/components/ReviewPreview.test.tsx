@@ -22,7 +22,10 @@ const base: ReviewPreviewData = {
     video_url: null,
   },
   changed_fields: [],
-  submission_errors: [],
+  checklist: [
+    { id: "name", label: "Ad", state: "done", message: null },
+    { id: "cover", label: "Kapak görseli", state: "missing", message: "Kapak görseli yok." },
+  ],
   state: { kind: "submission", actionable: true, notice: null },
   revision: null,
   images: [
@@ -134,24 +137,16 @@ describe("ReviewPreview", () => {
     expect(within(panel()).queryByText(NOT_ON_PAGE_NOTE)).toBeNull();
   });
 
-  it("yan panelde zorunlu alan sonucu ve görsel kuralları notu görünür", () => {
-    const { rerender } = render(<ReviewPreview preview={base} />);
-    expect(within(panel()).getByText("Zorunlu alanlar tamam.")).toBeInTheDocument();
+  it("yan panelde kontrol listesi: durum ve mesaj, düzenleme bağlantısı yok", () => {
+    render(<ReviewPreview preview={base} />);
+    const list = within(panel()).getByRole("list", { name: "Kontrol listesi" });
     expect(
-      within(panel()).getByText("Görsel kuralları (kapak, galeri) bu listede henüz denetlenmiyor."),
-    ).toBeInTheDocument();
-
-    rerender(
-      <ReviewPreview
-        preview={{
-          ...base,
-          submission_errors: ["Özet en az 20 karakter olmalı.", "Sayfa adresi zorunludur."],
-        }}
-      />,
-    );
-    expect(within(panel()).queryByText("Zorunlu alanlar tamam.")).toBeNull();
-    expect(within(panel()).getByText("Özet en az 20 karakter olmalı.")).toBeInTheDocument();
-    expect(within(panel()).getByText("Sayfa adresi zorunludur.")).toBeInTheDocument();
+      within(list)
+        .getAllByRole("listitem")
+        .map((li) => li.textContent),
+    ).toEqual(["Ad: Tamam", "Kapak görseli: Eksik · Kapak görseli yok."]);
+    expect(within(list).queryByRole("link")).toBeNull();
+    expect(within(panel()).queryByText(/henüz denetlenmiyor/)).toBeNull();
   });
 
   it("değişen alanların adları shared FIELD_LABELS ile listelenir", () => {
