@@ -1,11 +1,12 @@
 import { fail } from "@/shared/result";
 import {
   hasActiveFilters,
+  pageHref,
   parseShowcaseQuery,
   selectionKey,
   withoutSearchAndFilters,
 } from "../filters";
-import { listPublishedProducts, listShowcaseFilterOptions } from "../queries";
+import { listPublicCoverUrls, listPublishedProducts, listShowcaseFilterOptions } from "../queries";
 import { ActiveFilters } from "./ActiveFilters";
 import { ProductGridView } from "./ProductGridView";
 import { ShowcaseFilters } from "./ShowcaseFilters";
@@ -30,7 +31,20 @@ export async function ProductGrid({ searchParams }: { searchParams: SearchParams
   }
 
   const query = parseShowcaseQuery(raw, options.data);
-  const result = await listPublishedProducts(query);
+  const result = await listPublishedProducts(query, options.data.platform);
+  const hasNextPage = result.ok && result.data.hasNextPage;
+  // Kapaklar sayfadaki ürünler için tek sorguda okunur (AC-3.3.1-02). Okuma hatası listeyi
+  // bozmaz: hata sorguda loglanır, kartlar yer tutucuyla çizilir.
+  const coverResult = result.ok
+    ? await listPublicCoverUrls(result.data.products.map((p) => p.id))
+    : null;
+  const covers = coverResult?.ok ? coverResult.data : new Map<string, string | null>();
+  const pages = {
+    page: query.page,
+    previousHref: query.page > 1 ? pageHref(query, query.page - 1) : null,
+    nextHref: hasNextPage ? pageHref(query, query.page + 1) : null,
+    firstHref: pageHref(query, 1),
+  };
 
   return (
     <div className="stack" data-showcase-content>
@@ -40,9 +54,11 @@ export async function ProductGrid({ searchParams }: { searchParams: SearchParams
       <ActiveFilters options={options.data} query={query} />
       <ProductGridView
         result={result}
+        pages={pages}
         filtered={hasActiveFilters(query)}
         searched={query.q !== ""}
         resetHref={withoutSearchAndFilters(query)}
+        covers={covers}
       />
     </div>
   );
