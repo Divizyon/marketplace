@@ -60,7 +60,7 @@ describe("loadRevisionImageContext", () => {
   it("açık revizyon yokken yayındaki listeyle açılır (sürüm null olmalı)", async () => {
     await expect(loadRevisionImageContext(PRODUCT_ID, null)).resolves.toEqual({
       ok: true,
-      data: { published: PRODUCT, draft: null, images: LIVE },
+      data: { published: PRODUCT, draft: null, images: LIVE, revisionUpdatedAt: null },
     });
     await expect(loadRevisionImageContext(PRODUCT_ID, V1)).resolves.toMatchObject({
       ok: false,
@@ -84,13 +84,23 @@ describe("loadRevisionImageContext", () => {
     }
   });
 
-  it("aynı zaman farklı biçimde gelirse de sürüm tutar", async () => {
-    getOpenRevision.mockResolvedValue({
-      ok: true,
-      data: { ...DRAFT, updated_at: "2026-12-09T10:00:00+00:00" },
-    });
-    const result = await loadRevisionImageContext(PRODUCT_ID, "2026-12-09T10:00:00.000Z");
-    expect(result.ok).toBe(true);
+  it("aynı milisaniyede farklı mikrosaniyeli sürüm 409'dur (#79 inceleme regresyonu)", async () => {
+    // V1 = ...10:00:00.123456; istemci aynı milisaniyedeki daha eski sürümü biliyor.
+    getOpenRevision.mockResolvedValue({ ok: true, data: DRAFT });
+    for (const known of ["2026-12-09T10:00:00.123000+00:00", "2026-12-09T10:00:00.123455+00:00"]) {
+      expect(Date.parse(known)).toBe(Date.parse(V1)); // eski karşılaştırma bunları eşit sayardı
+      await expect(loadRevisionImageContext(PRODUCT_ID, known)).resolves.toEqual({
+        ok: false,
+        status: 409,
+        error: REVISION_IMAGE_MESSAGES.conflict,
+      });
+    }
+  });
+
+  it("bağlam istemcinin bildiği tam sürümü taşır", async () => {
+    getOpenRevision.mockResolvedValue({ ok: true, data: DRAFT });
+    const result = await loadRevisionImageContext(PRODUCT_ID, V1);
+    expect(result.ok && result.data.revisionUpdatedAt).toBe(V1);
   });
 
   it("revizyon incelemedeyse kilitli; ürün yayında değilse ya da yoksa reddeder", async () => {
@@ -124,6 +134,7 @@ describe("saveRevisionImageList", () => {
     published: PRODUCT as never,
     draft: draft as never,
     images: draft ? draft.changes.images : LIVE,
+    revisionUpdatedAt: draft ? draft.updated_at : null,
   });
 
   it("ilk kayıt: sürüm null, yalnızca images; hasChanges", async () => {
@@ -156,6 +167,12 @@ describe("saveRevisionImageList", () => {
     const result = await saveRevisionImageList(SUPABASE, context(onlyImages), LIVE);
     expect(saveProductRevision).toHaveBeenLastCalledWith(SUPABASE, PRODUCT_ID, V1, {});
     expect(result).toMatchObject({ ok: true, revision: { hasChanges: false } });
+  });
+
+  it("RPC önkoşulu sunucunun okuduğu değil, istemcinin bildiği sürümdür", async () => {
+    const KNOWN = "2026-12-09T10:00:00.123455+00:00";
+    await saveRevisionImageList(SUPABASE, { ...context(DRAFT), revisionUpdatedAt: KNOWN }, [COVER]);
+    expect(saveProductRevision.mock.calls[0][2]).toBe(KNOWN);
   });
 
   it("açık revizyon yokken değişiklik yoksa kayıt açılmaz", async () => {

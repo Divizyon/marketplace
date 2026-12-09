@@ -41,6 +41,11 @@ export type RevisionImageContext = {
   draft: OpenRevision | null;
   /** Düzenlenen liste: taslaktaki öneri, yoksa yayındaki liste. */
   images: RevisionImage[];
+  /**
+   * İstemcinin bildiği tam taslak sürümü (`null` = açık revizyon yok). Kayıt bu değere koşullu
+   * yapılır; sunucunun az önce okuduğu sürüme değil (aynı milisaniyedeki farklı sürüm ezilmesin).
+   */
+  revisionUpdatedAt: string | null;
 };
 
 export type RevisionImageFailure = { ok: false; status: number; error: string };
@@ -49,6 +54,11 @@ export type RevisionImageFailure = { ok: false; status: number; error: string };
  * Ürünün yayındaki değerlerini ve açık revizyonunu okur, görsel düzenlemesine açık mı denetler.
  * `revisionUpdatedAt`: istemcinin bildiği taslak sürümü (`null` = açık revizyon yok). Bilinen sürüm
  * güncel değilse çakışma: başka sekmenin kaydını eski listeyle ezmemek için birleştirme yapılmaz.
+ *
+ * Sürümler METİN olarak, tam eşitlikle karşılaştırılır: PostgreSQL zamanı mikrosaniye taşır,
+ * `Date.parse` milisaniyeye indirir ve aynı milisaniyedeki iki farklı sürümü eşit sayardı. Okuma ve
+ * RPC sonucu PostgREST'ten aynı biçimde gelir. Asıl koşul yine veritabanındadır: kayıt istemcinin
+ * bildiği değerle gönderilir (`saveRevisionImageList`).
  */
 export async function loadRevisionImageContext(
   productId: string,
@@ -72,7 +82,7 @@ export async function loadRevisionImageContext(
     return { ok: false, status: 409, error: REVISION_IMAGE_MESSAGES.locked };
   }
   const known = revision
-    ? sameVersion(revision.updated_at, revisionUpdatedAt)
+    ? revisionUpdatedAt !== null && revision.updated_at === revisionUpdatedAt
     : revisionUpdatedAt === null;
   if (!known) return { ok: false, status: 409, error: REVISION_IMAGE_MESSAGES.conflict };
 
@@ -82,6 +92,7 @@ export async function loadRevisionImageContext(
       published: product,
       draft: revision,
       images: currentRevisionImages(product.images, revision?.changes),
+      revisionUpdatedAt,
     },
   };
 }
@@ -104,10 +115,11 @@ export async function saveRevisionImageList(
     return { ok: false, status: 409, error: REVISION_IMAGE_MESSAGES.noChanges };
   }
 
+  // Önkoşul istemcinin bildiği tam sürümdür (Tech Lead incelemesi, #79).
   const result = await saveProductRevision(
     supabase,
     context.published.id,
-    context.draft?.updated_at ?? null,
+    context.revisionUpdatedAt,
     changes,
   );
   if (result.ok) {
@@ -126,13 +138,4 @@ export async function saveRevisionImageList(
     result.error.message,
   );
   return { ok: false, status: 500, error: REVISION_IMAGE_MESSAGES.failed };
-}
-
-/**
- * Aynı zaman mı? Okuma ve RPC sonucu aynı biçimde gelir; biçim farkına karşı zaman olarak da
- * karşılaştırılır. Asıl koşul veritabanındadır (`updated_at` eşitliği).
- */
-function sameVersion(current: string, known: string | null): boolean {
-  if (known === null) return false;
-  return current === known || Date.parse(current) === Date.parse(known);
 }
