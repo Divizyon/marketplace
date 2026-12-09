@@ -96,6 +96,8 @@ const problems = (preview: Preview) =>
 function seed(overrides: Record<string, TableResult> = {}) {
   results = {
     "marketplace.products": { data: productRow, error: null },
+    "marketplace.platforms": { data: { label: "Web" }, error: null },
+    "marketplace.partners": { data: { name: "Örnek Partner" }, error: null },
     "marketplace.link_types": {
       data: [
         { code: "live_demo", label: "Canlı demo", position: 1 },
@@ -199,6 +201,8 @@ describe("getReviewPreview · okuma", () => {
       category: "web",
       support_email: "destek@ornek.com",
       video_url: "https://www.youtube.com/watch?v=abcdefghijk",
+      platform_label: "Web",
+      partner_name: null,
     });
     expect(preview.changed_fields).toEqual([]);
     // link_types.position sırası; saklı kontrol sonucu taşınır.
@@ -319,6 +323,28 @@ describe("getReviewPreview · okuma", () => {
     expect(problems(await found())).toEqual([["slug", "missing", "Sayfa adresi zorunludur."]]);
   });
 
+  it("platform etiketi okunur; partner yoksa partner okunmaz", async () => {
+    const preview = await found();
+    expect(builders["marketplace.platforms"].eq).toHaveBeenCalledWith("code", "web");
+    expect(builders["marketplace.partners"]).toBeUndefined();
+    expect(preview.content.platform_label).toBe("Web");
+    expect(preview.content.partner_name).toBeNull();
+  });
+
+  it("platform ya da partner okunamazsa önizleme açılır, etiket boş kalır", async () => {
+    seed({
+      "marketplace.products": {
+        data: { ...productRow, partner_id: "00000000-0000-4000-8000-0000000000c1" },
+        error: null,
+      },
+      "marketplace.platforms": { data: null, error: { message: "rls" } },
+      "marketplace.partners": { data: null, error: { message: "rls" } },
+    });
+    const preview = await found();
+    expect(preview.content.platform_label).toBeNull();
+    expect(preview.content.partner_name).toBeNull();
+  });
+
   it("sözlük okunamazsa önizleme açılır; etiket kod olur", async () => {
     seed({ "marketplace.link_types": { data: null, error: { message: "rls" } } });
     const preview = await found();
@@ -411,6 +437,31 @@ describe("getReviewPreview · revizyon (AC-2.2.1-04)", () => {
     const checked = problems(await found());
     expect(checked).toContainEqual(["summary", "missing", "Özet zorunludur."]);
     expect(checked.map(([id]) => id)).not.toContain("description");
+  });
+
+  it("bekleyen revizyonda platform ve partner adları yayına çıkacak değerlerle okunur", async () => {
+    const PARTNER_ID = "00000000-0000-4000-8000-0000000000b1";
+    seed({
+      "marketplace.products": { data: publishedRow, error: null },
+      "marketplace.product_revisions": {
+        data: {
+          id: "rev-1",
+          status: "pending",
+          submitted_at: "2026-12-06T08:00:00Z",
+          changes: { platform: "mobile", partner_id: PARTNER_ID },
+        },
+        error: null,
+      },
+      "marketplace.platforms": { data: { label: "Mobil" }, error: null },
+    });
+    const preview = await found();
+    expect(builders["marketplace.platforms"].eq).toHaveBeenCalledWith("code", "mobile");
+    expect(builders["marketplace.partners"].eq).toHaveBeenCalledWith("id", PARTNER_ID);
+    expect(preview.content).toMatchObject({
+      platform_label: "Mobil",
+      partner_name: "Örnek Partner",
+    });
+    expect(preview.changed_fields).toEqual(["platform", "partner_id"]);
   });
 
   it("revizyon okunamazsa hata mesajı döner", async () => {

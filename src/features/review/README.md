@@ -28,8 +28,9 @@ vitrinle aynı ortak bileşenlerdir (T-058 PR1, #71): `shared/product-card/Produ
   içerir): `products` (`id, slug, name, summary, description, category, platform, source,
 partner_id, support_email, status, maturity, updated_at, video_url`), gömülü `product_links`,
   `product_images`, `product_technologies`, `product_members(project_role)`; yayındaki üründe en son `product_revisions`
-  (`id, status, submitted_at, changes`); bağlantı etiketleri için `link_types`. `platform`, `source`,
-  `partner_id` ve teknolojiler ekranda gösterilmez, yalnızca revizyon karşılaştırması için okunur.
+  (`id, status, submitted_at, changes`); bağlantı etiketleri için `link_types`; yayına çıkacak değerlerle
+  platform etiketi (`platforms.label`) ve partner adı (`partners.name`). `source` ve teknolojiler
+  ekranda gösterilmez, yalnızca revizyon karşılaştırması için okunur.
   Hedef tasarımdaki `get_review_item` RPC'si dev'de yok (envanter v2.1); gelince okumalar onunla
   değiştirilir.
 - **dev'de RLS teyidi bekliyor:** Program Ekibi'nin `pending_review` ürünü ve `pending` revizyonu
@@ -37,6 +38,9 @@ partner_id, support_email, status, maturity, updated_at, video_url`), gömülü 
   doğruladı (9 Ara). `product_images`, `product_links` ve `product_technologies` için Program Ekibi
   okuması teyitli değil; izin yoksa RLS satırları süzer ve liste boş döner, hata vermez. `product_members` 0 satır dönerse ekip maddesi
   "okunamadı" gösterir: her üründe bir Ürün Sahibi olduğu için 0 satır "üye yok" olamaz.
+- **Platform ve partner (#81):** `ProductDetail`'e `platform_label` ve `partner_name` verilir;
+  vitrindeki gibi okunamazsa loglanır ve satır çizilmez. Program Ekibi okuması için `platforms` ve
+  `partners` RLS'i dev'de teyit bekliyor.
 - **Kart:** `ProductCard` önizlemede bağlantısız `<div className="card">` içinde çizilir.
 - **Ürün sayfası:** `ProductDetail`'e `images`, `links`, `video_url` ve `support_email` verilir.
 - **Galeri:** `requireProgramTeam()` sonrası `storage_key`'ler `shared/product-images`
@@ -59,8 +63,10 @@ partner_id, support_email, status, maturity, updated_at, video_url`), gömülü 
   anahtarları). `changes` çalışma anında ayrıştırılır; tanınmayan anahtar ya da türü uymayan değer
   atlanır ve loglanır. Yan panelde "N alan değişti. Sayfada gösterilen alanlar 'Değişti'
   rozetiyle işaretli." ve altında alan adları (`shared/product-rules` `FIELD_LABELS`; `video_url`
-  orada olmadığı için "Tanıtım videosu"). Sayfada gösterilmeyen bir alan (`platform`, `source`,
-  `partner_id`, `technologies`) değiştiyse "Bazı değişen alanlar ürün sayfasında görünmüyor." notu.
+  orada olmadığı için "Tanıtım videosu"). Sayfada görünmeyen bir alan değiştiyse "Bazı değişen
+  alanlar ürün sayfasında görünmüyor." notu. Görünmeyen alanlar (`fieldsNotOnPage`): `source` ve
+  `technologies` her zaman; `platform` etiketi yoksa, `partner_id` partner adı yoksa (partner
+  kaldırıldı ya da okunamadı).
 - **Ürün ekibi gösterilmez:** `members` verilmez. `product_members`'tan yalnızca `project_role`
   okunur (kontrol listesi için sayı); ad, `is_owner` ve `ortak.users` okunmaz. Ekip adlarının
   ziyaretçiye görünürlüğü açık konu (Profil görünürlük izni, AGENTS.md · Açık konular).
@@ -76,9 +82,9 @@ partner_id, support_email, status, maturity, updated_at, video_url`), gömülü 
 
 ### Açık noktalar
 
-| Konu                       | Bekleyen                                                                                                                                          |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Revizyondaki görseller     | `changes.images` farkı ve önerilen görsellerin imzalı listesi; #79 dev'e girince ayrı commit. Şimdilik revizyonda yayındaki görseller gösterilir. |
-| Platform ve partner adları | `platform_label` / `partner_name`; #78 dev'e girince ayrı commit.                                                                                 |
-| Ekip                       | Profil görünürlük izni kararı (AGENTS.md · Açık konular).                                                                                         |
-| Video                      | `ProductDetail` videoyu bağlantı olarak gösterir; sayfa içinde oynatma (embed) ortak bileşende yok.                                               |
+| Konu                         | Bekleyen                                                                                                                                          |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Revizyondaki görseller       | `changes.images` farkı ve önerilen görsellerin imzalı listesi; #79 dev'e girince ayrı commit. Şimdilik revizyonda yayındaki görseller gösterilir. |
+| `platforms` / `partners` RLS | Program Ekibi okumasının dev'de teyidi.                                                                                                           |
+| Ekip                         | Profil görünürlük izni kararı (AGENTS.md · Açık konular).                                                                                         |
+| Video                        | `ProductDetail` videoyu bağlantı olarak gösterir; sayfa içinde oynatma (embed) ortak bileşende yok.                                               |

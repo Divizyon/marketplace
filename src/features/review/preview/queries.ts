@@ -87,7 +87,9 @@ function readDictionary(name: string, result: DictionaryResult) {
   return result.data ?? [];
 }
 
-function toContent(values: RevisionValues): PreviewContent {
+type ContentWithoutLabels = Omit<PreviewContent, "platform_label" | "partner_name">;
+
+function toContent(values: RevisionValues): ContentWithoutLabels {
   return {
     name: values.name,
     summary: values.summary,
@@ -184,7 +186,7 @@ export async function getReviewPreview(productId: string): Promise<Result<Review
   };
 
   const latestRevision = revision.data;
-  let content = toContent(published);
+  let content: ContentWithoutLabels = toContent(published);
   let changed_fields: RevisionField[] = [];
   let checked: RevisionValues = published;
 
@@ -239,10 +241,28 @@ export async function getReviewPreview(productId: string): Promise<Result<Review
   // Görseller: yetki fonksiyonun başında denetlendi (requireProgramTeam); imza kullanıcının
   // oturumuyla üretilir, Storage kuralı ayrıca uygulanır. Üretilemeyen URL `null`, çizilmez.
   const imageRows = [...row.product_images].sort(byKindThenPosition);
-  const imageUrls = await signStorageKeys(
-    supabase,
-    imageRows.map((image) => image.storage_key),
-  );
+
+  // Platform etiketi ve partner adı (vitrindeki getProductLabels ile aynı davranış, #81): yayına
+  // çıkacak değerlerle okunur; okunamazsa loglanır ve ProductDetail o satırı çizmez.
+  // Program Ekibi okuması için platforms/partners RLS'i dev'de teyit bekliyor (README · T-019).
+  const [imageUrls, platformResult, partnerResult] = await Promise.all([
+    signStorageKeys(
+      supabase,
+      imageRows.map((image) => image.storage_key),
+    ),
+    checked.platform
+      ? db.from("platforms").select("label").eq("code", checked.platform).maybeSingle()
+      : Promise.resolve(null),
+    checked.partner_id
+      ? db.from("partners").select("name").eq("id", checked.partner_id).maybeSingle()
+      : Promise.resolve(null),
+  ]);
+  if (platformResult?.error) {
+    console.error("[review] getReviewPreview platforms:", platformResult.error.message);
+  }
+  if (partnerResult?.error) {
+    console.error("[review] getReviewPreview partners:", partnerResult.error.message);
+  }
 
   return ok({
     kind: "found",
@@ -255,7 +275,11 @@ export async function getReviewPreview(productId: string): Promise<Result<Review
         maturity: toMaturity(row.maturity),
         updated_at: row.updated_at,
       },
-      content,
+      content: {
+        ...content,
+        platform_label: platformResult?.data?.label ?? null,
+        partner_name: partnerResult?.data?.name ?? null,
+      },
       changed_fields,
       checklist,
       state: resolvePreviewState(row.status, latestRevision?.status ?? null),

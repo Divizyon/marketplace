@@ -7,6 +7,25 @@ import {
   type RevisionValues,
 } from "@/shared/revision/revision-fields";
 
+/** ProductDetail'in hiç göstermediği revizyon alanları: değişseler de rozet almazlar. */
+const ALWAYS_NOT_ON_PAGE = ["source", "technologies"] as const satisfies readonly RevisionField[];
+
+/**
+ * Ürün sayfasında görünmeyen revizyon alanları. `platform` ve `partner_id` yalnızca etiketleri
+ * varsa çizilir (#81); etiket yoksa (alan boşaltıldı ya da okunamadı) değişiklikleri sayfada
+ * görünmez.
+ */
+export function fieldsNotOnPage(labels: {
+  platform_label: string | null;
+  partner_name: string | null;
+}): RevisionField[] {
+  return [
+    ...ALWAYS_NOT_ON_PAGE,
+    ...(labels.platform_label ? [] : (["platform"] as const)),
+    ...(labels.partner_name ? [] : (["partner_id"] as const)),
+  ];
+}
+
 export type RevisionPreview = {
   /** Onaydan sonra ziyaretçinin göreceği değerler: yayındaki sürüm + revizyondaki değişiklikler. */
   edited: RevisionValues;

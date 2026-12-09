@@ -2,6 +2,7 @@ import { formatDate } from "@/shared/format";
 import { ProductCard } from "@/shared/product-card/ProductCard";
 import { ProductDetail } from "@/shared/product-detail/ProductDetail";
 import { PRODUCT_STATUS_LABELS } from "@/shared/product-status";
+import { fieldsNotOnPage } from "../revision-preview";
 import type { ReviewPreviewData } from "../types";
 import { ReviewActions } from "./ReviewActions";
 import { ReviewSidePanel } from "./ReviewSidePanel";
@@ -66,6 +67,8 @@ export function ReviewPreview({ preview }: { preview: ReviewPreviewData }) {
               }))}
               video_url={content.video_url}
               support_email={content.support_email}
+              platform_label={content.platform_label}
+              partner_name={content.partner_name}
               highlightedFields={preview.changed_fields}
             />
           </section>
@@ -76,6 +79,7 @@ export function ReviewPreview({ preview }: { preview: ReviewPreviewData }) {
             state={state}
             links={preview.links}
             changedFields={preview.changed_fields}
+            notOnPage={fieldsNotOnPage(content)}
             checklist={preview.checklist}
           />
         </div>

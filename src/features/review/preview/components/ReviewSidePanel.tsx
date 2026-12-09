@@ -13,14 +13,6 @@ const STATE_LABELS = {
   pending: "Bekliyor",
 } as const;
 
-/** REVISION_FIELDS içinde olup ProductDetail'in göstermediği, bu yüzden rozet almayan alanlar. */
-const FIELDS_NOT_ON_PAGE: ReadonlySet<RevisionField> = new Set([
-  "platform",
-  "source",
-  "partner_id",
-  "technologies",
-]);
-
 /**
  * Revizyon alanının Türkçe adı. `video_url` ürün alanı kurallarında (ProductDraft) yok; adı ürün
  * ekibinin formundaki ve ret notundaki ile aynı.
@@ -38,6 +30,7 @@ export function ReviewSidePanel({
   state,
   links,
   changedFields,
+  notOnPage,
   checklist,
 }: {
   state: PreviewState;
@@ -45,8 +38,10 @@ export function ReviewSidePanel({
   checklist: readonly ReviewChecklistItem[];
   /** Bekleyen revizyonda `diffRevision` ile değişen alanlar. */
   changedFields: readonly RevisionField[];
+  /** Ürün sayfasında görünmeyen alanlar (`fieldsNotOnPage`); değişirlerse not çıkar. */
+  notOnPage: readonly RevisionField[];
 }) {
-  const hasChangesNotOnPage = changedFields.some((field) => FIELDS_NOT_ON_PAGE.has(field));
+  const hasChangesNotOnPage = changedFields.some((field) => notOnPage.includes(field));
 
   return (
     <aside aria-label="İnceleme kontrolleri" className="stack">

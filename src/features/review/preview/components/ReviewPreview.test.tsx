@@ -20,6 +20,8 @@ const base: ReviewPreviewData = {
     category: "Web",
     support_email: "destek@ornek.com",
     video_url: null,
+    platform_label: "Web",
+    partner_name: null,
   },
   changed_fields: [],
   checklist: [
@@ -163,8 +165,18 @@ describe("ReviewPreview", () => {
     ).toEqual(["Özet", "Tanıtım videosu", "Teknoloji etiketleri"]);
   });
 
-  it("sayfada gösterilmeyen bir alan değiştiyse yan panelde not çıkar", () => {
-    for (const field of ["platform", "source", "partner_id", "technologies"] as const) {
+  it("platform etiketi ve partner adı ürün sayfasında çizilir", () => {
+    render(
+      <ReviewPreview
+        preview={{ ...base, content: { ...base.content, partner_name: "Örnek Partner" } }}
+      />,
+    );
+    expect(within(detailSection()).getByText("Web")).toBeInTheDocument();
+    expect(within(detailSection()).getByText("Örnek Partner")).toBeInTheDocument();
+  });
+
+  it("sayfada hiç gösterilmeyen alan (kaynak, teknolojiler) değiştiyse yan panelde not çıkar", () => {
+    for (const field of ["source", "technologies"] as const) {
       const { unmount } = render(
         <ReviewPreview preview={{ ...pendingRevision, changed_fields: ["summary", field] }} />,
       );
@@ -176,6 +188,47 @@ describe("ReviewPreview", () => {
       expect(within(panel()).getByText(NOT_ON_PAGE_NOTE)).toBeInTheDocument();
       // Rozet yalnızca sayfada gösterilen alanda.
       expect(within(detailSection()).getAllByText("Değişti")).toHaveLength(1);
+      unmount();
+    }
+  });
+
+  it("etiketi olan platform ve partner değişikliği rozet alır, not çıkmaz", () => {
+    const { container } = render(
+      <ReviewPreview
+        preview={{
+          ...pendingRevision,
+          content: { ...pendingRevision.content, partner_name: "Örnek Partner" },
+          changed_fields: ["platform", "partner_id"],
+        }}
+      />,
+    );
+    expect(within(detailSection()).getAllByText("Değişti")).toHaveLength(2);
+    expect(
+      container.querySelector('[data-field="platform"][data-highlighted="true"]'),
+    ).not.toBeNull();
+    expect(
+      container.querySelector('[data-field="partner_id"][data-highlighted="true"]'),
+    ).not.toBeNull();
+    expect(within(panel()).queryByText(NOT_ON_PAGE_NOTE)).toBeNull();
+  });
+
+  it("partner kaldırıldıysa ya da platform etiketi okunamadıysa değişiklik sayfada görünmez, not çıkar", () => {
+    const cases = [
+      { changed: "partner_id" as const, content: { partner_name: null } },
+      { changed: "platform" as const, content: { platform_label: null } },
+    ];
+    for (const { changed, content } of cases) {
+      const { unmount } = render(
+        <ReviewPreview
+          preview={{
+            ...pendingRevision,
+            content: { ...pendingRevision.content, ...content },
+            changed_fields: [changed],
+          }}
+        />,
+      );
+      expect(within(detailSection()).queryByText("Değişti")).toBeNull();
+      expect(within(panel()).getByText(NOT_ON_PAGE_NOTE)).toBeInTheDocument();
       unmount();
     }
   });

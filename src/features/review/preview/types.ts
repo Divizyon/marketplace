@@ -46,6 +46,10 @@ export type PreviewContent = {
   category: string | null;
   support_email: string | null;
   video_url: string | null;
+  /** `platforms.label`; platform yoksa ya da okunamadıysa `null` (satır çizilmez). */
+  platform_label: string | null;
+  /** `partners.name`; partner yoksa ya da okunamadıysa `null` (satır çizilmez). */
+  partner_name: string | null;
 };
 
 /**
