@@ -246,6 +246,48 @@ export async function getPublicCoverImage(productId: string): Promise<Result<Cov
   }
 }
 
+/**
+ * Vitrin kartlarının kapakları (AC-3.3.1-02): bir sayfadaki ürünlerin kapakları tek sorguda okunur
+ * ve tek çağrıda kısa ömürlü imzalı URL'ye çevrilir. Kapaklar `public_product_images`
+ * görünümünden gelir: görünüm yalnızca Yayında ve Arşivlendi, silinmemiş ürünlerin canlı
+ * görsellerini döndürür, imzadan önceki durum kontrolü böylece yapılmış olur (ADR v8 §4.3).
+ * Onay bekleyen revizyon kapağı görünümde yoktur, kartta önceki onaylı kapak görünür (§4.4).
+ *
+ * Dönüş: verilen her ürün için bir kayıt. Kapağı olmayan ya da imzası üretilemeyen ürün `null`
+ * döner; kart bunun için nötr yer tutucu çizer. Okuma hatası `fail` döner: çağıran listeyi
+ * bozmadan bütün kapakları yer tutucuyla gösterebilir.
+ */
+export async function listPublicCoverUrls(
+  productIds: readonly string[],
+): Promise<Result<Map<string, string | null>>> {
+  const covers = new Map<string, string | null>(productIds.map((id) => [id, null]));
+  if (productIds.length === 0) return ok(covers);
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .schema("marketplace")
+    .from("public_product_images")
+    .select("product_id, storage_key")
+    .eq("kind", "cover")
+    .in("product_id", [...covers.keys()]);
+
+  if (error) {
+    console.error("[showcase] listPublicCoverUrls:", error.message);
+    return fail("Kapak görselleri şu an yüklenemiyor.");
+  }
+
+  // Üründe tek kapak vardır (veritabanında benzersiz indeks); yine de ilk kayıt esas alınır.
+  const keyByProduct = new Map<string, string>();
+  for (const { product_id, storage_key } of data) {
+    if (product_id && storage_key && covers.has(product_id) && !keyByProduct.has(product_id)) {
+      keyByProduct.set(product_id, storage_key);
+    }
+  }
+  const urls = await signStorageKeys(supabase, [...keyByProduct.values()]);
+  for (const [productId, key] of keyByProduct) covers.set(productId, urls.get(key) ?? null);
+  return ok(covers);
+}
+
 /** Detayda gösterilen sözlük etiketleri. Bulunamayan değer `null` döner ve satırı çizilmez. */
 export type ProductLabels = { platform: string | null; partner: string | null };
 

@@ -3,6 +3,7 @@ import {
   getProductLabels,
   getPublicCoverImage,
   getPublicProductBySlug,
+  listPublicCoverUrls,
   listPublicGallery,
   listPublicProductLinks,
   listPublicProductMembers,
@@ -32,6 +33,7 @@ const query = {
   eq: vi.fn<Query["eq"]>().mockReturnThis(),
   in: vi.fn<Query["in"]>().mockReturnThis(),
   order: vi.fn().mockReturnThis(),
+  in: vi.fn().mockReturnThis(),
   limit,
   maybeSingle,
 };
@@ -348,6 +350,63 @@ describe("listPublicGallery", () => {
     await expect(listPublicGallery(PRODUCT_ID)).resolves.toEqual({
       ok: false,
       error: "Görseller şu an yüklenemiyor.",
+    });
+    expect(signStorageKeys).not.toHaveBeenCalled();
+  });
+});
+
+describe("listPublicCoverUrls (AC-3.3.1-02)", () => {
+  const SECOND_ID = "00000000-0000-4000-8000-000000000002";
+  const THIRD_ID = "00000000-0000-4000-8000-000000000003";
+
+  it("sayfadaki ürünlerin kapaklarını tek sorguda okur ve tek çağrıda imzalar", async () => {
+    query.in.mockResolvedValueOnce({
+      data: [
+        { product_id: PRODUCT_ID, storage_key: "p1/kapak.webp" },
+        { product_id: SECOND_ID, storage_key: "p2/kapak.jpg" },
+      ],
+      error: null,
+    });
+    signStorageKeys.mockResolvedValueOnce(
+      new Map([
+        ["p1/kapak.webp", "https://imza.test/1"],
+        ["p2/kapak.jpg", null],
+      ]),
+    );
+
+    const result = await listPublicCoverUrls([PRODUCT_ID, SECOND_ID, THIRD_ID]);
+
+    expect(result.ok && [...result.data]).toEqual([
+      [PRODUCT_ID, "https://imza.test/1"],
+      // İmzası üretilemeyen kapak yer tutucuya düşer.
+      [SECOND_ID, null],
+      // Kapağı olmayan ürün de yer tutucuya düşer.
+      [THIRD_ID, null],
+    ]);
+    expect(from).toHaveBeenCalledExactlyOnceWith("public_product_images");
+    expect(query.select).toHaveBeenCalledExactlyOnceWith("product_id, storage_key");
+    expect(query.eq).toHaveBeenCalledWith("kind", "cover");
+    expect(query.in).toHaveBeenCalledWith("product_id", [PRODUCT_ID, SECOND_ID, THIRD_ID]);
+    expect(signStorageKeys).toHaveBeenCalledExactlyOnceWith(expect.anything(), [
+      "p1/kapak.webp",
+      "p2/kapak.jpg",
+    ]);
+  });
+
+  it("boş sayfada sorgu ve imza üretmez", async () => {
+    const result = await listPublicCoverUrls([]);
+
+    expect(result.ok && result.data.size).toBe(0);
+    expect(from).not.toHaveBeenCalled();
+    expect(signStorageKeys).not.toHaveBeenCalled();
+  });
+
+  it("okuma hatasında imza üretmez, ayrıntı vermeyen hata döner", async () => {
+    query.in.mockResolvedValueOnce({ data: null, error: { message: "veritabanı ayrıntısı" } });
+
+    await expect(listPublicCoverUrls([PRODUCT_ID])).resolves.toEqual({
+      ok: false,
+      error: "Kapak görselleri şu an yüklenemiyor.",
     });
     expect(signStorageKeys).not.toHaveBeenCalled();
   });
