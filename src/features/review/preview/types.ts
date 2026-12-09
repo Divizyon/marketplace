@@ -28,8 +28,8 @@ export type PreviewImage = { id: string; kind: string; position: number; url: st
 
 export type PreviewLink = {
   link_type: string;
-  /** `link_types.label`; okunamazsa kod. */
-  label: string;
+  /** Sözlükte okunabilir bir etiket varsa `link_types.label`. */
+  label?: string;
   title: string;
   url: string;
   check_status: LinkCheckStatus | null;

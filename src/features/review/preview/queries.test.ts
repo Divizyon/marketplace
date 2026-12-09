@@ -375,10 +375,13 @@ describe("getReviewPreview · okuma", () => {
     expect(preview.has_partner).toBe(true);
   });
 
-  it("sözlük okunamazsa önizleme açılır; etiket kod olur", async () => {
+  it("sözlük okunamazsa önizleme açılır ve bağlantı etiketi boş kalır", async () => {
     seed({ "marketplace.link_types": { data: null, error: { message: "rls" } } });
     const preview = await found();
-    expect(preview.links.map((l) => l.label).sort()).toEqual(["live_demo", "source_code"]);
+    expect(preview.links.map((link) => [link.link_type, link.label])).toEqual([
+      ["source_code", undefined],
+      ["live_demo", undefined],
+    ]);
   });
 });
 

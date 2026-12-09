@@ -62,6 +62,7 @@ export function ReviewPreview({ preview }: { preview: ReviewPreviewData }) {
               images={preview.images.map((image) => ({ id: image.id, url: image.url }))}
               links={preview.links.map((link) => ({
                 link_type: link.link_type,
+                label: link.label,
                 title: link.title,
                 url: link.url,
               }))}
