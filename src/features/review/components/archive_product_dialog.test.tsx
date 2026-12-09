@@ -16,7 +16,7 @@ beforeAll(() => {
   };
 });
 
-const WARNING = "Bu ürünün incelemede bekleyen güncellemesi kuyruktan çıkarılacak.";
+const WARNING = "Bu ürünün bekleyen güncellemesi incelemeden çekilip Taslak olarak korunacak.";
 
 const MODES = [
   { mode: "archive", status: "published", button: "Arşivle", title: "Ürünü arşivle" },

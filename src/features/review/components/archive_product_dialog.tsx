@@ -62,7 +62,7 @@ export function ArchiveProductDialog({
           </p>
           {mode === "archive" && has_pending_revision ? (
             <p className="alert">
-              Bu ürünün incelemede bekleyen güncellemesi kuyruktan çıkarılacak.
+              Bu ürünün bekleyen güncellemesi incelemeden çekilip Taslak olarak korunacak.
             </p>
           ) : null}
           {state.error ? <ErrorMessage message={state.error} /> : null}

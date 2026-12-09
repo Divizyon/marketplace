@@ -4,11 +4,12 @@ import { revalidatePath } from "next/cache";
 import { requireProgramTeam } from "@/lib/auth/permissions";
 import { createClient } from "@/lib/supabase/server";
 import type { FormState } from "@/shared/result";
-import { call_archive_transition, type ArchiveTransition } from "./archive_rpc";
 import { parse_product_version, parse_unpublish_input, UNPUBLISH_REASON_ERROR } from "./schemas";
 
 const NO_ACCESS = "Ürün okunamadı ya da yayından kaldırma yetkiniz yok.";
 const CHANGED = "Ürün başka bir oturumda değişti. Sayfayı yenileyip tekrar deneyin.";
+
+type ArchiveTransition = "archive_product" | "unarchive_product";
 
 const ARCHIVE_TRANSITIONS = {
   archive_product: {
@@ -106,7 +107,7 @@ async function change_archive_status(
 
   const messages = ARCHIVE_TRANSITIONS[transition];
   const supabase = await createClient();
-  const { data, error } = await call_archive_transition(supabase, transition, {
+  const { data, error } = await supabase.schema("marketplace").rpc(transition, {
     p_product_id: input.data.product_id,
     p_updated_at: input.data.updated_at,
   });

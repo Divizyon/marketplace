@@ -7,7 +7,7 @@ export type ArchivedProduct = Pick<
 >;
 
 export type PublishedProduct = ArchivedProduct & {
-  /** İncelemede bekleyen güncellemesi var; arşivlenirse kuyruktan çıkar (AC-2.5.1-04). */
+  /** İncelemede bekleyen güncellemesi var; arşivlenirse incelemeden çekilip Taslak olarak korunur (AC-2.5.1-04). */
   has_pending_revision: boolean;
 };
 

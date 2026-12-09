@@ -723,6 +723,10 @@ export type Database = {
         Args: { p_revision_id: string }
         Returns: undefined
       }
+      archive_product: {
+        Args: { p_product_id: string; p_updated_at: string }
+        Returns: string
+      }
       can_delete_product_image: { Args: { p_name: string }; Returns: boolean }
       can_read_product_image: { Args: { p_name: string }; Returns: boolean }
       can_upload_product_image: { Args: { p_name: string }; Returns: boolean }
@@ -789,6 +793,10 @@ export type Database = {
       }
       submit_product_revision: {
         Args: { p_revision_id: string; p_updated_at: string }
+        Returns: string
+      }
+      unarchive_product: {
+        Args: { p_product_id: string; p_updated_at: string }
         Returns: string
       }
       unpublish_product: {
