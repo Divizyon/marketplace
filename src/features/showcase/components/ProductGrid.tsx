@@ -1,6 +1,7 @@
 import { fail } from "@/shared/result";
 import {
   hasActiveFilters,
+  pageHref,
   parseShowcaseQuery,
   selectionKey,
   withoutSearchAndFilters,
@@ -31,6 +32,13 @@ export async function ProductGrid({ searchParams }: { searchParams: SearchParams
 
   const query = parseShowcaseQuery(raw, options.data);
   const result = await listPublishedProducts(query);
+  const hasNextPage = result.ok && result.data.hasNextPage;
+  const pages = {
+    page: query.page,
+    previousHref: query.page > 1 ? pageHref(query, query.page - 1) : null,
+    nextHref: hasNextPage ? pageHref(query, query.page + 1) : null,
+    firstHref: pageHref(query, 1),
+  };
 
   return (
     <div className="stack" data-showcase-content>
@@ -40,6 +48,7 @@ export async function ProductGrid({ searchParams }: { searchParams: SearchParams
       <ActiveFilters options={options.data} query={query} />
       <ProductGridView
         result={result}
+        pages={pages}
         filtered={hasActiveFilters(query)}
         searched={query.q !== ""}
         resetHref={withoutSearchAndFilters(query)}

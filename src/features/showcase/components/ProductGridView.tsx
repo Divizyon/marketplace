@@ -2,11 +2,28 @@ import Link from "next/link";
 import type { Result } from "@/shared/result";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
 import type { ShowcasePage } from "../types";
+import { Pagination } from "./Pagination";
 import { ProductCard } from "./ProductCard";
 import { RetryButton } from "./RetryButton";
 
+/** Sayfa gezinmesi için adresler; filtre, arama ve sıralama korunur (filters.ts · pageHref). */
+export type PageLinks = {
+  /** Gösterilen sayfa, 1'den başlar. */
+  page: number;
+  /** Önceki sayfanın adresi; 1. sayfada `null`. */
+  previousHref: string | null;
+  /** Sonraki sayfanın adresi; sonraki sayfa yoksa `null`. */
+  nextHref: string | null;
+  /** Aynı seçimlerle 1. sayfanın adresi. */
+  firstHref: string;
+};
+
+const FIRST_PAGE: PageLinks = { page: 1, previousHref: null, nextHref: null, firstHref: "/" };
+
 type Props = {
   result: Result<ShowcasePage>;
+  /** Sayfa gezinmesi (AC-3.3.1-01). Verilmezse liste tek sayfa sayılır. */
+  pages?: PageLinks;
   /** Filtre seçiliyse boş sonuç "hiç ürün yok" değil "eşleşen yok" demektir (AC-3.4.1-02). */
   filtered?: boolean;
   /** Arama metni varsa boş sonuçta arama mesajı ve sıfırlama bağlantısı çıkar (AC-3.4.2-02). */
@@ -17,6 +34,7 @@ type Props = {
 
 export function ProductGridView({
   result,
+  pages = FIRST_PAGE,
   filtered = false,
   searched = false,
   resetHref = "/",
@@ -32,6 +50,19 @@ export function ProductGridView({
     );
   }
   if (result.data.products.length === 0) {
+    // Sonuçların ötesindeki sayfa (ör. ?page=99) 404 değildir: kısa mesaj ve 1. sayfaya bağlantı.
+    if (pages.page > 1) {
+      return (
+        <div className="stack">
+          <p className="muted" role="status">
+            Bu sayfada ürün yok.
+          </p>
+          <div>
+            <Link href={pages.firstHref}>İlk sayfaya dön</Link>
+          </div>
+        </div>
+      );
+    }
     if (searched) {
       return (
         <div className="stack">
@@ -56,12 +87,15 @@ export function ProductGridView({
   }
 
   return (
-    <ul className="grid">
-      {result.data.products.map((product) => (
-        <li key={product.id}>
-          <ProductCard product={product} />
-        </li>
-      ))}
-    </ul>
+    <div className="stack">
+      <ul className="grid">
+        {result.data.products.map((product) => (
+          <li key={product.id}>
+            <ProductCard product={product} />
+          </li>
+        ))}
+      </ul>
+      <Pagination page={pages.page} previousHref={pages.previousHref} nextHref={pages.nextHref} />
+    </div>
   );
 }

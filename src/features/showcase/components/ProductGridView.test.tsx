@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { fail, ok } from "@/shared/result";
 import type { ShowcasePage, ShowcaseProduct } from "../types";
@@ -71,5 +71,52 @@ describe("ProductGridView", () => {
     expect(screen.getByRole("heading", { name: "İkinci Ürün" })).toBeVisible();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(screen.queryByText("Henüz yayımlanmış ürün yok.")).not.toBeInTheDocument();
+  });
+
+  it("tek sayfalık listede sayfa gezinmesi çizmez", () => {
+    render(<ProductGridView result={ok(page([product]))} />);
+
+    expect(screen.queryByRole("navigation", { name: "Sayfalama" })).not.toBeInTheDocument();
+  });
+
+  it("listenin altında Önceki / Sonraki bağlantılarını gösterir (AC-3.3.1-01)", () => {
+    render(
+      <ProductGridView
+        result={ok({ products: [product], hasNextPage: true })}
+        pages={{
+          page: 2,
+          previousHref: "/?sort=name",
+          nextHref: "/?sort=name&page=3",
+          firstHref: "/?sort=name",
+        }}
+      />,
+    );
+
+    const nav = screen.getByRole("navigation", { name: "Sayfalama" });
+    expect(within(nav).getByRole("link", { name: "Önceki" })).toHaveAttribute(
+      "href",
+      "/?sort=name",
+    );
+    expect(within(nav).getByRole("link", { name: "Sonraki" })).toHaveAttribute(
+      "href",
+      "/?sort=name&page=3",
+    );
+  });
+
+  it("sonuçların ötesindeki sayfada 404 yerine mesaj ve 1. sayfa bağlantısı gösterir", () => {
+    render(
+      <ProductGridView
+        result={ok(page([]))}
+        filtered
+        pages={{ page: 99, previousHref: "/?page=98", nextHref: null, firstHref: "/" }}
+      />,
+    );
+
+    expect(screen.getByRole("status")).toHaveTextContent("Bu sayfada ürün yok.");
+    expect(screen.getByRole("link", { name: "İlk sayfaya dön" })).toHaveAttribute("href", "/");
+    expect(screen.queryByText("Henüz yayımlanmış ürün yok.")).not.toBeInTheDocument();
+    expect(
+      screen.queryByText("Seçilen filtrelerle eşleşen ürün bulunamadı."),
+    ).not.toBeInTheDocument();
   });
 });
