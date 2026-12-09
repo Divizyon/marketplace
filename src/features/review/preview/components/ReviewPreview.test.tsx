@@ -1,7 +1,19 @@
 import { render, screen, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
 import type { ReviewPreviewData } from "../types";
 import { ReviewPreview } from "./ReviewPreview";
+
+// Karar action'ları (review/decision) sunucu kodudur; burada yalnızca hangi action'ın hangi kimlik
+// ve sürümle bağlandığı denetlenir. Davranış testleri DecisionPanel.test.tsx'te.
+const decision = vi.hoisted(() => ({
+  publish_product: vi.fn(async () => ({})),
+  approve_product_revision: vi.fn(async () => ({})),
+  reject_product: vi.fn(async () => ({})),
+  reject_product_revision: vi.fn(async () => ({})),
+}));
+vi.mock("../../decision/actions", () => decision);
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
 
 // Sentetik veri (repo public, gerçek kişi/ürün verisi kullanılmaz).
 const base: ReviewPreviewData = {
@@ -30,6 +42,7 @@ const base: ReviewPreviewData = {
   ],
   state: { kind: "submission", actionable: true, notice: null },
   revision: null,
+  has_partner: false,
   images: [
     { id: "img-1", kind: "cover", position: 1, url: "https://signed.example/cover.webp" },
     { id: "img-2", kind: "gallery", position: 1, url: null },
@@ -60,7 +73,12 @@ const pendingRevision: ReviewPreviewData = {
   content: { ...base.content, summary: "Yeni özet" },
   changed_fields: ["summary"],
   state: { kind: "revision", actionable: true, notice: null },
-  revision: { id: "rev-1", status: "pending", submitted_at: "2026-12-06T08:00:00Z" },
+  revision: {
+    id: "rev-1",
+    status: "pending",
+    submitted_at: "2026-12-06T08:00:00Z",
+    updated_at: "2026-12-06T08:00:00.123456+00:00",
+  },
 };
 
 const cardSection = () => screen.getByRole("region", { name: "Vitrin kartı" });
@@ -73,14 +91,14 @@ const panel = () => screen.getByRole("complementary", { name: "İnceleme kontrol
 const header = () => screen.getByRole("banner");
 
 describe("ReviewPreview", () => {
-  it("kuyruğa dönüş linki ve pasif onay/ret butonları (T-020/T-021) gösterir", () => {
+  it("kuyruğa dönüş linki ve incelemedeki başvuruda etkin onay/ret butonları (T-020/T-021) gösterir", () => {
     render(<ReviewPreview preview={base} />);
     expect(screen.getByRole("link", { name: /İnceleme kuyruğuna dön/ })).toHaveAttribute(
       "href",
       "/review",
     );
-    expect(screen.getByRole("button", { name: "Onayla ve yayımla" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Geri çevir" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Onayla ve yayımla" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Geri çevir" })).toBeEnabled();
     expect(within(header()).queryByRole("status")).not.toBeInTheDocument();
   });
 
@@ -279,5 +297,48 @@ describe("ReviewPreview", () => {
     );
     expect(within(header()).getByRole("status")).toHaveTextContent("Başvuru geri çekildi.");
     expect(screen.getByRole("button", { name: "Onayla ve yayımla" })).toBeDisabled();
+  });
+
+  it("ilk başvuruda publish_product ürün kimliği ve ürün sürümüyle çağrılır", async () => {
+    const user = userEvent.setup();
+    render(<ReviewPreview preview={base} />);
+    await user.click(screen.getByRole("button", { name: "Onayla ve yayımla" }));
+    expect(decision.publish_product).toHaveBeenCalledWith(
+      base.product.id,
+      base.product.updated_at,
+      {},
+      false,
+    );
+    expect(decision.approve_product_revision).not.toHaveBeenCalled();
+  });
+
+  it("bekleyen revizyonda approve_product_revision revizyon kimliği ve revizyon sürümüyle çağrılır", async () => {
+    const user = userEvent.setup();
+    render(<ReviewPreview preview={pendingRevision} />);
+    await user.click(screen.getByRole("button", { name: "Onayla ve yayımla" }));
+    expect(decision.approve_product_revision).toHaveBeenCalledWith(
+      "rev-1",
+      "2026-12-06T08:00:00.123456+00:00",
+      {},
+      false,
+    );
+  });
+
+  it("revizyon retinde reject_product_revision revizyon kimliği ve sürümüyle çağrılır", async () => {
+    const user = userEvent.setup();
+    render(<ReviewPreview preview={pendingRevision} />);
+    await user.click(screen.getByRole("button", { name: "Geri çevir" }));
+    await user.type(
+      screen.getByRole("textbox", { name: "Gerekçe" }),
+      "Özet alanı eksik ve kısa kalmış.",
+    );
+    await user.click(screen.getByRole("button", { name: "Geri çevirmeyi gönder" }));
+    expect(decision.reject_product_revision).toHaveBeenCalledWith(
+      "rev-1",
+      "2026-12-06T08:00:00.123456+00:00",
+      {},
+      { reason: "Özet alanı eksik ve kısa kalmış.", rejected_fields: null },
+    );
+    expect(decision.reject_product).not.toHaveBeenCalled();
   });
 });

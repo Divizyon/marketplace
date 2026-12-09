@@ -82,7 +82,7 @@ describe("StatusBar · arşivlenen ürünün korunan güncellemesi (AC-2.5.1-04)
 
 describe("StatusBar · geri çevrilmiş taslak (AC-2.4.1-03)", () => {
   it("Taslak aşamasında 'Geri Çevrildi' etiketi ve gerekçe gösterilir", () => {
-    bar({ rejection: { reason: "Açıklama yetersiz.", fields: ["summary"] } });
+    bar({ rejection: { reason: "Açıklama yetersiz.", fields: ["summary"], decision: null } });
     expect(screen.getByText("Geri Çevrildi")).toBeInTheDocument();
     expect(screen.getByText("Açıklama yetersiz.")).toBeInTheDocument();
     expect(screen.getByText("Özet")).toBeInTheDocument();
@@ -94,9 +94,23 @@ describe("StatusBar · geri çevrilmiş taslak (AC-2.4.1-03)", () => {
   });
 
   it("gerekçe düz metindir: HTML çalışmaz", () => {
-    const { container } = bar({ rejection: { reason: "<b>kalın</b>", fields: null } });
+    const { container } = bar({
+      rejection: { reason: "<b>kalın</b>", fields: null, decision: null },
+    });
     expect(screen.getByText("<b>kalın</b>")).toBeInTheDocument();
     expect(container.querySelector("b")).toBeNull();
+  });
+
+  it("ret notu kimin ve ne zaman geri çevirdiğini gösterir (AC-2.3.2-03)", () => {
+    bar({
+      rejection: {
+        reason: "Açıklama yetersiz.",
+        fields: null,
+        decision: { actor_id: "00000000-0000-4000-8000-0000000000bb", at: "2026-12-08T11:05:00Z" },
+      },
+    });
+    const alert = screen.getByRole("alert");
+    expect(within(alert).getByText(/Geri çeviren: Program Ekibi/)).toHaveTextContent(/14:05/);
   });
 
   it("gerekçesiz taslakta 'Geri Çevrildi' çıkmaz", () => {
@@ -118,7 +132,7 @@ describe("StatusBar · yayındaki ürünün güncellemesi (AC-2.4.1-04)", () => 
       status: "published",
       revision: {
         open_status: null,
-        last_rejection: { reason: "<i>Özet yetersiz.</i>", fields: ["summary"] },
+        last_rejection: { reason: "<i>Özet yetersiz.</i>", fields: ["summary"], decision: null },
       },
     });
     const section = screen.getByRole("region", { name: "Güncelleme" });

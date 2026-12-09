@@ -1,0 +1,107 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("server-only", () => ({}));
+const requireProgramTeam = vi.fn();
+vi.mock("@/lib/auth/permissions", () => ({ requireProgramTeam: () => requireProgramTeam() }));
+
+// Tablo adına göre sırayla verilen yanıtlar; zincir metotları kaydedilir.
+const responses: Record<string, unknown[]> = {};
+const calls: [string, string, unknown[]][] = [];
+function table(name: string) {
+  const chain: Record<string, unknown> = {};
+  for (const method of ["select", "eq", "order", "limit"]) {
+    chain[method] = (...args: unknown[]) => {
+      calls.push([name, method, args]);
+      return chain;
+    };
+  }
+  const next = () => Promise.resolve(responses[name].shift());
+  chain.maybeSingle = next;
+  chain.then = (resolve: (v: unknown) => unknown) => next().then(resolve);
+  return chain;
+}
+const createClient = vi.fn(async () => ({ schema: () => ({ from: table }) }));
+vi.mock("@/lib/supabase/server", () => ({ createClient: () => createClient() }));
+
+const { get_last_rejection, get_publish_candidate, get_revision_candidate } =
+  await import("./queries");
+
+const PRODUCT_ID = "00000000-0000-4000-8000-000000000001";
+const REVISION_ID = "00000000-0000-4000-8000-000000000021";
+const V1 = "2026-12-08T10:00:00.123456+00:00";
+const LINKS = [{ link_type: "live_demo", url: "https://demo.example.test" }];
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  calls.length = 0;
+  for (const key of Object.keys(responses)) delete responses[key];
+});
+
+describe("get_publish_candidate", () => {
+  it("silinmemiş ürünün durumunu, sürüm metnini ve bağlantılarını döndürür", async () => {
+    responses.products = [{ data: { status: "pending_review", updated_at: V1 }, error: null }];
+    responses.product_links = [{ data: LINKS, error: null }];
+    await expect(get_publish_candidate(PRODUCT_ID)).resolves.toEqual({
+      ok: true,
+      data: { kind: "found", status: "pending_review", updated_at: V1, links: LINKS },
+    });
+    expect(calls).toContainEqual(["products", "eq", ["is_deleted", false]]);
+  });
+
+  it("ürün yoksa not_found; okuma hatasında fail", async () => {
+    responses.products = [
+      { data: null, error: null },
+      { data: null, error: { message: "x" } },
+    ];
+    await expect(get_publish_candidate(PRODUCT_ID)).resolves.toEqual({
+      ok: true,
+      data: { kind: "not_found" },
+    });
+    await expect(get_publish_candidate(PRODUCT_ID)).resolves.toMatchObject({ ok: false });
+  });
+});
+
+describe("get_revision_candidate", () => {
+  it("revizyonu, ürünün sürümünü ve ürünün bağlantılarını birleştirir", async () => {
+    responses.product_revisions = [
+      { data: { product_id: PRODUCT_ID, status: "pending", updated_at: "R" }, error: null },
+    ];
+    responses.products = [{ data: { status: "published", updated_at: V1 }, error: null }];
+    responses.product_links = [{ data: LINKS, error: null }];
+    await expect(get_revision_candidate(REVISION_ID)).resolves.toEqual({
+      ok: true,
+      data: {
+        kind: "found",
+        product_id: PRODUCT_ID,
+        revision_status: "pending",
+        revision_updated_at: "R",
+        product_status: "published",
+        product_updated_at: V1,
+        links: LINKS,
+      },
+    });
+  });
+});
+
+describe("get_last_rejection · activity_log", () => {
+  it("Program Ekibi yetkisiyle başvurunun son `rejected` kaydını okur", async () => {
+    const row = { actor_id: "00000000-0000-4000-8000-0000000000aa", created_at: V1 };
+    responses.activity_log = [{ data: row, error: null }];
+    await expect(get_last_rejection(PRODUCT_ID)).resolves.toEqual({ ok: true, data: row });
+    expect(requireProgramTeam).toHaveBeenCalled();
+    expect(calls).toContainEqual(["activity_log", "select", ["actor_id, created_at"]]);
+    expect(calls).toContainEqual(["activity_log", "eq", ["action", "rejected"]]);
+    expect(calls).toContainEqual(["activity_log", "order", ["created_at", { ascending: false }]]);
+  });
+
+  it("revizyon verilirse o revizyonun `revision_rejected` kaydı", async () => {
+    responses.activity_log = [{ data: null, error: null }];
+    await expect(get_last_rejection(PRODUCT_ID, REVISION_ID)).resolves.toEqual({
+      ok: true,
+      data: null,
+    });
+    expect(calls).toContainEqual(["activity_log", "eq", ["revision_id", REVISION_ID]]);
+    expect(calls).toContainEqual(["activity_log", "eq", ["action", "revision_rejected"]]);
+  });
+});

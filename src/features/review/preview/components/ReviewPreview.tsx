@@ -4,7 +4,7 @@ import { ProductDetail } from "@/shared/product-detail/ProductDetail";
 import { PRODUCT_STATUS_LABELS } from "@/shared/product-status";
 import { fieldsNotOnPage } from "../revision-preview";
 import type { ReviewPreviewData } from "../types";
-import { ReviewActions } from "./ReviewActions";
+import { ReviewActions, type DecisionSubject } from "./ReviewActions";
 import { ReviewSidePanel } from "./ReviewSidePanel";
 
 /**
@@ -23,7 +23,7 @@ export function ReviewPreview({ preview }: { preview: ReviewPreviewData }) {
           {PRODUCT_STATUS_LABELS[product.status]}
           {revision?.submitted_at ? ` · Gönderim ${formatDate(revision.submitted_at)}` : null}
         </p>
-        <ReviewActions actionable={state.actionable} notice={state.notice} />
+        <ReviewActions subject={decisionSubject(preview)} notice={state.notice} />
       </header>
 
       <div style={{ display: "flex", flexWrap: "wrap", gap: "2rem", alignItems: "flex-start" }}>
@@ -86,4 +86,19 @@ export function ReviewPreview({ preview }: { preview: ReviewPreviewData }) {
       </div>
     </div>
   );
+}
+
+/**
+ * Karar verilecek başvuru (T-020/T-021). Yalnızca işlem yapılabilir durumda: ilk başvuruda ürünün,
+ * bekleyen revizyonda revizyonun kimliği ve sürüm metni. Revizyon okunamadıysa karar verilmez.
+ */
+function decisionSubject(preview: ReviewPreviewData): DecisionSubject | null {
+  const { state, product, revision, has_partner } = preview;
+  if (!state.actionable) return null;
+  if (state.kind === "submission") {
+    return { kind: "submission", id: product.id, updated_at: product.updated_at, has_partner };
+  }
+  return revision
+    ? { kind: "revision", id: revision.id, updated_at: revision.updated_at, has_partner }
+    : null;
 }

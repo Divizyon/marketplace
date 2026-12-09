@@ -144,7 +144,13 @@ export function StatusBar({ data }: { data: StatusBarData }) {
         </p>
       ) : null}
 
-      {rejection ? <RejectionNotice reason={rejection.reason} fields={rejection.fields} /> : null}
+      {rejection ? (
+        <RejectionNotice
+          reason={rejection.reason}
+          fields={rejection.fields}
+          decision={rejection.decision}
+        />
+      ) : null}
       {archive_notice ? (
         <section role="status" aria-labelledby="archive-title" className="stack">
           <h2 id="archive-title">Ürün arşivlendi</h2>

@@ -25,18 +25,24 @@ import { getSessionUser, requireUser } from "./session";
  * gövdelere has_permission eklenir.
  */
 
-async function programTeamPermission() {
+async function programTeamPermission(action: "read" | "update" = "read") {
   const supabase = await createClient();
   return supabase.schema("ortak").rpc("has_permission", {
     p_app: "marketplace",
     p_resource: "products",
-    p_action: "read",
+    p_action: action,
   });
 }
 
 /** Oturumu önceden doğrulanmış kullanıcıya panel bağlantısı gösterilebilir mi? */
 export async function canViewProgramPanel(): Promise<boolean> {
   const { data, error } = await programTeamPermission();
+  return !error && data === true;
+}
+
+/** Oturumdaki Program Ekibi üyesinin yayın ve ret işlemleri için yazma izni var mı? */
+export async function canDecideMarketplaceProducts(): Promise<boolean> {
+  const { data, error } = await programTeamPermission("update");
   return !error && data === true;
 }
 

@@ -42,12 +42,16 @@ export const env = {
  * değerler tarayıcı koduna girmez (NEXT_PUBLIC_ değildir) ve loglara yazılmaz.
  *  - MARKETPLACE_SUBMISSION_PROOF_KEY: incelemeye gönderim kanıtının imza anahtarı (divizyon-veri
  *    docs/marketplace/urun-gonderimi.md). Eksikse gönderim kapalıdır; geri çekme etkilenmez.
+ *  - MARKETPLACE_APPROVAL_PROOF_KEY: yayın onayı bağlantı kanıtının imza anahtarı (divizyon-veri
+ *    docs/marketplace/yayin-onayi.md · T-020). Vault'taki `marketplace_approval_proof_key` ile aynı
+ *    metin; her ortamda ayrı. Eksikse yayın onayı kapalıdır; ret etkilenmez.
  *  - SLACK_REVIEW_WEBHOOK_URL: Program Ekibi'ne gönderim bildirimi. Eksikse bildirim atlanır.
  * TODO: .env.example satırları DevOps tarafından eklenecek (.env* dosyaları onaysız değişmez).
  */
 export function optionalServerEnv() {
   return {
     MARKETPLACE_SUBMISSION_PROOF_KEY: process.env.MARKETPLACE_SUBMISSION_PROOF_KEY || undefined,
+    MARKETPLACE_APPROVAL_PROOF_KEY: process.env.MARKETPLACE_APPROVAL_PROOF_KEY || undefined,
     SLACK_REVIEW_WEBHOOK_URL: process.env.SLACK_REVIEW_WEBHOOK_URL || undefined,
   };
 }
