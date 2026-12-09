@@ -119,4 +119,29 @@ describe("ProductGridView", () => {
       screen.queryByText("Seçilen filtrelerle eşleşen ürün bulunamadı."),
     ).not.toBeInTheDocument();
   });
+
+  it("kapak verilen kartta kapağı, kapağı olmayan kartta yer tutucuyu çizer (AC-3.3.1-02)", () => {
+    const second: ShowcaseProduct = {
+      ...product,
+      id: "00000000-0000-0000-0000-000000000002",
+      slug: "ikinci-urun",
+      name: "İkinci Ürün",
+    };
+    const covers = new Map([[product.id, "https://example.test/kapak.webp"]]);
+    const { container } = render(
+      <ProductGridView result={ok(page([product, second]))} covers={covers} />,
+    );
+
+    const cards = screen.getAllByRole("listitem");
+    expect(cards[0].querySelector("img")).toHaveAttribute("src", "https://example.test/kapak.webp");
+    expect(within(cards[1]).getByTestId("cover-placeholder")).toBeInTheDocument();
+    expect(container.querySelectorAll("img")).toHaveLength(1);
+  });
+
+  it("kapak haritası verilmezse kartlarda kapak alanı çizmez", () => {
+    render(<ProductGridView result={ok(page([product]))} />);
+
+    expect(screen.queryByTestId("cover-placeholder")).not.toBeInTheDocument();
+    expect(screen.getByRole("listitem").querySelector("img")).toBeNull();
+  });
 });

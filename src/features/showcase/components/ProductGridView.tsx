@@ -30,6 +30,11 @@ type Props = {
   searched?: boolean;
   /** "Aramayı ve Filtreleri Sıfırla" adresi: arama ve filtreler kalkar, sıralama korunur. */
   resetHref?: string;
+  /**
+   * Ürün kimliğine göre kapak URL'leri (AC-3.3.1-02). Haritada olmayan ya da `null` olan üründe
+   * kart nötr yer tutucu çizer. Verilmezse kartlarda kapak alanı yoktur.
+   */
+  covers?: ReadonlyMap<string, string | null>;
 };
 
 export function ProductGridView({
@@ -38,6 +43,7 @@ export function ProductGridView({
   filtered = false,
   searched = false,
   resetHref = "/",
+  covers,
 }: Props) {
   if (!result.ok) {
     return (
@@ -91,7 +97,10 @@ export function ProductGridView({
       <ul className="grid">
         {result.data.products.map((product) => (
           <li key={product.id}>
-            <ProductCard product={product} />
+            <ProductCard
+              product={product}
+              coverUrl={covers ? (covers.get(product.id) ?? null) : undefined}
+            />
           </li>
         ))}
       </ul>
