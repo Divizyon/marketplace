@@ -20,6 +20,7 @@ const empty: ShowcaseQuery = {
   platform: [],
   source: [],
   sort: "newest",
+  page: 1,
 };
 
 describe("ActiveFilters (AC-3.4.1-02)", () => {

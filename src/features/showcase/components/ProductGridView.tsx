@@ -1,12 +1,12 @@
 import Link from "next/link";
 import type { Result } from "@/shared/result";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
-import type { ShowcaseProduct } from "../types";
+import type { ShowcasePage } from "../types";
 import { ProductCard } from "./ProductCard";
 import { RetryButton } from "./RetryButton";
 
 type Props = {
-  result: Result<ShowcaseProduct[]>;
+  result: Result<ShowcasePage>;
   /** Filtre seçiliyse boş sonuç "hiç ürün yok" değil "eşleşen yok" demektir (AC-3.4.1-02). */
   filtered?: boolean;
   /** Arama metni varsa boş sonuçta arama mesajı ve sıfırlama bağlantısı çıkar (AC-3.4.2-02). */
@@ -31,7 +31,7 @@ export function ProductGridView({
       </div>
     );
   }
-  if (result.data.length === 0) {
+  if (result.data.products.length === 0) {
     if (searched) {
       return (
         <div className="stack">
@@ -57,7 +57,7 @@ export function ProductGridView({
 
   return (
     <ul className="grid">
-      {result.data.map((product) => (
+      {result.data.products.map((product) => (
         <li key={product.id}>
           <ProductCard product={product} />
         </li>

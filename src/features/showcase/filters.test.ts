@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   hasActiveFilters,
   normalizeSearch,
+  pageHref,
   parseShowcaseQuery,
   selectionKey,
   showcaseHref,
@@ -32,6 +33,7 @@ const empty: ShowcaseQuery = {
   platform: [],
   source: [],
   sort: "newest",
+  page: 1,
 };
 
 describe("parseShowcaseQuery", () => {
@@ -166,5 +168,54 @@ describe("arama metni (US-3.4.2)", () => {
     const query: ShowcaseQuery = { ...empty, category: ["web"] };
     expect(selectionKey({ ...query, q: "har" })).toBe(selectionKey({ ...query, q: "harita" }));
     expect(selectionKey(query)).not.toBe(selectionKey({ ...query, sort: "name" }));
+  });
+});
+
+describe("sayfa numarası (AC-3.3.1-01)", () => {
+  const parse = (page: string | string[] | undefined) => parseShowcaseQuery({ page }, options).page;
+
+  it("adresteki sayfa numarasını okur, yoksa 1. sayfadır", () => {
+    expect(parse("3")).toBe(3);
+    expect(parse(undefined)).toBe(1);
+    expect(parse(["4", "5"])).toBe(4);
+  });
+
+  it("sayı olmayan, sıfır, negatif, ondalıklı ve güvenli sınırı aşan değeri 1 sayar", () => {
+    for (const bad of ["", "abc", "0", "-2", "1.5", "2e3", " 2", "99999999999999999999"]) {
+      expect(parse(bad)).toBe(1);
+    }
+  });
+
+  it("1. sayfayı adrese yazmaz, sonrakini yazar; okunan adres aynı adresi üretir", () => {
+    expect(showcaseHref({ ...empty, page: 1 })).toBe("/");
+    expect(showcaseHref({ ...empty, page: 2 })).toBe("/?page=2");
+    const href = "/?q=harita&category=web&sort=name&page=3";
+    const params = new URLSearchParams(href.slice(2));
+    const raw = Object.fromEntries([...params.keys()].map((k) => [k, params.getAll(k)]));
+    expect(showcaseHref(parseShowcaseQuery(raw, options))).toBe(href);
+  });
+
+  it("sayfa adresi arama, filtre ve sıralamayı korur", () => {
+    const query: ShowcaseQuery = {
+      ...empty,
+      q: "harita",
+      category: ["web"],
+      sort: "name",
+      page: 2,
+    };
+    expect(pageHref(query, 3)).toBe("/?q=harita&category=web&sort=name&page=3");
+    expect(pageHref(query, 1)).toBe("/?q=harita&category=web&sort=name");
+  });
+
+  it("filtre, arama ya da sıfırlama adresleri 1. sayfaya döner", () => {
+    const query: ShowcaseQuery = { ...empty, q: "harita", category: ["web", "mobile"], page: 4 };
+    expect(withoutFilter(query, "category", "web")).toBe("/?q=harita&category=mobile");
+    expect(withoutAllFilters(query)).toBe("/?q=harita");
+    expect(withoutSearch(query)).toBe("/?category=web&category=mobile");
+    expect(withoutSearchAndFilters(query)).toBe("/");
+  });
+
+  it("form anahtarı sayfa numarasına bağlı değildir", () => {
+    expect(selectionKey({ ...empty, page: 2 })).toBe(selectionKey(empty));
   });
 });

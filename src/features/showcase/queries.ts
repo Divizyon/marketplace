@@ -9,6 +9,7 @@ import type {
   FilterOption,
   FilterOptions,
   ShowcaseLink,
+  ShowcasePage,
   ShowcaseProduct,
   ShowcaseQuery,
 } from "./types";
@@ -30,7 +31,11 @@ const VIEW = "public_products";
 const DETAIL_COLUMNS =
   "id, slug, name, summary, description, category, maturity, status, updated_at" as const;
 
-const PAGE_SIZE = 24; // TODO: sayfa boyutu uygulamada belirlenecek (ADR v8 §4.5)
+/** Vitrin listesinde sayfa başına kart sayısı (AC-3.3.1-01; #69 ve #78 arasındaki sayfalama sözleşmesi). */
+export const PAGE_SIZE = 12;
+
+/** `p_offset` Postgres `integer`'dır; bunu aşan sayfa sorguya gitmez, boş sayfa döner. */
+const MAX_OFFSET = 2_147_483_647;
 
 const NO_FILTER: ShowcaseQuery = {
   q: "",
@@ -39,6 +44,7 @@ const NO_FILTER: ShowcaseQuery = {
   platform: [],
   source: [],
   sort: DEFAULT_SORT,
+  page: 1,
 };
 
 /**
@@ -47,13 +53,19 @@ const NO_FILTER: ShowcaseQuery = {
  * - Filtrelerin hepsiyle eşleşir; bir filtrede birden fazla değer "veya" demektir (AC-3.4.1-01).
  * - Arama ad, özet, açıklama ve teknoloji etiketinde, büyük/küçük harf ve Türkçe İ/i, I/ı farkı
  *   gözetmeden yapılır; ad/özet eşleşmeleri üstte gelir (AC-3.4.2-01). Normalizasyon veritabanındadır.
- * - Seçilen sıralama (her alaka grubunun içinde) sayfa sınırından önce uygulanır, en sonda `id`.
+ * - Seçilen sıralama (her alaka grubunun içinde) sayfa sınırından önce uygulanır, en sonda `id`;
+ *   bu kararlı sıra sayesinde `p_offset` ile sayfalama tekrar ya da atlama üretmez.
+ * - Sayfa başına PAGE_SIZE kart. Fonksiyon toplam sayı döndürmez: bir fazla satır istenir, o satır
+ *   yalnızca sonraki sayfanın varlığını gösterir ve listeye girmez.
  * Fonksiyon yalnızca vitrin görünümlerini okur; arşiv, taslak ve silinmiş ürün dönmez.
  * Filtre değerleri ve arama metni çağırana gelmeden doğrulanmıştır (filters.ts · parseShowcaseQuery).
  */
 export async function listPublishedProducts(
   query: ShowcaseQuery = NO_FILTER,
-): Promise<Result<ShowcaseProduct[]>> {
+): Promise<Result<ShowcasePage>> {
+  const offset = (query.page - 1) * PAGE_SIZE;
+  if (offset > MAX_OFFSET) return ok({ products: [], hasNextPage: false });
+
   const supabase = await createClient();
   const { data, error } = await supabase.schema("marketplace").rpc("list_public_products", {
     p_query: query.q,
@@ -62,31 +74,32 @@ export async function listPublishedProducts(
     p_platforms: query.platform,
     p_sources: query.source,
     p_sort: query.sort,
-    p_limit: PAGE_SIZE,
+    p_limit: PAGE_SIZE + 1,
+    p_offset: offset,
   });
 
   if (error) {
     console.error("[showcase] listPublishedProducts:", error.message);
     return fail("Ürünler şu an yüklenemiyor.");
   }
+  const rows = data ?? [];
   // Kimliği ya da adresi olmayan kart açılamaz, atlanır.
-  return ok(
-    (data ?? []).flatMap((p) =>
-      p.id && p.slug
-        ? [
-            {
-              id: p.id,
-              slug: p.slug,
-              name: p.name ?? "",
-              summary: p.summary ?? "",
-              category: p.category ?? "",
-              // Değer kümesini tablodaki check kısıtı garanti eder; tipte string gelir.
-              maturity: p.maturity as Maturity | null,
-            },
-          ]
-        : [],
-    ),
+  const products: ShowcaseProduct[] = rows.slice(0, PAGE_SIZE).flatMap((p) =>
+    p.id && p.slug
+      ? [
+          {
+            id: p.id,
+            slug: p.slug,
+            name: p.name ?? "",
+            summary: p.summary ?? "",
+            category: p.category ?? "",
+            // Değer kümesini tablodaki check kısıtı garanti eder; tipte string gelir.
+            maturity: p.maturity as Maturity | null,
+          },
+        ]
+      : [],
   );
+  return ok({ products, hasNextPage: rows.length > PAGE_SIZE });
 }
 
 const DICTIONARIES = {

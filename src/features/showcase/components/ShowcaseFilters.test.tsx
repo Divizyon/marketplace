@@ -28,6 +28,7 @@ const empty: ShowcaseQuery = {
   platform: [],
   source: [],
   sort: "newest",
+  page: 1,
 };
 
 beforeEach(() => {
@@ -88,6 +89,20 @@ describe("ShowcaseFilters", () => {
       target: { value: "name" },
     });
     expect(push).toHaveBeenLastCalledWith("/?sort=name", { scroll: false });
+  });
+
+  it("seçim ya da sıralama değişince 1. sayfaya döner", () => {
+    render(<ShowcaseFilters options={options} query={{ ...empty, category: ["web"], page: 3 }} />);
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "Mobil" }));
+    expect(push).toHaveBeenLastCalledWith("/?category=web&category=mobile", { scroll: false });
+
+    fireEvent.change(screen.getByRole("combobox", { name: "Sırala" }), {
+      target: { value: "name" },
+    });
+    expect(push).toHaveBeenLastCalledWith("/?category=web&category=mobile&sort=name", {
+      scroll: false,
+    });
   });
 
   it("arama kutusunu adresteki metinle gösterir", () => {

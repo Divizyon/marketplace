@@ -32,6 +32,26 @@ vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({ schema })
 
 const PRODUCT_ID = "00000000-0000-4000-8000-000000000001";
 
+const EMPTY_QUERY: ShowcaseQuery = {
+  q: "",
+  category: [],
+  maturity: [],
+  platform: [],
+  source: [],
+  sort: "newest",
+  page: 1,
+};
+
+const rows = (n: number) =>
+  Array.from({ length: n }, (_, i) => ({
+    id: String(i + 1),
+    slug: `urun-${i + 1}`,
+    name: `Ürün ${i + 1}`,
+    summary: "",
+    category: "",
+    maturity: null,
+  }));
+
 beforeEach(() => {
   vi.clearAllMocks();
   vi.spyOn(console, "error").mockImplementation(() => {});
@@ -54,7 +74,8 @@ describe("listPublishedProducts", () => {
       p_platforms: [],
       p_sources: [],
       p_sort: "newest",
-      p_limit: 24,
+      p_limit: 13,
+      p_offset: 0,
     });
     expect(from).not.toHaveBeenCalled();
   });
@@ -68,6 +89,7 @@ describe("listPublishedProducts", () => {
       platform: [],
       source: ["hackathon"],
       sort: "name",
+      page: 1,
     };
     await listPublishedProducts(filters);
 
@@ -78,7 +100,8 @@ describe("listPublishedProducts", () => {
       p_platforms: [],
       p_sources: ["hackathon"],
       p_sort: "name",
-      p_limit: 24,
+      p_limit: 13,
+      p_offset: 0,
     });
   });
 
@@ -105,8 +128,9 @@ describe("listPublishedProducts", () => {
       platform: [],
       source: [],
       sort: "name",
+      page: 1,
     });
-    expect(result.ok && result.data.map((p) => p.slug)).toEqual([
+    expect(result.ok && result.data.products.map((p) => p.slug)).toEqual([
       "ad-eslesmesi",
       "aciklama-eslesmesi",
     ]);
@@ -124,8 +148,45 @@ describe("listPublishedProducts", () => {
 
     await expect(listPublishedProducts()).resolves.toEqual({
       ok: true,
-      data: [{ id: "1", slug: "a", name: "A", summary: "", category: "", maturity: "beta" }],
+      data: {
+        products: [{ id: "1", slug: "a", name: "A", summary: "", category: "", maturity: "beta" }],
+        hasNextPage: false,
+      },
     });
+  });
+
+  it("sayfa için 12 kart ve bir fazlasını ister, offset sayfadan hesaplanır (AC-3.3.1-01)", async () => {
+    rpc.mockResolvedValue({ data: [], error: null });
+    await listPublishedProducts({ ...EMPTY_QUERY, page: 3 });
+
+    expect(rpc).toHaveBeenCalledExactlyOnceWith(
+      "list_public_products",
+      expect.objectContaining({ p_limit: 13, p_offset: 24 }),
+    );
+  });
+
+  it("fazladan satır gelirse sonraki sayfa vardır; o satır listeye girmez", async () => {
+    rpc.mockResolvedValue({ data: rows(13), error: null });
+    const result = await listPublishedProducts();
+
+    expect(result.ok && result.data.products).toHaveLength(12);
+    expect(result.ok && result.data.products.at(-1)?.slug).toBe("urun-12");
+    expect(result.ok && result.data.hasNextPage).toBe(true);
+  });
+
+  it("tam 12 satır gelirse sonraki sayfa yoktur", async () => {
+    rpc.mockResolvedValue({ data: rows(12), error: null });
+    const result = await listPublishedProducts();
+
+    expect(result.ok && result.data.products).toHaveLength(12);
+    expect(result.ok && result.data.hasNextPage).toBe(false);
+  });
+
+  it("veritabanı sınırını aşan sayfada sorgu atmadan boş sayfa döner", async () => {
+    await expect(
+      listPublishedProducts({ ...EMPTY_QUERY, page: Number.MAX_SAFE_INTEGER }),
+    ).resolves.toEqual({ ok: true, data: { products: [], hasNextPage: false } });
+    expect(rpc).not.toHaveBeenCalled();
   });
 
   it("hata olursa kullanıcı mesajı döner", async () => {

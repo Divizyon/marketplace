@@ -30,6 +30,19 @@ export type FilterOptions = Record<FilterKey, FilterOption[]>;
 
 /**
  * Adresten okunmuş, sözlükle doğrulanmış filtre ve sıralama durumu. `q`: sadeleştirilmiş arama
- * metni (US-3.4.2); boş metin arama yok demektir.
+ * metni (US-3.4.2); boş metin arama yok demektir. `page`: 1'den başlayan sayfa numarası.
  */
-export type ShowcaseQuery = Record<FilterKey, string[]> & { q: string; sort: SortKey };
+export type ShowcaseQuery = Record<FilterKey, string[]> & {
+  q: string;
+  sort: SortKey;
+  page: number;
+};
+
+/**
+ * Vitrin listesinin bir sayfası. Toplam sayı yoktur (`list_public_products` döndürmez); yalnızca
+ * sonraki sayfanın olup olmadığı bilinir.
+ */
+export type ShowcasePage = {
+  products: ShowcaseProduct[];
+  hasNextPage: boolean;
+};
