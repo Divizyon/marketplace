@@ -28,7 +28,7 @@ Rota: `src/app/(program)/review/page.tsx` (`/review`).
 | Dosya                               | İş                                                                                                                                 |
 | ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
 | `queue-types.ts`                    | Kuyruk satırı, başvuru türü, filtre ve kaynak seçenek tipleri                                                                      |
-| `schemas.ts`                        | URL `searchParams` çalışma anı doğrulaması (`parseReviewQueueFilter`)                                                              |
+| `queue-schemas.ts`                  | URL `searchParams` çalışma anı doğrulaması (`parseReviewQueueFilter`)                                                              |
 | `queue.ts`                          | İki kaynağın birleştirilmesi, filtrelenmesi, en eskiden yeniye sıralanması, Ürün Sahibi seçenekleri ve `/review/[id]` link üretimi |
 | `queue-queries.ts`                  | Sunucu tarafı okuma (`listReviewQueue`, `select('*')` kullanılmaz)                                                                 |
 | `components/ReviewQueueSection.tsx` | Yetki kontrolü (`requireProgramTeam`) + sorgu + hata / boş durum / tablo                                                           |
