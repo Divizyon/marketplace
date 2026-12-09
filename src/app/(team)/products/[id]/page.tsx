@@ -63,7 +63,7 @@ async function Content({ params, searchParams }: Params) {
   const { id } = await params;
   // Gönderim ve geri çekme sonrası bilgi (T-014); action ?notice= ile yönlendirir.
   const notice = parseSubmissionNotice((await searchParams)[SUBMISSION_NOTICE_PARAM]);
-  await requireUser(`/products/${id}`);
+  const user = await requireUser(`/products/${id}`);
   // Üyelik kontrolü lib/auth'ta (AC-1.1.2-02); saveDraft kaydederken ayrıca kontrol eder.
   await requireProductMember(id);
 
@@ -132,8 +132,9 @@ async function Content({ params, searchParams }: Params) {
     <div id={FORM_ANCHOR}>
       <ProductEditPanel
         // Sürüm değişince (gönderim çakışması sonrası yeniden okuma) panel güncel veriyle açılır.
-        key={product.updated_at}
+        key={`${product.id}:${product.updated_at}`}
         productId={product.id}
+        draft_owner_id={user.id}
         status={product.status}
         isOwner={isOwner}
         options={options.data}

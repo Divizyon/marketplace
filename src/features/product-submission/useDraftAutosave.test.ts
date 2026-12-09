@@ -80,6 +80,45 @@ describe("useDraftAutosave", () => {
     expect(save).toHaveBeenCalledOnce();
   });
 
+  it("geri yüklenen sürümü kullanıcı elle kaydedene kadar otomatik yazmaz", async () => {
+    const { result, edit, advance, save, submit } = setup(true);
+    act(() => result.current.reset_draft({ id: ID, updated_at: V2 }, true));
+    edit("Cihazdan gelen değer");
+    await advance(6000);
+    expect(save).not.toHaveBeenCalled();
+
+    await submit();
+    expect(save.mock.calls[0][1].get("updated_at")).toBe(V2);
+  });
+
+  it.each([true, false])(
+    "oturum sona erince sıradaki kayıtları durdurur (%s)",
+    async (automatic) => {
+      const { edit, advance, reconnect, result, save, submit } = setup(automatic);
+      const first = Promise.withResolvers<SaveDraftState>();
+      save.mockReturnValueOnce(first.promise);
+      edit("İlk değer");
+      if (automatic) await advance(3000);
+      else await submit();
+      edit("Bekleyen düzenleme");
+      await submit();
+      await act(async () =>
+        first.resolve({
+          kind: "session_expired",
+          error: "Oturumunuz sona erdi, değişiklikleriniz kaydedilemedi",
+        }),
+      );
+
+      edit("Formdaki son değer");
+      await reconnect();
+      await advance(6000);
+      expect(save).toHaveBeenCalledOnce();
+      expect(result.current.dirty).toBe(true);
+      expect(result.current.state.success).toBeUndefined();
+      expect(result.current.retryAvailable).toBe(false);
+    },
+  );
+
   it("uçuşta gelen düzenlemeleri birleştirir ve sonraki kayıtta dönen sürümü kullanır", async () => {
     const { edit, advance, save, submit, result } = setup();
     const first = Promise.withResolvers<SaveDraftState>();

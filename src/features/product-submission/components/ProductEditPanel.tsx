@@ -43,6 +43,7 @@ import { SubmitProductForm } from "./SubmitProductForm";
  */
 export function ProductEditPanel({
   productId,
+  draft_owner_id,
   status,
   isOwner,
   options,
@@ -56,6 +57,7 @@ export function ProductEditPanel({
   submitAction,
 }: {
   productId: string;
+  draft_owner_id?: string;
   status: ProductStatus;
   isOwner: boolean;
   options: ProductFormOptions;
@@ -143,6 +145,7 @@ export function ProductEditPanel({
       <ProductForm
         options={options}
         newProductId={productId}
+        draft_owner_id={draft_owner_id}
         hasLiveEligibleLink={hasLiveEligibleLink}
         initial={initial}
         onSaved={(version) => setUpdatedAt(version.updated_at)}
