@@ -21,7 +21,9 @@ import {
  *  - `rejected`    : `{ reason, rejected_fields }` (product_rejection.sql)
  *  - `published`   : `{ partner_id, partner_approved }` (#129); güncel yayın zamanı `created_at`'tir.
  *
- * TODO(T-026): #157 ve #129 dev'e uygulanıp tipler yeniden üretilince gerçek ortamda doğrulanır.
+ * #157 ortak dev'de; `submitted` ve `unpublished` anahtarları birleşme commit'i 6a5c389 ile uyumlu.
+ * TODO(T-026): #129 dev'e uygulanıp tipler yeniden üretilince `published` okuması gerçek ortamda
+ * doğrulanır.
  */
 
 const READ_FAILED = "Yeniden gönderim bilgisi şu an okunamadı.";
