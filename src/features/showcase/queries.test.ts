@@ -5,6 +5,7 @@ import {
   getPublicProductBySlug,
   listPublicGallery,
   listPublicProductLinks,
+  listPublicProductMembers,
   listPublishedProducts,
 } from "./queries";
 
@@ -377,6 +378,37 @@ describe("listPublicProductLinks", () => {
     await expect(listPublicProductLinks(PRODUCT_ID)).resolves.toEqual({
       ok: false,
       error: "Bağlantılar şu an yüklenemiyor.",
+    });
+  });
+});
+
+describe("listPublicProductMembers (AC-3.2.1-03)", () => {
+  it("yalnızca public_product_members görünümünden rol etiketini okur, isim göstermez", async () => {
+    query.order.mockResolvedValueOnce({
+      data: [{ role_label: "Frontend" }, { role_label: " Backend " }, { role_label: null }],
+      error: null,
+    });
+
+    await expect(listPublicProductMembers(PRODUCT_ID)).resolves.toEqual({
+      ok: true,
+      data: [
+        { name: null, project_role_label: "Frontend" },
+        { name: null, project_role_label: "Backend" },
+        { name: null, project_role_label: null },
+      ],
+    });
+    expect(schema).toHaveBeenCalledWith("marketplace");
+    expect(from).toHaveBeenCalledExactlyOnceWith("public_product_members");
+    expect(query.select).toHaveBeenCalledExactlyOnceWith("role_label");
+    expect(query.eq).toHaveBeenCalledExactlyOnceWith("product_id", PRODUCT_ID);
+  });
+
+  it("okuma hatasında veritabanı ayrıntısı olmadan genel hata döndürür", async () => {
+    query.order.mockResolvedValueOnce({ data: null, error: { message: "permission denied" } });
+
+    await expect(listPublicProductMembers(PRODUCT_ID)).resolves.toEqual({
+      ok: false,
+      error: "Ürün ekibi şu an yüklenemiyor.",
     });
   });
 });

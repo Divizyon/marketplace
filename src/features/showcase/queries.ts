@@ -1,7 +1,10 @@
 import "server-only";
 import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
-import type { ProductDetailImage } from "@/shared/product-detail/ProductDetail";
+import type {
+  ProductDetailImage,
+  ProductDetailMember,
+} from "@/shared/product-detail/ProductDetail";
 import { signStorageKeys } from "@/shared/product-images/signed-urls";
 import { checkHttpsUrl, LINK_TYPES, type LinkType } from "@/shared/product-rules/links";
 import { fail, ok, type Result } from "@/shared/result";
@@ -252,5 +255,33 @@ export async function listPublicProductLinks(productId: string): Promise<Result<
         return [{ link_type, label, title: cleanTitle, url: checked.url }];
       })
       .sort((a, b) => LINK_TYPES.indexOf(a.link_type) - LINK_TYPES.indexOf(b.link_type)),
+  );
+}
+
+/**
+ * Ürün ekibi (AC-3.2.1-03): yalnızca `public_product_members` görünümünden, üye başına proje rolü
+ * etiketi (Veri #168). Görünüm Yayında ve Arşivlendi, silinmemiş ürünlerin üyelerini döndürür; üye
+ * kimliği, Ürün Sahibi işareti, isim ve profil bilgisi taşımaz (ADR v8 §2). Profil görünürlüğü
+ * tanımlanana kadar herkes "Ekip üyesi · rol" olarak gösterilir (PO kararı, 8–9 Ara): `name` her
+ * zaman `null`. Rolü atanmamış üye yalnızca "Ekip üyesi" olur.
+ */
+export async function listPublicProductMembers(
+  productId: string,
+): Promise<Result<ProductDetailMember[]>> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .schema("marketplace")
+    .from("public_product_members")
+    .select("role_label")
+    .eq("product_id", productId)
+    .order("role_label", { nullsFirst: false });
+
+  if (error) {
+    console.error("[showcase] listPublicProductMembers:", error.message);
+    return fail("Ürün ekibi şu an yüklenemiyor.");
+  }
+
+  return ok(
+    data.map(({ role_label }) => ({ name: null, project_role_label: role_label?.trim() || null })),
   );
 }
