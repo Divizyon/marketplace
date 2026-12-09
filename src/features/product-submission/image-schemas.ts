@@ -13,6 +13,8 @@ export const IMAGE_UPLOAD_FIELDS = {
   cropY: "crop_y",
   cropWidth: "crop_width",
   cropHeight: "crop_height",
+  /** Yalnızca yayındaki üründe (T-008): istemcinin bildiği taslak revizyon sürümü; boş = yok. */
+  revisionUpdatedAt: "revision_updated_at",
 } as const;
 
 export type ParsedImageUpload = { kind: ImageKind; file: File; crop: CropArea | null };
@@ -73,6 +75,18 @@ export function parseGalleryOrder(value: unknown): string[] | null {
   if (!value.every(isUuid)) return null;
   if (new Set(value).size !== value.length) return null;
   return [...value];
+}
+
+/**
+ * Yayındaki üründe yüklemenin revizyon sürümü (T-008). Alan yoksa ya da boşsa `null` (açık revizyon
+ * yok); doluysa geçerli bir zaman olmalı, değilse `undefined` (geçersiz istek).
+ */
+export function parseRevisionVersionField(formData: FormData): string | null | undefined {
+  const value = formData.get(IMAGE_UPLOAD_FIELDS.revisionUpdatedAt);
+  if (value === null || value === "") return null;
+  if (typeof value !== "string" || value.length > 64) return undefined;
+  if (!/^\d{4}-\d{2}-\d{2}T/.test(value) || Number.isNaN(Date.parse(value))) return undefined;
+  return value;
 }
 
 /** İstemci tarafı: kırpma alanını FormData'ya yazar (tam piksele yuvarlanmış olarak). */

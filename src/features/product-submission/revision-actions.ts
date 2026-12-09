@@ -8,6 +8,8 @@ import { createClient } from "@/lib/supabase/server";
 import type { FormState } from "@/shared/result";
 import { hasLiveEligibleLink, listProductFormOptions } from "./queries";
 import { diffRevision } from "@/shared/revision/revision-diff";
+import { checkImagesComplete } from "./image-rules";
+import { currentRevisionImages } from "./revision-images";
 import { getOpenRevision, getPublishedRevisionValues } from "./revision-queries";
 import {
   saveProductRevision,
@@ -47,6 +49,10 @@ const MESSAGES = {
   submitConflict:
     "Bu güncelleme başka bir yerde değiştirilmiş ya da zaten incelemeye gönderilmiş. Gönderilmedi; sayfayı yenileyip son hâlini kontrol edin.",
   submitFailed: "Güncelleme şu an incelemeye gönderilemedi. Lütfen tekrar deneyin.",
+  imagesIncomplete:
+    "Görseller incelemeye gönderilemedi: 1 kapak ve 2–8 galeri görseli gerekli. Görselleri tamamlayıp tekrar gönderin.",
+  imagesInvalid:
+    "Güncelleme kaydedilemedi: görsel listesi geçersiz ya da dosyalardan biri bulunamadı. Sayfayı yenileyip tekrar deneyin.",
   withdrawConflict:
     "Bu güncelleme için az önce karar verildi ya da güncelleme zaten geri çekildi. Sayfayı yenileyip son durumu görün.",
   withdrawFailed: "Güncelleme şu an geri çekilemedi. Lütfen tekrar deneyin.",
@@ -69,6 +75,9 @@ const productPath = (productId: string) => `/products/${productId}`;
  *     (sonraki adım, bağlantılarla birlikte)
  *  6) save_product_revision: sürüme koşullu; koşul tutmazsa çakışma mesajı
  *
+ * `changes` kayıtta tamamen değiştirilir: açık taslaktaki `images` (görsel bölümünün kaydı · T-008)
+ * düzenlenmiş değerlere taslaktaki liste olarak girer; fark onu aynen taşır, metin formu silmez.
+ *
  * Açık revizyon yokken hiç değişiklik yoksa revizyon açılmaz. Açık taslak varken tüm değişiklikler
  * geri alındıysa boş `changes` kaydedilir (taslak açık kalır, gönderilemez).
  * Kullanıcı kimliği formdan alınmaz; fonksiyon oturumdaki kullanıcıyı (auth.uid()) kullanır.
@@ -84,11 +93,15 @@ export async function saveRevision(
 
   await requireProductMember(productId);
 
-  const published = await getPublishedRevisionValues(productId);
+  const [published, open] = await Promise.all([
+    getPublishedRevisionValues(productId),
+    getOpenRevision(productId),
+  ]);
   if (!published.ok) return { error: published.error };
   if (published.data.kind === "not_found") return { error: MESSAGES.notFound };
   const product = published.data.product;
   if (product.status !== "published") return { error: MESSAGES.notPublished };
+  if (!open.ok) return { error: open.error };
 
   const options = await listProductFormOptions();
   if (!options.ok) return { error: options.error };
@@ -107,9 +120,15 @@ export async function saveRevision(
     return { fieldErrors };
   }
 
+  // Görsel önerisi yalnızca formun bildiği taslaktan taşınır; sürüm tutmazsa kayıt zaten çakışır.
+  const draft = open.data?.status === "draft" ? open.data : null;
   const { changes, changed_fields } = diffRevision(
     product.values,
-    toRevisionValues(parsed.data, product.values.video_url),
+    toRevisionValues(
+      parsed.data,
+      product.values.video_url,
+      currentRevisionImages(product.values.images, draft?.changes),
+    ),
   );
   if (revisionUpdatedAt === null && changed_fields.length === 0) {
     return { error: MESSAGES.noChanges };
@@ -125,6 +144,8 @@ export async function saveRevision(
   if (result.kind === "conflict" || result.error.code === "23505") {
     return { error: MESSAGES.saveConflict };
   }
+  // 22023: taşınan görsel listesi artık geçersiz (ör. dosya bulunamadı).
+  if (result.error.code === "22023") return { error: MESSAGES.imagesInvalid };
   log("saveRevision · save_product_revision", result.error);
   return { error: MESSAGES.saveFailed };
 }
@@ -156,6 +177,11 @@ export async function submitRevision(
     return { error: MESSAGES.submitConflict };
   }
   if (revision.changed_fields.length === 0) return { error: MESSAGES.nothingToSubmit };
+  // Görsel önerisi tam olmalı (AC-1.2.1-01, -07): 1 kapak, 2–8 galeri. DB de denetler (22023).
+  const images = revision.changes.images;
+  if (images && checkImagesComplete(images).length > 0) {
+    return { error: MESSAGES.imagesIncomplete };
+  }
 
   const supabase = await createClient();
   const result = await submitProductRevision(supabase, {
@@ -167,6 +193,7 @@ export async function submitRevision(
     return { success: true, revision: result.data, hasChanges: true };
   }
   if (result.kind === "conflict") return { error: MESSAGES.submitConflict };
+  if (result.error.code === "22023") return { error: MESSAGES.imagesIncomplete };
   log("submitRevision · submit_product_revision", result.error);
   return { error: MESSAGES.submitFailed };
 }

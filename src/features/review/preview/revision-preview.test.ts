@@ -4,6 +4,7 @@ import { buildRevisionPreview, parseRevisionChanges } from "./revision-preview";
 
 // Sentetik veri (repo public).
 const published: RevisionValues = {
+  images: [],
   name: "Örnek Ürün",
   summary: "Kısa özet",
   description: "Uzun açıklama",

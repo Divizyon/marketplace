@@ -8,7 +8,7 @@ import { IMAGE_BUCKET } from "@/shared/product-images/bucket";
 import { SIGNED_URL_TTL_SECONDS } from "@/shared/product-images/signed-urls";
 import type { ProductStatus } from "@/shared/product-status";
 import { processImage } from "./image-processing";
-import { toImageViews, type ImageRow } from "./image-queries";
+import { toImageViews, toRevisionImageViews, type ImageRow } from "./image-queries";
 import {
   canUploadImages,
   COVER_POSITION,
@@ -17,8 +17,14 @@ import {
   MAX_IMAGE_BYTES,
   MAX_IMAGES_PER_PRODUCT,
 } from "./image-rules";
-import { parseImageUpload } from "./image-schemas";
+import {
+  parseImageUpload,
+  parseRevisionVersionField,
+  type ParsedImageUpload,
+} from "./image-schemas";
 import type { ImageUploadResponse } from "./image-types";
+import { addRevisionImage } from "./revision-images";
+import { loadRevisionImageContext, saveRevisionImageList } from "./revision-image-save";
 
 /** Route handler'a dönen sonuç: HTTP durumu ve JSON gövde. */
 export type ImageUploadOutcome = { status: number; body: ImageUploadResponse };
@@ -36,7 +42,7 @@ const MESSAGES = {
   unauthenticated: "Oturumunuz sona ermiş. Lütfen yeniden giriş yapın.",
   forbidden: "Bu ürüne görsel yükleme yetkiniz yok.",
   notUploadable:
-    "Bu üründe şu an görsel yüklenemez. Görseller yalnızca Taslak ve Yayından Kaldırıldı ürünlerde yüklenebilir.",
+    "Bu üründe şu an görsel yüklenemez. Görseller Taslak, Yayından Kaldırıldı ve Yayında ürünlerde yüklenebilir.",
   storageDenied:
     "Görsel kaydedilemedi: ürün şu an görsel yüklemeye açık değil (ör. güncellemesi incelemede).",
   invalidForm: "Yükleme isteği okunamadı. Lütfen tekrar deneyin.",
@@ -48,7 +54,8 @@ const MESSAGES = {
  * `app/(team)/products/[id]/images/route.ts` bu fonksiyonu çağırır; route handler incedir.
  *
  *  1) oturum (yoksa 401) → ürün ekibi üyeliği `requireProductMember` (değilse 403)
- *  2) ürün durumu: yalnızca Taslak ve Yayından Kaldırıldı (Tech Lead, 5 Ara); diğerleri 409
+ *  2) ürün durumu: Taslak ve Yayından Kaldırıldı (Tech Lead, 5 Ara); Yayında ise revizyon yolu
+ *     (`uploadRevisionImage`, T-008 · AC-1.2.1-07); diğerleri 409
  *  3) istek biçimi; kapak varsa ya da galeri doluysa dosya işlenmeden 409
  *  4) `processImage`: boyut (≤ 4 MB), içerik, kapakta 16:9 alan ve en az 1280×720, uzun kenar
  *     ≤ 2.000 px, EXIF temizliği (422)
@@ -90,24 +97,15 @@ export async function uploadProductImage(
   }
   if (!product.data) return failure(404, MESSAGES.notFound);
   // status: check kısıtlı kolon, üretilen tipte string (docs/kararlar.md · B-16).
-  if (!canUploadImages(product.data.status as ProductStatus)) {
+  const status = product.data.status as ProductStatus;
+  if (status === "published") return uploadRevisionImage(productId, request);
+  if (!canUploadImages(status)) {
     return failure(409, MESSAGES.notUploadable);
   }
 
-  const length = Number(request.headers.get("content-length"));
-  if (Number.isFinite(length) && length > MAX_IMAGE_BYTES + FORM_OVERHEAD_BYTES) {
-    return failure(413, IMAGE_MESSAGES.tooLarge);
-  }
-  let formData: FormData;
-  try {
-    formData = await request.formData();
-  } catch {
-    return failure(400, MESSAGES.invalidForm);
-  }
-  const parsed = parseImageUpload(formData);
-  if (!parsed.ok) return failure(400, parsed.error);
-  const { kind, file, crop } = parsed.data;
-  if (file.size > MAX_IMAGE_BYTES) return failure(413, IMAGE_MESSAGES.tooLarge);
+  const read = await readUpload(request);
+  if (!read.ok) return read.outcome;
+  const { kind, file, crop } = read.upload;
 
   const existing = await supabase
     .schema("marketplace")
@@ -171,6 +169,98 @@ export async function uploadProductImage(
 
   const [view] = await toImageViews(supabase, [inserted.data as ImageRow]);
   return { status: 201, body: { ok: true, image: view } };
+}
+
+/**
+ * Yayındaki üründe yükleme (T-008 · AC-1.2.1-07, ADR v8 §4.4). Oturum ve üyelik çağıranda denetlendi.
+ *
+ *  1) istek biçimi ve istemcinin bildiği taslak revizyon sürümü (`revision_updated_at`)
+ *  2) ürün yayında, revizyon incelemede değil, sürüm güncel (`loadRevisionImageContext`); kapak
+ *     varsa ya da galeri doluysa dosya işlenmeden 409 (sayım önerilen listeye göre)
+ *  3) işleme ve bucket'a yazma (taslaktakiyle aynı: yeni uuid, upsert yok)
+ *  4) `product_images`'a SATIR EKLENMEZ: dosya önerilen tam listeye eklenir ve taslak revizyona
+ *     kaydedilir (`save_product_revision`). Kayıt olmazsa az önce yazılan dosya silinir.
+ *
+ * Canlı liste ve vitrin onaya kadar değişmez; Storage okuma kuralı revizyon dosyasını vitrine açmaz.
+ */
+async function uploadRevisionImage(
+  productId: string,
+  request: Request,
+): Promise<ImageUploadOutcome> {
+  const read = await readUpload(request);
+  if (!read.ok) return read.outcome;
+  const { kind, file, crop } = read.upload;
+  if (read.revisionUpdatedAt === undefined) return failure(400, MESSAGES.invalidForm);
+
+  const context = await loadRevisionImageContext(productId, read.revisionUpdatedAt);
+  if (!context.ok) return failure(context.status, context.error);
+  // Sayım önerilen listeye göre; dosya adı henüz yok, yer tutucuyla denenir.
+  const room = addRevisionImage(context.data.images, kind, "");
+  if (!room.ok) return failure(409, room.error);
+
+  const processed = await processImage(Buffer.from(await file.arrayBuffer()), kind, crop);
+  if (!processed.ok) return failure(422, processed.error);
+  const image = processed.data;
+
+  const supabase = await createClient();
+  const storageKey = `${productId}/${randomUUID()}.${image.extension}`;
+  const bucket = supabase.storage.from(IMAGE_BUCKET);
+  const upload = await bucket.upload(storageKey, image.buffer, {
+    contentType: image.contentType,
+    upsert: false,
+    cacheControl: String(SIGNED_URL_TTL_SECONDS),
+  });
+  if (upload.error) {
+    log("revision · storage.upload", upload.error.message);
+    // can_upload_product_image: ör. revizyon bu arada incelemeye gönderildi.
+    return upload.error.status === 403
+      ? failure(403, MESSAGES.storageDenied)
+      : failure(500, MESSAGES.failed);
+  }
+
+  const added = addRevisionImage(context.data.images, kind, storageKey);
+  const saved = added.ok
+    ? await saveRevisionImageList(supabase, context.data, added.images)
+    : ({ ok: false, status: 409, error: added.error } as const);
+  if (!saved.ok) {
+    // Dosya hiçbir listede değil; silinebilir (can_delete_product_image).
+    const removed = await bucket.remove([storageKey]);
+    if (removed.error) log("revision · storage.remove", removed.error.message);
+    return failure(saved.status, saved.error);
+  }
+
+  const entry = added.ok ? added.images.find((i) => i.storage_key === storageKey) : undefined;
+  const [view] = await toRevisionImageViews(supabase, entry ? [entry] : []);
+  if (!view) return failure(500, MESSAGES.failed);
+  return { status: 201, body: { ok: true, image: view, revision: saved.revision } };
+}
+
+type ReadUpload =
+  | { ok: true; upload: ParsedImageUpload; revisionUpdatedAt: string | null | undefined }
+  | { ok: false; outcome: ImageUploadOutcome };
+
+/** Gövdeyi okur ve biçimi doğrular; Content-Length sınırı aşıyorsa gövde hiç okunmaz. */
+async function readUpload(request: Request): Promise<ReadUpload> {
+  const length = Number(request.headers.get("content-length"));
+  if (Number.isFinite(length) && length > MAX_IMAGE_BYTES + FORM_OVERHEAD_BYTES) {
+    return { ok: false, outcome: failure(413, IMAGE_MESSAGES.tooLarge) };
+  }
+  let formData: FormData;
+  try {
+    formData = await request.formData();
+  } catch {
+    return { ok: false, outcome: failure(400, MESSAGES.invalidForm) };
+  }
+  const parsed = parseImageUpload(formData);
+  if (!parsed.ok) return { ok: false, outcome: failure(400, parsed.error) };
+  if (parsed.data.file.size > MAX_IMAGE_BYTES) {
+    return { ok: false, outcome: failure(413, IMAGE_MESSAGES.tooLarge) };
+  }
+  return {
+    ok: true,
+    upload: parsed.data,
+    revisionUpdatedAt: parseRevisionVersionField(formData),
+  };
 }
 
 /** Veritabanı hata kodu → kullanıcı mesajı (eşzamanlı ikinci yükleme bu kısıtlara takılır). */

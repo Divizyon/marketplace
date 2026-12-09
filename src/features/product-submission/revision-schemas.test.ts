@@ -121,9 +121,19 @@ describe("toRevisionValues", () => {
       maturity: "beta",
       support_email: null,
     };
-    const values = toRevisionValues(draft, "https://youtu.be/x");
+    const images = [
+      {
+        storage_key:
+          "00000000-0000-4000-8000-000000000001/00000000-0000-4000-8000-000000000002.webp",
+        kind: "cover" as const,
+        position: 0,
+      },
+    ];
+    const values = toRevisionValues(draft, "https://youtu.be/x", images);
     expect(Object.keys(values).sort()).toEqual([...REVISION_FIELDS].sort());
     expect(values.video_url).toBe("https://youtu.be/x");
+    expect(values.images).toEqual(images);
+    expect(values.images).not.toBe(images);
     expect(values).not.toHaveProperty("slug");
     expect(values).not.toHaveProperty("maturity");
   });

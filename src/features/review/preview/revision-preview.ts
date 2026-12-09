@@ -1,3 +1,4 @@
+import { parseRevisionImages } from "@/shared/revision/revision-image-schema";
 import { diffRevision } from "@/shared/revision/revision-diff";
 import {
   REVISION_FIELDS,
@@ -49,9 +50,12 @@ function isValidValue(field: RevisionField, value: unknown): boolean {
 /**
  * `product_revisions.changes` jsonb'si çalışma anında ayrıştırılır: üretilen tipte `Json`'dur.
  * Yalnızca REVISION_FIELDS anahtarları ve türüne uyan değerler alınır. Diğerleri (ör. sonraki
- * adımın `images`/`links` anahtarları) atlanır; önizleme durmaz.
+ * adımın `links` anahtarı) atlanır; önizleme durmaz.
  */
-export function parseRevisionChanges(raw: unknown): {
+export function parseRevisionChanges(
+  raw: unknown,
+  productId?: string,
+): {
   changes: RevisionChanges;
   ignored_keys: string[];
 } {
@@ -62,7 +66,11 @@ export function parseRevisionChanges(raw: unknown): {
   const changes: Record<string, unknown> = {};
   const ignored_keys: string[] = [];
   for (const [key, value] of Object.entries(raw)) {
-    if (isRevisionField(key) && isValidValue(key, value)) changes[key] = value;
+    if (key === "images") {
+      const images = parseRevisionImages(value, productId);
+      if (images) changes.images = images;
+      else ignored_keys.push(key);
+    } else if (isRevisionField(key) && isValidValue(key, value)) changes[key] = value;
     else ignored_keys.push(key);
   }
   return { changes: changes as RevisionChanges, ignored_keys };
@@ -72,8 +80,12 @@ export function parseRevisionChanges(raw: unknown): {
  * Revizyon önizlemesi (AC-2.2.1-04): yayındaki değerlere revizyon değişiklikleri uygulanır, vurgu
  * listesi ortak `diffRevision` ile hesaplanır. Saf fonksiyon.
  */
-export function buildRevisionPreview(published: RevisionValues, raw: unknown): RevisionPreview {
-  const { changes, ignored_keys } = parseRevisionChanges(raw);
+export function buildRevisionPreview(
+  published: RevisionValues,
+  raw: unknown,
+  productId?: string,
+): RevisionPreview {
+  const { changes, ignored_keys } = parseRevisionChanges(raw, productId);
   const edited: RevisionValues = { ...published, ...changes };
   return { edited, changed_fields: diffRevision(published, edited).changed_fields, ignored_keys };
 }

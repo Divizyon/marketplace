@@ -13,6 +13,11 @@ export type UploadRequest = {
   kind: ImageKind;
   file: File;
   crop: CropArea | null;
+  /**
+   * Yalnızca yayındaki üründe (T-008): bilinen taslak revizyon sürümü, `null` = açık revizyon yok.
+   * Verilmezse alan gönderilmez (Taslak ve Yayından Kaldırıldı).
+   */
+  revisionUpdatedAt?: string | null;
   /** 0–1 arası yükleme oranı. */
   onProgress: (fraction: number) => void;
 };
@@ -35,6 +40,7 @@ export function uploadImage({
   kind,
   file,
   crop,
+  revisionUpdatedAt,
   onProgress,
 }: UploadRequest): UploadHandle {
   const xhr = new XMLHttpRequest();
@@ -43,6 +49,9 @@ export function uploadImage({
     formData.append(IMAGE_UPLOAD_FIELDS.kind, kind);
     formData.append(IMAGE_UPLOAD_FIELDS.file, file);
     if (kind === "cover" && crop) appendCrop(formData, crop);
+    if (revisionUpdatedAt !== undefined) {
+      formData.append(IMAGE_UPLOAD_FIELDS.revisionUpdatedAt, revisionUpdatedAt ?? "");
+    }
 
     xhr.upload.onprogress = (event) => {
       if (event.lengthComputable && event.total > 0) onProgress(event.loaded / event.total);

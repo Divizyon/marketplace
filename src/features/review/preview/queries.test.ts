@@ -167,6 +167,33 @@ describe("getReviewPreview · okuma", () => {
     expect(builders["marketplace.public_products"]).toBeUndefined();
   });
 
+  it("bekleyen revizyonun önerilen görsellerini imzalar ve kontrol listesinde kullanır", async () => {
+    const proposed = `${PRODUCT_ID}/00000000-0000-4000-8000-000000000002.webp`;
+    seed({
+      "marketplace.products": { data: { ...productRow, status: "published" }, error: null },
+      "marketplace.product_revisions": {
+        data: {
+          id: "revision",
+          status: "pending",
+          submitted_at: null,
+          changes: { images: [{ storage_key: proposed, kind: "cover", position: 0 }] },
+        },
+        error: null,
+      },
+    });
+
+    const preview = await found();
+
+    expect(preview.changed_fields).toContain("images");
+    expect(signStorageKeys).toHaveBeenCalledWith(expect.anything(), [proposed]);
+    expect(preview.images).toEqual([
+      { id: proposed, kind: "cover", position: 0, url: `https://signed.example/${proposed}` },
+    ]);
+    expect(preview.checklist).toContainEqual(
+      expect.objectContaining({ id: "gallery", state: "missing" }),
+    );
+  });
+
   it("bulunamayan ürün not_found", async () => {
     seed({ "marketplace.products": { data: null, error: null } });
     await expect(getReviewPreview(PRODUCT_ID)).resolves.toEqual({
@@ -371,7 +398,7 @@ describe("getReviewPreview · revizyon (AC-2.2.1-04)", () => {
             summary: "Yeni özet",
             technologies: ["postgres", "react"], // yalnızca sıra farkı: değişiklik değil
             name: "  Örnek Ürün ", // yalnızca boşluk farkı: değişiklik değil
-            images: [], // sonraki adım anahtarı: atlanır
+            links: [], // sonraki adım anahtarı: atlanır
           },
         },
         error: null,

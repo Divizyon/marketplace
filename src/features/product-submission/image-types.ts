@@ -18,6 +18,14 @@ export type ProductImageView = {
   url: string | null;
 };
 
-/** Route handler'ın JSON yanıtı. Hata mesajı Türkçe ve kullanıcıya gösterilebilir. */
+/**
+ * Route handler'ın JSON yanıtı. Hata mesajı Türkçe ve kullanıcıya gösterilebilir.
+ * `revision`: yalnızca yayındaki üründe (T-008); görsel taslak revizyona eklendi, yeni sürüm budur.
+ */
 export type ImageUploadResponse =
-  { ok: true; image: ProductImageView } | { ok: false; error: string };
+  | {
+      ok: true;
+      image: ProductImageView;
+      revision?: { id: string; updated_at: string; hasChanges: boolean };
+    }
+  | { ok: false; error: string };

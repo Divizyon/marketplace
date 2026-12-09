@@ -15,7 +15,11 @@ import {
   type TeamSummary,
 } from "@/shared/product-rules/submission-checklist";
 import { fail, ok, type Result } from "@/shared/result";
-import type { RevisionField, RevisionValues } from "@/shared/revision/revision-fields";
+import type {
+  RevisionField,
+  RevisionImage,
+  RevisionValues,
+} from "@/shared/revision/revision-fields";
 import { toReviewChecklist } from "./checklist";
 import { buildRevisionPreview } from "./revision-preview";
 import { resolvePreviewState } from "./review-state";
@@ -173,6 +177,9 @@ export async function getReviewPreview(productId: string): Promise<Result<Review
   // products ve product_technologies her zaman kaydın kendisini (yayındaki üründe yayındaki
   // sürümü) tutar; bekleyen güncelleme product_revisions.changes içindedir.
   const published: RevisionValues = {
+    images: row.product_images.flatMap(({ kind, position, storage_key }): RevisionImage[] =>
+      kind === "cover" || kind === "gallery" ? [{ kind, position, storage_key }] : [],
+    ),
     name: row.name,
     summary: row.summary,
     description: row.description,
@@ -193,7 +200,7 @@ export async function getReviewPreview(productId: string): Promise<Result<Review
   // Yalnızca bekleyen revizyon uygulanır: onaylanmış revizyon zaten products'ta, geri çekilmiş ya
   // da geri çevrilmiş revizyon vitrine çıkmayacak.
   if (latestRevision?.status === "pending") {
-    const preview = buildRevisionPreview(published, latestRevision.changes);
+    const preview = buildRevisionPreview(published, latestRevision.changes, row.id);
     if (preview.ignored_keys.length) {
       console.error(
         "[review] getReviewPreview: atlanan revizyon anahtarları",
@@ -207,7 +214,7 @@ export async function getReviewPreview(productId: string): Promise<Result<Review
 
   // Kontrol listesi (shared/product-rules): ürün ekibinin gönderimde gördüğü değerlendirmenin
   // aynısı. Revizyonda onaydan sonra yayına çıkacak değerler denetlenir; slug revizyona girmez.
-  // Bağlantılar, görseller ve ekip revizyona girmez: kayıttaki hâlleri denetlenir.
+  // Bağlantılar ve ekip için kayıttaki değerler kullanılır.
   const checklistLinks: ChecklistLink[] = row.product_links.flatMap((link) =>
     isLinkType(link.link_type)
       ? [{ link_type: link.link_type, check_status: toCheckStatus(link.check_status) }]
@@ -228,19 +235,20 @@ export async function getReviewPreview(productId: string): Promise<Result<Review
         partner_id: checked.partner_id,
       },
       links: checklistLinks,
-      images: row.product_images.map((image) => ({ kind: image.kind })),
+      images: checked.images,
       imagesUploading: false,
       team,
     }),
     {
-      galleryCount: row.product_images.filter((image) => image.kind === "gallery").length,
+      galleryCount: checked.images.filter((image) => image.kind === "gallery").length,
       missingRoleCount: team?.missingRoleCount ?? 0,
     },
   );
 
   // Görseller: yetki fonksiyonun başında denetlendi (requireProgramTeam); imza kullanıcının
   // oturumuyla üretilir, Storage kuralı ayrıca uygulanır. Üretilemeyen URL `null`, çizilmez.
-  const imageRows = [...row.product_images].sort(byKindThenPosition);
+  const liveImageIds = new Map(row.product_images.map(({ storage_key, id }) => [storage_key, id]));
+  const imageRows = [...checked.images].sort(byKindThenPosition);
 
   // Platform etiketi ve partner adı (vitrindeki getProductLabels ile aynı davranış, #81): yayına
   // çıkacak değerlerle okunur; okunamazsa loglanır ve ProductDetail o satırı çizmez.
@@ -293,7 +301,7 @@ export async function getReviewPreview(productId: string): Promise<Result<Review
         : null,
       has_partner: checked.partner_id !== null,
       images: imageRows.map((image) => ({
-        id: image.id,
+        id: liveImageIds.get(image.storage_key) ?? image.storage_key,
         kind: image.kind,
         position: image.position,
         url: imageUrls.get(image.storage_key) ?? null,

@@ -39,6 +39,26 @@ class FakeXhr {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("uploadImage (B-14)", () => {
+  it("revizyon sürümü yalnızca verilince gönderilir; null boş alan olur (T-008)", () => {
+    vi.stubGlobal("XMLHttpRequest", FakeXhr);
+    const base = {
+      productId: ID,
+      kind: "gallery" as const,
+      file: new File(["x"], "a.png"),
+      crop: null,
+      onProgress: () => {},
+    };
+
+    uploadImage(base);
+    expect(FakeXhr.last.body?.has("revision_updated_at")).toBe(false);
+
+    uploadImage({ ...base, revisionUpdatedAt: null });
+    expect(FakeXhr.last.body?.get("revision_updated_at")).toBe("");
+
+    uploadImage({ ...base, revisionUpdatedAt: "2026-12-09T10:00:00+00:00" });
+    expect(FakeXhr.last.body?.get("revision_updated_at")).toBe("2026-12-09T10:00:00+00:00");
+  });
+
   it("tek dosyayı FormData ile route handler'a gönderir, ilerlemeyi bildirir", async () => {
     vi.stubGlobal("XMLHttpRequest", FakeXhr);
     const onProgress = vi.fn();

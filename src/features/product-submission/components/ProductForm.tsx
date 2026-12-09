@@ -75,6 +75,13 @@ export type ProductFormRevision = {
   };
   current: SavedRevision | null;
   locked?: boolean;
+  /**
+   * Formun dışında kaydedilen sürüm (görsel bölümü · T-008). Değişince form bu sürümü bilir: sonraki
+   * kayıt ve "İncelemeye Gönder" onunla koşullu yapılır, sahte çakışma olmaz.
+   */
+  external?: SavedRevision | null;
+  /** Formun bildiği sürüm değişince (kendi kaydı ya da `external`) bildirilir. */
+  onSaved?: (revision: SavedRevision) => void;
 };
 
 type ProductFormProps = {
@@ -111,8 +118,8 @@ type ProductFormProps = {
       revision: ProductFormRevision;
       /** Revizyonda yok: kayıt sonucu taslak sürümü değil, revizyon sürümüdür. */
       onSaved?: never;
-      /** Revizyonda görsel yükleme yok (T-008). */
-      saveBlocked?: never;
+      /** Görsel yüklemesi sürerken kaydetme kilitli (T-008): ikisi aynı revizyon sürümünü kullanır. */
+      saveBlocked?: boolean;
       onFieldsChange?: never;
       onDirtyChange?: never;
       externalErrors?: never;
@@ -170,6 +177,17 @@ export function ProductForm({
   const [savedRevision, setSavedRevision] = useState<SavedRevision | null>(
     isRevision ? revision.current : null,
   );
+  // Görsel bölümünün kaydı (T-008): form yeni sürümü bilir.
+  const externalRevision = isRevision ? revision.external : undefined;
+  const [seenExternal, setSeenExternal] = useState(externalRevision);
+  if (externalRevision !== seenExternal) {
+    setSeenExternal(externalRevision);
+    if (externalRevision) setSavedRevision(externalRevision);
+  }
+  const onRevisionSaved = isRevision ? revision.onSaved : undefined;
+  useEffect(() => {
+    if (savedRevision) onRevisionSaved?.(savedRevision);
+  }, [savedRevision, onRevisionSaved]);
   const [restored_values, set_restored_values] = useState<ProductDraft>();
   const [restore_key, set_restore_key] = useState(0);
   const values = restored_values ?? initial?.values;
