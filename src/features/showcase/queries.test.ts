@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import {
   getProductLabels,
   getPublicCoverImage,
@@ -7,6 +7,7 @@ import {
   listPublicGallery,
   listPublicProductLinks,
   listPublicProductMembers,
+  listPublicProductTechnologies,
   listPublishedProducts,
   listShowcaseFilterOptions,
 } from "./queries";
@@ -512,32 +513,90 @@ describe("getPublicCoverImage", () => {
 });
 
 describe("getProductLabels", () => {
-  it("platform etiketini ve partner adını sözlüklerden okur", async () => {
+  it("kategori ve platform etiketini, partner adını sözlüklerden okur", async () => {
     maybeSingle
-      .mockResolvedValueOnce({ data: { label: "Web" }, error: null })
+      .mockResolvedValueOnce({ data: { label: " Web " }, error: null })
+      .mockResolvedValueOnce({ data: { label: "Tarayıcı" }, error: null })
       .mockResolvedValueOnce({ data: { name: "Örnek Partner" }, error: null });
 
-    await expect(getProductLabels("web", "partner-1")).resolves.toEqual({
-      platform: "Web",
+    await expect(getProductLabels("web", "browser", "partner-1")).resolves.toEqual({
+      category: "Web",
+      platform: "Tarayıcı",
       partner: "Örnek Partner",
     });
+    expect(from).toHaveBeenCalledWith("categories");
     expect(from).toHaveBeenCalledWith("platforms");
     expect(from).toHaveBeenCalledWith("partners");
     expect(query.eq).toHaveBeenCalledWith("code", "web");
+    expect(query.eq).toHaveBeenCalledWith("code", "browser");
     expect(query.eq).toHaveBeenCalledWith("id", "partner-1");
   });
 
   it("değer yoksa sözlüğe gitmez", async () => {
-    await expect(getProductLabels(null, null)).resolves.toEqual({ platform: null, partner: null });
+    await expect(getProductLabels(null, null, null)).resolves.toEqual({
+      category: null,
+      platform: null,
+      partner: null,
+    });
     expect(from).not.toHaveBeenCalled();
   });
 
-  it("sözlük okunamazsa satırı boş bırakır, hata fırlatmaz", async () => {
-    maybeSingle.mockResolvedValueOnce({ data: null, error: { message: "boom" } });
+  it("sözlük okunamazsa etiketi boş bırakır, hata fırlatmaz", async () => {
+    maybeSingle
+      .mockResolvedValueOnce({ data: null, error: { message: "boom" } })
+      .mockResolvedValueOnce({ data: null, error: { message: "boom" } });
 
-    await expect(getProductLabels("web", null)).resolves.toEqual({
+    await expect(getProductLabels("web", "browser", null)).resolves.toEqual({
+      category: null,
       platform: null,
       partner: null,
+    });
+  });
+});
+
+describe("listPublicProductTechnologies (AC-3.1.1-02, TS-F3.1-004)", () => {
+  it("ürünün teknoloji kodlarını sözlük sırasıyla okunur adlara çevirir", async () => {
+    // public_product_technologies sorgusu eq ile, technologies sözlüğü order ile biter.
+    (query.eq as unknown as Mock).mockResolvedValueOnce({
+      data: [
+        { technology_code: "react" },
+        { technology_code: "postgres" },
+        { technology_code: "bilinmeyen" },
+        { technology_code: null },
+      ],
+      error: null,
+    });
+    query.order.mockResolvedValueOnce({
+      data: [
+        { code: "postgres", label: "PostgreSQL" },
+        { code: "python", label: "Python" },
+        { code: "react", label: " React " },
+      ],
+      error: null,
+    });
+
+    await expect(listPublicProductTechnologies(PRODUCT_ID)).resolves.toEqual({
+      ok: true,
+      data: ["PostgreSQL", "React"],
+    });
+    expect(schema).toHaveBeenCalledWith("marketplace");
+    expect(from).toHaveBeenCalledWith("public_product_technologies");
+    expect(from).toHaveBeenCalledWith("technologies");
+    expect(query.select).toHaveBeenCalledWith("technology_code");
+    expect(query.eq).toHaveBeenCalledWith("product_id", PRODUCT_ID);
+    expect(query.order).toHaveBeenCalledWith("position");
+  });
+
+  it("sözlük okunamazsa iç kodu göstermez, genel hata döndürür", async () => {
+    (query.eq as unknown as Mock).mockResolvedValueOnce({
+      data: [{ technology_code: "react" }],
+      error: null,
+    });
+    query.order.mockResolvedValueOnce({ data: null, error: { message: "permission denied" } });
+
+    await expect(listPublicProductTechnologies(PRODUCT_ID)).resolves.toEqual({
+      ok: false,
+      error: "Teknoloji etiketleri şu an yüklenemiyor.",
     });
   });
 });

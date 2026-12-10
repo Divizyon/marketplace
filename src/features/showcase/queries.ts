@@ -316,22 +316,34 @@ export async function listPublicCoverUrls(
   return ok(covers);
 }
 
-/** Detayda gösterilen sözlük etiketleri. Bulunamayan değer `null` döner ve satırı çizilmez. */
-export type ProductLabels = { platform: string | null; partner: string | null };
+/**
+ * Detayda gösterilen sözlük etiketleri. Bulunamayan platform ve partner `null` döner, satırı
+ * çizilmez; kategori bulunamazsa çağıran kodu gösterir.
+ */
+export type ProductLabels = {
+  category: string | null;
+  platform: string | null;
+  partner: string | null;
+};
 
 /**
- * Platform etiketi ve partner adı sözlüklerden okunur (ikisi de ziyaretçiye açık). Platform şemada
+ * Kategori ve platform etiketi ile partner adı sözlüklerden okunur (üçü de ziyaretçiye açık).
+ * Kategori iç kodla değil okunur adla gösterilir (AC-3.1.1-02, TS-F3.1-004). Platform şemada
  * tek değerlidir (`products.platform`); çoklu seçim kararı Tech Lead'de açık.
- * Sözlük okunamazsa detay bozulmaz: hata loglanır, ilgili satır gösterilmez.
+ * Sözlük okunamazsa detay bozulmaz: hata loglanır, ilgili etiket `null` döner.
  */
 export async function getProductLabels(
+  category: string | null,
   platform: string | null,
   partnerId: string | null,
 ): Promise<ProductLabels> {
   const supabase = await createClient();
   const db = supabase.schema("marketplace");
 
-  const [platformResult, partnerResult] = await Promise.all([
+  const [categoryResult, platformResult, partnerResult] = await Promise.all([
+    category
+      ? db.from("categories").select("label").eq("code", category).maybeSingle()
+      : Promise.resolve(null),
     platform
       ? db.from("platforms").select("label").eq("code", platform).maybeSingle()
       : Promise.resolve(null),
@@ -340,6 +352,9 @@ export async function getProductLabels(
       : Promise.resolve(null),
   ]);
 
+  if (categoryResult?.error) {
+    console.error("[showcase] getProductLabels category:", categoryResult.error.message);
+  }
   if (platformResult?.error) {
     console.error("[showcase] getProductLabels platform:", platformResult.error.message);
   }
@@ -348,9 +363,39 @@ export async function getProductLabels(
   }
 
   return {
+    category: categoryResult?.data?.label?.trim() || null,
     platform: platformResult?.data?.label ?? null,
     partner: partnerResult?.data?.name ?? null,
   };
+}
+
+/**
+ * Teknoloji etiketleri (AC-3.1.1-02, TS-F3.1-004): ürünün teknoloji kodları
+ * `public_product_technologies` görünümünden okunur (yalnızca Yayında ve Arşivlendi ürünler),
+ * görünen adlar `technologies` sözlüğünden, sözlükteki sırayla gelir. Sözlükte olmayan kod
+ * gösterilmez. İç kod ziyaretçiye gösterilmediği için sözlük okunamazsa da hata döner.
+ */
+export async function listPublicProductTechnologies(productId: string): Promise<Result<string[]>> {
+  const supabase = await createClient();
+  const db = supabase.schema("marketplace");
+  const [codes, dictionary] = await Promise.all([
+    db.from("public_product_technologies").select("technology_code").eq("product_id", productId),
+    db.from("technologies").select("code, label").order("position"),
+  ]);
+
+  if (codes.error || dictionary.error) {
+    const message = (codes.error ?? dictionary.error)?.message;
+    console.error("[showcase] listPublicProductTechnologies:", message);
+    return fail("Teknoloji etiketleri şu an yüklenemiyor.");
+  }
+
+  const selected = new Set(codes.data.map(({ technology_code }) => technology_code));
+  return ok(
+    dictionary.data.flatMap(({ code, label }) => {
+      const clean = label.trim();
+      return selected.has(code) && clean ? [clean] : [];
+    }),
+  );
 }
 
 const isLinkType = (value: string): value is LinkType =>
