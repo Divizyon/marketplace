@@ -6,6 +6,8 @@ import type { CropArea, ImageKind, ImageUploadResponse } from "./image-types";
  * Tarayıcıdan görsel yükleme (docs/kararlar.md · B-14): XMLHttpRequest + FormData, istek başına tek
  * dosya. `fetch` yükleme ilerlemesi vermediği için XHR kullanılır (`xhr.upload.onprogress`).
  * Dosya tarayıcıda işlenmez (canvas yok); kapakta yalnızca seçilen alan gönderilir.
+ * Bağlantı koparsa (çevrimdışı olayı ya da `UPLOAD_STALL_MS` boyunca ilerleme yok) istek kesilir ve
+ * bağlantı hatası döner; ekran "Tekrar yükle" gösterir (T-007 · TS-F1.2-012).
  */
 
 export type UploadRequest = {
@@ -20,7 +22,15 @@ export type UploadRequest = {
   revisionUpdatedAt?: string | null;
   /** 0–1 arası yükleme oranı. */
   onProgress: (fraction: number) => void;
+  /** Testte kısaltılır; varsayılan `UPLOAD_STALL_MS`. */
+  stallMs?: number;
 };
+
+/**
+ * Bu süre boyunca ne ilerleme ne yanıt gelirse yükleme bağlantı hatası sayılıp kesilir (T-007 ·
+ * TS-F1.2-012). Bağlantı koptuğunda tarayıcı çoğu zaman `onerror` vermez, istek asılı kalır.
+ */
+export const UPLOAD_STALL_MS = 30_000;
 
 export type UploadHandle = { promise: Promise<ImageUploadResponse>; abort: () => void };
 
@@ -42,9 +52,33 @@ export function uploadImage({
   crop,
   revisionUpdatedAt,
   onProgress,
+  stallMs = UPLOAD_STALL_MS,
 }: UploadRequest): UploadHandle {
   const xhr = new XMLHttpRequest();
   const promise = new Promise<ImageUploadResponse>((resolve) => {
+    // Bağlantı kopması (çevrimdışı olayı ya da takılma) da isteği `abort` ile keser; bu durumda
+    // kullanıcıya "iptal edildi" değil bağlantı hatası gösterilir.
+    let lostConnection = false;
+    let settled = false;
+    let stallTimer: ReturnType<typeof setTimeout> | undefined;
+    const hasWindow = typeof window !== "undefined";
+
+    const dropConnection = () => {
+      lostConnection = true;
+      xhr.abort();
+    };
+    const armStallTimer = () => {
+      clearTimeout(stallTimer);
+      stallTimer = setTimeout(dropConnection, stallMs);
+    };
+    const finish = (result: ImageUploadResponse) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(stallTimer);
+      if (hasWindow) window.removeEventListener("offline", dropConnection);
+      resolve(result);
+    };
+
     const formData = new FormData();
     formData.append(IMAGE_UPLOAD_FIELDS.kind, kind);
     formData.append(IMAGE_UPLOAD_FIELDS.file, file);
@@ -54,15 +88,22 @@ export function uploadImage({
     }
 
     xhr.upload.onprogress = (event) => {
+      armStallTimer();
       if (event.lengthComputable && event.total > 0) onProgress(event.loaded / event.total);
     };
-    xhr.onload = () => resolve(readResponse(xhr));
-    xhr.onerror = () => resolve({ ok: false, error: UPLOAD_MESSAGES.network });
-    xhr.ontimeout = () => resolve({ ok: false, error: UPLOAD_MESSAGES.network });
-    xhr.onabort = () => resolve({ ok: false, error: UPLOAD_MESSAGES.aborted });
+    xhr.onload = () => finish(readResponse(xhr));
+    xhr.onerror = () => finish({ ok: false, error: UPLOAD_MESSAGES.network });
+    xhr.ontimeout = () => finish({ ok: false, error: UPLOAD_MESSAGES.network });
+    xhr.onabort = () =>
+      finish({
+        ok: false,
+        error: lostConnection ? UPLOAD_MESSAGES.network : UPLOAD_MESSAGES.aborted,
+      });
 
     xhr.open("POST", imageUploadUrl(productId));
     xhr.setRequestHeader("Accept", "application/json");
+    if (hasWindow) window.addEventListener("offline", dropConnection);
+    armStallTimer();
     xhr.send(formData);
   });
   return { promise, abort: () => xhr.abort() };

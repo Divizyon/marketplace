@@ -538,15 +538,54 @@ function FilePicker({
   );
 }
 
+/**
+ * Kayıtlı görselin önizlemesi. Görsel yüklenemezse (ör. bağlantı koptu · T-007 · TS-F1.2-012) kırık
+ * kutu yerine açıklama ve "Yeniden göster" çıkar; bağlantı geri gelince (`online`) kendiliğinden
+ * yeniden denenir. Yeni `<img>` (key) tarayıcıyı adresi tekrar istemeye zorlar.
+ */
 function Thumbnail({ image, alt }: { image: ProductImageView; alt: string }) {
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    if (!failed) return;
+    const retry = () => {
+      setFailed(false);
+      setAttempt((n) => n + 1);
+    };
+    window.addEventListener("online", retry);
+    return () => window.removeEventListener("online", retry);
+  }, [failed]);
+
   if (!image.url) return <p className="muted">{alt}: önizleme şu an gösterilemiyor.</p>;
+  if (failed) {
+    return (
+      <div className="stack" style={{ gap: "0.25rem" }}>
+        <p className="muted" style={{ margin: 0 }}>
+          {alt}: önizleme şu an gösterilemiyor. Bağlantınızı kontrol edin.
+        </p>
+        <button
+          type="button"
+          aria-label={`${alt}: yeniden göster`}
+          onClick={() => {
+            setFailed(false);
+            setAttempt((n) => n + 1);
+          }}
+        >
+          Yeniden göster
+        </button>
+      </div>
+    );
+  }
   return (
     // next/image kullanılmaz: imzalı URL kısa ömürlüdür; görsel optimizasyonu onu önbelleğe alır
     // (ADR v8 §4.3: önbellek imza süresini aşmamalı) ve next.config'te uzak adres tanımı ister.
     // eslint-disable-next-line @next/next/no-img-element
     <img
+      key={attempt}
       src={image.url}
       alt={alt}
+      onError={() => setFailed(true)}
       style={{ display: "block", width: "100%", aspectRatio: "16 / 9", objectFit: "cover" }}
     />
   );

@@ -113,6 +113,49 @@ describe("ProductImages", () => {
     expect(screen.getByRole("img", { name: "Galeri görseli 1" })).toBeInTheDocument();
   });
 
+  it("bağlantı hatasında yarım görsel eklemez; hata ve tekrar yükleme gösterir (T-007 · TS-F1.2-012)", async () => {
+    setup();
+    await userEvent.upload(screen.getByLabelText("Galeri görseli ekle"), png("buyuk.jpg"));
+    act(() => pending[0].request.onProgress(0.6));
+    await finish(0, {
+      ok: false,
+      error: "Bağlantı hatası nedeniyle görsel yüklenemedi. Lütfen tekrar deneyin.",
+    });
+
+    expect(screen.queryByRole("img")).toBeNull();
+    expect(screen.queryByText(/önizleme şu an gösterilemiyor/)).toBeNull();
+    const row = within(screen.getByRole("list", { name: "Yüklemeler" }));
+    expect(row.getByRole("alert")).toHaveTextContent("Bağlantı hatası");
+    expect(row.getByRole("button", { name: "Tekrar yükle" })).toBeInTheDocument();
+    expect(row.getByRole("button", { name: "Vazgeç" })).toBeInTheDocument();
+    expect(onUploadingChange).toHaveBeenLastCalledWith(false);
+  });
+
+  it("önizleme yüklenemezse kırık kutu yerine açıklama gösterir, bağlantı gelince yeniden dener (T-007)", async () => {
+    setup([galleryImage(1), galleryImage(2)]);
+    const first = screen.getByRole("img", { name: "Galeri görseli 1" });
+
+    act(() => {
+      first.dispatchEvent(new Event("error"));
+    });
+    expect(screen.queryByRole("img", { name: "Galeri görseli 1" })).toBeNull();
+    expect(screen.getByText(/Galeri görseli 1: önizleme şu an gösterilemiyor/)).toBeInTheDocument();
+    // Diğer görsel etkilenmez.
+    expect(screen.getByRole("img", { name: "Galeri görseli 2" })).toBeInTheDocument();
+
+    act(() => {
+      window.dispatchEvent(new Event("online"));
+    });
+    const again = screen.getByRole("img", { name: "Galeri görseli 1" });
+    expect(again).not.toBe(first);
+
+    act(() => {
+      again.dispatchEvent(new Event("error"));
+    });
+    await userEvent.click(screen.getByRole("button", { name: "Galeri görseli 1: yeniden göster" }));
+    expect(screen.getByRole("img", { name: "Galeri görseli 1" })).toBeInTheDocument();
+  });
+
   it("türü ya da boyutu uymayan dosyayı yüklemeden reddeder", async () => {
     setup();
     const input = screen.getByLabelText("Galeri görseli ekle");
