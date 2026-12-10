@@ -8,6 +8,7 @@ const base: MyProduct = {
   id: "00000000-0000-0000-0000-000000000001",
   name: "Örnek Ürün",
   category: "Web",
+  coverUrl: null,
   status: "published",
   updated_at: "2026-12-01T09:00:00Z",
   isRejected: false,
@@ -38,6 +39,27 @@ describe("MyProductsList", () => {
     expect(within(item).getByText(/1 Ara 2026/)).toBeInTheDocument();
     expect(screen.queryByText("Geri Çevrildi")).not.toBeInTheDocument();
     expect(screen.queryByText("Güncelleme incelemede")).not.toBeInTheDocument();
+  });
+
+  it("kapaklı ürün küçük görseli gösterir, yer tutucu çıkmaz (AC-01)", () => {
+    const { container } = view([{ ...base, coverUrl: "https://example.test/signed/cover.jpg" }]);
+    expect(container.querySelector("img")).toHaveAttribute(
+      "src",
+      "https://example.test/signed/cover.jpg",
+    );
+    expect(screen.queryByTestId("cover-placeholder")).not.toBeInTheDocument();
+  });
+
+  it("kapaksız ürün sabit boyutlu yer tutucu gösterir, görsel çıkmaz (AC-01)", () => {
+    const { container } = view([{ ...base, status: "draft" }]);
+    expect(screen.getByTestId("cover-placeholder")).toBeInTheDocument();
+    expect(container.querySelector("img")).toBeNull();
+  });
+
+  it("kategori okunur adla görünür, iç kodla değil (AC-01)", () => {
+    view([{ ...base, category: "Diğer" }]);
+    expect(row().getByText("Diğer", { exact: false })).toBeInTheDocument();
+    expect(row().queryByText("other", { exact: false })).not.toBeInTheDocument();
   });
 
   it("geri çevrilen ürün Taslak rozeti ve Geri Çevrildi etiketiyle çıkar (AC-02)", () => {

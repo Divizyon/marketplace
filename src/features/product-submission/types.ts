@@ -7,7 +7,10 @@ import type { OpenRevisionStatus } from "./revision-types";
 export type MyProduct = {
   id: string;
   name: string;
+  /** Okunur kategori adı (sözlük etiketi); sözlükte yoksa kod. */
   category: string;
+  /** Kapak küçük görselinin imzalı URL'si; kapak yoksa ya da imzalanamadıysa null. */
+  coverUrl: string | null;
   status: ProductStatus;
   updated_at: string;
   /** Taslak + rejection_reason dolu (AC-1.1.3-02). */
