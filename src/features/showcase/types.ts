@@ -20,8 +20,8 @@ export type ShowcaseProduct = {
  */
 export type ShowcaseLink = ProductDetailLink & { link_type: LinkType; label: string };
 
-/** Vitrin filtreleri (US-3.4.1). Teknoloji ve Sprint yok: filters.ts başındaki not. */
-export type FilterKey = "category" | "maturity" | "platform" | "source";
+/** Vitrin filtreleri (US-3.4.1). Sprint yok: filters.ts başındaki not. */
+export type FilterKey = "category" | "maturity" | "platform" | "source" | "technology";
 
 /** Sıralama seçenekleri (AC-3.4.1-01): En Yeni, Son Güncellenen, Ada Göre (A–Z). */
 export type SortKey = "newest" | "updated" | "name";
