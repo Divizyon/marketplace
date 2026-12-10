@@ -34,8 +34,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  * onunla değiştirilir. Görsel ve bağlantı okumalarının Program Ekibi RLS'i dev'de teyit bekliyor
  * (README · T-019): izin yoksa RLS satırları süzer ve liste boş döner.
  *
- * `platform`, `source`, `partner_id` ve teknolojiler ekranda gösterilmez; revizyon karşılaştırması
- * (`diffRevision`) tüm REVISION_FIELDS değerlerini istediği için okunur.
+ * `platform`, `source`, `partner_id` ve teknolojiler kod olarak okunur; ekranda sözlükteki görünen
+ * adlarıyla gösterilir. Revizyon karşılaştırması (`diffRevision`) kodlar üzerinden yapılır.
  */
 const PRODUCT_COLUMNS =
   "id, slug, name, summary, description, category, platform, source, partner_id, support_email, status, maturity, updated_at, video_url, product_links(link_type, title, url, check_status, checked_at), product_images(id, kind, position, storage_key), product_technologies(technology_code), product_members(project_role)" as const;
@@ -91,7 +91,10 @@ function readDictionary(name: string, result: DictionaryResult) {
   return result.data ?? [];
 }
 
-type ContentWithoutLabels = Omit<PreviewContent, "platform_label" | "partner_name">;
+type ContentWithoutLabels = Omit<
+  PreviewContent,
+  "platform_label" | "partner_name" | "source_label" | "technology_labels"
+>;
 
 function toContent(values: RevisionValues): ContentWithoutLabels {
   return {
@@ -250,27 +253,47 @@ export async function getReviewPreview(productId: string): Promise<Result<Review
   const liveImageIds = new Map(row.product_images.map(({ storage_key, id }) => [storage_key, id]));
   const imageRows = [...checked.images].sort(byKindThenPosition);
 
-  // Platform etiketi ve partner adı (vitrindeki getProductLabels ile aynı davranış, #81): yayına
-  // çıkacak değerlerle okunur; okunamazsa loglanır ve ProductDetail o satırı çizmez.
+  // Platform, kaynak ve teknoloji etiketleri ile partner adı (vitrindeki getProductLabels ve
+  // listPublicProductTechnologies ile aynı davranış, #81, #102): yayına çıkacak değerlerle okunur;
+  // okunamazsa loglanır ve ProductDetail o bölümü çizmez (AC-2.2.1-03).
   // Program Ekibi okuması için platforms/partners RLS'i dev'de teyit bekliyor (README · T-019).
-  const [imageUrls, platformResult, partnerResult] = await Promise.all([
-    signStorageKeys(
-      supabase,
-      imageRows.map((image) => image.storage_key),
-    ),
-    checked.platform
-      ? db.from("platforms").select("label").eq("code", checked.platform).maybeSingle()
-      : Promise.resolve(null),
-    checked.partner_id
-      ? db.from("partners").select("name").eq("id", checked.partner_id).maybeSingle()
-      : Promise.resolve(null),
-  ]);
+  const [imageUrls, platformResult, partnerResult, sourceResult, technologyResult] =
+    await Promise.all([
+      signStorageKeys(
+        supabase,
+        imageRows.map((image) => image.storage_key),
+      ),
+      checked.platform
+        ? db.from("platforms").select("label").eq("code", checked.platform).maybeSingle()
+        : Promise.resolve(null),
+      checked.partner_id
+        ? db.from("partners").select("name").eq("id", checked.partner_id).maybeSingle()
+        : Promise.resolve(null),
+      checked.source
+        ? db.from("sources").select("label").eq("code", checked.source).maybeSingle()
+        : Promise.resolve(null),
+      checked.technologies.length > 0
+        ? db.from("technologies").select("code, label").order("position")
+        : Promise.resolve(null),
+    ]);
   if (platformResult?.error) {
     console.error("[review] getReviewPreview platforms:", platformResult.error.message);
   }
   if (partnerResult?.error) {
     console.error("[review] getReviewPreview partners:", partnerResult.error.message);
   }
+  if (sourceResult?.error) {
+    console.error("[review] getReviewPreview sources:", sourceResult.error.message);
+  }
+  if (technologyResult?.error) {
+    console.error("[review] getReviewPreview technologies:", technologyResult.error.message);
+  }
+  // Sözlük sırasıyla; sözlükte olmayan kod ve boş etiket atlanır (vitrindeki gibi, #102).
+  const selectedTechnologies = new Set(checked.technologies);
+  const technology_labels = (technologyResult?.data ?? []).flatMap(({ code, label }) => {
+    const clean = label.trim();
+    return selectedTechnologies.has(code) && clean ? [clean] : [];
+  });
 
   return ok({
     kind: "found",
@@ -287,6 +310,8 @@ export async function getReviewPreview(productId: string): Promise<Result<Review
         ...content,
         platform_label: platformResult?.data?.label ?? null,
         partner_name: partnerResult?.data?.name ?? null,
+        source_label: sourceResult?.data?.label?.trim() || null,
+        technology_labels,
       },
       changed_fields,
       checklist,

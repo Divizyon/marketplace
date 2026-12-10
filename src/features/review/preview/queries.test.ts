@@ -98,6 +98,16 @@ function seed(overrides: Record<string, TableResult> = {}) {
     "marketplace.products": { data: productRow, error: null },
     "marketplace.platforms": { data: { label: "Web" }, error: null },
     "marketplace.partners": { data: { name: "Örnek Partner" }, error: null },
+    "marketplace.sources": { data: { label: "Program" }, error: null },
+    // Sözlük sırası (position); ürünün kodları farklı sırada, "vue" üründe yok.
+    "marketplace.technologies": {
+      data: [
+        { code: "postgres", label: "PostgreSQL" },
+        { code: "vue", label: "Vue" },
+        { code: "react", label: "React" },
+      ],
+      error: null,
+    },
     "marketplace.link_types": {
       data: [
         { code: "live_demo", label: "Canlı demo", position: 1 },
@@ -230,6 +240,8 @@ describe("getReviewPreview · okuma", () => {
       video_url: "https://www.youtube.com/watch?v=abcdefghijk",
       platform_label: "Web",
       partner_name: null,
+      source_label: "Program",
+      technology_labels: ["PostgreSQL", "React"],
     });
     expect(preview.changed_fields).toEqual([]);
     // link_types.position sırası; saklı kontrol sonucu taşınır.
@@ -375,6 +387,41 @@ describe("getReviewPreview · okuma", () => {
     expect(preview.has_partner).toBe(true);
   });
 
+  it("kaynak etiketi ve teknoloji adları sözlükten, sözlük sırasıyla okunur (AC-2.2.1-03)", async () => {
+    const preview = await found();
+    expect(builders["marketplace.sources"].eq).toHaveBeenCalledWith("code", "program");
+    expect(builders["marketplace.technologies"].order).toHaveBeenCalledWith("position");
+    expect(preview.content.source_label).toBe("Program");
+    // Sözlükte olmayan kod atlanır.
+    expect(preview.content.technology_labels).toEqual(["PostgreSQL", "React"]);
+  });
+
+  it("kaynak ya da teknoloji yoksa sözlükler okunmaz", async () => {
+    seed({
+      "marketplace.products": {
+        data: { ...productRow, source: null, product_technologies: [] },
+        error: null,
+      },
+    });
+    const preview = await found();
+    expect(builders["marketplace.sources"]).toBeUndefined();
+    expect(builders["marketplace.technologies"]).toBeUndefined();
+    expect(preview.content.source_label).toBeNull();
+    expect(preview.content.technology_labels).toEqual([]);
+  });
+
+  it("kaynak ya da teknoloji sözlüğü okunamazsa önizleme açılır, etiketler boş kalır", async () => {
+    seed({
+      "marketplace.sources": { data: null, error: { message: "rls" } },
+      "marketplace.technologies": { data: null, error: { message: "rls" } },
+    });
+    const preview = await found();
+    expect(preview.content.source_label).toBeNull();
+    expect(preview.content.technology_labels).toEqual([]);
+    expect(console.error).toHaveBeenCalledWith("[review] getReviewPreview sources:", "rls");
+    expect(console.error).toHaveBeenCalledWith("[review] getReviewPreview technologies:", "rls");
+  });
+
   it("sözlük okunamazsa önizleme açılır ve bağlantı etiketi boş kalır", async () => {
     seed({ "marketplace.link_types": { data: null, error: { message: "rls" } } });
     const preview = await found();
@@ -501,6 +548,29 @@ describe("getReviewPreview · revizyon (AC-2.2.1-04)", () => {
     expect(preview.changed_fields).toEqual(["platform", "partner_id"]);
     // Yayına çıkacak değerde partner var: onayda partner onay kutusu zorunlu.
     expect(preview.has_partner).toBe(true);
+  });
+
+  it("bekleyen revizyonda kaynak ve teknolojiler yayına çıkacak değerlerle okunur", async () => {
+    seed({
+      "marketplace.products": { data: publishedRow, error: null },
+      "marketplace.product_revisions": {
+        data: {
+          id: "rev-1",
+          status: "pending",
+          submitted_at: "2026-12-06T08:00:00Z",
+          changes: { source: "partner_project", technologies: ["vue"] },
+        },
+        error: null,
+      },
+      "marketplace.sources": { data: { label: "Partner projesi" }, error: null },
+    });
+    const preview = await found();
+    expect(builders["marketplace.sources"].eq).toHaveBeenCalledWith("code", "partner_project");
+    expect(preview.content).toMatchObject({
+      source_label: "Partner projesi",
+      technology_labels: ["Vue"],
+    });
+    expect(preview.changed_fields).toEqual(["source", "technologies"]);
   });
 
   it("revizyon okunamazsa hata mesajı döner", async () => {

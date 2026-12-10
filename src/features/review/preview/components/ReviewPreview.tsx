@@ -70,7 +70,9 @@ export function ReviewPreview({ preview }: { preview: ReviewPreviewData }) {
               video_url={content.video_url}
               support_email={content.support_email}
               platform_label={content.platform_label}
+              source_label={content.source_label}
               partner_name={content.partner_name}
+              technology_labels={content.technology_labels}
               highlightedFields={preview.changed_fields}
             />
           </section>
@@ -83,7 +85,9 @@ export function ReviewPreview({ preview }: { preview: ReviewPreviewData }) {
             changedFields={preview.changed_fields}
             notOnPage={fieldsNotOnPage({
               platform_label: content.platform_label,
+              source_label: content.source_label,
               partner_name: content.partner_name,
+              technology_labels: content.technology_labels,
               // ProductDetail yalnızca URL'si olan görselleri çizer.
               has_visible_images: hasVisibleImages,
             })}

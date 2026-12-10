@@ -68,23 +68,31 @@ describe("buildRevisionPreview", () => {
 });
 
 describe("fieldsNotOnPage", () => {
-  const page = { platform_label: "Web", partner_name: "Örnek Partner", has_visible_images: true };
+  const page = {
+    platform_label: "Web",
+    source_label: "Program",
+    partner_name: "Örnek Partner",
+    technology_labels: ["React"],
+    has_visible_images: true,
+  };
 
-  it("çizilebilen görsel varsa images sayfada görünür", () => {
-    expect(fieldsNotOnPage(page)).toEqual(["source", "technologies"]);
+  it("etiketi olan alanlar ve çizilebilen görseller sayfada görünür (AC-2.2.1-03)", () => {
+    expect(fieldsNotOnPage(page)).toEqual([]);
   });
 
   it("hiçbir görsel çizilemiyorsa images sayfada görünmez", () => {
-    expect(fieldsNotOnPage({ ...page, has_visible_images: false })).toEqual([
-      "source",
-      "technologies",
-      "images",
-    ]);
+    expect(fieldsNotOnPage({ ...page, has_visible_images: false })).toEqual(["images"]);
   });
 
-  it("etiketsiz platform ve partner de sayfada görünmez", () => {
+  it("etiketsiz platform, kaynak, partner ve teknolojiler de sayfada görünmez", () => {
     expect(
-      fieldsNotOnPage({ platform_label: null, partner_name: null, has_visible_images: false }),
-    ).toEqual(["source", "technologies", "platform", "partner_id", "images"]);
+      fieldsNotOnPage({
+        platform_label: null,
+        source_label: null,
+        partner_name: null,
+        technology_labels: [],
+        has_visible_images: false,
+      }),
+    ).toEqual(["platform", "source", "partner_id", "technologies", "images"]);
   });
 });

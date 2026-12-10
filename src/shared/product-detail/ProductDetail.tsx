@@ -58,8 +58,7 @@ export type ProductDetailMember = {
 
 /**
  * Vurgulanabilen alanlar: revizyon ad kümesi, sonraki adımın adları (`images`, `links`) ve ekip.
- * ProductDetail'in göstermediği alanlar (`source`) kabul edilir ama vurgulanacak bölümleri olmadığı
- * için yok sayılır. `platform`, `partner_id` ve `technologies` yalnızca etiketleri verilince çizilir.
+ * `platform`, `source`, `partner_id` ve `technologies` yalnızca etiketleri verilince çizilir.
  */
 export type ProductDetailHighlightField = RevisionField | RevisionFieldNextStep | "members";
 
@@ -73,6 +72,11 @@ export type ProductDetailProps = {
   support_email?: string | null;
   /** Platformun görünen adı (`platforms.label`); çağıran sözlükten çözer. */
   platform_label?: string | null;
+  /**
+   * Kaynağın görünen adı (`sources.label`); çağıran sözlükten çözer. İnceleme önizlemesi verir
+   * (AC-2.2.1-03); verilmezse satır çizilmez.
+   */
+  source_label?: string | null;
   /** Partnerin görünen adı (`partners.name`); partner yoksa verilmez. */
   partner_name?: string | null;
   /**
@@ -132,6 +136,7 @@ export function ProductDetail({
   video_url,
   support_email,
   platform_label,
+  source_label,
   partner_name,
   technology_labels,
   highlightedFields,
@@ -164,6 +169,13 @@ export function ProductDetail({
         <Highlight field="platform" highlighted={highlighted}>
           <p>
             <span className="muted">Platform:</span> {platform_label}
+          </p>
+        </Highlight>
+      ) : null}
+      {source_label ? (
+        <Highlight field="source" highlighted={highlighted}>
+          <p>
+            <span className="muted">Kaynak:</span> {source_label}
           </p>
         </Highlight>
       ) : null}

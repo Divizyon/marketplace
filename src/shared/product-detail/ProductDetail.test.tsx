@@ -159,6 +159,21 @@ describe("ProductDetail", () => {
     expect(highlighted).toEqual(["platform", "partner_id"]);
   });
 
+  it("kaynak verilince satırını gösterir ve vurgulanabilir; verilmezse çizmez (AC-2.2.1-03)", () => {
+    const { container, rerender } = render(
+      <ProductDetail product={base} source_label="Program" highlightedFields={["source"]} />,
+    );
+    expect(screen.getByText("Kaynak:")).toBeInTheDocument();
+    expect(screen.getByText("Program", { selector: "p" })).toBeInTheDocument();
+    expect(
+      container.querySelector('[data-field="source"][data-highlighted="true"]'),
+    ).not.toBeNull();
+
+    rerender(<ProductDetail product={base} source_label={null} highlightedFields={["source"]} />);
+    expect(screen.queryByText("Kaynak:")).not.toBeInTheDocument();
+    expect(screen.queryByText("Değişti")).not.toBeInTheDocument();
+  });
+
   it("galeri görsellerini büyütme düğmesiyle ve verilen sırayla gösterir", () => {
     render(
       <ProductDetail

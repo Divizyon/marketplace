@@ -8,24 +8,24 @@ import {
   type RevisionValues,
 } from "@/shared/revision/revision-fields";
 
-/** ProductDetail'in hiç göstermediği revizyon alanları: değişseler de rozet almazlar. */
-const ALWAYS_NOT_ON_PAGE = ["source", "technologies"] as const satisfies readonly RevisionField[];
-
 /**
- * Ürün sayfasında görünmeyen revizyon alanları. `platform` ve `partner_id` yalnızca etiketleri
- * varsa çizilir (#81); etiket yoksa (alan boşaltıldı ya da okunamadı) değişiklikleri sayfada
- * görünmez. Görsel bölümü de yalnızca imzalı URL'si olan görsel varsa çizilir: hiçbiri
- * imzalanamadıysa `images` değişikliği sayfada (rozetiyle birlikte) görünmez.
+ * Ürün sayfasında görünmeyen revizyon alanları. `platform`, `source`, `partner_id` ve
+ * `technologies` yalnızca etiketleri varsa çizilir (#81, #102); etiket yoksa (alan boşaltıldı ya da
+ * okunamadı) değişiklikleri sayfada görünmez. Görsel bölümü de yalnızca imzalı URL'si olan görsel
+ * varsa çizilir: hiçbiri imzalanamadıysa `images` değişikliği sayfada (rozetiyle birlikte) görünmez.
  */
 export function fieldsNotOnPage(page: {
   platform_label: string | null;
+  source_label: string | null;
   partner_name: string | null;
+  technology_labels: readonly string[];
   has_visible_images: boolean;
 }): RevisionField[] {
   return [
-    ...ALWAYS_NOT_ON_PAGE,
     ...(page.platform_label ? [] : (["platform"] as const)),
+    ...(page.source_label ? [] : (["source"] as const)),
     ...(page.partner_name ? [] : (["partner_id"] as const)),
+    ...(page.technology_labels.length > 0 ? [] : (["technologies"] as const)),
     ...(page.has_visible_images ? [] : (["images"] as const)),
   ];
 }
