@@ -32,7 +32,8 @@ export const REVISION_LINK_MESSAGES = {
     "Güncelleme incelemede; bağlantılar Program Ekibi karar verene kadar değiştirilemez. Değişiklik için güncellemeyi geri çekin.",
   conflict:
     "Bu güncelleme başka bir yerde daha yeni kaydedilmiş ya da incelemeye gönderilmiş. Üzerine yazılmadı; sayfayı yenileyip değişikliklerinizi tekrar uygulayın.",
-  invalid: "Bağlantılar kaydedilemedi: liste kurallara uymuyor. Sayfayı yenileyip tekrar deneyin.",
+  invalid:
+    "Bağlantılar kaydedilemedi: bağlantılar, video ya da taslaktaki diğer öneriler kurallara uymuyor. Sayfayı yenileyip tekrar deneyin.",
   noChanges: "Bağlantılar ve video yayındaki sürümle aynı; kaydedilecek değişiklik yok.",
   failed: "Bağlantılar şu an kaydedilemedi. Lütfen tekrar deneyin.",
 } as const;
@@ -129,7 +130,7 @@ export async function saveRevisionLinks(
   if (result.kind === "conflict" || result.error.code === "23505") {
     return { ok: false, error: REVISION_LINK_MESSAGES.conflict };
   }
-  // 22023: check_revision_changes (bilinmeyen anahtar ya da geçersiz liste).
+  // 22023: check_revision_changes (bağlantı listesi, video biçimi ya da taşınan görsel listesi).
   if (result.error.code === "22023") return { ok: false, error: REVISION_LINK_MESSAGES.invalid };
   console.error(
     "[product-submission] saveRevisionLinks · save_product_revision:",
