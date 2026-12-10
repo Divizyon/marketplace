@@ -182,6 +182,7 @@ async function Content({ params, searchParams }: Params) {
             category: product.category,
             platform: product.platform,
             source: product.source,
+            sprint_id: product.sprint_id,
             slug: product.slug,
             partner_id: product.partner_id,
             technologies: technologies.data,

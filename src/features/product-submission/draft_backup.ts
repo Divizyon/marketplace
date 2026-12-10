@@ -47,11 +47,15 @@ function parse_backup(raw: string): DraftBackup | undefined {
       (backup.navigation_only !== undefined && typeof backup.navigation_only !== "boolean") ||
       !values ||
       !text_fields.every((field) => values[field] === null || typeof values[field] === "string") ||
+      // sprint_id (T-001) eski yedeklerde yok; yoksa null sayılır.
+      (values.sprint_id !== undefined &&
+        values.sprint_id !== null &&
+        !(Number.isSafeInteger(values.sprint_id) && values.sprint_id > 0)) ||
       !Array.isArray(values.technologies) ||
       !values.technologies.every((value) => typeof value === "string")
     )
       return;
-    return backup as DraftBackup;
+    return { ...backup, values: { ...values, sprint_id: values.sprint_id ?? null } } as DraftBackup;
   } catch {
     return;
   }
@@ -164,9 +168,13 @@ function draft_values(data: FormData): ProductDraft {
       const value = data.get(name);
       return [name, typeof value === "string" ? value : null];
     }),
-  ) as Omit<ProductDraft, "technologies">;
+  ) as Omit<ProductDraft, "technologies" | "sprint_id">;
+  const sprint = data.get("sprint_id");
+  const sprint_id =
+    typeof sprint === "string" && /^[1-9][0-9]{0,15}$/.test(sprint) ? Number(sprint) : null;
   return {
     ...text,
+    sprint_id: Number.isSafeInteger(sprint_id) ? sprint_id : null,
     technologies: data
       .getAll("technologies")
       .filter((value): value is string => typeof value === "string"),

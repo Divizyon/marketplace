@@ -2,6 +2,7 @@ import "server-only";
 import type { Tables } from "@/lib/database.types";
 import type { ProductStatus } from "@/shared/product-status";
 import { createClient } from "@/lib/supabase/server";
+import { listStartedSprints } from "@/shared/sprints/queries";
 import { signStorageKeys } from "@/shared/product-images/signed-urls";
 import { fail, ok, type Result } from "@/shared/result";
 import { isRejected, PAGE_SIZE, type ListParams } from "./my-products";
@@ -124,6 +125,8 @@ export async function listMyProducts(
  */
 export async function listProductFormOptions(): Promise<Result<ProductFormOptions>> {
   const supabase = await createClient();
+  // Sprint listesi (T-001) ayrı okunur: okunamazsa form yine açılır, alan hata metni gösterir.
+  const sprintsPromise = listStartedSprints(supabase);
   const db = supabase.schema("marketplace");
   const dictionary = (table: "categories" | "platforms" | "sources" | "technologies") =>
     db.from(table).select("code, label").order("position");
@@ -150,7 +153,9 @@ export async function listProductFormOptions(): Promise<Result<ProductFormOption
   const toOptions = (rows: { code: string; label: string }[] | null): SelectOption[] =>
     (rows ?? []).map((r) => ({ value: r.code, label: r.label }));
 
+  const sprints = await sprintsPromise;
   return ok({
+    sprints: sprints.ok ? sprints.data : null,
     categories: toOptions(categories.data),
     platforms: toOptions(platforms.data),
     sources: toOptions(sources.data),
@@ -187,7 +192,7 @@ export async function hasLiveEligibleLink(productId: string): Promise<Result<boo
 }
 
 const EDIT_COLUMNS =
-  "id, name, summary, description, category, platform, source, slug, partner_id, maturity, support_email, status, rejection_reason, rejected_fields, updated_at" as const;
+  "id, name, summary, description, category, platform, source, sprint_id, slug, partner_id, maturity, support_email, status, rejection_reason, rejected_fields, updated_at" as const;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -200,6 +205,7 @@ export type ProductForEdit = Pick<
   | "category"
   | "platform"
   | "source"
+  | "sprint_id"
   | "slug"
   | "partner_id"
   | "maturity"

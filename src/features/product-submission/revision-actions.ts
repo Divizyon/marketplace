@@ -31,6 +31,9 @@ import {
   isMaturityAllowed,
   MATURITY_LIVE_LOCKED_ERROR,
   parseProductForSubmission,
+  SPRINT_INVALID_ERROR,
+  SPRINT_REQUIRED_ERROR,
+  sprintViolation,
   toAllowedCodes,
 } from "./schemas";
 
@@ -152,6 +155,10 @@ export async function saveRevision(
   if (result.kind === "conflict" || result.error.code === "23505") {
     return { error: MESSAGES.saveConflict };
   }
+  // T-001: önerilen sprint başlamamış ya da yok (23514 · divizyon-veri #189).
+  if (sprintViolation(result.error) === "invalid") {
+    return { fieldErrors: { sprint_id: SPRINT_INVALID_ERROR } };
+  }
   // 22023: taşınan görsel listesi artık geçersiz (ör. dosya bulunamadı).
   if (result.error.code === "22023") return { error: MESSAGES.imagesInvalid };
   log("saveRevision · save_product_revision", result.error);
@@ -212,6 +219,10 @@ export async function submitRevision(
     return { success: true, revision: result.data, hasChanges: true };
   }
   if (result.kind === "conflict") return { error: MESSAGES.submitConflict };
+  // T-001: kaynak "Sprint case" iken sprint boş ya da sprint artık geçerli değil (23514).
+  const sprint = sprintViolation(result.error);
+  if (sprint === "required") return { error: SPRINT_REQUIRED_ERROR };
+  if (sprint === "invalid") return { error: SPRINT_INVALID_ERROR };
   if (result.error.code === "22023") return { error: MESSAGES.imagesIncomplete };
   log("submitRevision · submit_product_revision", result.error);
   return { error: MESSAGES.submitFailed };

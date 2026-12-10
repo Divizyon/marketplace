@@ -34,6 +34,7 @@ const ID = "00000000-0000-4000-8000-0000000000aa";
 const V1 = "2026-12-05T10:00:00+00:00";
 const V2 = "2026-12-05T10:05:00+00:00";
 const OPTIONS: ProductFormOptions = {
+  sprints: [],
   categories: [],
   platforms: [],
   sources: [],
@@ -58,6 +59,7 @@ const EMPTY_VALUES: ProductDraft = {
   source: null,
   slug: null,
   partner_id: null,
+  sprint_id: null,
   technologies: [],
   maturity: null,
   support_email: null,

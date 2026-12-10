@@ -23,6 +23,7 @@ const backup = {
     source: null,
     slug: null,
     partner_id: null,
+    sprint_id: null,
     maturity: null,
     support_email: null,
     technologies: ["t1"],

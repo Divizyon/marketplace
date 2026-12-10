@@ -27,6 +27,7 @@ const V2 = "2026-12-05T10:05:00+00:00";
 
 // Sentetik seçenekler ve değerler.
 const OPTIONS: ProductFormOptions = {
+  sprints: [],
   categories: [{ value: "cat_a", label: "Kategori A" }],
   platforms: [{ value: "plat_a", label: "Platform A" }],
   sources: [{ value: "src_a", label: "Kaynak A" }],
@@ -50,6 +51,7 @@ const VALUES: ProductDraft = {
   source: "src_a",
   slug: "yayindaki-urun",
   partner_id: null,
+  sprint_id: null,
   technologies: ["t1"],
   maturity: "beta",
   support_email: null,

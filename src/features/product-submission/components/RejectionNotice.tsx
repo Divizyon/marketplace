@@ -10,6 +10,7 @@ const FIELD_LABELS: Record<string, string> = {
   category: "Kategori",
   platform: "Platform",
   source: "Kaynak",
+  sprint_id: "Sprint",
   slug: "Sayfa adresi",
   partner_id: "Partner",
   technologies: "Teknoloji etiketleri",

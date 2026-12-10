@@ -25,6 +25,7 @@ const PUBLISHED: RevisionValues = {
   platform: "web",
   source: "program",
   partner_id: "00000000-0000-4000-8000-000000000001",
+  sprint_id: null,
   support_email: "ekip@ornek.com",
   video_url: "https://ornek.com/video",
   technologies: ["react", "postgres"],
@@ -91,6 +92,14 @@ describe("diffRevision", () => {
     });
     const none = { ...PUBLISHED, partner_id: null };
     expect(diffRevision(none, PUBLISHED).changes).toEqual({ partner_id: PUBLISHED.partner_id });
+  });
+
+  it("sprint_id (id türü, T-001) null ↔ sayı değişikliği yakalanır; aynı değer değişiklik değil", () => {
+    const withSprint = { ...PUBLISHED, sprint_id: 4 };
+    expect(diffRevision(PUBLISHED, withSprint).changes).toEqual({ sprint_id: 4 });
+    expect(diffRevision(withSprint, PUBLISHED).changes).toEqual({ sprint_id: null });
+    expect(diffRevision(withSprint, { ...withSprint }).changed_fields).toEqual([]);
+    expect(diffRevision(PUBLISHED, withSprint).changed_fields).toEqual(["sprint_id"]);
   });
 
   it("teknoloji etiketleri sırasız ve tekrarsız karşılaştırılır", () => {

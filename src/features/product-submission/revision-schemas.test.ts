@@ -117,6 +117,7 @@ describe("toRevisionValues", () => {
       source: "s",
       slug: "adres",
       partner_id: null,
+      sprint_id: null,
       technologies: ["t1"],
       maturity: "beta",
       support_email: null,

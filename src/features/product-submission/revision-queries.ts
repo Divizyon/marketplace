@@ -8,6 +8,7 @@ import { fail, ok, type Result } from "@/shared/result";
 import { normalizeRevisionImages, normalizeRevisionLinks } from "@/shared/revision/revision-diff";
 import {
   REVISION_FIELDS,
+  isRevisionIdValue,
   revisionFieldKind,
   type RevisionChanges,
   type RevisionField,
@@ -87,10 +88,13 @@ function readChanges(revisionId: string, productId: string, json: Json): Revisio
       }
       continue;
     }
+    const kind = revisionFieldKind(key);
     const valid =
-      revisionFieldKind(key) === "codes"
+      kind === "codes"
         ? Array.isArray(value) && value.every((v) => typeof v === "string")
-        : value === null || typeof value === "string";
+        : kind === "id"
+          ? isRevisionIdValue(value)
+          : value === null || typeof value === "string";
     if (!valid) {
       console.error("[product-submission] readChanges: türü uymayan değer atıldı", {
         revisionId,
@@ -171,7 +175,7 @@ export async function getLatestRejectedRevision(
 }
 
 const PUBLISHED_COLUMNS =
-  "id, status, updated_at, slug, maturity, name, summary, description, category, platform, source, partner_id, support_email, video_url, product_technologies(technology_code), product_images(storage_key, kind, position), product_links(link_type, title, url)" as const;
+  "id, status, updated_at, slug, maturity, name, summary, description, category, platform, source, sprint_id, partner_id, support_email, video_url, product_technologies(technology_code), product_images(storage_key, kind, position), product_links(link_type, title, url)" as const;
 
 /** Fark hesabı için ürünün yayındaki değerleri ve revizyona girmeyen alanları. */
 export type PublishedRevisionSource = {
@@ -228,6 +232,7 @@ export async function getPublishedRevisionValues(
         category: data.category,
         platform: data.platform,
         source: data.source,
+        sprint_id: data.sprint_id,
         partner_id: data.partner_id,
         support_email: data.support_email,
         video_url: data.video_url,

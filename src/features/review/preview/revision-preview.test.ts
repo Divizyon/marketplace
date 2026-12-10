@@ -12,11 +12,24 @@ const published: RevisionValues = {
   platform: "web",
   source: "program",
   partner_id: null,
+  sprint_id: null,
   support_email: null,
   video_url: null,
   technologies: ["react"],
   links: [{ link_type: "live_demo", title: "Demo", url: "https://demo.example.com" }],
 };
+
+describe("parseRevisionChanges · sprint_id (T-001)", () => {
+  it("pozitif tam sayı ya da null alınır; diğer türler atlanır", () => {
+    expect(parseRevisionChanges({ sprint_id: 4 }).changes).toEqual({ sprint_id: 4 });
+    expect(parseRevisionChanges({ sprint_id: null }).changes).toEqual({ sprint_id: null });
+    for (const value of ["4", 0, -1, 4.5]) {
+      const parsed = parseRevisionChanges({ sprint_id: value });
+      expect(parsed.changes).toEqual({});
+      expect(parsed.ignored_keys).toEqual(["sprint_id"]);
+    }
+  });
+});
 
 describe("parseRevisionChanges", () => {
   it("yalnızca REVISION_FIELDS anahtarlarını ve türüne uyan değerleri alır", () => {

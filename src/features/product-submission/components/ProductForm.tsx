@@ -12,6 +12,7 @@ import {
 import { unstable_rethrow, useRouter } from "next/navigation";
 import { formatDate } from "@/shared/format";
 import { MarkdownDescription } from "@/shared/product-detail/MarkdownDescription";
+import { SPRINT_LIST_ERROR } from "@/shared/sprints/types";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
 import { TextField } from "@/shared/ui/TextField";
 import { checkDraftTarget, saveDraft } from "../actions";
@@ -23,6 +24,7 @@ import {
   MAX_TECHNOLOGIES,
   PRODUCT_TEXT_LIMITS,
   SLUG_LIMITS,
+  SPRINT_SOURCE,
   SUPPORT_EMAIL_MAX,
 } from "../schemas";
 import {
@@ -226,6 +228,12 @@ export function ProductForm({
   // Kaynak "Partner projesi" ise partner zorunludur (kontrol listesiyle aynı kural); etiket buna göre.
   const [source, setSource] = useState(values?.source ?? "");
   const partnerRequired = source === PARTNER_SOURCE;
+  // T-001: Sprint yalnız kaynak "Sprint case" iken görünür; kaynak değişince seçim temizlenir.
+  const [sprint, setSprint] = useState(values?.sprint_id != null ? String(values.sprint_id) : "");
+  function changeSource(next: string) {
+    setSource(next);
+    setSprint("");
+  }
   // Çıkış uyarısı yalnızca düzenlemede (AC-1.1.2-07): son başarılı kayıttan sonra değişiklik var mı.
   const [revisionDirty, setRevisionDirty] = useState(false);
   const [revisionEditVersion, setRevisionEditVersion] = useState(0);
@@ -288,6 +296,7 @@ export function ProductForm({
     setTechnologies(next.technologies);
     setMaturity(next.maturity ?? "");
     setSource(next.source ?? "");
+    setSprint(next.sprint_id != null ? String(next.sprint_id) : "");
     onFieldsChange?.(
       Object.fromEntries(CHECKLIST_FIELDS.map((field) => [field, next[field]])) as Record<
         ChecklistField,
@@ -575,14 +584,17 @@ export function ProductForm({
           defaultValue={values?.source ?? ""}
           options={options.sources}
           error={errorFor("source")}
-          onChange={setSource}
+          onChange={changeSource}
         />
 
-        {/* TODO: Sprint kaynağı ortak şemayı bekliyor (AGENTS.md · Açık konular); netleşince bağlanacak. */}
-        <div className="field">
-          <label htmlFor="sprint">Sprint</label>
-          <input id="sprint" type="text" disabled placeholder="Ortak şema netleşince eklenecek" />
-        </div>
+        {source === SPRINT_SOURCE ? (
+          <SprintField
+            sprints={options.sprints}
+            value={sprint}
+            onChange={setSprint}
+            error={errorFor("sprint_id")}
+          />
+        ) : null}
 
         <SelectField
           label={partnerRequired ? "Partner" : "Partner (isteğe bağlı)"}
@@ -744,6 +756,72 @@ function LockedFields({ locked, children }: { locked: boolean | null; children: 
     </fieldset>
   );
 }
+
+/**
+ * Sprint (T-001 · divizyon-veri #189): başlamış sprintler (`shared/sprints`), aktif en üstte.
+ * `name="sprint_id"`, `id="sprint"`. Taslakta isteğe bağlı; gönderimde zorunluluk DB'de (23514) ve
+ * kontrol listesinde (T-013). Liste okunamazsa kayıtlı değer gizli alanla korunur: `p_sprint_id`
+ * her kayıtta gider, boş giderse DB kayıtlı sprinti siler.
+ */
+function SprintField({
+  sprints,
+  value,
+  onChange,
+  error,
+}: {
+  sprints: ProductFormOptions["sprints"];
+  value: string;
+  onChange: (value: string) => void;
+  error?: string;
+}) {
+  const errorId = "sprint_id-error";
+  const hintId = "sprint_id-hint";
+  const hint =
+    sprints === null ? SPRINT_LIST_ERROR : sprints.length === 0 ? SPRINT_LIST_EMPTY : null;
+  const describedBy = [error ? errorId : null, hint ? hintId : null].filter(Boolean).join(" ");
+  return (
+    <div className="field">
+      <label htmlFor="sprint">Sprint</label>
+      {sprints === null ? (
+        <>
+          <select id="sprint" disabled aria-describedby={describedBy || undefined}>
+            <option value="">{SPRINT_EMPTY_OPTION}</option>
+          </select>
+          <input type="hidden" name="sprint_id" value={value} />
+        </>
+      ) : (
+        <select
+          id="sprint"
+          name="sprint_id"
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={describedBy || undefined}
+        >
+          <option value="">{SPRINT_EMPTY_OPTION}</option>
+          {sprints.map((s) => (
+            <option key={s.id} value={String(s.id)}>
+              {s.label}
+            </option>
+          ))}
+        </select>
+      )}
+      {hint ? (
+        <p id={hintId} className="muted">
+          {hint}
+        </p>
+      ) : null}
+      {error ? (
+        <p id={errorId} className="field-error">
+          {error}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+const SPRINT_EMPTY_OPTION = "Sprint seçin";
+const SPRINT_LIST_EMPTY = "Başlamış sprint yok.";
 
 function SelectField({
   label,
