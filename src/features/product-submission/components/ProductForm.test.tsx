@@ -388,6 +388,104 @@ describe("ProductForm", () => {
   });
 });
 
+describe("ProductForm · partner etiketi kaynağa göre (T-001)", () => {
+  // Sentetik: kural `partner_project` koduna bağlı; etiket metni sözlükten gelir.
+  const PARTNER_OPTIONS: ProductFormOptions = {
+    ...OPTIONS,
+    sources: [
+      { value: "src_a", label: "Kaynak A" },
+      { value: "partner_project", label: "Partner projesi" },
+    ],
+  };
+  const HINT = "Kaynak “Partner projesi” seçildiğinde partner zorunludur.";
+  const VALUES: ProductDraft = {
+    name: "Sentetik Ürün",
+    summary: "Sentetik özet",
+    description: "Sentetik açıklama",
+    category: "cat_a",
+    platform: "plat_a",
+    source: "partner_project",
+    slug: "sentetik-urun",
+    partner_id: null,
+    technologies: [],
+    maturity: null,
+    support_email: null,
+  };
+
+  const expectOptional = () => {
+    const partner = screen.getByLabelText("Partner (isteğe bağlı)");
+    expect(partner).not.toHaveAttribute("aria-required");
+    expect(partner).not.toHaveAttribute("aria-describedby");
+    expect(partner).not.toBeRequired();
+    expect(screen.getByRole("option", { name: "Partner yok" })).toBeInTheDocument();
+    expect(screen.queryByText(HINT)).toBeNull();
+  };
+  const expectRequired = () => {
+    const partner = screen.getByLabelText("Partner");
+    expect(partner).toHaveAttribute("aria-required", "true");
+    // Eksik taslak kaydedilebilmeli: HTML `required` yok.
+    expect(partner).not.toHaveAttribute("required");
+    expect(partner).toHaveAccessibleDescription(HINT);
+    expect(screen.queryByRole("option", { name: "Partner yok" })).toBeNull();
+    expect(screen.queryByLabelText("Partner (isteğe bağlı)")).toBeNull();
+  };
+
+  it("kaynak seçilmemişken partner isteğe bağlıdır", () => {
+    render(<ProductForm options={PARTNER_OPTIONS} newProductId={NEW_ID} />);
+    expectOptional();
+  });
+
+  it("başka kaynakla açılan formda partner isteğe bağlı kalır ve alan görünür", () => {
+    render(
+      <ProductForm
+        options={PARTNER_OPTIONS}
+        newProductId={NEW_ID}
+        initial={{ values: { ...VALUES, source: "src_a" }, updatedAt: "2026-12-05T10:00:00+00:00" }}
+      />,
+    );
+    expectOptional();
+  });
+
+  it("“Partner projesi” kaynağıyla açılan formda partner zorunlu işaretlenir", () => {
+    render(
+      <ProductForm
+        options={PARTNER_OPTIONS}
+        newProductId={NEW_ID}
+        initial={{ values: VALUES, updatedAt: "2026-12-05T10:00:00+00:00" }}
+      />,
+    );
+    expectRequired();
+  });
+
+  it("kaynak değişince etiket anında güncellenir, seçili partner korunur", async () => {
+    render(<ProductForm options={PARTNER_OPTIONS} newProductId={NEW_ID} />);
+    await userEvent.selectOptions(screen.getByLabelText("Partner (isteğe bağlı)"), "partner-1");
+
+    await userEvent.selectOptions(screen.getByLabelText("Kaynak"), "partner_project");
+    expectRequired();
+    expect(screen.getByLabelText("Partner")).toHaveValue("partner-1");
+
+    await userEvent.selectOptions(screen.getByLabelText("Kaynak"), "src_a");
+    expect(screen.getByLabelText("Partner (isteğe bağlı)")).toHaveValue("partner-1");
+    expect(screen.queryByText(HINT)).toBeNull();
+  });
+
+  it("partner hatası ve zorunluluk açıklaması birlikte okunur", () => {
+    render(
+      <ProductForm
+        options={PARTNER_OPTIONS}
+        newProductId={NEW_ID}
+        initial={{ values: VALUES, updatedAt: "2026-12-05T10:00:00+00:00" }}
+        externalErrors={{ partner_id: "Partner seçin." }}
+      />,
+    );
+    const partner = screen.getByLabelText("Partner");
+    expect(partner).toHaveAttribute("aria-invalid", "true");
+    expect(partner).toHaveAttribute("aria-describedby", "partner_id-error partner_id-hint");
+    expect(partner).toHaveAccessibleDescription(`Partner seçin. ${HINT}`);
+  });
+});
+
 describe("ProductForm · düzenleme (US-1.1.2)", () => {
   const SAVED_AT = "2026-12-05T10:00:00+00:00";
   // Sentetik kayıtlı taslak.
@@ -1102,6 +1200,18 @@ describe("ProductForm · düzenleme (US-1.1.2)", () => {
       await wait(0);
       expect(draft_name()).toHaveValue("Yarım kalan");
       expect(screen.queryByRole("group", { name: "Taslak sürümünü seçin" })).toBeNull();
+    });
+
+    it("geri yüklenen yedekteki kaynağa göre partner etiketini günceller (T-001)", async () => {
+      write_draft_backup(owner_id, "önceki-sekme", {
+        ...OLD_BACKUP,
+        base_updated_at: SAVED_AT,
+        values: { ...VALUES, source: "partner_project", partner_id: null },
+      });
+      await mount();
+      await wait(0);
+      expect(screen.getByLabelText("Partner")).toHaveAttribute("aria-required", "true");
+      expect(screen.queryByLabelText("Partner (isteğe bağlı)")).toBeNull();
     });
   });
 });

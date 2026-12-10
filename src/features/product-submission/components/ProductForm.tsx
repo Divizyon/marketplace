@@ -27,7 +27,9 @@ import {
 } from "../schemas";
 import {
   CHECKLIST_FIELDS,
+  CHECKLIST_MESSAGES,
   type ChecklistField,
+  PARTNER_SOURCE,
   readChecklistFields,
 } from "../submission-checklist";
 import type {
@@ -221,6 +223,9 @@ export function ProductForm({
   const [preview, setPreview] = useState(false);
   const [technologies, setTechnologies] = useState<string[]>(values?.technologies ?? []);
   const [maturity, setMaturity] = useState(values?.maturity ?? "");
+  // Kaynak "Partner projesi" ise partner zorunludur (kontrol listesiyle aynı kural); etiket buna göre.
+  const [source, setSource] = useState(values?.source ?? "");
+  const partnerRequired = source === PARTNER_SOURCE;
   // Çıkış uyarısı yalnızca düzenlemede (AC-1.1.2-07): son başarılı kayıttan sonra değişiklik var mı.
   const [revisionDirty, setRevisionDirty] = useState(false);
   const [revisionEditVersion, setRevisionEditVersion] = useState(0);
@@ -282,6 +287,7 @@ export function ProductForm({
     setDescription(next.description ?? "");
     setTechnologies(next.technologies);
     setMaturity(next.maturity ?? "");
+    setSource(next.source ?? "");
     onFieldsChange?.(
       Object.fromEntries(CHECKLIST_FIELDS.map((field) => [field, next[field]])) as Record<
         ChecklistField,
@@ -569,6 +575,7 @@ export function ProductForm({
           defaultValue={values?.source ?? ""}
           options={options.sources}
           error={errorFor("source")}
+          onChange={setSource}
         />
 
         {/* TODO: Sprint kaynağı ortak şemayı bekliyor (AGENTS.md · Açık konular); netleşince bağlanacak. */}
@@ -578,12 +585,14 @@ export function ProductForm({
         </div>
 
         <SelectField
-          label="Partner (isteğe bağlı)"
+          label={partnerRequired ? "Partner" : "Partner (isteğe bağlı)"}
           name="partner_id"
           defaultValue={values?.partner_id ?? ""}
           options={options.partners}
           error={errorFor("partner_id")}
-          emptyLabel="Partner yok"
+          emptyLabel={partnerRequired ? "Seçin" : "Partner yok"}
+          hint={partnerRequired ? CHECKLIST_MESSAGES.partnerMissing : undefined}
+          ariaRequired={partnerRequired}
         />
 
         {/* fieldset'te aria-invalid desteklenmez (ARIA 1.2); hata aria-describedby ile okunur. */}
@@ -743,6 +752,9 @@ function SelectField({
   error,
   emptyLabel = "Seçin",
   defaultValue = "",
+  hint,
+  ariaRequired = false,
+  onChange,
 }: {
   label: string;
   name: string;
@@ -750,8 +762,17 @@ function SelectField({
   error?: string;
   emptyLabel?: string;
   defaultValue?: string;
+  /** Alanın altında gösterilen ve alana bağlanan açıklama. */
+  hint?: string;
+  /**
+   * Koşullu zorunluluk yalnızca bildirilir: HTML `required` eksik taslağın kaydını engellerdi.
+   */
+  ariaRequired?: boolean;
+  onChange?: (value: string) => void;
 }) {
   const errorId = `${name}-error`;
+  const hintId = `${name}-hint`;
+  const describedBy = [error ? errorId : null, hint ? hintId : null].filter(Boolean).join(" ");
   return (
     <div className="field">
       <label htmlFor={name}>{label}</label>
@@ -760,7 +781,9 @@ function SelectField({
         name={name}
         defaultValue={defaultValue}
         aria-invalid={error ? true : undefined}
-        aria-describedby={error ? errorId : undefined}
+        aria-required={ariaRequired ? true : undefined}
+        aria-describedby={describedBy || undefined}
+        onChange={onChange ? (event) => onChange(event.target.value) : undefined}
       >
         <option value="">{emptyLabel}</option>
         {options.map((o) => (
@@ -769,6 +792,11 @@ function SelectField({
           </option>
         ))}
       </select>
+      {hint ? (
+        <p id={hintId} className="muted">
+          {hint}
+        </p>
+      ) : null}
       {error ? (
         <p id={errorId} className="field-error">
           {error}
