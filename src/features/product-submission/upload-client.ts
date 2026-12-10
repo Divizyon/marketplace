@@ -12,6 +12,7 @@ import type { CropArea, ImageKind, ImageUploadResponse } from "./image-types";
 
 export type UploadRequest = {
   productId: string;
+  uploadId?: string;
   kind: ImageKind;
   file: File;
   crop: CropArea | null;
@@ -47,6 +48,7 @@ export function imageUploadUrl(productId: string): string {
 
 export function uploadImage({
   productId,
+  uploadId,
   kind,
   file,
   crop,
@@ -80,6 +82,7 @@ export function uploadImage({
     };
 
     const formData = new FormData();
+    if (uploadId) formData.append(IMAGE_UPLOAD_FIELDS.uploadId, uploadId);
     formData.append(IMAGE_UPLOAD_FIELDS.kind, kind);
     formData.append(IMAGE_UPLOAD_FIELDS.file, file);
     if (kind === "cover" && crop) appendCrop(formData, crop);

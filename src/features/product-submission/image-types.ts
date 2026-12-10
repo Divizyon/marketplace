@@ -27,5 +27,6 @@ export type ImageUploadResponse =
       ok: true;
       image: ProductImageView;
       revision?: { id: string; updated_at: string; hasChanges: boolean };
+      refreshRequired?: boolean;
     }
   | { ok: false; error: string };
