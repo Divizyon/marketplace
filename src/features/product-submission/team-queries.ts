@@ -48,27 +48,28 @@ export async function getProjectRoles(supabase?: ServerClient): Promise<Result<S
 }
 
 /**
- * Üyelerin "Ad Soyad"ı, `ortak.users`'tan. Okunamazsa sayfa kırılmaz: hata kaydedilir ve üye
- * "Ekip üyesi" olarak görünür (team-types.ts · name).
+ * Üyelerin "Ad Soyad"ı, `ortak.users`'tan. Ad yoksa veya okunamazsa aktif katılımcı listesindeki
+ * ad korunur. İki kaynakta da ad yoksa "Ekip üyesi" gösterilir.
  */
-async function getMemberNames(
+async function get_member_names(
   supabase: ServerClient,
-  userIds: string[],
+  user_ids: string[],
 ): Promise<Map<string, string>> {
   const names = new Map<string, string>();
-  if (userIds.length === 0) return names;
+  if (user_ids.length === 0) return names;
   const { data, error } = await supabase
     .schema("ortak")
     .from("users")
     .select("id, name, surname")
-    .in("id", userIds);
+    .in("id", user_ids);
   if (error) {
-    console.error("[product-submission] getMemberNames:", error.message);
+    console.error("[product-submission] get_member_names:", error.message);
     return names;
   }
-  for (const user of data) {
-    const fullName = toFullName(user.name, user.surname);
-    if (fullName) names.set(user.id, fullName);
+  for (const user of data ?? []) {
+    if (!user.name?.trim() || !user.surname?.trim()) continue;
+    const full_name = toFullName(user.name, user.surname);
+    if (full_name) names.set(user.id, full_name);
   }
   return names;
 }
@@ -119,16 +120,17 @@ export async function getProductTeam(
   if (!participants.ok) return fail(participants.error);
   if (!product.data) return ok({ kind: "not_found" });
 
-  const names = await getMemberNames(
+  const names = await get_member_names(
     supabase,
     members.data.map((m) => m.user_id),
   );
+  const participant_names = new Map(participants.data.map((p) => [p.id, p.fullName]));
   const roleLabels = new Map(roles.data.map((r) => [r.value, r.label]));
 
   const teamMembers: ProductTeamMember[] = members.data
     .map((m) => ({
       user_id: m.user_id,
-      name: names.get(m.user_id) ?? null,
+      name: names.get(m.user_id) ?? participant_names.get(m.user_id) ?? null,
       project_role: m.project_role,
       project_role_label: m.project_role ? (roleLabels.get(m.project_role) ?? null) : null,
       is_owner: m.is_owner,

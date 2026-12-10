@@ -88,10 +88,34 @@ describe("getProductTeam · üye adları (QA TS-F1.3-001)", () => {
     expect(team.candidates).toEqual([{ value: CANDIDATE, label: "Deniz Kaya" }]);
   });
 
-  it("ortak.users okunamazsa sayfa kırılmaz, ad boş kalır ('Ekip üyesi')", async () => {
+  it("ortak.users okunamazsa aktif katılımcının adı korunur", async () => {
+    responses["rpc:list_active_participants"] = {
+      data: [{ id: OWNER, name: "Ayşe", surname: "Yılmaz" }],
+      error: null,
+    };
     responses["ortak.users"] = { data: null, error: { message: "permission denied" } };
     const team = await loadTeam();
-    expect(team.members.map((m) => m.name)).toEqual([null, null]);
+    expect(team.members.map((m) => m.name)).toEqual(["Ayşe Yılmaz", null]);
+    expect(team.candidates).toEqual([]);
     expect(console.error).toHaveBeenCalled();
   });
+
+  it.each([{ shared_rows: [] }, { shared_rows: [{ id: OWNER, name: " ", surname: "Yılmaz" }] }])(
+    "ortak.users içinde üyenin adı yoksa katılımcı listesindeki adı kullanır (%j)",
+    async ({ shared_rows }) => {
+      responses["rpc:list_active_participants"] = {
+        data: [
+          { id: OWNER, name: "Ayşe", surname: "Yılmaz" },
+          { id: MEMBER, name: "Eski", surname: "Ad" },
+        ],
+        error: null,
+      };
+      responses["ortak.users"] = {
+        data: [...shared_rows, { id: MEMBER, name: "Can", surname: "Demir" }],
+        error: null,
+      };
+      const team = await loadTeam();
+      expect(team.members.map((m) => m.name)).toEqual(["Ayşe Yılmaz", "Can Demir"]);
+    },
+  );
 });
