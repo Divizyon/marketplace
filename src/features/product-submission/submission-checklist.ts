@@ -4,6 +4,7 @@
  * maddeler, mesajlar) `shared/product-rules/submission-checklist.ts`'tedir (T-058; önizleme ve
  * inceleme de kullanır); buradan da dışa açılır, importlar değişmez.
  */
+import type { ProductDraft } from "@/shared/product-rules/fields";
 import {
   CHECKLIST_FIELDS,
   type ChecklistField,
@@ -25,6 +26,7 @@ export {
   isSubmittable,
   missingRoleMessage,
   PARTNER_SOURCE,
+  SPRINT_SOURCE,
   TEAM_FOCUS_PARAM,
   type TeamSummary,
 } from "@/shared/product-rules/submission-checklist";
@@ -56,4 +58,27 @@ export function readChecklistFields(formData: FormData): Record<ChecklistField, 
       return [field, typeof raw === "string" ? raw : null];
     }),
   ) as Record<ChecklistField, string | null>;
+}
+
+/**
+ * Taslak değerlerinden liste alanları. `sprint_id` taslakta sayı, listede metin (formdan okunanla
+ * aynı biçim); diğer alanlar olduğu gibi.
+ */
+export function toChecklistFields(values: ProductDraft): Record<ChecklistField, string | null> {
+  return Object.fromEntries(
+    CHECKLIST_FIELDS.map((field) => {
+      const value = values[field];
+      return [field, typeof value === "number" ? String(value) : (value ?? null)];
+    }),
+  ) as Record<ChecklistField, string | null>;
+}
+
+/**
+ * Formda alan adıyla aynı id'yi taşımayan alanlar: maddeye tıklanınca kaydırılacak elemanın id'si
+ * (AC-1.5.1-03). Sprint select'i `id="sprint"`, `name="sprint_id"` (T-001 · #115).
+ */
+const CHECKLIST_ELEMENT_IDS: Partial<Record<ChecklistField, string>> = { sprint_id: "sprint" };
+
+export function checklistElementId(field: ChecklistField): string {
+  return CHECKLIST_ELEMENT_IDS[field] ?? field;
 }

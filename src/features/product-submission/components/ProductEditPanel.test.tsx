@@ -223,6 +223,61 @@ describe("ProductEditPanel · kontrol listesi ve gönderim (T-013, T-014)", () =
     expect(input).toHaveFocus();
   });
 
+  describe("sprint maddesi (T-013 · AC-1.5.1-01…03)", () => {
+    const SPRINT_OPTIONS: ProductFormOptions = {
+      ...FULL_OPTIONS,
+      sources: [{ value: "sprint_case", label: "Sprint case" }],
+      sprints: [
+        {
+          id: 3,
+          name: "Sprint 3",
+          iteration_name: null,
+          starts_on: "2026-12-01",
+          ends_on: "2026-12-14",
+          label: "Sprint 3",
+        },
+      ],
+    };
+    const sprintSetup = (sprint_id: number | null) =>
+      setup(true, {
+        values: { ...COMPLETE_VALUES, source: "sprint_case", sprint_id },
+        options: SPRINT_OPTIONS,
+        images: ok(COMPLETE_IMAGES),
+        links: ok([{ link_type: "live_demo", check_status: "ok" }]),
+      });
+    // Tamam maddeler düğme değil düz metindir; madde, etiketi "Sprint" olan `li`dir.
+    const sprintItem = () =>
+      [...document.querySelectorAll("li[data-state]")].find(
+        (li) => li.querySelector("div > :first-child")?.textContent === "Sprint",
+      ) ?? null;
+
+    it("sprint seçilmemişse madde eksik, gönderim kapalı", () => {
+      sprintSetup(null);
+      expect(sprintItem()).toHaveAttribute("data-state", "missing");
+      expect(submitButton()).toBeDisabled();
+    });
+
+    it("kayıtlı sprint sayıyla gelse de madde tamamdır", () => {
+      sprintSetup(3);
+      expect(sprintItem()).toHaveAttribute("data-state", "done");
+      expect(submitButton()).toBeEnabled();
+    });
+
+    it("sprint seçilince madde anında tamam olur (AC-1.5.1-02)", async () => {
+      sprintSetup(null);
+      await userEvent.selectOptions(document.getElementById("sprint")!, "3");
+      expect(sprintItem()).toHaveAttribute("data-state", "done");
+    });
+
+    it('maddeye tıklanınca id="sprint" alanına gidilir ve vurgulanır (AC-1.5.1-03)', async () => {
+      sprintSetup(null);
+      await userEvent.click(screen.getByRole("button", { name: "Sprint" }));
+      const select = document.getElementById("sprint");
+      expect(select).toHaveFocus();
+      expect(select).toHaveAttribute("aria-invalid", "true");
+    });
+  });
+
   it("ayrı sayfadaki madde bağlantıdır", () => {
     setup();
     expect(

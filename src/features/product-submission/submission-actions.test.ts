@@ -80,6 +80,7 @@ const COMPLETE_PRODUCT = {
     source: "sprint_case",
     slug: "ornek-urun",
     partner_id: null,
+    sprint_id: "3",
   },
   links: [
     {
@@ -324,6 +325,22 @@ describe("submitProduct · kayıtlı veriyle kontrol listesi (AC-1.5.2-02)", () 
       partner_id: "Kaynak “Partner projesi” seçildiğinde partner zorunludur.",
     });
     expect(state.failed?.map((f) => f.id)).toEqual(["partner_id", "members"]);
+  });
+
+  it("Sprint case'te kayıtlı sprint yoksa gönderilmez (T-013 · AC-1.5.1-01)", async () => {
+    getSubmissionCandidate.mockResolvedValueOnce({
+      ok: true,
+      data: {
+        kind: "found",
+        product: { ...COMPLETE_PRODUCT, fields: { ...COMPLETE_PRODUCT.fields, sprint_id: null } },
+      },
+    });
+    const state = await submit();
+    expect(state.fieldErrors).toEqual({
+      sprint_id: "Kaynak “Sprint case” seçildiğinde sprint zorunludur.",
+    });
+    expect(state.failed?.map((f) => f.id)).toEqual(["sprint_id"]);
+    expect(callSubmitProduct).not.toHaveBeenCalled();
   });
 });
 

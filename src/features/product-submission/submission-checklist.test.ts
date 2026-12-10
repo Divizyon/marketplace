@@ -9,9 +9,13 @@ import {
   IMAGES_ANCHOR,
   isSubmittable,
   missingRoleMessage,
+  checklistElementId,
   PARTNER_SOURCE,
   readChecklistFields,
+  SPRINT_SOURCE,
+  toChecklistFields,
 } from "./submission-checklist";
+import type { ProductDraft } from "./types";
 
 const PRODUCT_ID = "00000000-0000-4000-8000-000000000001";
 
@@ -26,6 +30,7 @@ const COMPLETE: ChecklistInput = {
     source: "sprint_case",
     slug: "ornek-urun",
     partner_id: null,
+    sprint_id: "3",
   },
   links: [{ link_type: "live_demo", check_status: "ok" }],
   images: [{ kind: "cover" }, { kind: "gallery" }, { kind: "gallery" }],
@@ -49,9 +54,8 @@ describe("buildSubmissionChecklist (AC-1.5.1-01)", () => {
     expect(isSubmittable(items)).toBe(true);
   });
 
-  it("sprint listede yok; partner yalnızca partner projesinde (PO, 7 Ara)", () => {
+  it("sprint yalnızca Sprint case'te, partner yalnızca partner projesinde (AC-1.5.1-01)", () => {
     const ids = build().map((i) => i.id);
-    expect(ids).not.toContain("sprint");
     expect(ids).not.toContain("partner_id");
     expect(ids).toEqual([
       "name",
@@ -61,6 +65,7 @@ describe("buildSubmissionChecklist (AC-1.5.1-01)", () => {
       "platform",
       "source",
       "slug",
+      "sprint_id",
       "links",
       "cover",
       "gallery",
@@ -251,5 +256,83 @@ describe("readChecklistFields", () => {
     expect(fields.name).toBe(" Ad ");
     expect(fields.slug).toBe("ornek");
     expect(fields.category).toBeNull();
+  });
+});
+
+describe("sprint maddesi (AC-1.5.1-01, PO 10 Ara)", () => {
+  const sprintCase = (sprint_id: string | null) =>
+    build({ fields: { ...COMPLETE.fields, source: SPRINT_SOURCE, sprint_id } });
+
+  it("kaynak Sprint case ise sprint seçilmeden gönderilemez", () => {
+    const items = sprintCase(null);
+    expect(item(items, "sprint_id")).toMatchObject({
+      label: "Sprint",
+      state: "missing",
+      message: CHECKLIST_MESSAGES.sprintMissing,
+      target: { kind: "field", field: "sprint_id" },
+    });
+    expect(isSubmittable(items)).toBe(false);
+  });
+
+  it("boş seçim (select'in boş değeri) eksik sayılır", () => {
+    expect(item(sprintCase("  "), "sprint_id").state).toBe("missing");
+    expect(item(sprintCase(""), "sprint_id").state).toBe("missing");
+  });
+
+  it("sprint seçilince tamamdır", () => {
+    const items = sprintCase("3");
+    expect(item(items, "sprint_id")).toMatchObject({ state: "done", message: null });
+    expect(isSubmittable(items)).toBe(true);
+  });
+
+  it("başka kaynakta sprint maddesi listede yer almaz", () => {
+    const ids = build({ fields: { ...COMPLETE.fields, source: "program", sprint_id: null } }).map(
+      (i) => i.id,
+    );
+    expect(ids).not.toContain("sprint_id");
+  });
+
+  it("partner projesinde partner var, sprint yok", () => {
+    const ids = build({
+      fields: { ...COMPLETE.fields, source: PARTNER_SOURCE, partner_id: "p-1", sprint_id: null },
+    }).map((i) => i.id);
+    expect(ids).toContain("partner_id");
+    expect(ids).not.toContain("sprint_id");
+  });
+
+  it("formdan sprint_id okunur", () => {
+    const data = new FormData();
+    data.set("source", SPRINT_SOURCE);
+    data.set("sprint_id", "7");
+    expect(readChecklistFields(data)).toMatchObject({ source: SPRINT_SOURCE, sprint_id: "7" });
+  });
+});
+
+describe("toChecklistFields ve checklistElementId", () => {
+  it("taslaktaki sayı sprint metne çevrilir, boşlar null kalır", () => {
+    const draft = {
+      name: "Örnek",
+      summary: null,
+      description: null,
+      category: null,
+      platform: null,
+      source: SPRINT_SOURCE,
+      slug: null,
+      partner_id: null,
+      sprint_id: 12,
+      technologies: [],
+      maturity: null,
+      support_email: null,
+    } as unknown as ProductDraft;
+    const fields = toChecklistFields(draft);
+    expect(fields.sprint_id).toBe("12");
+    expect(fields.name).toBe("Örnek");
+    expect(fields.summary).toBeNull();
+    expect(toChecklistFields({ ...draft, sprint_id: null }).sprint_id).toBeNull();
+  });
+
+  it('sprint maddesi formdaki id="sprint" alanına gider; diğerleri alan adıyla', () => {
+    expect(checklistElementId("sprint_id")).toBe("sprint");
+    expect(checklistElementId("name")).toBe("name");
   });
 });

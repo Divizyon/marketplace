@@ -9,7 +9,7 @@ import { canSubmitFrom } from "../submit-rules";
 import type { ProductImageView } from "../image-types";
 import {
   buildSubmissionChecklist,
-  CHECKLIST_FIELDS,
+  checklistElementId,
   type ChecklistField,
   type ChecklistLink,
   type ChecklistItem,
@@ -17,6 +17,7 @@ import {
   isSubmittable,
   type SubmitProductState,
   type TeamSummary,
+  toChecklistFields,
 } from "../submission-checklist";
 import type { ProductFieldErrors, ProductFormOptions } from "../types";
 import { DeleteProductDialog } from "./DeleteProductDialog";
@@ -76,12 +77,8 @@ export function ProductEditPanel({
   const [updatedAt, setUpdatedAt] = useState(initial.updatedAt);
   const [uploading, setUploading] = useState(false);
   const [dirty, setDirty] = useState(false);
-  const [fields, setFields] = useState<Record<ChecklistField, string | null>>(
-    () =>
-      Object.fromEntries(CHECKLIST_FIELDS.map((f) => [f, initial.values[f]])) as Record<
-        ChecklistField,
-        string | null
-      >,
+  const [fields, setFields] = useState<Record<ChecklistField, string | null>>(() =>
+    toChecklistFields(initial.values),
   );
   const [currentImages, setCurrentImages] = useState<ProductImageView[] | null>(
     images.ok ? images.data : null,
@@ -122,7 +119,7 @@ export function ProductEditPanel({
     const target = item.target;
     if (target.kind === "field") {
       setHighlighted((current) => new Set(current).add(target.field));
-      const element = document.getElementById(target.field);
+      const element = document.getElementById(checklistElementId(target.field));
       element?.scrollIntoView({ behavior: "smooth", block: "center" });
       element?.focus({ preventScroll: true });
     } else if (target.kind === "section") {
