@@ -345,6 +345,9 @@ Taslak üründe düzenleme ekranının üstünde canlı kontrol listesi, altınd
   onayı yayımlama adımında).
   Durumlar `done`, `missing`, `invalid`, `pending`; bağlantı kontrol edilmemişse ya da görsel
   yükleniyorsa `pending`, tamam sayılmaz (AC-1.5.1-02).
+- **Formda partner alanı (T-001):** her kaynakta görünür. Kaynak `partner_project` iken etiket
+  "Partner" olur, `aria-required` ve listedeki mesajla aynı açıklama alana bağlanır (HTML `required`
+  yok: eksik taslak kaydedilebilir); diğer kaynaklarda "Partner (isteğe bağlı)" kalır.
 - **Ekran (`ProductEditPanel`):** liste formun o anki değerleriyle (`ProductForm.onFieldsChange`),
   görsellerin güncel hâliyle (`ProductImages.onImagesChange`) hesaplanır. Alan maddesi tıklanınca
   alana kaydırır, odaklar ve kırmızı çerçeve + açıklama gösterir; görsel maddesi görseller bölümüne,

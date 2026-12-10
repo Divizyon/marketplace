@@ -104,6 +104,14 @@ describe("ProductForm · revizyon modu (T-006)", () => {
     expect(screen.queryByRole("button", { name: "Taslak Kaydet" })).not.toBeInTheDocument();
   });
 
+  it("partner etiketi revizyonda da kaynağa göre değişir (T-001)", async () => {
+    renderRevision({ values: { ...VALUES, source: "partner_project" } });
+    expect(screen.getByLabelText("Partner")).toHaveAttribute("aria-required", "true");
+
+    await userEvent.selectOptions(screen.getByLabelText("Kaynak"), "src_a");
+    expect(screen.getByLabelText("Partner (isteğe bağlı)")).not.toHaveAttribute("aria-required");
+  });
+
   it("slug salt okunur ve açıklamalı", () => {
     renderRevision();
     const slug = screen.getByLabelText<HTMLInputElement>("Sayfa adresi (slug)");
