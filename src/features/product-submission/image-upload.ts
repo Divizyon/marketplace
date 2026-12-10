@@ -1,5 +1,5 @@
 import "server-only";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { unstable_rethrow } from "next/navigation";
 import { requireProductMember } from "@/lib/auth/permissions";
 import { getSessionUser } from "@/lib/auth/session";
@@ -7,6 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 import { IMAGE_BUCKET } from "@/shared/product-images/bucket";
 import { SIGNED_URL_TTL_SECONDS } from "@/shared/product-images/signed-urls";
 import type { ProductStatus } from "@/shared/product-status";
+import type { RevisionImage } from "@/shared/revision/revision-fields";
 import { processImage } from "./image-processing";
 import { toImageViews, toRevisionImageViews, type ImageRow } from "./image-queries";
 import {
@@ -18,6 +19,7 @@ import {
   MAX_IMAGES_PER_PRODUCT,
 } from "./image-rules";
 import {
+  IMAGE_UPLOAD_FIELDS,
   parseImageUpload,
   parseRevisionVersionField,
   type ParsedImageUpload,
@@ -25,6 +27,8 @@ import {
 import type { ImageUploadResponse } from "./image-types";
 import { addRevisionImage } from "./revision-images";
 import { loadRevisionImageContext, saveRevisionImageList } from "./revision-image-save";
+import { getOpenRevision } from "./revision-queries";
+import { isUuid } from "./team-schemas";
 
 /** Route handler'a dönen sonuç: HTTP durumu ve JSON gövde. */
 export type ImageUploadOutcome = { status: number; body: ImageUploadResponse };
@@ -56,7 +60,7 @@ const MESSAGES = {
  *  1) oturum (yoksa 401) → ürün ekibi üyeliği `requireProductMember` (değilse 403)
  *  2) ürün durumu: Taslak ve Yayından Kaldırıldı (Tech Lead, 5 Ara); Yayında ise revizyon yolu
  *     (`uploadRevisionImage`, T-008 · AC-1.2.1-07); diğerleri 409
- *  3) istek biçimi; kapak varsa ya da galeri doluysa dosya işlenmeden 409
+ *  3) istek biçimi; daha önce kaydedilmiş yükleme döndürülür. Yeni kapak/galeri sınırı denetlenir.
  *  4) `processImage`: boyut (≤ 4 MB), içerik, kapakta 16:9 alan ve en az 1280×720, uzun kenar
  *     ≤ 2.000 px, EXIF temizliği (422)
  *  5) bucket'a yazma (kullanıcının oturumuyla, upsert yok, yeni uuid)
@@ -98,24 +102,33 @@ export async function uploadProductImage(
   if (!product.data) return failure(404, MESSAGES.notFound);
   // status: check kısıtlı kolon, üretilen tipte string (docs/kararlar.md · B-16).
   const status = product.data.status as ProductStatus;
-  if (status === "published") return uploadRevisionImage(productId, request);
-  if (!canUploadImages(status)) {
+  if (status !== "published" && !canUploadImages(status)) {
     return failure(409, MESSAGES.notUploadable);
   }
 
   const read = await readUpload(request);
   if (!read.ok) return read.outcome;
   const { kind, file, crop } = read.upload;
+  const bytes = Buffer.from(await file.arrayBuffer());
+  const uploadId = read.uploadId
+    ? identifyUpload(productId, user.id, read.uploadId, kind, crop, bytes)
+    : null;
+
+  if (status === "published") {
+    return uploadRevisionImage(productId, supabase, read, bytes, uploadId);
+  }
 
   const existing = await supabase
     .schema("marketplace")
     .from("product_images")
-    .select("kind, position")
+    .select("id, kind, position, storage_key")
     .eq("product_id", productId);
   if (existing.error) {
     log("product_images", existing.error.message);
     return failure(500, MESSAGES.failed);
   }
+  const replay = uploadId && existing.data.find((row) => row.id === uploadId);
+  if (replay) return savedProductImage(supabase, replay, 200);
   const gallery = existing.data.filter((r) => r.kind === "gallery");
   if (kind === "cover" && existing.data.some((r) => r.kind === "cover")) {
     return failure(409, IMAGE_MESSAGES.coverExists);
@@ -127,7 +140,7 @@ export async function uploadProductImage(
     return failure(409, IMAGE_MESSAGES.productFull);
   }
 
-  const processed = await processImage(Buffer.from(await file.arrayBuffer()), kind, crop);
+  const processed = await processImage(bytes, kind, crop);
   if (!processed.ok) return failure(422, processed.error);
   const image = processed.data;
 
@@ -157,60 +170,114 @@ export async function uploadProductImage(
   const inserted = await supabase
     .schema("marketplace")
     .from("product_images")
-    .insert({ product_id: productId, kind, position, storage_key: storageKey })
+    .insert({
+      ...(uploadId ? { id: uploadId } : {}),
+      product_id: productId,
+      kind,
+      position,
+      storage_key: storageKey,
+    })
     .select("id, kind, position, storage_key")
     .single();
   if (inserted.error) {
+    const replay = uploadId
+      ? await supabase
+          .schema("marketplace")
+          .from("product_images")
+          .select("id, kind, position, storage_key")
+          .eq("product_id", productId)
+          .eq("id", uploadId)
+          .maybeSingle()
+      : null;
+    if (replay?.data?.storage_key !== storageKey) {
+      const removed = await bucket.remove([storageKey]);
+      if (removed.error) log("storage.remove", removed.error.message);
+    }
+    if (replay?.data) return savedProductImage(supabase, replay.data, 200);
     log("product_images.insert", inserted.error.message);
-    const removed = await bucket.remove([storageKey]);
-    if (removed.error) log("storage.remove", removed.error.message);
     return insertFailure(inserted.error.code);
   }
 
-  const [view] = await toImageViews(supabase, [inserted.data as ImageRow]);
-  return { status: 201, body: { ok: true, image: view } };
+  return savedProductImage(supabase, inserted.data, 201);
+}
+
+type SupabaseClient = Awaited<ReturnType<typeof createClient>>;
+
+async function savedProductImage(
+  supabase: SupabaseClient,
+  row: ImageRow,
+  status: 200 | 201,
+): Promise<ImageUploadOutcome> {
+  const [image] = await toImageViews(supabase, [row]);
+  return { status, body: { ok: true, image } };
+}
+
+/** Aynı dosya denemesi aynı kayda gider. Kimlik başka kullanıcı, ürün veya içerikle paylaşılmaz. */
+function identifyUpload(
+  productId: string,
+  userId: string,
+  id: string,
+  kind: ParsedImageUpload["kind"],
+  crop: ParsedImageUpload["crop"],
+  bytes: Buffer,
+): string {
+  const hex = createHash("sha256")
+    .update(JSON.stringify([productId, userId, id, kind, crop]))
+    .update(bytes)
+    .digest("hex");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20, 32)}`;
 }
 
 /**
  * Yayındaki üründe yükleme (T-008 · AC-1.2.1-07, ADR v8 §4.4). Oturum ve üyelik çağıranda denetlendi.
  *
- *  1) istek biçimi ve istemcinin bildiği taslak revizyon sürümü (`revision_updated_at`)
- *  2) ürün yayında, revizyon incelemede değil, sürüm güncel (`loadRevisionImageContext`); kapak
- *     varsa ya da galeri doluysa dosya işlenmeden 409 (sayım önerilen listeye göre)
- *  3) işleme ve bucket'a yazma (taslaktakiyle aynı: yeni uuid, upsert yok)
+ *  1) istemcinin bildiği taslak revizyon sürümü (`revision_updated_at`)
+ *  2) önceki denemede kayıt varsa görsel döner. Yeni kayıt için sürüm ve sınırlar denetlenir.
+ *  3) işleme ve bucket'a yazma (deneme kimliğine bağlı yol, upsert yok)
  *  4) `product_images`'a SATIR EKLENMEZ: dosya önerilen tam listeye eklenir ve taslak revizyona
- *     kaydedilir (`save_product_revision`). Kayıt olmazsa az önce yazılan dosya silinir.
+ *     kaydedilir (`save_product_revision`). Tekrar aynı dosya yolunu kullanır.
  *
  * Canlı liste ve vitrin onaya kadar değişmez; Storage okuma kuralı revizyon dosyasını vitrine açmaz.
  */
 async function uploadRevisionImage(
   productId: string,
-  request: Request,
+  supabase: SupabaseClient,
+  read: Extract<ReadUpload, { ok: true }>,
+  bytes: Buffer,
+  uploadId: string | null,
 ): Promise<ImageUploadOutcome> {
-  const read = await readUpload(request);
-  if (!read.ok) return read.outcome;
-  const { kind, file, crop } = read.upload;
+  const { kind, crop } = read.upload;
   if (read.revisionUpdatedAt === undefined) return failure(400, MESSAGES.invalidForm);
 
+  const prefix = uploadId ? `${productId}/${uploadId}.` : null;
   const context = await loadRevisionImageContext(productId, read.revisionUpdatedAt);
-  if (!context.ok) return failure(context.status, context.error);
+  if (!context.ok) {
+    const replay =
+      prefix && context.status === 409
+        ? await findRevisionUpload(supabase, productId, prefix)
+        : null;
+    return replay ?? failure(context.status, context.error);
+  }
+  const replay = prefix && context.data.images.find((row) => row.storage_key.startsWith(prefix));
+  if (replay) return savedRevisionImage(supabase, replay);
   // Sayım önerilen listeye göre; dosya adı henüz yok, yer tutucuyla denenir.
   const room = addRevisionImage(context.data.images, kind, "");
   if (!room.ok) return failure(409, room.error);
 
-  const processed = await processImage(Buffer.from(await file.arrayBuffer()), kind, crop);
+  const processed = await processImage(bytes, kind, crop);
   if (!processed.ok) return failure(422, processed.error);
   const image = processed.data;
 
-  const supabase = await createClient();
-  const storageKey = `${productId}/${randomUUID()}.${image.extension}`;
+  const storageKey = `${prefix ?? `${productId}/${randomUUID()}.`}${image.extension}`;
   const bucket = supabase.storage.from(IMAGE_BUCKET);
   const upload = await bucket.upload(storageKey, image.buffer, {
     contentType: image.contentType,
     upsert: false,
     cacheControl: String(SIGNED_URL_TTL_SECONDS),
   });
-  if (upload.error) {
+  const alreadyStored =
+    prefix && (upload.error?.status === 409 || upload.error?.statusCode === "409");
+  if (upload.error && !alreadyStored) {
     log("revision · storage.upload", upload.error.message);
     // can_upload_product_image: ör. revizyon bu arada incelemeye gönderildi.
     return upload.error.status === 403
@@ -223,9 +290,14 @@ async function uploadRevisionImage(
     ? await saveRevisionImageList(supabase, context.data, added.images)
     : ({ ok: false, status: 409, error: added.error } as const);
   if (!saved.ok) {
-    // Dosya hiçbir listede değil; silinebilir (can_delete_product_image).
-    const removed = await bucket.remove([storageKey]);
-    if (removed.error) log("revision · storage.remove", removed.error.message);
+    if (prefix) {
+      const replay = await findRevisionUpload(supabase, productId, prefix);
+      if (replay) return replay;
+      // Eşzamanlı tekrar aynı dosyayı kaydediyor olabilir. Sonraki deneme dosyayı yeniden kullanır.
+    } else {
+      const removed = await bucket.remove([storageKey]);
+      if (removed.error) log("revision · storage.remove", removed.error.message);
+    }
     return failure(saved.status, saved.error);
   }
 
@@ -235,8 +307,30 @@ async function uploadRevisionImage(
   return { status: 201, body: { ok: true, image: view, revision: saved.revision } };
 }
 
+async function findRevisionUpload(supabase: SupabaseClient, productId: string, prefix: string) {
+  const open = await getOpenRevision(productId);
+  if (!open.ok || open.data?.status !== "draft") return null;
+  const image = open.data.changes.images?.find((row) => row.storage_key.startsWith(prefix));
+  return image ? savedRevisionImage(supabase, image, true) : null;
+}
+
+async function savedRevisionImage(
+  supabase: SupabaseClient,
+  row: RevisionImage,
+  refreshRequired = false,
+): Promise<ImageUploadOutcome> {
+  const [image] = await toRevisionImageViews(supabase, [row]);
+  // Başka değişiklikler araya girmiş olabilir; eski form yeni revizyon sürümünü devralmamalı.
+  return { status: 200, body: { ok: true, image, refreshRequired } };
+}
+
 type ReadUpload =
-  | { ok: true; upload: ParsedImageUpload; revisionUpdatedAt: string | null | undefined }
+  | {
+      ok: true;
+      upload: ParsedImageUpload;
+      uploadId: string | null;
+      revisionUpdatedAt: string | null | undefined;
+    }
   | { ok: false; outcome: ImageUploadOutcome };
 
 /** Gövdeyi okur ve biçimi doğrular; Content-Length sınırı aşıyorsa gövde hiç okunmaz. */
@@ -256,9 +350,14 @@ async function readUpload(request: Request): Promise<ReadUpload> {
   if (parsed.data.file.size > MAX_IMAGE_BYTES) {
     return { ok: false, outcome: failure(413, IMAGE_MESSAGES.tooLarge) };
   }
+  const uploadId = formData.get(IMAGE_UPLOAD_FIELDS.uploadId);
+  if (uploadId !== null && !isUuid(uploadId)) {
+    return { ok: false, outcome: failure(400, MESSAGES.invalidForm) };
+  }
   return {
     ok: true,
     upload: parsed.data,
+    uploadId,
     revisionUpdatedAt: parseRevisionVersionField(formData),
   };
 }

@@ -65,6 +65,7 @@ export type ProductDetailHighlightField = RevisionField | RevisionFieldNextStep 
 
 export type ProductDetailProps = {
   product: ProductDetailData;
+  descriptionContent?: ReactNode;
   images?: readonly ProductDetailImage[];
   links?: readonly ProductDetailLink[];
   members?: readonly ProductDetailMember[];
@@ -124,6 +125,7 @@ function Highlight({
 
 export function ProductDetail({
   product,
+  descriptionContent,
   images,
   links,
   members,
@@ -197,9 +199,7 @@ export function ProductDetail({
         </Highlight>
       ) : null}
       <Highlight field="description" highlighted={highlighted}>
-        {/* TODO: Markdown kütüphanesi seçilince güvenli alt kümeyle HTML'e çevrilecek (ADR v8 §4.1).
-            O zamana kadar düz metin: ham HTML ve betik asla çalıştırılmaz. */}
-        <div style={{ whiteSpace: "pre-line" }}>{product.description}</div>
+        {descriptionContent ?? <div style={{ whiteSpace: "pre-line" }}>{product.description}</div>}
       </Highlight>
 
       {visibleImages.length > 0 ? (

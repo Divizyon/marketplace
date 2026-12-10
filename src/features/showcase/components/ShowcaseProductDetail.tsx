@@ -1,3 +1,4 @@
+import { MarkdownDescription } from "@/shared/product-detail/MarkdownDescription";
 import { ProductDetail, type ProductDetailData } from "@/shared/product-detail/ProductDetail";
 import {
   getProductLabels,
@@ -48,6 +49,7 @@ export async function ShowcaseProductDetail({
     <>
       <ProductDetail
         product={{ ...product, category: labels.category ?? product.category }}
+        descriptionContent={<MarkdownDescription source={product.description} />}
         images={gallery.ok ? gallery.data : undefined}
         links={links.ok ? links.data : undefined}
         members={members.ok ? members.data : undefined}

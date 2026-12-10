@@ -7,6 +7,7 @@ import { isUuid } from "./team-schemas";
  * Ürün kimliği adresten gelir (`/products/[id]/images`), formdan alınmaz.
  */
 export const IMAGE_UPLOAD_FIELDS = {
+  uploadId: "upload_id",
   kind: "kind",
   file: "file",
   cropX: "crop_x",

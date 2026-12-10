@@ -21,6 +21,10 @@ vi.mock("./image-processing", () => ({
 
 const loadRevisionImageContext = vi.fn();
 const saveRevisionImageList = vi.fn();
+const getOpenRevision = vi.fn();
+vi.mock("./revision-queries", () => ({
+  getOpenRevision: (...a: unknown[]) => getOpenRevision(...a),
+}));
 vi.mock("./revision-image-save", () => ({
   loadRevisionImageContext: (...a: unknown[]) => loadRevisionImageContext(...a),
   saveRevisionImageList: (...a: unknown[]) => saveRevisionImageList(...a),
@@ -127,6 +131,24 @@ beforeEach(() => {
 });
 
 describe("uploadProductImage · yayındaki ürün (revizyon)", () => {
+  it("kayıtlı yüklemeyi döndürür ve eski forma yeni revizyon sürümünü vermez", async () => {
+    const fields = { ...GALLERY, upload_id: "00000000-0000-4000-8000-000000000002" };
+    await uploadProductImage(PRODUCT_ID, request(fields));
+    const images = saveRevisionImageList.mock.calls[0][2] as RevisionImage[];
+    loadRevisionImageContext.mockResolvedValue({ ok: false, status: 409, error: "Eski sürüm" });
+    getOpenRevision.mockResolvedValue({ ok: true, data: { status: "draft", changes: { images } } });
+
+    const retry = await uploadProductImage(PRODUCT_ID, request(fields));
+    expect(retry.status).toBe(200);
+    expect(retry.body).toEqual({
+      ok: true,
+      image: expect.objectContaining({ id: images.at(-1)?.storage_key }),
+      refreshRequired: true,
+    });
+    expect(saveRevisionImageList).toHaveBeenCalledTimes(1);
+    expect(upload).toHaveBeenCalledTimes(1);
+  });
+
   it("dosyayı yükler, product_images'a satır EKLEMEZ, önerilen listeye ekleyip revizyona kaydeder", async () => {
     const out = await uploadProductImage(PRODUCT_ID, request(GALLERY));
 
