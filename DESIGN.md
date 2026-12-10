@@ -5,7 +5,7 @@ Bu dosya Marketplace arayüzünün **tek görsel kaynağıdır**. Renk, yazı, b
 - **Kaynak:** PO'ların 10 Aralık 2026'da seçtiği iki taslak, "Asıl açık tema" ve "Asıl koyu tema" (tema demosu, ortak taslak panosu).
 - **Kimin için:** Geliştiriciler. Bir ekranın **neleri içereceği** (alanlar, akış, metinler) kabul kriterlerinden, **nasıl görüneceği** bu dosyadan gelir.
 - **Stil yaklaşımı:** CSS Modules ve global CSS değişkenleri. Ek UI kütüphanesi yok.
-- **Durum:** `ui` dalında site bu kurallarla yeniden yapılacak. Ondan sonra yeni ekranlar bu dosyaya göre geliştirilir.
+- **Durum:** Site bu kurallarla yeniden yapıldı (T-096). Yeni ekranlar bu dosyaya göre geliştirilir.
 
 > Bu dosya `AGENTS.md · Kurallar` ile birlikte geçerlidir. Çelişki görürsen kodu değiştirmeden Tech Lead'e sor.
 
@@ -54,7 +54,8 @@ Bu dosya Marketplace arayüzünün **tek görsel kaynağıdır**. Renk, yazı, b
 - Seçim `localStorage` içinde `marketplace_theme` anahtarıyla saklanır. Değerler: `light`, `dark`; anahtarın olmaması "sistem" demektir.
 - Seçim `<html data-theme="light|dark">` ile uygulanır. `data-theme` yoksa sistem ayarı geçerlidir.
 - Sayfa ilk açılırken yanlış temanın görünüp değişmesini (flash) önlemek için tema **boyamadan önce** küçük bir satır içi betikle ayarlanır.
-- Tema seçicinin ekrandaki yeri PO kararıdır. Önerilen yer kullanıcı menüsüdür. Seçici üç seçeneklidir: **Sistem / Açık / Koyu**.
+- Tema seçici üç seçeneklidir: **Sistem / Açık / Koyu**. Yeri (PO kararı, T-096): oturum açmış kullanıcı için **Profilim** menüsü; ayrıca herkes, giriş yapmamış ziyaretçi dahil, **alt bilgideki** seçiciyi kullanır. Sayfadaki seçiciler aynı seçimi gösterir.
+- Kod: `src/shared/ui/theme.ts` (boyamadan önce çalışan betik ve anahtar), `src/shared/ui/ThemeSwitcher.tsx` (seçici). Aşağıdaki örnekler bu dosyaların özüdür.
 
 ### Kod
 
@@ -574,7 +575,7 @@ input[type="radio"] {
 
 ### Eski değişkenlerden geçiş
 
-`ui` dalında eski geçici değişkenler şöyle karşılanır:
+T-096'da eski geçici değişkenler ve global sınıflar (`stack`, `muted`, `card`, `badge`, `field`, `alert` …) kaldırıldı. Eski değişkenlerin karşılığı:
 
 | Eski                    | Yeni                 |
 | ----------------------- | -------------------- |
@@ -673,7 +674,8 @@ Mevcut `TextField` yapısı korunur (etiket, `aria-invalid`, `aria-describedby`)
 
 - **Masaüstü (üst menü):** Kutu `--color-card`, `1px solid --color-border`, `--radius`, min-height 40px, en fazla 420px; solda arama ikonu. Odakta kutunun kenarlığı `--color-brand` + 1px halka (iç alandaki outline kaldırılır).
 - **Mobil:** Üst menüde yalnızca **ikon buton**. Basınca menünün altında tam genişlikte arama alanı açılır ve imleç içine gelir; sağında "Aramayı kapat" (×) butonu. Kapatınca (× ya da Esc) arama temizlenir.
-- Arama yazdıkça sonuçlar güncellenir; başlık `“kelime” için sonuçlar` olur, sonuç sayısı yanında gösterilir.
+- Arama yazdıkça sonuçlar güncellenir; başlık `“kelime” için sonuçlar` olur. Sonuç sayısı, liste fonksiyonu toplam sayı döndürmediği için şimdilik gösterilmez.
+- Kod: kutu `src/features/showcase/components/SiteSearch.tsx` (kök layout'ta); gezinme vitrin filtre formunda kalır, ikisi `search-bridge.ts` olaylarıyla konuşur. Vitrin dışındaki sayfalarda Enter vitrine `?q=` ile gider.
 
 ### Üst menü
 
@@ -687,7 +689,9 @@ Mevcut `TextField` yapısı korunur (etiket, `aria-invalid`, `aria-describedby`)
 - "Kategoriler" bağlantısı bir **açılır panel** açar; ana sayfada ayrı bir kategori bölümü yoktur.
 - Panel menünün altında, `--page-x` boşluklarıyla tam genişlik; zemin `--color-panel`, `1px solid --color-border`, `--radius-lg`, `--shadow-menu`, iç boşluk `--space-4`.
 - İçerik: başlık + "Tümünü göster" (metin butonu) + kategori kartları ızgarası `repeat(auto-fill, minmax(150px, 1fr))`, aralık `--space-3`.
+  - Panel `--color-panel` zemininde olduğu için "Tümünü göster" burada amber değil `--color-text` renginde ve altı çizilidir (Renk kuralları: menüde amber yazı yok).
 - Kategori kartı: zemin `--color-card`, kenarlık, `--radius`; adı (600) ve altında ürün sayısı (`--text-caption`, ikincil). Seçili kategori: kenarlık ve iç halka `--color-accent` + Carbon.
+  - **Şimdilik ürün sayısı yok** (T-096): sayılar için ayrı bir sorgu gerekir.
 - Kategori seçilince panel kapanır ve sayfa ürün listesine kayar. Esc, dışarı tıklama ve butona tekrar basma paneli kapatır. Butonda `aria-expanded`.
 
 ### Filtre
@@ -695,6 +699,8 @@ Mevcut `TextField` yapısı korunur (etiket, `aria-invalid`, `aria-describedby`)
 - "Öne çıkanlar" başlığının **altında** bir "Filtreler" butonu (ikincil buton görünümü, solunda filtre ikonu). Etkin filtre sayısı sağında sayaç rozetiyle gösterilir (zemin `--color-accent`, metin `--color-bg`, `--text-caption`, `--radius-full`).
 - Basınca filtre çubuğu açılır: zemin `--color-panel`, kenarlık, `--radius`, iç boşluk `--space-3` `--space-4`. İçinde: Kategori (seçim), Platform (seçim), Kaynak (segment kontrolü: Tümü / Sprint case / Partner), etkin filtre varsa "Filtreleri temizle".
 - Filtre ya da arama etkinken öne çıkanlar gizlenir; başlık "Filtrelenmiş ürünler" olur ve sonuç sayısı gösterilir.
+- **Şimdilik (T-096):** Öne çıkanlar ve bento ızgarası yok; ölçüt belirlenince ("en yüksek puanlı 5 ürün") eklenecek. Bu süre içinde bölüm başlığı filtre ve arama yokken "Tüm ürünler"dir; "Filtreler" butonu bu başlığın altındadır, sıralama seçimi aynı satırın sağındadır.
+- Filtre çubuğu `<details>` ile yazılır: betik kapalıyken de açılır. Mevcut filtrelerin hepsi (Kategori, Olgunluk, Platform, Kaynak, Teknoloji, Sprint) çubukta onay kutusu gruplarıdır; Kaynak'ın segment kontrolüne geçişi ayrı iştir.
 - Sonuç yoksa: "Bu filtrelere uyan ürün yok. Filtreleri temizleyip tekrar dene."
 
 ### Segment kontrolü
@@ -717,15 +723,15 @@ Rozetler satır kırmaz (`white-space: nowrap`); grup aralığı 6px.
 
 **Masaüstü**
 
-| Parça     | Değer                                                                                                                                                                             |
-| --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Kart      | Zemin `--color-card`, `--radius`, `overflow: hidden`, `--shadow-card` + `1px solid --color-fill`                                                                                  |
-| Görsel    | Yükseklik 140px. Ürün görseli varsa `object-fit: cover`. Yoksa yer tutucu: zemin `--color-fill` + çapraz çizgi deseni, ortada ürün adının ilk harfi (48px, 800, `--color-accent`) |
-| İçerik    | İç boşluk `--space-4`, aralık `--space-2`                                                                                                                                         |
-| Sıra      | Rozetler (kategori, kaynak) → ad (`--text-h3`) → özet (`--text-small`, ikincil, en fazla 2 satır) → alt satır                                                                     |
-| Alt satır | Üstte `1px solid --color-border`; solda katılımcı avatarları (en fazla 3 + "+n"), sağda platformlar ("Web · iOS · Android"), `--text-caption`, ikincil                            |
-| Hover     | Ad `--color-brand` olur                                                                                                                                                           |
-| Tıklama   | Kartın tamamı tıklanır: kartın üstünü kaplayan tek bir `<Link>` ve `aria-label="<Ürün adı> ürününü incele"`. Kart içinde başka tıklanabilir öğe yoktur.                           |
+| Parça     | Değer                                                                                                                                                                                                              |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Kart      | Zemin `--color-card`, `--radius`, `overflow: hidden`, `--shadow-card` + `1px solid --color-fill`                                                                                                                   |
+| Görsel    | Yükseklik 140px. Ürün görseli varsa `object-fit: cover`. Yoksa yer tutucu: zemin `--color-fill` + çapraz çizgi deseni, ortada ürün adının ilk harfi (48px, 800, `--color-accent`)                                  |
+| İçerik    | İç boşluk `--space-4`, aralık `--space-2`                                                                                                                                                                          |
+| Sıra      | Rozetler (kategori, kaynak) → ad (`--text-h3`) → özet (`--text-small`, ikincil, en fazla 2 satır) → alt satır                                                                                                      |
+| Alt satır | Üstte `1px solid --color-border`; solda katılımcı avatarları (en fazla 3 + "+n"), sağda platformlar ("Web · iOS · Android"), `--text-caption`, ikincil. Şimdilik yalnızca platform (vitrin listesi üye döndürmez). |
+| Hover     | Ad `--color-brand` olur                                                                                                                                                                                            |
+| Tıklama   | Kartın tamamı tıklanır: kartın üstünü kaplayan tek bir `<Link>` ve `aria-label="<Ürün adı> ürününü incele"`. Kart içinde başka tıklanabilir öğe yoktur.                                                            |
 
 Yer tutucu deseni:
 
@@ -747,6 +753,7 @@ Yer tutucu deseni:
 - **Avatar:** Daire (`--radius-full`), 34px; baş harfler (en fazla 2) `--text-caption` 600, `--color-text`. Zemin: `color-mix(in srgb, var(--color-accent) <oran>, var(--color-card))`. Oran kişiye göre %18–46 arasından sabit seçilir (kişi kimliğinden türetilir, her yerde aynı kalır).
 - **Avatar yığını (kartta):** 26px, birbirinin üstüne −7px, her birinin çevresinde 2px `--color-card` halka; 3'ten fazlaysa "+n".
 - **Katılımcı kartı (ürün detayında):** Avatar + ad (600) + rol (`--text-caption`, ikincil). Zemin `--color-card`, kenarlık, `calc(var(--radius) + 6px)`, min-height 46px, sol iç boşluk 12px. Hover ve açıkken kenarlık `--color-brand` + Carbon.
+- **Şimdilik (T-096):** Katılımcı kartları yalnızca avatar, ad ve rolle gösterilir; popup yok. Kullanıcının kendi GitHub bağlantısını eklemesi için önce user story gerekir.
 - **Katılımcı popup'ı:** Karta basınca kartın altında açılır; genişlik en fazla 330px, taşarsa sola kayar. Zemin `--color-panel`, kenarlık, `--radius-lg`, `--shadow-popover`, iç boşluk `--space-4`.
   - İçerik sırası: büyük avatar (48px) + ad + rol + kapat (×) → kısa açıklama → "Dahil olduğu ürünler" (rozet görünümünde, tıklanınca o ürüne gider) → GitHub ve diğer profil bağlantıları.
   - `role="dialog"` ve `aria-label` (kişinin adı); butonda `aria-haspopup="dialog"` ve `aria-expanded`. Açılınca odak kapat butonuna gider; Esc ve dışarı tıklama kapatır, odak karta döner.
@@ -767,6 +774,26 @@ Yer tutucu deseni:
 ### Breadcrumb
 
 - `--text-small`, ikincil; ayırıcı "/"; önceki adımlar bağlantı (`--color-brand`), son adım düz metin. `<nav aria-label="Konum">`.
+
+### Profilim menüsü
+
+- Oturum açmış kullanıcının üst menüdeki butonu: **"Profilim"** (ikincil buton, sağında aşağı ok). Oturum yoksa yerinde "Giriş yap" ikincil butonu durur.
+- Basınca butonun altında, sağa hizalı panel açılır: zemin `--color-panel`, kenarlık, `--radius-lg`, `--shadow-menu`, iç boşluk `--space-4`, en az 240px.
+- İçerik sırası: e-posta (`--text-small`, ikincil) → bağlantılar (Ürünlerim; yetkisi varsa İnceleme paneli; menü bağlantısı görünümü + Carbon) → "Tema" ve tema seçici → "Çıkış yap" (tam genişlik ikincil buton). Bölümler arası 1px çizgi.
+- Davranış Kategori paneliyle aynıdır (`useDisclosure`): `aria-expanded`, Esc ve dışarı tıklama kapatır.
+- Kod: `src/features/auth/components/ProfileMenu.tsx`.
+
+### Pencere (dialog)
+
+- Onay pencereleri (yayından kaldır, arşivle, geri çevir onayı) yerel `<dialog>` ile yazılır.
+- Zemin `--color-card`, kenarlık, `--radius-lg`, `--shadow-popover`, iç boşluk `--space-6`, en fazla 680px. Arka perde `color-mix(in srgb, var(--color-bg) 70%, transparent)`.
+- Pencerede tek ana buton (pencerenin asıl eylemi, tehlikeli olsa da); "Vazgeç" en sonda metin butonu.
+
+### Tablo
+
+- Yönetim listeleri (inceleme kuyruğu) için. Kutu: zemin `--color-card`, kenarlık, `--radius`; dar ekranda tablo kutusunun içinde yatay kayar.
+- Hücre iç boşluğu `--space-3`, satırlar arası 1px çizgi; başlık hücresi `--text-small`, 600, ikincil.
+- Kod: `src/shared/ui/table.module.css` (`wrap`, `table`).
 
 ### Boş durum, yükleniyor, hata
 
@@ -792,7 +819,9 @@ Hazır olmayan bir ekranı yaparken önce hangi şablona uyduğuna bak.
 
 - İçerik genişliği en fazla `--page-max`, yan boşluk `--page-x`.
 - Bölümler arası `--space-8`; sayfa sonu ile alt bilgi arası `--space-12`.
-- **Alt bilgi:** zemin `--color-panel`, üst çizgi, `--text-small` ikincil; solda logo.
+- **Alt bilgi:** zemin `--color-panel`, üst çizgi, `--text-small` ikincil; solda logo (18px), yanında "021 x Divizyon ürün vitrini", sağda tema seçici.
+- **Detay şablonunda bilgi kutusu** (`<aside>`): başlık "Ürün bilgileri"; satırlar Kategori, Olgunluk, Platform, Kaynak, Partner, Son güncelleme, Teknolojiler (rozet). Ürün bağlantıları başlık bloğunun altındaki eylem butonlarıdır: ilki ana, diğerleri ikincil.
+- **Vitrin hero metni:** "Vitrin" başlığı ve "021 x Divizyon ürün vitrini" açıklaması (PO onayı, T-096). Mobilde hero görünmez; başlık yalnızca ekran okuyucuya okunur.
 
 > **Giriş yap ekranı:** Hangi alanların ve giriş yollarının olacağına PO'lar karar verir. Görünüm **Form** şablonudur: tek sütun, etiketli alanlar, tam genişlik ana buton "Giriş yap", altında gerekirse metin bağlantıları.
 
@@ -892,6 +921,26 @@ import styles from "./SiteHeader.module.css";
 - Sınıf adları, kodun geri kalanıyla aynı biçimde **İngilizce snake_case** yazılır (`styles.product_card`).
 - Ortak bileşenler `src/shared/ui/` altında durur. Yeni bir ortak bileşeni `shared/`'a taşımak `AGENTS.md · Klasör yapısı` gereği Tech Lead onayı ister.
 
+### Hazır ortak parçalar (`src/shared/ui/`)
+
+| Dosya                                       | İçerik                                                                                                                                                                                                                    |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `layout.module.css`                         | Ortak düzen sınıfları: `stack` (dikey, `--space-4`), `stack_tight` (`--space-2`), `stack_loose` (`--space-8`), `row`, `muted`, `small`, `lead`, `prose`, `plain_list`, `box` (bilgi kutusu yüzeyi), `divider`, `skeleton` |
+| `form.module.css`                           | Form alanı: `form`, `field` (içindeki alanları biçimler), `label`, `control`, `help`, `error`, `check`, `options`, `pair`, `actions`                                                                                      |
+| `Button.tsx`, `Button.module.css`           | `<Button variant="primary\|secondary\|text\|icon" full compact>`; bağlantı buton görünümündeyse `buttonClass({ variant })`                                                                                                |
+| `Notice.tsx`                                | Uyarı ve bildirim kutusu: `tone="info\|success\|error"`; `ErrorMessage` hata türüdür                                                                                                                                      |
+| `TextField.tsx`                             | Etiketli alan, yardım ve hata metni                                                                                                                                                                                       |
+| `badge.module.css`                          | `badges` (grup), `badge`, `accent` (vurgulu), `count` (sayaç)                                                                                                                                                             |
+| `table.module.css`                          | Tablo                                                                                                                                                                                                                     |
+| `segmented.module.css`                      | Segment kontrolü                                                                                                                                                                                                          |
+| `panel.module.css`, `useDisclosure.ts`      | Açılır panel görünümü ve davranışı (Esc, dışarı tıklama, `aria-expanded`)                                                                                                                                                 |
+| `Breadcrumb.tsx`                            | Breadcrumb                                                                                                                                                                                                                |
+| `Logo.tsx`, `ThemeSwitcher.tsx`, `theme.ts` | Logo ve tema                                                                                                                                                                                                              |
+| `icons.tsx`                                 | Arayüz ikonları (`aria-hidden`, renk `currentColor`)                                                                                                                                                                      |
+| `carbon.module.css`                         | Carbon etkisi                                                                                                                                                                                                             |
+
+- Ekran okuyucuya okunup ekranda görünmeyen metin için global `visually_hidden` sınıfı kullanılır (globals.css).
+
 Örnek: ana buton
 
 ```css
@@ -988,4 +1037,4 @@ PR açıklamasına eklenecek kontrol listesi:
 
 ---
 
-_Son güncelleme: 10 Aralık 2026 · Kaynak taslaklar: "Asıl açık tema", "Asıl koyu tema" (tema demosu ortak panosu)_
+_Son güncelleme: 10 Aralık 2026 (T-096 ekleri) · Kaynak taslaklar: "Asıl açık tema", "Asıl koyu tema" (tema demosu ortak panosu)_
