@@ -43,7 +43,12 @@ describe("to_decision_result · dönüş ve hata kodu eşlemesi", () => {
     expect(to_decision_result(null, null)).toEqual({ ok: false, kind: "conflict" });
   });
 
-  it("42501 → unauthenticated", () => {
+  it("42501 + hint own_team_product → own_team_product (unauthenticated değil)", () => {
+    const own_team = Object.assign(error("42501"), { hint: "own_team_product" });
+    expect(to_decision_result(null, own_team)).toEqual({ ok: false, kind: "own_team_product" });
+  });
+
+  it("42501 (hint'siz) → unauthenticated", () => {
     expect(to_decision_result(null, error("42501"))).toEqual({
       ok: false,
       kind: "unauthenticated",

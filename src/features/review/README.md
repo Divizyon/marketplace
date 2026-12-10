@@ -153,13 +153,24 @@ Kod `decision/` alt klasöründe; önizlemedeki düğmeler `preview/components/R
   (`REVISION_FIELDS`, ekrandaki sırayla). Gerekçe düz metindir.
 - **Sonuçlar:** mesajlar `decision/types.ts` · `DECISION_MESSAGES`; ham hata gösterilmez.
 
-  | Sonuç      | Ekranda                                                                         |
-  | ---------- | ------------------------------------------------------------------------------- |
-  | yeni sürüm | action revalidate eder, istemci kuyruğa döner (`router.push("/review")`)        |
-  | `null`     | "Başvuru artık incelemeye açık değil" + `router.refresh()`; düğmeler kilitlenir |
-  | 22023      | onayda partner kutusunda; retde gerekçe/alan hatası                             |
-  | 23514      | "Ürün yayın koşullarını karşılamıyor ya da bağlantı doğrulaması geçersiz…"      |
-  | 42501      | "Oturumunuz sona ermiş…"                                                        |
+  | Sonuç                           | Ekranda                                                                         |
+  | ------------------------------- | ------------------------------------------------------------------------------- |
+  | yeni sürüm                      | action revalidate eder, istemci kuyruğa döner (`router.push("/review")`)        |
+  | `null`                          | "Başvuru artık incelemeye açık değil" + `router.refresh()`; düğmeler kilitlenir |
+  | 22023                           | onayda partner kutusunda; retde gerekçe/alan hatası                             |
+  | 23514                           | "Ürün yayın koşullarını karşılamıyor ya da bağlantı doğrulaması geçersiz…"      |
+  | 42501 + hint `own_team_product` | "Kendi ekibinizin ürünü için karar veremezsiniz"; sayfa yenilenir               |
+  | 42501 (hint'siz)                | "Oturumunuz sona ermiş…"                                                        |
+
+- **Kendi ekibinin ürünü (T-002 · PO 10 Ara):** Program Ekibi, karar anında ekibinde olduğu ürün
+  için onay, ret, yayından kaldırma, arşivleme ve arşivden alma yapamaz. Kural DB'dedir
+  (divizyon-veri #196, yedi fonksiyon: 42501 + `hint = own_team_product`). Uygulamada:
+  - action'lar RPC'den önce `isProductMember` ile ön kontrol yapar; RPC hatasında hint, hint'siz
+    42501 eşlemesinden önce kontrol edilir (`decision/rpc.ts`, `actions.ts`);
+  - önizlemede onay/ret, listelerde "Yayından Kaldır", "Arşivle" ve "Yayına Al" `disabled` yerine
+    `aria-disabled` taşır; `title` ve `aria-describedby` görünür açıklamaya bağlanır, tıklama hiçbir
+    şey yapmaz (`components/own_team_notice.tsx`);
+  - kuyrukta ve kartlarda "Kendi ekibiniz" rozeti gösterilir. Metinler `own_team.ts`'tedir.
 
 - **Yönlendirme istemcide:** Next 16'da `redirect` olay işleyicisinde kullanılamaz; action'da
   `redirect` ise yalnızca başarı yolunda olabilir, hata durumları formda kalmalı. Bu yüzden action

@@ -24,7 +24,11 @@ export function ReviewPreview({ preview }: { preview: ReviewPreviewData }) {
           {PRODUCT_STATUS_LABELS[product.status]}
           {revision?.submitted_at ? ` · Gönderim ${formatDate(revision.submitted_at)}` : null}
         </p>
-        <ReviewActions subject={decisionSubject(preview)} notice={state.notice} />
+        <ReviewActions
+          subject={decisionSubject(preview)}
+          notice={state.notice}
+          own_team={state.own_team === true}
+        />
       </header>
 
       <div style={{ display: "flex", flexWrap: "wrap", gap: "2rem", alignItems: "flex-start" }}>

@@ -1,5 +1,5 @@
 import "server-only";
-import { requireProgramTeam } from "@/lib/auth/permissions";
+import { isProductMember, requireProgramTeam } from "@/lib/auth/permissions";
 import { createClient } from "@/lib/supabase/server";
 import {
   MATURITY_LABELS,
@@ -139,7 +139,7 @@ export async function getReviewPreview(productId: string): Promise<Result<Review
     return fail(LOAD_ERROR);
   }
 
-  const [revision, linkTypes] = await Promise.all([
+  const [revision, linkTypes, ownTeam] = await Promise.all([
     // Revizyon yalnızca yayındaki üründe anlamlıdır. Ürün başına en fazla bir açık revizyon var;
     // en son oluşturulan, geri çekilmiş olsa da durumu bildirmek için okunur.
     row.status === "published"
@@ -152,8 +152,21 @@ export async function getReviewPreview(productId: string): Promise<Result<Review
           .maybeSingle()
       : Promise.resolve({ data: null, error: null }),
     db.from("link_types").select("code, label, position"),
+    // PO 10 Ara: kendi ekibinin ürününde onay ve ret pasif. Sorgu hatası yetki reddi gibi
+    // gösterilmez; önizleme yükleme hatasına düşer.
+    isProductMember(productId).then(
+      (member) => ({ ok: true as const, member }),
+      (error: unknown) => ({ ok: false as const, error }),
+    ),
   ]);
 
+  if (!ownTeam.ok) {
+    console.error(
+      "[review] getReviewPreview is_product_member:",
+      (ownTeam.error as Error)?.message,
+    );
+    return fail(LOAD_ERROR);
+  }
   if (revision.error) {
     console.error("[review] getReviewPreview product_revisions:", revision.error.message);
     return fail(LOAD_ERROR);
@@ -331,7 +344,7 @@ export async function getReviewPreview(productId: string): Promise<Result<Review
       },
       changed_fields,
       checklist,
-      state: resolvePreviewState(row.status, latestRevision?.status ?? null),
+      state: resolvePreviewState(row.status, latestRevision?.status ?? null, ownTeam.member),
       revision: latestRevision
         ? {
             id: latestRevision.id,

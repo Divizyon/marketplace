@@ -3,7 +3,11 @@
 import type { PostgrestError } from "@supabase/supabase-js";
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
-import { canDecideMarketplaceProducts, requireProgramTeam } from "@/lib/auth/permissions";
+import {
+  canDecideMarketplaceProducts,
+  isProductMember,
+  requireProgramTeam,
+} from "@/lib/auth/permissions";
 import { requireUser } from "@/lib/auth/session";
 import { optionalServerEnv } from "@/lib/env";
 import { createClient } from "@/lib/supabase/server";
@@ -56,6 +60,7 @@ export async function publish_product(
   if (product.status !== "pending_review" || product.updated_at !== input.data.updated_at) {
     return stale(input.data.id);
   }
+  if (await isProductMember(input.data.id)) return own_team(input.data.id);
 
   const verified = await find_verified_link(product.links);
   if (!verified) return { error: M.noWorkingLink };
@@ -116,6 +121,7 @@ export async function approve_product_revision(
   ) {
     return stale(revision.product_id);
   }
+  if (await isProductMember(revision.product_id)) return own_team(revision.product_id);
 
   // TODO(T-008/T-009): bağlantılar revizyona girince revizyonun önerdiği son bağlantı kontrol edilir.
   const verified = await find_verified_link(revision.links);
@@ -174,6 +180,7 @@ export async function reject_product(
     payload?.rejected_fields,
   );
   if (!input.ok) return input.state;
+  if (await isProductMember(input.data.id)) return own_team(input.data.id);
 
   const supabase = await createClient();
   const result = await call_reject_product(supabase, {
@@ -210,6 +217,12 @@ export async function reject_product_revision(
   );
   if (!input.ok) return input.state;
 
+  // Ürün kimliği RPC'den önce okunur: kendi ekibi ön kontrolü ve yenilenecek sayfa için.
+  const candidate = await get_revision_candidate(input.data.id);
+  const product_id =
+    candidate.ok && candidate.data.kind === "found" ? candidate.data.product_id : null;
+  if (product_id && (await isProductMember(product_id))) return own_team(product_id);
+
   const supabase = await createClient();
   const result = await call_reject_product_revision(supabase, {
     p_revision_id: input.data.id,
@@ -217,10 +230,6 @@ export async function reject_product_revision(
     p_reason: input.data.reason,
     p_rejected_fields: input.data.rejected_fields,
   });
-
-  const candidate = await get_revision_candidate(input.data.id);
-  const product_id =
-    candidate.ok && candidate.data.kind === "found" ? candidate.data.product_id : null;
   return finish_rejection(result, product_id, "reject_product_revision", {
     kind: "revision_rejected",
     product_id: product_id ?? "",
@@ -254,6 +263,8 @@ function finish_approval(
     switch (result.kind) {
       case "conflict":
         return stale(product_id);
+      case "own_team_product":
+        return own_team(product_id);
       case "unauthenticated":
         return { error: M.unauthenticated };
       case "invalid_parameter":
@@ -280,6 +291,9 @@ function finish_rejection(
       case "conflict":
         if (product_id) revalidate(product_id);
         return { error: M.stale, stale: true };
+      case "own_team_product":
+        if (product_id) revalidate(product_id);
+        return { error: M.ownTeamProduct };
       case "unauthenticated":
         return { error: M.unauthenticated };
       case "invalid_parameter":
@@ -314,6 +328,15 @@ function approval_unavailable(id: string): DecisionState {
   // Anahtarın kendisi ya da uzunluğu loga yazılmaz.
   console.warn("[review] approval_proof_key_missing:", id);
   return { error: M.approvalUnavailable };
+}
+
+/**
+ * Kendi ekibinin ürünü (PO 10 Ara): RPC'ye gidilmez ya da RPC 42501 + 'own_team_product' döndü.
+ * Sayfa yenilenir; yenilenen önizlemede düğmeler pasif görünür.
+ */
+function own_team(product_id: string): DecisionState {
+  revalidate(product_id);
+  return { error: M.ownTeamProduct };
 }
 
 /** Başvuru artık incelemeye açık değil: güncel durumla yenilenir, kullanıcıya bildirilir. */

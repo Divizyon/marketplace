@@ -6,7 +6,11 @@ vi.mock("server-only", () => ({}));
 
 // requireProgramTeam'in gövdesi #57'de; burada taklit edilir (AC-2.2.1-02).
 const requireProgramTeam = vi.fn();
-vi.mock("@/lib/auth/permissions", () => ({ requireProgramTeam: () => requireProgramTeam() }));
+const isProductMember = vi.fn();
+vi.mock("@/lib/auth/permissions", () => ({
+  requireProgramTeam: () => requireProgramTeam(),
+  isProductMember: (id: string) => isProductMember(id),
+}));
 
 type TableResult = { data: unknown; error: { message: string } | null };
 type Step = "select" | "eq" | "order" | "limit" | "in";
@@ -129,6 +133,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   builders = {};
   requireProgramTeam.mockResolvedValue(undefined);
+  isProductMember.mockResolvedValue(false);
   signStorageKeys.mockImplementation(async (_client: unknown, keys: string[]) => {
     return new Map(
       keys.map((key) => [key, key === UNSIGNABLE_KEY ? null : `https://signed.example/${key}`]),
@@ -607,6 +612,50 @@ describe("getReviewPreview · revizyon (AC-2.2.1-04)", () => {
     seed({
       "marketplace.products": { data: publishedRow, error: null },
       "marketplace.product_revisions": { data: null, error: { message: "rls" } },
+    });
+    await expect(getReviewPreview(PRODUCT_ID)).resolves.toMatchObject({ ok: false });
+  });
+
+  it("kendi ekibinin ürünü (PO 10 Ara): bekleyen revizyon pasif, PO metni", async () => {
+    isProductMember.mockResolvedValue(true);
+    seed({
+      "marketplace.products": { data: publishedRow, error: null },
+      "marketplace.product_revisions": {
+        data: {
+          id: "rev-1",
+          status: "pending",
+          submitted_at: "2026-12-06T08:00:00Z",
+          updated_at: "2026-12-06T08:00:00.123456+00:00",
+          changes: {},
+        },
+        error: null,
+      },
+    });
+    const preview = await found();
+    expect(isProductMember).toHaveBeenCalledWith(PRODUCT_ID);
+    expect(preview.state).toEqual({
+      kind: "revision",
+      actionable: false,
+      notice: "Kendi ekibinizin ürünü için karar veremezsiniz",
+      own_team: true,
+    });
+  });
+
+  it("üyelik sorgusu hatası yetki reddi gibi gösterilmez: önizleme hatası döner", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    isProductMember.mockRejectedValue(new Error("Üyelik kontrolü yapılamadı: x"));
+    seed({
+      "marketplace.products": { data: publishedRow, error: null },
+      "marketplace.product_revisions": {
+        data: {
+          id: "rev-1",
+          status: "pending",
+          submitted_at: "2026-12-06T08:00:00Z",
+          updated_at: "2026-12-06T08:00:00.123456+00:00",
+          changes: {},
+        },
+        error: null,
+      },
     });
     await expect(getReviewPreview(PRODUCT_ID)).resolves.toMatchObject({ ok: false });
   });

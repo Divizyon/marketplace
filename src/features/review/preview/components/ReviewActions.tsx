@@ -26,19 +26,23 @@ export type DecisionSubject = {
  *  - ilk başvuru → `publish_product` / `reject_product`
  *  - bekleyen revizyon → `approve_product_revision` / `reject_product_revision`
  * `subject` yoksa (başvuru incelemede değil) düğmeler pasif ve bilgilendirme görünür.
+ * `own_team`: kendi ekibinin ürünü (PO 10 Ara); düğmeler `aria-disabled` + açıklama ile pasif,
+ * açıklama DecisionPanel'de düğmelere bağlı gösterilir.
  */
 export function ReviewActions({
   subject,
   notice,
+  own_team = false,
 }: {
   subject: DecisionSubject | null;
   notice: string | null;
+  own_team?: boolean;
 }) {
   return (
     <div className="stack">
       <Link href="/review">← İnceleme kuyruğuna dön</Link>
-      <DecisionPanel target={subject ? bind(subject) : null} />
-      {!subject && notice ? (
+      <DecisionPanel target={subject ? bind(subject) : null} own_team={own_team} />
+      {!subject && !own_team && notice ? (
         <p role="status" className="alert">
           {notice}
         </p>

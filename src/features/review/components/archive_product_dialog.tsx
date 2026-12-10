@@ -4,6 +4,7 @@ import { startTransition, useActionState, useId, useRef } from "react";
 import type { ProductStatus } from "@/shared/product-status";
 import { INITIAL_FORM_STATE } from "@/shared/result";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
+import { own_team_button_props } from "./own_team_notice";
 import type { ArchiveProductAction } from "../types";
 
 const MODES = {
@@ -29,11 +30,17 @@ export function ArchiveProductDialog({
   status,
   has_pending_revision = false,
   action,
+  disabled_reason_id = null,
 }: {
   mode: keyof typeof MODES;
   product_name: string;
   status: ProductStatus;
   has_pending_revision?: boolean;
+  /**
+   * Kendi ekibinin ürünü (PO 10 Ara): kartta görünen açıklamanın id'si. Verilirse düğme
+   * `aria-disabled` + `title` + `aria-describedby` ile pasif olur, pencere açılmaz.
+   */
+  disabled_reason_id?: string | null;
   action: ArchiveProductAction;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -42,6 +49,14 @@ export function ArchiveProductDialog({
   const text = MODES[mode];
 
   if (status !== text.status || state.success) return null;
+
+  if (disabled_reason_id) {
+    return (
+      <button type="button" {...own_team_button_props(disabled_reason_id)}>
+        {text.button}
+      </button>
+    );
+  }
 
   return (
     <>

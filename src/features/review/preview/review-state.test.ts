@@ -58,4 +58,33 @@ describe("resolvePreviewState", () => {
       });
     },
   );
+
+  describe("kendi ekibinin ürünü (PO 10 Ara · T-002)", () => {
+    const OWN = "Kendi ekibinizin ürünü için karar veremezsiniz";
+
+    it("işlem yapılabilir başvuru ve revizyon pasifleşir, PO metni gösterilir", () => {
+      expect(resolvePreviewState("pending_review", null, true)).toEqual({
+        kind: "submission",
+        actionable: false,
+        notice: OWN,
+        own_team: true,
+      });
+      expect(resolvePreviewState("published", "pending", true)).toEqual({
+        kind: "revision",
+        actionable: false,
+        notice: OWN,
+        own_team: true,
+      });
+    });
+
+    it("diğer durumların mesajları değişmez", () => {
+      expect(resolvePreviewState("published", "withdrawn", true)).toEqual(
+        resolvePreviewState("published", "withdrawn"),
+      );
+      expect(resolvePreviewState("draft", null, true)).toEqual(resolvePreviewState("draft", null));
+      expect(resolvePreviewState("archived", null, true)).toEqual(
+        resolvePreviewState("archived", null),
+      );
+    });
+  });
 });

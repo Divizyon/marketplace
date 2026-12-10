@@ -117,3 +117,32 @@ describe("bekleyen güncelleme uyarısı (AC-2.5.1-04)", () => {
     expect(screen.getByRole("dialog")).not.toHaveTextContent(WARNING);
   });
 });
+
+describe.each(MODES)(
+  "ArchiveProductDialog · $mode · kendi ekibi (PO 10 Ara)",
+  ({ mode, status, button }) => {
+    it("disabled_reason_id ile düğme aria-disabled, açıklamaya bağlı; pencere açılmaz, action çağrılmaz", async () => {
+      const action = vi.fn<ArchiveProductAction>();
+      render(
+        <>
+          <ArchiveProductDialog
+            mode={mode}
+            product_name="Örnek Ürün"
+            status={status}
+            action={action}
+            disabled_reason_id="own-team-note"
+          />
+          <p id="own-team-note">Kendi ekibinizin ürünü için karar veremezsiniz</p>
+        </>,
+      );
+      const user = userEvent.setup();
+      const open = screen.getByRole("button", { name: button });
+      expect(open).toHaveAttribute("aria-disabled", "true");
+      expect(open).toHaveAttribute("title", "Kendi ekibinizin ürünü için karar veremezsiniz");
+      expect(open).toHaveAccessibleDescription("Kendi ekibinizin ürünü için karar veremezsiniz");
+      await user.click(open);
+      expect(screen.queryByRole("dialog", { hidden: true })).toBeNull();
+      expect(action).not.toHaveBeenCalled();
+    });
+  },
+);

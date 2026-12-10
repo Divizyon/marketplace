@@ -19,6 +19,7 @@ const PRODUCT: PublishedProduct = {
   published_at: "2026-11-01T08:00:00+00:00",
   maturity: "live",
   has_pending_revision: false,
+  is_own_team: false,
   last_published_at: "2026-12-08T12:30:00+00:00",
 };
 
@@ -50,5 +51,30 @@ describe("PublishedProducts", () => {
 
     expect(screen.getByText(/İlk yayın/)).toBeInTheDocument();
     expect(screen.queryByText(/Son yayın/)).toBeNull();
+  });
+
+  it("kendi ekibinin ürünü: rozet, iki düğme aria-disabled + açıklama (PO 10 Ara)", async () => {
+    const OWN = "Kendi ekibinizin ürünü için karar veremezsiniz";
+    list_published_products.mockResolvedValue({
+      ok: true,
+      data: [
+        PRODUCT,
+        { ...PRODUCT, id: "00000000-0000-4000-8000-000000000027", is_own_team: true },
+      ],
+    });
+    render(await PublishedProducts());
+
+    expect(screen.getAllByText("Kendi ekibiniz")).toHaveLength(1);
+    const note = screen.getByText(OWN);
+    const unpublish = screen.getAllByRole("button", { name: "Yayından Kaldır" });
+    const archive = screen.getAllByRole("button", { name: "Arşivle" });
+    // İlk kart: düğmeler değişmez.
+    expect(unpublish[0]).not.toHaveAttribute("aria-disabled");
+    expect(archive[0]).not.toHaveAttribute("aria-disabled");
+    for (const button of [unpublish[1], archive[1]]) {
+      expect(button).toHaveAttribute("aria-disabled", "true");
+      expect(button).toHaveAttribute("title", OWN);
+      expect(button).toHaveAttribute("aria-describedby", note.id);
+    }
   });
 });

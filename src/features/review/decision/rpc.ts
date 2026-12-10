@@ -11,7 +11,8 @@
  *   - ret: başlık yok
  *
  * Dönüşler: yeni sürüm metni | null (yetki, durum ya da sürüm tutmadı; hiçbir şey yazılmadı).
- * Hatalar: 42501 oturum yok · 22023 partner onayı (onay) ya da gerekçe/alan (ret) · 23514 yayın
+ * Hatalar: 42501 + hint 'own_team_product' kendi ekibinin ürünü (divizyon-veri #196) · 42501 (hint'siz)
+ * oturum yok · 22023 partner onayı (onay) ya da gerekçe/alan (ret) · 23514 yayın
  * koşulları ya da kanıt (onay).
  *
  * TODO(T-020/T-021): Fonksiyonlar dev'e uygulanıp üretilen tipe (`npm run db:types`) girince yerel
@@ -73,7 +74,9 @@ export type DecisionResult =
   | { ok: true; updated_at: string }
   /** `null`: yetki, durum ya da sürüm tutmadı; hiçbir şey yazılmadı. */
   | { ok: false; kind: "conflict" }
-  /** 42501: oturum yok. */
+  /** 42501 + hint 'own_team_product': karar anında çağıran ürünün ekibinde (PO 10 Ara). */
+  | { ok: false; kind: "own_team_product" }
+  /** 42501 (hint'siz): oturum yok. */
   | { ok: false; kind: "unauthenticated" }
   /** 22023: onayda partner onayı eksik; retde gerekçe ya da işaretli alanlar geçersiz. */
   | { ok: false; kind: "invalid_parameter"; error: PostgrestError }
@@ -86,6 +89,10 @@ export function to_decision_result(
   error: PostgrestError | null,
 ): DecisionResult {
   if (error) {
+    // Hint önce: aksi halde kendi ekibinin ürünü "oturum sona erdi" gibi gösterilir.
+    if (error.code === "42501" && error.hint === "own_team_product") {
+      return { ok: false, kind: "own_team_product" };
+    }
     if (error.code === "42501") return { ok: false, kind: "unauthenticated" };
     if (error.code === "22023") return { ok: false, kind: "invalid_parameter", error };
     if (error.code === "23514") return { ok: false, kind: "not_publishable", error };
