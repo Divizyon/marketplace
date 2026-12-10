@@ -364,7 +364,7 @@ Bunların dışında gölge kullanılmaz.
 
 ```css
 /* Divizyon Marketplace · tasarım tokenları
-   Kaynak: docs/tasarim-kurallari.md. Buraya token dışında kalıcı stil yazılmaz;
+   Kaynak: DESIGN.md. Buraya token dışında kalıcı stil yazılmaz;
    bileşen stilleri kendi .module.css dosyalarındadır. */
 
 /* ---------- Açık tema (varsayılan değerler) ---------- */
@@ -980,7 +980,7 @@ PR açıklamasına eklenecek kontrol listesi:
 ```md
 ### Tasarım kuralları
 
-- [ ] Yeni bir bileşen, renk ya da ölçü ekledim / değiştirdim → docs/tasarim-kurallari.md'yi bu PR'da güncelledim (yoksa işaretle: değişiklik yok)
+- [ ] Yeni bir bileşen, renk ya da ölçü ekledim / değiştirdim → DESIGN.md'yi bu PR'da güncelledim (yoksa işaretle: değişiklik yok)
 - [ ] Kodda sabit `#hex`, ölçek dışı boşluk ya da satır içi stil yok; tüm değerler token
 - [ ] Açık ve koyu temada, masaüstü (>680px) ve mobilde (≤680px) baktım
 - [ ] Klavye ile gezilebiliyor, odak görünüyor, ikon butonlarında `aria-label` var
