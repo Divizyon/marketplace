@@ -37,6 +37,7 @@ function click(label: string, init: MouseEventInit = {}) {
 describe("useUnsavedChangesGuard", () => {
   let confirmSpy: ReturnType<typeof vi.spyOn>;
   beforeEach(() => {
+    window.history.replaceState(null, "", window.location.href);
     confirmSpy = vi.spyOn(window, "confirm").mockReturnValue(false);
   });
   afterEach(() => {
@@ -110,5 +111,39 @@ describe("useUnsavedChangesGuard", () => {
     confirmSpy.mockReturnValue(true);
     window.dispatchEvent(new PopStateEvent("popstate"));
     expect(back).toHaveBeenCalledOnce();
+  });
+
+  it("başarılı kayıtta koruma girdisinden çıkar ve sonraki düzenlemede yalnız bir girdi açar", () => {
+    const history = window.history;
+    const previous_state = { previous: true };
+    history.replaceState(previous_state, "", window.location.href);
+    const push = vi.spyOn(history, "pushState");
+    const back = vi.spyOn(history, "back").mockImplementation(() => {
+      history.replaceState(previous_state, "", window.location.href);
+      window.dispatchEvent(new PopStateEvent("popstate", { state: previous_state }));
+    });
+    const view = render(<Page dirty />);
+    view.rerender(<Page dirty={false} />);
+    expect(back).toHaveBeenCalledOnce();
+    expect(confirmSpy).not.toHaveBeenCalled();
+    expect(history.state).toEqual(previous_state);
+
+    view.rerender(<Page dirty />);
+    expect(push).toHaveBeenCalledTimes(2);
+    view.rerender(<Page dirty={false} />);
+    expect(back).toHaveBeenCalledTimes(2);
+    expect(history.state).toEqual(previous_state);
+  });
+
+  it("farklı adrese ulaşan geçmiş hareketinde fazladan ileri ya da geri gitmez", () => {
+    const history = window.history;
+    const href = window.location.href;
+    const back = vi.spyOn(history, "back").mockImplementation(() => {});
+    render(<Page dirty />);
+    history.replaceState(null, "", "/baska-sayfa");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    expect(confirmSpy).not.toHaveBeenCalled();
+    expect(back).not.toHaveBeenCalled();
+    history.replaceState(null, "", href);
   });
 });

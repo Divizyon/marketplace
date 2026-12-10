@@ -2,6 +2,7 @@ import { useEffect } from "react";
 
 const MESSAGE =
   "Kaydedilmemiş değişiklikleriniz var. Sayfadan ayrılırsanız kaybolacak. Ayrılmak istiyor musunuz?";
+const GUARD_ENTRY = "marketplace_unsaved_changes_guard";
 
 /** Aynı sekmede, başka sayfaya giden iç bağlantı mı? Yeni sekme/pencere, indirme, dış adres ve sayfa içi çapa değil. */
 function leavesPage(event: MouseEvent): boolean {
@@ -19,12 +20,16 @@ function leavesPage(event: MouseEvent): boolean {
  * Kaydedilmemiş değişiklikte (AC-1.1.2-07) sayfadan çıkışta kullanıcıyı uyarır:
  * sekme kapatma/yenileme (`beforeunload`), iç bağlantı tıklaması (Next.js App Router'da
  * `routeChangeStart` yok; document'te capture aşamasında yakalanır) ve tarayıcının geri tuşu
- * (koruma girdisi + `popstate`). `isDirty` false olunca (ör. başarılı kayıt) hiçbiri çalışmaz.
- * shortcut: koruma girdisi geçmişte kalır; kayıttan sonra geri tuşu bir kez boşa basar. Rahatsız ederse geri alma eklenir.
+ * (koruma girdisi + `popstate`). Kayıt tamamlanınca aynı adresin asıl geçmiş girdisine dönülür.
  */
 export function useUnsavedChangesGuard(isDirty: boolean): void {
   useEffect(() => {
-    if (!isDirty) return;
+    const { history, location } = window;
+    const href = location.href;
+    if (!isDirty) {
+      if (history.state?.[GUARD_ENTRY] === href) history.back();
+      return;
+    }
 
     const warn = (event: BeforeUnloadEvent) => event.preventDefault();
     const onClick = (event: MouseEvent) => {
@@ -33,16 +38,19 @@ export function useUnsavedChangesGuard(isDirty: boolean): void {
       event.preventDefault();
       event.stopPropagation();
     };
-    const onPopState = () => {
+    const add_guard_entry = () => history.pushState({ [GUARD_ENTRY]: href }, "", href);
+    const onPopState = (event: PopStateEvent) => {
+      if (location.href !== href || event.state?.[GUARD_ENTRY] === href) return;
       if (window.confirm(MESSAGE)) {
+        window.removeEventListener("beforeunload", warn);
         window.removeEventListener("popstate", onPopState);
-        window.history.back();
+        history.back();
       } else {
-        window.history.pushState(null, "", window.location.href);
+        add_guard_entry();
       }
     };
 
-    window.history.pushState(null, "", window.location.href);
+    if (history.state?.[GUARD_ENTRY] !== href) add_guard_entry();
     window.addEventListener("beforeunload", warn);
     window.addEventListener("popstate", onPopState);
     document.addEventListener("click", onClick, true);
