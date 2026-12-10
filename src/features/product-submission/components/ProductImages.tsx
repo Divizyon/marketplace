@@ -17,6 +17,12 @@ import {
 } from "../image-rules";
 import type { CropArea, ImageKind, ImageSize, ProductImageView } from "../image-types";
 import {
+  read_pending_uploads,
+  remove_pending_upload,
+  write_pending_upload,
+  type PendingUpload,
+} from "../pending_uploads";
+import {
   imageUploadUrl,
   uploadImage,
   type UploadHandle,
@@ -27,6 +33,8 @@ import { ImageUploadField, type UploadItemState } from "./ImageUploadField";
 
 type UploadItem = {
   key: string;
+  /** Yerel "bekleyen yükleme" kaydının kimliği (pending_uploads.ts). */
+  pending_id: string;
   kind: ImageKind;
   file: File;
   crop: CropArea | null;
@@ -95,6 +103,27 @@ export function ProductImages({
   const [coverDraft, setCoverDraft] = useState<CoverDraft | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [managing, startManaging] = useTransition();
+  // Önceki oturumda yarıda kalmış yüklemeler (AC-1.6.1-06); localStorage açılıştan sonra okunur.
+  const [interrupted, setInterrupted] = useState<PendingUpload[]>([]);
+  useEffect(() => {
+    let mounted = true;
+    queueMicrotask(() => {
+      if (mounted) setInterrupted(read_pending_uploads(productId));
+    });
+    return () => {
+      mounted = false;
+    };
+  }, [productId]);
+
+  function dismiss_interrupted(match: (entry: PendingUpload) => boolean) {
+    setInterrupted((current) =>
+      current.filter((entry) => {
+        if (!match(entry)) return true;
+        remove_pending_upload(productId, entry.id);
+        return false;
+      }),
+    );
+  }
 
   // Kuyruk eşzamansız döngüde ilerler; güncel liste ref'te de tutulur.
   const itemsRef = useRef<UploadItem[]>([]);
@@ -142,6 +171,12 @@ export function ProductImages({
         const next = itemsRef.current.find((i) => i.state.status === "queued");
         if (!next) break;
         patch(next.key, { status: "uploading", progress: 0 });
+        write_pending_upload(productId, {
+          id: next.pending_id,
+          kind: next.kind,
+          file_name: next.file.name,
+          started_at: Date.now(),
+        });
         const handle = upload({
           productId,
           uploadId: next.key,
@@ -156,6 +191,7 @@ export function ProductImages({
         // Bekleme sırasında ekran kapandıysa (iptal) sonuç işlenmez, sıradaki dosya başlatılmaz.
         if (unmountedRef.current) return;
         if (result.ok) {
+          remove_pending_upload(productId, next.pending_id);
           if (result.refreshRequired) {
             setActionError("Görsel kaydedildi. Düzenlemeye devam etmeden önce sayfayı yenileyin.");
           }
@@ -176,10 +212,17 @@ export function ProductImages({
 
   function enqueue(kind: ImageKind, files: { file: File; crop: CropArea | null }[]) {
     if (files.length === 0) return;
+    // Aynı görsel yeniden yüklenince (kapak: herhangi biri) yarım kalan kaydın işi bitmiştir.
+    dismiss_interrupted(
+      (entry) =>
+        entry.kind === kind &&
+        (kind === "cover" || files.some(({ file }) => file.name === entry.file_name)),
+    );
     setItems((current) => [
       ...current,
       ...files.map(({ file, crop }) => ({
         key: crypto.randomUUID(),
+        pending_id: crypto.randomUUID(),
         kind,
         file,
         crop,
@@ -195,6 +238,8 @@ export function ProductImages({
   }
 
   function remove(key: string) {
+    const item = itemsRef.current.find((i) => i.key === key);
+    if (item) remove_pending_upload(productId, item.pending_id);
     setItems((current) => current.filter((i) => i.key !== key));
   }
 
@@ -391,6 +436,10 @@ export function ProductImages({
         ) : coverPending ? null : (
           <FilePicker id="cover-file" label="Kapak görseli seç" onChange={onCoverFile} />
         )}
+        <InterruptedUploads
+          entries={interrupted.filter((e) => e.kind === "cover")}
+          onDismiss={(id) => dismiss_interrupted((e) => e.id === id)}
+        />
       </div>
 
       <div className="stack" style={{ gap: "0.5rem" }}>
@@ -456,6 +505,10 @@ export function ProductImages({
         ) : (
           <p className="muted">{IMAGE_MESSAGES.galleryFull}</p>
         )}
+        <InterruptedUploads
+          entries={interrupted.filter((e) => e.kind === "gallery")}
+          onDismiss={(id) => dismiss_interrupted((e) => e.id === id)}
+        />
       </div>
 
       {items.length > 0 ? (
@@ -474,6 +527,26 @@ export function ProductImages({
       ) : null}
     </section>
   );
+}
+
+/** Yarıda kalan yüklemeler taslağa eklenmedi; kullanıcıdan yeniden yüklemesi istenir (AC-1.6.1-06). */
+function InterruptedUploads({
+  entries,
+  onDismiss,
+}: {
+  entries: PendingUpload[];
+  onDismiss: (id: string) => void;
+}) {
+  return entries.map((entry) => (
+    <div key={entry.id} role="alert" className="alert" style={{ display: "flex", gap: "0.5rem" }}>
+      <p style={{ margin: 0 }}>
+        &lsquo;{entry.file_name}&rsquo; yüklemesi tamamlanmadı, lütfen tekrar yükleyin
+      </p>
+      <button type="button" onClick={() => onDismiss(entry.id)}>
+        Kapat
+      </button>
+    </div>
+  ));
 }
 
 /**
