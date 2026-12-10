@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   read_draft_backup,
   read_draft_nav,
@@ -523,6 +523,7 @@ describe("ProductForm · düzenleme (US-1.1.2)", () => {
       first_save.resolve({ success: true, product: { id: NEW_ID, updated_at: SAVED_AT } }),
     );
     await waitFor(() => expect(replace_address).toHaveBeenCalledWith(`/products/${NEW_ID}`));
+    const calls_before_reopen = saveDraft.mock.calls.length;
     expect(read_draft_backup(owner_id, NEW_ID)?.backup.values.name).toBe("Uçuşta değişen değer");
     expect(read_draft_backup(owner_id, NEW_ID)?.backup.base_updated_at).toBe(SAVED_AT);
 
@@ -537,7 +538,7 @@ describe("ProductForm · düzenleme (US-1.1.2)", () => {
     );
     await waitFor(() => expect(draft_name()).toHaveValue("Uçuşta değişen değer"));
     expect(read_draft_backup(owner_id)).toBeUndefined();
-    expect(saveDraft).toHaveBeenCalledOnce();
+    expect(saveDraft).toHaveBeenCalledTimes(calls_before_reopen);
   });
 
   it("yeni ürün yedeğinde aynı kimlikle kaydeder ve onaydan sonra düzenleme adresine geçer", async () => {
@@ -793,10 +794,8 @@ describe("ProductForm · düzenleme (US-1.1.2)", () => {
   it("kayıt beklerken yapılan düzenleme, eski isteğin başarısıyla kaydedilmiş sayılmaz", async () => {
     let finish: (state: SaveDraftState) => void = () => {};
     saveDraft.mockImplementationOnce(() => new Promise((resolve) => (finish = resolve)));
-    saveDraft.mockResolvedValueOnce({
-      success: true,
-      product: { id: NEW_ID, updated_at: "2026-12-05T10:10:00+00:00" },
-    });
+    const follow_up = Promise.withResolvers<SaveDraftState>();
+    saveDraft.mockReturnValueOnce(follow_up.promise);
     renderEdit();
     const name = screen.getByLabelText("Ad (3–60 karakter)");
     await userEvent.type(name, "x");
@@ -804,13 +803,19 @@ describe("ProductForm · düzenleme (US-1.1.2)", () => {
     await screen.findByRole("button", { name: "Kaydediliyor…" });
 
     await userEvent.type(name, "y");
-    finish({ success: true, product: { id: NEW_ID, updated_at: "2026-12-05T10:05:00+00:00" } });
-    await screen.findByRole("button", { name: "Taslak Kaydet" });
+    await act(async () =>
+      finish({ success: true, product: { id: NEW_ID, updated_at: "2026-12-05T10:05:00+00:00" } }),
+    );
 
+    // Eski isteğin başarısı değişikliği kapatmaz; otomatik kayıt sürümü son yanıttan alır.
     expect(unloadPrevented()).toBe(true);
     expect(screen.queryByText("Taslak kaydedildi.")).not.toBeInTheDocument();
-    // Sürüm yine son başarılı yanıttan alınır; sonraki kayıt temizler.
-    await userEvent.click(screen.getByRole("button", { name: "Taslak Kaydet" }));
+    await act(async () =>
+      follow_up.resolve({
+        success: true,
+        product: { id: NEW_ID, updated_at: "2026-12-05T10:10:00+00:00" },
+      }),
+    );
     await screen.findByText("Taslak kaydedildi.");
     expect(saveDraft.mock.calls[1][1].get("updated_at")).toBe("2026-12-05T10:05:00+00:00");
     expect(unloadPrevented()).toBe(false);
@@ -836,21 +841,27 @@ describe("ProductForm · düzenleme (US-1.1.2)", () => {
     expect(unloadPrevented()).toBe(false);
   });
 
-  it.each(["yeni", "mevcut"])("%s üründe düzenleme tek başına kayıt başlatmaz", async (kind) => {
-    vi.useFakeTimers();
-    try {
-      if (kind === "mevcut") renderEdit();
-      else render(<ProductForm options={OPTIONS} newProductId={NEW_ID} />);
+  it.each(["yeni", "mevcut"])(
+    "%s üründe düzenleme üç saniye sonra otomatik kaydeder",
+    async (kind) => {
+      vi.useFakeTimers();
+      try {
+        if (kind === "mevcut") renderEdit();
+        else render(<ProductForm options={OPTIONS} newProductId={NEW_ID} />);
 
-      fireEvent.change(screen.getByLabelText("Ad (3–60 karakter)"), {
-        target: { value: "Bekleyen taslak" },
-      });
-      await act(async () => vi.advanceTimersByTimeAsync(4000));
-      expect(saveDraft).not.toHaveBeenCalled();
-    } finally {
-      vi.useRealTimers();
-    }
-  });
+        fireEvent.change(screen.getByLabelText("Ad (3–60 karakter)"), {
+          target: { value: "Bekleyen taslak" },
+        });
+        await act(async () => vi.advanceTimersByTimeAsync(2900));
+        expect(saveDraft).not.toHaveBeenCalled();
+        await act(async () => vi.advanceTimersByTimeAsync(200));
+        expect(saveDraft).toHaveBeenCalledOnce();
+        expect(saveDraft.mock.calls[0][1].get("name")).toBe("Bekleyen taslak");
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
 
   it("çevrimdışı elle kayıtta alanları korur ve bağlantı dönünce bir kez dener", async () => {
     const online = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
@@ -880,7 +891,8 @@ describe("ProductForm · düzenleme (US-1.1.2)", () => {
 
   it("uçuşta değişen değer için önceki kaydı başarılı göstermez ve çıkış uyarısını korur", async () => {
     const first = Promise.withResolvers<SaveDraftState>();
-    saveDraft.mockReturnValueOnce(first.promise);
+    const follow_up = Promise.withResolvers<SaveDraftState>();
+    saveDraft.mockReturnValueOnce(first.promise).mockReturnValueOnce(follow_up.promise);
     renderEdit();
     const name = screen.getByLabelText("Ad (3–60 karakter)");
     fireEvent.change(name, { target: { value: "Gönderilen değer" } });
@@ -894,10 +906,145 @@ describe("ProductForm · düzenleme (US-1.1.2)", () => {
     expect(screen.queryByText("Taslak kaydedildi.")).not.toBeInTheDocument();
     expect(unloadPrevented()).toBe(true);
 
-    await userEvent.click(screen.getByRole("button", { name: "Taslak Kaydet" }));
+    // Aradaki değişikliği otomatik kayıt, dönen sürümle hemen gönderir.
+    await act(async () =>
+      follow_up.resolve({
+        success: true,
+        product: { id: NEW_ID, updated_at: "2026-12-05T10:06:00+00:00" },
+      }),
+    );
     expect(await screen.findByText("Taslak kaydedildi.")).toBeInTheDocument();
     expect(saveDraft.mock.calls[1][1].get("updated_at")).toBe(newVersion);
     expect(saveDraft.mock.calls[1][1].get("name")).toBe("Son girilen değer");
+  });
+
+  describe("otomatik kayıt (AC-1.6.1-01…05)", () => {
+    const NEWER = "2026-12-05T10:05:00+00:00";
+    const OLD_BACKUP = {
+      product_id: NEW_ID,
+      from_new: false,
+      saved_at: 1,
+      base_updated_at: "2026-12-04T10:00:00+00:00",
+    };
+    const edit_name = (value: string) => fireEvent.change(draft_name(), { target: { value } });
+    const wait = (ms: number) => act(async () => vi.advanceTimersByTimeAsync(ms));
+    // Açılıştaki yedek okuması mikro-görevde biter; kullanıcı ondan sonra yazar.
+    const mount = async () => {
+      render(
+        <ProductForm
+          options={OPTIONS}
+          newProductId={NEW_ID}
+          draft_owner_id={owner_id}
+          initial={{ values: VALUES, updatedAt: SAVED_AT }}
+        />,
+      );
+      await wait(0);
+    };
+
+    // queueMicrotask gerçek kalmalı: yedek okuma açılışta onunla çalışır.
+    beforeEach(() => vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] }));
+    afterEach(() => vi.useRealTimers());
+
+    it("değişiklikten sonra kaydeder; kaydederken ve sonra durumu gösterir", async () => {
+      const saving = Promise.withResolvers<SaveDraftState>();
+      saveDraft.mockReturnValueOnce(saving.promise);
+      await mount();
+      edit_name("Otomatik kaydedilen");
+      await wait(3100);
+      expect(saveDraft).toHaveBeenCalledOnce();
+      expect(screen.getAllByText("Kaydediliyor…").length).toBeGreaterThan(0);
+
+      await act(async () =>
+        saving.resolve({ success: true, product: { id: NEW_ID, updated_at: NEWER } }),
+      );
+      expect(screen.getByText("Taslak kaydedildi.")).toBeInTheDocument();
+    });
+
+    it("çevrimdışıyken kaydetmez, başarı göstermez ve bağlantı dönünce kaydeder", async () => {
+      const online = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+      await mount();
+      edit_name("Çevrimdışı değer");
+      await wait(3100);
+      expect(saveDraft).not.toHaveBeenCalled();
+      expect(screen.queryByText("Taslak kaydedildi.")).not.toBeInTheDocument();
+      expect(screen.getByRole("alert")).toHaveTextContent("Taslak kaydedilemedi.");
+
+      online.mockReturnValue(true);
+      await act(async () => window.dispatchEvent(new Event("online")));
+      expect(saveDraft).toHaveBeenCalledOnce();
+      online.mockRestore();
+    });
+
+    it("sunucu sürümü yeniyse yerel yedeği sormadan geri yüklemez ve otomatik kaydetmez", async () => {
+      write_draft_backup(owner_id, "önceki-sekme", {
+        ...OLD_BACKUP,
+        values: { ...VALUES, name: "Çevrimdışı yazılan" },
+      });
+      await mount();
+      await wait(0);
+      expect(screen.getByRole("group", { name: "Taslak sürümünü seçin" })).toBeInTheDocument();
+      expect(draft_name()).toHaveValue(VALUES.name);
+
+      edit_name("Diyalog açıkken yazılan");
+      await wait(5000);
+      expect(saveDraft).not.toHaveBeenCalled();
+    });
+
+    it("otomatik kayıtta çıkan daha yeni sürüm üzerine yazılmaz; cihazdaki sürüm seçilince yeni sürümle devam eder", async () => {
+      saveDraft.mockResolvedValueOnce({
+        error: "Üzerine yazılmadı.",
+        product: { id: NEW_ID, updated_at: SAVED_AT },
+        server_draft: {
+          version: { id: NEW_ID, updated_at: NEWER },
+          values: { ...VALUES, name: "Diğer sekme" },
+        },
+      });
+      await mount();
+      edit_name("Benim düzenlemem");
+      await wait(3100);
+      expect(screen.getByRole("group", { name: "Taslak sürümünü seçin" })).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole("button", { name: "Bu cihazdaki sürüm" }));
+      expect(draft_name()).toHaveValue("Benim düzenlemem");
+      await wait(5000);
+      expect(saveDraft).toHaveBeenCalledOnce();
+
+      fireEvent.click(screen.getByRole("button", { name: "Taslak Kaydet" }));
+      await wait(0);
+      expect(saveDraft.mock.calls[1][1].get("updated_at")).toBe(NEWER);
+      expect(saveDraft.mock.calls[1][1].get("name")).toBe("Benim düzenlemem");
+    });
+
+    it("otomatik kayıtta çıkan daha yeni sürümde sunucudakini seçmek yerel taslağı siler", async () => {
+      saveDraft.mockResolvedValueOnce({
+        error: "Üzerine yazılmadı.",
+        product: { id: NEW_ID, updated_at: SAVED_AT },
+        server_draft: {
+          version: { id: NEW_ID, updated_at: NEWER },
+          values: { ...VALUES, name: "Diğer sekme" },
+        },
+      });
+      await mount();
+      edit_name("Benim düzenlemem");
+      await wait(3100);
+      fireEvent.click(screen.getByRole("button", { name: "Sunucudaki güncel sürüm" }));
+      expect(draft_name()).toHaveValue("Diğer sekme");
+      expect(read_draft_backup(owner_id, NEW_ID)).toBeUndefined();
+      await wait(5000);
+      expect(saveDraft).toHaveBeenCalledOnce();
+    });
+
+    it("sunucu sürümü yerel yedeğin tabanıyla aynıysa sormadan geri yükler", async () => {
+      write_draft_backup(owner_id, "önceki-sekme", {
+        ...OLD_BACKUP,
+        base_updated_at: SAVED_AT,
+        values: { ...VALUES, name: "Yarım kalan" },
+      });
+      await mount();
+      await wait(0);
+      expect(draft_name()).toHaveValue("Yarım kalan");
+      expect(screen.queryByRole("group", { name: "Taslak sürümünü seçin" })).toBeNull();
+    });
   });
 });
 

@@ -164,11 +164,13 @@ export function ProductForm({
   // Mod bileşenin ömrü boyunca değişmez; action bu yüzden ilk render'da seçilir.
   const action = (isRevision ? revision.actions.save : saveDraft) as FormAction;
   const [revisionState, formAction, revisionPending] = useActionState(action, INITIAL_STATE);
-  // T-015: Otomatik tetikleme, Proxy doğrulaması ve açma onayı tamamlanana kadar kapalıdır.
+  // Sürüm seçimi ya da yönlendirme beklerken otomatik kayıt çalışmaz (AC-1.6.1-05); `recovery`
+  // bu kancadan sonra kurulduğundan değeri render sırasında eşitlenir.
+  const [recoveryHold, setRecoveryHold] = useState(false);
   const draft = useDraftAutosave({
     save: saveDraft,
-    automatic: false,
-    saveBlocked,
+    automatic: true,
+    saveBlocked: saveBlocked || recoveryHold,
     on_saved: save_draft_backup,
   });
   const state = isRevision ? revisionState : draft.state;
@@ -213,6 +215,7 @@ export function ProductForm({
     on_version: onSaved,
   });
   const recovery_blocked = Boolean(recovery.selection || recovery.continue_at);
+  if (recoveryHold !== recovery_blocked) setRecoveryHold(recovery_blocked);
   const dirty = isRevision ? revisionDirty : draft.dirty || Boolean(recovery.selection);
   const [seenState, setSeenState] = useState(revisionState);
   if (seenState !== revisionState) {
@@ -389,6 +392,11 @@ export function ProductForm({
           verify={recovery.verify_continue}
           on_gone={recovery.drop_continue}
         />
+      ) : null}
+      {!isRevision && pending ? (
+        <p role="status" className="muted">
+          Kaydediliyor…
+        </p>
       ) : null}
       {state.success && !dirty && !pending ? (
         <p role="status" className="muted">
