@@ -8,6 +8,7 @@ import type { ProductTeamMember, TeamActionState } from "../team-types";
 import { memberDisplayName } from "./ProductTeamMemberRow";
 
 const INITIAL_STATE: TeamActionState = {};
+const NETWORK_ERROR = "Sahiplik devredilemedi, bağlantınızı kontrol edip tekrar deneyin.";
 
 /** Ekip sayfasındaki devir bölümünün çapası; sahibin ayrılma bilgisi buraya bağlanır (AC-1.7.2-01). */
 export const TRANSFER_SECTION_ID = "sahiplik-devri";
@@ -31,7 +32,14 @@ export function ProductTeamTransfer({
   isOwner: boolean;
 }) {
   const [state, formAction, pending] = useActionState(
-    transferProductOwnership.bind(null, productId),
+    async (prev: TeamActionState, formData: FormData): Promise<TeamActionState> => {
+      // Bağlantı koparsa action hata fırlatır; genel hata sayfası yerine burada bilgi verilir (AC-1.7.2-04).
+      try {
+        return await transferProductOwnership(productId, prev, formData);
+      } catch {
+        return { error: NETWORK_ERROR };
+      }
+    },
     INITIAL_STATE,
   );
   const [selected, setSelected] = useState("");

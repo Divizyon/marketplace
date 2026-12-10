@@ -79,6 +79,18 @@ describe("ProductTeamTransfer", () => {
     expect(await screen.findByText("Sahiplik devredilemedi.")).toBeInTheDocument();
   });
 
+  it("bağlantı koparsa sayfadan atılmaz, anlaşılır mesaj gösterilir (AC-1.7.2-04)", async () => {
+    transferProductOwnership.mockRejectedValue(new TypeError("Failed to fetch"));
+    const user = userEvent.setup();
+    render(<ProductTeamTransfer productId={PRODUCT_ID} members={MEMBERS} isOwner />);
+    await user.selectOptions(screen.getByRole("combobox", { name: "Yeni Ürün Sahibi" }), MEMBER);
+    await user.click(screen.getByRole("button", { name: "Sahipliği devret" }));
+    expect(
+      await screen.findByText("Sahiplik devredilemedi, bağlantınızı kontrol edip tekrar deneyin."),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Sahipliği devret" })).toBeEnabled();
+  });
+
   it("devirden sonra sayfa yenilenince eski sahibe başarı mesajı görünür, form kalkar", async () => {
     transferProductOwnership.mockResolvedValue({ success: true });
     const user = userEvent.setup();
