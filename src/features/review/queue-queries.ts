@@ -1,6 +1,7 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
 import { fail, ok, type Result } from "@/shared/result";
+import { listStartedSprints } from "@/shared/sprints/queries";
 import {
   buildReviewQueue,
   formatOwnerName,
@@ -21,9 +22,10 @@ import type { ReviewQueueData, ReviewQueueFilter, ReviewQueueSourceOption } from
  * `select('*')` kullanılmaz; yalnızca tabloda gereken kolonlar okunur.
  */
 const PENDING_PRODUCT_COLUMNS =
-  "id, name, maturity, source, status, submitted_at, updated_at, published_at" as const;
+  "id, name, maturity, source, sprint_id, status, submitted_at, updated_at, published_at" as const;
 const PENDING_REVISION_COLUMNS = "id, product_id, status, submitted_at, updated_at" as const;
-const REVISION_PRODUCT_COLUMNS = "id, name, maturity, source, status, is_deleted" as const;
+const REVISION_PRODUCT_COLUMNS =
+  "id, name, maturity, source, sprint_id, status, is_deleted" as const;
 const OWNER_MEMBER_COLUMNS = "product_id, user_id" as const;
 const OWNER_USER_COLUMNS = "id, name, surname" as const;
 const SOURCE_COLUMNS = "code, label" as const;
@@ -95,6 +97,11 @@ async function fetchOwnersByProductId(
 
 /**
  * İnceleme kuyruğunu okur. Çağırandan önce `requireProgramTeam()` yetki kontrolü yapılmış olmalıdır.
+ *
+ * Sprint filtresi seçenekleri ürün formuyla aynı başlamış sprint listesidir (`shared/sprints`,
+ * Tech Lead 10 Ara). Liste okunamazsa kuyruk kırılmaz: `sprints` null döner ve URL'deki sprint
+ * filtresi yok sayılır. Listede olmayan sprint kimliği de yok sayılır; böylece uygulanan filtre
+ * seçili seçenekle her zaman aynıdır.
  */
 export async function listReviewQueue(
   filter: ReviewQueueFilter = {},
@@ -104,26 +111,29 @@ export async function listReviewQueue(
   const includePendingProducts = filter.status !== "revision";
   const includeRevisions = filter.status !== "pending_review";
 
-  const [sources, pendingProductsResult, pendingRevisionsResult] = await Promise.all([
-    fetchSourceOptions(supabase),
-    includePendingProducts
-      ? supabase
-          .schema("marketplace")
-          .from("products")
-          .select(PENDING_PRODUCT_COLUMNS)
-          .eq("status", "pending_review")
-          .eq("is_deleted", false)
-          .order("submitted_at", { ascending: true, nullsFirst: false })
-      : Promise.resolve({ data: [] as PendingProductRow[], error: null }),
-    includeRevisions
-      ? supabase
-          .schema("marketplace")
-          .from("product_revisions")
-          .select(PENDING_REVISION_COLUMNS)
-          .eq("status", "pending")
-          .order("submitted_at", { ascending: true, nullsFirst: false })
-      : Promise.resolve({ data: [] as PendingRevisionRow[], error: null }),
-  ]);
+  const [sources, sprintsResult, pendingProductsResult, pendingRevisionsResult] = await Promise.all(
+    [
+      fetchSourceOptions(supabase),
+      listStartedSprints(supabase),
+      includePendingProducts
+        ? supabase
+            .schema("marketplace")
+            .from("products")
+            .select(PENDING_PRODUCT_COLUMNS)
+            .eq("status", "pending_review")
+            .eq("is_deleted", false)
+            .order("submitted_at", { ascending: true, nullsFirst: false })
+        : Promise.resolve({ data: [] as PendingProductRow[], error: null }),
+      includeRevisions
+        ? supabase
+            .schema("marketplace")
+            .from("product_revisions")
+            .select(PENDING_REVISION_COLUMNS)
+            .eq("status", "pending")
+            .order("submitted_at", { ascending: true, nullsFirst: false })
+        : Promise.resolve({ data: [] as PendingRevisionRow[], error: null }),
+    ],
+  );
 
   if (pendingProductsResult.error) {
     console.error("[review] listReviewQueue (products):", pendingProductsResult.error.message);
@@ -164,6 +174,12 @@ export async function listReviewQueue(
   );
   const ownersByProductId = await fetchOwnersByProductId(supabase, allProductIds);
   const sourceLabelsByCode = new Map(sources.map((s) => [s.code, s.label]));
+  const sprints = sprintsResult.ok ? sprintsResult.data : null;
+  const sprintLabelsById = new Map((sprints ?? []).map((s) => [s.id, s.label]));
+  const appliedFilter: ReviewQueueFilter =
+    filter.sprint !== undefined && !sprintLabelsById.has(filter.sprint)
+      ? { ...filter, sprint: undefined }
+      : filter;
 
   const { items, owners } = buildReviewQueue({
     pendingProducts,
@@ -171,8 +187,9 @@ export async function listReviewQueue(
     revisionProducts,
     ownersByProductId,
     sourceLabelsByCode,
-    filter,
+    sprintLabelsById,
+    filter: appliedFilter,
   });
 
-  return ok({ items, sources, owners });
+  return ok({ items, sources, owners, sprints, filter: appliedFilter });
 }
