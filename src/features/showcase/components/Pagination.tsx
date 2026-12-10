@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { SafeLink as Link } from "../safe-navigation";
 
 type Props = {
   /** Gösterilen sayfa, 1'den başlar. */

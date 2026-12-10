@@ -103,6 +103,78 @@ describe("uploadImage (B-14)", () => {
   });
 });
 
+describe("uploadImage · bağlantı kopması (T-007 · TS-F1.2-012)", () => {
+  const request = () => ({
+    productId: ID,
+    kind: "gallery" as const,
+    file: new File(["x"], "g.jpg"),
+    crop: null,
+    onProgress: () => {},
+    stallMs: 1_000,
+  });
+
+  afterEach(() => vi.useRealTimers());
+
+  it("yükleme sürerken çevrimdışı olunca isteği keser ve bağlantı hatası döndürür", async () => {
+    vi.stubGlobal("XMLHttpRequest", FakeXhr);
+    const { promise } = uploadImage(request());
+    const abort = vi.spyOn(FakeXhr.last, "abort");
+
+    window.dispatchEvent(new Event("offline"));
+
+    expect(abort).toHaveBeenCalledOnce();
+    await expect(promise).resolves.toEqual({ ok: false, error: UPLOAD_MESSAGES.network });
+  });
+
+  it("süre boyunca ilerleme ya da yanıt gelmezse bağlantı hatası döndürür", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("XMLHttpRequest", FakeXhr);
+    const { promise } = uploadImage(request());
+    const xhr = FakeXhr.last;
+
+    vi.advanceTimersByTime(900);
+    // İlerleme geldikçe süre baştan başlar.
+    xhr.upload.onprogress?.({ lengthComputable: true, loaded: 1, total: 10 });
+    vi.advanceTimersByTime(900);
+    let done = false;
+    void promise.then(() => (done = true));
+    await Promise.resolve();
+    expect(done).toBe(false);
+
+    vi.advanceTimersByTime(200);
+    await expect(promise).resolves.toEqual({ ok: false, error: UPLOAD_MESSAGES.network });
+  });
+
+  it("kullanıcı iptali bağlantı hatası sayılmaz; bitince dinleyiciler kaldırılır", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("XMLHttpRequest", FakeXhr);
+    const removeListener = vi.spyOn(window, "removeEventListener");
+    const handle = uploadImage(request());
+
+    handle.abort();
+
+    await expect(handle.promise).resolves.toEqual({ ok: false, error: UPLOAD_MESSAGES.aborted });
+    expect(removeListener).toHaveBeenCalledWith("offline", expect.any(Function));
+    expect(vi.getTimerCount()).toBe(0);
+    removeListener.mockRestore();
+  });
+
+  it("başarılı yanıttan sonra gelen çevrimdışı olayı sonucu değiştirmez", async () => {
+    vi.stubGlobal("XMLHttpRequest", FakeXhr);
+    const { promise } = uploadImage(request());
+    const xhr = FakeXhr.last;
+    xhr.status = 201;
+    xhr.responseText = JSON.stringify({
+      ok: true,
+      image: { id: "i", kind: "gallery", position: 1, url: null },
+    });
+    xhr.onload?.();
+    window.dispatchEvent(new Event("offline"));
+
+    await expect(promise).resolves.toMatchObject({ ok: true });
+  });
+});
+
 describe("readResponse", () => {
   const xhr = (status: number, responseText: string, responseURL = "http://localhost/x") => ({
     status,

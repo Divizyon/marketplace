@@ -49,6 +49,7 @@ const EMPTY_QUERY: ShowcaseQuery = {
   maturity: [],
   platform: [],
   source: [],
+  technology: [],
   sort: "newest",
   page: 1,
 };
@@ -84,6 +85,7 @@ describe("listPublishedProducts", () => {
       p_maturities: [],
       p_platforms: [],
       p_sources: [],
+      p_technologies: [],
       p_sort: "newest",
       p_limit: 13,
       p_offset: 0,
@@ -99,6 +101,7 @@ describe("listPublishedProducts", () => {
       maturity: ["beta"],
       platform: [],
       source: ["hackathon"],
+      technology: ["react", "next_js"],
       sort: "name",
       page: 1,
     };
@@ -110,6 +113,7 @@ describe("listPublishedProducts", () => {
       p_maturities: ["beta"],
       p_platforms: [],
       p_sources: ["hackathon"],
+      p_technologies: ["react", "next_js"],
       p_sort: "name",
       p_limit: 13,
       p_offset: 0,
@@ -138,6 +142,7 @@ describe("listPublishedProducts", () => {
       maturity: [],
       platform: [],
       source: [],
+      technology: [],
       sort: "name",
       page: 1,
     });
@@ -229,12 +234,13 @@ describe("listPublishedProducts", () => {
 });
 
 describe("listShowcaseFilterOptions", () => {
-  it("dört sözlüğü sözlük sırasıyla okur ve seçeneklere çevirir", async () => {
+  it("beş sözlüğü sözlük sırasıyla okur ve seçeneklere çevirir", async () => {
     query.order
       .mockResolvedValueOnce({ data: [{ code: "web", label: "Web" }], error: null })
       .mockResolvedValueOnce({ data: [{ code: "beta", label: "Beta" }], error: null })
       .mockResolvedValueOnce({ data: [], error: null })
-      .mockResolvedValueOnce({ data: [{ code: "hackathon", label: "Hackathon" }], error: null });
+      .mockResolvedValueOnce({ data: [{ code: "hackathon", label: "Hackathon" }], error: null })
+      .mockResolvedValueOnce({ data: [{ code: "react", label: "React" }], error: null });
 
     await expect(listShowcaseFilterOptions()).resolves.toEqual({
       ok: true,
@@ -243,6 +249,7 @@ describe("listShowcaseFilterOptions", () => {
         maturity: [{ value: "beta", label: "Beta" }],
         platform: [],
         source: [{ value: "hackathon", label: "Hackathon" }],
+        technology: [{ value: "react", label: "React" }],
       },
     });
     expect(from.mock.calls).toEqual([
@@ -250,6 +257,7 @@ describe("listShowcaseFilterOptions", () => {
       ["maturity_levels"],
       ["platforms"],
       ["sources"],
+      ["technologies"],
     ]);
     expect(query.select).toHaveBeenCalledWith("code, label");
     expect(query.order).toHaveBeenCalledWith("position");
@@ -259,6 +267,7 @@ describe("listShowcaseFilterOptions", () => {
     query.order
       .mockResolvedValueOnce({ data: [], error: null })
       .mockResolvedValueOnce({ data: null, error: { message: "permission denied" } })
+      .mockResolvedValueOnce({ data: [], error: null })
       .mockResolvedValueOnce({ data: [], error: null })
       .mockResolvedValueOnce({ data: [], error: null });
 

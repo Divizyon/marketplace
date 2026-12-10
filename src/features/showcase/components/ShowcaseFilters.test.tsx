@@ -4,7 +4,7 @@ import type { FilterOptions, ShowcaseQuery } from "../types";
 import { ShowcaseFilters } from "./ShowcaseFilters";
 
 const push = vi.fn();
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
+vi.mock("../safe-navigation", () => ({ useSafeNavigate: () => push }));
 
 const options: FilterOptions = {
   category: [
@@ -19,6 +19,10 @@ const options: FilterOptions = {
   ],
   platform: [{ value: "ios", label: "iOS" }],
   source: [],
+  technology: [
+    { value: "react", label: "React" },
+    { value: "next_js", label: "Next.js" },
+  ],
 };
 
 const empty: ShowcaseQuery = {
@@ -27,6 +31,7 @@ const empty: ShowcaseQuery = {
   maturity: [],
   platform: [],
   source: [],
+  technology: [],
   sort: "newest",
   page: 1,
 };
@@ -46,6 +51,7 @@ describe("ShowcaseFilters", () => {
     expect(screen.getByRole("group", { name: "Kategori" })).toBeVisible();
     expect(screen.getByRole("group", { name: "Olgunluk Seviyesi" })).toBeVisible();
     expect(screen.getByRole("group", { name: "Platform" })).toBeVisible();
+    expect(screen.getByRole("group", { name: "Teknoloji" })).toBeVisible();
     expect(screen.queryByRole("group", { name: "Kaynak" })).not.toBeInTheDocument();
     expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual([
       "En Yeni",
@@ -103,6 +109,23 @@ describe("ShowcaseFilters", () => {
     expect(push).toHaveBeenLastCalledWith("/?category=web&category=mobile&sort=name", {
       scroll: false,
     });
+  });
+
+  it("teknolojide çoklu seçim yapılır, diğer filtrelerle birlikte adrese yazılır (T-061)", () => {
+    render(
+      <ShowcaseFilters
+        options={options}
+        query={{ ...empty, category: ["web"], technology: ["next_js"] }}
+      />,
+    );
+    expect(screen.getByRole("checkbox", { name: "Next.js" })).toBeChecked();
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "React" }));
+
+    expect(push).toHaveBeenCalledExactlyOnceWith(
+      "/?category=web&technology=react&technology=next_js",
+      { scroll: false },
+    );
   });
 
   it("arama kutusunu adresteki metinle gösterir", () => {

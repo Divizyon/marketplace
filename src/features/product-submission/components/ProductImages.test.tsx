@@ -110,9 +110,75 @@ describe("ProductImages", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Tekrar yükle" }));
     expect(upload).toHaveBeenCalledTimes(2);
+    expect(pending[0].request.uploadId).toBeTruthy();
+    expect(pending[1].request.uploadId).toBe(pending[0].request.uploadId);
     expect(onUploadingChange).toHaveBeenLastCalledWith(true);
     await finish(1, { ok: true, image: galleryImage(1) });
     expect(screen.getByRole("img", { name: "Galeri görseli 1" })).toBeInTheDocument();
+  });
+
+  it("bağlantı hatasında yarım görsel eklemez; hata ve tekrar yükleme gösterir (T-007 · TS-F1.2-012)", async () => {
+    setup();
+    await userEvent.upload(screen.getByLabelText("Galeri görseli ekle"), png("buyuk.jpg"));
+    act(() => pending[0].request.onProgress(0.6));
+    await finish(0, {
+      ok: false,
+      error: "Bağlantı hatası nedeniyle görsel yüklenemedi. Lütfen tekrar deneyin.",
+    });
+
+    expect(screen.queryByRole("img")).toBeNull();
+    expect(screen.queryByText(/önizleme şu an gösterilemiyor/)).toBeNull();
+    const row = within(screen.getByRole("list", { name: "Yüklemeler" }));
+    expect(row.getByRole("alert")).toHaveTextContent("Bağlantı hatası");
+    expect(row.getByRole("button", { name: "Tekrar yükle" })).toBeInTheDocument();
+    expect(row.getByRole("button", { name: "Vazgeç" })).toBeInTheDocument();
+    expect(onUploadingChange).toHaveBeenLastCalledWith(false);
+  });
+
+  it("önizleme yüklenemezse kırık kutu yerine açıklama gösterir, bağlantı gelince yeniden dener (T-007)", async () => {
+    const refresh = vi.spyOn(globalThis, "fetch");
+    refresh.mockResolvedValueOnce(Response.json({ url: "https://imza.test/g1?token=yeni" }));
+    refresh.mockResolvedValueOnce(Response.json({ url: "https://imza.test/g1?token=son" }));
+    setup([galleryImage(1), galleryImage(2)]);
+    const first = screen.getByRole("img", { name: "Galeri görseli 1" });
+
+    act(() => {
+      first.dispatchEvent(new Event("error"));
+    });
+    expect(screen.queryByRole("img", { name: "Galeri görseli 1" })).toBeNull();
+    expect(screen.getByText(/Galeri görseli 1: önizleme şu an gösterilemiyor/)).toBeInTheDocument();
+    // Diğer görsel etkilenmez.
+    expect(screen.getByRole("img", { name: "Galeri görseli 2" })).toBeInTheDocument();
+
+    await act(async () => {
+      window.dispatchEvent(new Event("online"));
+    });
+    const again = screen.getByRole("img", { name: "Galeri görseli 1" });
+    expect(again).toHaveAttribute("src", "https://imza.test/g1?token=yeni");
+
+    act(() => {
+      again.dispatchEvent(new Event("error"));
+    });
+    await userEvent.click(screen.getByRole("button", { name: "Galeri görseli 1: yeniden göster" }));
+    expect(screen.getByRole("img", { name: "Galeri görseli 1" })).toHaveAttribute(
+      "src",
+      "https://imza.test/g1?token=son",
+    );
+    expect(refresh).toHaveBeenCalledWith(`/products/${ID}/images?imageId=g1`);
+    refresh.mockRestore();
+  });
+
+  it("ilk görüntüleme imza üretemediyse yeni adres isteyebilir", async () => {
+    const refresh = vi.spyOn(globalThis, "fetch");
+    refresh.mockResolvedValueOnce(Response.json({ url: null }));
+    refresh.mockResolvedValueOnce(Response.json({ url: "https://imza.test/g1" }));
+    setup([{ ...galleryImage(1), url: null }]);
+    const retry = screen.getByRole("button", { name: "Galeri görseli 1: yeniden göster" });
+    await userEvent.click(retry);
+    expect(retry).toBeEnabled();
+    await userEvent.click(retry);
+    expect(screen.getByRole("img", { name: "Galeri görseli 1" })).toBeInTheDocument();
+    refresh.mockRestore();
   });
 
   it("türü ya da boyutu uymayan dosyayı yüklemeden reddeder", async () => {

@@ -13,6 +13,7 @@ import { getSessionUser, requireUser } from "./session";
  * | Fonksiyon              | Kaynak                                               | ADR v8 §4.2 erişim satırı                |
  * | ---------------------- | ---------------------------------------------------- | ---------------------------------------- |
  * | requireProgramTeam ✅   | ortak.has_permission('marketplace','products','read') | İnceleme, yayın, geri çevirme, arşiv     |
+ * | isProgramTeam ✅        | ortak.has_permission('marketplace','products','read') | Program Ekibi mi? (yetkisizse false; sorgu hatasında fırlatır) |
  * | requireProductMember ✅ | marketplace.product_members                          | Görüntüleme, düzenleme, gönderim         |
  * | requireProductOwner ✅  | marketplace.product_members.is_owner                 | Üye yönetimi, taslak silme, sahiplik devri |
  * | isProductOwner ✅       | marketplace.product_members.is_owner                 | Ürün Sahibi mi? (fırlatmaz; arayüz görünürlüğü) |
@@ -51,6 +52,20 @@ export async function requireProgramTeam(): Promise<void> {
   const { data, error } = await programTeamPermission();
   if (error) throw new Error(`Yetki kontrolü yapılamadı: ${error.message}`);
   if (data !== true) throw new Error("Bu sayfa yalnızca Program Ekibine açıktır.");
+}
+
+export const PROGRAM_TEAM_REQUIRED = "Bu sayfa yalnızca Program Ekibine açıktır.";
+
+/**
+ * Oturumdaki kullanıcı Program Ekibi mi? (isProductMember'ın eşi; T-018 · TS-F2.1-002.)
+ * Yetkisizse `false` döner; yetki sorgusu hatasında fırlatır, böylece DB hatası yetki reddi gibi
+ * gösterilmez. Oturum yoksa /login'e yönlendirir.
+ */
+export async function isProgramTeam(): Promise<boolean> {
+  await requireUser();
+  const { data, error } = await programTeamPermission();
+  if (error) throw new Error(`Yetki kontrolü yapılamadı: ${error.message}`);
+  return data === true;
 }
 
 export const PRODUCT_MEMBERSHIP_REQUIRED = "Bu ürünün ekibinde değilsiniz.";

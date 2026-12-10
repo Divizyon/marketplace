@@ -1,3 +1,4 @@
+import { refreshProductImagePreview } from "@/features/product-submission/image-preview";
 import { uploadProductImage } from "@/features/product-submission/image-upload";
 
 /**
@@ -9,4 +10,11 @@ export async function POST(request: Request, ctx: RouteContext<"/products/[id]/i
   const { id } = await ctx.params;
   const { status, body } = await uploadProductImage(id, request);
   return Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
+}
+
+export async function GET(request: Request, ctx: RouteContext<"/products/[id]/images">) {
+  const { id } = await ctx.params;
+  const imageId = new URL(request.url).searchParams.get("imageId");
+  const url = await refreshProductImagePreview(id, imageId);
+  return Response.json({ url }, { headers: { "Cache-Control": "no-store" } });
 }

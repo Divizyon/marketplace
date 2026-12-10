@@ -30,6 +30,9 @@ export function ProductSummary({
       ) : (
         <span>{product_name}</span>
       )}
+      <div>
+        <Link href={`/review/${product.id}`}>Geçmiş dönem ayarı</Link>
+      </div>
       {product.published_at ? (
         <div className="muted">
           {last_published_at === undefined ? "Yayın tarihi" : "İlk yayın"}{" "}

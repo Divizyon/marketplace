@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition, type ChangeEvent } from "react";
+import { useCallback, useEffect, useRef, useState, useTransition, type ChangeEvent } from "react";
 import { deleteProductImage, reorderGallery, type ImageActionResult } from "../image-actions";
 import {
   ACCEPTED_IMAGE_TYPES,
@@ -22,12 +22,17 @@ import {
   write_pending_upload,
   type PendingUpload,
 } from "../pending_uploads";
-import { uploadImage, type UploadHandle, type UploadRequest } from "../upload-client";
+import {
+  imageUploadUrl,
+  uploadImage,
+  type UploadHandle,
+  type UploadRequest,
+} from "../upload-client";
 import { CoverCropSelector } from "./CoverCropSelector";
 import { ImageUploadField, type UploadItemState } from "./ImageUploadField";
 
 type UploadItem = {
-  key: number;
+  key: string;
   /** Yerel "bekleyen yükleme" kaydının kimliği (pending_uploads.ts). */
   pending_id: string;
   kind: ImageKind;
@@ -125,7 +130,6 @@ export function ProductImages({
   const busyRef = useRef(false);
   const runningRef = useRef(false);
   const currentRef = useRef<UploadHandle | null>(null);
-  const nextKey = useRef(0);
   const draftUrlRef = useRef<string | null>(null);
   const unmountedRef = useRef(false);
   // Sıra kaydedilirken yeni yükleme başlatılmaz (PR #49 inceleme yorumu, 7 Ara): seçilen ya da
@@ -155,7 +159,7 @@ export function ProductImages({
     }
   }
 
-  function patch(key: number, state: UploadItemState) {
+  function patch(key: string, state: UploadItemState) {
     setItems((current) => current.map((i) => (i.key === key ? { ...i, state } : i)));
   }
 
@@ -175,6 +179,7 @@ export function ProductImages({
         });
         const handle = upload({
           productId,
+          uploadId: next.key,
           kind: next.kind,
           file: next.file,
           crop: next.crop,
@@ -187,7 +192,14 @@ export function ProductImages({
         if (unmountedRef.current) return;
         if (result.ok) {
           remove_pending_upload(productId, next.pending_id);
-          setImages((current) => [...current, result.image]);
+          if (result.refreshRequired) {
+            setActionError("Görsel kaydedildi. Düzenlemeye devam etmeden önce sayfayı yenileyin.");
+          }
+          setImages((current) =>
+            [...current.filter((image) => image.id !== result.image.id), result.image].sort(
+              (a, b) => a.position - b.position,
+            ),
+          );
           setItems((current) => current.filter((i) => i.key !== next.key));
         } else {
           patch(next.key, { status: "failed", error: result.error });
@@ -209,7 +221,7 @@ export function ProductImages({
     setItems((current) => [
       ...current,
       ...files.map(({ file, crop }) => ({
-        key: nextKey.current++,
+        key: crypto.randomUUID(),
         pending_id: crypto.randomUUID(),
         kind,
         file,
@@ -220,12 +232,12 @@ export function ProductImages({
     void runQueue();
   }
 
-  function retry(key: number) {
+  function retry(key: string) {
     patch(key, { status: "queued" });
     void runQueue();
   }
 
-  function remove(key: number) {
+  function remove(key: string) {
     const item = itemsRef.current.find((i) => i.key === key);
     if (item) remove_pending_upload(productId, item.pending_id);
     setItems((current) => current.filter((i) => i.key !== key));
@@ -340,7 +352,7 @@ export function ProductImages({
       : IMAGE_MESSAGES.coverTooSmall
     : null;
 
-  if (locked) return <LockedImages cover={cover} gallery={gallery} />;
+  if (locked) return <LockedImages productId={productId} cover={cover} gallery={gallery} />;
 
   return (
     <section className="stack" aria-labelledby="product-images-title" style={{ maxWidth: "40rem" }}>
@@ -385,7 +397,7 @@ export function ProductImages({
         </p>
         {cover ? (
           <>
-            <Thumbnail image={cover} alt="Kapak görseli" />
+            <Thumbnail productId={productId} image={cover} alt="Kapak görseli" />
             <div style={{ display: "flex", gap: "0.5rem", alignItems: "center" }}>
               <button type="button" onClick={() => removeImage(cover)} disabled={removeDisabled}>
                 Kapağı sil
@@ -448,7 +460,11 @@ export function ProductImages({
           >
             {gallery.map((image, index) => (
               <li key={image.id} className="stack" style={{ gap: "0.25rem" }}>
-                <Thumbnail image={image} alt={`Galeri görseli ${index + 1}`} />
+                <Thumbnail
+                  productId={productId}
+                  image={image}
+                  alt={`Galeri görseli ${index + 1}`}
+                />
                 <div style={{ display: "flex", gap: "0.25rem", flexWrap: "wrap" }}>
                   <button
                     type="button"
@@ -553,9 +569,11 @@ export function applyGalleryOrder(
 
 /** Kilitli görünüm (revizyon incelemede): önerilen görseller, düğmesiz. */
 function LockedImages({
+  productId,
   cover,
   gallery,
 }: {
+  productId: string;
   cover: ProductImageView | null;
   gallery: ProductImageView[];
 }) {
@@ -564,7 +582,7 @@ function LockedImages({
       <h2 id="product-images-title">Görseller</h2>
       <h3>Kapak görseli</h3>
       {cover ? (
-        <Thumbnail image={cover} alt="Kapak görseli" />
+        <Thumbnail productId={productId} image={cover} alt="Kapak görseli" />
       ) : (
         <p className="muted">Kapak görseli yok.</p>
       )}
@@ -581,7 +599,7 @@ function LockedImages({
         >
           {gallery.map((image, index) => (
             <li key={image.id}>
-              <Thumbnail image={image} alt={`Galeri görseli ${index + 1}`} />
+              <Thumbnail productId={productId} image={image} alt={`Galeri görseli ${index + 1}`} />
             </li>
           ))}
         </ul>
@@ -611,15 +629,88 @@ function FilePicker({
   );
 }
 
-function Thumbnail({ image, alt }: { image: ProductImageView; alt: string }) {
-  if (!image.url) return <p className="muted">{alt}: önizleme şu an gösterilemiyor.</p>;
+/**
+ * Kayıtlı görselin önizlemesi. Görsel yüklenemezse (ör. bağlantı koptu · T-007 · TS-F1.2-012) kırık
+ * kutu yerine açıklama ve "Yeniden göster" çıkar; bağlantı geri gelince (`online`) kendiliğinden
+ * yeniden denenir. Her denemede yeni imzalı adres istenir.
+ */
+function Thumbnail({
+  productId,
+  image,
+  alt,
+}: {
+  productId: string;
+  image: ProductImageView;
+  alt: string;
+}) {
+  const [preview, setPreview] = useState<{ original: string | null; url: string }>();
+  const [failedUrl, setFailedUrl] = useState<string>();
+  const [refreshing, setRefreshing] = useState(false);
+  const pending = useRef(false);
+  const url = preview?.original === image.url ? preview.url : image.url;
+  const failed = !url || url === failedUrl;
+  const checkInitialLoad = useCallback(
+    (element: HTMLImageElement | null) => {
+      // Sunucudan gelen img, React bağlanmadan önce hata vermiş olabilir.
+      if (element?.complete && element.naturalWidth === 0 && url) setFailedUrl(url);
+    },
+    [url],
+  );
+
+  const retry = useCallback(async () => {
+    if (pending.current) return;
+    pending.current = true;
+    setRefreshing(true);
+    try {
+      const response = await fetch(
+        `${imageUploadUrl(productId)}?imageId=${encodeURIComponent(image.id)}`,
+      );
+      if (!response.ok) return;
+      const body: { url?: string } = await response.json();
+      if (body.url) {
+        setPreview({ original: image.url, url: body.url });
+        setFailedUrl(undefined);
+      }
+    } catch {
+      // Bağlantı hâlâ kopuksa düğme yeni bir deneme için görünür kalır.
+    } finally {
+      pending.current = false;
+      setRefreshing(false);
+    }
+  }, [productId, image.id, image.url]);
+
+  useEffect(() => {
+    if (!failed) return;
+    window.addEventListener("online", retry);
+    return () => window.removeEventListener("online", retry);
+  }, [failed, retry]);
+
+  if (failed) {
+    return (
+      <div className="stack" style={{ gap: "0.25rem" }}>
+        <p className="muted" style={{ margin: 0 }}>
+          {alt}: önizleme şu an gösterilemiyor. Bağlantınızı kontrol edin.
+        </p>
+        <button
+          type="button"
+          aria-label={`${alt}: yeniden göster`}
+          onClick={retry}
+          disabled={refreshing}
+        >
+          {refreshing ? "Yeniden deneniyor…" : "Yeniden göster"}
+        </button>
+      </div>
+    );
+  }
   return (
     // next/image kullanılmaz: imzalı URL kısa ömürlüdür; görsel optimizasyonu onu önbelleğe alır
     // (ADR v8 §4.3: önbellek imza süresini aşmamalı) ve next.config'te uzak adres tanımı ister.
     // eslint-disable-next-line @next/next/no-img-element
     <img
-      src={image.url}
+      ref={checkInitialLoad}
+      src={url}
       alt={alt}
+      onError={() => setFailedUrl(url ?? undefined)}
       style={{ display: "block", width: "100%", aspectRatio: "16 / 9", objectFit: "cover" }}
     />
   );

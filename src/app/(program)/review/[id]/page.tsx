@@ -1,10 +1,13 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { set_product_past_period } from "@/features/review/actions";
+import { PastPeriodForm } from "@/features/review/components/past_period_form";
 import { ReviewPreview } from "@/features/review/preview/components/ReviewPreview";
 import { getReviewPreview } from "@/features/review/preview/queries";
 import { ResubmissionNotice } from "@/features/review/republish/components/ResubmissionNotice";
 import { get_resubmission_info } from "@/features/review/republish/queries";
+import { createClient } from "@/lib/supabase/server";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
 
 /** Önizleme indekslenmez; ürünü herkese açık yapmaz (AC-2.2.1-02). */
@@ -39,7 +42,32 @@ async function Content({ params }: Params) {
   return (
     <>
       {resubmission?.ok ? <ResubmissionNotice info={resubmission.data} /> : null}
+      <Suspense fallback={<p className="muted">Geçmiş dönem işareti yükleniyor…</p>}>
+        <PastPeriod productId={preview.product.id} />
+      </Suspense>
       <ReviewPreview preview={preview} />
     </>
+  );
+}
+
+async function PastPeriod({ productId }: { productId: string }) {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .schema("marketplace")
+    .rpc("get_product_past_period", { p_product_id: productId })
+    .maybeSingle();
+
+  if (error) {
+    console.error("[review] geçmiş dönem işareti okuma:", error.message);
+    return <ErrorMessage message="Geçmiş dönem işareti şu an okunamıyor." />;
+  }
+  if (!data) return null;
+
+  return (
+    <PastPeriodForm
+      isMarked={data.is_marked}
+      publishedBeforeProgram={data.published_before_program}
+      action={set_product_past_period.bind(null, productId, data.is_marked)}
+    />
   );
 }
