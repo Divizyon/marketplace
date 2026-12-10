@@ -30,6 +30,8 @@ const sampleItem: ReviewQueueItem = {
   maturity: "beta",
   sourceCode: "program",
   sourceLabel: "Program",
+  sprintId: null,
+  sprintLabel: null,
   productStatus: "pending_review",
 };
 
@@ -64,7 +66,10 @@ describe("ReviewQueueSection", () => {
 
   it("AC-02: Kuyruk boşsa boş durum mesajı gösterir", async () => {
     requireProgramTeam.mockResolvedValue(undefined);
-    listReviewQueue.mockResolvedValue({ ok: true, data: { items: [], sources: [], owners: [] } });
+    listReviewQueue.mockResolvedValue({
+      ok: true,
+      data: { items: [], sources: [], owners: [], sprints: [], filter: {} },
+    });
 
     const element = await ReviewQueueSection({ searchParams: Promise.resolve({}) });
     render(element);
@@ -74,7 +79,10 @@ describe("ReviewQueueSection", () => {
 
   it("AC-02 / AC-04: Filtre varken sonuç boşsa filtreye özel boş mesaj gösterir", async () => {
     requireProgramTeam.mockResolvedValue(undefined);
-    listReviewQueue.mockResolvedValue({ ok: true, data: { items: [], sources: [], owners: [] } });
+    listReviewQueue.mockResolvedValue({
+      ok: true,
+      data: { items: [], sources: [], owners: [], sprints: [], filter: { status: "revision" } },
+    });
 
     const element = await ReviewQueueSection({
       searchParams: Promise.resolve({ status: "revision" }),
@@ -87,7 +95,10 @@ describe("ReviewQueueSection", () => {
 
   it("AC-04: owner adres parametresini doğrulayıp sorguya iletir, geçersizini yok sayar", async () => {
     requireProgramTeam.mockResolvedValue(undefined);
-    listReviewQueue.mockResolvedValue({ ok: true, data: { items: [], sources: [], owners: [] } });
+    listReviewQueue.mockResolvedValue({
+      ok: true,
+      data: { items: [], sources: [], owners: [], sprints: [], filter: {} },
+    });
 
     await ReviewQueueSection({
       searchParams: Promise.resolve({ owner: "00000000-0000-4000-8000-000000000101" }),
@@ -98,6 +109,45 @@ describe("ReviewQueueSection", () => {
 
     await ReviewQueueSection({ searchParams: Promise.resolve({ owner: "gecersiz" }) });
     expect(listReviewQueue).toHaveBeenLastCalledWith({});
+  });
+
+  it("TS-F2.1-008: sprint parametresini sorguya iletir; formu uygulanan filtreyle gösterir", async () => {
+    requireProgramTeam.mockResolvedValue(undefined);
+    listReviewQueue.mockResolvedValue({
+      ok: true,
+      data: { items: [], sources: [], owners: [], sprints: [], filter: {} },
+    });
+
+    const element = await ReviewQueueSection({ searchParams: Promise.resolve({ sprint: "99" }) });
+    render(element);
+
+    expect(listReviewQueue).toHaveBeenCalledWith({ sprint: 99 });
+    // Listede olmayan sprint yok sayıldı: filtre boş, Temizle yok, genel boş mesaj
+    expect(screen.getByLabelText("Sprint")).toHaveValue("");
+    expect(screen.queryByRole("link", { name: "Temizle" })).not.toBeInTheDocument();
+    expect(screen.getByText("İnceleme bekleyen başvuru yok.")).toBeInTheDocument();
+  });
+
+  it("sprint filtresiyle sonuç boşsa filtreye özel boş mesaj gösterir", async () => {
+    requireProgramTeam.mockResolvedValue(undefined);
+    const sprint = {
+      id: 4,
+      name: "Sprint 4",
+      iteration_name: "İterasyon 4",
+      starts_on: "2026-12-07",
+      ends_on: "2026-12-13",
+      label: "Sprint 4",
+    };
+    listReviewQueue.mockResolvedValue({
+      ok: true,
+      data: { items: [], sources: [], owners: [], sprints: [sprint], filter: { sprint: 4 } },
+    });
+
+    const element = await ReviewQueueSection({ searchParams: Promise.resolve({ sprint: "4" }) });
+    render(element);
+
+    expect(screen.getByLabelText("Sprint")).toHaveValue("4");
+    expect(screen.getByText("Seçilen filtrelere uyan başvuru bulunamadı.")).toBeInTheDocument();
   });
 
   it("sorgu hatasında hata mesajı gösterir", async () => {
@@ -121,6 +171,8 @@ describe("ReviewQueueSection", () => {
         items: [sampleItem],
         sources: [{ code: "program", label: "Program" }],
         owners: [{ userId: "00000000-0000-4000-8000-000000000101", label: "Ada Kaya" }],
+        sprints: [],
+        filter: {},
       },
     });
 

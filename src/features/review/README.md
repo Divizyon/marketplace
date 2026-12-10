@@ -37,7 +37,7 @@ Rota: `src/app/(program)/review/page.tsx` (`/review`).
 
 ### Notlar
 
-- **Sprint (AC-2.1.1-03 / AC-2.1.1-04):** Sprint alanı şemaya eklenene kadar gizli (PO kararı 7 Ara; T-013, T-018, T-019 için aynı). AC'den çıkarılmadı.
+- **Sprint (AC-2.1.1-03 / AC-2.1.1-04 · TS-F2.1-005, 008):** PO kararı 10 Ara ile gizleme kalktı. Sütun ürünün `sprint_id`'sini (revizyon satırında yayındaki ürünün değerini) başlamış sprint listesindeki etiketle gösterir, değer yoksa `—`. Filtre `sprint=<ortak.sprints.id>`; seçenekler ürün formuyla aynı liste (`shared/sprints` · `listStartedSprints`, aktif en üstte, Tech Lead 10 Ara). Filtre yokken sprint bilgisi olmayan satırlar da görünür. Listede olmayan kimlik ya da okunamayan liste: filtre yok sayılır, seçim devre dışı kalır.
 - **`ortak.users` okuma izni:** Program Ekibi rolü `ortak.users` satırlarını okuyamazsa kuyruk kırılmaz, hata loglanır; Ürün Sahibi sütununda `—`, filtre seçeneğinde "Adı görüntülenemiyor" gösterilir ve filtre sahip kimliğiyle çalışmaya devam eder.
 
 ### Bağımlılıklar

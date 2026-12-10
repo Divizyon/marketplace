@@ -16,6 +16,8 @@ const items: ReviewQueueItem[] = [
     maturity: "beta",
     sourceCode: "program",
     sourceLabel: "Program",
+    sprintId: 4,
+    sprintLabel: "Sprint 4",
     productStatus: "pending_review",
   },
   {
@@ -30,6 +32,8 @@ const items: ReviewQueueItem[] = [
     maturity: null,
     sourceCode: null,
     sourceLabel: null,
+    sprintId: null,
+    sprintLabel: null,
     productStatus: "published",
   },
 ];
@@ -45,8 +49,16 @@ describe("ReviewQueueTable", () => {
     expect(screen.getByRole("columnheader", { name: "Olgunluk" })).toBeInTheDocument();
     expect(screen.getByRole("columnheader", { name: "Kaynak" })).toBeInTheDocument();
     expect(screen.getByRole("columnheader", { name: "Kayıt durumu" })).toBeInTheDocument();
-    // Sprint alanı şemaya eklenene kadar gizli (PO kararı 7 Ara)
-    expect(screen.queryByRole("columnheader", { name: /sprint/i })).not.toBeInTheDocument();
+    // TS-F2.1-005: Sprint sütunu Kaynak ile Kayıt durumu arasında (PO kararı 10 Ara)
+    expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toEqual([
+      "Ürün adı",
+      "Ürün Sahibi",
+      "Gönderim tarihi",
+      "Olgunluk",
+      "Kaynak",
+      "Sprint",
+      "Kayıt durumu",
+    ]);
 
     const rows = screen.getAllByRole("row");
     expect(rows).toHaveLength(3);
@@ -59,6 +71,7 @@ describe("ReviewQueueTable", () => {
     expect(within(newRow).getByText("Ada Kaya")).toBeInTheDocument();
     expect(within(newRow).getByText("Beta")).toBeInTheDocument();
     expect(within(newRow).getByText("Program")).toBeInTheDocument();
+    expect(within(newRow).getAllByRole("cell")[5]).toHaveTextContent("Sprint 4");
     expect(within(newRow).getByText("İnceleme Bekliyor")).toBeInTheDocument();
     expect(within(newRow).queryByText("Güncelleme incelemede")).not.toBeInTheDocument();
 
@@ -69,6 +82,8 @@ describe("ReviewQueueTable", () => {
     );
     expect(within(revRow).getByText("Yayında")).toBeInTheDocument();
     expect(within(revRow).getByText("Güncelleme incelemede")).toBeInTheDocument();
+    // Sprint bilgisi yoksa "—"
+    expect(within(revRow).getAllByRole("cell")[5]).toHaveTextContent("—");
     // Sahip adı okunamazsa "—" gösterilir
     expect(within(revRow).getAllByText("—").length).toBeGreaterThan(0);
     // 2026-12-02T22:30:00Z -> Europe/Istanbul'da 3 Ara 2026

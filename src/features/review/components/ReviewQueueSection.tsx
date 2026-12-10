@@ -33,14 +33,20 @@ export async function ReviewQueueSection({ searchParams }: ReviewQueueSectionPro
     return <ErrorMessage message={result.error} />;
   }
 
-  const { items, sources, owners } = result.data;
+  // Uygulanan filtre: listede olmayan ya da okunamayan sprint kimliği çıkarılmış hâli.
+  const { items, sources, owners, sprints, filter: appliedFilter } = result.data;
 
   return (
     <div className="stack">
-      <ReviewQueueFilters filter={filter} sources={sources} owners={owners} />
+      <ReviewQueueFilters
+        filter={appliedFilter}
+        sources={sources}
+        owners={owners}
+        sprints={sprints}
+      />
       {items.length === 0 ? (
         <p className="muted">
-          {hasActiveReviewFilters(filter)
+          {hasActiveReviewFilters(appliedFilter)
             ? "Seçilen filtrelere uyan başvuru bulunamadı."
             : "İnceleme bekleyen başvuru yok."}
         </p>

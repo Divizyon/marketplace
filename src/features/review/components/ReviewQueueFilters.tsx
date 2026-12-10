@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { SPRINT_LIST_ERROR, type SprintOption } from "@/shared/sprints/types";
 import { hasActiveReviewFilters } from "../queue-schemas";
 import {
   REVIEW_QUEUE_STATUS_LABELS,
@@ -11,6 +12,8 @@ type ReviewQueueFiltersProps = {
   filter: ReviewQueueFilter;
   sources: ReviewQueueSourceOption[];
   owners: ReviewQueueOwnerOption[];
+  /** Başlamış sprintler (aktif en üstte); okunamadıysa null. */
+  sprints: SprintOption[] | null;
 };
 
 const STATUS_OPTIONS = Object.entries(REVIEW_QUEUE_STATUS_LABELS) as [
@@ -24,11 +27,11 @@ const STATUS_OPTIONS = Object.entries(REVIEW_QUEUE_STATUS_LABELS) as [
  *
  * - Ürün Sahibi filtresi (`owner=<user_id>`): AC'deki "ekibe göre" filtresi Ürün Sahibi'ne göre
  *   çalışır (PO kararı 7 Ara). Seçenekler kuyruktaki ürünlerin sahiplerinden gelir.
- * - Sprint filtresi: Sprint alanı şemaya eklenene kadar gizli (PO kararı 7 Ara; T-013, T-018,
- *   T-019 için aynı). AC'den çıkarılmadı.
+ * - Sprint filtresi (`sprint=<ortak.sprints.id>`, PO kararı 10 Ara): ürün formuyla aynı başlamış
+ *   sprint listesi, aktif sprint en üstte (Tech Lead, 10 Ara). Liste okunamazsa seçim devre dışıdır.
  */
-export function ReviewQueueFilters({ filter, sources, owners }: ReviewQueueFiltersProps) {
-  const formKey = `${filter.status ?? ""}|${filter.source ?? ""}|${filter.owner ?? ""}`;
+export function ReviewQueueFilters({ filter, sources, owners, sprints }: ReviewQueueFiltersProps) {
+  const formKey = `${filter.status ?? ""}|${filter.source ?? ""}|${filter.owner ?? ""}|${filter.sprint ?? ""}`;
 
   return (
     <form
@@ -74,7 +77,28 @@ export function ReviewQueueFilters({ filter, sources, owners }: ReviewQueueFilte
         </select>
       </div>
 
-      {/* Sprint alanı şemaya eklenene kadar gizli (PO kararı 7 Ara; T-013, T-018, T-019 için aynı). AC'den çıkarılmadı. */}
+      <div className="field">
+        <label htmlFor="review-filter-sprint">Sprint</label>
+        <select
+          id="review-filter-sprint"
+          name="sprint"
+          defaultValue={filter.sprint === undefined ? "" : String(filter.sprint)}
+          disabled={sprints === null}
+          aria-describedby={sprints === null ? "review-filter-sprint-error" : undefined}
+        >
+          <option value="">Tümü</option>
+          {(sprints ?? []).map((sprint) => (
+            <option key={sprint.id} value={String(sprint.id)}>
+              {sprint.label}
+            </option>
+          ))}
+        </select>
+        {sprints === null ? (
+          <p id="review-filter-sprint-error" className="muted">
+            {SPRINT_LIST_ERROR}
+          </p>
+        ) : null}
+      </div>
 
       <div style={{ display: "flex", gap: "0.75rem", alignItems: "center" }}>
         <button type="submit">Filtrele</button>
