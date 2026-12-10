@@ -20,13 +20,14 @@ Marketplace ADR v8 repoda tutulmaz; ekibin Drive'ında **Marketplace Sprinti / 0
 - **Görsel işleme:** `sharp`, yalnızca sunucuda (küçültme, EXIF temizliği, kapak kırpma; `docs/kararlar.md` · B-14).
 - **Deploy:** Vercel. **CI:** GitHub Actions.
 - **Yerel geliştirme Docker'sızdır.** Uygulama `dev` projesine publishable key ile bağlanır.
-- **Henüz seçilmedi:** UI bileşen kütüphanesi ve stil yaklaşımı, çalışma anı doğrulama kütüphanesi, Markdown kütüphanesi.
+- **Markdown:** `react-markdown`, güvenli alt kümeyle (`docs/kararlar.md` · B-17). Ortak bileşen `src/shared/product-detail/MarkdownDescription.tsx`; vitrinde sunucuda, ürün formu önizlemesinde istemcide çizilir.
+- **Henüz seçilmedi:** UI bileşen kütüphanesi ve stil yaklaşımı, çalışma anı doğrulama kütüphanesi.
 
 ### Açık konular
 
 Bu konularda varsayım yapma, sor.
 
-- UI bileşen kütüphanesi, çalışma anı doğrulama ve Markdown kütüphaneleri
+- UI bileşen kütüphanesi ve çalışma anı doğrulama kütüphanesi
 - Platform ve kaynak listelerinin değerleri; partner ve teknoloji sözlüklerinin yönetim sorumluları
 - Profil görünürlük izni ve "Marketplace profili" (tanımlı değil)
 - Ürün ekibine ve yeni Ürün Sahibi'ne giden bildirimlerin kanalı; Slack kanalı
