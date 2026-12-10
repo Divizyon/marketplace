@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { startTransition, useActionState, useEffect, useId, useRef, useState } from "react";
 import { REVISION_FIELDS, type RevisionField } from "@/shared/revision/revision-fields";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
+import { OwnTeamNotice, own_team_button_props } from "../../components/own_team_notice";
 import { MIN_REJECTION_REASON_LENGTH, read_rejection_reason } from "../../decision/schemas";
 import { call_decision } from "../../decision/network_guard";
 import { DECISION_FIELDS, DECISION_MESSAGES, type DecisionState } from "../../decision/types";
@@ -56,8 +57,19 @@ export type DecisionTarget = {
  *  - Ağ kesikken ya da istek düşerken (AC-2.3.1-03 · TS-F2.3-006) action fırlatmaz: çevrimdışıysa
  *    istek gönderilmez, ağ ve beklenmeyen hata paneldeki mesaj yerinde görünür (decision/network_guard).
  *  - `fieldErrors.partner_approved` (22023) onay kutusunda; gerekçe/alan hataları ret formunda.
+ *
+ * `own_team` (PO 10 Ara · T-002): ürün kendi ekibinin; iki düğme `disabled` yerine `aria-disabled`
+ * taşır (odaklanabilir), `title` ve `aria-describedby` ile görünür açıklamaya bağlanır; tıklama
+ * pencere açmaz, action çağırmaz.
  */
-export function DecisionPanel({ target }: { target: DecisionTarget | null }) {
+export function DecisionPanel({
+  target,
+  own_team = false,
+}: {
+  target: DecisionTarget | null;
+  own_team?: boolean;
+}) {
+  const own_team_id = useId();
   const router = useRouter();
   const partner_id = useId();
   const partner_error_id = useId();
@@ -128,22 +140,36 @@ export function DecisionPanel({ target }: { target: DecisionTarget | null }) {
   return (
     <div className="stack">
       <div role="group" aria-label="İnceleme kararı" style={{ display: "flex", gap: "0.5rem" }}>
-        <button
-          type="button"
-          disabled={locked || rejecting || (needs_partner && !partner_approved)}
-          onClick={() => dialog.current?.showModal()}
-        >
-          Onayla ve yayımla
-        </button>
-        <button
-          type="button"
-          disabled={locked || rejecting}
-          onClick={() => set_rejecting(true)}
-          aria-expanded={rejecting}
-        >
-          Geri çevir
-        </button>
+        {own_team ? (
+          <>
+            <button type="button" {...own_team_button_props(own_team_id)}>
+              Onayla ve yayımla
+            </button>
+            <button type="button" {...own_team_button_props(own_team_id)}>
+              Geri çevir
+            </button>
+          </>
+        ) : (
+          <>
+            <button
+              type="button"
+              disabled={locked || rejecting || (needs_partner && !partner_approved)}
+              onClick={() => dialog.current?.showModal()}
+            >
+              Onayla ve yayımla
+            </button>
+            <button
+              type="button"
+              disabled={locked || rejecting}
+              onClick={() => set_rejecting(true)}
+              aria-expanded={rejecting}
+            >
+              Geri çevir
+            </button>
+          </>
+        )}
       </div>
+      {own_team ? <OwnTeamNotice id={own_team_id} /> : null}
 
       {target && needs_partner && !rejecting ? (
         <div className="field">

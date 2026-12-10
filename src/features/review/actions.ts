@@ -1,9 +1,10 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireProgramTeam } from "@/lib/auth/permissions";
+import { hasPermissionHint, isProductMember, requireProgramTeam } from "@/lib/auth/permissions";
 import { createClient } from "@/lib/supabase/server";
 import type { FormState } from "@/shared/result";
+import { OWN_TEAM_PRODUCT } from "./own_team";
 import { parse_product_version, parse_unpublish_input, UNPUBLISH_REASON_ERROR } from "./schemas";
 
 const NO_ACCESS = "Ürün okunamadı ya da yayından kaldırma yetkiniz yok.";
@@ -49,6 +50,12 @@ async function explain_no_change(
   return { error: messages.no_access };
 }
 
+/** Kendi ekibinin ürünü: liste yenilenir, düğme pasif görünür. */
+function own_team(product_id: string): FormState {
+  revalidate_product(product_id);
+  return { error: OWN_TEAM_PRODUCT };
+}
+
 function revalidate_product(product_id: string) {
   revalidatePath("/review/published");
   revalidatePath("/");
@@ -66,6 +73,8 @@ export async function unpublish_product(
 
   const input = parse_unpublish_input(product_id, updated_at, reason);
   if (!input.ok) return input.state;
+  // Kendi ekibinin ürünü (PO 10 Ara): RPC çağrılmaz.
+  if (await isProductMember(input.data.product_id)) return own_team(input.data.product_id);
 
   const supabase = await createClient();
   const marketplace = supabase.schema("marketplace");
@@ -77,6 +86,8 @@ export async function unpublish_product(
 
   if (error) {
     if (error.code === "22023") return { fieldErrors: { reason: UNPUBLISH_REASON_ERROR } };
+    // Hint önce: aksi halde kendi ekibinin ürünü "yetkiniz yok" gibi gösterilir.
+    if (hasPermissionHint(error, "own_team_product")) return own_team(input.data.product_id);
     if (error.code === "42501") return { error: NO_ACCESS };
 
     console.error("[review] unpublish_product:", error.message);
@@ -104,6 +115,7 @@ async function change_archive_status(
 
   const input = parse_product_version(product_id, updated_at);
   if (!input.ok) return input.state;
+  if (await isProductMember(input.data.product_id)) return own_team(input.data.product_id);
 
   const messages = ARCHIVE_TRANSITIONS[transition];
   const supabase = await createClient();
@@ -113,6 +125,7 @@ async function change_archive_status(
   });
 
   if (error) {
+    if (hasPermissionHint(error, "own_team_product")) return own_team(input.data.product_id);
     if (error.code === "42501") return { error: messages.no_access };
 
     console.error(`[review] ${transition}:`, error.message);

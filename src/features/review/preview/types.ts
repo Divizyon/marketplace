@@ -18,6 +18,11 @@ export type PreviewState = {
   actionable: boolean;
   /** `actionable` false ise gösterilecek bilgilendirme. */
   notice: string | null;
+  /**
+   * Oturumdaki Program Ekibi üyesi ürünün ekibinde (PO 10 Ara): başvuru incelemede olsa da onay ve
+   * ret pasiftir. Yalnız true iken bulunur.
+   */
+  own_team?: true;
 };
 
 /** B-15: saklı kontrol sonucu; `null` "kontrol edilmedi". */

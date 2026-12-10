@@ -89,4 +89,12 @@ describe("ReviewQueueTable", () => {
     // 2026-12-02T22:30:00Z -> Europe/Istanbul'da 3 Ara 2026
     expect(within(revRow).getByText(/3 Ara 2026/)).toBeInTheDocument();
   });
+
+  it('"Kendi ekibiniz" rozeti yalnız isOwnTeam satırında, PO metniyle (PO 10 Ara)', () => {
+    render(<ReviewQueueTable items={[{ ...items[0], isOwnTeam: true }, items[1]]} />);
+    const rows = screen.getAllByRole("row").slice(1);
+    const badge = within(rows[0]).getByText("Kendi ekibiniz");
+    expect(badge).toHaveAttribute("title", "Kendi ekibinizin ürünü için karar veremezsiniz");
+    expect(within(rows[1]).queryByText("Kendi ekibiniz")).toBeNull();
+  });
 });

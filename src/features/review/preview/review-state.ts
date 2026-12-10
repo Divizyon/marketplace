@@ -1,4 +1,5 @@
 import type { ProductStatus } from "@/shared/product-status";
+import { OWN_TEAM_PRODUCT } from "../own_team";
 import type { PreviewState } from "./types";
 
 export const NOTICE_SUBMISSION_WITHDRAWN =
@@ -18,8 +19,21 @@ export const NOTICE_NOTHING_PENDING = "Bu ürün için incelemede bekleyen bir b
  *  - Ürün `draft` → başvuru geri çekilmiş (ya da geri çevrilmiş), pasif.
  *  - Diğer durumlar → bekleyen başvuru yok, pasif.
  * Revizyon durum kodları `product_revisions.status` check kısıtındandır (şema v2.1).
+ *
+ * `isOwnTeam`: oturumdaki kişi ürünün ekibindeyse işlem yapılabilir durumlar pasifleşir (PO 10 Ara;
+ * DB de 42501 + 'own_team_product' ile reddeder). Diğer durumların mesajları değişmez.
  */
 export function resolvePreviewState(
+  status: ProductStatus,
+  latestRevisionStatus: string | null,
+  isOwnTeam = false,
+): PreviewState {
+  const state = resolveReviewState(status, latestRevisionStatus);
+  if (!state.actionable || !isOwnTeam) return state;
+  return { kind: state.kind, actionable: false, notice: OWN_TEAM_PRODUCT, own_team: true };
+}
+
+function resolveReviewState(
   status: ProductStatus,
   latestRevisionStatus: string | null,
 ): PreviewState {

@@ -8,6 +8,7 @@ import { createClient } from "@/lib/supabase/server";
 import type { FormState } from "@/shared/result";
 import { hasLiveEligibleLink, listProductFormOptions } from "./queries";
 import { diffRevision } from "@/shared/revision/revision-diff";
+import type { RevisionChanges } from "@/shared/revision/revision-fields";
 import { checkImagesComplete } from "./image-rules";
 import { currentRevisionImages } from "./revision-images";
 import { checkedRevisionLinks, currentRevisionLinks, currentRevisionVideo } from "./revision-links";
@@ -58,6 +59,12 @@ const MESSAGES = {
     "Görseller incelemeye gönderilemedi: 1 kapak ve 2–8 galeri görseli gerekli. Görselleri tamamlayıp tekrar gönderin.",
   imagesInvalid:
     "Güncelleme kaydedilemedi: görsel listesi geçersiz ya da dosyalardan biri bulunamadı. Sayfayı yenileyip tekrar deneyin.",
+  linksInvalid:
+    "Güncelleme kaydedilemedi: bağlantı ya da video önerisi geçersiz. Bağlantılar sayfasını yenileyip kontrol edin.",
+  saveInvalid:
+    "Güncelleme kaydedilemedi: önerilen değerlerden biri kurallara uymuyor. Sayfayı yenileyip tekrar deneyin.",
+  submitInvalid:
+    "Güncelleme incelemeye gönderilemedi: görseller (1 kapak, 2–8 galeri) ya da bağlantılar (en az 1 Canlı Demo, App Store ya da Play Store) eksik. Kontrol edip tekrar gönderin.",
   linksMissing:
     "Güncelleme incelemeye gönderilemedi: en az 1 Canlı Demo, App Store ya da Play Store bağlantısı gerekli. Bağlantılar sayfasında ekleyip tekrar gönderin.",
   linksFailed:
@@ -159,8 +166,8 @@ export async function saveRevision(
   if (sprintViolation(result.error) === "invalid") {
     return { fieldErrors: { sprint_id: SPRINT_INVALID_ERROR } };
   }
-  // 22023: taşınan görsel listesi artık geçersiz (ör. dosya bulunamadı).
-  if (result.error.code === "22023") return { error: MESSAGES.imagesInvalid };
+  // 22023: gönderilen değerlerden biri DB kuralına uymadı (ör. taşınan görsel dosyası bulunamadı).
+  if (result.error.code === "22023") return { error: invalidSaveMessage(changes) };
   log("saveRevision · save_product_revision", result.error);
   return { error: MESSAGES.saveFailed };
 }
@@ -223,7 +230,7 @@ export async function submitRevision(
   const sprint = sprintViolation(result.error);
   if (sprint === "required") return { error: SPRINT_REQUIRED_ERROR };
   if (sprint === "invalid") return { error: SPRINT_INVALID_ERROR };
-  if (result.error.code === "22023") return { error: MESSAGES.imagesIncomplete };
+  if (result.error.code === "22023") return { error: invalidSubmitMessage(revision.changes) };
   log("submitRevision · submit_product_revision", result.error);
   return { error: MESSAGES.submitFailed };
 }
@@ -317,6 +324,30 @@ export async function setPublishedMaturity(
   }
   log("setPublishedMaturity · set_product_maturity", result.error);
   return { error: MESSAGES.maturityFailed };
+}
+
+/**
+ * Kayıtta DB 22023 döndüğünde mesaj: hangi önerinin geçersiz olduğu kodda yazmaz, `changes`'teki
+ * anahtarlardan çıkarılır. Görsel ya da bağlantı/video önerisi tek başınaysa ona özgü mesaj.
+ */
+function invalidSaveMessage(changes: RevisionChanges): string {
+  const images = Object.hasOwn(changes, "images");
+  const links = Object.hasOwn(changes, "links") || Object.hasOwn(changes, "video_url");
+  if (images && !links) return MESSAGES.imagesInvalid;
+  if (links && !images) return MESSAGES.linksInvalid;
+  return MESSAGES.saveInvalid;
+}
+
+/**
+ * Gönderimde DB 22023: görsel listesi tam değil (1 kapak, 2–8 galeri) ya da önerilen bağlantılarda
+ * demo/mağaza yok (divizyon-veri #193). Uygulama ikisini de önceden denetler; bu yalnızca yarışta olur.
+ */
+function invalidSubmitMessage(changes: RevisionChanges): string {
+  const images = Object.hasOwn(changes, "images");
+  const links = Object.hasOwn(changes, "links");
+  if (images && !links) return MESSAGES.imagesIncomplete;
+  if (links && !images) return MESSAGES.linksMissing;
+  return MESSAGES.submitInvalid;
 }
 
 /**

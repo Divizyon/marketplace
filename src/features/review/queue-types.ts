@@ -53,6 +53,11 @@ export type ReviewQueueItem = {
   ownerUserId: string | null;
   /** Ürün Sahibi ad-soyadı (`ortak.users`); okunamazsa null (PO kararı 7 Ara). */
   ownerName: string | null;
+  /**
+   * Oturumdaki kişi ürünün ekibinde: "Kendi ekibiniz" rozeti, önizlemede onay ve ret pasif
+   * (PO 10 Ara). Yalnız listReviewQueue doldurur; okunamazsa false.
+   */
+  isOwnTeam?: boolean;
   /** ISO UTC; gönderim tarihi (`submitted_at`), boşsa `updated_at` yedeği. */
   submittedAt: string;
   maturity: Maturity | null;

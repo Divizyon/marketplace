@@ -3,6 +3,9 @@ import { listReviewQueue } from "./queue-queries";
 
 vi.mock("server-only", () => ({}));
 
+const SESSION_USER = "00000000-0000-4000-8000-0000000000aa";
+vi.mock("@/lib/auth/session", () => ({ requireUser: async () => ({ id: SESSION_USER }) }));
+
 const { listStartedSprints } = vi.hoisted(() => ({ listStartedSprints: vi.fn() }));
 vi.mock("@/shared/sprints/queries", () => ({ listStartedSprints }));
 
@@ -68,7 +71,9 @@ function makeQuery(schemaName: string, tableName: string) {
       const key =
         tableName === "products" && record.in.length > 0
           ? `${schemaName}.products:in`
-          : `${schemaName}.${tableName}`;
+          : tableName === "product_members" && record.eq.some(([column]) => column === "user_id")
+            ? `${schemaName}.product_members:own`
+            : `${schemaName}.${tableName}`;
       const result = responders.get(key)?.() ?? { data: [], error: null };
       return Promise.resolve(result).then(resolve);
     },
@@ -393,5 +398,79 @@ describe("listReviewQueue · sprint filtresi (T-018 · TS-F2.1-005, 008)", () =>
       ["Sprintli", null],
       ["Sprintsiz", null],
     ]);
+  });
+
+  describe("kendi ekibi rozeti (PO 10 Ara · T-002)", () => {
+    function seedQueue() {
+      responders.set("marketplace.products", () => ({
+        data: [
+          {
+            id: PRODUCT_1,
+            name: "Kendi Ürünüm",
+            published_at: null,
+            maturity: "beta",
+            source: "program",
+            sprint_id: null,
+            status: "pending_review",
+            submitted_at: "2026-12-03T10:00:00Z",
+            updated_at: "2026-12-03T10:00:00Z",
+          },
+          {
+            id: PRODUCT_2,
+            name: "Başka Ürün",
+            published_at: null,
+            maturity: "beta",
+            source: "program",
+            sprint_id: null,
+            status: "pending_review",
+            submitted_at: "2026-12-04T10:00:00Z",
+            updated_at: "2026-12-04T10:00:00Z",
+          },
+        ],
+        error: null,
+      }));
+      responders.set("marketplace.product_members", () => ({
+        data: [
+          { product_id: PRODUCT_1, user_id: USER_1 },
+          { product_id: PRODUCT_2, user_id: USER_2 },
+        ],
+        error: null,
+      }));
+    }
+
+    it("oturumdaki kişinin üyelikleri isOwnTeam'e yansır; sahip okuması değişmez", async () => {
+      seedQueue();
+      responders.set("marketplace.product_members:own", () => ({
+        data: [{ product_id: PRODUCT_1 }],
+        error: null,
+      }));
+
+      const result = await listReviewQueue();
+      if (!result.ok) throw new Error("kuyruk yüklenemedi");
+      expect(result.data.items.map((item) => [item.productId, item.isOwnTeam])).toEqual([
+        [PRODUCT_1, true],
+        [PRODUCT_2, false],
+      ]);
+      expect(result.data.items.map((item) => item.ownerUserId)).toEqual([USER_1, USER_2]);
+
+      const own = calls.find(
+        (c) => c.table === "product_members" && c.eq.some(([column]) => column === "user_id"),
+      );
+      expect(own?.select).toBe("product_id");
+      expect(own?.eq).toEqual([["user_id", SESSION_USER]]);
+      expect(own?.in).toEqual([["product_id", [PRODUCT_1, PRODUCT_2]]]);
+    });
+
+    it("üyelik okunamazsa kuyruk kırılmaz, rozet gösterilmez", async () => {
+      seedQueue();
+      responders.set("marketplace.product_members:own", () => ({
+        data: null,
+        error: { message: "rls" },
+      }));
+
+      const result = await listReviewQueue();
+      if (!result.ok) throw new Error("kuyruk yüklenemedi");
+      expect(result.data.items.every((item) => item.isOwnTeam === false)).toBe(true);
+    });
   });
 });

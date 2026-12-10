@@ -8,7 +8,13 @@ import { formatDateTime } from "../republish/format";
 import { list_published_products } from "../queries";
 import type { ArchivedProduct } from "../types";
 import { ArchiveProductDialog } from "./archive_product_dialog";
+import { OwnTeamBadge, OwnTeamNotice } from "./own_team_notice";
 import { UnpublishProductDialog } from "./unpublish_product_dialog";
+
+/** Kartın kendi ekibi açıklaması için sabit id (sunucu bileşeni; useId yok). */
+export function own_team_notice_id(product: ArchivedProduct) {
+  return `own-team-${product.id}`;
+}
 
 export function product_display_name(product: ArchivedProduct) {
   return product.name?.trim() || "Adsız ürün";
@@ -62,13 +68,17 @@ export async function PublishedProducts() {
     <ul className="stack">
       {result.data.map((product) => {
         const product_name = product_display_name(product);
+        const reason_id = product.is_own_team ? own_team_notice_id(product) : null;
         return (
           <li className="card" key={product.id}>
             <div className="stack">
               <ProductSummary product={product} last_published_at={product.last_published_at} />
-              {product.maturity === "discontinued" ? (
-                <div>
-                  <span className="badge">Arşiv adayı</span>
+              {product.maturity === "discontinued" || product.is_own_team ? (
+                <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
+                  {product.maturity === "discontinued" ? (
+                    <span className="badge">Arşiv adayı</span>
+                  ) : null}
+                  {product.is_own_team ? <OwnTeamBadge /> : null}
                 </div>
               ) : null}
               <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
@@ -76,6 +86,7 @@ export async function PublishedProducts() {
                   product_name={product_name}
                   status="published"
                   action={unpublish_product.bind(null, product.id, product.updated_at)}
+                  disabled_reason_id={reason_id}
                 />
                 <ArchiveProductDialog
                   mode="archive"
@@ -83,8 +94,10 @@ export async function PublishedProducts() {
                   status="published"
                   has_pending_revision={product.has_pending_revision}
                   action={archive_product.bind(null, product.id, product.updated_at)}
+                  disabled_reason_id={reason_id}
                 />
               </div>
+              {reason_id ? <OwnTeamNotice id={reason_id} /> : null}
             </div>
           </li>
         );

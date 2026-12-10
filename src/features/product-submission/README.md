@@ -19,8 +19,11 @@ Başlamadan önce gerekenler:
 ## Taslak kaydı (T-002) · bekleyen bağımlılıklar
 
 - `lib/auth/permissions.ts`: `requireProductMember` gövdesi (Tech Lead, şemaya bağlı). Yazılana kadar
-  taslağın ikinci kaydı (güncelleme) hata fırlatır. `canCreateProduct` ve `requireProductCreator` yazıldı
-  (oturum kontrolü, Tech Lead onayı 5 Ara).
+  taslağın ikinci kaydı (güncelleme) hata fırlatır. `canCreateProduct` ve `requireProductCreator`
+  `marketplace.can_create_product()` çağırır: oluşturma ölçütü "Çekirdek katılımcı listesi"dir (PO 10 Ara,
+  AC-1.1.1-09; divizyon-veri #196). Buton, `/products/new` ve `saveDraft` aynı kuralı kullanır; listede
+  olmayan kişi `PRODUCT_CREATOR_REQUIRED` mesajını görür. `create_draft_product`'ın 42501 +
+  `hint = core_participant_required` hatası da aynı mesaja çevrilir (`actions.ts · toState`).
 - `marketplace.create_draft_product` ve `update_draft_product`: imzalar Tech Lead yorumundan, şema PR'ında
   doğrulanacak (`rpc.ts` başındaki not). `npm run db:types` sonrası `rpc.ts`'teki yerel tip ve cast silinir.
 - Slug biçimi (`SLUG_PATTERN`, `shared/product-rules/fields.ts`) Tech Lead onaylı; uzunluk (`SLUG_LIMITS`, 3–60) hâlâ karar bekleyen varsayım.
@@ -319,17 +322,21 @@ Yayındaki üründe bağlantı ve tanıtım videosu değişikliği vitrine doğr
 | `components/PublishedProductLinks.tsx` | Yayındaki ürünün bağlantılar ekranı (sunucu bileşeni)        |
 | `components/ProductLinksForm.tsx`      | `revision` prop'u: revizyon kaydı ve kontrolü                |
 
-### DB sözleşmesi (divizyon-veri, migration bekliyor)
+### DB sözleşmesi (divizyon-veri #193)
 
-Taslak: `docs/marketplace-baglanti-revizyonu.md` önerisi (Tech Lead yazar). Migration gelene kadar
-`save_product_revision` `links` anahtarını 22023 ile reddeder; ekran "liste kurallara uymuyor" der.
+Sözleşme: divizyon-veri · `docs/marketplace/baglanti-revizyonu.md` (migration
+`20261211066000_marketplace_baglanti_revizyonu.sql`; #189'dan sonra yeniden üretilebilir). Migration
+`dev`'e çıkana kadar `save_product_revision` `links` anahtarını 22023 ile reddeder.
 
 - `revision_fields()` sonuna `'links'` (uygulamadaki `REVISION_FIELDS` ile aynı sıra).
-- `check_revision_changes`: `links` dizi; öğe tam olarak `link_type`, `title`, `url`; tür `link_types`'ta
-  ve tekrarsız; başlık 1–60; adres `https://` ve en fazla `LINK_URL_MAX`.
-- `apply_product_revision`: `links` gelirse `product_links` önerilen listeyle değiştirilir; aynı tür ve
-  aynı adresteki satırın `check_status` / `checked_at`'i korunur, diğerleri `null`.
+- Bağlantı ve video kuralı taslak yoluyla tek yerde: `check_link_list` (tür `link_types`'ta ve
+  tekrarsız, başlık 1–60, HTTPS, en fazla 2048) ve `check_video_url` (YouTube/Loom saklama biçimi,
+  `null` = kaldır). Hata 22023.
 - `submit_product_revision`: `links` varsa en az 1 `live_demo` / `app_store` / `play_store` (22023).
+  Uygulama bunu ve erişimi gönderimden önce denetler; 22023 mesajı `changes` anahtarlarından seçilir.
+- `apply_product_revision`: `product_links` önerilen listeyle değiştirilir; adresi aynı kalan satırın
+  `check_status` / `checked_at`'i korunur. Onay kanıtı apply'dan sonra denetlenir (önerilen adres);
+  kanıtı alınan bağlantı `check_status = 'ok'`, `checked_at` = karar anı olur.
 
 ## Eksik kontrol listesi ve incelemeye gönderim (T-013 · US-1.5.1, T-014 · US-1.5.2)
 

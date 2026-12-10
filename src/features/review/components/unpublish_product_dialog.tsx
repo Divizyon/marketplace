@@ -4,6 +4,7 @@ import { startTransition, useActionState, useId, useRef, useState } from "react"
 import type { ProductStatus } from "@/shared/product-status";
 import { INITIAL_FORM_STATE } from "@/shared/result";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
+import { own_team_button_props } from "./own_team_notice";
 import { MIN_UNPUBLISH_REASON_LENGTH, read_unpublish_reason } from "../schemas";
 import type { UnpublishProductAction } from "../types";
 
@@ -11,9 +12,15 @@ export function UnpublishProductDialog({
   product_name,
   status,
   action,
+  disabled_reason_id = null,
 }: {
   product_name: string;
   status: ProductStatus;
+  /**
+   * Kendi ekibinin ürünü (PO 10 Ara): kartta görünen açıklamanın id'si. Verilirse düğme
+   * `aria-disabled` + `title` + `aria-describedby` ile pasif olur, pencere açılmaz.
+   */
+  disabled_reason_id?: string | null;
   action: UnpublishProductAction;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -29,6 +36,14 @@ export function UnpublishProductDialog({
   const { text, length } = read_unpublish_reason(reason);
   const reason_error = state.fieldErrors?.reason;
   const confirm_disabled = pending || length < MIN_UNPUBLISH_REASON_LENGTH;
+
+  if (disabled_reason_id) {
+    return (
+      <button type="button" {...own_team_button_props(disabled_reason_id)}>
+        Yayından Kaldır
+      </button>
+    );
+  }
 
   return (
     <>

@@ -9,6 +9,8 @@ const { createClient, requireProgramTeam, get_last_published_at } = vi.hoisted((
 vi.mock("server-only", () => ({}));
 vi.mock("./republish/queries", () => ({ get_last_published_at }));
 vi.mock("@/lib/auth/permissions", () => ({ requireProgramTeam }));
+const USER_ID = "00000000-0000-4000-8000-0000000000aa";
+vi.mock("@/lib/auth/session", () => ({ requireUser: async () => ({ id: USER_ID }) }));
 vi.mock("@/lib/supabase/server", () => ({ createClient }));
 
 const query = {
@@ -16,7 +18,13 @@ const query = {
   eq: vi.fn().mockReturnThis(),
   order: vi.fn(),
 };
-const from = vi.fn(() => query);
+// Oturumdaki kişinin ürün ekibi satırları (kendi ekibi · PO 10 Ara).
+const members = {
+  select: vi.fn().mockReturnThis(),
+  eq: vi.fn().mockReturnThis(),
+  in: vi.fn(),
+};
+const from = vi.fn((table: string) => (table === "product_members" ? members : query));
 const schema = vi.fn(() => ({ from }));
 const PRODUCT = {
   id: "00000000-0000-4000-8000-000000000024",
@@ -34,18 +42,21 @@ beforeEach(() => {
   createClient.mockResolvedValue({ schema });
   query.order.mockResolvedValue({ data: [{ ...PRODUCT, product_revisions: [] }], error: null });
   get_last_published_at.mockResolvedValue({ ok: true, data: {} });
+  members.in.mockResolvedValue({ data: [], error: null });
 });
 
 describe("list_published_products", () => {
   it("Program Ekibi için yalnızca yayımlanmış, silinmemiş ürünleri seçilen kolonlarla okur", async () => {
     await expect(list_published_products()).resolves.toEqual({
       ok: true,
-      data: [{ ...PRODUCT, has_pending_revision: false, last_published_at: null }],
+      data: [
+        { ...PRODUCT, is_own_team: false, has_pending_revision: false, last_published_at: null },
+      ],
     });
 
     expect(requireProgramTeam).toHaveBeenCalledBefore(createClient);
-    expect(schema).toHaveBeenCalledExactlyOnceWith("marketplace");
-    expect(from).toHaveBeenCalledExactlyOnceWith("products");
+    expect(schema).toHaveBeenCalledWith("marketplace");
+    expect(from).toHaveBeenCalledWith("products");
     expect(query.select).toHaveBeenCalledExactlyOnceWith(
       "id, name, slug, updated_at, published_at, maturity, product_revisions(status)",
     );
@@ -62,7 +73,9 @@ describe("list_published_products", () => {
     });
     await expect(list_published_products()).resolves.toEqual({
       ok: true,
-      data: [{ ...PRODUCT, has_pending_revision: true, last_published_at: null }],
+      data: [
+        { ...PRODUCT, is_own_team: false, has_pending_revision: true, last_published_at: null },
+      ],
     });
   });
 
@@ -90,7 +103,9 @@ describe("list_published_products", () => {
 
     await expect(list_published_products()).resolves.toEqual({
       ok: true,
-      data: [{ ...PRODUCT, has_pending_revision: false, last_published_at: LAST }],
+      data: [
+        { ...PRODUCT, is_own_team: false, has_pending_revision: false, last_published_at: LAST },
+      ],
     });
     expect(get_last_published_at).toHaveBeenCalledExactlyOnceWith([PRODUCT.id]);
   });
@@ -100,15 +115,59 @@ describe("list_published_products", () => {
 
     await expect(list_published_products()).resolves.toEqual({
       ok: true,
-      data: [{ ...PRODUCT, has_pending_revision: false, last_published_at: null }],
+      data: [
+        { ...PRODUCT, is_own_team: false, has_pending_revision: false, last_published_at: null },
+      ],
     });
+  });
+});
+
+describe("kendi ekibi (PO 10 Ara · T-002)", () => {
+  it("oturumdaki kişinin product_members satırları tek sorguyla okunur, is_own_team işaretlenir", async () => {
+    members.in.mockResolvedValue({ data: [{ product_id: PRODUCT.id }], error: null });
+    await expect(list_published_products()).resolves.toMatchObject({
+      ok: true,
+      data: [{ id: PRODUCT.id, is_own_team: true }],
+    });
+    expect(from).toHaveBeenCalledWith("product_members");
+    expect(members.select).toHaveBeenCalledWith("product_id");
+    expect(members.eq).toHaveBeenCalledWith("user_id", USER_ID);
+    expect(members.in).toHaveBeenCalledWith("product_id", [PRODUCT.id]);
+
+    query.order.mockResolvedValue({ data: [PRODUCT], error: null });
+    await expect(list_archived_products()).resolves.toEqual({
+      ok: true,
+      data: [{ ...PRODUCT, is_own_team: true }],
+    });
+  });
+
+  it("üyelik okunamazsa liste yüklenmez (yanlış düğme gösterilmez)", async () => {
+    members.in.mockResolvedValue({ data: null, error: { message: "rls" } });
+    await expect(list_published_products()).resolves.toEqual({
+      ok: false,
+      error: "Yayındaki ürünler şu an yüklenemiyor.",
+    });
+    query.order.mockResolvedValue({ data: [PRODUCT], error: null });
+    await expect(list_archived_products()).resolves.toEqual({
+      ok: false,
+      error: "Arşivlenmiş ürünler şu an yüklenemiyor.",
+    });
+  });
+
+  it("boş listede üyelik sorgusu yapılmaz", async () => {
+    query.order.mockResolvedValue({ data: [], error: null });
+    await list_archived_products();
+    expect(members.in).not.toHaveBeenCalled();
   });
 });
 
 describe("list_archived_products", () => {
   it("yalnızca arşivlenmiş, silinmemiş ürünleri okur", async () => {
     query.order.mockResolvedValue({ data: [PRODUCT], error: null });
-    await expect(list_archived_products()).resolves.toEqual({ ok: true, data: [PRODUCT] });
+    await expect(list_archived_products()).resolves.toEqual({
+      ok: true,
+      data: [{ ...PRODUCT, is_own_team: false }],
+    });
 
     expect(requireProgramTeam).toHaveBeenCalledBefore(createClient);
     expect(query.eq).toHaveBeenCalledWith("status", "archived");
