@@ -10,7 +10,7 @@ export type MyProduct = {
   /** Okunur kategori adı (sözlük etiketi); sözlükte yoksa kod. */
   category: string;
   /** Kapak küçük görselinin imzalı URL'si; kapak yoksa ya da imzalanamadıysa null. */
-  coverUrl: string | null;
+  cover_url: string | null;
   status: ProductStatus;
   updated_at: string;
   /** Taslak + rejection_reason dolu (AC-1.1.3-02). */

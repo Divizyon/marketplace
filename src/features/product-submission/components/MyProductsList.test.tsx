@@ -8,7 +8,7 @@ const base: MyProduct = {
   id: "00000000-0000-0000-0000-000000000001",
   name: "Örnek Ürün",
   category: "Web",
-  coverUrl: null,
+  cover_url: null,
   status: "published",
   updated_at: "2026-12-01T09:00:00Z",
   isRejected: false,
@@ -42,7 +42,7 @@ describe("MyProductsList", () => {
   });
 
   it("kapaklı ürün küçük görseli gösterir, yer tutucu çıkmaz (AC-01)", () => {
-    const { container } = view([{ ...base, coverUrl: "https://example.test/signed/cover.jpg" }]);
+    const { container } = view([{ ...base, cover_url: "https://example.test/signed/cover.jpg" }]);
     expect(container.querySelector("img")).toHaveAttribute(
       "src",
       "https://example.test/signed/cover.jpg",

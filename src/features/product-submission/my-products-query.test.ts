@@ -21,7 +21,8 @@ const PRODUCTS = [
     updated_at: "t",
   },
 ];
-const tables: Record<string, { data: unknown; error: null | { message: string } }> = {};
+const tables: Record<string, { data: unknown; error: null | { message: string }; count?: number }> =
+  {};
 
 // Her tablo kendi sonucunu döner; zincirin her adımı kendini, `await` sonucu çözer.
 function chain(result: unknown) {
@@ -41,7 +42,7 @@ vi.mock("@/lib/supabase/server", () => ({
 beforeEach(() => {
   vi.clearAllMocks();
   vi.spyOn(console, "error").mockImplementation(() => {});
-  tables.products = { data: PRODUCTS, error: null, count: 2 } as never;
+  tables.products = { data: PRODUCTS, error: null, count: 2 };
   tables.categories = {
     data: [
       { code: "web", label: "Web" },
@@ -61,7 +62,7 @@ describe("listMyProducts · kapak ve kategori (AC-1.1.3-01)", () => {
     const r = await listMyProducts("u1", { status: null, page: 1 });
     if (!r.ok) throw new Error("ok bekleniyordu");
     expect(r.data.items.map((i) => i.category)).toEqual(["Web", "Diğer"]);
-    expect(r.data.items.map((i) => i.coverUrl)).toEqual(["https://example.test/p1", null]);
+    expect(r.data.items.map((i) => i.cover_url)).toEqual(["https://example.test/p1", null]);
   });
 
   it("sözlük okunamazsa liste çalışır, kategori kodla görünür", async () => {
@@ -87,6 +88,6 @@ describe("listMyProducts · kapak ve kategori (AC-1.1.3-01)", () => {
     createSignedUrls.mockRejectedValue(new Error("storage down"));
     const r = await listMyProducts("u1", { status: null, page: 1 });
     if (!r.ok) throw new Error("ok bekleniyordu");
-    expect(r.data.items.map((i) => i.coverUrl)).toEqual([null, null]);
+    expect(r.data.items.map((i) => i.cover_url)).toEqual([null, null]);
   });
 });

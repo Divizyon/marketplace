@@ -87,19 +87,19 @@ export async function listMyProducts(
     console.error("[product-submission] listMyProducts covers:", covers.error.message);
   if (categories.error)
     console.error("[product-submission] listMyProducts categories:", categories.error.message);
-  const keyByProduct = new Map<string, string>();
+  const key_by_product = new Map<string, string>();
   for (const c of covers?.data ?? []) {
-    if (!keyByProduct.has(c.product_id)) keyByProduct.set(c.product_id, c.storage_key); // ilk satır kazanır
+    if (!key_by_product.has(c.product_id)) key_by_product.set(c.product_id, c.storage_key); // ilk satır kazanır
   }
   // Yetki: liste zaten kullanıcının üyesi olduğu ürünlerle sınırlı; imza bundan sonra üretilir.
   // İmza yalnızca süs: beklenmedik istisna listeyi düşürmez, kartlar yer tutucuyla çıkar.
   let urls = new Map<string, string | null>();
   try {
-    urls = await signStorageKeys(supabase, [...keyByProduct.values()]);
+    urls = await signStorageKeys(supabase, [...key_by_product.values()]);
   } catch (e) {
     console.error("[product-submission] listMyProducts sign:", e);
   }
-  const labelByCode = new Map((categories.data ?? []).map((c) => [c.code, c.label]));
+  const label_by_code = new Map((categories.data ?? []).map((c) => [c.code, c.label]));
 
   return ok({
     total: count ?? data.length,
@@ -107,8 +107,8 @@ export async function listMyProducts(
       id: p.id,
       // Taslakta ad henüz boş olabilir (şema v1: nullable).
       name: p.name ?? "",
-      category: labelByCode.get(p.category ?? "") ?? p.category ?? "",
-      coverUrl: urls.get(keyByProduct.get(p.id) ?? "") ?? null,
+      category: label_by_code.get(p.category ?? "") ?? p.category ?? "",
+      cover_url: urls.get(key_by_product.get(p.id) ?? "") ?? null,
       // Üretilen tipte check kısıtlı kolon string gelir; değer kümesini veritabanı kısıtı garanti eder.
       status: p.status as ProductStatus,
       updated_at: p.updated_at,

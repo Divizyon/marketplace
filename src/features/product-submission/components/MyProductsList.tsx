@@ -98,11 +98,11 @@ export function MyProductsList({ items, total, status, page, canCreate, deleted 
           {items.map((p) => (
             <li key={p.id}>
               <Link href={`/products/${p.id}`} className="card">
-                {p.coverUrl ? (
+                {p.cover_url ? (
                   // İmzalı URL kısa ömürlü ve dış kaynaklı: next/image optimizasyonu kullanılmaz.
                   // Ürün adı başlıkta okunduğu için görsel süs olarak işaretlenir.
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={p.coverUrl} alt="" loading="lazy" style={THUMB} />
+                  <img src={p.cover_url} alt="" loading="lazy" style={THUMB} />
                 ) : (
                   <div
                     aria-hidden="true"
