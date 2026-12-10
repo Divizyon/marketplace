@@ -2,6 +2,7 @@ import "server-only";
 import type { Tables } from "@/lib/database.types";
 import type { ProductStatus } from "@/shared/product-status";
 import { createClient } from "@/lib/supabase/server";
+import { signStorageKeys } from "@/shared/product-images/signed-urls";
 import { fail, ok, type Result } from "@/shared/result";
 import { isRejected, PAGE_SIZE, type ListParams } from "./my-products";
 import { getLatestRejectedRevision, getOpenRevision } from "./revision-queries";
@@ -65,13 +66,49 @@ export async function listMyProducts(
     revisions.data.forEach((r) => pending.add(r.product_id));
   }
 
+  // Kapak küçük görseli ve kategori okunur adı. İkisi de süstür: okunamazsa liste çalışır
+  // (kapaksız kart yer tutucu, kategori kodla görünür), hata loglanır.
+  const db = supabase.schema("marketplace");
+  const ids = data.map((p) => p.id);
+  const [covers, categories] = await Promise.all([
+    ids.length > 0
+      ? db
+          .from("product_images")
+          .select("product_id, storage_key")
+          .eq("kind", "cover")
+          .in("product_id", ids)
+          // Ürün başına tek kapak beklenir; birden fazlaysa sonuç her istekte aynı olsun diye sıralı.
+          .order("position")
+          .order("created_at", { ascending: false })
+      : null,
+    db.from("categories").select("code, label"),
+  ]);
+  if (covers?.error)
+    console.error("[product-submission] listMyProducts covers:", covers.error.message);
+  if (categories.error)
+    console.error("[product-submission] listMyProducts categories:", categories.error.message);
+  const key_by_product = new Map<string, string>();
+  for (const c of covers?.data ?? []) {
+    if (!key_by_product.has(c.product_id)) key_by_product.set(c.product_id, c.storage_key); // ilk satır kazanır
+  }
+  // Yetki: liste zaten kullanıcının üyesi olduğu ürünlerle sınırlı; imza bundan sonra üretilir.
+  // İmza yalnızca süs: beklenmedik istisna listeyi düşürmez, kartlar yer tutucuyla çıkar.
+  let urls = new Map<string, string | null>();
+  try {
+    urls = await signStorageKeys(supabase, [...key_by_product.values()]);
+  } catch (e) {
+    console.error("[product-submission] listMyProducts sign:", e);
+  }
+  const label_by_code = new Map((categories.data ?? []).map((c) => [c.code, c.label]));
+
   return ok({
     total: count ?? data.length,
     items: data.map((p) => ({
       id: p.id,
       // Taslakta ad henüz boş olabilir (şema v1: nullable).
       name: p.name ?? "",
-      category: p.category ?? "",
+      category: label_by_code.get(p.category ?? "") ?? p.category ?? "",
+      cover_url: urls.get(key_by_product.get(p.id) ?? "") ?? null,
       // Üretilen tipte check kısıtlı kolon string gelir; değer kümesini veritabanı kısıtı garanti eder.
       status: p.status as ProductStatus,
       updated_at: p.updated_at,
