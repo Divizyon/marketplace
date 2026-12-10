@@ -34,3 +34,54 @@ test("çevrimdışıyken Yeniden Dene sayfadan çıkarmaz, bağlantı dönünce 
   await expect(page.getByText("Bağlantı yok")).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Vitrin" })).toBeVisible();
 });
+
+test("vitrin isteğinin yanıtı bağlantıda kaybolursa Yeniden Dene aynı belgede çalışır", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.locator("[data-showcase-content]").waitFor();
+  const category = page.getByRole("group", { name: "Kategori" }).getByRole("checkbox").first();
+  test.skip(!(await category.isVisible()), "Vitrin kategorileri erişilebilir olmalı");
+  const code = await category.getAttribute("value");
+  if (!code) throw new Error("Kategori kodu bulunamadı.");
+  const expected = new URLSearchParams({ category: code });
+  const document_requests: string[] = [];
+  page.on("request", (request) => {
+    if (request.isNavigationRequest() && request.frame() === page.mainFrame()) {
+      document_requests.push(request.url());
+    }
+  });
+  let lost_response = false;
+  await page.route(
+    (url) => url.pathname === "/",
+    async (route) => {
+      const request = route.request();
+      const url = new URL(request.url());
+      const showcase_request =
+        (request.method() === "POST" && request.headers()["next-action"]) ||
+        (request.headers().rsc === "1" && url.searchParams.get("category") === code);
+      if (lost_response || !showcase_request) {
+        await route.continue();
+        return;
+      }
+      lost_response = true;
+      await route.fetch();
+      await route.abort("internetdisconnected");
+    },
+  );
+
+  await category.check();
+  const retry = page.getByRole("button", { name: "Yeniden Dene" });
+  await expect(retry).toBeVisible();
+  expect(lost_response).toBe(true);
+  await expect(category).toBeChecked();
+  expect(new URL(page.url()).search).toBe("");
+
+  await retry.click();
+  await expect(page).toHaveURL((url) => url.search === `?${expected}`);
+  await expect(retry).toHaveCount(0);
+  await expect(category).toBeChecked();
+  await page.goBack();
+  await expect(category).not.toBeChecked();
+  expect(document_requests).toEqual([]);
+});
