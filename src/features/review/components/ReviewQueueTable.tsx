@@ -20,8 +20,8 @@ const cellStyle = {
  *
  * - "Ürün Sahibi" sütunu: AC'deki "başvuran ekip" yerine Ürün Sahibi ad-soyadı gösterilir
  *   (PO kararı 7 Ara).
- * - "Sprint" sütunu: Sprint alanı şemaya eklenene kadar gizli (PO kararı 7 Ara; T-013, T-018,
- *   T-019 için aynı). AC'den çıkarılmadı.
+ * - "Sprint" sütunu (PO kararı 10 Ara): ürünün sprint'i, başlamış sprint listesindeki etiketle;
+ *   sprint bilgisi yoksa "—".
  */
 export function ReviewQueueTable({ items }: ReviewQueueTableProps) {
   return (
@@ -44,7 +44,9 @@ export function ReviewQueueTable({ items }: ReviewQueueTableProps) {
             <th scope="col" style={cellStyle}>
               Kaynak
             </th>
-            {/* Sprint alanı şemaya eklenene kadar gizli (PO kararı 7 Ara; T-013, T-018, T-019 için aynı). AC'den çıkarılmadı. */}
+            <th scope="col" style={cellStyle}>
+              Sprint
+            </th>
             <th scope="col" style={cellStyle}>
               Kayıt durumu
             </th>
@@ -68,6 +70,7 @@ export function ReviewQueueTable({ items }: ReviewQueueTableProps) {
                 )}
               </td>
               <td style={cellStyle}>{item.sourceLabel ?? "—"}</td>
+              <td style={cellStyle}>{item.sprintLabel ?? "—"}</td>
               <td style={cellStyle}>
                 <div style={{ display: "flex", flexWrap: "wrap", gap: "0.375rem" }}>
                   <span className="badge">{PRODUCT_STATUS_LABELS[item.productStatus]}</span>

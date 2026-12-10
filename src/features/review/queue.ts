@@ -11,6 +11,7 @@ export type PendingProductRow = {
   name: string | null;
   maturity: string | null;
   source: string | null;
+  sprint_id: number | null;
   status: string;
   submitted_at: string | null;
   updated_at: string;
@@ -30,6 +31,7 @@ export type RevisionProductRow = {
   name: string | null;
   maturity: string | null;
   source: string | null;
+  sprint_id: number | null;
   status: string;
   is_deleted: boolean;
 };
@@ -60,6 +62,8 @@ export type BuildReviewQueueInput = {
   revisionProducts: RevisionProductRow[];
   ownersByProductId: ReadonlyMap<string, ProductOwner>;
   sourceLabelsByCode: ReadonlyMap<string, string>;
+  /** Başlamış sprintlerin `id → etiket` eşlemesi; liste okunamadıysa boş. */
+  sprintLabelsById?: ReadonlyMap<number, string>;
   filter?: ReviewQueueFilter;
 };
 
@@ -123,8 +127,12 @@ function compareSubmittedAtAsc(a: ReviewQueueItem, b: ReviewQueueItem): number {
  * gelen satırları birleştirir, filtreler ve gönderim tarihine göre en eskiden en yeniye sıralar
  * (AC-2.1.1-02, AC-2.1.1-04).
  *
- * Ürün Sahibi seçenekleri durum ve kaynak filtrelerinden geçen satırlardan, Ürün Sahibi
+ * Ürün Sahibi seçenekleri durum, kaynak ve sprint filtrelerinden geçen satırlardan, Ürün Sahibi
  * filtresinden önce üretilir; böylece seçili sahip listede kalır.
+ *
+ * Sprint filtresi yokken sprint bilgisi olmayan satırlar da listede kalır (Tech Lead, 10 Ara);
+ * filtre seçiliyse yalnız `sprint_id` eşleşenler kalır. Revizyon satırında yayındaki ürünün
+ * `sprint_id`'si kullanılır.
  */
 export function buildReviewQueue({
   pendingProducts,
@@ -132,6 +140,7 @@ export function buildReviewQueue({
   revisionProducts,
   ownersByProductId,
   sourceLabelsByCode,
+  sprintLabelsById = new Map(),
   filter = {},
 }: BuildReviewQueueInput): BuildReviewQueueResult {
   const revisionProductsById = new Map<string, RevisionProductRow>();
@@ -140,6 +149,9 @@ export function buildReviewQueue({
       revisionProductsById.set(product.id, product);
     }
   }
+
+  const sprintLabel = (sprintId: number | null) =>
+    sprintId === null ? null : (sprintLabelsById.get(sprintId) ?? null);
 
   const items: ReviewQueueItem[] = [];
 
@@ -159,6 +171,8 @@ export function buildReviewQueue({
       maturity: toMaturity(product.maturity),
       sourceCode,
       sourceLabel: sourceCode ? (sourceLabelsByCode.get(sourceCode) ?? sourceCode) : null,
+      sprintId: product.sprint_id,
+      sprintLabel: sprintLabel(product.sprint_id),
       productStatus: toProductStatus(product.status, "pending_review"),
     });
   }
@@ -180,21 +194,24 @@ export function buildReviewQueue({
       maturity: toMaturity(product.maturity),
       sourceCode,
       sourceLabel: sourceCode ? (sourceLabelsByCode.get(sourceCode) ?? sourceCode) : null,
+      sprintId: product.sprint_id,
+      sprintLabel: sprintLabel(product.sprint_id),
       productStatus: toProductStatus(product.status, "published"),
     });
   }
 
-  const matchingStatusAndSource = items.filter((item) => {
+  const matchingBaseFilters = items.filter((item) => {
     if (filter.status === "pending_review" && item.kind !== "new_submission") return false;
     if (filter.status === "revision" && item.kind !== "revision") return false;
     if (filter.source && item.sourceCode !== filter.source) return false;
+    if (filter.sprint !== undefined && item.sprintId !== filter.sprint) return false;
     return true;
   });
 
-  const owners = collectOwnerOptions(matchingStatusAndSource);
+  const owners = collectOwnerOptions(matchingBaseFilters);
   const filtered = filter.owner
-    ? matchingStatusAndSource.filter((item) => item.ownerUserId === filter.owner)
-    : matchingStatusAndSource;
+    ? matchingBaseFilters.filter((item) => item.ownerUserId === filter.owner)
+    : matchingBaseFilters;
 
   return { items: filtered.sort(compareSubmittedAtAsc), owners };
 }

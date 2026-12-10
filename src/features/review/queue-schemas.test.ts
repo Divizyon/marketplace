@@ -46,7 +46,23 @@ describe("parseReviewQueueFilter", () => {
     expect(parseReviewQueueFilter({ owner: "" })).toEqual({});
   });
 
-  it("sprint ve team parametrelerini okumaz", () => {
-    expect(parseReviewQueueFilter({ sprint: "12", team: "ekip-1" })).toEqual({});
+  it("TS-F2.1-008: geçerli sprint kimliğini sayıya çevirir", () => {
+    const filter = parseReviewQueueFilter({ sprint: " 12 " });
+    expect(filter).toEqual({ sprint: 12 });
+    expect(hasActiveReviewFilters(filter)).toBe(true);
+    expect(parseReviewQueueFilter({ sprint: ["4", "5"] })).toEqual({ sprint: 4 });
+  });
+
+  it("TS-F2.1-008: geçersiz sprint değerlerini yok sayar", () => {
+    for (const sprint of ["0", "-1", "abc", "4.5", "012", "1e3", "", "1234567890123456"]) {
+      expect(parseReviewQueueFilter({ sprint })).toEqual({});
+    }
+    expect(parseReviewQueueFilter({ sprint: "123456789012345" })).toEqual({
+      sprint: 123456789012345,
+    });
+  });
+
+  it("team parametresini okumaz", () => {
+    expect(parseReviewQueueFilter({ team: "ekip-1" })).toEqual({});
   });
 });
