@@ -114,3 +114,32 @@ describe("UnpublishProductDialog", () => {
     expect(reason).toHaveAccessibleDescription(/Gerekçe en az 20 karakter olmalı/);
   });
 });
+
+describe("UnpublishProductDialog · kendi ekibi (PO 10 Ara)", () => {
+  it("disabled_reason_id ile düğme aria-disabled, açıklamaya bağlı; pencere açılmaz, action çağrılmaz", async () => {
+    const action = vi.fn<UnpublishProductAction>();
+    render(
+      <>
+        <UnpublishProductDialog
+          product_name="Örnek Ürün"
+          status="published"
+          action={action}
+          disabled_reason_id="own-team-note"
+        />
+        <p id="own-team-note">Kendi ekibinizin ürünü için karar veremezsiniz</p>
+      </>,
+    );
+    const user = userEvent.setup();
+    expect(open_button()).toHaveAttribute("aria-disabled", "true");
+    expect(open_button()).toHaveAttribute(
+      "title",
+      "Kendi ekibinizin ürünü için karar veremezsiniz",
+    );
+    expect(open_button()).toHaveAccessibleDescription(
+      "Kendi ekibinizin ürünü için karar veremezsiniz",
+    );
+    await user.click(open_button());
+    expect(screen.queryByRole("dialog", { hidden: true })).toBeNull();
+    expect(action).not.toHaveBeenCalled();
+  });
+});

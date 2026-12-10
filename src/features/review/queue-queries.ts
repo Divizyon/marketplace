@@ -1,4 +1,5 @@
 import "server-only";
+import { requireUser } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { fail, ok, type Result } from "@/shared/result";
 import { listStartedSprints } from "@/shared/sprints/queries";
@@ -96,6 +97,30 @@ async function fetchOwnersByProductId(
 }
 
 /**
+ * Oturumdaki kişinin ekibinde olduğu ürünler ("Kendi ekibiniz" rozeti · PO 10 Ara). Rozet
+ * bilgilendirmedir; asıl koruma karar action'larında ve DB'dedir. Okunamazsa boş küme, kuyruk
+ * kırılmaz.
+ */
+async function fetchOwnTeamProductIds(
+  supabase: ServerSupabase,
+  productIds: string[],
+): Promise<Set<string>> {
+  if (productIds.length === 0) return new Set();
+  const user = await requireUser();
+  const { data, error } = await supabase
+    .schema("marketplace")
+    .from("product_members")
+    .select("product_id")
+    .eq("user_id", user.id)
+    .in("product_id", productIds);
+  if (error) {
+    console.error("[review] fetchOwnTeamProductIds (product_members):", error.message);
+    return new Set();
+  }
+  return new Set(data.map((m) => m.product_id));
+}
+
+/**
  * İnceleme kuyruğunu okur. Çağırandan önce `requireProgramTeam()` yetki kontrolü yapılmış olmalıdır.
  *
  * Sprint filtresi seçenekleri ürün formuyla aynı başlamış sprint listesidir (`shared/sprints`,
@@ -172,7 +197,10 @@ export async function listReviewQueue(
   const allProductIds = Array.from(
     new Set([...pendingProducts.map((p) => p.id), ...revisionProducts.map((p) => p.id)]),
   );
-  const ownersByProductId = await fetchOwnersByProductId(supabase, allProductIds);
+  const [ownersByProductId, ownTeamProductIds] = await Promise.all([
+    fetchOwnersByProductId(supabase, allProductIds),
+    fetchOwnTeamProductIds(supabase, allProductIds),
+  ]);
   const sourceLabelsByCode = new Map(sources.map((s) => [s.code, s.label]));
   const sprints = sprintsResult.ok ? sprintsResult.data : null;
   const sprintLabelsById = new Map((sprints ?? []).map((s) => [s.id, s.label]));
@@ -191,5 +219,11 @@ export async function listReviewQueue(
     filter: appliedFilter,
   });
 
-  return ok({ items, sources, owners, sprints, filter: appliedFilter });
+  return ok({
+    items: items.map((item) => ({ ...item, isOwnTeam: ownTeamProductIds.has(item.productId) })),
+    sources,
+    owners,
+    sprints,
+    filter: appliedFilter,
+  });
 }

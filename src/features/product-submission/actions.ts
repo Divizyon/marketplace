@@ -1,7 +1,12 @@
 "use server";
 
 import type { PostgrestError } from "@supabase/supabase-js";
-import { requireProductCreator, requireProductMember } from "@/lib/auth/permissions";
+import {
+  hasPermissionHint,
+  PRODUCT_CREATOR_REQUIRED,
+  requireProductCreator,
+  requireProductMember,
+} from "@/lib/auth/permissions";
 import { getSessionUser } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { getEditMode } from "./edit-rules";
@@ -59,7 +64,7 @@ export async function saveDraft(
   const { id, current } = version;
 
   if (current) await requireProductMember(current.id);
-  else await requireProductCreator();
+  else if (!(await ensureProductCreator())) return { error: PRODUCT_CREATOR_REQUIRED };
 
   // Sabit liste kontrolü sunucuda, veritabanındaki seçeneklere göre yapılır (ekran atlansa da).
   const options = await listProductFormOptions();
@@ -179,6 +184,20 @@ function same_draft_values(submitted: ProductDraft, saved: ProductDraft) {
 }
 
 /** Mevcut taslak bilgisi her yanıtta geri döner: hata sonrası tekrar kaydetmek yeni ürün açmaz. */
+/**
+ * AC-1.1.1-09: çekirdek katılımcı listesinde olmayan kişi formda anlaşılır mesaj görür (çökme yok).
+ * Yalnız yetki reddi yakalanır; yönlendirme ve sorgu hatası olduğu gibi fırlar.
+ */
+async function ensureProductCreator(): Promise<boolean> {
+  try {
+    await requireProductCreator();
+    return true;
+  } catch (e) {
+    if (e instanceof Error && e.message === PRODUCT_CREATOR_REQUIRED) return false;
+    throw e;
+  }
+}
+
 function keep(current: DraftVersion | null, state: SaveDraftState): SaveDraftState {
   return current ? { product: current, ...state } : state;
 }
@@ -188,6 +207,9 @@ function toState(result: DraftProductResult, current: DraftVersion | null): Save
 
   if (result.ok) return { success: true, product: result.data };
   if (result.kind === "conflict") return keep(current, { error: SAVE_DRAFT_MESSAGES.conflict });
+  // Sayfa açıkken listeden çıkarılan kişi: create_draft_product 42501 + core_participant_required.
+  if (hasPermissionHint(result.error, "core_participant_required"))
+    return keep(current, { error: PRODUCT_CREATOR_REQUIRED });
   if (isSlugConflict(result.error))
     return keep(current, { fieldErrors: { slug: SLUG_TAKEN_ERROR } });
   // Veritabanı 5'ten fazla etikette check_violation döner; iç hata metni kullanıcıya gösterilmez.

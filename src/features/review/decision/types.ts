@@ -1,4 +1,5 @@
 import type { FormState } from "@/shared/result";
+import { OWN_TEAM_PRODUCT } from "../own_team";
 
 /**
  * Program Ekibi kararı (T-020 onay · T-021 ret) form durumu.
@@ -24,6 +25,7 @@ export const DECISION_MESSAGES = {
   notFound: "Ürün bulunamadı.",
   stale: "Başvuru artık incelemeye açık değil. Sayfayı yenileyin.",
   forbidden: "Bu ürün için yayın veya geri çevirme yetkiniz yok.",
+  ownTeamProduct: OWN_TEAM_PRODUCT,
   unauthenticated: "Oturumunuz sona ermiş. Yeniden giriş yapıp tekrar deneyin.",
   // Anahtar yoksa onay kapalıdır; RPC çağrılmaz (sözleşme · Anahtar).
   approvalUnavailable: "Yayın onayı şu anda kullanılamıyor.",

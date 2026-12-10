@@ -13,7 +13,11 @@ vi.mock("@/lib/auth/session", () => ({
 
 const requireProductCreator = vi.fn();
 const requireProductMember = vi.fn();
+const PRODUCT_CREATOR_REQUIRED = "Yeni ürün oluşturma yetkiniz yok (test).";
 vi.mock("@/lib/auth/permissions", () => ({
+  PRODUCT_CREATOR_REQUIRED,
+  hasPermissionHint: (e: { code?: string; hint?: string } | null, hint: string) =>
+    e?.code === "42501" && e.hint === hint,
   requireProductCreator: () => requireProductCreator(),
   requireProductMember: (id: string) => requireProductMember(id),
 }));
@@ -408,10 +412,27 @@ describe("saveDraft · yayından kaldırılmış ürün (AC-2.5.2-01)", () => {
 });
 
 describe("saveDraft · yetki (AC-1.1.1-09)", () => {
-  it("oluşturma yetkisi yoksa yazmaz", async () => {
-    requireProductCreator.mockRejectedValue(new Error("yetkisiz"));
-    await expect(save(fresh({ name: "Ürün" }))).rejects.toThrow("yetkisiz");
+  it("çekirdek katılımcı değilse yazmaz, anlaşılır mesaj döner (fırlatmaz)", async () => {
+    requireProductCreator.mockRejectedValue(new Error(PRODUCT_CREATOR_REQUIRED));
+    await expect(save(fresh({ name: "Ürün" }))).resolves.toEqual({
+      error: PRODUCT_CREATOR_REQUIRED,
+    });
     expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("yetki sorgusu hatası yetki reddi gibi gösterilmez", async () => {
+    requireProductCreator.mockRejectedValue(new Error("Yetki kontrolü yapılamadı: x"));
+    await expect(save(fresh({ name: "Ürün" }))).rejects.toThrow("Yetki kontrolü yapılamadı");
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("create_draft_product 42501 + core_participant_required → aynı mesaj", async () => {
+    rpcResults.create_draft_product = {
+      data: null,
+      error: { code: "42501", hint: "core_participant_required", message: "x" },
+    };
+    const state = await save(fresh({ name: "Ürün" }));
+    expect(state.error).toBe(PRODUCT_CREATOR_REQUIRED);
   });
 
   it("ürün ekibinde değilse güncellemez", async () => {

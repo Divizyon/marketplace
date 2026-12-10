@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { ProductForm } from "@/features/product-submission/components/ProductForm";
 import { listProductFormOptions } from "@/features/product-submission/queries";
-import { canCreateProduct } from "@/lib/auth/permissions";
+import { canCreateProduct, PRODUCT_CREATOR_REQUIRED } from "@/lib/auth/permissions";
 import { requireUser } from "@/lib/auth/session";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
 
@@ -24,7 +24,7 @@ async function Content() {
   const user = await requireUser("/products/new");
   // AC-1.1.1-09: doğrudan adrese giren yetkisiz kullanıcı formu görmez. saveDraft ayrıca kontrol eder.
   if (!(await canCreateProduct())) {
-    return <ErrorMessage message="Yeni ürün oluşturma yetkiniz yok." />;
+    return <ErrorMessage message={PRODUCT_CREATOR_REQUIRED} />;
   }
   const options = await listProductFormOptions();
   if (!options.ok) return <ErrorMessage message={options.error} />;

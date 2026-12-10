@@ -19,8 +19,11 @@ Başlamadan önce gerekenler:
 ## Taslak kaydı (T-002) · bekleyen bağımlılıklar
 
 - `lib/auth/permissions.ts`: `requireProductMember` gövdesi (Tech Lead, şemaya bağlı). Yazılana kadar
-  taslağın ikinci kaydı (güncelleme) hata fırlatır. `canCreateProduct` ve `requireProductCreator` yazıldı
-  (oturum kontrolü, Tech Lead onayı 5 Ara).
+  taslağın ikinci kaydı (güncelleme) hata fırlatır. `canCreateProduct` ve `requireProductCreator`
+  `marketplace.can_create_product()` çağırır: oluşturma ölçütü "Çekirdek katılımcı listesi"dir (PO 10 Ara,
+  AC-1.1.1-09; divizyon-veri #196). Buton, `/products/new` ve `saveDraft` aynı kuralı kullanır; listede
+  olmayan kişi `PRODUCT_CREATOR_REQUIRED` mesajını görür. `create_draft_product`'ın 42501 +
+  `hint = core_participant_required` hatası da aynı mesaja çevrilir (`actions.ts · toState`).
 - `marketplace.create_draft_product` ve `update_draft_product`: imzalar Tech Lead yorumundan, şema PR'ında
   doğrulanacak (`rpc.ts` başındaki not). `npm run db:types` sonrası `rpc.ts`'teki yerel tip ve cast silinir.
 - Slug biçimi (`SLUG_PATTERN`, `shared/product-rules/fields.ts`) Tech Lead onaylı; uzunluk (`SLUG_LIMITS`, 3–60) hâlâ karar bekleyen varsayım.

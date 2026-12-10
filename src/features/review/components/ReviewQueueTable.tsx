@@ -3,6 +3,7 @@ import { formatDate } from "@/shared/format";
 import { MATURITY_LABELS, PRODUCT_STATUS_LABELS } from "@/shared/product-status";
 import { getReviewItemHref } from "../queue";
 import type { ReviewQueueItem } from "../queue-types";
+import { OwnTeamBadge } from "./own_team_notice";
 
 type ReviewQueueTableProps = {
   items: ReviewQueueItem[];
@@ -78,6 +79,7 @@ export function ReviewQueueTable({ items }: ReviewQueueTableProps) {
                   {item.kind === "revision" ? (
                     <span className="badge">Güncelleme incelemede</span>
                   ) : null}
+                  {item.isOwnTeam ? <OwnTeamBadge /> : null}
                 </div>
               </td>
             </tr>

@@ -58,6 +58,41 @@ async function confirm_approval(user: ReturnType<typeof userEvent.setup>) {
 const reject_button = () => screen.getByRole("button", { name: "Geri çevir" });
 const submit_reject = () => screen.getByRole("button", { name: "Geri çevirmeyi gönder" });
 
+describe("DecisionPanel · kendi ekibinin ürünü (PO 10 Ara · T-002)", () => {
+  const OWN = "Kendi ekibinizin ürünü için karar veremezsiniz";
+
+  it("iki düğme aria-disabled, odaklanabilir; title ve aria-describedby görünür açıklamaya bağlı", async () => {
+    render(<DecisionPanel target={null} own_team />);
+    const user = userEvent.setup();
+    const note = screen.getByText(OWN);
+    for (const button of [approve_button(), reject_button()]) {
+      expect(button).toHaveAttribute("aria-disabled", "true");
+      expect(button).not.toBeDisabled();
+      expect(button).toHaveAttribute("title", OWN);
+      expect(button).toHaveAccessibleDescription(OWN);
+      expect(button.getAttribute("aria-describedby")).toBe(note.id);
+    }
+    await user.tab();
+    expect(approve_button()).toHaveFocus();
+  });
+
+  it("tıklama pencere ya da ret formu açmaz", async () => {
+    render(<DecisionPanel target={null} own_team />);
+    const user = userEvent.setup();
+    await user.click(approve_button());
+    await user.click(reject_button());
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByRole("textbox")).toBeNull();
+  });
+
+  it("kendi ekibi değilse açıklama yok, diğer pasif durum değişmez", () => {
+    render(<DecisionPanel target={null} />);
+    expect(screen.queryByText(OWN)).toBeNull();
+    expect(approve_button()).toBeDisabled();
+    expect(approve_button()).not.toHaveAttribute("title");
+  });
+});
+
 describe("DecisionPanel", () => {
   it("target yoksa (başvuru incelemede değil) iki düğme de pasif, form açılmaz", () => {
     render(<DecisionPanel target={null} />);

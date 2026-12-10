@@ -5,13 +5,20 @@ import {
   unarchive_product,
   unpublish_product,
 } from "./actions";
+import { OWN_TEAM_PRODUCT } from "./own_team";
 
-const { createClient, requireProgramTeam, revalidatePath } = vi.hoisted(() => ({
+const { createClient, requireProgramTeam, isProductMember, revalidatePath } = vi.hoisted(() => ({
   createClient: vi.fn(),
   requireProgramTeam: vi.fn(),
+  isProductMember: vi.fn(),
   revalidatePath: vi.fn(),
 }));
-vi.mock("@/lib/auth/permissions", () => ({ requireProgramTeam }));
+vi.mock("@/lib/auth/permissions", () => ({
+  requireProgramTeam,
+  isProductMember,
+  hasPermissionHint: (e: { code?: string; hint?: string } | null, hint: string) =>
+    e?.code === "42501" && e.hint === hint,
+}));
 vi.mock("@/lib/supabase/server", () => ({ createClient }));
 vi.mock("next/cache", () => ({ revalidatePath }));
 vi.mock("server-only", () => ({}));
@@ -35,6 +42,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.spyOn(console, "error").mockImplementation(() => {});
   requireProgramTeam.mockResolvedValue(undefined);
+  isProductMember.mockResolvedValue(false);
   createClient.mockResolvedValue({ schema });
   rpc.mockResolvedValue({ data: NEW_UPDATED_AT, error: null });
   query.maybeSingle.mockResolvedValue({ data: null, error: null });
@@ -95,6 +103,26 @@ describe("unpublish_product action", () => {
       error: NO_ACCESS,
     });
     expect(revalidatePath).not.toHaveBeenCalled();
+  });
+
+  it("kendi ekibinin ürünü: RPC çağrılmaz, PO metni döner ve liste yenilenir", async () => {
+    isProductMember.mockResolvedValue(true);
+    expect(await unpublish_product(PRODUCT_ID, UPDATED_AT, {}, REASON)).toEqual({
+      error: OWN_TEAM_PRODUCT,
+    });
+    expect(isProductMember).toHaveBeenCalledWith(PRODUCT_ID);
+    expect(rpc).not.toHaveBeenCalled();
+    expect(revalidatePath).toHaveBeenCalledWith("/review/published");
+  });
+
+  it('RPC 42501 + own_team_product → PO metni ("yetkiniz yok" değil)', async () => {
+    rpc.mockResolvedValue({
+      data: null,
+      error: { code: "42501", hint: "own_team_product", message: "x" },
+    });
+    expect(await unpublish_product(PRODUCT_ID, UPDATED_AT, {}, REASON)).toEqual({
+      error: OWN_TEAM_PRODUCT,
+    });
   });
 
   describe("RPC NULL dönerse", () => {
@@ -168,6 +196,20 @@ describe.each([
     requireProgramTeam.mockRejectedValue(new Error("Program Ekibi yetkisi gerekiyor."));
     await expect(action(PRODUCT_ID, UPDATED_AT)).rejects.toThrow("Program Ekibi yetkisi");
     expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("kendi ekibinin ürünü: RPC çağrılmaz, PO metni döner", async () => {
+    isProductMember.mockResolvedValue(true);
+    expect(await action(PRODUCT_ID, UPDATED_AT)).toEqual({ error: OWN_TEAM_PRODUCT });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("RPC 42501 + own_team_product → PO metni; hint'siz 42501 yetki mesajı kalır", async () => {
+    rpc.mockResolvedValueOnce({
+      data: null,
+      error: { code: "42501", hint: "own_team_product", message: "x" },
+    });
+    expect(await action(PRODUCT_ID, UPDATED_AT)).toEqual({ error: OWN_TEAM_PRODUCT });
   });
 
   it("42501 yetki hatasına, diğer RPC hatası genel mesaja çevrilir; yenileme yoktur", async () => {

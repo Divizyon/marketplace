@@ -8,9 +8,11 @@ const requireUser = vi.fn();
 vi.mock("@/lib/auth/session", () => ({ requireUser: () => requireUser() }));
 const requireProgramTeam = vi.fn();
 const canDecideMarketplaceProducts = vi.fn();
+const isProductMember = vi.fn();
 vi.mock("@/lib/auth/permissions", () => ({
   requireProgramTeam: () => requireProgramTeam(),
   canDecideMarketplaceProducts: () => canDecideMarketplaceProducts(),
+  isProductMember: (id: string) => isProductMember(id),
 }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({}) }));
 
@@ -82,6 +84,7 @@ beforeEach(() => {
   requireUser.mockResolvedValue({ id: USER_ID });
   requireProgramTeam.mockResolvedValue(undefined);
   canDecideMarketplaceProducts.mockResolvedValue(true);
+  isProductMember.mockResolvedValue(false);
   serverEnv.mockReturnValue({ MARKETPLACE_APPROVAL_PROOF_KEY: PROOF_KEY });
   checkLink.mockResolvedValue("ok");
   get_publish_candidate.mockResolvedValue({
@@ -420,5 +423,52 @@ describe("reject_product_revision", () => {
     await expect(
       reject_product_revision(REVISION_ID, RV1, {}, { reason: REASON }),
     ).resolves.toEqual({ error: STALE, stale: true });
+  });
+});
+
+describe("kendi ekibinin ürünü (PO 10 Ara · T-002)", () => {
+  const OWN_TEAM = { error: "Kendi ekibinizin ürünü için karar veremezsiniz" };
+
+  it("dört action'da ön kontrol: RPC ve bağlantı kontrolü çağrılmaz, PO metni döner", async () => {
+    isProductMember.mockResolvedValue(true);
+
+    await expect(publish_product(PRODUCT_ID, V1, {}, true)).resolves.toEqual(OWN_TEAM);
+    await expect(approve_product_revision(REVISION_ID, RV1, {}, true)).resolves.toEqual(OWN_TEAM);
+    await expect(reject_product(PRODUCT_ID, V1, {}, { reason: REASON })).resolves.toEqual(OWN_TEAM);
+    await expect(
+      reject_product_revision(REVISION_ID, RV1, {}, { reason: REASON }),
+    ).resolves.toEqual(OWN_TEAM);
+
+    expect(isProductMember).toHaveBeenCalledTimes(4);
+    expect(isProductMember).toHaveBeenCalledWith(PRODUCT_ID);
+    expect(checkLink).not.toHaveBeenCalled();
+    expect(call_publish_product).not.toHaveBeenCalled();
+    expect(call_approve_product_revision).not.toHaveBeenCalled();
+    expect(call_reject_product).not.toHaveBeenCalled();
+    expect(call_reject_product_revision).not.toHaveBeenCalled();
+    expect(revalidatePath).toHaveBeenCalledWith(`/products/${PRODUCT_ID}`);
+    expect(notify_decision).not.toHaveBeenCalled();
+  });
+
+  it('RPC own_team_product → PO metni ("oturum sona erdi" değil); bildirim yok', async () => {
+    const own = { ok: false, kind: "own_team_product" };
+    call_publish_product.mockResolvedValue(own);
+    call_approve_product_revision.mockResolvedValue(own);
+    call_reject_product.mockResolvedValue(own);
+    call_reject_product_revision.mockResolvedValue(own);
+
+    await expect(publish_product(PRODUCT_ID, V1, {}, true)).resolves.toEqual(OWN_TEAM);
+    await expect(approve_product_revision(REVISION_ID, RV1, {}, true)).resolves.toEqual(OWN_TEAM);
+    await expect(reject_product(PRODUCT_ID, V1, {}, { reason: REASON })).resolves.toEqual(OWN_TEAM);
+    await expect(
+      reject_product_revision(REVISION_ID, RV1, {}, { reason: REASON }),
+    ).resolves.toEqual(OWN_TEAM);
+    expect(afterTasks).toHaveLength(0);
+  });
+
+  it("revizyon reddinde ürün kimliği RPC'den önce okunur", async () => {
+    await reject_product_revision(REVISION_ID, RV1, {}, { reason: REASON });
+    expect(get_revision_candidate).toHaveBeenCalledBefore(call_reject_product_revision);
+    expect(isProductMember).toHaveBeenCalledBefore(call_reject_product_revision);
   });
 });
