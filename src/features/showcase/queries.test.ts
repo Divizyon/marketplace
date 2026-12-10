@@ -51,6 +51,7 @@ const EMPTY_QUERY: ShowcaseQuery = {
   platform: [],
   source: [],
   technology: [],
+  sprint: [],
   sort: "newest",
   page: 1,
 };
@@ -87,6 +88,7 @@ describe("listPublishedProducts", () => {
       p_platforms: [],
       p_sources: [],
       p_technologies: [],
+      p_sprints: [],
       p_sort: "newest",
       p_limit: 13,
       p_offset: 0,
@@ -103,6 +105,7 @@ describe("listPublishedProducts", () => {
       platform: [],
       source: ["hackathon"],
       technology: ["react", "next_js"],
+      sprint: ["12", "7"],
       sort: "name",
       page: 1,
     };
@@ -115,6 +118,7 @@ describe("listPublishedProducts", () => {
       p_platforms: [],
       p_sources: ["hackathon"],
       p_technologies: ["react", "next_js"],
+      p_sprints: [12, 7],
       p_sort: "name",
       p_limit: 13,
       p_offset: 0,
@@ -144,6 +148,7 @@ describe("listPublishedProducts", () => {
       platform: [],
       source: [],
       technology: [],
+      sprint: [],
       sort: "name",
       page: 1,
     });
@@ -235,13 +240,24 @@ describe("listPublishedProducts", () => {
 });
 
 describe("listShowcaseFilterOptions", () => {
-  it("beş sözlüğü sözlük sırasıyla okur ve seçeneklere çevirir", async () => {
+  it("beş sözlüğü sözlük sırasıyla, sprintleri en yeniden eskiye okur ve seçeneklere çevirir", async () => {
     query.order
       .mockResolvedValueOnce({ data: [{ code: "web", label: "Web" }], error: null })
       .mockResolvedValueOnce({ data: [{ code: "beta", label: "Beta" }], error: null })
       .mockResolvedValueOnce({ data: [], error: null })
       .mockResolvedValueOnce({ data: [{ code: "hackathon", label: "Hackathon" }], error: null })
-      .mockResolvedValueOnce({ data: [{ code: "react", label: "React" }], error: null });
+      .mockResolvedValueOnce({ data: [{ code: "react", label: "React" }], error: null })
+      // Sprint sorgusu iki sıralama alır: ilki zinciri sürdürür, ikincisi sonucu verir.
+      .mockReturnValueOnce(query)
+      .mockResolvedValueOnce({
+        data: [
+          { id: 12, name: "Sprint 3" },
+          { id: null, name: "Kimliksiz" },
+          { id: 13, name: null },
+          { id: 7, name: "Sprint 2" },
+        ],
+        error: null,
+      });
 
     await expect(listShowcaseFilterOptions()).resolves.toEqual({
       ok: true,
@@ -251,6 +267,10 @@ describe("listShowcaseFilterOptions", () => {
         platform: [],
         source: [{ value: "hackathon", label: "Hackathon" }],
         technology: [{ value: "react", label: "React" }],
+        sprint: [
+          { value: "12", label: "Sprint 3" },
+          { value: "7", label: "Sprint 2" },
+        ],
       },
     });
     expect(from.mock.calls).toEqual([
@@ -259,9 +279,31 @@ describe("listShowcaseFilterOptions", () => {
       ["platforms"],
       ["sources"],
       ["technologies"],
+      ["public_showcase_sprints"],
     ]);
     expect(query.select).toHaveBeenCalledWith("code, label");
+    expect(query.select).toHaveBeenCalledWith("id, name");
     expect(query.order).toHaveBeenCalledWith("position");
+    expect(query.order.mock.calls.slice(5)).toEqual([
+      ["starts_on", { ascending: false }],
+      ["id", { ascending: false }],
+    ]);
+  });
+
+  it("sprintler okunamazsa kullanıcı mesajı döner", async () => {
+    query.order
+      .mockResolvedValueOnce({ data: [], error: null })
+      .mockResolvedValueOnce({ data: [], error: null })
+      .mockResolvedValueOnce({ data: [], error: null })
+      .mockResolvedValueOnce({ data: [], error: null })
+      .mockResolvedValueOnce({ data: [], error: null })
+      .mockReturnValueOnce(query)
+      .mockResolvedValueOnce({ data: null, error: { message: "permission denied" } });
+
+    await expect(listShowcaseFilterOptions()).resolves.toEqual({
+      ok: false,
+      error: "Filtreler şu an yüklenemiyor.",
+    });
   });
 
   it("bir sözlük okunamazsa kullanıcı mesajı döner", async () => {

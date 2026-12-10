@@ -1030,6 +1030,16 @@ export type Database = {
           },
         ]
       }
+      public_showcase_sprints: {
+        Row: {
+          ends_on: string | null
+          id: number | null
+          name: string | null
+          starts_on: string | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
     }
     Functions: {
       active_program_start: { Args: { p_date: string }; Returns: string }
@@ -1131,6 +1141,7 @@ export type Database = {
           p_query?: string
           p_sort?: string
           p_sources?: string[]
+          p_sprints?: number[]
           p_technologies?: string[]
         }
         Returns: {

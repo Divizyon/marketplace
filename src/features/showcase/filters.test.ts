@@ -30,6 +30,11 @@ const options: FilterOptions = {
     { value: "react", label: "React" },
     { value: "next_js", label: "Next.js" },
   ],
+  // Sprint seçenekleri en yeni sprint önce gelir (queries.ts · listShowcaseFilterOptions).
+  sprint: [
+    { value: "12", label: "Sprint 3" },
+    { value: "7", label: "Sprint 2" },
+  ],
 };
 
 const empty: ShowcaseQuery = {
@@ -39,6 +44,7 @@ const empty: ShowcaseQuery = {
   platform: [],
   source: [],
   technology: [],
+  sprint: [],
   sort: "newest",
   page: 1,
 };
@@ -72,6 +78,12 @@ describe("parseShowcaseQuery", () => {
     expect(
       parseShowcaseQuery({ technology: ["next_js", "yok", "react", "next_js", "web"] }, options),
     ).toEqual({ ...empty, technology: ["react", "next_js"] });
+  });
+
+  it("sprinti çoklu seçimle okur, seçenek sırasına dizer, listede olmayan kimliği atar (T-061)", () => {
+    expect(
+      parseShowcaseQuery({ sprint: ["7", "99", "12", "7", "abc", "web", "07"] }, options),
+    ).toEqual({ ...empty, sprint: ["12", "7"] });
   });
 });
 
@@ -136,6 +148,23 @@ describe("aktif filtre adresleri (AC-3.4.1-02)", () => {
     expect(withoutAllFilters(withTech)).toBe("/?sort=name");
     expect(withoutSearchAndFilters({ ...withTech, q: "harita" })).toBe("/?sort=name");
     expect(hasActiveFilters({ ...empty, technology: ["react"] })).toBe(true);
+  });
+
+  it("sprint seçimi adrese yazılır, okunan adres aynı adresi üretir (T-061, AC-3.4.1-03)", () => {
+    const href = "/?source=hackathon&technology=react&sprint=12&sprint=7&sort=name";
+    const params = new URLSearchParams(href.slice(2));
+    const raw = Object.fromEntries([...params.keys()].map((k) => [k, params.getAll(k)]));
+    expect(showcaseHref(parseShowcaseQuery(raw, options))).toBe(href);
+  });
+
+  it("sprint etiketi tek değeri kaldırır; temizle ve sıfırla sprinti de kaldırır", () => {
+    const withSprint: ShowcaseQuery = { ...query, sprint: ["12", "7"] };
+    expect(withoutFilter(withSprint, "sprint", "12")).toBe(
+      "/?category=web&category=mobile&maturity=beta&sprint=7&sort=name",
+    );
+    expect(withoutAllFilters(withSprint)).toBe("/?sort=name");
+    expect(withoutSearchAndFilters({ ...withSprint, q: "harita" })).toBe("/?sort=name");
+    expect(hasActiveFilters({ ...empty, sprint: ["12"] })).toBe(true);
   });
 
   it("aktif filtre varlığını sıralamadan bağımsız söyler", () => {
@@ -281,6 +310,20 @@ describe("sözlüğü beklemeden okunan seçim (AC-3.4.2-02 · hız)", () => {
     const raw = { category: ["mobile", "web"], technology: ["react"], q: "a" };
     const unchecked = parseUncheckedShowcaseQuery(raw)!;
     expect(sameFilters(unchecked, parseShowcaseQuery(raw, options))).toBe(true);
+  });
+
+  it("sayı olmayan sprint değeri sorguya gitmez; seçim doğrulanmış seçimle aynı kalır", () => {
+    const raw = { sprint: ["12", "abc", "-1", "0", "1.5", "07", "9".repeat(16)] };
+    const unchecked = parseUncheckedShowcaseQuery(raw)!;
+    expect(unchecked.sprint).toEqual(["12"]);
+    expect(sameFilters(unchecked, parseShowcaseQuery(raw, options))).toBe(true);
+  });
+
+  it("listede olmayan sprint kimliği varsa seçim farklıdır (çağıran sözlüğü bekler)", () => {
+    const raw = { sprint: ["12", "99"] };
+    const unchecked = parseUncheckedShowcaseQuery(raw)!;
+    expect(unchecked.sprint).toEqual(["12", "99"]);
+    expect(sameFilters(unchecked, parseShowcaseQuery(raw, options))).toBe(false);
   });
 
   it("bilinmeyen değer atıldıysa seçim farklıdır", () => {

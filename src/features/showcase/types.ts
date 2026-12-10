@@ -20,15 +20,18 @@ export type ShowcaseProduct = {
  */
 export type ShowcaseLink = ProductDetailLink & { link_type: LinkType; label: string };
 
-/** Vitrin filtreleri (US-3.4.1). Sprint yok: filters.ts başındaki not. */
-export type FilterKey = "category" | "maturity" | "platform" | "source" | "technology";
+/** Vitrin filtreleri (US-3.4.1). Sprint'in değerleri sözlük kodu değil, sprint kimliğidir. */
+export type FilterKey = "category" | "maturity" | "platform" | "source" | "technology" | "sprint";
 
 /** Sıralama seçenekleri (AC-3.4.1-01): En Yeni, Son Güncellenen, Ada Göre (A–Z). */
 export type SortKey = "newest" | "updated" | "name";
 
 export type FilterOption = { value: string; label: string };
 
-/** Filtre seçenekleri; marketplace sözlük tablolarından, sözlükteki sırayla gelir. */
+/**
+ * Filtre seçenekleri; marketplace sözlük tablolarından, sözlükteki sırayla gelir. Sprint seçenekleri
+ * `public_showcase_sprints` görünümünden, en yeni sprint önce gelir.
+ */
 export type FilterOptions = Record<FilterKey, FilterOption[]>;
 
 /**
