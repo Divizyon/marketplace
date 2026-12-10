@@ -11,6 +11,7 @@ import {
 } from "react";
 import { unstable_rethrow, useRouter } from "next/navigation";
 import { formatDate } from "@/shared/format";
+import { MarkdownDescription } from "@/shared/product-detail/MarkdownDescription";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
 import { TextField } from "@/shared/ui/TextField";
 import { checkDraftTarget, saveDraft } from "../actions";
@@ -498,8 +499,13 @@ export function ProductForm({
           {preview ? (
             <div className="field">
               <span>Açıklama önizlemesi</span>
-              <div data-testid="description-preview" style={{ whiteSpace: "pre-wrap" }}>
-                {description.trim() ? description : <span className="muted">Açıklama boş.</span>}
+              {/* Vitrinle aynı bileşen ve güvenli alt küme (docs/kararlar.md · B-17). */}
+              <div data-testid="description-preview">
+                {description.trim() ? (
+                  <MarkdownDescription source={description} />
+                ) : (
+                  <span className="muted">Açıklama boş.</span>
+                )}
               </div>
               {/* Alan önizlemede gizli olsa da hatası görünmeli. */}
               {errorFor("description") ? (
@@ -507,10 +513,6 @@ export function ProductForm({
                   {errorFor("description")}
                 </p>
               ) : null}
-              {/* TODO: Markdown kütüphanesi seçilince güvenli alt kümeyle HTML'e çevrilecek. */}
-              <p className="muted">
-                Markdown biçimlendirmesi henüz gösterilmiyor; metin olduğu gibi görünür.
-              </p>
             </div>
           ) : null}
           <button

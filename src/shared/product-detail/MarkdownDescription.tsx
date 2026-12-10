@@ -1,4 +1,3 @@
-import "server-only";
 import Markdown from "react-markdown";
 import { checkHttpsUrl } from "@/shared/product-rules/links";
 
@@ -23,7 +22,10 @@ const allowedElements = [
   "ul",
 ];
 
-/** Ürün açıklamasını ADR v8 §4.1’deki güvenli Markdown alt kümesiyle gösterir. */
+/**
+ * Ürün açıklamasını ADR v8 §4.1’deki güvenli Markdown alt kümesiyle gösterir.
+ * Saf bileşendir: vitrin sunucuda, form açıklama önizlemesi istemcide aynı alt kümeyle çizer.
+ */
 export function MarkdownDescription({ source }: { source: string }) {
   return (
     <div className="stack" style={{ overflowWrap: "anywhere" }}>

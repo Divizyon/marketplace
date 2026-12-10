@@ -106,17 +106,75 @@ describe("ProductForm", () => {
     expect(screen.getByLabelText("Ad (3–60 karakter)")).toHaveAccessibleDescription("0/60");
   });
 
-  it("açıklamayı düz metin olarak önizler, HTML çalıştırmaz", async () => {
-    render(<ProductForm options={OPTIONS} newProductId={NEW_ID} />);
-    const text = "**kalın** <b>etiket</b>";
-    fireEvent.change(screen.getByLabelText("Açıklama (300–3.000 karakter)"), {
-      target: { value: text },
+  describe("açıklama önizlemesi (TS-F1.1-008)", () => {
+    async function preview_description(text: string) {
+      render(<ProductForm options={OPTIONS} newProductId={NEW_ID} />);
+      fireEvent.change(screen.getByLabelText("Açıklama (300–3.000 karakter)"), {
+        target: { value: text },
+      });
+      await userEvent.click(screen.getByRole("button", { name: "Önizle" }));
+      return screen.getByTestId("description-preview");
+    }
+
+    it("Markdown'u vitrinle aynı alt kümeyle biçimlendirir", async () => {
+      const preview = await preview_description(
+        [
+          "# Başlık",
+          "**kalın** ve *italik*",
+          "- birinci\n- ikinci",
+          "`kod`",
+          "[Rehber](https://example.com/docs)",
+        ].join("\n\n"),
+      );
+      expect(screen.getByRole("heading", { name: "Başlık", level: 2 })).toBeInTheDocument();
+      expect(preview.querySelector("h1")).toBeNull();
+      expect(preview.querySelector("strong")).toHaveTextContent("kalın");
+      expect(preview.querySelector("em")).toHaveTextContent("italik");
+      expect(preview.querySelectorAll("ul > li")).toHaveLength(2);
+      expect(preview.querySelector("code")).toHaveTextContent("kod");
+      expect(screen.getByRole("link", { name: "Rehber" })).toHaveAttribute(
+        "href",
+        "https://example.com/docs",
+      );
     });
-    await userEvent.click(screen.getByRole("button", { name: "Önizle" }));
-    const preview = screen.getByTestId("description-preview");
-    expect(preview).toHaveTextContent(text);
-    expect(preview.querySelector("b")).toBeNull();
-    expect(screen.getByText(/Markdown biçimlendirmesi henüz gösterilmiyor/)).toBeInTheDocument();
+
+    it("ham HTML, betik ve görsel üretmez; javascript: bağlantısının metnini korur", async () => {
+      const preview = await preview_description(
+        [
+          "<script>alert(1)</script>",
+          '<img src="x" onerror="alert(1)">',
+          "<b>etiket</b>",
+          "![Dış görsel](https://example.com/image.png)",
+          "[Tıkla](javascript:alert(1))",
+        ].join("\n\n"),
+      );
+      expect(preview.querySelector("script, img, b, a")).toBeNull();
+      expect(preview.innerHTML).not.toMatch(/onerror|javascript:/i);
+      expect(preview).toHaveTextContent("Tıkla");
+    });
+
+    it("Türkçe karakterleri bozmadan gösterir", async () => {
+      const preview = await preview_description("İ ı Ş ğ Ü ö Ç");
+      expect(preview).toHaveTextContent("İ ı Ş ğ Ü ö Ç");
+    });
+
+    it("boş açıklamada bilgi gösterir", async () => {
+      const preview = await preview_description("   ");
+      expect(preview).toHaveTextContent("Açıklama boş.");
+    });
+
+    it("eski 'henüz gösterilmiyor' notunu göstermez", async () => {
+      await preview_description("**kalın**");
+      expect(screen.queryByText(/henüz gösterilmiyor/)).toBeNull();
+    });
+
+    it("düzenlemeye dönünce yazılan metni korur", async () => {
+      const text = "# Başlık\n\n**kalın**";
+      await preview_description(text);
+      await userEvent.click(screen.getByRole("button", { name: "Düzenlemeye dön" }));
+      expect(screen.getByLabelText("Açıklama (300–3.000 karakter)")).toHaveValue(text);
+      expect(screen.queryByTestId("description-preview")).toBeNull();
+    });
   });
 
   it("en fazla 5 teknoloji seçtirir", async () => {
