@@ -1,0 +1,30 @@
+/*
+ * İnceleme kuyruğu filtre çubuğu (DESIGN.md · Filtre): panel zemini, kenarlık, --radius,
+ * iç boşluk --space-3 --space-4. Alanlar yatay dizilir, sığmazsa alta kayar.
+ */
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3) var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-panel);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+}
+
+/* Her seçim alanı eşit pay alır; dar ekranda tek sütuna iner. */
+.filter_field {
+  flex: 1 1 calc(var(--space-12) * 4);
+}
+
+/* Panel üzerinde amber yazı kullanılmaz (DESIGN.md · Renk kuralları); metin butonu metin renginde. */
+.filters .clear {
+  color: var(--color-text);
+}
+
+@media (max-width: 680px) {
+  .filter_field {
+    flex-basis: 100%;
+  }
+}

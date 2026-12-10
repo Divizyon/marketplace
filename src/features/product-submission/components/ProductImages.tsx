@@ -1,6 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, useTransition, type ChangeEvent } from "react";
+import { Button } from "@/shared/ui/Button";
+import form from "@/shared/ui/form.module.css";
+import { WarningIcon } from "@/shared/ui/icons";
+import layout from "@/shared/ui/layout.module.css";
+import { Notice } from "@/shared/ui/Notice";
 import { deleteProductImage, reorderGallery, type ImageActionResult } from "../image-actions";
 import {
   ACCEPTED_IMAGE_TYPES,
@@ -30,6 +35,7 @@ import {
 } from "../upload-client";
 import { CoverCropSelector } from "./CoverCropSelector";
 import { ImageUploadField, type UploadItemState } from "./ImageUploadField";
+import styles from "./ProductImages.module.css";
 
 type UploadItem = {
   key: string;
@@ -355,60 +361,64 @@ export function ProductImages({
   if (locked) return <LockedImages productId={productId} cover={cover} gallery={gallery} />;
 
   return (
-    <section className="stack" aria-labelledby="product-images-title" style={{ maxWidth: "40rem" }}>
+    <section className={styles.section} aria-labelledby="product-images-title">
       <h2 id="product-images-title">Görseller</h2>
-      <p className="muted">
+      <p className={layout.muted}>
         JPEG, PNG ya da WebP; dosya başına en fazla {formatMegabytes(MAX_IMAGE_BYTES)}. Uzun kenarı
         2.000 pikselden büyük görseller küçültülür; konum gibi üst veriler (EXIF) silinir.
       </p>
 
       {missing.length > 0 ? (
-        <div role="status" className="alert">
-          <p style={{ margin: 0 }}>İncelemeye göndermeden önce:</p>
-          <ul style={{ margin: 0 }}>
+        <Notice tone="info" role="status" title="İncelemeye göndermeden önce:">
+          <ul>
             {missing.map((message) => (
               <li key={message}>{message}</li>
             ))}
           </ul>
-        </div>
+        </Notice>
       ) : null}
 
       {actionError ? (
-        <p role="alert" className="field-error">
-          {actionError}
+        <p role="alert" className={form.error}>
+          <WarningIcon size={16} />
+          <span>{actionError}</span>
         </p>
       ) : null}
 
       {rejected.length > 0 ? (
-        <div role="alert" className="alert">
-          <ul style={{ margin: 0 }}>
+        <Notice tone="error" role="alert">
+          <ul>
             {rejected.map((message) => (
               <li key={message}>{message}</li>
             ))}
           </ul>
-        </div>
+        </Notice>
       ) : null}
 
-      <div className="stack" style={{ gap: "0.5rem" }}>
+      <div className={layout.stack_tight}>
         <h3>Kapak görseli (zorunlu)</h3>
-        <p className="muted">
+        <p className={form.help}>
           Vitrin kartında görünür. 16:9 oranında ve en az {COVER_MIN_SIZE.width}×
           {COVER_MIN_SIZE.height} piksel olmalı; farklı oranlı görselde 16:9 bir alan seçersiniz.
         </p>
         {cover ? (
           <>
             <Thumbnail productId={productId} image={cover} alt="Kapak görseli" />
-            <div style={{ display: "flex", gap: "0.5rem", alignItems: "center" }}>
-              <button type="button" onClick={() => removeImage(cover)} disabled={removeDisabled}>
+            <div className={form.actions}>
+              <Button
+                variant="secondary"
+                onClick={() => removeImage(cover)}
+                disabled={removeDisabled}
+              >
                 Kapağı sil
-              </button>
-              <span className="muted">
+              </Button>
+              <span className={form.help}>
                 Kapağı değiştirmek için önce silin, sonra yenisini yükleyin.
               </span>
             </div>
           </>
         ) : coverDraft ? (
-          <div className="stack" style={{ gap: "0.5rem" }}>
+          <div className={layout.stack_tight}>
             <CoverCropSelector
               src={coverDraft.url}
               onChange={(area, image) =>
@@ -416,21 +426,22 @@ export function ProductImages({
               }
             />
             {coverDraftError ? (
-              <p role="alert" className="field-error">
-                {coverDraftError}
+              <p role="alert" className={form.error}>
+                <WarningIcon size={16} />
+                <span>{coverDraftError}</span>
               </p>
             ) : null}
-            <div style={{ display: "flex", gap: "0.5rem" }}>
-              <button
-                type="button"
+            <div className={form.actions}>
+              <Button
+                variant="secondary"
                 onClick={uploadCover}
                 disabled={!coverDraft.area || coverDraftError !== null}
               >
                 Kapağı yükle
-              </button>
-              <button type="button" onClick={closeCoverDraft}>
+              </Button>
+              <Button variant="text" onClick={closeCoverDraft}>
                 Vazgeç
-              </button>
+              </Button>
             </div>
           </div>
         ) : coverPending ? null : (
@@ -442,54 +453,49 @@ export function ProductImages({
         />
       </div>
 
-      <div className="stack" style={{ gap: "0.5rem" }}>
+      <div className={layout.stack_tight}>
         <h3>
           Galeri ekran görüntüleri (zorunlu, en az {GALLERY_LIMITS.min}, en fazla{" "}
           {GALLERY_LIMITS.max}) · {gallery.length}/{GALLERY_LIMITS.max}
         </h3>
-        <p className="muted">Ürün detay sayfasında görünür. Galeri görselleri kırpılmaz.</p>
+        <p className={form.help}>Ürün detay sayfasında görünür. Galeri görselleri kırpılmaz.</p>
         {gallery.length > 0 ? (
-          <ul
-            style={{
-              listStyle: "none",
-              padding: 0,
-              display: "grid",
-              gap: "0.5rem",
-              gridTemplateColumns: "repeat(auto-fill, minmax(8rem, 1fr))",
-            }}
-          >
+          <ul className={styles.gallery}>
             {gallery.map((image, index) => (
-              <li key={image.id} className="stack" style={{ gap: "0.25rem" }}>
+              <li key={image.id} className={styles.gallery_item}>
                 <Thumbnail
                   productId={productId}
                   image={image}
                   alt={`Galeri görseli ${index + 1}`}
                 />
-                <div style={{ display: "flex", gap: "0.25rem", flexWrap: "wrap" }}>
-                  <button
-                    type="button"
+                <div className={styles.gallery_actions}>
+                  <Button
+                    variant="secondary"
+                    className={styles.small_button}
                     aria-label={`Galeri görseli ${index + 1}: öne al`}
                     onClick={() => moveGalleryImage(index, -1)}
                     disabled={managing || uploading || index === 0}
                   >
                     Öne al
-                  </button>
-                  <button
-                    type="button"
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    className={styles.small_button}
                     aria-label={`Galeri görseli ${index + 1}: geri al`}
                     onClick={() => moveGalleryImage(index, 1)}
                     disabled={managing || uploading || index === gallery.length - 1}
                   >
                     Geri al
-                  </button>
-                  <button
-                    type="button"
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    className={styles.small_button}
                     aria-label={`Galeri görseli ${index + 1}: sil`}
                     onClick={() => removeImage(image)}
                     disabled={removeDisabled}
                   >
                     Sil
-                  </button>
+                  </Button>
                 </div>
               </li>
             ))}
@@ -503,7 +509,7 @@ export function ProductImages({
             onChange={onGalleryFiles}
           />
         ) : (
-          <p className="muted">{IMAGE_MESSAGES.galleryFull}</p>
+          <p className={form.help}>{IMAGE_MESSAGES.galleryFull}</p>
         )}
         <InterruptedUploads
           entries={interrupted.filter((e) => e.kind === "gallery")}
@@ -512,7 +518,7 @@ export function ProductImages({
       </div>
 
       {items.length > 0 ? (
-        <ul className="stack" aria-label="Yüklemeler" style={{ listStyle: "none", padding: 0 }}>
+        <ul className={styles.uploads} aria-label="Yüklemeler">
           {items.map((item) => (
             <ImageUploadField
               key={item.key}
@@ -538,14 +544,14 @@ function InterruptedUploads({
   onDismiss: (id: string) => void;
 }) {
   return entries.map((entry) => (
-    <div key={entry.id} role="alert" className="alert" style={{ display: "flex", gap: "0.5rem" }}>
-      <p style={{ margin: 0 }}>
-        &lsquo;{entry.file_name}&rsquo; yüklemesi tamamlanmadı, lütfen tekrar yükleyin
-      </p>
-      <button type="button" onClick={() => onDismiss(entry.id)}>
-        Kapat
-      </button>
-    </div>
+    <Notice key={entry.id} tone="error" role="alert">
+      <p>&lsquo;{entry.file_name}&rsquo; yüklemesi tamamlanmadı, lütfen tekrar yükleyin</p>
+      <div>
+        <Button variant="text" onClick={() => onDismiss(entry.id)}>
+          Kapat
+        </Button>
+      </div>
+    </Notice>
   ));
 }
 
@@ -578,25 +584,17 @@ function LockedImages({
   gallery: ProductImageView[];
 }) {
   return (
-    <section className="stack" aria-labelledby="product-images-title" style={{ maxWidth: "40rem" }}>
+    <section className={styles.section} aria-labelledby="product-images-title">
       <h2 id="product-images-title">Görseller</h2>
       <h3>Kapak görseli</h3>
       {cover ? (
         <Thumbnail productId={productId} image={cover} alt="Kapak görseli" />
       ) : (
-        <p className="muted">Kapak görseli yok.</p>
+        <p className={layout.muted}>Kapak görseli yok.</p>
       )}
       <h3>Galeri ekran görüntüleri · {gallery.length}</h3>
       {gallery.length > 0 ? (
-        <ul
-          style={{
-            listStyle: "none",
-            padding: 0,
-            display: "grid",
-            gap: "0.5rem",
-            gridTemplateColumns: "repeat(auto-fill, minmax(8rem, 1fr))",
-          }}
-        >
+        <ul className={styles.gallery}>
           {gallery.map((image, index) => (
             <li key={image.id}>
               <Thumbnail productId={productId} image={image} alt={`Galeri görseli ${index + 1}`} />
@@ -604,7 +602,7 @@ function LockedImages({
           ))}
         </ul>
       ) : (
-        <p className="muted">Galeri görseli yok.</p>
+        <p className={layout.muted}>Galeri görseli yok.</p>
       )}
     </section>
   );
@@ -622,7 +620,7 @@ function FilePicker({
   onChange: (event: ChangeEvent<HTMLInputElement>) => void;
 }) {
   return (
-    <div className="field">
+    <div className={form.field}>
       <label htmlFor={id}>{label}</label>
       <input id={id} type="file" accept={ACCEPT} multiple={multiple} onChange={onChange} />
     </div>
@@ -687,18 +685,20 @@ function Thumbnail({
 
   if (failed) {
     return (
-      <div className="stack" style={{ gap: "0.25rem" }}>
-        <p className="muted" style={{ margin: 0 }}>
+      <div className={styles.thumb_failed}>
+        <p className={form.help}>
           {alt}: önizleme şu an gösterilemiyor. Bağlantınızı kontrol edin.
         </p>
-        <button
-          type="button"
-          aria-label={`${alt}: yeniden göster`}
-          onClick={retry}
-          disabled={refreshing}
-        >
-          {refreshing ? "Yeniden deneniyor…" : "Yeniden göster"}
-        </button>
+        <div>
+          <Button
+            variant="secondary"
+            aria-label={`${alt}: yeniden göster`}
+            onClick={retry}
+            disabled={refreshing}
+          >
+            {refreshing ? "Yeniden deneniyor…" : "Yeniden göster"}
+          </Button>
+        </div>
       </div>
     );
   }
@@ -711,7 +711,7 @@ function Thumbnail({
       src={url}
       alt={alt}
       onError={() => setFailedUrl(url ?? undefined)}
-      style={{ display: "block", width: "100%", aspectRatio: "16 / 9", objectFit: "cover" }}
+      className={styles.thumb}
     />
   );
 }

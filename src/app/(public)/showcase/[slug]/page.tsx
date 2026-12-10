@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { ShowcaseProductDetail } from "@/features/showcase/components/ShowcaseProductDetail";
 import { getPublicProductBySlug } from "@/features/showcase/queries";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
+import layout from "@/shared/ui/layout.module.css";
 
 type Params = { params: Promise<{ slug: string }> };
 
@@ -29,7 +30,13 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
 
 export default function ProductPage({ params }: Params) {
   return (
-    <Suspense fallback={<p className="muted">Yükleniyor…</p>}>
+    <Suspense
+      fallback={
+        <p className={layout.muted} role="status" aria-busy="true">
+          Yükleniyor…
+        </p>
+      }
+    >
       <ProductContent params={params} />
     </Suspense>
   );

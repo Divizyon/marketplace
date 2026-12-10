@@ -1,0 +1,37 @@
+/*
+ * Tablo (DESIGN.md · Tablo). İnceleme kuyruğu gibi yönetim listeleri için. Dar ekranda tablo kendi
+ * kutusunda yatay kayar; sayfa taşmaz.
+ */
+.wrap {
+  overflow-x: auto;
+  background: var(--color-card);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+}
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-body);
+}
+.table th,
+.table td {
+  padding: var(--space-3);
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--color-border);
+}
+.table th {
+  font-size: var(--text-small);
+  font-weight: 600;
+  color: var(--color-text-muted);
+  white-space: nowrap;
+}
+.table tbody tr:last-child td {
+  border-bottom: 0;
+}
+.table caption {
+  padding: var(--space-3);
+  text-align: left;
+  font-size: var(--text-small);
+  color: var(--color-text-muted);
+}

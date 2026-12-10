@@ -34,6 +34,7 @@ import {
 } from "@/lib/auth/permissions";
 import { requireUser } from "@/lib/auth/session";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
+import layout from "@/shared/ui/layout.module.css";
 
 type Params = {
   params: Promise<{ id: string }>;
@@ -63,14 +64,14 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
 
 export default function EditProductPage({ params, searchParams }: Params) {
   return (
-    <section className="stack">
+    <section className={layout.stack_loose}>
       {/* Başlık ürünün durumuna göre değişir; Content içinde. Yüklenirken genel başlık gösterilir,
           böylece sayfada her durumda tam bir h1 olur. */}
       <Suspense
         fallback={
           <>
             <h1>{EDIT_TITLE}</h1>
-            <p className="muted">Yükleniyor…</p>
+            <p className={layout.muted}>Yükleniyor…</p>
           </>
         }
       >
@@ -100,7 +101,7 @@ async function Content({ params, searchParams }: Params) {
   const titled = (title: string, content: ReactNode) => (
     <>
       <h1>{title}</h1>
-      <Suspense fallback={<p className="muted">Durum yükleniyor…</p>}>
+      <Suspense fallback={<p className={layout.muted}>Durum yükleniyor…</p>}>
         <ProductStatusBar productId={id} />
       </Suspense>
       <SubmissionNotice notice={notice} />
@@ -157,7 +158,7 @@ async function Content({ params, searchParams }: Params) {
   return titled(
     EDIT_TITLE,
     // Çapa: "Düzenleyip Tekrar Gönder" bağlantısı buraya götürür (AC-2.4.2-02).
-    <div id={FORM_ANCHOR}>
+    <div id={FORM_ANCHOR} className={layout.stack_loose}>
       <ProductEditPanel
         // Sürüm değişince (gönderim çakışması sonrası yeniden okuma) panel güncel veriyle açılır.
         key={`${product.id}:${product.updated_at}`}

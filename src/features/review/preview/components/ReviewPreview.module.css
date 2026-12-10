@@ -1,0 +1,24 @@
+/*
+ * İnceleme önizlemesi (DESIGN.md · Sayfa şablonları · Detay): başlık bloğu ve eylemler, altında
+ * içerik + sağda 300px yan panel. ≤680px'te tek sütun.
+ */
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: var(--space-8);
+  align-items: start;
+}
+
+/* Vitrin kartı önizlemesi: ızgaradaki kart genişliğine yakın, içerik sütununu kaplamaz. */
+.card_frame {
+  max-width: 300px;
+}
+
+@media (max-width: 680px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .card_frame {
+    max-width: none;
+  }
+}

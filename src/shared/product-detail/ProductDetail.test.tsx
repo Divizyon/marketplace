@@ -34,7 +34,11 @@ describe("ProductDetail", () => {
 
   it("isteğe bağlı prop'lar verilmezse ek bölüm ve vurgu çizmez (vitrin görünümü)", () => {
     const { container } = render(<ProductDetail product={base} />);
-    expect(screen.getAllByRole("heading")).toHaveLength(1);
+    // Bilgi kutusunun başlığı her zaman vardır (DESIGN.md · Detay şablonu); ek bölüm başlığı yok.
+    expect(screen.getAllByRole("heading").map((h) => h.textContent)).toEqual([
+      "Örnek Ürün",
+      "Ürün bilgileri",
+    ]);
     expect(container.querySelector("[data-field]")).toBeNull();
   });
 
@@ -129,19 +133,20 @@ describe("ProductDetail", () => {
       />,
     );
     expect(screen.getAllByText("Ekip üyesi")).toHaveLength(2);
-    expect(screen.getByText("· Frontend")).toBeInTheDocument();
+    expect(screen.getByText("Frontend")).toBeInTheDocument();
   });
 
   it("platform ve partner verilince satırlarını gösterir, verilmezse çizmez", () => {
     const { rerender } = render(
       <ProductDetail product={base} platform_label="Web" partner_name="Örnek Partner" />,
     );
-    expect(screen.getByText("Web", { selector: "p" })).toBeInTheDocument();
-    expect(screen.getByText(/Örnek Partner/)).toBeInTheDocument();
+    // Bilgi kutusu tanım listesidir: etiket <dt>, değer <dd> (DESIGN.md · Bilgi kutusu).
+    expect(screen.getByText("Platform").nextElementSibling).toHaveTextContent("Web");
+    expect(screen.getByText("Partner").nextElementSibling).toHaveTextContent("Örnek Partner");
 
     rerender(<ProductDetail product={base} platform_label={null} partner_name={null} />);
-    expect(screen.queryByText("Platform:")).not.toBeInTheDocument();
-    expect(screen.queryByText("Partner:")).not.toBeInTheDocument();
+    expect(screen.queryByText("Platform")).not.toBeInTheDocument();
+    expect(screen.queryByText("Partner")).not.toBeInTheDocument();
   });
 
   it("platform ve partner verilince vurgulanabilir", () => {
@@ -163,14 +168,13 @@ describe("ProductDetail", () => {
     const { container, rerender } = render(
       <ProductDetail product={base} source_label="Program" highlightedFields={["source"]} />,
     );
-    expect(screen.getByText("Kaynak:")).toBeInTheDocument();
-    expect(screen.getByText("Program", { selector: "p" })).toBeInTheDocument();
+    expect(screen.getByText("Kaynak").nextElementSibling).toHaveTextContent("Program");
     expect(
       container.querySelector('[data-field="source"][data-highlighted="true"]'),
     ).not.toBeNull();
 
     rerender(<ProductDetail product={base} source_label={null} highlightedFields={["source"]} />);
-    expect(screen.queryByText("Kaynak:")).not.toBeInTheDocument();
+    expect(screen.queryByText("Kaynak")).not.toBeInTheDocument();
     expect(screen.queryByText("Değişti")).not.toBeInTheDocument();
   });
 
@@ -249,9 +253,9 @@ describe("ProductDetail", () => {
 
   it("teknoloji etiketi verilmezse ya da boşsa bölümü çizmez", () => {
     const { rerender } = render(<ProductDetail product={base} />);
-    expect(screen.queryByText("Teknolojiler:")).not.toBeInTheDocument();
+    expect(screen.queryByText("Teknolojiler")).not.toBeInTheDocument();
     rerender(<ProductDetail product={base} technology_labels={[]} />);
-    expect(screen.queryByText("Teknolojiler:")).not.toBeInTheDocument();
+    expect(screen.queryByText("Teknolojiler")).not.toBeInTheDocument();
   });
 
   it("highlightedFields'taki gösterilen alanları vurgular, gösterilmeyenleri yok sayar", () => {

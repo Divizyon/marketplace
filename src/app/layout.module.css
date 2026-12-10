@@ -1,0 +1,12 @@
+/* Sayfa kapsayıcısı: en fazla --page-max, yan boşluk --page-x (DESIGN.md · Sayfa şablonları). */
+.main {
+  max-width: var(--page-max);
+  margin: 0 auto;
+  padding: var(--space-8) var(--page-x) 0;
+}
+
+@media (max-width: 680px) {
+  .main {
+    padding-top: var(--space-4);
+  }
+}

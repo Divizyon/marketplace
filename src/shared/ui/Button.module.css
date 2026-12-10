@@ -1,0 +1,94 @@
+/* Buton (DESIGN.md · Bileşenler · Buton). Bağlantı görünümlü butonlar da bu sınıfları kullanır. */
+.button {
+  composes: carbon from "./carbon.module.css";
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: 42px;
+  padding: 0 18px;
+  border-radius: var(--radius);
+  font-size: var(--text-body);
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+}
+.primary {
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  border: 0;
+}
+/* .button.primary: carbon.module.css'in yüklenme sırasından bağımsız olarak kazanır */
+.button.primary::before {
+  background: var(--color-primary-bar);
+}
+.primary:hover {
+  background: var(--color-primary-hover);
+}
+.secondary {
+  background: transparent;
+  color: var(--color-text);
+  border: 1px solid var(--color-border);
+  font-weight: 500;
+}
+.secondary:hover {
+  background: var(--color-tint);
+}
+/* Metin butonu: Carbon çizgisi yok, hover'da altı çizili. */
+.text {
+  min-height: 32px;
+  padding: 0;
+  background: none;
+  border: 0;
+  color: var(--color-brand);
+}
+.button.text::before {
+  display: none;
+}
+.text:hover {
+  text-decoration: underline;
+}
+/* İkon butonu: 40×40, aria-label zorunlu. */
+.icon {
+  width: 40px;
+  min-height: 40px;
+  padding: 0;
+  background: transparent;
+  color: var(--color-text);
+  border: 1px solid var(--color-border);
+}
+.button.icon::before {
+  display: none;
+}
+.icon:hover {
+  border-color: var(--color-brand);
+}
+.full {
+  width: 100%;
+  white-space: normal;
+}
+.button:disabled,
+.button[aria-disabled="true"] {
+  opacity: 0.45;
+  cursor: default;
+}
+.button:disabled::before,
+.button[aria-disabled="true"]::before {
+  display: none;
+}
+.primary:disabled:hover {
+  background: var(--color-primary);
+}
+.secondary:disabled:hover {
+  background: transparent;
+}
+
+@media (max-width: 680px) {
+  .compact {
+    min-height: 40px;
+    padding: 0 12px;
+    font-size: 14px;
+  }
+}

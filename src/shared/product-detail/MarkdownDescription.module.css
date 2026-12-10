@@ -1,0 +1,43 @@
+/* Markdown açıklama: gövde metni en fazla ~70 karakter (DESIGN.md · Tipografi). */
+.markdown {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  max-width: 68ch;
+  overflow-wrap: anywhere;
+}
+.markdown ul,
+.markdown ol {
+  margin: 0;
+  padding-left: var(--space-6);
+}
+.markdown blockquote {
+  margin: 0;
+  padding-left: var(--space-4);
+  border-left: 1px solid var(--color-border);
+  color: var(--color-text-muted);
+}
+.markdown code {
+  padding: 0 var(--space-1);
+  background: var(--color-fill);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-small);
+}
+.markdown hr {
+  width: 100%;
+  margin: 0;
+  border: 0;
+  border-top: 1px solid var(--color-border);
+}
+
+.pre {
+  margin: 0;
+  padding: var(--space-4);
+  overflow-x: auto;
+  background: var(--color-fill);
+  border-radius: var(--radius);
+}
+.pre code {
+  padding: 0;
+  background: none;
+}

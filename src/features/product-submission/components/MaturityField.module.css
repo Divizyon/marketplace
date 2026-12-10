@@ -1,0 +1,9 @@
+/* Seçenek: radyo satırı + altında açıklama. */
+.option {
+  display: flex;
+  flex-direction: column;
+}
+/* Açıklama radyo etiketinin hizasında başlar (18px kutu + --space-2 ara). */
+.indent {
+  padding-left: calc(18px + var(--space-2));
+}

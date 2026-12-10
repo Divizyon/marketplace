@@ -1,0 +1,14 @@
+/* Yükleme satırı: dosya adı, ilerleme çubuğu ve durum ya da hata. */
+.item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.name {
+  overflow-wrap: anywhere;
+}
+.progress {
+  width: 100%;
+  accent-color: var(--color-primary);
+}

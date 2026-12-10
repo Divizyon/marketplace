@@ -1,0 +1,22 @@
+/* Etiket ve sayaç aynı satırda: etiket solda, sayaç sağda. */
+.label_row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-4);
+}
+.label_row > label {
+  font-size: var(--text-small);
+  font-weight: 600;
+  color: var(--color-text);
+}
+.counter {
+  flex: none;
+  font-size: var(--text-small);
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+/* Gizli alan form verisinde kalır; görünmez. */
+.hidden {
+  display: none;
+}

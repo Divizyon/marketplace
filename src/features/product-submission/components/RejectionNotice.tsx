@@ -1,5 +1,7 @@
+import { Notice } from "@/shared/ui/Notice";
 import { rejectionActorLabel } from "../status-bar";
 import type { RejectionDecision } from "../types";
+import notice from "./notice.module.css";
 
 // Gerekçe düz metin olarak gösterilir, HTML çalıştırılmaz (AGENTS.md · Mimari ve güvenlik, AC-2.3.2-02).
 // TODO(varsayım): rejected_fields değerleri products kolon adları sayılır; ADR v8'de farklıysa yalnızca bu harita güncellenir.
@@ -43,15 +45,23 @@ type Props = {
  */
 export function RejectionNotice({ reason, fields, decision, title = "Ürün geri çevrildi" }: Props) {
   return (
-    <section role="alert" aria-labelledby="rejection-title" className="alert stack">
-      <h2 id="rejection-title">{title}</h2>
+    <Notice
+      tone="error"
+      role="alert"
+      aria-labelledby="rejection-title"
+      title={
+        <h2 id="rejection-title" className={notice.heading}>
+          {title}
+        </h2>
+      }
+    >
       {decision ? (
-        <p className="muted">
+        <p>
           Geri çeviren: {rejectionActorLabel(decision)} ·{" "}
           <time dateTime={decision.at}>{decidedAtFormatter.format(new Date(decision.at))}</time>
         </p>
       ) : null}
-      <p style={{ whiteSpace: "pre-wrap" }}>{reason}</p>
+      <p className={notice.pre}>{reason}</p>
       {fields && fields.length > 0 ? (
         <div>
           <p>İşaretlenen alanlar:</p>
@@ -62,6 +72,6 @@ export function RejectionNotice({ reason, fields, decision, title = "Ürün geri
           </ul>
         </div>
       ) : null}
-    </section>
+    </Notice>
   );
 }

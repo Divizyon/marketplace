@@ -1,0 +1,125 @@
+/*
+ * Form alanı (DESIGN.md · Bileşenler · Form alanı). `.field` kapsayıcısı içindeki etiket, alan,
+ * yardım ve hata metnini biçimler; böylece bileşenler kendi `<input>`/`<select>`/`<textarea>`
+ * öğelerini yazmaya devam eder.
+ */
+
+/* Alanlar arası --space-6. */
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  max-width: 680px;
+  min-width: 0;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.field > label,
+.field > legend,
+.label {
+  padding: 0;
+  font-size: var(--text-small);
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.field input:not([type="checkbox"], [type="radio"], [type="file"]),
+.field select,
+.field textarea,
+.control {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  background: var(--color-card);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  font-size: var(--text-body);
+}
+
+.field textarea {
+  resize: vertical;
+  line-height: 1.55;
+}
+
+.field input[type="file"] {
+  font-size: var(--text-small);
+}
+
+.field [aria-invalid="true"],
+.field[data-invalid="true"] input:not([type="checkbox"], [type="radio"]),
+.field[data-invalid="true"] select,
+.field[data-invalid="true"] textarea {
+  border-color: var(--color-danger);
+  box-shadow: 0 0 0 1px var(--color-danger);
+}
+
+/* Yardım metni: alanın altında. */
+.help {
+  font-size: var(--text-small);
+  color: var(--color-text-muted);
+}
+
+/* Alan hatası: yardım metninin yerinde, solunda uyarı ikonu. */
+.error {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-1);
+  font-size: var(--text-small);
+  color: var(--color-danger);
+}
+.error > svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+/* Onay kutusu ve radyo satırı: etiket sağında, satır en az 32px. */
+.check {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 32px;
+  font-size: var(--text-body);
+  font-weight: 400;
+  color: var(--color-text);
+}
+.check input {
+  flex: none;
+  margin: 0;
+}
+
+/* Onay kutusu / radyo grubu. */
+.options {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--space-4);
+}
+
+/* İkili alan satırı: masaüstünde iki sütun. */
+.pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-6) var(--space-4);
+}
+
+/* Buton grubu: ana solda, sonra ikincil, en sonda metin butonu. */
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+@media (max-width: 680px) {
+  .pair {
+    grid-template-columns: 1fr;
+  }
+}

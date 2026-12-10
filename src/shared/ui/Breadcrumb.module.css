@@ -1,0 +1,16 @@
+/* Breadcrumb: --text-small, ikincil; önceki adımlar --color-brand bağlantı. */
+.nav {
+  font-size: var(--text-small);
+  color: var(--color-text-muted);
+}
+.list {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.item + .item::before {
+  content: "/";
+  padding: 0 var(--space-2);
+}

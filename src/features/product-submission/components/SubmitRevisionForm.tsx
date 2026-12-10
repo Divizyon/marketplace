@@ -2,7 +2,9 @@
 
 import { startTransition, useActionState, type FormEvent } from "react";
 import { unstable_rethrow } from "next/navigation";
+import { Button } from "@/shared/ui/Button";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
+import form from "@/shared/ui/form.module.css";
 import { REVISION_VERSION_FIELDS } from "../revision-schemas";
 import type { RevisionActionState, RevisionVersion } from "../revision-types";
 import { isNetworkError } from "../useDraftAutosave";
@@ -65,7 +67,7 @@ export function SubmitRevisionForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="stack" style={{ maxWidth: "40rem" }} noValidate>
+    <form onSubmit={handleSubmit} className={form.form} noValidate>
       {state.error ? <ErrorMessage message={state.error} /> : null}
       <input type="hidden" name={REVISION_VERSION_FIELDS.productId} value={productId} readOnly />
       <input
@@ -81,18 +83,20 @@ export function SubmitRevisionForm({
         readOnly
       />
       {reason ? (
-        <p id="submit-revision-reason" className="muted">
+        <p id="submit-revision-reason" className={form.help}>
           {reason}
         </p>
       ) : null}
-      <button
-        type="submit"
-        disabled={reason !== null || pending}
-        aria-describedby={reason ? "submit-revision-reason" : undefined}
-        style={{ alignSelf: "flex-start" }}
-      >
-        {pending ? "Gönderiliyor…" : "İncelemeye Gönder"}
-      </button>
+      <div className={form.actions}>
+        <Button
+          variant="primary"
+          type="submit"
+          disabled={reason !== null || pending}
+          aria-describedby={reason ? "submit-revision-reason" : undefined}
+        >
+          {pending ? "Gönderiliyor…" : "İncelemeye Gönder"}
+        </Button>
+      </div>
     </form>
   );
 }

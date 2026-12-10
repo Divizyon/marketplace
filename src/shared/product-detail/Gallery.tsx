@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { Button } from "@/shared/ui/Button";
+import styles from "./Gallery.module.css";
 
 export type GalleryImage = { id: string; url: string };
 
@@ -26,23 +28,18 @@ export function Gallery({ images, productName }: { images: GalleryImage[]; produ
 
   return (
     <>
-      <ul className="grid">
+      <ul className={styles.grid}>
         {images.map((image, index) => (
           <li key={image.id}>
             <button
               type="button"
               onClick={() => setOpenIndex(index)}
               aria-label={`${alt(index)}, büyüt`}
-              style={{ padding: 0, background: "none", border: "none", width: "100%" }}
+              className={styles.thumb}
             >
               {/* İmzalı URL kısa ömürlü ve dış kaynaklı: next/image optimizasyonu kullanılmaz. */}
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={image.url}
-                alt={alt(index)}
-                loading="lazy"
-                style={{ width: "100%", height: "auto", display: "block" }}
-              />
+              <img src={image.url} alt={alt(index)} loading="lazy" className={styles.image} />
             </button>
           </li>
         ))}
@@ -52,37 +49,33 @@ export function Gallery({ images, productName }: { images: GalleryImage[]; produ
         ref={dialogRef}
         aria-label={current ? alt(openIndex!) : "Görsel"}
         onClose={() => setOpenIndex(null)}
-        style={{ maxWidth: "min(64rem, 95vw)", padding: "1rem" }}
+        className={styles.dialog}
       >
         {current ? (
-          <div className="stack">
+          <div className={styles.viewer}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={current.url}
-              alt={alt(openIndex!)}
-              style={{ width: "100%", height: "auto", display: "block" }}
-            />
-            <div style={{ display: "flex", gap: "0.5rem", justifyContent: "space-between" }}>
-              <button
-                type="button"
+            <img src={current.url} alt={alt(openIndex!)} className={styles.full} />
+            <div className={styles.controls}>
+              <Button
+                variant="secondary"
                 onClick={() => setOpenIndex(openIndex! - 1)}
                 disabled={openIndex === 0}
               >
                 Önceki
-              </button>
-              <span className="muted" aria-live="polite">
+              </Button>
+              <span className={styles.counter} aria-live="polite">
                 {openIndex! + 1} / {images.length}
               </span>
-              <button
-                type="button"
+              <Button
+                variant="secondary"
                 onClick={() => setOpenIndex(openIndex! + 1)}
                 disabled={openIndex === last}
               >
                 Sonraki
-              </button>
-              <button type="button" onClick={() => setOpenIndex(null)}>
+              </Button>
+              <Button variant="text" onClick={() => setOpenIndex(null)}>
                 Kapat
-              </button>
+              </Button>
             </div>
           </div>
         ) : null}

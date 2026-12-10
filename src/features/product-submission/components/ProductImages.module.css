@@ -1,0 +1,68 @@
+/* Görseller bölümü: form şablonuyla aynı genişlik (en fazla 680px). */
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  max-width: 680px;
+  min-width: 0;
+}
+
+/* Kayıtlı görselin önizlemesi: 16:9, kart köşesi ve kenarlığıyla. */
+.thumb {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  background: var(--color-fill);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+}
+/* Önizleme yüklenemedi: görselin yerinde soluk kutu, açıklama ve "Yeniden göster". */
+.thumb_failed {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--space-2);
+  aspect-ratio: 16 / 9;
+  padding: var(--space-3);
+  background: var(--color-fill);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+}
+
+/* Galeri ızgarası (ürün listesi ızgarasıyla aynı sütun ölçüsü). */
+.gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.gallery_item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.gallery_actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+/* Galeri düğmeleri küçük: hücre başına üç düğme sığsın (Carbon için sol iç boşluk 16px). */
+.gallery_actions .small_button {
+  min-height: 32px;
+  padding: 0 var(--space-3) 0 var(--space-4);
+  font-size: var(--text-small);
+}
+
+/* Yükleme kuyruğu. */
+.uploads {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}

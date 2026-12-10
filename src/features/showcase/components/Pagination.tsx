@@ -1,4 +1,6 @@
+import { buttonClass } from "@/shared/ui/Button";
 import { SafeLink as Link } from "../safe-navigation";
+import styles from "./Pagination.module.css";
 
 type Props = {
   /** Gösterilen sayfa, 1'den başlar. */
@@ -19,17 +21,17 @@ export function Pagination({ page, previousHref, nextHref }: Props) {
   if (!previousHref && !nextHref) return null;
 
   return (
-    <nav aria-label="Sayfalama">
+    <nav aria-label="Sayfalama" className={styles.nav}>
       {previousHref ? (
-        <Link href={previousHref} rel="prev">
+        <Link href={previousHref} rel="prev" className={buttonClass({ variant: "secondary" })}>
           Önceki
         </Link>
       ) : null}{" "}
-      <span className="muted" aria-current="page">
+      <span className={styles.page} aria-current="page">
         Sayfa {page}
       </span>{" "}
       {nextHref ? (
-        <Link href={nextHref} rel="next">
+        <Link href={nextHref} rel="next" className={buttonClass({ variant: "secondary" })}>
           Sonraki
         </Link>
       ) : null}

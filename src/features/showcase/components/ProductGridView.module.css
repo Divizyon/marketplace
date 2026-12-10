@@ -1,0 +1,55 @@
+/* Ürün ızgarası (DESIGN.md · Kırılma noktası, Ürün ızgarası: mobil). */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.grid > li {
+  min-width: 0;
+}
+
+@media (max-width: 680px) {
+  /* 3 sütun; ilk kart 2×2 büyük kart, kalanlar üçer üçer. Kartta yalnızca görsel ve ad. */
+  .grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-2);
+  }
+  .grid > li:first-child {
+    grid-column: span 2;
+    grid-row: span 2;
+  }
+  .grid [data-card] {
+    border-radius: var(--radius-mobile-card);
+  }
+  .grid [data-card-meta] {
+    display: none;
+  }
+  .grid [data-card-body] {
+    padding: 10px;
+  }
+  .grid [data-card-media] {
+    height: 100px;
+  }
+  .grid > li:first-child [data-card-media] {
+    flex: 1;
+    height: auto;
+    min-height: 100px;
+  }
+  /* Küçük kart: ad 15px/600, en fazla 2 satır. Büyük kart: ad 22px. */
+  .grid [data-card-name] {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    font-size: var(--text-body);
+    font-weight: 600;
+  }
+  .grid > li:first-child [data-card-name] {
+    font-size: 22px;
+    font-weight: 800;
+  }
+}

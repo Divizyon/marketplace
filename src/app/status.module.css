@@ -1,0 +1,9 @@
+/* Durum şablonu (DESIGN.md · Sayfa şablonları · Durum): ortada başlık + tek cümle + tek ana buton. */
+.status {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-12) 0;
+  text-align: center;
+}

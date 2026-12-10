@@ -3,7 +3,11 @@
 import { startTransition, useActionState, useId, useRef, useState } from "react";
 import type { ProductStatus } from "@/shared/product-status";
 import { INITIAL_FORM_STATE } from "@/shared/result";
+import { Button } from "@/shared/ui/Button";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
+import form from "@/shared/ui/form.module.css";
+import { WarningIcon } from "@/shared/ui/icons";
+import styles from "./dialog.module.css";
 import { own_team_button_props } from "./own_team_notice";
 import { MIN_UNPUBLISH_REASON_LENGTH, read_unpublish_reason } from "../schemas";
 import type { UnpublishProductAction } from "../types";
@@ -39,28 +43,29 @@ export function UnpublishProductDialog({
 
   if (disabled_reason_id) {
     return (
-      <button type="button" {...own_team_button_props(disabled_reason_id)}>
+      <Button variant="secondary" {...own_team_button_props(disabled_reason_id)}>
         Yayından Kaldır
-      </button>
+      </Button>
     );
   }
 
   return (
     <>
-      <button type="button" onClick={() => dialog.current?.showModal()}>
+      <Button variant="secondary" onClick={() => dialog.current?.showModal()}>
         Yayından Kaldır
-      </button>
+      </Button>
       <dialog
         ref={dialog}
+        className={styles.dialog}
         aria-labelledby={title_id}
         onCancel={(event) => {
           if (pending) event.preventDefault();
         }}
       >
-        <div className="stack">
+        <div className={styles.body}>
           <h2 id={title_id}>Ürünü yayından kaldır</h2>
           <p>“{product_name}” vitrinden kaldırılacak ve açık güncellemeleri iptal edilecek.</p>
-          <div className="field">
+          <div className={form.field}>
             <label htmlFor={reason_id}>Gerekçe</label>
             <textarea
               id={reason_id}
@@ -71,26 +76,29 @@ export function UnpublishProductDialog({
               aria-invalid={Boolean(reason_error)}
               aria-describedby={reason_error ? counter_id + " " + error_id : counter_id}
             />
-            <small className="muted" id={counter_id}>
+            <small className={form.help} id={counter_id}>
               {length} karakter · En az {MIN_UNPUBLISH_REASON_LENGTH} karakter
             </small>
             {reason_error ? (
-              <small className="field-error" id={error_id} role="alert">
+              <small className={form.error} id={error_id} role="alert">
+                <WarningIcon size={16} />
                 {reason_error}
               </small>
             ) : null}
           </div>
           {state.error ? <ErrorMessage message={state.error} /> : null}
-          <button type="button" disabled={pending} onClick={() => dialog.current?.close()}>
-            Vazgeç
-          </button>
-          <button
-            type="button"
-            disabled={confirm_disabled}
-            onClick={() => startTransition(() => submit(text))}
-          >
-            {pending ? "Yayından kaldırılıyor…" : "Yayından Kaldır"}
-          </button>
+          <div className={form.actions}>
+            <Button
+              variant="primary"
+              disabled={confirm_disabled}
+              onClick={() => startTransition(() => submit(text))}
+            >
+              {pending ? "Yayından kaldırılıyor…" : "Yayından Kaldır"}
+            </Button>
+            <Button variant="text" disabled={pending} onClick={() => dialog.current?.close()}>
+              Vazgeç
+            </Button>
+          </div>
         </div>
       </dialog>
     </>

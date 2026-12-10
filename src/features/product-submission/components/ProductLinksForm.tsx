@@ -2,7 +2,12 @@
 
 import Link from "next/link";
 import { useState, useTransition, type FormEvent } from "react";
+import { Button } from "@/shared/ui/Button";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
+import form from "@/shared/ui/form.module.css";
+import { WarningIcon } from "@/shared/ui/icons";
+import layout from "@/shared/ui/layout.module.css";
+import { Notice } from "@/shared/ui/Notice";
 import { TextField } from "@/shared/ui/TextField";
 import {
   checkProductLinks,
@@ -26,6 +31,7 @@ import type {
   LinkTypeOption,
   ProductLink,
 } from "../links-types";
+import styles from "./ProductLinksForm.module.css";
 
 type LinkValues = Record<string, { title: string; url: string }>;
 
@@ -190,30 +196,32 @@ export function ProductLinksForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="stack" style={{ maxWidth: "40rem" }} noValidate>
+    <form onSubmit={handleSubmit} className={form.form} noValidate>
       {error ? <ErrorMessage message={error} /> : null}
       {success && !isRevision ? (
-        <p role="status" className="muted">
-          Bağlantılar kaydedildi.
-        </p>
+        <Notice tone="success" role="status" title="Bağlantılar kaydedildi." />
       ) : null}
       {success && isRevision ? (
-        <p role="status" className="muted">
-          {hasRevisionChanges ? (
-            <>
-              Bağlantı değişiklikleri güncellemeye kaydedildi. İncelemeye göndermek için{" "}
-              <Link href={`/products/${productId}`}>ürün sayfasındaki</Link> &quot;İncelemeye
-              Gönder&quot;i kullanın.
-            </>
-          ) : (
-            "Kaydedildi; bağlantılar ve video yayındaki sürümle aynı."
-          )}
-        </p>
+        <Notice
+          tone="success"
+          role="status"
+          title={
+            hasRevisionChanges ? (
+              <>
+                Bağlantı değişiklikleri güncellemeye kaydedildi. İncelemeye göndermek için{" "}
+                <Link href={`/products/${productId}`}>ürün sayfasındaki</Link> &quot;İncelemeye
+                Gönder&quot;i kullanın.
+              </>
+            ) : (
+              "Kaydedildi; bağlantılar ve video yayındaki sürümle aynı."
+            )
+          }
+        />
       ) : null}
 
       {isRevision ? (
         <>
-          <p className="muted">
+          <p className={layout.muted}>
             Ürün yayında: bağlantı ve video değişiklikleri Program Ekibi&apos;nin incelemesine
             gider; onaylanana kadar vitrinde yayındaki bağlantılar görünür.
           </p>
@@ -232,7 +240,7 @@ export function ProductLinksForm({
         </>
       )}
 
-      <p className="muted">
+      <p className={layout.muted}>
         Her türden en fazla 1 bağlantı ekleyebilirsiniz; adres https:// ile başlamalıdır. İncelemeye
         göndermek için en az 1 çalışan Canlı Demo, App Store ya da Play Store bağlantısı gerekir.
       </p>
@@ -241,7 +249,7 @@ export function ProductLinksForm({
         const current = values[type] ?? { title: "", url: "" };
         const savedLink = saved.find((l) => l.link_type === type);
         return (
-          <fieldset key={type} className="stack" style={{ gap: "0.5rem" }} data-link-type={type}>
+          <fieldset key={type} className={styles.group} data-link-type={type}>
             <legend>{label}</legend>
             <TextField
               label="Başlık"
@@ -273,16 +281,16 @@ export function ProductLinksForm({
             ) : null}
             {current.title || current.url ? (
               <div>
-                <button type="button" onClick={() => clearLink(type)}>
+                <Button variant="text" onClick={() => clearLink(type)}>
                   {label} bağlantısını kaldır
-                </button>
+                </Button>
               </div>
             ) : null}
           </fieldset>
         );
       })}
 
-      <fieldset className="stack" style={{ gap: "0.5rem" }}>
+      <fieldset className={styles.group}>
         <legend>Tanıtım videosu (isteğe bağlı)</legend>
         <TextField
           label="YouTube ya da Loom bağlantısı"
@@ -298,22 +306,22 @@ export function ProductLinksForm({
           }}
           error={fieldErrors[VIDEO_FIELD]}
         />
-        <p className="muted">Dosya yüklenmez; en fazla 1 video eklenebilir.</p>
+        <p className={form.help}>Dosya yüklenmez; en fazla 1 video eklenebilir.</p>
       </fieldset>
 
       {checkError ? <ErrorMessage message={checkError} /> : null}
 
-      <div style={{ display: "flex", gap: "0.5rem" }}>
-        <button type="submit" disabled={saving}>
+      <div className={form.actions}>
+        <Button variant="primary" type="submit" disabled={saving}>
           {saving ? "Kaydediliyor…" : "Bağlantıları kaydet"}
-        </button>
-        <button
-          type="button"
+        </Button>
+        <Button
+          variant="secondary"
           onClick={() => void runCheck()}
           disabled={checking || saving || !hasCheckableLinks}
         >
           Tekrar kontrol et
-        </button>
+        </Button>
       </div>
     </form>
   );
@@ -346,8 +354,9 @@ function CheckStatus({
     <p
       role="status"
       aria-label={`${label} kontrol durumu`}
-      className={failed ? "field-error" : "muted"}
+      className={failed ? form.error : form.help}
     >
+      {failed ? <WarningIcon size={16} /> : null}
       {text}
     </p>
   );

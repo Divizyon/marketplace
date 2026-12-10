@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
+import { Notice } from "@/shared/ui/Notice";
 import type { EditMode } from "../edit-rules";
+import notice from "./notice.module.css";
 
 const MESSAGES: Record<Exclude<EditMode, "open">, { title: string; text: string }> = {
   locked: {
@@ -31,10 +33,9 @@ export function LockedNotice({
 }) {
   const { title, text } = MESSAGES[mode];
   return (
-    <section role="status" className="stack">
-      <h2>{title}</h2>
+    <Notice role="status" tone="info" title={<h2 className={notice.heading}>{title}</h2>}>
       <p>{text}</p>
       {children}
-    </section>
+    </Notice>
   );
 }

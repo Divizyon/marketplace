@@ -2,7 +2,11 @@
 
 import { useActionState, useId } from "react";
 import { INITIAL_FORM_STATE, type FormState } from "@/shared/result";
+import { Button } from "@/shared/ui/Button";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
+import form from "@/shared/ui/form.module.css";
+import { Notice } from "@/shared/ui/Notice";
+import styles from "./past_period_form.module.css";
 
 export function PastPeriodForm({
   isMarked,
@@ -18,32 +22,36 @@ export function PastPeriodForm({
   const explanationId = useId();
 
   return (
-    <form action={save} className="card stack">
-      <label htmlFor={fieldId}>Geçmiş dönem ürünü</label>
-      <select
-        key={String(isMarked)}
-        id={fieldId}
-        name="is_past_period"
-        defaultValue={String(isMarked)}
-        aria-describedby={publishedBeforeProgram ? explanationId : undefined}
-        disabled={pending}
-      >
-        <option value="false">Hayır</option>
-        <option value="true">Evet</option>
-      </select>
-      {publishedBeforeProgram && (
-        <p className="muted" id={explanationId}>
-          İlk yayın program başlangıcından önce. Tarih kuralı bu ürünü yayın sayımının dışında
-          tutar.
-        </p>
-      )}
-      <div>
-        <button type="submit" disabled={pending}>
+    <form action={save} className={styles.form}>
+      <div className={form.field}>
+        <label htmlFor={fieldId}>Geçmiş dönem ürünü</label>
+        <select
+          key={String(isMarked)}
+          id={fieldId}
+          name="is_past_period"
+          defaultValue={String(isMarked)}
+          aria-describedby={publishedBeforeProgram ? explanationId : undefined}
+          disabled={pending}
+        >
+          <option value="false">Hayır</option>
+          <option value="true">Evet</option>
+        </select>
+        {publishedBeforeProgram && (
+          <p className={form.help} id={explanationId}>
+            İlk yayın program başlangıcından önce. Tarih kuralı bu ürünü yayın sayımının dışında
+            tutar.
+          </p>
+        )}
+      </div>
+      <div className={form.actions}>
+        <Button type="submit" variant="secondary" disabled={pending}>
           {pending ? "Kaydediliyor…" : "Geçmiş dönem işaretini kaydet"}
-        </button>
+        </Button>
       </div>
       {state.error && <ErrorMessage message={state.error} />}
-      {state.success && <p role="status">Geçmiş dönem işareti kaydedildi.</p>}
+      {state.success && (
+        <Notice tone="success" role="status" title="Geçmiş dönem işareti kaydedildi." />
+      )}
     </form>
   );
 }

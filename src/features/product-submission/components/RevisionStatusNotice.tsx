@@ -1,4 +1,6 @@
 import { PRODUCT_STATUS_LABELS } from "@/shared/product-status";
+import badge from "@/shared/ui/badge.module.css";
+import layout from "@/shared/ui/layout.module.css";
 import type { OpenRevisionStatus } from "../revision-types";
 import type { RejectionInfo } from "../types";
 import { RejectionNotice } from "./RejectionNotice";
@@ -19,13 +21,13 @@ type Props = {
  */
 export function RevisionStatusNotice({ openRevisionStatus, lastRejection }: Props) {
   return (
-    <div className="stack">
-      <p>
-        <span className="badge">{PRODUCT_STATUS_LABELS.published}</span>
+    <div className={layout.stack}>
+      <p className={badge.badges}>
+        <span className={badge.badge}>{PRODUCT_STATUS_LABELS.published}</span>
         {openRevisionStatus === "pending" ? (
           <>
             {" "}
-            <span className="badge">Güncelleme incelemede</span>
+            <span className={badge.badge}>Güncelleme incelemede</span>
           </>
         ) : null}
       </p>

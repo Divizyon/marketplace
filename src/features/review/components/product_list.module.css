@@ -1,0 +1,19 @@
+/*
+ * Yayındaki ve arşivdeki ürün listeleri: her ürün bir bilgi kutusu (layout.box), kutular dikey
+ * dizilir.
+ */
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Ürün adı: kutu başlığı ölçüsünde. */
+.name {
+  font-size: var(--text-h3);
+  font-weight: 800;
+  line-height: 1.25;
+}

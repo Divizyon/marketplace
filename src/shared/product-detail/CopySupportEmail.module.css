@@ -1,0 +1,16 @@
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.status {
+  font-size: var(--text-small);
+  color: var(--color-text-muted);
+}
+
+.error {
+  font-size: var(--text-small);
+  color: var(--color-danger);
+}

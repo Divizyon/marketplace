@@ -4,6 +4,9 @@ import { useRef, useState } from "react";
 import Cropper, { type Area, type MediaSize } from "react-easy-crop";
 import { COVER_ASPECT, COVER_MIN_SIZE } from "../image-rules";
 import type { CropArea, ImageSize } from "../image-types";
+import form from "@/shared/ui/form.module.css";
+import layout from "@/shared/ui/layout.module.css";
+import styles from "./CoverCropSelector.module.css";
 
 /**
  * Kapak için 16:9 alan seçimi (AC-1.2.1-02 · Tech Lead kararı 5 Ara: `react-easy-crop`).
@@ -31,11 +34,8 @@ export function CoverCropSelector({
   const maxZoom = image ? maxZoomFor(image) : 1;
 
   return (
-    <div className="stack" style={{ gap: "0.5rem" }}>
-      <div
-        style={{ position: "relative", width: "100%", aspectRatio: "16 / 9", background: "#111" }}
-        data-testid="cover-cropper"
-      >
+    <div className={layout.stack_tight}>
+      <div className={styles.cropper} data-testid="cover-cropper">
         <Cropper
           image={src}
           crop={crop}
@@ -55,8 +55,8 @@ export function CoverCropSelector({
           }}
         />
       </div>
-      <label className="field">
-        <span>Yakınlaştır</span>
+      <label className={styles.zoom}>
+        <span className={form.label}>Yakınlaştır</span>
         <input
           type="range"
           min={1}
@@ -64,10 +64,11 @@ export function CoverCropSelector({
           step={0.01}
           value={zoom}
           disabled={maxZoom <= 1}
+          className={styles.range}
           onChange={(e) => setZoom(Number(e.target.value))}
         />
       </label>
-      <p className="muted">Alanı sürükleyerek kapakta görünecek 16:9 bölümü seçin.</p>
+      <p className={form.help}>Alanı sürükleyerek kapakta görünecek 16:9 bölümü seçin.</p>
     </div>
   );
 }

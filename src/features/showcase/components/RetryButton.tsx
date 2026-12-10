@@ -2,6 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useSyncExternalStore, useTransition } from "react";
+import { Button } from "@/shared/ui/Button";
+import layout from "@/shared/ui/layout.module.css";
 
 function subscribe(on_change: () => void) {
   window.addEventListener("online", on_change);
@@ -33,15 +35,15 @@ export function RetryButton() {
 
   return (
     <>
-      <button
-        type="button"
+      <Button
+        variant="secondary"
         disabled={pending || !online}
         onClick={() => startTransition(() => router.refresh())}
       >
         {pending ? "Yükleniyor…" : "Yeniden Dene"}
-      </button>
+      </Button>
       {!online && (
-        <p className="muted" role="status">
+        <p className={`${layout.muted} ${layout.small}`} role="status">
           Bağlantı yok. Bağlantı geri gelince otomatik olarak yeniden denenecek.
         </p>
       )}

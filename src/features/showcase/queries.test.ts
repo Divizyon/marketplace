@@ -9,6 +9,7 @@ import {
   listPublicProductMembers,
   listPublicProductTechnologies,
   listPublishedProducts,
+  listShowcaseCategories,
   listShowcaseFilterOptions,
 } from "./queries";
 import type { ShowcaseQuery } from "./types";
@@ -236,6 +237,47 @@ describe("listPublishedProducts", () => {
       ok: false,
       error: "Ürünler şu an yüklenemiyor.",
     });
+  });
+});
+
+describe("listShowcaseCategories", () => {
+  it("kategori sözlüğünü kullanıcı oturumuyla, sözlük sırasıyla okur ve seçeneklere çevirir", async () => {
+    query.order.mockResolvedValueOnce({
+      data: [
+        { code: "web", label: "Web" },
+        { code: "mobile", label: "Mobil" },
+      ],
+      error: null,
+    });
+
+    await expect(listShowcaseCategories()).resolves.toEqual({
+      ok: true,
+      data: [
+        { value: "web", label: "Web" },
+        { value: "mobile", label: "Mobil" },
+      ],
+    });
+    expect(schema).toHaveBeenCalledWith("marketplace");
+    expect(from).toHaveBeenCalledExactlyOnceWith("categories");
+    expect(query.select).toHaveBeenCalledWith("code, label");
+    expect(query.order).toHaveBeenCalledExactlyOnceWith("position");
+  });
+
+  it("boş sözlükte boş liste döner", async () => {
+    query.order.mockResolvedValueOnce({ data: null, error: null });
+    await expect(listShowcaseCategories()).resolves.toEqual({ ok: true, data: [] });
+  });
+
+  it("hatada ayrıntıyı kaydeder, kullanıcıya genel mesaj döner", async () => {
+    query.order.mockResolvedValueOnce({ data: null, error: { message: "bağlantı yok" } });
+    await expect(listShowcaseCategories()).resolves.toEqual({
+      ok: false,
+      error: "Kategoriler şu an yüklenemiyor.",
+    });
+    expect(console.error).toHaveBeenCalledWith(
+      "[showcase] listShowcaseCategories:",
+      "bağlantı yok",
+    );
   });
 });
 

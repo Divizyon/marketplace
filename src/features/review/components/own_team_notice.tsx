@@ -1,3 +1,5 @@
+import badge from "@/shared/ui/badge.module.css";
+import ui from "@/shared/ui/layout.module.css";
 import { OWN_TEAM_BADGE, OWN_TEAM_PRODUCT } from "../own_team";
 
 /**
@@ -17,7 +19,7 @@ export function own_team_button_props(notice_id: string) {
 /** Pasif düğmelerin görünür açıklaması. `id` düğmelerin `aria-describedby` değeridir. */
 export function OwnTeamNotice({ id }: { id: string }) {
   return (
-    <p id={id} className="muted">
+    <p id={id} className={`${ui.muted} ${ui.small}`}>
       {OWN_TEAM_PRODUCT}
     </p>
   );
@@ -26,7 +28,7 @@ export function OwnTeamNotice({ id }: { id: string }) {
 /** Kuyruk ve listelerde "Kendi ekibiniz" rozeti; açıklama üzerine gelince görünür. */
 export function OwnTeamBadge() {
   return (
-    <span className="badge" title={OWN_TEAM_PRODUCT}>
+    <span className={badge.badge} title={OWN_TEAM_PRODUCT}>
       {OWN_TEAM_BADGE}
     </span>
   );

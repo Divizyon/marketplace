@@ -1,11 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Button } from "@/shared/ui/Button";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
+import layout from "@/shared/ui/layout.module.css";
 import { hasActiveFilters, pageHref, selectionKey, withoutSearchAndFilters } from "../filters";
 import { load_showcase_grid, type ShowcaseGridData } from "../grid-actions";
 import { ShowcaseNavigation } from "../safe-navigation";
 import { ActiveFilters } from "./ActiveFilters";
+import { PRODUCTS_ANCHOR } from "./CategoryPanel";
 import { ProductGridView } from "./ProductGridView";
 import { ShowcaseFilters } from "./ShowcaseFilters";
 
@@ -101,6 +104,12 @@ export function ProductGridContent({ initial }: { initial: ShowcaseGridData }) {
     load({ href, push: true, scroll: options.scroll });
 
   const { query, options, result, covers } = grid;
+  // Bölüm başlığı (DESIGN.md · Filtre, Arama). Öne çıkanlar kriteri belirlenene kadar yok.
+  const resultsTitle = query.q
+    ? `“${query.q}” için sonuçlar`
+    : hasActiveFilters(query)
+      ? "Filtrelenmiş ürünler"
+      : "Tüm ürünler";
   const pages = {
     page: query.page,
     previousHref: query.page > 1 ? pageHref(query, query.page - 1) : null,
@@ -109,15 +118,21 @@ export function ProductGridContent({ initial }: { initial: ShowcaseGridData }) {
   };
 
   return (
-    <div className="stack" data-showcase-content>
+    <section
+      id={PRODUCTS_ANCHOR}
+      aria-labelledby="showcase-results-title"
+      className={layout.stack}
+      data-showcase-content
+    >
+      <h2 id="showcase-results-title">{resultsTitle}</h2>
       <ShowcaseNavigation.Provider value={navigate}>
         {message && (
-          <div className="stack">
+          <div className={layout.stack}>
             <ErrorMessage message={message} />
             <div>
-              <button type="button" disabled={pending} onClick={retry}>
+              <Button variant="secondary" disabled={pending} onClick={retry}>
                 {pending ? "Yükleniyor…" : "Yeniden Dene"}
-              </button>
+              </Button>
             </div>
           </div>
         )}
@@ -138,6 +153,6 @@ export function ProductGridContent({ initial }: { initial: ShowcaseGridData }) {
           />
         )}
       </ShowcaseNavigation.Provider>
-    </div>
+    </section>
   );
 }

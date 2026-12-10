@@ -1,7 +1,9 @@
+import layout from "@/shared/ui/layout.module.css";
 import type { ProductTeamView } from "../team-types";
 import { ProductTeamAddForm } from "./ProductTeamAddForm";
 import { ProductTeamLeave } from "./ProductTeamLeave";
 import { ProductTeamMemberRow } from "./ProductTeamMemberRow";
+import styles from "./ProductTeam.module.css";
 import { ProductTeamTransfer } from "./ProductTeamTransfer";
 
 /**
@@ -14,24 +16,26 @@ export function ProductTeam({ team }: { team: ProductTeamView }) {
   const { product, members, roles, candidates, viewer } = team;
 
   return (
-    <div className="stack">
-      <p className="muted">
+    <div className={layout.stack_loose}>
+      <p className={layout.lead}>
         {product.name ? `${product.name} · ` : ""}Ekip değişiklikleri incelemeye gitmeden,
         kaydedildiği anda geçerli olur.
       </p>
 
-      <h2>Ekip üyeleri</h2>
-      <ul className="stack" style={{ padding: 0, listStyle: "none" }}>
-        {members.map((member) => (
-          <ProductTeamMemberRow
-            key={member.user_id}
-            productId={product.id}
-            member={member}
-            roles={roles}
-            canRemove={viewer.isOwner && !member.is_owner}
-          />
-        ))}
-      </ul>
+      <section className={layout.stack}>
+        <h2>Ekip üyeleri</h2>
+        <ul className={styles.members}>
+          {members.map((member) => (
+            <ProductTeamMemberRow
+              key={member.user_id}
+              productId={product.id}
+              member={member}
+              roles={roles}
+              canRemove={viewer.isOwner && !member.is_owner}
+            />
+          ))}
+        </ul>
+      </section>
 
       {viewer.isOwner ? (
         <ProductTeamAddForm productId={product.id} candidates={candidates} roles={roles} />

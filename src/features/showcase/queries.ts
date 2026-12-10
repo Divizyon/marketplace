@@ -191,6 +191,25 @@ export async function listShowcaseFilterOptions(): Promise<Result<FilterOptions>
 }
 
 /**
+ * Üst menüdeki Kategoriler paneli (DESIGN.md · Kategori paneli): kategori sözlüğü, sözlükteki
+ * sırayla. Ürün sayısı yoktur; sayılar ayrı bir sorgu gerektirir (T-096 kapsam dışı).
+ */
+export async function listShowcaseCategories(): Promise<Result<FilterOption[]>> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .schema("marketplace")
+    .from(DICTIONARIES.category)
+    .select("code, label")
+    .order("position");
+
+  if (error) {
+    console.error("[showcase] listShowcaseCategories:", error.message);
+    return fail("Kategoriler şu an yüklenemiyor.");
+  }
+  return ok((data ?? []).map((r) => ({ value: r.code, label: r.label })));
+}
+
+/**
  * Ürün detay: Yayında ve Arşivlendi ürünler açılır, diğer her durum 404'e gider (AC-3.1.1-04).
  * Durum kararı `toLookup`'tadır (lookup.ts). Sayfa ve `generateMetadata` (noindex) aynı isteği
  * paylaşır: `cache` bir istek içinde sorguyu tek sefere indirir.

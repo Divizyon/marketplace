@@ -1,19 +1,14 @@
 import Link from "next/link";
 import { formatDate } from "@/shared/format";
 import { MATURITY_LABELS, PRODUCT_STATUS_LABELS } from "@/shared/product-status";
+import badge from "@/shared/ui/badge.module.css";
+import table from "@/shared/ui/table.module.css";
 import { getReviewItemHref } from "../queue";
 import type { ReviewQueueItem } from "../queue-types";
 import { OwnTeamBadge } from "./own_team_notice";
 
 type ReviewQueueTableProps = {
   items: ReviewQueueItem[];
-};
-
-const cellStyle = {
-  padding: "0.75rem 0.5rem",
-  borderBottom: "1px solid var(--border)",
-  textAlign: "left" as const,
-  verticalAlign: "top" as const,
 };
 
 /**
@@ -26,58 +21,46 @@ const cellStyle = {
  */
 export function ReviewQueueTable({ items }: ReviewQueueTableProps) {
   return (
-    <div style={{ overflowX: "auto" }}>
-      <table style={{ width: "100%", borderCollapse: "collapse" }}>
+    <div className={table.wrap}>
+      <table className={table.table}>
         <thead>
           <tr>
-            <th scope="col" style={cellStyle}>
-              Ürün adı
-            </th>
-            <th scope="col" style={cellStyle}>
-              Ürün Sahibi
-            </th>
-            <th scope="col" style={cellStyle}>
-              Gönderim tarihi
-            </th>
-            <th scope="col" style={cellStyle}>
-              Olgunluk
-            </th>
-            <th scope="col" style={cellStyle}>
-              Kaynak
-            </th>
-            <th scope="col" style={cellStyle}>
-              Sprint
-            </th>
-            <th scope="col" style={cellStyle}>
-              Kayıt durumu
-            </th>
+            <th scope="col">Ürün adı</th>
+            <th scope="col">Ürün Sahibi</th>
+            <th scope="col">Gönderim tarihi</th>
+            <th scope="col">Olgunluk</th>
+            <th scope="col">Kaynak</th>
+            <th scope="col">Sprint</th>
+            <th scope="col">Kayıt durumu</th>
           </tr>
         </thead>
         <tbody>
           {items.map((item) => (
             <tr key={item.key}>
-              <td style={cellStyle}>
+              <td>
                 <Link href={getReviewItemHref(item)}>{item.name}</Link>
               </td>
-              <td style={cellStyle}>{item.ownerName ?? "—"}</td>
-              <td style={cellStyle}>
+              <td>{item.ownerName ?? "—"}</td>
+              <td>
                 <time dateTime={item.submittedAt}>{formatDate(item.submittedAt)}</time>
               </td>
-              <td style={cellStyle}>
+              <td>
                 {item.maturity ? (
-                  <span className="badge">{MATURITY_LABELS[item.maturity]}</span>
+                  <span className={badge.badge}>{MATURITY_LABELS[item.maturity]}</span>
                 ) : (
                   "—"
                 )}
               </td>
-              <td style={cellStyle}>{item.sourceLabel ?? "—"}</td>
-              <td style={cellStyle}>{item.sprintLabel ?? "—"}</td>
-              <td style={cellStyle}>
-                <div style={{ display: "flex", flexWrap: "wrap", gap: "0.375rem" }}>
-                  <span className="badge">{PRODUCT_STATUS_LABELS[item.productStatus]}</span>
-                  {item.isResubmission ? <span className="badge">Yeniden gönderim</span> : null}
+              <td>{item.sourceLabel ?? "—"}</td>
+              <td>{item.sprintLabel ?? "—"}</td>
+              <td>
+                <div className={badge.badges}>
+                  <span className={badge.badge}>{PRODUCT_STATUS_LABELS[item.productStatus]}</span>
+                  {item.isResubmission ? (
+                    <span className={badge.badge}>Yeniden gönderim</span>
+                  ) : null}
                   {item.kind === "revision" ? (
-                    <span className="badge">Güncelleme incelemede</span>
+                    <span className={badge.badge}>Güncelleme incelemede</span>
                   ) : null}
                   {item.isOwnTeam ? <OwnTeamBadge /> : null}
                 </div>

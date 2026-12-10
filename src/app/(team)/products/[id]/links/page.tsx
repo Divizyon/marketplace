@@ -12,6 +12,7 @@ import {
 import { isProductMember, PRODUCT_MEMBERSHIP_REQUIRED } from "@/lib/auth/permissions";
 import { requireUser } from "@/lib/auth/session";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
+import layout from "@/shared/ui/layout.module.css";
 
 const TITLE = "Bağlantılar ve tanıtım videosu";
 
@@ -37,9 +38,9 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
 
 export default function ProductLinksPage({ params }: Params) {
   return (
-    <section className="stack">
+    <section className={layout.stack_loose}>
       <h1>{TITLE}</h1>
-      <Suspense fallback={<p className="muted">Yükleniyor…</p>}>
+      <Suspense fallback={<p className={layout.muted}>Yükleniyor…</p>}>
         <Content params={params} />
       </Suspense>
     </section>

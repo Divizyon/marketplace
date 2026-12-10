@@ -10,6 +10,7 @@ import { get_resubmission_info } from "@/features/review/republish/queries";
 import { isProgramTeam } from "@/lib/auth/permissions";
 import { createClient } from "@/lib/supabase/server";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
+import ui from "@/shared/ui/layout.module.css";
 
 /** Önizleme indekslenmez; ürünü herkese açık yapmaz (AC-2.2.1-02). */
 const METADATA: Metadata = { title: "İnceleme önizlemesi", robots: { index: false } };
@@ -38,7 +39,7 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
  */
 export default function ReviewPreviewPage({ params }: Params) {
   return (
-    <Suspense fallback={<p className="muted">Yükleniyor…</p>}>
+    <Suspense fallback={<p className={ui.muted}>Yükleniyor…</p>}>
       <Content params={params} />
     </Suspense>
   );
@@ -57,13 +58,13 @@ async function Content({ params }: Params) {
       : null;
 
   return (
-    <>
+    <div className={ui.stack_loose}>
       {resubmission?.ok ? <ResubmissionNotice info={resubmission.data} /> : null}
-      <Suspense fallback={<p className="muted">Geçmiş dönem işareti yükleniyor…</p>}>
+      <Suspense fallback={<p className={ui.muted}>Geçmiş dönem işareti yükleniyor…</p>}>
         <PastPeriod productId={preview.product.id} />
       </Suspense>
       <ReviewPreview preview={preview} />
-    </>
+    </div>
   );
 }
 

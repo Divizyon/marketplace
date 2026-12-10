@@ -1,3 +1,4 @@
+import layout from "@/shared/ui/layout.module.css";
 import { load_showcase_grid } from "../grid-actions";
 import { ProductGridContent } from "./ProductGridContent";
 import { ProductGridView } from "./ProductGridView";
@@ -16,7 +17,7 @@ export async function ProductGrid({ searchParams }: { searchParams: SearchParams
   const initial = await load_showcase_grid(params.toString());
   if (!initial.ok) {
     return (
-      <div className="stack" data-showcase-content>
+      <div className={layout.stack} data-showcase-content>
         <ProductGridView result={initial} />
       </div>
     );

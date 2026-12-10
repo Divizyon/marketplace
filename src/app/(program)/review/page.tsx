@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { ReviewQueueSection } from "@/features/review/components/ReviewQueueSection";
 import type { RawReviewSearchParams } from "@/features/review/queue-schemas";
+import ui from "@/shared/ui/layout.module.css";
 
 export const metadata: Metadata = { title: "İnceleme kuyruğu" };
 
@@ -15,9 +16,9 @@ type ReviewQueuePageProps = {
  */
 export default function ReviewQueuePage({ searchParams }: ReviewQueuePageProps) {
   return (
-    <section className="stack">
+    <section className={ui.stack}>
       <h1>İnceleme kuyruğu</h1>
-      <Suspense fallback={<p className="muted">İnceleme kuyruğu yükleniyor…</p>}>
+      <Suspense fallback={<p className={ui.muted}>İnceleme kuyruğu yükleniyor…</p>}>
         <ReviewQueueSection searchParams={searchParams} />
       </Suspense>
     </section>

@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
+import layout from "@/shared/ui/layout.module.css";
+import { Notice } from "@/shared/ui/Notice";
 import { listRevisionImageViews } from "../image-queries";
 import { hasLiveEligibleLink, listProductFormOptions } from "../queries";
 import {
@@ -13,6 +15,7 @@ import { getRevisionView, toRevisionFormValues, toSavedRevision } from "../revis
 import { removeRevisionImageAction, reorderRevisionGalleryAction } from "../revision-image-actions";
 import { currentRevisionImages } from "../revision-images";
 import { getOpenRevision, getPublishedRevisionValues } from "../revision-queries";
+import notice from "./notice.module.css";
 import { PublishedMaturityControl } from "./PublishedMaturityControl";
 import { PublishedRevisionWorkspace } from "./PublishedRevisionWorkspace";
 import { WithdrawRevisionDialog } from "./WithdrawRevisionDialog";
@@ -52,8 +55,11 @@ export async function PublishedProductEditor({ productId }: { productId: string 
   return (
     <>
       {view === "pending" && revision ? (
-        <section role="status" className="stack">
-          <h2>Güncelleme incelemede</h2>
+        <Notice
+          tone="info"
+          role="status"
+          title={<h2 className={notice.heading}>Güncelleme incelemede</h2>}
+        >
           <p>
             Program Ekibi karar verene kadar alanlar kilitli; vitrinde yayındaki sürüm görünür.
             Değişiklik yapmak için güncellemeyi geri çekin.
@@ -63,9 +69,9 @@ export async function PublishedProductEditor({ productId }: { productId: string 
             revisionId={revision.id}
             action={withdrawRevision}
           />
-        </section>
+        </Notice>
       ) : (
-        <p className="muted">
+        <p className={layout.lead}>
           Değişiklikler (görseller dahil) kaydedildikten sonra incelemeye gönderilir; onaylanana
           kadar vitrinde yayındaki sürüm görünür.
         </p>
@@ -100,9 +106,9 @@ export async function PublishedProductEditor({ productId }: { productId: string 
         action={setPublishedMaturity}
       />
 
-      <section className="stack">
+      <section className={layout.stack_tight}>
         <h2>Bağlantılar ve tanıtım videosu</h2>
-        <p className="muted">
+        <p className={layout.muted}>
           Bağlantı ve video değişiklikleri de bu güncellemeye girer ve birlikte incelemeye
           gönderilir.
         </p>
@@ -111,9 +117,9 @@ export async function PublishedProductEditor({ productId }: { productId: string 
         </p>
       </section>
 
-      <section className="stack">
+      <section className={layout.stack_tight}>
         <h2>Ürün ekibi</h2>
-        <p className="muted">Ekip değişiklikleri incelemeye gitmez, hemen yansır.</p>
+        <p className={layout.muted}>Ekip değişiklikleri incelemeye gitmez, hemen yansır.</p>
         <p>
           <Link href={`/products/${productId}/team`}>Ürün ekibini yönet</Link>
         </p>

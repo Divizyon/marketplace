@@ -1,5 +1,7 @@
-import type { CSSProperties } from "react";
+import type { ReactNode } from "react";
+import badge from "@/shared/ui/badge.module.css";
 import { MATURITY_LABELS, type Maturity } from "@/shared/product-status";
+import styles from "./ProductCard.module.css";
 
 /** Kartta gösterilen platform: sözlük kodu ve görünen etiketi. */
 export type ProductCardPlatform = { code: string; label: string };
@@ -12,8 +14,9 @@ export type ProductCardData = {
   maturity: Maturity | null;
   /**
    * Kapak görselinin kısa ömürlü imzalı URL'si (AC-3.3.1-02, ADR v8 §4.3). İsteğe bağlıdır:
-   * - verilmezse (`undefined`) kapak alanı hiç çizilmez, kart bugünkü görünümünü korur;
-   * - `null` ise (kapak yok ya da imzası üretilemedi) nötr bir yer tutucu çizilir.
+   * - verilmezse (`undefined`) kapak alanı hiç çizilmez;
+   * - `null` ise (kapak yok ya da imzası üretilemedi) yer tutucu çizilir: çapraz çizgi deseni ve
+   *   ortada ürün adının ilk harfi (DESIGN.md · Ürün kartı).
    */
   coverUrl?: string | null;
   /**
@@ -23,64 +26,76 @@ export type ProductCardData = {
   platform?: ProductCardPlatform | null;
 };
 
-// Kapak 16:9 kutuya kırpılmadan sığdırılır; yer tutucu aynı kutuyu tutar, kartlar hizalı kalır.
-const COVER_BOX: CSSProperties = {
-  display: "block",
-  width: "100%",
-  aspectRatio: "16 / 9",
-  objectFit: "cover",
-  borderRadius: "0.25rem",
-};
-const PLACEHOLDER: CSSProperties = { ...COVER_BOX, background: "var(--border)" };
-
-// Ekran okuyucuya okunur, ekranda görünmez (paylaşılan bir yardımcı sınıf yok).
-const SCREEN_READER_ONLY: CSSProperties = {
-  position: "absolute",
-  width: 1,
-  height: 1,
-  overflow: "hidden",
-  clip: "rect(0 0 0 0)",
-  whiteSpace: "nowrap",
-};
+/** Vitrin kartının tamamını kaplayan bağlantının sınıfı (DESIGN.md · Ürün kartı · Tıklama). */
+export const productCardOverlayClass = styles.overlay;
 
 /**
- * ORTAK ÜRÜN KARTI İÇERİĞİ — vitrin ve inceleme aynı görünümü kullanır.
- * Saf bileşendir ve bağlantı ya da kapsayıcı içermez: çağıran kendi sarmalayıcısını verir
- * (vitrin `<Link className="card">`, inceleme kendi kapsayıcısı).
- * Kapak ve platform isteğe bağlıdır: onları vermeyen çağrılar aynı görünümü korur.
+ * ORTAK ÜRÜN KARTI — vitrin ve inceleme aynı görünümü kullanır (DESIGN.md · Ürün kartı).
+ * Saf bileşendir ve kendisi bağlantı içermez. Vitrin kartın tamamını tıklanır yapmak için
+ * `overlay`'e `productCardOverlayClass` sınıflı tek bir bağlantı verir; inceleme önizlemesi vermez.
+ * Kapak ve platform isteğe bağlıdır.
+ *
+ * Mobil ızgaradaki büyük/küçük kart düzeni için parçalar `data-card-*` öznitelikleri taşır; ızgara
+ * bunları seçer.
  */
-export function ProductCard({ product }: { product: ProductCardData }) {
+export function ProductCard({
+  product,
+  overlay,
+}: {
+  product: ProductCardData;
+  overlay?: ReactNode;
+}) {
+  const initial = product.name.trim().charAt(0).toLocaleUpperCase("tr-TR");
   return (
-    <>
+    <div className={styles.card} data-card="">
       {product.coverUrl === undefined ? null : product.coverUrl ? (
         // İmzalı URL kısa ömürlü ve dış kaynaklı: next/image optimizasyonu kullanılmaz.
         // Ürün adı başlıkta okunduğu için görsel süs olarak işaretlenir.
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={product.coverUrl} alt="" loading="lazy" style={COVER_BOX} />
+        <img
+          src={product.coverUrl}
+          alt=""
+          loading="lazy"
+          className={styles.media}
+          data-card-media=""
+        />
       ) : (
-        <div aria-hidden="true" data-testid="cover-placeholder" style={PLACEHOLDER} />
+        <div
+          aria-hidden="true"
+          data-testid="cover-placeholder"
+          className={`${styles.media} ${styles.placeholder}`}
+          data-card-media=""
+        >
+          <span className={styles.initial}>{initial}</span>
+        </div>
       )}
-      <h3>{product.name}</h3>
-      <p>{product.summary}</p>
-      <p className="muted">
-        {product.category}
+      <div className={styles.body} data-card-body="">
+        {product.category || product.maturity ? (
+          <p className={badge.badges} data-card-meta="">
+            {product.category ? <span className={badge.badge}>{product.category}</span> : null}
+            {product.maturity ? (
+              <span className={`${badge.badge} ${badge.accent}`}>
+                {MATURITY_LABELS[product.maturity]}
+              </span>
+            ) : null}
+          </p>
+        ) : null}
+        <h3 className={styles.name} data-card-name="">
+          {product.name}
+        </h3>
+        <p className={styles.summary} data-card-meta="">
+          {product.summary}
+        </p>
         {product.platform ? (
-          <>
-            {" "}
-            ·{" "}
+          <p className={styles.footer} data-card-meta="">
             <span title={`Platform: ${product.platform.label}`}>
-              <span style={SCREEN_READER_ONLY}>Platform: </span>
+              <span className="visually_hidden">Platform: </span>
               {product.platform.label}
             </span>
-          </>
+          </p>
         ) : null}
-        {product.maturity ? (
-          <>
-            {" "}
-            · <span className="badge">{MATURITY_LABELS[product.maturity]}</span>
-          </>
-        ) : null}
-      </p>
-    </>
+      </div>
+      {overlay}
+    </div>
   );
 }

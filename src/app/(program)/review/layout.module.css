@@ -1,0 +1,16 @@
+/* İnceleme paneli düzeni: alt gezinme ve sayfa içeriği. */
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  min-width: 0;
+}
+
+/* Alt gezinme: Program Ekibi sayfaları arasında metin bağlantıları. */
+.nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-6);
+  font-size: var(--text-small);
+  font-weight: 600;
+}

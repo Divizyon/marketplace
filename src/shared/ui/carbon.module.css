@@ -1,0 +1,24 @@
+/* Carbon etkisi (DESIGN.md · Bileşenler · Carbon etkisi). Bileşenler `composes: carbon` ile alır. */
+.carbon {
+  position: relative;
+}
+.carbon::before {
+  content: "";
+  position: absolute;
+  left: calc(var(--radius) * 0.25);
+  top: 20%;
+  bottom: 20%;
+  width: 4px;
+  border-radius: 2px;
+  background: var(--color-accent);
+  transform: scaleY(0);
+  transition: transform var(--duration-fast) var(--ease);
+  pointer-events: none;
+}
+.carbon:hover::before,
+.carbon[aria-current="page"]::before,
+.carbon[aria-pressed="true"]::before,
+.carbon[aria-checked="true"]::before,
+.carbon[aria-expanded="true"]::before {
+  transform: scaleY(1);
+}

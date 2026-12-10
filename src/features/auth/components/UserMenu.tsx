@@ -1,22 +1,24 @@
 import Link from "next/link";
 import { canViewProgramPanel } from "@/lib/auth/permissions";
 import { getSessionUser } from "@/lib/auth/session";
-import { signOut } from "../actions";
+import { buttonClass } from "@/shared/ui/Button";
+import { ProfileMenu } from "./ProfileMenu";
 
-/** Oturum okuduğu için layout'ta <Suspense> içinde kullanılır. */
+/**
+ * Üst menünün oturum kısmı: oturum yoksa "Giriş yap", varsa "Profilim" menüsü.
+ * Oturum okuduğu için layout'ta <Suspense> içinde kullanılır.
+ */
 export async function UserMenu() {
   const user = await getSessionUser();
 
-  if (!user) return <Link href="/login">Giriş yap</Link>;
+  if (!user) {
+    return (
+      <Link href="/login" className={buttonClass({ variant: "secondary", compact: true })}>
+        Giriş yap
+      </Link>
+    );
+  }
 
   const showProgramPanel = await canViewProgramPanel();
-  return (
-    <>
-      {showProgramPanel ? <Link href="/review">İnceleme paneli</Link> : null}
-      <form action={signOut} style={{ display: "flex", gap: "0.75rem", alignItems: "center" }}>
-        <span className="muted">{user.email}</span>
-        <button type="submit">Çıkış yap</button>
-      </form>
-    </>
-  );
+  return <ProfileMenu email={user.email ?? ""} showProgramPanel={showProgramPanel} />;
 }

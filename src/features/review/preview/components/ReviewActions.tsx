@@ -1,4 +1,6 @@
 import Link from "next/link";
+import ui from "@/shared/ui/layout.module.css";
+import { Notice } from "@/shared/ui/Notice";
 import {
   approve_product_revision,
   publish_product,
@@ -39,14 +41,12 @@ export function ReviewActions({
   own_team?: boolean;
 }) {
   return (
-    <div className="stack">
-      <Link href="/review">← İnceleme kuyruğuna dön</Link>
+    <div className={ui.stack}>
+      <Link href="/review" className={ui.small}>
+        ← İnceleme kuyruğuna dön
+      </Link>
       <DecisionPanel target={subject ? bind(subject) : null} own_team={own_team} />
-      {!subject && !own_team && notice ? (
-        <p role="status" className="alert">
-          {notice}
-        </p>
-      ) : null}
+      {!subject && !own_team && notice ? <Notice tone="info" role="status" title={notice} /> : null}
     </div>
   );
 }

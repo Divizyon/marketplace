@@ -1,7 +1,11 @@
 "use client";
 
 import Link from "next/link";
+import { Button } from "@/shared/ui/Button";
+import { WarningIcon } from "@/shared/ui/icons";
+import form from "@/shared/ui/form.module.css";
 import { type ChecklistItem, type ChecklistState, isSubmittable } from "../submission-checklist";
+import styles from "./SubmissionChecklist.module.css";
 
 const STATE_LABELS: Record<ChecklistState, string> = {
   done: "Tamam",
@@ -39,41 +43,49 @@ export function SubmissionChecklist({
   const submittable = isSubmittable(items);
 
   return (
-    <details open className="stack" aria-label="Gönderim için kontrol listesi">
-      <summary>
+    <details open className={styles.checklist} aria-label="Gönderim için kontrol listesi">
+      <summary className={styles.summary}>
         Gönderim için kontrol listesi · {done}/{items.length} tamam
       </summary>
       {submittable ? (
-        <p role="status" className="muted">
+        <p role="status" className={styles.state_text}>
           Tüm maddeler tamam; ürünü incelemeye gönderebilirsiniz.
         </p>
       ) : (
-        <p role="status">{NOT_SUBMITTABLE_TEXT}</p>
+        <p role="status" className={styles.state_text}>
+          {NOT_SUBMITTABLE_TEXT}
+        </p>
       )}
-      <ul style={{ listStyle: "none", padding: 0, margin: 0 }} className="stack">
+      <ul className={styles.list}>
         {items.map((item) => (
-          <li key={item.id} data-state={item.state} style={{ display: "flex", gap: "0.5rem" }}>
-            <span aria-hidden="true">{STATE_MARKS[item.state]}</span>
-            <div>
+          <li key={item.id} data-state={item.state} className={styles.item}>
+            <span aria-hidden="true" className={styles.mark}>
+              {STATE_MARKS[item.state]}
+            </span>
+            <div className={styles.content}>
               {item.state === "done" ? (
                 <span>{item.label}</span>
               ) : item.target.kind === "page" ? (
                 <Link href={item.target.href}>{item.label}</Link>
               ) : (
-                <button type="button" onClick={() => onSelect(item)}>
-                  {item.label}
-                </button>
-              )}{" "}
-              <span className={item.state === "done" ? "muted" : undefined}>
-                · {STATE_LABELS[item.state]}
-              </span>
-              {item.message ? (
-                <p
-                  className={item.state === "pending" ? "muted" : "field-error"}
-                  style={{ margin: 0 }}
+                <Button
+                  variant="text"
+                  className={styles.item_button}
+                  onClick={() => onSelect(item)}
                 >
-                  {item.message}
-                </p>
+                  {item.label}
+                </Button>
+              )}{" "}
+              <span className={styles.state_label}>· {STATE_LABELS[item.state]}</span>
+              {item.message ? (
+                item.state === "pending" ? (
+                  <p className={form.help}>{item.message}</p>
+                ) : (
+                  <p className={form.error}>
+                    <WarningIcon size={16} />
+                    <span>{item.message}</span>
+                  </p>
+                )
               ) : null}
             </div>
           </li>

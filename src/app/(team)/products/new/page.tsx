@@ -5,15 +5,16 @@ import { listProductFormOptions } from "@/features/product-submission/queries";
 import { canCreateProduct, PRODUCT_CREATOR_REQUIRED } from "@/lib/auth/permissions";
 import { requireUser } from "@/lib/auth/session";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
+import layout from "@/shared/ui/layout.module.css";
 
 export const metadata: Metadata = { title: "Yeni ürün" };
 
 /** Ürün kaydı (US-1.1.1). Korumalı sayfa kalıbı: (team)/products/page.tsx. */
 export default function NewProductPage() {
   return (
-    <section className="stack">
+    <section className={layout.stack_loose}>
       <h1>Yeni ürün</h1>
-      <Suspense fallback={<p className="muted">Yükleniyor…</p>}>
+      <Suspense fallback={<p className={layout.muted}>Yükleniyor…</p>}>
         <Content />
       </Suspense>
     </section>

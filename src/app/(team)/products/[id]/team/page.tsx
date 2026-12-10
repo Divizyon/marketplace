@@ -6,6 +6,7 @@ import { getProductTeam } from "@/features/product-submission/team-queries";
 import { isProductMember, PRODUCT_MEMBERSHIP_REQUIRED } from "@/lib/auth/permissions";
 import { requireUser } from "@/lib/auth/session";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
+import layout from "@/shared/ui/layout.module.css";
 
 const TITLE = "Ürün ekibi";
 
@@ -32,9 +33,9 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
 /** Ürün ekibi (US-1.3.1). Korumalı sayfa kalıbı: (team)/products/page.tsx. */
 export default function ProductTeamPage({ params }: Params) {
   return (
-    <section className="stack">
+    <section className={layout.stack_loose}>
       <h1>{TITLE}</h1>
-      <Suspense fallback={<p className="muted">Yükleniyor…</p>}>
+      <Suspense fallback={<p className={layout.muted}>Yükleniyor…</p>}>
         <Content params={params} />
       </Suspense>
     </section>

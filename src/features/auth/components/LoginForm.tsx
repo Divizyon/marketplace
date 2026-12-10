@@ -2,7 +2,9 @@
 
 import { useActionState } from "react";
 import { INITIAL_FORM_STATE } from "@/shared/result";
+import { Button } from "@/shared/ui/Button";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
+import form from "@/shared/ui/form.module.css";
 import { TextField } from "@/shared/ui/TextField";
 import { signIn } from "../actions";
 
@@ -10,7 +12,7 @@ export function LoginForm({ next }: { next: string }) {
   const [state, formAction, pending] = useActionState(signIn, INITIAL_FORM_STATE);
 
   return (
-    <form action={formAction} className="stack" style={{ maxWidth: "24rem" }}>
+    <form action={formAction} className={form.form}>
       {state.error ? <ErrorMessage message={state.error} /> : null}
       <input type="hidden" name="next" value={next} />
       <TextField
@@ -29,9 +31,9 @@ export function LoginForm({ next }: { next: string }) {
         required
         error={state.fieldErrors?.password}
       />
-      <button type="submit" disabled={pending}>
+      <Button type="submit" full disabled={pending}>
         {pending ? "Giriş yapılıyor…" : "Giriş yap"}
-      </button>
+      </Button>
     </form>
   );
 }

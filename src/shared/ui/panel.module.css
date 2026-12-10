@@ -1,0 +1,36 @@
+/*
+ * Açılır panel (DESIGN.md · Kategori paneli). Üst menünün altında, --page-x boşluklarıyla tam
+ * genişlik. Panel `position: absolute` ile en yakın konumlu kapsayıcıya (üst menü) göre yerleşir.
+ */
+.panel {
+  position: absolute;
+  top: calc(100% + var(--space-2));
+  left: var(--page-x);
+  right: var(--page-x);
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  max-width: calc(var(--page-max) - 2 * var(--page-x));
+  margin: 0 auto;
+  padding: var(--space-4);
+  background: var(--color-panel);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-menu);
+}
+.panel[hidden] {
+  display: none;
+}
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+/* Panel başlığı; menüde amber yazı kullanılmaz (DESIGN.md · Renk kuralları). */
+.title {
+  font-size: var(--text-h3);
+  font-weight: 800;
+  line-height: 1.25;
+}

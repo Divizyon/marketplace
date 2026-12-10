@@ -13,7 +13,12 @@ import { unstable_rethrow, useRouter } from "next/navigation";
 import { formatDate } from "@/shared/format";
 import { MarkdownDescription } from "@/shared/product-detail/MarkdownDescription";
 import { SPRINT_LIST_ERROR } from "@/shared/sprints/types";
+import { Button } from "@/shared/ui/Button";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
+import formStyles from "@/shared/ui/form.module.css";
+import { WarningIcon } from "@/shared/ui/icons";
+import layout from "@/shared/ui/layout.module.css";
+import { Notice } from "@/shared/ui/Notice";
 import { TextField } from "@/shared/ui/TextField";
 import { checkDraftTarget, saveDraft } from "../actions";
 import { useDraftRecovery } from "../draft_backup";
@@ -47,6 +52,7 @@ import { isNetworkError, useDraftAutosave } from "../useDraftAutosave";
 import { useUnsavedChangesGuard } from "../useUnsavedChangesGuard";
 import { CountedField } from "./CountedField";
 import { MaturityField } from "./MaturityField";
+import styles from "./ProductForm.module.css";
 import { SubmitRevisionForm } from "./SubmitRevisionForm";
 
 /** İki modun ortak durumu: taslakta `product`, revizyonda `revision` ve `hasChanges` dolar. */
@@ -377,40 +383,43 @@ export function ProductForm({
       ref={isRevision ? undefined : draft.formRef}
       onSubmit={handleSubmit}
       onChange={markEdited}
-      className="stack"
-      style={{ maxWidth: "40rem" }}
+      className={formStyles.form}
       noValidate
     >
       {state.error ? <ErrorMessage message={state.error} /> : null}
       {recovery.restored && !recovery.selection ? (
-        <p role="status">Kaydedilmemiş değişiklikleriniz geri yüklendi.</p>
+        <Notice tone="info" role="status" title="Kaydedilmemiş değişiklikleriniz geri yüklendi." />
       ) : null}
       {recovery.selection ? (
-        <div className="stack" role="group" aria-label="Taslak sürümünü seçin">
+        <Notice tone="info" role="group" aria-label="Taslak sürümünü seçin">
           <p>
             Bu cihazdaki taslakla sunucudaki güncel sürüm farklı. Hangi sürümle devam etmek
             istersiniz?
           </p>
-          <button type="button" onClick={recovery.choose_local}>
-            Bu cihazdaki sürüm
-          </button>
-          <button type="button" onClick={recovery.choose_server}>
-            Sunucudaki güncel sürüm
-          </button>
-        </div>
+          <div className={formStyles.actions}>
+            <Button variant="secondary" onClick={recovery.choose_local}>
+              Bu cihazdaki sürüm
+            </Button>
+            <Button variant="secondary" onClick={recovery.choose_server}>
+              Sunucudaki güncel sürüm
+            </Button>
+          </div>
+        </Notice>
       ) : null}
       {recovery.orphan_backup ? (
-        <div className="stack" role="group" aria-label="Kaydedilmemiş yedek">
+        <Notice tone="info" role="group" aria-label="Kaydedilmemiş yedek">
           <p>
             Bu ürün artık düzenlenemiyor; kaydedilmemiş değişiklikleriniz bu cihazda saklanıyor.
           </p>
-          <button type="button" onClick={recovery.adopt_orphan}>
-            Yeni forma aktar
-          </button>
-          <button type="button" onClick={recovery.discard_orphan}>
-            Yedeği sil
-          </button>
-        </div>
+          <div className={formStyles.actions}>
+            <Button variant="secondary" onClick={recovery.adopt_orphan}>
+              Yeni forma aktar
+            </Button>
+            <Button variant="secondary" onClick={recovery.discard_orphan}>
+              Yedeği sil
+            </Button>
+          </div>
+        </Notice>
       ) : null}
       {recovery.continue_at ? (
         <Draft_address
@@ -420,23 +429,29 @@ export function ProductForm({
         />
       ) : null}
       {!isRevision && pending ? (
-        <p role="status" className="muted">
+        <p role="status" className={formStyles.help}>
           Kaydediliyor…
         </p>
       ) : null}
       {state.success && !dirty && !pending ? (
-        <p role="status" className="muted">
-          {isRevision
-            ? "Değişiklikler kaydedildi. Yayına çıkması için incelemeye gönderin."
-            : "Taslak kaydedildi."}
-        </p>
+        <Notice
+          tone="success"
+          role="status"
+          title={
+            isRevision
+              ? "Değişiklikler kaydedildi. Yayına çıkması için incelemeye gönderin."
+              : "Taslak kaydedildi."
+          }
+        />
       ) : null}
       {isRevision ? (
         savedRevision ? (
-          <p className="muted">Güncelleme son kaydedildi: {formatDate(savedRevision.updated_at)}</p>
+          <p className={formStyles.help}>
+            Güncelleme son kaydedildi: {formatDate(savedRevision.updated_at)}
+          </p>
         ) : null
       ) : initial ? (
-        <p className="muted">
+        <p className={formStyles.help}>
           Son güncelleme: {formatDate(state.product?.updated_at ?? initial.updatedAt)}
         </p>
       ) : null}
@@ -495,7 +510,7 @@ export function ProductForm({
           error={errorFor("summary")}
         />
 
-        <div className="stack" style={{ gap: "0.5rem" }}>
+        <div className={layout.stack_tight}>
           <CountedField
             label="Açıklama"
             name="description"
@@ -507,57 +522,58 @@ export function ProductForm({
             hidden={preview}
           />
           {preview ? (
-            <div className="field">
-              <span>Açıklama önizlemesi</span>
+            <div className={formStyles.field}>
+              <span className={formStyles.label}>Açıklama önizlemesi</span>
               {/* Vitrinle aynı bileşen ve güvenli alt küme (docs/kararlar.md · B-17). */}
-              <div data-testid="description-preview">
+              <div data-testid="description-preview" className={styles.preview}>
                 {description.trim() ? (
                   <MarkdownDescription source={description} />
                 ) : (
-                  <span className="muted">Açıklama boş.</span>
+                  <span className={layout.muted}>Açıklama boş.</span>
                 )}
               </div>
               {/* Alan önizlemede gizli olsa da hatası görünmeli. */}
               {errorFor("description") ? (
-                <p role="alert" className="field-error">
-                  {errorFor("description")}
+                <p role="alert" className={formStyles.error}>
+                  <WarningIcon size={16} />
+                  <span>{errorFor("description")}</span>
                 </p>
               ) : null}
             </div>
           ) : null}
-          <button
-            type="button"
-            style={{ alignSelf: "flex-start" }}
-            onClick={() => setPreview((p) => !p)}
-          >
-            {preview ? "Düzenlemeye dön" : "Önizle"}
-          </button>
+          <div>
+            <Button variant="secondary" onClick={() => setPreview((p) => !p)}>
+              {preview ? "Düzenlemeye dön" : "Önizle"}
+            </Button>
+          </div>
         </div>
 
         {/* Biçim ve benzersizlik sunucuda denetlenir (AC-1.1.1-06); hata slug alanına döner.
           Yayındaki üründe salt okunur; sunucu gelen değeri zaten yok sayar (saveRevision). */}
-        <TextField
-          label="Sayfa adresi (slug)"
-          name="slug"
-          defaultValue={values?.slug ?? ""}
-          maxLength={SLUG_LIMITS.max}
-          error={errorFor("slug")}
-          // Taslakta hiçbir prop eklenmez: undefined bir aria-describedby hata bağlantısını ezerdi.
-          // Revizyonda not ve (varsa) hata birlikte okunur; TextField'ın hata bağlantısı ezilmez.
-          {...(isRevision
-            ? {
-                readOnly: true,
-                "aria-describedby": errorFor("slug")
-                  ? "slug-error slug-readonly-hint"
-                  : "slug-readonly-hint",
-              }
-            : {})}
-        />
-        {isRevision ? (
-          <p id="slug-readonly-hint" className="muted">
-            Yayındaki ürünün sayfa adresi değiştirilemez.
-          </p>
-        ) : null}
+        <div className={layout.stack_tight}>
+          <TextField
+            label="Sayfa adresi (slug)"
+            name="slug"
+            defaultValue={values?.slug ?? ""}
+            maxLength={SLUG_LIMITS.max}
+            error={errorFor("slug")}
+            // Taslakta hiçbir prop eklenmez: undefined bir aria-describedby hata bağlantısını ezerdi.
+            // Revizyonda not ve (varsa) hata birlikte okunur; TextField'ın hata bağlantısı ezilmez.
+            {...(isRevision
+              ? {
+                  readOnly: true,
+                  "aria-describedby": errorFor("slug")
+                    ? "slug-error slug-readonly-hint"
+                    : "slug-readonly-hint",
+                }
+              : {})}
+          />
+          {isRevision ? (
+            <p id="slug-readonly-hint" className={formStyles.help}>
+              Yayındaki ürünün sayfa adresi değiştirilemez.
+            </p>
+          ) : null}
+        </div>
 
         <SelectField
           label="Kategori"
@@ -604,7 +620,7 @@ export function ProductForm({
 
         {/* fieldset'te aria-invalid desteklenmez (ARIA 1.2); hata aria-describedby ile okunur. */}
         <fieldset
-          className="field"
+          className={formStyles.field}
           data-invalid={technologiesError ? true : undefined}
           aria-describedby={technologiesError ? "technologies-error" : undefined}
         >
@@ -612,25 +628,28 @@ export function ProductForm({
             Teknoloji etiketleri (isteğe bağlı, en fazla {MAX_TECHNOLOGIES}) · {technologies.length}
             /{MAX_TECHNOLOGIES}
           </legend>
-          {options.technologies.map((t) => {
-            const checked = technologies.includes(t.value);
-            return (
-              <label key={t.value} style={{ display: "flex", gap: "0.5rem" }}>
-                <input
-                  type="checkbox"
-                  name="technologies"
-                  value={t.value}
-                  checked={checked}
-                  disabled={!checked && technologyLimitReached}
-                  onChange={(e) => toggleTechnology(t.value, e.target.checked)}
-                />
-                {t.label}
-              </label>
-            );
-          })}
+          <div className={formStyles.options}>
+            {options.technologies.map((t) => {
+              const checked = technologies.includes(t.value);
+              return (
+                <label key={t.value} className={formStyles.check}>
+                  <input
+                    type="checkbox"
+                    name="technologies"
+                    value={t.value}
+                    checked={checked}
+                    disabled={!checked && technologyLimitReached}
+                    onChange={(e) => toggleTechnology(t.value, e.target.checked)}
+                  />
+                  {t.label}
+                </label>
+              );
+            })}
+          </div>
           {technologiesError ? (
-            <p id="technologies-error" className="field-error">
-              {technologiesError}
+            <p id="technologies-error" className={formStyles.error}>
+              <WarningIcon size={16} />
+              <span>{technologiesError}</span>
             </p>
           ) : null}
         </fieldset>
@@ -647,7 +666,7 @@ export function ProductForm({
         )}
 
         {/* Uzunluk sınırı geniş (RFC 5321, Tech Lead onaylı); sayaç gösterilmez. Biçim sunucuda denetlenir. */}
-        <div className="stack" style={{ gap: "0.25rem" }}>
+        <div className={layout.stack_tight}>
           <TextField
             label="Destek e-postası (isteğe bağlı)"
             name="support_email"
@@ -662,30 +681,39 @@ export function ProductForm({
             }
             error={errorFor("support_email")}
           />
-          <p id="support_email-hint" className="muted">
+          <p id="support_email-hint" className={formStyles.help}>
             Ekibin ortak iletişim adresi girilmeli, bu adres herkese açık görünecek.
           </p>
         </div>
       </LockedFields>
 
+      {/* Kaydet ikincildir: sayfanın ana eylemi "İncelemeye Gönder"dir (DESIGN.md · Buton). */}
+      {/* Kilitliyken (yalnızca revizyonda) kaydet ve tekrar dene çizilmez. */}
       {locked ? null : (
-        <button
-          type="submit"
-          disabled={pending || saveBlocked || recovery_blocked}
-          aria-describedby={saveBlocked ? "save-blocked-hint" : undefined}
-        >
-          {pending ? "Kaydediliyor…" : isRevision ? "Değişiklikleri kaydet" : "Taslak Kaydet"}
-        </button>
+        <div className={formStyles.actions}>
+          <Button
+            variant="secondary"
+            type="submit"
+            disabled={pending || saveBlocked || recovery_blocked}
+            aria-describedby={saveBlocked ? "save-blocked-hint" : undefined}
+          >
+            {pending ? "Kaydediliyor…" : isRevision ? "Değişiklikleri kaydet" : "Taslak Kaydet"}
+          </Button>
+          {!isRevision && draft.retryAvailable ? (
+            <Button
+              variant="secondary"
+              disabled={saveBlocked || recovery_blocked}
+              onClick={draft.retry}
+            >
+              Tekrar dene
+            </Button>
+          ) : null}
+        </div>
       )}
       {saveBlocked ? (
-        <p id="save-blocked-hint" className="muted">
+        <p id="save-blocked-hint" className={formStyles.help}>
           Görseller yüklenirken kaydedilemez. Yükleme bitince kaydedebilirsiniz.
         </p>
-      ) : null}
-      {!isRevision && draft.retryAvailable ? (
-        <button type="button" disabled={saveBlocked || recovery_blocked} onClick={draft.retry}>
-          Tekrar dene
-        </button>
       ) : null}
     </form>
   );
@@ -742,11 +770,7 @@ function Draft_address({
 function LockedFields({ locked, children }: { locked: boolean | null; children: ReactNode }) {
   if (locked === null) return <>{children}</>;
   return (
-    <fieldset
-      disabled={locked}
-      className="stack"
-      style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}
-    >
+    <fieldset disabled={locked} className={styles.locked_fields}>
       {children}
     </fieldset>
   );
@@ -775,7 +799,7 @@ function SprintField({
     sprints === null ? SPRINT_LIST_ERROR : sprints.length === 0 ? SPRINT_LIST_EMPTY : null;
   const describedBy = [error ? errorId : null, hint ? hintId : null].filter(Boolean).join(" ");
   return (
-    <div className="field">
+    <div className={formStyles.field}>
       <label htmlFor="sprint">Sprint</label>
       {sprints === null ? (
         <>
@@ -802,13 +826,14 @@ function SprintField({
         </select>
       )}
       {hint ? (
-        <p id={hintId} className="muted">
+        <p id={hintId} className={formStyles.help}>
           {hint}
         </p>
       ) : null}
       {error ? (
-        <p id={errorId} className="field-error">
-          {error}
+        <p id={errorId} className={formStyles.error}>
+          <WarningIcon size={16} />
+          <span>{error}</span>
         </p>
       ) : null}
     </div>
@@ -847,7 +872,7 @@ function SelectField({
   const hintId = `${name}-hint`;
   const describedBy = [error ? errorId : null, hint ? hintId : null].filter(Boolean).join(" ");
   return (
-    <div className="field">
+    <div className={formStyles.field}>
       <label htmlFor={name}>{label}</label>
       <select
         id={name}
@@ -866,13 +891,14 @@ function SelectField({
         ))}
       </select>
       {hint ? (
-        <p id={hintId} className="muted">
+        <p id={hintId} className={formStyles.help}>
           {hint}
         </p>
       ) : null}
       {error ? (
-        <p id={errorId} className="field-error">
-          {error}
+        <p id={errorId} className={formStyles.error}>
+          <WarningIcon size={16} />
+          <span>{error}</span>
         </p>
       ) : null}
     </div>
