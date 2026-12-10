@@ -378,9 +378,10 @@ describe("getReviewPreview · okuma", () => {
   it("sözlük okunamazsa önizleme açılır ve bağlantı etiketi boş kalır", async () => {
     seed({ "marketplace.link_types": { data: null, error: { message: "rls" } } });
     const preview = await found();
+    // Sözlük sırası yoksa kanonik tür sırası (LINK_TYPES) kalır.
     expect(preview.links.map((link) => [link.link_type, link.label])).toEqual([
-      ["source_code", undefined],
       ["live_demo", undefined],
+      ["source_code", undefined],
     ]);
   });
 });
@@ -401,7 +402,7 @@ describe("getReviewPreview · revizyon (AC-2.2.1-04)", () => {
             summary: "Yeni özet",
             technologies: ["postgres", "react"], // yalnızca sıra farkı: değişiklik değil
             name: "  Örnek Ürün ", // yalnızca boşluk farkı: değişiklik değil
-            links: [], // sonraki adım anahtarı: atlanır
+            video: "x", // küme dışı anahtar: atlanır
           },
         },
         error: null,
@@ -431,6 +432,35 @@ describe("getReviewPreview · revizyon (AC-2.2.1-04)", () => {
       "summary",
       "invalid",
       "Özet en az 20 karakter olmalı.",
+    ]);
+  });
+
+  it("bekleyen revizyon bağlantı öneriyorsa önerilen liste gösterilir ve vurgulanır (T-009)", async () => {
+    seed({
+      "marketplace.products": { data: publishedRow, error: null },
+      "marketplace.product_revisions": {
+        data: {
+          id: "rev-2",
+          status: "pending",
+          submitted_at: "2026-12-06T08:00:00Z",
+          updated_at: "2026-12-06T08:00:00Z",
+          changes: {
+            links: [
+              { link_type: "live_demo", title: "Canlı demo", url: "https://ornek.com" },
+              { link_type: "app_store", title: "App Store", url: "https://apps.apple.com/app/id1" },
+            ],
+          },
+        },
+        error: null,
+      },
+    });
+    const preview = await found();
+    expect(preview.changed_fields).toEqual(["links"]);
+    // Aynı adresli demo yayındaki kontrol sonucunu taşır; yeni mağaza bağlantısı kontrol edilmedi.
+    // Kaldırılan kaynak kod bağlantısı listede yok.
+    expect(preview.links.map((link) => [link.link_type, link.check_status])).toEqual([
+      ["live_demo", "ok"],
+      ["app_store", null],
     ]);
   });
 

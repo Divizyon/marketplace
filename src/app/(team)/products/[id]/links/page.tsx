@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { LockedNotice } from "@/features/product-submission/components/LockedNotice";
 import { ProductLinksForm } from "@/features/product-submission/components/ProductLinksForm";
+import { PublishedProductLinks } from "@/features/product-submission/components/PublishedProductLinks";
 import { getEditMode } from "@/features/product-submission/edit-rules";
 import {
   getProductLinksForEdit,
@@ -41,9 +42,14 @@ async function Content({ params }: Params) {
 
   // Düzenleme ekranıyla aynı durum kuralı: yayındaki ürünün bağlantıları revizyon akışıyla (AC-1.2.2-06).
   const mode = getEditMode(result.data.status);
+  const { product, links } = result.data.data;
+  if (mode === "revision") {
+    return (
+      <PublishedProductLinks productId={product.id} options={options.data} liveLinks={links} />
+    );
+  }
   if (mode !== "open") return <LockedNotice mode={mode} />;
 
-  const { product, links } = result.data.data;
   return (
     <ProductLinksForm
       productId={product.id}

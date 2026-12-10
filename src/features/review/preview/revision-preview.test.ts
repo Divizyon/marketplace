@@ -15,6 +15,7 @@ const published: RevisionValues = {
   support_email: null,
   video_url: null,
   technologies: ["react"],
+  links: [{ link_type: "live_demo", title: "Demo", url: "https://demo.example.com" }],
 };
 
 describe("parseRevisionChanges", () => {
@@ -27,7 +28,7 @@ describe("parseRevisionChanges", () => {
         description: 42, // tür uymuyor
         category: ["web"], // tür uymuyor
         technologies_extra: [],
-        links: [], // sonraki adım
+        links: [{ link_type: "docs", title: "Belge", url: "http://x" }], // https değil
       }),
     ).toEqual({
       changes: { summary: "Yeni", support_email: null, technologies: ["react", "postgres"] },

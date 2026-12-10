@@ -44,6 +44,11 @@ vi.mock("./revision-rpc", () => ({
   setProductMaturity: (...a: unknown[]) => setProductMaturity(...a),
 }));
 
+const checkLink = vi.fn();
+vi.mock("@/shared/link-check/link-check", () => ({
+  checkLink: (type: string, url: string) => checkLink(type, url),
+}));
+
 const { saveRevision, submitRevision, withdrawRevision, setPublishedMaturity } =
   await import("./revision-actions");
 
@@ -88,8 +93,18 @@ const PUBLISHED = {
     video_url: "https://youtu.be/x",
     technologies: ["t1"],
     images: [],
+    links: [{ link_type: "live_demo", title: "Demo", url: "https://demo.example.com" }],
   },
 };
+
+const PROPOSED_LINKS = [
+  {
+    link_type: "play_store",
+    title: "Play",
+    url: "https://play.google.com/store/apps/details?id=x",
+  },
+  { link_type: "source_code", title: "Kod", url: "https://git.example.com/urun" },
+];
 
 const imageKey = (n: number) =>
   `${PRODUCT_ID}/00000000-0000-4000-8000-${String(n).padStart(12, "0")}.webp`;
@@ -194,9 +209,30 @@ describe("saveRevision", () => {
     expect(state).toMatchObject({ success: true, hasChanges: false });
   });
 
-  it("video_url bu adımda changes'e girmez", async () => {
+  it("formdaki video_url yok sayılır: video bağlantılar ekranından gelir", async () => {
     await saveRevision(empty, productForm({ name: "Yeni Ad", video_url: "https://loom.com/y" }));
     expect(saveProductRevision.mock.calls[0][3]).toEqual({ name: "Yeni Ad" });
+  });
+
+  it("taslaktaki bağlantı ve video önerisi metin kaydında korunur (K-5, T-009)", async () => {
+    getOpenRevision.mockResolvedValue({
+      ok: true,
+      data: {
+        ...OPEN_DRAFT,
+        changes: { links: PROPOSED_LINKS, video_url: null },
+        changed_fields: ["video_url", "links"],
+      },
+    });
+    const state = await saveRevision(
+      empty,
+      productForm({ revision_updated_at: V1, name: "Yeni Ad" }),
+    );
+    expect(saveProductRevision).toHaveBeenCalledWith(SUPABASE, PRODUCT_ID, V1, {
+      name: "Yeni Ad",
+      video_url: null,
+      links: PROPOSED_LINKS,
+    });
+    expect(state.hasChanges).toBe(true);
   });
 
   it("açık revizyon yokken değişiklik yoksa revizyon açmaz", async () => {
@@ -397,6 +433,47 @@ describe("submitRevision", () => {
     const state = await submitRevision(empty, ref());
     expect(state.error).toMatch(/Gönderilmedi/);
     expect(submitProductRevision).not.toHaveBeenCalled();
+  });
+
+  describe("bağlantı önerisi (T-009 · AC-1.2.2-01, 06)", () => {
+    const withLinks = (links: unknown[]) =>
+      getOpenRevision.mockResolvedValue({
+        ok: true,
+        data: { ...OPEN_DRAFT, changes: { links }, changed_fields: ["links"] },
+      });
+
+    it("önerilen demo/mağaza bağlantısına erişilebiliyorsa gönderilir", async () => {
+      withLinks(PROPOSED_LINKS);
+      checkLink.mockResolvedValue("ok");
+      const state = await submitRevision(empty, ref());
+      expect(checkLink).toHaveBeenCalledExactlyOnceWith(
+        "play_store",
+        "https://play.google.com/store/apps/details?id=x",
+      );
+      expect(state.success).toBe(true);
+    });
+
+    it("demo/mağaza bağlantısı yoksa gönderilmez", async () => {
+      withLinks([PROPOSED_LINKS[1]]);
+      const state = await submitRevision(empty, ref());
+      expect(state.error).toMatch(/en az 1 Canlı Demo, App Store ya da Play Store/);
+      expect(checkLink).not.toHaveBeenCalled();
+      expect(submitProductRevision).not.toHaveBeenCalled();
+    });
+
+    it("hiçbirine erişilemiyorsa gönderilmez", async () => {
+      withLinks(PROPOSED_LINKS);
+      checkLink.mockResolvedValue("failed");
+      const state = await submitRevision(empty, ref());
+      expect(state.error).toMatch(/hiçbirine erişilemedi/);
+      expect(submitProductRevision).not.toHaveBeenCalled();
+    });
+
+    it("bağlantılar değişmediyse kontrol yapılmaz", async () => {
+      await submitRevision(empty, ref());
+      expect(checkLink).not.toHaveBeenCalled();
+      expect(submitProductRevision).toHaveBeenCalledOnce();
+    });
   });
 
   it("eksik görsel önerisi (1 kapak, 2–8 galeri) gönderilmez (AC-1.2.1-07)", async () => {

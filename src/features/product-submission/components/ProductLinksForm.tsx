@@ -1,11 +1,18 @@
 "use client";
 
+import Link from "next/link";
 import { useState, useTransition, type FormEvent } from "react";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
 import { TextField } from "@/shared/ui/TextField";
-import { checkProductLinks, saveProductLinks } from "../links-actions";
+import {
+  checkProductLinks,
+  checkRevisionLinks,
+  saveProductLinks,
+  saveProductLinksRevision,
+} from "../links-actions";
 import {
   isCheckedLinkType,
+  LINK_REVISION_VERSION_FIELDS,
   LINK_TITLE_LIMITS,
   LINK_VERSION_FIELDS,
   linkFieldName,
@@ -42,6 +49,11 @@ const checkedAtFormatter = new Intl.DateTimeFormat("tr-TR", {
  * - Kayıt kontrolü beklemez (B-15): başarılı kayıttan sonra kontrol ayrıca çağrılır, sürerken
  *   "Kontrol ediliyor…" görünür (saklanmaz). "Tekrar kontrol et" aynı kontrolü çalıştırır.
  * - Kayıt hatasında mesaj gösterilir, girilenler korunur, kaydet butonu tekrar denemeye açıktır.
+ *
+ * `revision` verilirse ürün yayındadır (T-009 · AC-1.2.2-06): değişiklik taslak revizyona yazılır,
+ * vitrin onaya kadar yayındaki bağlantıları gösterir. `revision.updatedAt` açık taslağın sürümüdür
+ * (`null` = açık revizyon yok). Kontrol sonucu saklanmaz; gönderim ürün sayfasındaki
+ * "İncelemeye Gönder" ile yapılır.
  */
 export function ProductLinksForm({
   productId,
@@ -49,13 +61,17 @@ export function ProductLinksForm({
   options,
   links,
   videoUrl,
+  revision,
 }: {
   productId: string;
+  /** Taslak üründe ürünün sürümü; yayındaki üründe kullanılmaz (boş). */
   updatedAt: string;
   options: LinkTypeOption[];
   links: ProductLink[];
   videoUrl: string | null;
+  revision?: { updatedAt: string | null };
 }) {
+  const isRevision = revision !== undefined;
   const [values, setValues] = useState<LinkValues>(() =>
     Object.fromEntries(
       options.map(({ value }) => {
@@ -65,7 +81,8 @@ export function ProductLinksForm({
     ),
   );
   const [video, setVideo] = useState(videoUrl ?? "");
-  const [version, setVersion] = useState(updatedAt);
+  const [version, setVersion] = useState(isRevision ? (revision.updatedAt ?? "") : updatedAt);
+  const [hasRevisionChanges, setHasRevisionChanges] = useState(false);
   const [saved, setSaved] = useState<ProductLink[]>(links);
   const [fieldErrors, setFieldErrors] = useState<LinkFieldErrors>({});
   const [error, setError] = useState<string | null>(null);
@@ -103,7 +120,9 @@ export function ProductLinksForm({
     setChecking(true);
     setCheckError(null);
     try {
-      const result = await checkProductLinks(productId);
+      const result = await (isRevision
+        ? checkRevisionLinks(productId)
+        : checkProductLinks(productId));
       if (!result.ok) {
         setCheckError(result.error);
         return;
@@ -138,12 +157,28 @@ export function ProductLinksForm({
 
     startSaving(async () => {
       try {
-        const next = await saveProductLinks(formData);
+        let next: {
+          success?: boolean;
+          error?: string;
+          fieldErrors?: LinkFieldErrors;
+          links?: ProductLink[];
+        };
+        let nextVersion: string | undefined;
+        if (isRevision) {
+          const result = await saveProductLinksRevision(formData);
+          next = result;
+          nextVersion = result.revision_updated_at;
+          if (result.success) setHasRevisionChanges(result.hasChanges === true);
+        } else {
+          const result = await saveProductLinks(formData);
+          next = result;
+          nextVersion = result.updated_at;
+        }
         if (next.fieldErrors) setFieldErrors(next.fieldErrors);
         if (next.error) setError(next.error);
-        if (!next.success || !next.updated_at) return;
+        if (!next.success || !nextVersion) return;
 
-        setVersion(next.updated_at);
+        setVersion(nextVersion);
         const nextLinks = next.links ?? saved;
         setSaved(nextLinks);
         setSuccess(true);
@@ -157,14 +192,45 @@ export function ProductLinksForm({
   return (
     <form onSubmit={handleSubmit} className="stack" style={{ maxWidth: "40rem" }} noValidate>
       {error ? <ErrorMessage message={error} /> : null}
-      {success ? (
+      {success && !isRevision ? (
         <p role="status" className="muted">
           Bağlantılar kaydedildi.
         </p>
       ) : null}
+      {success && isRevision ? (
+        <p role="status" className="muted">
+          {hasRevisionChanges ? (
+            <>
+              Bağlantı değişiklikleri güncellemeye kaydedildi. İncelemeye göndermek için{" "}
+              <Link href={`/products/${productId}`}>ürün sayfasındaki</Link> &quot;İncelemeye
+              Gönder&quot;i kullanın.
+            </>
+          ) : (
+            "Kaydedildi; bağlantılar ve video yayındaki sürümle aynı."
+          )}
+        </p>
+      ) : null}
 
-      <input type="hidden" name={LINK_VERSION_FIELDS.id} value={productId} readOnly />
-      <input type="hidden" name={LINK_VERSION_FIELDS.updatedAt} value={version} readOnly />
+      {isRevision ? (
+        <>
+          <p className="muted">
+            Ürün yayında: bağlantı ve video değişiklikleri Program Ekibi&apos;nin incelemesine
+            gider; onaylanana kadar vitrinde yayındaki bağlantılar görünür.
+          </p>
+          <input type="hidden" name={LINK_REVISION_VERSION_FIELDS.id} value={productId} readOnly />
+          <input
+            type="hidden"
+            name={LINK_REVISION_VERSION_FIELDS.revisionUpdatedAt}
+            value={version}
+            readOnly
+          />
+        </>
+      ) : (
+        <>
+          <input type="hidden" name={LINK_VERSION_FIELDS.id} value={productId} readOnly />
+          <input type="hidden" name={LINK_VERSION_FIELDS.updatedAt} value={version} readOnly />
+        </>
+      )}
 
       <p className="muted">
         Her türden en fazla 1 bağlantı ekleyebilirsiniz; adres https:// ile başlamalıdır. İncelemeye

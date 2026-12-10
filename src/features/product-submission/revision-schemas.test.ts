@@ -107,7 +107,7 @@ describe("prepareRevisionFormData", () => {
 });
 
 describe("toRevisionValues", () => {
-  it("ad kümesinin tüm alanlarını doldurur; slug ve maturity taşımaz; video_url yayındaki değer", () => {
+  it("ad kümesinin tüm alanlarını doldurur; slug ve maturity taşımaz; formda olmayanlar taşınır (K-5)", () => {
     const draft: ProductDraft = {
       name: "Ad",
       summary: "Özet",
@@ -129,11 +129,16 @@ describe("toRevisionValues", () => {
         position: 0,
       },
     ];
-    const values = toRevisionValues(draft, "https://youtu.be/x", images);
+    const links = [
+      { link_type: "live_demo" as const, title: "Demo", url: "https://demo.example.com" },
+    ];
+    const values = toRevisionValues(draft, { video_url: "https://youtu.be/x", images, links });
     expect(Object.keys(values).sort()).toEqual([...REVISION_FIELDS].sort());
     expect(values.video_url).toBe("https://youtu.be/x");
     expect(values.images).toEqual(images);
     expect(values.images).not.toBe(images);
+    expect(values.links).toEqual(links);
+    expect(values.links).not.toBe(links);
     expect(values).not.toHaveProperty("slug");
     expect(values).not.toHaveProperty("maturity");
   });

@@ -15,6 +15,7 @@ import {
   type TeamSummary,
 } from "@/shared/product-rules/submission-checklist";
 import { fail, ok, type Result } from "@/shared/result";
+import { normalizeRevisionLinks } from "@/shared/revision/revision-diff";
 import type {
   RevisionField,
   RevisionImage,
@@ -159,21 +160,6 @@ export async function getReviewPreview(productId: string): Promise<Result<Review
   const linkLabels = new Map(linkTypeRows.map((t) => [t.code, t.label]));
   const linkOrder = new Map(linkTypeRows.map((t) => [t.code, t.position ?? 0]));
 
-  const links: PreviewLink[] = row.product_links
-    .map((link) => ({
-      link_type: link.link_type,
-      label: linkLabels.get(link.link_type)?.trim() || undefined,
-      title: link.title,
-      url: link.url,
-      check_status: toCheckStatus(link.check_status),
-      checked_at: link.checked_at,
-    }))
-    .sort(
-      (a, b) =>
-        (linkOrder.get(a.link_type) ?? Number.MAX_SAFE_INTEGER) -
-        (linkOrder.get(b.link_type) ?? Number.MAX_SAFE_INTEGER),
-    );
-
   // products ve product_technologies her zaman kaydın kendisini (yayındaki üründe yayındaki
   // sürümü) tutar; bekleyen güncelleme product_revisions.changes içindedir.
   const published: RevisionValues = {
@@ -190,6 +176,13 @@ export async function getReviewPreview(productId: string): Promise<Result<Review
     support_email: row.support_email,
     video_url: row.video_url,
     technologies: (row.product_technologies ?? []).map((t) => t.technology_code),
+    links: normalizeRevisionLinks(
+      row.product_links.flatMap((link) =>
+        isLinkType(link.link_type)
+          ? [{ link_type: link.link_type, title: link.title, url: link.url }]
+          : [],
+      ),
+    ),
   };
 
   const latestRevision = revision.data;
@@ -212,12 +205,35 @@ export async function getReviewPreview(productId: string): Promise<Result<Review
     checked = preview.edited;
   }
 
+  // Bağlantılar: onaydan sonra yayına çıkacak liste (bekleyen revizyonda önerilen, T-009). Kontrol
+  // sonucu yalnızca kayıttaki bağlantıda var: tür ve adres aynıysa o gösterilir, yeni ya da değişen
+  // adres "kontrol edilmedi"dir. Onayda kanıt önerilen bağlantıyla yeniden alınır (decision/queries).
+  const liveLinks = new Map(row.product_links.map((link) => [link.link_type, link]));
+  const links: PreviewLink[] = checked.links
+    .map((link) => {
+      const live = liveLinks.get(link.link_type);
+      const same = live?.url === link.url;
+      return {
+        link_type: link.link_type,
+        label: linkLabels.get(link.link_type)?.trim() || undefined,
+        title: link.title,
+        url: link.url,
+        check_status: same ? toCheckStatus(live.check_status) : null,
+        checked_at: same ? live.checked_at : null,
+      };
+    })
+    .sort(
+      (a, b) =>
+        (linkOrder.get(a.link_type) ?? Number.MAX_SAFE_INTEGER) -
+        (linkOrder.get(b.link_type) ?? Number.MAX_SAFE_INTEGER),
+    );
+
   // Kontrol listesi (shared/product-rules): ürün ekibinin gönderimde gördüğü değerlendirmenin
   // aynısı. Revizyonda onaydan sonra yayına çıkacak değerler denetlenir; slug revizyona girmez.
-  // Bağlantılar ve ekip için kayıttaki değerler kullanılır.
-  const checklistLinks: ChecklistLink[] = row.product_links.flatMap((link) =>
+  // Ekip için kayıttaki değerler kullanılır.
+  const checklistLinks: ChecklistLink[] = links.flatMap((link) =>
     isLinkType(link.link_type)
-      ? [{ link_type: link.link_type, check_status: toCheckStatus(link.check_status) }]
+      ? [{ link_type: link.link_type, check_status: link.check_status }]
       : [],
   );
   const team = toTeamSummary(row.product_members ?? []);

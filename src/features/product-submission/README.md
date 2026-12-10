@@ -122,10 +122,10 @@ açık (`draft` ya da `pending`) revizyon olur. Kararlar Tech Lead ile 5 Ara'da 
 | `source`        | `products.source`              | `string \| null` (`sources.code`)                                |
 | `partner_id`    | `products.partner_id`          | `uuid \| null` (`partners.id`)                                   |
 | `support_email` | `products.support_email`       | `string \| null`                                                 |
-| `video_url`     | `products.video_url`           | `string \| null` (bu adımda `changes`'e girmez)                  |
+| `video_url`     | `products.video_url`           | `string \| null` (bağlantılar ekranından; T-009)                 |
 | `technologies`  | `product_technologies` (tablo) | `string[]` (`technologies.code`, sırasız, tekrarsız, en fazla 5) |
 | `images`        | `product_images`               | `RevisionImage[]`, önerilen tam liste (T-008; aşağıya bkz.)      |
-| `links`         | `product_links`                | sonraki adım (`REVISION_FIELDS_NEXT_STEP`)                       |
+| `links`         | `product_links`                | `RevisionLink[]`, önerilen tam liste (T-009; aşağıya bkz.)       |
 
 ### Dosya haritası
 
@@ -151,9 +151,9 @@ açık (`draft` ya da `pending`) revizyon olur. Kararlar Tech Lead ile 5 Ara'da 
   anahtarlar yazılır.
 - **T-021 (geri çevirme):** `rejected_fields` `REVISION_FIELDS` adlarından seçilir. Ürün ekibi
   tarafında `RejectionNotice` kullanılır; revizyon için başlık `title` prop'uyla verilir.
-- **T-008 (görsel):** geldi; bkz. "Görsel revizyonu". **T-009 (bağlantı, video):** sonraki adımdır. `video_url`
-  `changes`'e girdiğinde `toRevisionValues` güncellenmeli: şimdi yayındaki değeri veriyor (K-5).
-  Bağlantılar sayfası yayındaki üründe kilitlidir (`edit-rules.ts`, `LockedNotice`).
+- **T-008 (görsel):** geldi; bkz. "Görsel revizyonu". **T-009 (bağlantı, video):** geldi; bkz.
+  "Bağlantı revizyonu". K-5 kapandı: `toRevisionValues` formda olmayan `images`, `links` ve
+  `video_url`'i açık taslaktan taşır.
 - **T-024 (yayından kaldırma):** kaldırınca açık revizyon `cancelled` olur.
 - **T-014 ve bağlantı silme:** olgunluk "Yayında" kuralı (canlı demo, App Store ya da Google Play
   bağlantısı) bağlantı silindiğinde de tekrar denetlenmeli.
@@ -287,6 +287,49 @@ divizyon-veri · `docs/marketplace-gorsel-revizyon.md` (migration `2026121000000
 - **AC-1.2.1-06 · vitrinde gösterim:** herkese açık görsel görünümü
   (`marketplace.public_product_images`) ortak dev'de hazır. İmzalı URL üretimi `shared/product-images`'a
   taşındı (T-056); kart kapağı T-029'da, detay galerisi T-027'de bağlanacak.
+
+## Bağlantı revizyonu (T-009 · AC-1.2.2-06)
+
+Yayındaki üründe bağlantı ve tanıtım videosu değişikliği vitrine doğrudan yansımaz; taslak revizyonun
+`changes.links` ve `changes.video_url` anahtarlarına yazılır, Program Ekibi onayıyla canlıya geçer
+(ADR v8 §4.4). DB tarafı divizyon-veri'de bekliyor (aşağıya bkz.).
+
+- **Biçim:** `changes.links` önerilen TAM listedir: `[{ link_type, title, url }]`, her türden en fazla 1,
+  korunan bağlantılar dahil; kanonik sıra `LINK_TYPES`. Kontrol sonucu (`check_status`) listede
+  tutulmaz. Liste yayındakiyle aynıya dönerse anahtar çıkarılır. Doğrulama:
+  `shared/revision/revision-links-schema.ts`.
+- **Ekran:** `/products/[id]/links` yayındaki üründe `PublishedProductLinks` ile açılır: taslaktaki
+  öneri, yoksa yayındaki liste. Güncelleme incelemedeyse kilitli (`LockedNotice mode="revision"`).
+  Gönderim ürün sayfasındaki "İncelemeye Gönder" iledir.
+- **Kontrol (B-15):** ekrandaki kontrol (`checkRevisionLinks`) önerilen listeyi canlı kontrol eder,
+  sonucu SAKLAMAZ (önerilen bağlantı `product_links`'te değil). Aynı tür ve adresteki bağlantı yayındaki
+  sonucunu gösterir.
+- **Gönderim:** `changes.links` varsa en az 1 Canlı Demo, App Store ya da Play Store bağlantısı
+  olmalı ve en az birine erişilebilmeli (`submitRevision`). Bağlantı değişmediyse kontrol yapılmaz.
+- **Onay kanıtı (T-020):** `get_revision_candidate` revizyon `links` öneriyorsa önerilen listeyi,
+  önermiyorsa kayıtlı bağlantıları döner; kanıt onaydan sonra geçerli olacak bağlantıyla alınır.
+- **Birleştirme:** bağlantı kaydı taslağın diğer anahtarlarını, metin formu ve görsel bölümü taslaktaki
+  `links` ve `video_url`'i korur.
+
+| Dosya                                  | İş                                                           |
+| -------------------------------------- | ------------------------------------------------------------ |
+| `revision-links.ts`                    | Saf kurallar: geçerli öneri, birleştirme, ekran görünümü     |
+| `revision-links-save.ts`               | Bağlam (durum, kilit, sürüm) ve önerinin kaydı (server-only) |
+| `links-actions.ts`                     | `saveProductLinksRevision`, `checkRevisionLinks`             |
+| `components/PublishedProductLinks.tsx` | Yayındaki ürünün bağlantılar ekranı (sunucu bileşeni)        |
+| `components/ProductLinksForm.tsx`      | `revision` prop'u: revizyon kaydı ve kontrolü                |
+
+### DB sözleşmesi (divizyon-veri, migration bekliyor)
+
+Taslak: `docs/marketplace-baglanti-revizyonu.md` önerisi (Tech Lead yazar). Migration gelene kadar
+`save_product_revision` `links` anahtarını 22023 ile reddeder; ekran "liste kurallara uymuyor" der.
+
+- `revision_fields()` sonuna `'links'` (uygulamadaki `REVISION_FIELDS` ile aynı sıra).
+- `check_revision_changes`: `links` dizi; öğe tam olarak `link_type`, `title`, `url`; tür `link_types`'ta
+  ve tekrarsız; başlık 1–60; adres `https://` ve en fazla `LINK_URL_MAX`.
+- `apply_product_revision`: `links` gelirse `product_links` önerilen listeyle değiştirilir; aynı tür ve
+  aynı adresteki satırın `check_status` / `checked_at`'i korunur, diğerleri `null`.
+- `submit_product_revision`: `links` varsa en az 1 `live_demo` / `app_store` / `play_store` (22023).
 
 ## Eksik kontrol listesi ve incelemeye gönderim (T-013 · US-1.5.1, T-014 · US-1.5.2)
 
