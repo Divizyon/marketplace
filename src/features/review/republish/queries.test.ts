@@ -238,7 +238,7 @@ describe("get_resubmission_info", () => {
 });
 
 describe("get_last_published_at", () => {
-  it("ürün başına en yeni published kaydının zamanını seçer", async () => {
+  it("ürün başına en yeni yayın kaydının zamanını seçer", async () => {
     responses.activity_log = [
       {
         data: [
@@ -256,13 +256,43 @@ describe("get_last_published_at", () => {
         [OTHER_ID]: "2026-12-07T08:00:00+00:00",
       },
     });
-    expect(calls).toContainEqual(["activity_log", "eq", ["action", "published"]]);
+    expect(calls).toContainEqual([
+      "activity_log",
+      "in",
+      ["action", ["published", "revision_approved", "unarchived"]],
+    ]);
     expect(calls).toContainEqual([
       "activity_log",
       "in",
       ["product_id", [PRODUCT_ID, OTHER_ID, "kayitsiz"]],
     ]);
     expect(calls).toContainEqual(["activity_log", "order", ["created_at", { ascending: false }]]);
+  });
+
+  it("revizyon onayı ve arşivden yayına alma da son yayın sayılır (TS-F2.3-008)", async () => {
+    // DB created_at'e göre azalan sırada döner; ürün başına ilk satır seçilir.
+    responses.activity_log = [
+      {
+        data: [
+          { product_id: OTHER_ID, action: "unarchived", created_at: "2026-12-09T10:00:00+00:00" },
+          {
+            product_id: PRODUCT_ID,
+            action: "revision_approved",
+            created_at: "2026-12-08T16:45:00+00:00",
+          },
+          { product_id: PRODUCT_ID, action: "published", created_at: "2026-12-02T09:00:00+00:00" },
+          { product_id: OTHER_ID, action: "published", created_at: "2026-11-28T09:00:00+00:00" },
+        ],
+        error: null,
+      },
+    ];
+    await expect(get_last_published_at([PRODUCT_ID, OTHER_ID])).resolves.toEqual({
+      ok: true,
+      data: {
+        [PRODUCT_ID]: "2026-12-08T16:45:00+00:00",
+        [OTHER_ID]: "2026-12-09T10:00:00+00:00",
+      },
+    });
   });
 
   it("boş listede DB'ye gitmez", async () => {

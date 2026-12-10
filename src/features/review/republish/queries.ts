@@ -121,9 +121,16 @@ export async function get_resubmission_info(product_id: string): Promise<Result<
 }
 
 /**
- * Güncel yayın tarih-saati: her yayında (ilk yayın ve yeniden yayın) `published` kaydı eklenir,
- * `products.published_at` ise ilk yayını korur (#129). Ürün başına en yeni kayıt seçilir
- * (PostgREST'te `distinct on` yok). Kaydı olmayan ürün sonuçta yer almaz.
+ * "Son yayın" sayılan işlem kodları (divizyon-veri main): ilk yayın ve yeniden yayın `published`
+ * (product_approval.sql), revizyon onayı `revision_approved` (product_approval.sql), arşivden
+ * yayına alma `unarchived` (archive_product.sql). TS-F2.3-008.
+ */
+export const LAST_PUBLISHED_ACTIONS = ["published", "revision_approved", "unarchived"] as const;
+
+/**
+ * Güncel yayın tarih-saati: `LAST_PUBLISHED_ACTIONS` kayıtlarının en yenisi; `products.published_at`
+ * ise ilk yayını korur (#129). Ürün başına en yeni kayıt seçilir (PostgREST'te `distinct on` yok).
+ * Kaydı olmayan ürün sonuçta yer almaz.
  * shortcut: liste sayfalamasız olduğu için kimlikler tek `in` filtresinde gider.
  */
 export async function get_last_published_at(
@@ -135,11 +142,11 @@ export async function get_last_published_at(
   const supabase = await createClient();
   const { data, error } = await activity_log(supabase)
     .select("product_id, created_at")
-    .eq("action", "published")
+    .in("action", [...LAST_PUBLISHED_ACTIONS])
     .in("product_id", product_ids)
     .order("created_at", { ascending: false });
   if (error) {
-    console.error("[review] republish · activity_log published:", error.message);
+    console.error("[review] republish · activity_log son yayın:", error.message);
     return fail("Yayın tarihleri şu an okunamadı.");
   }
 
