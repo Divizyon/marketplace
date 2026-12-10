@@ -1,5 +1,6 @@
 import "server-only";
 import { cache } from "react";
+import type { Database } from "@/lib/database.types";
 import { createClient } from "@/lib/supabase/server";
 import type {
   ProductDetailImage,
@@ -71,8 +72,22 @@ export async function listPublishedProducts(
   query: ShowcaseQuery = NO_FILTER,
   platformOptions: readonly FilterOption[] = [],
 ): Promise<Result<ShowcasePage>> {
+  const rows = await fetchPublishedRows(query);
+  return rows.ok ? ok(toShowcasePage(rows.data, platformOptions)) : rows;
+}
+
+/** `list_public_products` satırı (veritabanı tiplerinden). */
+export type PublishedRow =
+  Database["marketplace"]["Functions"]["list_public_products"]["Returns"][number];
+
+/**
+ * listPublishedProducts'ın veritabanı adımı: kartlara çevirmeden ham satırları döndürür (en fazla
+ * PAGE_SIZE + 1). Platform etiketi gerektirmediği için filtre sözlükleriyle aynı anda çalışabilir
+ * (grid-actions · load_showcase_grid).
+ */
+export async function fetchPublishedRows(query: ShowcaseQuery): Promise<Result<PublishedRow[]>> {
   const offset = (query.page - 1) * PAGE_SIZE;
-  if (offset > MAX_OFFSET) return ok({ products: [], hasNextPage: false });
+  if (offset > MAX_OFFSET) return ok([]);
 
   const supabase = await createClient();
   const { data, error } = await supabase.schema("marketplace").rpc("list_public_products", {
@@ -91,7 +106,14 @@ export async function listPublishedProducts(
     console.error("[showcase] listPublishedProducts:", error.message);
     return fail("Ürünler şu an yüklenemiyor.");
   }
-  const rows = data ?? [];
+  return ok(data ?? []);
+}
+
+/** listPublishedProducts'ın çeviri adımı: ham satırlardan bir vitrin sayfası. */
+export function toShowcasePage(
+  rows: readonly PublishedRow[],
+  platformOptions: readonly FilterOption[] = [],
+): ShowcasePage {
   // Kimliği ya da adresi olmayan kart açılamaz, atlanır.
   const platformLabels = new Map(platformOptions.map(({ value, label }) => [value, label]));
   const products: ShowcaseProduct[] = rows.slice(0, PAGE_SIZE).flatMap((p) => {
@@ -110,7 +132,7 @@ export async function listPublishedProducts(
       },
     ];
   });
-  return ok({ products, hasNextPage: rows.length > PAGE_SIZE });
+  return { products, hasNextPage: rows.length > PAGE_SIZE };
 }
 
 const DICTIONARIES = {
