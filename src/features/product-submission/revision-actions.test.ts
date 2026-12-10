@@ -282,14 +282,48 @@ describe("saveRevision", () => {
       expect(saveProductRevision.mock.calls[0][3]).toEqual({ name: "Yeni Ad" });
     });
 
-    it("22023 (taşınan liste geçersiz) anlaşılır mesaj döner", async () => {
+    it("22023: taşınan görsel listesi geçersizse görsel mesajı", async () => {
+      getOpenRevision.mockResolvedValue({
+        ok: true,
+        data: { ...OPEN_DRAFT, changes: { images: PROPOSED_IMAGES }, changed_fields: ["images"] },
+      });
       saveProductRevision.mockResolvedValue({
         ok: false,
         kind: "rpc",
         error: { code: "22023", message: "görsel dosyası bulunamadı" },
       });
-      const state = await saveRevision(empty, productForm({ name: "Yeni Ad" }));
+      const state = await saveRevision(
+        empty,
+        productForm({ revision_updated_at: V1, name: "Yeni Ad" }),
+      );
       expect(state.error).toMatch(/görsel listesi geçersiz/);
+    });
+
+    it("22023: taşınan bağlantı/video önerisi geçersizse bağlantı mesajı (#193)", async () => {
+      getOpenRevision.mockResolvedValue({
+        ok: true,
+        data: { ...OPEN_DRAFT, changes: { video_url: null }, changed_fields: ["video_url"] },
+      });
+      saveProductRevision.mockResolvedValue({
+        ok: false,
+        kind: "rpc",
+        error: { code: "22023", message: "Tanıtım videosu geçersiz" },
+      });
+      const state = await saveRevision(
+        empty,
+        productForm({ revision_updated_at: V1, name: "Yeni Ad" }),
+      );
+      expect(state.error).toMatch(/bağlantı ya da video önerisi geçersiz/);
+    });
+
+    it("22023: yalnızca metin değişikliğinde genel mesaj", async () => {
+      saveProductRevision.mockResolvedValue({
+        ok: false,
+        kind: "rpc",
+        error: { code: "22023", message: "x" },
+      });
+      const state = await saveRevision(empty, productForm({ name: "Yeni Ad" }));
+      expect(state.error).toMatch(/kurallara uymuyor/);
     });
 
     it("açık revizyon okunamazsa kayıt yapılmaz", async () => {
@@ -499,13 +533,26 @@ describe("submitRevision", () => {
     expect(state.success).toBe(true);
   });
 
-  it("veritabanı 22023 (görsel kuralı) eksik görsel mesajı olarak döner", async () => {
-    submitProductRevision.mockResolvedValueOnce({
-      ok: false,
-      kind: "rpc",
-      error: { code: "22023", message: "x" },
-    });
+  it("veritabanı 22023: önerilen anahtara göre görsel, bağlantı ya da genel mesaj", async () => {
+    const rejected = { ok: false, kind: "rpc", error: { code: "22023", message: "x" } };
+    const withChanges = (changes: Record<string, unknown>) =>
+      getOpenRevision.mockResolvedValueOnce({
+        ok: true,
+        data: { ...OPEN_DRAFT, changes, changed_fields: Object.keys(changes) },
+      });
+    checkLink.mockResolvedValue("ok");
+
+    withChanges({ images: PROPOSED_IMAGES });
+    submitProductRevision.mockResolvedValueOnce(rejected);
     expect((await submitRevision(empty, ref())).error).toMatch(/1 kapak ve 2–8 galeri/);
+
+    withChanges({ links: PROPOSED_LINKS });
+    submitProductRevision.mockResolvedValueOnce(rejected);
+    expect((await submitRevision(empty, ref())).error).toMatch(/en az 1 Canlı Demo/);
+
+    withChanges({ name: "Yeni Ad" });
+    submitProductRevision.mockResolvedValueOnce(rejected);
+    expect((await submitRevision(empty, ref())).error).toMatch(/görseller \(1 kapak/);
   });
 
   it("sürüm çakışması ve hata", async () => {
