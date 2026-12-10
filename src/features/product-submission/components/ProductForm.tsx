@@ -9,7 +9,7 @@ import {
   type FormEvent,
   type ReactNode,
 } from "react";
-import { useRouter } from "next/navigation";
+import { unstable_rethrow, useRouter } from "next/navigation";
 import { formatDate } from "@/shared/format";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
 import { TextField } from "@/shared/ui/TextField";
@@ -38,7 +38,7 @@ import type {
   SaveDraftState,
   SelectOption,
 } from "../types";
-import { useDraftAutosave } from "../useDraftAutosave";
+import { isNetworkError, useDraftAutosave } from "../useDraftAutosave";
 import { useUnsavedChangesGuard } from "../useUnsavedChangesGuard";
 import { CountedField } from "./CountedField";
 import { MaturityField } from "./MaturityField";
@@ -49,6 +49,11 @@ type FormActionState = SaveDraftState & RevisionActionState;
 type FormAction = (prev: FormActionState, formData: FormData) => Promise<FormActionState>;
 
 const INITIAL_STATE: FormActionState = {};
+
+export const SAVE_REVISION_MESSAGES = {
+  network: "Güncelleme kaydedilemedi. Bağlantınızı kontrol edip tekrar deneyin.",
+  unexpected: "Güncelleme şu an kaydedilemedi. Lütfen tekrar deneyin.",
+} as const;
 
 /** Geri çevirmede işaretlenen alanın açıklaması (AC-1.5.2-04); gerekçe formun üstünde gösterilir. */
 export const MARKED_FIELD_ERROR = "Program Ekibi bu alanı düzeltilmesi için işaretledi.";
@@ -161,8 +166,24 @@ export function ProductForm({
 }: ProductFormProps) {
   const isRevision = mode === "revision" && revision !== undefined;
   const locked = isRevision && revision.locked === true;
+  // Bağlantı kesikken ya da istek ağda düşerken revizyon kaydı fırlatmaz, formda anlaşılır hata
+  // döner (AC-1.1.5-06); taslak kaydındaki yaklaşımın aynısı (useDraftAutosave).
+  async function saveRevisionSafely(prev: FormActionState, formData: FormData) {
+    if (!navigator.onLine) return { error: SAVE_REVISION_MESSAGES.network };
+    try {
+      return await (revision!.actions.save as FormAction)(prev, formData);
+    } catch (error) {
+      // Oturum düşünce sunucunun yönlendirmesi istemcide bu promise'i reddeder; Next'e bırakılır.
+      unstable_rethrow(error);
+      return {
+        error: isNetworkError(error)
+          ? SAVE_REVISION_MESSAGES.network
+          : SAVE_REVISION_MESSAGES.unexpected,
+      };
+    }
+  }
   // Mod bileşenin ömrü boyunca değişmez; action bu yüzden ilk render'da seçilir.
-  const action = (isRevision ? revision.actions.save : saveDraft) as FormAction;
+  const action = (isRevision ? saveRevisionSafely : saveDraft) as FormAction;
   const [revisionState, formAction, revisionPending] = useActionState(action, INITIAL_STATE);
   // Sürüm seçimi ya da yönlendirme beklerken otomatik kayıt çalışmaz (AC-1.6.1-05); `recovery`
   // bu kancadan sonra kurulduğundan değeri render sırasında eşitlenir.
