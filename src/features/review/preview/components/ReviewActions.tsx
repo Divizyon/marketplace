@@ -15,6 +15,8 @@ export type DecisionSubject = {
   id: string;
   /** İlk başvuruda ürünün, revizyonda revizyonun `updated_at` metni. */
   updated_at: string;
+  /** Onay penceresinde gösterilen ürün adı. */
+  product_name: string;
   has_partner: boolean;
 };
 
@@ -46,16 +48,18 @@ export function ReviewActions({
 }
 
 function bind(subject: DecisionSubject): DecisionTarget {
-  const { kind, id, updated_at, has_partner } = subject;
+  const { kind, id, updated_at, product_name, has_partner } = subject;
   return kind === "submission"
     ? {
         kind,
+        product_name,
         has_partner,
         approve: publish_product.bind(null, id, updated_at),
         reject: reject_product.bind(null, id, updated_at),
       }
     : {
         kind,
+        product_name,
         has_partner,
         approve: approve_product_revision.bind(null, id, updated_at),
         reject: reject_product_revision.bind(null, id, updated_at),

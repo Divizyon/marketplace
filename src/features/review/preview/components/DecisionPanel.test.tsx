@@ -1,14 +1,25 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { DECISION_MESSAGES as M, type DecisionState } from "../../decision/types";
 import type { ApprovalAction, PreviewKind, RejectionAction } from "../types";
-import { DecisionPanel } from "./DecisionPanel";
+import { APPROVAL_DIALOG_TEXT, DecisionPanel } from "./DecisionPanel";
 
 const router = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
 
 const REASON = "Kapak görseli ürünü yansıtmıyor.";
+const PRODUCT_NAME = "Örnek Ürün";
+
+// jsdom'da modalın açık/kapalı durumunu open özniteliğiyle taklit et.
+beforeAll(() => {
+  HTMLDialogElement.prototype.showModal = function () {
+    this.setAttribute("open", "");
+  };
+  HTMLDialogElement.prototype.close = function () {
+    this.removeAttribute("open");
+  };
+});
 
 beforeEach(() => {
   router.push.mockReset();
@@ -23,11 +34,22 @@ function setup({
 } = {}) {
   const approve = vi.fn<ApprovalAction>(async () => approve_result);
   const reject = vi.fn<RejectionAction>(async () => reject_result);
-  render(<DecisionPanel target={{ kind, has_partner, approve, reject }} />);
+  render(
+    <DecisionPanel target={{ kind, product_name: PRODUCT_NAME, has_partner, approve, reject }} />,
+  );
   return { approve, reject, user: userEvent.setup() };
 }
 
-const approve_button = () => screen.getByRole("button", { name: "Onayla ve yayımla" });
+const approve_button = () =>
+  within(screen.getByRole("group", { name: "İnceleme kararı" })).getByRole("button", {
+    name: "Onayla ve yayımla",
+  });
+const approval_dialog = () => screen.getByRole("dialog");
+/** Onay penceresini açar ve penceredeki onayla gönderir. */
+async function confirm_approval(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(approve_button());
+  await user.click(within(approval_dialog()).getByRole("button", { name: "Onayla ve yayımla" }));
+}
 const reject_button = () => screen.getByRole("button", { name: "Geri çevir" });
 const submit_reject = () => screen.getByRole("button", { name: "Geri çevirmeyi gönder" });
 
@@ -42,7 +64,7 @@ describe("DecisionPanel", () => {
   it("partner yoksa onay kutusu çizilmez, onay partner_approved=false ile gider", async () => {
     const { approve, user } = setup();
     expect(screen.queryByRole("checkbox")).toBeNull();
-    await user.click(approve_button());
+    await confirm_approval(user);
     expect(approve).toHaveBeenCalledWith({}, false);
   });
 
@@ -53,20 +75,62 @@ describe("DecisionPanel", () => {
       screen.getByRole("checkbox", { name: "Partner bu ürünün yayımlanmasını onayladı" }),
     );
     expect(approve_button()).toBeEnabled();
-    await user.click(approve_button());
+    await confirm_approval(user);
     expect(approve).toHaveBeenCalledWith({}, true);
+  });
+
+  it.each([
+    [
+      "submission",
+      APPROVAL_DIALOG_TEXT.submission.title,
+      "“Örnek Ürün” onaylanıp vitrinde yayımlanacak.",
+    ],
+    [
+      "revision",
+      APPROVAL_DIALOG_TEXT.revision.title,
+      "“Örnek Ürün” ürününün güncellemesi onaylanacak; vitrindeki sürüm bu güncellemeyle değişecek.",
+    ],
+  ] as const)(
+    "%s: onay düğmesi önce ürün adı ve işlemi gösteren pencereyi açar, action çağrılmaz (AC-2.3.1-01)",
+    async (kind, title, effect) => {
+      const { approve, user } = setup({ kind });
+      expect(screen.queryByRole("dialog")).toBeNull();
+      await user.click(approve_button());
+      const dialog = screen.getByRole("dialog", { name: title });
+      expect(dialog).toHaveTextContent(effect);
+      expect(approve).not.toHaveBeenCalled();
+    },
+  );
+
+  it("Vazgeç ve Esc pencereyi kapatır, action çağrılmaz", async () => {
+    const { approve, user } = setup();
+    await user.click(approve_button());
+    expect(fireEvent(approval_dialog(), new Event("cancel", { cancelable: true }))).toBe(true);
+    await user.click(within(approval_dialog()).getByRole("button", { name: "Vazgeç" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(approve).not.toHaveBeenCalled();
+    expect(approve_button()).toBeEnabled();
+  });
+
+  it("hata yanıtında pencere kapanır, mesaj panelde görünür; yeniden açılabilir", async () => {
+    const { approve, user } = setup({ approve_result: { error: M.approveFailed } });
+    await confirm_approval(user);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByRole("alert")).toHaveTextContent(M.approveFailed);
+    await confirm_approval(user);
+    expect(approve).toHaveBeenCalledTimes(2);
   });
 
   it("başarıda kuyruğa döner", async () => {
     const { user } = setup({ approve_result: { success: true, updated_at: "x" } });
-    await user.click(approve_button());
+    await confirm_approval(user);
     expect(router.push).toHaveBeenCalledWith("/review");
     expect(router.refresh).not.toHaveBeenCalled();
   });
 
   it("DB null (stale): 'artık incelemeye açık değil' gösterir, sayfayı yeniler, düğmeler kilitlenir", async () => {
     const { user } = setup({ approve_result: { error: M.stale, stale: true } });
-    await user.click(approve_button());
+    await confirm_approval(user);
     expect(screen.getByRole("alert")).toHaveTextContent("Başvuru artık incelemeye açık değil");
     expect(router.refresh).toHaveBeenCalledTimes(1);
     expect(router.push).not.toHaveBeenCalled();
@@ -80,7 +144,7 @@ describe("DecisionPanel", () => {
       approve_result: { fieldErrors: { partner_approved: M.partnerApprovalRequired } },
     });
     await user.click(screen.getByRole("checkbox"));
-    await user.click(approve_button());
+    await confirm_approval(user);
     expect(screen.getByRole("alert")).toHaveTextContent(M.partnerApprovalRequired);
     expect(screen.getByRole("checkbox")).toHaveAttribute("aria-invalid", "true");
   });
@@ -90,7 +154,7 @@ describe("DecisionPanel", () => {
     ["42501", M.unauthenticated],
   ])("%s mesajı gösterilir, yönlendirme yok", async (_code, message) => {
     const { user } = setup({ approve_result: { error: message } });
-    await user.click(approve_button());
+    await confirm_approval(user);
     expect(screen.getByRole("alert")).toHaveTextContent(message);
     expect(router.push).not.toHaveBeenCalled();
     expect(router.refresh).not.toHaveBeenCalled();
@@ -98,7 +162,7 @@ describe("DecisionPanel", () => {
 
   it("ham hata metni gösterilmez: yalnızca action'ın döndürdüğü kullanıcı mesajı çizilir", async () => {
     const { user } = setup({ approve_result: { error: M.approveFailed } });
-    await user.click(approve_button());
+    await confirm_approval(user);
     expect(screen.getByRole("alert")).toHaveTextContent(M.approveFailed);
     expect(document.body).not.toHaveTextContent(/PGRST|violates|exception/i);
   });
@@ -164,10 +228,26 @@ describe("DecisionPanel", () => {
     const approve = vi.fn<ApprovalAction>(() => new Promise<DecisionState>((r) => (resolve = r)));
     const reject = vi.fn<RejectionAction>(async () => ({}));
     const user = userEvent.setup();
-    render(<DecisionPanel target={{ kind: "submission", has_partner: false, approve, reject }} />);
-    await user.click(approve_button());
-    expect(screen.getByRole("button", { name: "Yayımlanıyor…" })).toBeDisabled();
-    await user.click(screen.getByRole("button", { name: "Yayımlanıyor…" }));
+    render(
+      <DecisionPanel
+        target={{
+          kind: "submission",
+          product_name: PRODUCT_NAME,
+          has_partner: false,
+          approve,
+          reject,
+        }}
+      />,
+    );
+    await confirm_approval(user);
+    const dialog = approval_dialog();
+    const pending = within(dialog).getByRole("button", { name: "Yayımlanıyor…" });
+    expect(pending).toBeDisabled();
+    expect(within(dialog).getByRole("button", { name: "Vazgeç" })).toBeDisabled();
+    expect(approve_button()).toBeDisabled();
+    // Esc tarayıcıda iptal edilebilir `cancel` olayı üretir; istek sürerken engellenir.
+    expect(fireEvent(dialog, new Event("cancel", { cancelable: true }))).toBe(false);
+    await user.click(pending);
     expect(approve).toHaveBeenCalledTimes(1);
     resolve({});
   });

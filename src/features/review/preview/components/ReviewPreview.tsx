@@ -101,12 +101,26 @@ export function ReviewPreview({ preview }: { preview: ReviewPreviewData }) {
  * bekleyen revizyonda revizyonun kimliği ve sürüm metni. Revizyon okunamadıysa karar verilmez.
  */
 function decisionSubject(preview: ReviewPreviewData): DecisionSubject | null {
-  const { state, product, revision, has_partner } = preview;
+  const { state, product, content, revision, has_partner } = preview;
   if (!state.actionable) return null;
+  // Onay penceresinde yayımlanacak ad: revizyonda önerilen ad, yoksa yayındaki ad.
+  const product_name = content.name || product.name || "";
   if (state.kind === "submission") {
-    return { kind: "submission", id: product.id, updated_at: product.updated_at, has_partner };
+    return {
+      kind: "submission",
+      id: product.id,
+      updated_at: product.updated_at,
+      product_name,
+      has_partner,
+    };
   }
   return revision
-    ? { kind: "revision", id: revision.id, updated_at: revision.updated_at, has_partner }
+    ? {
+        kind: "revision",
+        id: revision.id,
+        updated_at: revision.updated_at,
+        product_name,
+        has_partner,
+      }
     : null;
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { startTransition, useActionState, useEffect, useId, useState } from "react";
+import { startTransition, useActionState, useEffect, useId, useRef, useState } from "react";
 import { REVISION_FIELDS, type RevisionField } from "@/shared/revision/revision-fields";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
 import { MIN_REJECTION_REASON_LENGTH, read_rejection_reason } from "../../decision/schemas";
@@ -14,8 +14,23 @@ const INITIAL: DecisionState = {};
 /** Karar sonrası dönülecek sayfa: inceleme kuyruğu. */
 export const REVIEW_QUEUE_PATH = "/review";
 
+/** Onay penceresi metinleri (AC-2.3.1-01): ürün adı ve yapılacak işlem. */
+export const APPROVAL_DIALOG_TEXT = {
+  submission: {
+    title: "Ürünü yayımla",
+    effect: (name: string) => `“${name}” onaylanıp vitrinde yayımlanacak.`,
+  },
+  revision: {
+    title: "Güncellemeyi onayla",
+    effect: (name: string) =>
+      `“${name}” ürününün güncellemesi onaylanacak; vitrindeki sürüm bu güncellemeyle değişecek.`,
+  },
+} as const;
+
 export type DecisionTarget = {
   kind: PreviewKind;
+  /** Onay penceresinde gösterilen ürün adı. */
+  product_name: string;
   has_partner: boolean;
   /** Kimlik ve sürüm bağlanmış action'lar (ReviewActions, sunucuda). */
   approve: ApprovalAction;
@@ -26,6 +41,11 @@ export type DecisionTarget = {
  * Onay ve ret (T-020, T-021 · AC-2.2.1-01). `target` yoksa başvuru incelemede değildir: düğmeler
  * pasif kalır. Bileşen her durumda aynı yerde çizilir; böylece "artık incelemeye açık değil"
  * yanıtından sonra sayfa yenilendiğinde (düğmeler pasifleşir) mesaj kaybolmaz.
+ *
+ * "Onayla ve yayımla" önce onay penceresini açar (AC-2.3.1-01 · TS-F2.3-001); action yalnızca
+ * penceredeki onayla çağrılır. Vazgeç ve Esc hiçbir şeyi çağırmaz; istek sürerken pencere
+ * kapatılamaz. Action yanıt verince pencere kapanır ve mesajlar paneldeki yerlerinde görünür
+ * (partner hatası onay kutusunun altında). Kalıp: components/archive_product_dialog.
  *
  * Sonuçlar (mesajlar decision/types `DECISION_MESSAGES`, ham hata gösterilmez):
  *  - başarı → action sunucuda revalidate eder; istemci kuyruğa döner (`router.push`). Next 16'da
@@ -42,6 +62,8 @@ export function DecisionPanel({ target }: { target: DecisionTarget | null }) {
   const counter_id = useId();
   const reason_error_id = useId();
   const fields_error_id = useId();
+  const dialog_title_id = useId();
+  const dialog = useRef<HTMLDialogElement>(null);
 
   const [partner_approved, set_partner_approved] = useState(false);
   const [rejecting, set_rejecting] = useState(false);
@@ -69,6 +91,11 @@ export function DecisionPanel({ target }: { target: DecisionTarget | null }) {
     if (stale) router.refresh();
   }, [stale, router]);
 
+  // Action yanıt verince pencere kapanır; sonuç mesajları panelde gösterilir.
+  useEffect(() => {
+    if (!approving && dialog.current?.open) dialog.current.close();
+  }, [approve_state, approving]);
+
   const pending = approving || rejecting_pending;
   const locked = !target || pending || succeeded || stale;
   const needs_partner = Boolean(target?.has_partner);
@@ -92,12 +119,9 @@ export function DecisionPanel({ target }: { target: DecisionTarget | null }) {
         <button
           type="button"
           disabled={locked || rejecting || (needs_partner && !partner_approved)}
-          onClick={() => {
-            set_last("approve");
-            startTransition(() => approve(needs_partner ? partner_approved : false));
-          }}
+          onClick={() => dialog.current?.showModal()}
         >
-          {approving ? "Yayımlanıyor…" : "Onayla ve yayımla"}
+          Onayla ve yayımla
         </button>
         <button
           type="button"
@@ -195,6 +219,37 @@ export function DecisionPanel({ target }: { target: DecisionTarget | null }) {
       ) : null}
 
       {error ? <ErrorMessage message={error} /> : null}
+
+      {target ? (
+        // display veren sınıf (stack) <dialog>'a verilmez: kapalıyken tarayıcının gizlemesini bozar.
+        <dialog
+          ref={dialog}
+          aria-labelledby={dialog_title_id}
+          onCancel={(event) => {
+            if (approving) event.preventDefault();
+          }}
+        >
+          <div className="stack">
+            <h2 id={dialog_title_id}>{APPROVAL_DIALOG_TEXT[target.kind].title}</h2>
+            <p>{APPROVAL_DIALOG_TEXT[target.kind].effect(target.product_name)}</p>
+            <div style={{ display: "flex", gap: "0.5rem" }}>
+              <button type="button" disabled={approving} onClick={() => dialog.current?.close()}>
+                Vazgeç
+              </button>
+              <button
+                type="button"
+                disabled={locked}
+                onClick={() => {
+                  set_last("approve");
+                  startTransition(() => approve(needs_partner ? partner_approved : false));
+                }}
+              >
+                {approving ? "Yayımlanıyor…" : "Onayla ve yayımla"}
+              </button>
+            </div>
+          </div>
+        </dialog>
+      ) : null}
     </div>
   );
 }
