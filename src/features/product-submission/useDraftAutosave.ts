@@ -28,7 +28,7 @@ function clearTimer(queue: Queue) {
   queue.timer = null;
 }
 
-function isNetworkError(error: unknown) {
+export function isNetworkError(error: unknown) {
   return (
     !navigator.onLine ||
     (error instanceof TypeError && /failed to fetch|networkerror|load failed/i.test(error.message))

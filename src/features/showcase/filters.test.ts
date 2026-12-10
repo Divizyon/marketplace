@@ -24,6 +24,10 @@ const options: FilterOptions = {
   ],
   platform: [{ value: "ios", label: "iOS" }],
   source: [{ value: "hackathon", label: "Hackathon" }],
+  technology: [
+    { value: "react", label: "React" },
+    { value: "next_js", label: "Next.js" },
+  ],
 };
 
 const empty: ShowcaseQuery = {
@@ -32,6 +36,7 @@ const empty: ShowcaseQuery = {
   maturity: [],
   platform: [],
   source: [],
+  technology: [],
   sort: "newest",
   page: 1,
 };
@@ -59,6 +64,12 @@ describe("parseShowcaseQuery", () => {
   it("geçersiz sıralama varsayılana düşer, ilk sıralama değeri geçerlidir", () => {
     expect(parseShowcaseQuery({ sort: "hasOwnProperty" }, options).sort).toBe("newest");
     expect(parseShowcaseQuery({ sort: ["updated", "name"] }, options).sort).toBe("updated");
+  });
+
+  it("teknolojiyi çoklu seçimle okur, sözlük sırasına dizer, bilinmeyen kodu atar (T-061)", () => {
+    expect(
+      parseShowcaseQuery({ technology: ["next_js", "yok", "react", "next_js", "web"] }, options),
+    ).toEqual({ ...empty, technology: ["react", "next_js"] });
   });
 });
 
@@ -106,6 +117,23 @@ describe("aktif filtre adresleri (AC-3.4.1-02)", () => {
 
   it("Filtreleri Temizle aramayı korur", () => {
     expect(withoutAllFilters({ ...query, q: "harita" })).toBe("/?q=harita&sort=name");
+  });
+
+  it("teknoloji seçimi adrese yazılır, okunan adres aynı adresi üretir (T-061, AC-3.4.1-03)", () => {
+    const href = "/?q=harita&category=web&technology=react&technology=next_js&sort=name";
+    const params = new URLSearchParams(href.slice(2));
+    const raw = Object.fromEntries([...params.keys()].map((k) => [k, params.getAll(k)]));
+    expect(showcaseHref(parseShowcaseQuery(raw, options))).toBe(href);
+  });
+
+  it("teknoloji etiketi tek değeri kaldırır; temizle ve sıfırla teknolojiyi de kaldırır", () => {
+    const withTech: ShowcaseQuery = { ...query, technology: ["react", "next_js"] };
+    expect(withoutFilter(withTech, "technology", "react")).toBe(
+      "/?category=web&category=mobile&maturity=beta&technology=next_js&sort=name",
+    );
+    expect(withoutAllFilters(withTech)).toBe("/?sort=name");
+    expect(withoutSearchAndFilters({ ...withTech, q: "harita" })).toBe("/?sort=name");
+    expect(hasActiveFilters({ ...empty, technology: ["react"] })).toBe(true);
   });
 
   it("aktif filtre varlığını sıralamadan bağımsız söyler", () => {

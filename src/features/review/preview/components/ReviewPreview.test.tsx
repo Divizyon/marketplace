@@ -1,8 +1,26 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import type { ReviewPreviewData } from "../types";
 import { ReviewPreview } from "./ReviewPreview";
+
+// jsdom'da modalın açık/kapalı durumunu open özniteliğiyle taklit et.
+beforeAll(() => {
+  HTMLDialogElement.prototype.showModal = function () {
+    this.setAttribute("open", "");
+  };
+  HTMLDialogElement.prototype.close = function () {
+    this.removeAttribute("open");
+  };
+});
+
+/** Onay penceresini açar; pencerenin ürün adını gösterdiğini doğrular ve onaylar. */
+async function confirm_approval(user: ReturnType<typeof userEvent.setup>, product_name: string) {
+  await user.click(screen.getByRole("button", { name: "Onayla ve yayımla" }));
+  const dialog = screen.getByRole("dialog");
+  expect(dialog).toHaveTextContent(`“${product_name}”`);
+  await user.click(within(dialog).getByRole("button", { name: "Onayla ve yayımla" }));
+}
 
 // Karar action'ları (review/decision) sunucu kodudur; burada yalnızca hangi action'ın hangi kimlik
 // ve sürümle bağlandığı denetlenir. Davranış testleri DecisionPanel.test.tsx'te.
@@ -356,7 +374,7 @@ describe("ReviewPreview", () => {
   it("ilk başvuruda publish_product ürün kimliği ve ürün sürümüyle çağrılır", async () => {
     const user = userEvent.setup();
     render(<ReviewPreview preview={base} />);
-    await user.click(screen.getByRole("button", { name: "Onayla ve yayımla" }));
+    await confirm_approval(user, "Örnek Ürün");
     expect(decision.publish_product).toHaveBeenCalledWith(
       base.product.id,
       base.product.updated_at,
@@ -369,7 +387,7 @@ describe("ReviewPreview", () => {
   it("bekleyen revizyonda approve_product_revision revizyon kimliği ve revizyon sürümüyle çağrılır", async () => {
     const user = userEvent.setup();
     render(<ReviewPreview preview={pendingRevision} />);
-    await user.click(screen.getByRole("button", { name: "Onayla ve yayımla" }));
+    await confirm_approval(user, "Örnek Ürün");
     expect(decision.approve_product_revision).toHaveBeenCalledWith(
       "rev-1",
       "2026-12-06T08:00:00.123456+00:00",

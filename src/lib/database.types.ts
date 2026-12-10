@@ -387,15 +387,39 @@ export type Database = {
         ]
       }
       product_past_periods: {
-        Row: { is_past_period: boolean; product_id: string }
-        Insert: { is_past_period?: boolean; product_id: string }
-        Update: { is_past_period?: boolean; product_id?: string }
+        Row: {
+          is_past_period: boolean
+          product_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          is_past_period?: boolean
+          product_id: string
+        }
+        Update: {
+          is_past_period?: boolean
+          product_id?: string
+        }
         Relationships: [
           {
             foreignKeyName: "product_past_periods_product_id_fkey"
             columns: ["product_id"]
             isOneToOne: true
+            referencedRelation: "pizle_marketplace_v1"
+            referencedColumns: ["product_id"]
+          },
+          {
+            foreignKeyName: "product_past_periods_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: true
             referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "product_past_periods_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: true
+            referencedRelation: "public_products"
             referencedColumns: ["id"]
           },
         ]
@@ -1021,9 +1045,30 @@ export type Database = {
         Args: { p_revision_id: string }
         Returns: undefined
       }
+      approve_product_revision: {
+        Args: {
+          p_partner_approved: boolean
+          p_revision_id: string
+          p_updated_at: string
+        }
+        Returns: string
+      }
       archive_product: {
         Args: { p_product_id: string; p_updated_at: string }
         Returns: string
+      }
+      assert_approval_link_proof: {
+        Args: {
+          p_product_id: string
+          p_product_version: string
+          p_revision_id: string
+          p_revision_version: string
+        }
+        Returns: undefined
+      }
+      assert_publishable_product: {
+        Args: { p_product_id: string }
+        Returns: undefined
       }
       can_delete_product_image: { Args: { p_name: string }; Returns: boolean }
       can_read_product_image: { Args: { p_name: string }; Returns: boolean }
@@ -1059,7 +1104,10 @@ export type Database = {
       }
       get_product_past_period: {
         Args: { p_product_id: string }
-        Returns: { is_marked: boolean; published_before_program: boolean }[]
+        Returns: {
+          is_marked: boolean
+          published_before_program: boolean
+        }[]
       }
       image_path_product_id: { Args: { p_name: string }; Returns: string }
       is_product_member: { Args: { p_product_id: string }; Returns: boolean }
@@ -1083,6 +1131,7 @@ export type Database = {
           p_query?: string
           p_sort?: string
           p_sources?: string[]
+          p_technologies?: string[]
         }
         Returns: {
           category: string
@@ -1109,6 +1158,14 @@ export type Database = {
           p_product_id: string
           p_published_at: string
           p_submitted_at: string
+        }
+        Returns: string
+      }
+      publish_product: {
+        Args: {
+          p_partner_approved: boolean
+          p_product_id: string
+          p_updated_at: string
         }
         Returns: string
       }
@@ -1174,7 +1231,11 @@ export type Database = {
         Returns: string
       }
       set_product_past_period: {
-        Args: { p_expected_mark: boolean; p_is_past_period: boolean; p_product_id: string }
+        Args: {
+          p_expected_mark: boolean
+          p_is_past_period: boolean
+          p_product_id: string
+        }
         Returns: boolean
       }
       submit_product: {
