@@ -1,19 +1,36 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { Suspense } from "react";
+import { cache, Suspense } from "react";
 import { set_product_past_period } from "@/features/review/actions";
 import { PastPeriodForm } from "@/features/review/components/past_period_form";
 import { ReviewPreview } from "@/features/review/preview/components/ReviewPreview";
 import { getReviewPreview } from "@/features/review/preview/queries";
 import { ResubmissionNotice } from "@/features/review/republish/components/ResubmissionNotice";
 import { get_resubmission_info } from "@/features/review/republish/queries";
+import { isProgramTeam } from "@/lib/auth/permissions";
 import { createClient } from "@/lib/supabase/server";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
 
 /** Önizleme indekslenmez; ürünü herkese açık yapmaz (AC-2.2.1-02). */
-export const metadata: Metadata = { title: "İnceleme önizlemesi", robots: { index: false } };
+const METADATA: Metadata = { title: "İnceleme önizlemesi", robots: { index: false } };
 
 type Params = { params: Promise<{ id: string }> };
+
+// generateMetadata ile Content aynı istekte aynı sonucu paylaşır; önizleme sorgusu bir kez çalışır.
+const loadPreview = cache(getReviewPreview);
+
+/**
+ * Ürün bulunamazsa notFound() başlık gönderilmeden burada da çağrılır; yoksa 404'te sekme başlığı
+ * "İnceleme önizlemesi" kalır (T-005 · TS-F1.1-051). Program Ekibi olmayan kullanıcıya layout
+ * yetki mesajını gösterir; getReviewPreview onun için fırlatacağından önce yetki sorulur.
+ */
+export async function generateMetadata({ params }: Params): Promise<Metadata> {
+  const { id } = await params;
+  if (!(await isProgramTeam())) return METADATA;
+  const result = await loadPreview(id);
+  if (result.ok && result.data.kind === "not_found") notFound();
+  return METADATA;
+}
 
 /**
  * İnceleme önizlemesi — US-2.2.1. `id` = `products.id`. Yetki (yalnızca Program Ekibi) ve veri
@@ -29,7 +46,7 @@ export default function ReviewPreviewPage({ params }: Params) {
 
 async function Content({ params }: Params) {
   const { id } = await params;
-  const result = await getReviewPreview(id);
+  const result = await loadPreview(id);
 
   if (!result.ok) return <ErrorMessage message={result.error} />;
   if (result.data.kind === "not_found") notFound();
