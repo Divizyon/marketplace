@@ -4,7 +4,7 @@ import type { FilterOptions, ShowcaseQuery } from "../types";
 import { ShowcaseFilters } from "./ShowcaseFilters";
 
 const push = vi.fn();
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
+vi.mock("../safe-navigation", () => ({ useSafeNavigate: () => push }));
 
 const options: FilterOptions = {
   category: [

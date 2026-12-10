@@ -28,7 +28,7 @@ const SEARCH_DELAY_MS = 300;
 
 /**
  * Arama, filtre ve sıralama formu (AC-3.4.1-01, -03; AC-3.4.2-01, -03). Seçim değişince liste anında
- * güncellenir: adres `router.push` ile değişir, her değişiklik tarayıcı geçmişine eklenir, geri tuşu
+ * güncellenir: başarılı seçim tarayıcı geçmişine eklenir, geri tuşu
  * önceki sonuca döner. Arama yazarken her tuş geçmişe eklenmesin diye yazma durunca (SEARCH_DELAY_MS)
  * ya da Enter'da çalışır.
  *
@@ -62,7 +62,7 @@ export function ShowcaseFilters({ options, query }: Props) {
     );
     const next = parseShowcaseQuery(raw, options);
     setSentQ(next.q);
-    startTransition(() => go(showcaseHref(next)));
+    startTransition(() => go?.(showcaseHref(next), { scroll: false }));
   }
 
   function onSubmit(event: SubmitEvent<HTMLFormElement>) {

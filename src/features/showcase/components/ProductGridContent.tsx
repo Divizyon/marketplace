@@ -1,0 +1,143 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ErrorMessage } from "@/shared/ui/ErrorMessage";
+import { hasActiveFilters, pageHref, selectionKey, withoutSearchAndFilters } from "../filters";
+import { load_showcase_grid, type ShowcaseGridData } from "../grid-actions";
+import { ShowcaseNavigation } from "../safe-navigation";
+import { ActiveFilters } from "./ActiveFilters";
+import { ProductGridView } from "./ProductGridView";
+import { ShowcaseFilters } from "./ShowcaseFilters";
+
+type Navigation = { href: string; push: boolean; scroll: boolean };
+
+const CONNECTION_ERROR = "Bağlantı kesildi. Seçiminiz uygulanamadı.";
+
+export function ProductGridContent({ initial }: { initial: ShowcaseGridData }) {
+  const [loaded, set_loaded] = useState<{
+    initial: ShowcaseGridData;
+    data: ShowcaseGridData;
+  } | null>(null);
+  const [message, set_message] = useState<string | null>(null);
+  const [pending, set_pending] = useState(false);
+  const [history_revision, set_history_revision] = useState(0);
+  const request = useRef<Navigation | null>(null);
+  const failed = useRef<Navigation | null>(null);
+  const grid = loaded?.initial === initial ? loaded.data : initial;
+
+  const load = useCallback(
+    async (navigation: Navigation) => {
+      // Aynı hedefi yeniden denemek de yeni bir istektir; yalnız güncel istek ekranı değiştirir.
+      const attempt = { ...navigation };
+      request.current = attempt;
+      if (failed.current !== navigation) set_message(null);
+      failed.current = null;
+      set_pending(true);
+
+      function show_error(error: string) {
+        failed.current = navigation;
+        set_message(error);
+      }
+
+      try {
+        if (!navigator.onLine) {
+          show_error(CONNECTION_ERROR);
+          return;
+        }
+        const url = new URL(navigation.href, window.location.href);
+        const response = await load_showcase_grid(url.search);
+        if (request.current !== attempt) return;
+        if (!response.ok) {
+          show_error(response.error);
+          return;
+        }
+        if (!response.data.result.ok) {
+          show_error(response.data.result.error);
+          return;
+        }
+        if (navigation.push && window.location.href !== url.href) {
+          window.history.pushState(null, "", url);
+        }
+        set_loaded({ initial, data: response.data });
+        set_message(null);
+        if (navigation.scroll) window.scrollTo({ top: 0 });
+      } catch {
+        if (request.current === attempt) show_error(CONNECTION_ERROR);
+      } finally {
+        if (request.current === attempt) {
+          request.current = null;
+          set_pending(false);
+        }
+      }
+    },
+    [initial],
+  );
+
+  const retry = useCallback(() => {
+    if (failed.current) void load(failed.current);
+  }, [load]);
+
+  useEffect(() => {
+    function restore() {
+      if (window.location.pathname === "/") {
+        set_history_revision((revision) => revision + 1);
+        void load({ href: window.location.href, push: false, scroll: false });
+      } else {
+        request.current = null;
+        failed.current = null;
+      }
+    }
+    window.addEventListener("online", retry);
+    window.addEventListener("popstate", restore);
+    return () => {
+      window.removeEventListener("online", retry);
+      window.removeEventListener("popstate", restore);
+      request.current = null;
+      failed.current = null;
+    };
+  }, [load, retry]);
+
+  const navigate = (href: string, options: { scroll: boolean }) =>
+    load({ href, push: true, scroll: options.scroll });
+
+  const { query, options, result, covers } = grid;
+  const pages = {
+    page: query.page,
+    previousHref: query.page > 1 ? pageHref(query, query.page - 1) : null,
+    nextHref: result.ok && result.data.hasNextPage ? pageHref(query, query.page + 1) : null,
+    firstHref: pageHref(query, 1),
+  };
+
+  return (
+    <div className="stack" data-showcase-content>
+      <ShowcaseNavigation.Provider value={navigate}>
+        {message && (
+          <div className="stack">
+            <ErrorMessage message={message} />
+            <div>
+              <button type="button" disabled={pending} onClick={retry}>
+                {pending ? "Yükleniyor…" : "Yeniden Dene"}
+              </button>
+            </div>
+          </div>
+        )}
+        <ShowcaseFilters
+          key={history_revision + ":" + selectionKey(query)}
+          options={options}
+          query={query}
+        />
+        <ActiveFilters options={options} query={query} />
+        {(result.ok || !message) && (
+          <ProductGridView
+            result={result}
+            pages={pages}
+            filtered={hasActiveFilters(query)}
+            searched={query.q !== ""}
+            resetHref={withoutSearchAndFilters(query)}
+            covers={covers}
+          />
+        )}
+      </ShowcaseNavigation.Provider>
+    </div>
+  );
+}

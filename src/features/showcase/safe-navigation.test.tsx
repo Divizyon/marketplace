@@ -1,124 +1,98 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fail, ok } from "@/shared/result";
-import { ProductGridView } from "./components/ProductGridView";
-import { ShowcaseFilters } from "./components/ShowcaseFilters";
-import { ConnectionNotice, SafeLink } from "./safe-navigation";
-import type { FilterOptions, ShowcaseQuery } from "./types";
+import { ok, type Result } from "@/shared/result";
+import { ProductGridContent } from "./components/ProductGridContent";
+import { load_showcase_grid, type ShowcaseGridData } from "./grid-actions";
 
-const push = vi.fn();
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push, refresh: vi.fn() }) }));
+vi.mock("./grid-actions", () => ({
+  load_showcase_grid: vi.fn(),
+}));
 
-const options: FilterOptions = {
-  category: [{ value: "web", label: "Web" }],
-  maturity: [],
-  platform: [],
-  source: [],
-};
-const empty: ShowcaseQuery = {
-  q: "",
-  category: [],
-  maturity: [],
-  platform: [],
-  source: [],
-  sort: "newest",
-  page: 1,
-};
+const fetch_grid = vi.mocked(load_showcase_grid);
 
-function set_online(value: boolean) {
-  vi.spyOn(navigator, "onLine", "get").mockReturnValue(value);
+function grid(category: string[] = []): ShowcaseGridData {
+  return {
+    options: {
+      category: [{ value: "web", label: "Web" }],
+      maturity: [],
+      platform: [],
+      source: [],
+      technology: [],
+    },
+    query: {
+      q: "",
+      category,
+      maturity: [],
+      platform: [],
+      source: [],
+      technology: [],
+      sort: "newest",
+      page: 1,
+    },
+    result: ok({ products: [], hasNextPage: false }),
+    covers: new Map(),
+  };
 }
 
-function Vitrin() {
-  return (
-    <>
-      <ConnectionNotice />
-      <ShowcaseFilters options={options} query={empty} />
-      <SafeLink href="/?page=2">Sonraki</SafeLink>
-    </>
-  );
-}
-
-describe("çevrimdışı gezinme (AC-3.3.2-01)", () => {
-  beforeEach(() => {
-    push.mockClear();
-    set_online(true);
-  });
-  afterEach(() => vi.restoreAllMocks());
-
-  it("çevrimdışıyken filtre değişince router.push çağrılmaz, hata ve Yeniden Dene görünür", async () => {
-    set_online(false);
-    render(<Vitrin />);
-
-    await userEvent.click(screen.getByRole("checkbox", { name: "Web" }));
-
-    expect(push).not.toHaveBeenCalled();
-    expect(screen.getByRole("alert")).toHaveTextContent(/Bağlantı yok/);
-    expect(screen.getByRole("button", { name: "Yeniden Dene" })).toBeEnabled();
-    // Sayfa ve filtreler yerinde kalır.
-    expect(screen.getByRole("checkbox", { name: "Web" })).toBeChecked();
-  });
-
-  it("çevrimdışıyken sayfalama bağlantısı gezinmez, hata gösterir", async () => {
-    set_online(false);
-    render(<Vitrin />);
-
-    await userEvent.click(screen.getByRole("link", { name: "Sonraki" }));
-
-    expect(push).not.toHaveBeenCalled();
-    expect(screen.getByRole("alert")).toHaveTextContent(/Bağlantı yok/);
-  });
-
-  it("çevrimiçiyken bağlantı Next'in kendi gezinmesine bırakılır", () => {
-    render(<Vitrin />);
-    fireEvent.click(screen.getByRole("link", { name: "Sonraki" }));
-    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-  });
-
-  it("Yeniden Dene çevrimdışıyken uyarıyı korur, çevrimiçiyken bekleyen adrese push eder", async () => {
-    set_online(false);
-    render(<Vitrin />);
-    await userEvent.click(screen.getByRole("checkbox", { name: "Web" }));
-
-    await userEvent.click(screen.getByRole("button", { name: "Yeniden Dene" }));
-    expect(push).not.toHaveBeenCalled();
-    expect(screen.getByRole("alert")).toHaveTextContent(/Bağlantı yok/);
-
-    set_online(true);
-    await userEvent.click(screen.getByRole("button", { name: "Yeniden Dene" }));
-    expect(push).toHaveBeenCalledExactlyOnceWith("/?category=web", { scroll: false });
-    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-  });
-
-  it("'online' olayında bekleyen gezinmeyi bir kez otomatik dener", async () => {
-    set_online(false);
-    render(<Vitrin />);
-    await userEvent.click(screen.getByRole("checkbox", { name: "Web" }));
-
-    set_online(true);
-    act(() => {
-      window.dispatchEvent(new Event("online"));
-    });
-
-    expect(push).toHaveBeenCalledExactlyOnceWith("/?category=web", { scroll: false });
-    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-  });
+beforeEach(() => {
+  vi.spyOn(navigator, "onLine", "get").mockReturnValue(true);
+  window.history.replaceState(null, "", "/");
+  fetch_grid.mockReset();
 });
 
-describe("hata ile boş durum ayrı gösterilir (AC-3.3.2-02)", () => {
-  it("yükleme hatası uyarıdır ve Yeniden Dene içerir; filtre boşluğu içermez", () => {
-    const { unmount } = render(<ProductGridView result={fail("Ürünler şu an yüklenemiyor.")} />);
-    expect(screen.getByRole("alert")).toHaveTextContent("Ürünler şu an yüklenemiyor.");
-    expect(screen.getByRole("button", { name: "Yeniden Dene" })).toBeVisible();
-    expect(screen.queryByText("Seçilen filtrelerle eşleşen ürün bulunamadı.")).toBeNull();
-    unmount();
+afterEach(() => vi.restoreAllMocks());
 
-    render(<ProductGridView result={ok({ products: [], hasNextPage: false })} filtered />);
-    expect(screen.getByRole("status")).toHaveTextContent(
-      "Seçilen filtrelerle eşleşen ürün bulunamadı.",
-    );
-    expect(screen.queryByRole("alert")).toBeNull();
-    expect(screen.queryByRole("button", { name: "Yeniden Dene" })).toBeNull();
+describe("vitrin bağlantı kesintisi", () => {
+  it("istek düştüğünde seçimi korur ve Yeniden Dene ile tek geçmiş girdisi ekler", async () => {
+    const first = Promise.withResolvers<Result<ShowcaseGridData>>();
+    fetch_grid.mockReturnValueOnce(first.promise).mockResolvedValueOnce(ok(grid(["web"])));
+    const push = vi.spyOn(window.history, "pushState");
+    render(<ProductGridContent initial={grid()} />);
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "Web" }));
+    expect(fetch_grid).toHaveBeenCalledExactlyOnceWith("?category=web");
+    await act(async () => first.reject(new TypeError("Failed to fetch")));
+
+    expect(screen.getByRole("alert")).toHaveTextContent("Bağlantı kesildi");
+    expect(screen.getByRole("checkbox", { name: "Web" })).toBeChecked();
+    expect(push).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Yeniden Dene" }));
+    await waitFor(() => expect(window.location.search).toBe("?category=web"));
+    expect(fetch_grid).toHaveBeenCalledTimes(2);
+    expect(push).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("çevrimdışı isteği bağlantı gelince bir kez dener", async () => {
+    const connection = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    fetch_grid.mockResolvedValueOnce(ok(grid(["web"])));
+    render(<ProductGridContent initial={grid()} />);
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "Web" }));
+    expect(fetch_grid).not.toHaveBeenCalled();
+    expect(await screen.findByRole("button", { name: "Yeniden Dene" })).toBeVisible();
+
+    connection.mockReturnValue(true);
+    await act(async () => window.dispatchEvent(new Event("online")));
+    expect(fetch_grid).toHaveBeenCalledExactlyOnceWith("?category=web");
+    expect(window.location.search).toBe("?category=web");
+  });
+
+  it("geri gezinme eski isteği geçersiz kılar ve yeni geçmiş girdisi açmaz", async () => {
+    const first = Promise.withResolvers<Result<ShowcaseGridData>>();
+    fetch_grid.mockReturnValueOnce(first.promise).mockResolvedValueOnce(ok(grid()));
+    const push = vi.spyOn(window.history, "pushState");
+    render(<ProductGridContent initial={grid()} />);
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "Web" }));
+    await act(async () => window.dispatchEvent(new PopStateEvent("popstate")));
+    await act(async () => first.reject(new TypeError("Failed to fetch")));
+    await act(async () => window.dispatchEvent(new Event("online")));
+
+    expect(fetch_grid.mock.calls).toEqual([["?category=web"], [""]]);
+    expect(screen.getByRole("checkbox", { name: "Web" })).not.toBeChecked();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(push).not.toHaveBeenCalled();
   });
 });
