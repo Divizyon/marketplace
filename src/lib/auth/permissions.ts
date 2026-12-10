@@ -1,4 +1,6 @@
 import "server-only";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/lib/database.types";
 import { createClient } from "@/lib/supabase/server";
 import { getSessionUser, requireUser } from "./session";
 
@@ -17,13 +19,51 @@ import { getSessionUser, requireUser } from "./session";
  * | requireProductMember ✅ | marketplace.product_members                          | Görüntüleme, düzenleme, gönderim         |
  * | requireProductOwner ✅  | marketplace.product_members.is_owner                 | Üye yönetimi, taslak silme, sahiplik devri |
  * | isProductOwner ✅       | marketplace.product_members.is_owner                 | Ürün Sahibi mi? (fırlatmaz; arayüz görünürlüğü) |
- * | canCreateProduct       | oturum (session.ts · getSessionUser) ✅              | Ürün oluşturma — buton görünürlüğü, sayfa |
- * | requireProductCreator  | oturum (session.ts · requireUser) ✅                 | Ürün oluşturma — server action           |
+ * | canCreateProduct ✅     | marketplace.can_create_product()                     | Ürün oluşturma — buton görünürlüğü, sayfa |
+ * | requireProductCreator ✅ | marketplace.can_create_product()                     | Ürün oluşturma — server action           |
  *
- * canCreateProduct / requireProductCreator: gövdeler Tech Lead onaylı (5 Ara, T-002 · CU-z8r3fe9afw).
- * Şimdilik oturum açan herkes ürün oluşturabilir; kim oluşturabilir kararı açıktır, rol gerekirse
- * gövdelere has_permission eklenir.
+ * canCreateProduct / requireProductCreator (T-002 · CU-z8r3fe9afw · AC-1.1.1-09): ölçüt rol değil,
+ * "Çekirdek katılımcı listesi"nde olmak (PO 10 Ara). Kural veritabanındadır (divizyon-veri #196,
+ * 20261211074000); create_draft_product aynı kuralı uygular ve listede olmayana 42501 + hint
+ * 'core_participant_required' döndürür. Tech Lead: oluşturma kuralı sunucu ve arayüzde aynıdır.
+ *
+ * Program Ekibi kendi ekibinin ürünü için karar veremez (onay, ret, yayından kaldırma, arşiv,
+ * arşivden alma; PO 10 Ara). Kural yedi karar fonksiyonundadır (42501 + hint 'own_team_product');
+ * arayüz ön kontrolü isProductMember ile yapılır (metin: features/review/own_team.ts).
  */
+
+/** Listede olmayan kişi ürün oluşturmaya çalıştığında gösterilen metin (AC-1.1.1-09). */
+export const PRODUCT_CREATOR_REQUIRED =
+  "Yeni ürün oluşturma yetkiniz yok. Ürünü yalnızca çekirdek katılımcı listesindeki kişiler oluşturabilir.";
+
+/** PostgREST hata ayrıntısı: 42501 + hint, yetki reddinin nedenini oturum hatasından ayırır. */
+export function hasPermissionHint(
+  error: { code?: string; hint?: string | null } | null | undefined,
+  hint: "own_team_product" | "core_participant_required",
+): boolean {
+  return error?.code === "42501" && error.hint === hint;
+}
+
+/*
+ * Yerel tip: can_create_product() (divizyon-veri #196) henüz üretilen tipte yok; Supabase CLI
+ * bu repoda çalıştırılmadığı için decision/rpc.ts desenindeki gibi eklendi.
+ * TODO(T-002): `npm run db:types` yenilenince bu tip kaldırılacak.
+ */
+type CreationFunctions = {
+  can_create_product: { Args: Record<PropertyKey, never>; Returns: boolean };
+};
+type DatabaseWithCreationFunctions = Omit<Database, "marketplace"> & {
+  marketplace: Omit<Database["marketplace"], "Functions"> & {
+    Functions: Database["marketplace"]["Functions"] & CreationFunctions;
+  };
+};
+
+async function creationPermission() {
+  const supabase = await createClient();
+  return (supabase as unknown as SupabaseClient<DatabaseWithCreationFunctions>)
+    .schema("marketplace")
+    .rpc("can_create_product");
+}
 
 async function programTeamPermission(action: "read" | "update" = "read") {
   const supabase = await createClient();
@@ -113,18 +153,29 @@ export async function requireProductOwner(productId: string): Promise<void> {
   }
 }
 
-/** Oturumdaki kullanıcı yeni ürün oluşturabilir mi? Fırlatmaz; görünürlük ve sayfa kararı için. */
+/**
+ * Oturumdaki kullanıcı yeni ürün oluşturabilir mi? Fırlatmaz; buton görünürlüğü ve sayfa kararı için.
+ * Oturum yoksa false. Sorgu hatasında false döner ve loglanır (canViewProgramPanel kalıbı);
+ * server action ayrıca requireProductCreator ile kontrol eder.
+ */
 export async function canCreateProduct(): Promise<boolean> {
-  // shortcut: kim ürün oluşturabilir kararı açık; şimdilik oturum açan herkes,
-  // rol gerekirse burada has_permission eklenecek. Veritabanındaki
-  // create_draft_product ile aynı kural.
-  return Boolean(await getSessionUser());
+  if (!(await getSessionUser())) return false;
+  const { data, error } = await creationPermission();
+  if (error) {
+    console.error("[auth] can_create_product:", error.message);
+    return false;
+  }
+  return data === true;
 }
 
-/** Yeni ürün oluşturma yetkisi yoksa durdurur: oturum yoksa /login'e yönlendirir (server action'lar için). */
+/**
+ * Yeni ürün oluşturma yetkisi yoksa durdurur (server action'lar için). Oturum yoksa /login'e
+ * yönlendirir; listede değilse PRODUCT_CREATOR_REQUIRED fırlatır; sorgu hatasında fırlatır,
+ * böylece DB hatası yetki reddi gibi gösterilmez.
+ */
 export async function requireProductCreator(): Promise<void> {
-  // shortcut: kim ürün oluşturabilir kararı açık; şimdilik oturum açan herkes,
-  // rol gerekirse burada has_permission eklenecek. Veritabanındaki
-  // create_draft_product ile aynı kural.
   await requireUser();
+  const { data, error } = await creationPermission();
+  if (error) throw new Error(`Yetki kontrolü yapılamadı: ${error.message}`);
+  if (data !== true) throw new Error(PRODUCT_CREATOR_REQUIRED);
 }
