@@ -1,4 +1,3 @@
-import Link from "next/link";
 import {
   FILTER_KEYS,
   FILTER_LABELS,
@@ -6,6 +5,7 @@ import {
   withoutFilter,
   withoutSearch,
 } from "../filters";
+import { SafeLink as Link } from "../safe-navigation";
 import type { FilterOptions, ShowcaseQuery } from "../types";
 
 type Props = { options: FilterOptions; query: ShowcaseQuery };

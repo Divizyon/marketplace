@@ -6,6 +6,7 @@ import {
   selectionKey,
   withoutSearchAndFilters,
 } from "../filters";
+import { ConnectionNotice } from "../safe-navigation";
 import { listPublicCoverUrls, listPublishedProducts, listShowcaseFilterOptions } from "../queries";
 import { ActiveFilters } from "./ActiveFilters";
 import { ProductGridView } from "./ProductGridView";
@@ -48,6 +49,7 @@ export async function ProductGrid({ searchParams }: { searchParams: SearchParams
 
   return (
     <div className="stack" data-showcase-content>
+      <ConnectionNotice />
       {/* Seçimler başka yoldan değişince (etiketten kaldırma, geri tuşu) form yeniden kurulur.
           Anahtarda arama metni yok: yazarken form yeniden kurulup odak kaybolmasın. */}
       <ShowcaseFilters key={selectionKey(query)} options={options.data} query={query} />

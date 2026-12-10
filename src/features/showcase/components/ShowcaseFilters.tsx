@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import {
   useEffect,
   useRef,
@@ -19,6 +18,7 @@ import {
   parseShowcaseQuery,
   showcaseHref,
 } from "../filters";
+import { useSafeNavigate } from "../safe-navigation";
 import type { FilterOptions, ShowcaseQuery, SortKey } from "../types";
 
 type Props = { options: FilterOptions; query: ShowcaseQuery };
@@ -40,7 +40,7 @@ const SEARCH_DELAY_MS = 300;
  * tuşu, arama etiketinin kaldırılması) kutuya yazılır.
  */
 export function ShowcaseFilters({ options, query }: Props) {
-  const router = useRouter();
+  const go = useSafeNavigate();
   const [pending, startTransition] = useTransition();
   const [search, setSearch] = useState(query.q);
   const [seenQ, setSeenQ] = useState(query.q);
@@ -62,7 +62,7 @@ export function ShowcaseFilters({ options, query }: Props) {
     );
     const next = parseShowcaseQuery(raw, options);
     setSentQ(next.q);
-    startTransition(() => router.push(showcaseHref(next), { scroll: false }));
+    startTransition(() => go(showcaseHref(next)));
   }
 
   function onSubmit(event: SubmitEvent<HTMLFormElement>) {

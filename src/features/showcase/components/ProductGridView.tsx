@@ -1,6 +1,6 @@
-import Link from "next/link";
 import type { Result } from "@/shared/result";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
+import { SafeLink as Link } from "../safe-navigation";
 import type { ShowcasePage } from "../types";
 import { Pagination } from "./Pagination";
 import { ProductCard } from "./ProductCard";
