@@ -20,7 +20,8 @@ export function TextField({ label, name, error, help, id, required, ...props }: 
     <div className={form.field}>
       <label htmlFor={inputId}>
         {label}
-        {required ? " *" : null}
+        {/* Görsel işaret; zorunluluğu ekran okuyucuya `required` bildirir, ad değişmez. */}
+        {required ? <span aria-hidden="true"> *</span> : null}
       </label>
       <input
         id={inputId}
