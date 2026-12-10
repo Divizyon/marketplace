@@ -185,6 +185,14 @@ Dört squad paylaşır.
 - Program İzleme Marketplace verisini yalnızca `pizle_*_v1` görünümlerinden okur. Bu görünümlerin beslendiği alanları değiştiren bir iş görürsen kullanıcıyı uyar.
 - `dev` veritabanı ortaktır: yalnızca **sentetik veri** kullan.
 
+### Dizayn
+
+Arayüz, stil, bileşen, renk, tipografi veya boşluk ile ilgili herhangi bir iş yapmadan önce:
+
+1. Repo kökündeki `DESIGN.md` dosyasını oku ve oradaki kurallara uy.
+2. `DESIGN.md` yoksa veya işin konusunu kapsamıyorsa kendi dizayn kararını verme. Mevcut bileşenlerin kalıbını aynen kullan ve PR açıklamasına "dizayn kararı gerekti: <konu>" yaz.
+3. `DESIGN.md` ile mevcut kod çelişirse `DESIGN.md` geçerlidir. Kodu `DESIGN.md`'ye uydur, ama yalnızca görev kapsamındaki dosyalarda; başka dosyalara dokunma, "Kapsam dışı gözlemler"de listele.
+
 ### Git ve PR
 
 - Dal modeli `dev` / `main`'dir (`docs/kararlar.md` · D-01). Dalını `dev`'den aç, PR'ı `dev`'e aç. `dev` varsayılan dal ve entegrasyon dalıdır; her push'ta Vercel önizlemesi alır (sabit adres `marketplace-git-dev-divizyons-projects.vercel.app`). QA bu adreste sentetik veri kullanır. Önizleme ve demo geçici olarak aynı Supabase projesini kullanır. Ayrı ortam hedefi ADR v8 belgesinde kayıtlıdır. `main` demodur (Vercel production, `marketplace.divizyon.dev`). `main`'e yalnızca `dev` → `main` yayın PR'ı (`Yayın: YYYY-AA-GG`) gider; onu DevOps veya QA açar, Tech Lead merge eder. Ara dal ve `prod` dalı yoktur.
