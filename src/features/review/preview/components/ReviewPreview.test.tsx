@@ -234,7 +234,10 @@ describe("ReviewPreview", () => {
         preview={{ ...base, content: { ...base.content, partner_name: "Örnek Partner" } }}
       />,
     );
-    expect(within(detailSection()).getByText("Web")).toBeInTheDocument();
+    // Bilgi kutusu tanım listesidir; kategori de "Web" olduğu için platform satırına bakılır.
+    expect(within(detailSection()).getByText("Platform").nextElementSibling).toHaveTextContent(
+      "Web",
+    );
     expect(within(detailSection()).getByText("Program")).toBeInTheDocument();
     expect(within(detailSection()).getByText("Örnek Partner")).toBeInTheDocument();
     expect(

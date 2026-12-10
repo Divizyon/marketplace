@@ -3,7 +3,12 @@
 import { useRouter } from "next/navigation";
 import { startTransition, useActionState, useEffect, useId, useRef, useState } from "react";
 import { REVISION_FIELDS, type RevisionField } from "@/shared/revision/revision-fields";
+import { Button } from "@/shared/ui/Button";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
+import form from "@/shared/ui/form.module.css";
+import { WarningIcon } from "@/shared/ui/icons";
+import ui from "@/shared/ui/layout.module.css";
+import dialog_styles from "../../components/dialog.module.css";
 import { OwnTeamNotice, own_team_button_props } from "../../components/own_team_notice";
 import { MIN_REJECTION_REASON_LENGTH, read_rejection_reason } from "../../decision/schemas";
 import { call_decision } from "../../decision/network_guard";
@@ -138,42 +143,42 @@ export function DecisionPanel({
     );
 
   return (
-    <div className="stack">
-      <div role="group" aria-label="İnceleme kararı" style={{ display: "flex", gap: "0.5rem" }}>
+    <div className={ui.stack}>
+      <div role="group" aria-label="İnceleme kararı" className={ui.row}>
         {own_team ? (
           <>
-            <button type="button" {...own_team_button_props(own_team_id)}>
+            <Button variant="primary" {...own_team_button_props(own_team_id)}>
               Onayla ve yayımla
-            </button>
-            <button type="button" {...own_team_button_props(own_team_id)}>
+            </Button>
+            <Button variant="secondary" {...own_team_button_props(own_team_id)}>
               Geri çevir
-            </button>
+            </Button>
           </>
         ) : (
           <>
-            <button
-              type="button"
+            <Button
+              variant="primary"
               disabled={locked || rejecting || (needs_partner && !partner_approved)}
               onClick={() => dialog.current?.showModal()}
             >
               Onayla ve yayımla
-            </button>
-            <button
-              type="button"
+            </Button>
+            <Button
+              variant="secondary"
               disabled={locked || rejecting}
               onClick={() => set_rejecting(true)}
               aria-expanded={rejecting}
             >
               Geri çevir
-            </button>
+            </Button>
           </>
         )}
       </div>
       {own_team ? <OwnTeamNotice id={own_team_id} /> : null}
 
       {target && needs_partner && !rejecting ? (
-        <div className="field">
-          <label htmlFor={partner_id}>
+        <div className={ui.stack_tight}>
+          <label htmlFor={partner_id} className={form.check}>
             <input
               id={partner_id}
               type="checkbox"
@@ -182,11 +187,12 @@ export function DecisionPanel({
               onChange={(event) => set_partner_approved(event.target.checked)}
               aria-invalid={Boolean(partner_error)}
               aria-describedby={partner_error ? partner_error_id : undefined}
-            />{" "}
+            />
             Partner bu ürünün yayımlanmasını onayladı
           </label>
           {partner_error ? (
-            <small className="field-error" id={partner_error_id} role="alert">
+            <small className={form.error} id={partner_error_id} role="alert">
+              <WarningIcon size={16} />
               {partner_error}
             </small>
           ) : null}
@@ -194,8 +200,8 @@ export function DecisionPanel({
       ) : null}
 
       {target && rejecting ? (
-        <section aria-label="Geri çevirme" className="stack">
-          <div className="field">
+        <section aria-label="Geri çevirme" className={form.form}>
+          <div className={form.field}>
             <label htmlFor={reason_id}>Gerekçe</label>
             <textarea
               id={reason_id}
@@ -206,39 +212,44 @@ export function DecisionPanel({
               aria-invalid={Boolean(reason_error)}
               aria-describedby={reason_error ? `${counter_id} ${reason_error_id}` : counter_id}
             />
-            <small className="muted" id={counter_id}>
+            <small className={form.help} id={counter_id}>
               {length} karakter · En az {MIN_REJECTION_REASON_LENGTH} karakter
             </small>
             {reason_error ? (
-              <small className="field-error" id={reason_error_id} role="alert">
+              <small className={form.error} id={reason_error_id} role="alert">
+                <WarningIcon size={16} />
                 {reason_error}
               </small>
             ) : null}
           </div>
-          <fieldset disabled={locked} aria-describedby={fields_error ? fields_error_id : undefined}>
+          <fieldset
+            className={form.field}
+            disabled={locked}
+            aria-describedby={fields_error ? fields_error_id : undefined}
+          >
             <legend>Düzeltilmesi gereken alanlar (isteğe bağlı)</legend>
-            {REVISION_FIELDS.map((field) => (
-              <label key={field} style={{ display: "block" }}>
-                <input
-                  type="checkbox"
-                  checked={fields.includes(field)}
-                  onChange={(event) => toggle_field(field, event.target.checked)}
-                />{" "}
-                {revisionFieldLabel(field)}
-              </label>
-            ))}
+            <div className={form.options}>
+              {REVISION_FIELDS.map((field) => (
+                <label key={field} className={form.check}>
+                  <input
+                    type="checkbox"
+                    checked={fields.includes(field)}
+                    onChange={(event) => toggle_field(field, event.target.checked)}
+                  />
+                  {revisionFieldLabel(field)}
+                </label>
+              ))}
+            </div>
             {fields_error ? (
-              <small className="field-error" id={fields_error_id} role="alert">
+              <small className={form.error} id={fields_error_id} role="alert">
+                <WarningIcon size={16} />
                 {fields_error}
               </small>
             ) : null}
           </fieldset>
-          <div style={{ display: "flex", gap: "0.5rem" }}>
-            <button type="button" disabled={pending} onClick={() => set_rejecting(false)}>
-              Vazgeç
-            </button>
-            <button
-              type="button"
+          <div className={form.actions}>
+            <Button
+              variant="secondary"
               disabled={locked || length < MIN_REJECTION_REASON_LENGTH}
               onClick={() => {
                 set_last("reject");
@@ -251,7 +262,10 @@ export function DecisionPanel({
               }}
             >
               {rejecting_pending ? "Geri çevriliyor…" : "Geri çevirmeyi gönder"}
-            </button>
+            </Button>
+            <Button variant="text" disabled={pending} onClick={() => set_rejecting(false)}>
+              Vazgeç
+            </Button>
           </div>
         </section>
       ) : null}
@@ -259,23 +273,21 @@ export function DecisionPanel({
       {error ? <ErrorMessage message={error} /> : null}
 
       {target ? (
-        // display veren sınıf (stack) <dialog>'a verilmez: kapalıyken tarayıcının gizlemesini bozar.
+        // display veren sınıf <dialog>'a verilmez: kapalıyken tarayıcının gizlemesini bozar.
         <dialog
           ref={dialog}
+          className={dialog_styles.dialog}
           aria-labelledby={dialog_title_id}
           onCancel={(event) => {
             if (approving) event.preventDefault();
           }}
         >
-          <div className="stack">
+          <div className={dialog_styles.body}>
             <h2 id={dialog_title_id}>{APPROVAL_DIALOG_TEXT[target.kind].title}</h2>
             <p>{APPROVAL_DIALOG_TEXT[target.kind].effect(target.product_name)}</p>
-            <div style={{ display: "flex", gap: "0.5rem" }}>
-              <button type="button" disabled={approving} onClick={() => dialog.current?.close()}>
-                Vazgeç
-              </button>
-              <button
-                type="button"
+            <div className={form.actions}>
+              <Button
+                variant="primary"
                 disabled={locked}
                 onClick={() => {
                   set_last("approve");
@@ -283,7 +295,10 @@ export function DecisionPanel({
                 }}
               >
                 {approving ? "Yayımlanıyor…" : "Onayla ve yayımla"}
-              </button>
+              </Button>
+              <Button variant="text" disabled={approving} onClick={() => dialog.current?.close()}>
+                Vazgeç
+              </Button>
             </div>
           </div>
         </dialog>

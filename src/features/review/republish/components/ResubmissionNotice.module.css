@@ -1,0 +1,21 @@
+/* Yeniden gönderim bilgisi: bilgi kutusu yüzeyi (DESIGN.md · Bilgi kutusu). */
+
+/* Gerekçeler düz metin; satır sonları korunur. */
+.reason {
+  max-width: 68ch;
+  white-space: pre-wrap;
+}
+
+/* Önceki geri çevirmeler: kayıtlar arası ayırıcı çizgi. */
+.rejections {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rejections > li + li {
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-border);
+}

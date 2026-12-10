@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { SPRINT_LIST_ERROR, type SprintOption } from "@/shared/sprints/types";
+import { Button, buttonClass } from "@/shared/ui/Button";
+import form from "@/shared/ui/form.module.css";
 import { hasActiveReviewFilters } from "../queue-schemas";
 import {
   REVIEW_QUEUE_STATUS_LABELS,
@@ -7,6 +9,7 @@ import {
   type ReviewQueueOwnerOption,
   type ReviewQueueSourceOption,
 } from "../queue-types";
+import styles from "./ReviewQueueFilters.module.css";
 
 type ReviewQueueFiltersProps = {
   filter: ReviewQueueFilter;
@@ -39,9 +42,9 @@ export function ReviewQueueFilters({ filter, sources, owners, sprints }: ReviewQ
       method="GET"
       action="/review"
       aria-label="İnceleme kuyruğu filtreleri"
-      style={{ display: "flex", flexWrap: "wrap", gap: "1rem", alignItems: "flex-end" }}
+      className={styles.filters}
     >
-      <div className="field">
+      <div className={`${form.field} ${styles.filter_field}`}>
         <label htmlFor="review-filter-status">Durum</label>
         <select id="review-filter-status" name="status" defaultValue={filter.status ?? ""}>
           <option value="">Tümü</option>
@@ -53,7 +56,7 @@ export function ReviewQueueFilters({ filter, sources, owners, sprints }: ReviewQ
         </select>
       </div>
 
-      <div className="field">
+      <div className={`${form.field} ${styles.filter_field}`}>
         <label htmlFor="review-filter-source">Kaynak</label>
         <select id="review-filter-source" name="source" defaultValue={filter.source ?? ""}>
           <option value="">Tümü</option>
@@ -65,7 +68,7 @@ export function ReviewQueueFilters({ filter, sources, owners, sprints }: ReviewQ
         </select>
       </div>
 
-      <div className="field">
+      <div className={`${form.field} ${styles.filter_field}`}>
         <label htmlFor="review-filter-owner">Ürün Sahibi</label>
         <select id="review-filter-owner" name="owner" defaultValue={filter.owner ?? ""}>
           <option value="">Tümü</option>
@@ -77,7 +80,7 @@ export function ReviewQueueFilters({ filter, sources, owners, sprints }: ReviewQ
         </select>
       </div>
 
-      <div className="field">
+      <div className={`${form.field} ${styles.filter_field}`}>
         <label htmlFor="review-filter-sprint">Sprint</label>
         <select
           id="review-filter-sprint"
@@ -94,15 +97,24 @@ export function ReviewQueueFilters({ filter, sources, owners, sprints }: ReviewQ
           ))}
         </select>
         {sprints === null ? (
-          <p id="review-filter-sprint-error" className="muted">
+          <p id="review-filter-sprint-error" className={form.help}>
             {SPRINT_LIST_ERROR}
           </p>
         ) : null}
       </div>
 
-      <div style={{ display: "flex", gap: "0.75rem", alignItems: "center" }}>
-        <button type="submit">Filtrele</button>
-        {hasActiveReviewFilters(filter) ? <Link href="/review">Temizle</Link> : null}
+      <div className={form.actions}>
+        <Button type="submit" variant="secondary">
+          Filtrele
+        </Button>
+        {hasActiveReviewFilters(filter) ? (
+          <Link
+            href="/review"
+            className={buttonClass({ variant: "text", className: styles.clear })}
+          >
+            Temizle
+          </Link>
+        ) : null}
       </div>
     </form>
   );

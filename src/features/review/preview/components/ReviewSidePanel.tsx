@@ -1,8 +1,10 @@
 import { formatDate } from "@/shared/format";
+import ui from "@/shared/ui/layout.module.css";
 import type { RevisionField } from "@/shared/revision/revision-fields";
 import type { ReviewChecklistItem } from "../checklist";
 import { revisionFieldLabel } from "../field-labels";
 import type { PreviewLink, PreviewState } from "../types";
+import styles from "./ReviewSidePanel.module.css";
 
 const CHECK_LABELS = { ok: "Erişilebilir", failed: "Erişilemedi" } as const;
 
@@ -38,37 +40,37 @@ export function ReviewSidePanel({
   const hasChangesNotOnPage = changedFields.some((field) => notOnPage.includes(field));
 
   return (
-    <aside aria-label="İnceleme kontrolleri" className="stack">
-      <section aria-labelledby="required-heading" className="stack">
+    <aside aria-label="İnceleme kontrolleri" className={styles.panel}>
+      <section aria-labelledby="required-heading" className={styles.section}>
         <h2 id="required-heading">Zorunlu alanlar</h2>
-        <ul aria-label="Kontrol listesi">
+        <ul aria-label="Kontrol listesi" className={styles.list}>
           {checklist.map((item) => (
             <li key={item.id} data-state={item.state}>
               {item.label}: {STATE_LABELS[item.state]}
-              {item.message ? <span className="muted"> · {item.message}</span> : null}
+              {item.message ? <span className={ui.muted}> · {item.message}</span> : null}
             </li>
           ))}
         </ul>
       </section>
 
-      <section aria-labelledby="link-check-heading" className="stack">
+      <section aria-labelledby="link-check-heading" className={styles.section}>
         <h2 id="link-check-heading">Bağlantı kontrolü</h2>
         {links.length ? (
-          <ul>
+          <ul className={styles.list}>
             {links.map((link) => (
               <li key={link.link_type}>
                 {link.label ?? link.link_type}:{" "}
                 {link.check_status ? CHECK_LABELS[link.check_status] : "Kontrol edilmedi"}
                 {link.checked_at ? (
-                  <span className="muted"> · {formatDate(link.checked_at)}</span>
+                  <span className={ui.muted}> · {formatDate(link.checked_at)}</span>
                 ) : null}
               </li>
             ))}
           </ul>
         ) : (
-          <p className="muted">Bağlantı yok.</p>
+          <p className={`${ui.muted} ${ui.small}`}>Bağlantı yok.</p>
         )}
-        <p className="muted">
+        <p className={`${ui.muted} ${ui.small}`}>
           Kontrol yalnızca Canlı Demo, App Store ve Play Store bağlantılarında yapılır (B-15).
         </p>
       </section>
@@ -76,7 +78,7 @@ export function ReviewSidePanel({
       {/* Değişen alanlar yalnızca incelemedeki revizyonda; geri çekilmiş ya da kapanmış
           revizyonda üst bardaki bilgilendirme yeterli. */}
       {state.kind === "revision" && state.actionable ? (
-        <section aria-labelledby="changes-heading" className="stack">
+        <section aria-labelledby="changes-heading" className={styles.section}>
           <h2 id="changes-heading">Değişen alanlar</h2>
           {changedFields.length > 0 ? (
             <>
@@ -84,16 +86,18 @@ export function ReviewSidePanel({
                 {changedFields.length} alan değişti. Sayfada gösterilen alanlar &apos;Değişti&apos;
                 rozetiyle işaretli.
               </p>
-              <ul aria-label="Değişen alan adları">
+              <ul aria-label="Değişen alan adları" className={styles.list}>
                 {changedFields.map((field) => (
                   <li key={field}>{revisionFieldLabel(field)}</li>
                 ))}
               </ul>
               {hasPartiallyVisibleImages && changedFields.includes("images") ? (
-                <p className="muted">Önerilen görsellerin bir kısmı önizlemede gösterilemiyor.</p>
+                <p className={`${ui.muted} ${ui.small}`}>
+                  Önerilen görsellerin bir kısmı önizlemede gösterilemiyor.
+                </p>
               ) : null}
               {hasChangesNotOnPage ? (
-                <p className="muted">
+                <p className={ui.muted}>
                   <small>Bazı değişen alanlar ürün sayfasında görünmüyor.</small>
                 </p>
               ) : null}

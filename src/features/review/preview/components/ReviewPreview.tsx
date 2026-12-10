@@ -2,9 +2,11 @@ import { formatDate } from "@/shared/format";
 import { ProductCard } from "@/shared/product-card/ProductCard";
 import { ProductDetail } from "@/shared/product-detail/ProductDetail";
 import { PRODUCT_STATUS_LABELS } from "@/shared/product-status";
+import ui from "@/shared/ui/layout.module.css";
 import { fieldsNotOnPage } from "../revision-preview";
 import type { ReviewPreviewData } from "../types";
 import { ReviewActions, type DecisionSubject } from "./ReviewActions";
+import styles from "./ReviewPreview.module.css";
 import { ReviewSidePanel } from "./ReviewSidePanel";
 
 /**
@@ -16,10 +18,10 @@ export function ReviewPreview({ preview }: { preview: ReviewPreviewData }) {
   const hasVisibleImages = preview.images.some(({ url }) => Boolean(url));
 
   return (
-    <div className="stack">
-      <header className="stack">
+    <div className={ui.stack_loose}>
+      <header className={ui.stack}>
         <h1>İnceleme önizlemesi{product.name ? `: ${product.name}` : null}</h1>
-        <p className="muted">
+        <p className={ui.lead}>
           {state.kind === "revision" ? "Yayındaki ürünün güncellemesi" : "İlk yayın başvurusu"} ·{" "}
           {PRODUCT_STATUS_LABELS[product.status]}
           {revision?.submitted_at ? ` · Gönderim ${formatDate(revision.submitted_at)}` : null}
@@ -31,12 +33,12 @@ export function ReviewPreview({ preview }: { preview: ReviewPreviewData }) {
         />
       </header>
 
-      <div style={{ display: "flex", flexWrap: "wrap", gap: "2rem", alignItems: "flex-start" }}>
-        <div className="stack" style={{ flex: "3 1 32rem", minWidth: 0 }}>
-          <section aria-labelledby="preview-card-heading" className="stack">
+      <div className={styles.layout}>
+        <div className={ui.stack_loose}>
+          <section aria-labelledby="preview-card-heading" className={ui.stack}>
             <h2 id="preview-card-heading">Vitrin kartı</h2>
             {/* Vitrinde kart bir bağlantıdır; önizlemede bağlantısız kapsayıcı kullanılır. */}
-            <div className="card">
+            <div className={styles.card_frame}>
               <ProductCard
                 product={{
                   name: content.name ?? "",
@@ -48,7 +50,7 @@ export function ReviewPreview({ preview }: { preview: ReviewPreviewData }) {
             </div>
           </section>
 
-          <section aria-labelledby="preview-detail-heading" className="stack">
+          <section aria-labelledby="preview-detail-heading" className={ui.stack}>
             <h2 id="preview-detail-heading">Ziyaretçinin göreceği sayfa</h2>
             {/* Ürün ekibi (members) verilmez: ekip adlarının ziyaretçiye görünürlüğü açık konu
                 (Profil görünürlük izni, AGENTS.md · Açık konular).
@@ -82,23 +84,21 @@ export function ReviewPreview({ preview }: { preview: ReviewPreviewData }) {
           </section>
         </div>
 
-        <div style={{ flex: "1 1 16rem" }}>
-          <ReviewSidePanel
-            state={state}
-            links={preview.links}
-            changedFields={preview.changed_fields}
-            notOnPage={fieldsNotOnPage({
-              platform_label: content.platform_label,
-              source_label: content.source_label,
-              partner_name: content.partner_name,
-              technology_labels: content.technology_labels,
-              // ProductDetail yalnızca URL'si olan görselleri çizer.
-              has_visible_images: hasVisibleImages,
-            })}
-            hasPartiallyVisibleImages={hasVisibleImages && preview.images.some(({ url }) => !url)}
-            checklist={preview.checklist}
-          />
-        </div>
+        <ReviewSidePanel
+          state={state}
+          links={preview.links}
+          changedFields={preview.changed_fields}
+          notOnPage={fieldsNotOnPage({
+            platform_label: content.platform_label,
+            source_label: content.source_label,
+            partner_name: content.partner_name,
+            technology_labels: content.technology_labels,
+            // ProductDetail yalnızca URL'si olan görselleri çizer.
+            has_visible_images: hasVisibleImages,
+          })}
+          hasPartiallyVisibleImages={hasVisibleImages && preview.images.some(({ url }) => !url)}
+          checklist={preview.checklist}
+        />
       </div>
     </div>
   );

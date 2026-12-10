@@ -3,7 +3,11 @@
 import { startTransition, useActionState, useId, useRef } from "react";
 import type { ProductStatus } from "@/shared/product-status";
 import { INITIAL_FORM_STATE } from "@/shared/result";
+import { Button } from "@/shared/ui/Button";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
+import form from "@/shared/ui/form.module.css";
+import { Notice } from "@/shared/ui/Notice";
+import styles from "./dialog.module.css";
 import { own_team_button_props } from "./own_team_notice";
 import type { ArchiveProductAction } from "../types";
 
@@ -52,41 +56,49 @@ export function ArchiveProductDialog({
 
   if (disabled_reason_id) {
     return (
-      <button type="button" {...own_team_button_props(disabled_reason_id)}>
+      <Button variant="secondary" {...own_team_button_props(disabled_reason_id)}>
         {text.button}
-      </button>
+      </Button>
     );
   }
 
   return (
     <>
-      <button type="button" onClick={() => dialog.current?.showModal()}>
+      <Button variant="secondary" onClick={() => dialog.current?.showModal()}>
         {text.button}
-      </button>
+      </Button>
       <dialog
         ref={dialog}
+        className={styles.dialog}
         aria-labelledby={title_id}
         onCancel={(event) => {
           if (pending) event.preventDefault();
         }}
       >
-        <div className="stack">
+        <div className={styles.body}>
           <h2 id={title_id}>{text.title}</h2>
           <p>
             “{product_name}” {text.effect}
           </p>
           {mode === "archive" && has_pending_revision ? (
-            <p className="alert">
-              Bu ürünün bekleyen güncellemesi incelemeden çekilip Taslak olarak korunacak.
-            </p>
+            <Notice
+              tone="info"
+              title="Bu ürünün bekleyen güncellemesi incelemeden çekilip Taslak olarak korunacak."
+            />
           ) : null}
           {state.error ? <ErrorMessage message={state.error} /> : null}
-          <button type="button" disabled={pending} onClick={() => dialog.current?.close()}>
-            Vazgeç
-          </button>
-          <button type="button" disabled={pending} onClick={() => startTransition(() => submit())}>
-            {pending ? text.pending : text.button}
-          </button>
+          <div className={form.actions}>
+            <Button
+              variant="primary"
+              disabled={pending}
+              onClick={() => startTransition(() => submit())}
+            >
+              {pending ? text.pending : text.button}
+            </Button>
+            <Button variant="text" disabled={pending} onClick={() => dialog.current?.close()}>
+              Vazgeç
+            </Button>
+          </div>
         </div>
       </dialog>
     </>

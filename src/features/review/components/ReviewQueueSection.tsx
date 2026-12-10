@@ -1,6 +1,7 @@
 import { unstable_rethrow } from "next/navigation";
 import { requireProgramTeam } from "@/lib/auth/permissions";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
+import ui from "@/shared/ui/layout.module.css";
 import { listReviewQueue } from "../queue-queries";
 import {
   hasActiveReviewFilters,
@@ -37,7 +38,7 @@ export async function ReviewQueueSection({ searchParams }: ReviewQueueSectionPro
   const { items, sources, owners, sprints, filter: appliedFilter } = result.data;
 
   return (
-    <div className="stack">
+    <div className={ui.stack}>
       <ReviewQueueFilters
         filter={appliedFilter}
         sources={sources}
@@ -45,7 +46,7 @@ export async function ReviewQueueSection({ searchParams }: ReviewQueueSectionPro
         sprints={sprints}
       />
       {items.length === 0 ? (
-        <p className="muted">
+        <p className={ui.muted}>
           {hasActiveReviewFilters(appliedFilter)
             ? "Seçilen filtrelere uyan başvuru bulunamadı."
             : "İnceleme bekleyen başvuru yok."}
