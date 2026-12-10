@@ -18,11 +18,12 @@ vi.mock("./image-processing", () => ({
   processImage: (...a: unknown[]) => processImage(...a),
 }));
 
-type Row = { kind: string; position: number };
+type Row = { id?: string; kind: string; position: number; storage_key?: string };
 let productResult: { data: { status: string } | null; error: unknown };
 let imagesResult: { data: Row[] | null; error: unknown };
 let insertResult: { data: unknown; error: { code?: string; message: string } | null };
 let uploadResult: { data: unknown; error: { status?: number; message: string } | null };
+let replayRow: Row | null;
 const insert = vi.fn();
 const upload = vi.fn();
 const remove = vi.fn();
@@ -39,7 +40,12 @@ vi.mock("@/lib/supabase/server", () => ({
           };
         }
         return {
-          select: () => ({ eq: async () => imagesResult }),
+          select: () => ({
+            eq: () =>
+              Object.assign(Promise.resolve(imagesResult), {
+                eq: () => ({ maybeSingle: async () => ({ data: replayRow, error: null }) }),
+              }),
+          }),
           insert: (row: unknown) => {
             insert(row);
             return { select: () => ({ single: async () => insertResult }) };
@@ -96,6 +102,7 @@ beforeEach(() => {
   productResult = { data: { status: "draft" }, error: null };
   imagesResult = { data: [], error: null };
   uploadResult = { data: { path: "x" }, error: null };
+  replayRow = null;
   insertResult = {
     data: { id: "img-1", kind: "gallery", position: 1, storage_key: "k" },
     error: null,
@@ -203,6 +210,31 @@ describe("uploadProductImage · sınırlar", () => {
 });
 
 describe("uploadProductImage · kayıt", () => {
+  it("kaydedilmiş kapak yanıtı kaybolunca aynı kaydı döndürür", async () => {
+    const fields = { ...COVER, upload_id: "00000000-0000-4000-8000-000000000002" };
+    const first = await uploadProductImage(PRODUCT_ID, request(fields));
+    expect(first.status).toBe(201);
+    const recorded = insert.mock.calls[0][0] as Row;
+    expect(recorded.id).toMatch(/^[0-9a-f-]{36}$/);
+    imagesResult = { data: [recorded], error: null };
+
+    const retry = await uploadProductImage(PRODUCT_ID, request(fields));
+    expect(retry).toMatchObject({ status: 200, body: { ok: true, image: { id: recorded.id } } });
+    expect(upload).toHaveBeenCalledTimes(1);
+    expect(insert).toHaveBeenCalledTimes(1);
+  });
+
+  it("eşzamanlı tekrar aynı kaydı döndürüp denemenin sahipsiz dosyasını siler", async () => {
+    const fields = { ...GALLERY, upload_id: "00000000-0000-4000-8000-000000000002" };
+    await uploadProductImage(PRODUCT_ID, request(fields));
+    replayRow = insert.mock.calls[0][0] as Row;
+    insertResult = { data: null, error: { code: "23505", message: "duplicate id" } };
+    const retry = await uploadProductImage(PRODUCT_ID, request(fields));
+    expect(retry).toMatchObject({ status: 200, body: { image: { id: replayRow.id } } });
+    expect(remove).toHaveBeenCalledWith([upload.mock.calls[1][0]]);
+    expect(upload.mock.calls[1][0]).not.toBe(replayRow.storage_key);
+  });
+
   it("ürün klasörüne yeni uuid ile, upsert olmadan yazar ve satırı ekler (201)", async () => {
     const out = await uploadProductImage(PRODUCT_ID, request(GALLERY));
     expect(out.status).toBe(201);
