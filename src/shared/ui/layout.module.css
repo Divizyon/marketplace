@@ -1,0 +1,83 @@
+/*
+ * Ortak düzen sınıfları (DESIGN.md · Kod kuralları). Çok yerde tekrar eden dikey/yatay dizilim ve
+ * ikincil metin için. Bileşen ya doğrudan `layout.stack` kullanır ya da kendi modülünde
+ * `composes: stack from "@/shared/ui/layout.module.css"` ile alır.
+ */
+
+/* Dikey dizilim: bölüm içi bloklar arası --space-4. */
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+/* Sık dizilim: kart içi küçük aralar. */
+.stack_tight {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+/* Geniş dizilim: bölümler arası. */
+.stack_loose {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  min-width: 0;
+}
+/* Yatay dizilim (buton grubu, satır içi öğeler); sığmazsa alta kayar. */
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+/* İkincil metin. */
+.muted {
+  color: var(--color-text-muted);
+}
+/* Yardım metni, meta. */
+.small {
+  font-size: var(--text-small);
+  line-height: 1.5;
+}
+/* Başlık altı açıklama. */
+.lead {
+  font-size: var(--text-lead);
+  color: var(--color-text-muted);
+  max-width: 68ch;
+}
+/* Gövde metni satır uzunluğu. */
+.prose {
+  max-width: 68ch;
+}
+/* Liste işaretsiz liste. */
+.plain_list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* Kutu: bilgi kutusu ve kart yüzeyi (DESIGN.md · Bilgi kutusu). */
+.box {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+  padding: var(--space-6);
+  background: var(--color-card);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+}
+/* Ayırıcı çizgi. */
+.divider {
+  width: 100%;
+  height: 0;
+  margin: 0;
+  border: 0;
+  border-top: 1px solid var(--color-border);
+}
+/* Yükleniyor iskeleti (DESIGN.md · Boş durum, yükleniyor, hata). */
+.skeleton {
+  background: var(--color-fill);
+  border-radius: var(--radius);
+}
