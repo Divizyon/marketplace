@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import {
   useEffect,
   useRef,
@@ -19,6 +18,7 @@ import {
   parseShowcaseQuery,
   showcaseHref,
 } from "../filters";
+import { useSafeNavigate } from "../safe-navigation";
 import type { FilterOptions, ShowcaseQuery, SortKey } from "../types";
 
 type Props = { options: FilterOptions; query: ShowcaseQuery };
@@ -28,7 +28,7 @@ const SEARCH_DELAY_MS = 300;
 
 /**
  * Arama, filtre ve sıralama formu (AC-3.4.1-01, -03; AC-3.4.2-01, -03). Seçim değişince liste anında
- * güncellenir: adres `router.push` ile değişir, her değişiklik tarayıcı geçmişine eklenir, geri tuşu
+ * güncellenir: başarılı seçim tarayıcı geçmişine eklenir, geri tuşu
  * önceki sonuca döner. Arama yazarken her tuş geçmişe eklenmesin diye yazma durunca (SEARCH_DELAY_MS)
  * ya da Enter'da çalışır.
  *
@@ -40,7 +40,7 @@ const SEARCH_DELAY_MS = 300;
  * tuşu, arama etiketinin kaldırılması) kutuya yazılır.
  */
 export function ShowcaseFilters({ options, query }: Props) {
-  const router = useRouter();
+  const go = useSafeNavigate();
   const [pending, startTransition] = useTransition();
   const [search, setSearch] = useState(query.q);
   const [seenQ, setSeenQ] = useState(query.q);
@@ -62,7 +62,7 @@ export function ShowcaseFilters({ options, query }: Props) {
     );
     const next = parseShowcaseQuery(raw, options);
     setSentQ(next.q);
-    startTransition(() => router.push(showcaseHref(next), { scroll: false }));
+    startTransition(() => go?.(showcaseHref(next), { scroll: false }));
   }
 
   function onSubmit(event: SubmitEvent<HTMLFormElement>) {

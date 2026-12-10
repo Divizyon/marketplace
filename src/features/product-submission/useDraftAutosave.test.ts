@@ -179,6 +179,47 @@ describe("useDraftAutosave", () => {
     expect(result.current.state.success).toBe(true);
   });
 
+  it("yükleme sırasında süresi dolan otomatik kaydı kilit kalkınca son değerlerle bir kez yapar", async () => {
+    const { edit, advance, save, setSaveBlocked, result } = setup();
+    edit("İlk değer");
+    await setSaveBlocked(true);
+    await advance(3000);
+    expect(save).not.toHaveBeenCalled();
+    expect(result.current.dirty).toBe(true);
+
+    edit("Son değer");
+    await setSaveBlocked(false);
+    expect(save).toHaveBeenCalledOnce();
+    expect(save.mock.calls[0][1].get("name")).toBe("Son değer");
+    await advance(6000);
+    expect(save).toHaveBeenCalledOnce();
+  });
+
+  it.each([true, false])(
+    "sürüm seçimi bekleyen otomatik kaydı temizler, kilit kalkınca üzerine yazmaz (%s)",
+    async (local) => {
+      const { edit, advance, save, setSaveBlocked, result } = setup();
+      edit("Eski düzenleme");
+      await setSaveBlocked(true);
+      await advance(3000);
+      act(() => result.current.reset_draft({ id: ID, updated_at: V2 }, local));
+      await setSaveBlocked(false);
+      await advance(6000);
+      expect(save).not.toHaveBeenCalled();
+    },
+  );
+
+  it("kilit sırasında elle kayıt isteği otomatik kayıttan önce gelir", async () => {
+    const { edit, advance, save, setSaveBlocked, submit } = setup();
+    save.mockResolvedValue({ fieldErrors: { slug: "Geçersiz değer" } });
+    edit("Bekleyen değer");
+    await setSaveBlocked(true);
+    await submit();
+    await advance(3000);
+    await setSaveBlocked(false);
+    expect(save).toHaveBeenCalledOnce();
+  });
+
   it("ağ isteği ve otomatik tekrar başarısızsa bir sonraki online olayı yeni istek başlatmaz", async () => {
     const { edit, advance, reconnect, result, save } = setup();
     save.mockRejectedValueOnce(new TypeError("Failed to fetch"));

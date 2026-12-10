@@ -5,9 +5,9 @@ import type { SelectOption } from "./types";
 export type ProductTeamMember = {
   user_id: string;
   /**
-   * "Ad Soyad". Aktif katılımcı listesinde bulunmayan (ör. sonradan pasifleşen ya da 'katilimci'
-   * rolü kalkan) üyede `null`;
-   * ekranda "Ekip üyesi" yazılır. Adlar `ortak.users`'tan yalnızca katılımcı listesi fonksiyonuyla gelir.
+   * "Ad Soyad", `ortak.users`'tan üye kimliğiyle okunur; aktif katılımcı listesinde olmayan üye de
+   * adıyla görünür (QA TS-F1.3-001). Yalnızca `ortak.users` okunamazsa ya da satır yoksa `null`;
+   * ekranda "Ekip üyesi" yazılır.
    */
   name: string | null;
   project_role: string | null;

@@ -28,7 +28,7 @@ function clearTimer(queue: Queue) {
   queue.timer = null;
 }
 
-function isNetworkError(error: unknown) {
+export function isNetworkError(error: unknown) {
   return (
     !navigator.onLine ||
     (error instanceof TypeError && /failed to fetch|networkerror|load failed/i.test(error.message))
@@ -89,6 +89,7 @@ export function useDraftAutosave({
     if (!queue.mounted || !form) return;
     if (blocked.current) {
       if (trigger === "manual") queue.next = "manual";
+      else if (trigger === "automatic" && !queue.paused && !queue.retry) queue.next ??= "automatic";
       return;
     }
     if (queue.active) {
@@ -184,6 +185,12 @@ export function useDraftAutosave({
     if (queue.next === "manual") {
       queue.next = null;
       void run("manual");
+      return;
+    }
+    if (queue.next === "automatic" && !queue.paused && !queue.retry) {
+      queue.next = null;
+      clearTimer(queue);
+      void run("automatic");
       return;
     }
     retryOnReconnect();

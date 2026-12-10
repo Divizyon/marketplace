@@ -5,12 +5,11 @@ import {
   useActionState,
   useEffect,
   useEffectEvent,
-  useLayoutEffect,
   useState,
   type FormEvent,
   type ReactNode,
 } from "react";
-import { useRouter } from "next/navigation";
+import { unstable_rethrow, useRouter } from "next/navigation";
 import { formatDate } from "@/shared/format";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
 import { TextField } from "@/shared/ui/TextField";
@@ -39,7 +38,8 @@ import type {
   SaveDraftState,
   SelectOption,
 } from "../types";
-import { useDraftAutosave } from "../useDraftAutosave";
+import { isNetworkError, useDraftAutosave } from "../useDraftAutosave";
+import { useUnsavedChangesGuard } from "../useUnsavedChangesGuard";
 import { CountedField } from "./CountedField";
 import { MaturityField } from "./MaturityField";
 import { SubmitRevisionForm } from "./SubmitRevisionForm";
@@ -49,6 +49,11 @@ type FormActionState = SaveDraftState & RevisionActionState;
 type FormAction = (prev: FormActionState, formData: FormData) => Promise<FormActionState>;
 
 const INITIAL_STATE: FormActionState = {};
+
+export const SAVE_REVISION_MESSAGES = {
+  network: "Güncelleme kaydedilemedi. Bağlantınızı kontrol edip tekrar deneyin.",
+  unexpected: "Güncelleme şu an kaydedilemedi. Lütfen tekrar deneyin.",
+} as const;
 
 /** Geri çevirmede işaretlenen alanın açıklaması (AC-1.5.2-04); gerekçe formun üstünde gösterilir. */
 export const MARKED_FIELD_ERROR = "Program Ekibi bu alanı düzeltilmesi için işaretledi.";
@@ -161,14 +166,32 @@ export function ProductForm({
 }: ProductFormProps) {
   const isRevision = mode === "revision" && revision !== undefined;
   const locked = isRevision && revision.locked === true;
+  // Bağlantı kesikken ya da istek ağda düşerken revizyon kaydı fırlatmaz, formda anlaşılır hata
+  // döner (AC-1.1.5-06); taslak kaydındaki yaklaşımın aynısı (useDraftAutosave).
+  async function saveRevisionSafely(prev: FormActionState, formData: FormData) {
+    if (!navigator.onLine) return { error: SAVE_REVISION_MESSAGES.network };
+    try {
+      return await (revision!.actions.save as FormAction)(prev, formData);
+    } catch (error) {
+      // Oturum düşünce sunucunun yönlendirmesi istemcide bu promise'i reddeder; Next'e bırakılır.
+      unstable_rethrow(error);
+      return {
+        error: isNetworkError(error)
+          ? SAVE_REVISION_MESSAGES.network
+          : SAVE_REVISION_MESSAGES.unexpected,
+      };
+    }
+  }
   // Mod bileşenin ömrü boyunca değişmez; action bu yüzden ilk render'da seçilir.
-  const action = (isRevision ? revision.actions.save : saveDraft) as FormAction;
+  const action = (isRevision ? saveRevisionSafely : saveDraft) as FormAction;
   const [revisionState, formAction, revisionPending] = useActionState(action, INITIAL_STATE);
-  // T-015: Otomatik tetikleme, Proxy doğrulaması ve açma onayı tamamlanana kadar kapalıdır.
+  // Sürüm seçimi ya da yönlendirme beklerken otomatik kayıt çalışmaz (AC-1.6.1-05); `recovery`
+  // bu kancadan sonra kurulduğundan değeri render sırasında eşitlenir.
+  const [recoveryHold, setRecoveryHold] = useState(false);
   const draft = useDraftAutosave({
     save: saveDraft,
-    automatic: false,
-    saveBlocked,
+    automatic: true,
+    saveBlocked: saveBlocked || recoveryHold,
     on_saved: save_draft_backup,
   });
   const state = isRevision ? revisionState : draft.state;
@@ -198,7 +221,6 @@ export function ProductForm({
   const [technologies, setTechnologies] = useState<string[]>(values?.technologies ?? []);
   const [maturity, setMaturity] = useState(values?.maturity ?? "");
   // Çıkış uyarısı yalnızca düzenlemede (AC-1.1.2-07): son başarılı kayıttan sonra değişiklik var mı.
-  // shortcut: yalnızca sekme kapatma/yenileme yakalanır, uygulama içi link tıklaması yakalanmaz (Next.js App Router'da olay yok); istenirse tıklama yakalama eklenir.
   const [revisionDirty, setRevisionDirty] = useState(false);
   const [revisionEditVersion, setRevisionEditVersion] = useState(0);
   const [submittedRevisionVersion, setSubmittedRevisionVersion] = useState(0);
@@ -213,6 +235,7 @@ export function ProductForm({
     on_version: onSaved,
   });
   const recovery_blocked = Boolean(recovery.selection || recovery.continue_at);
+  if (recoveryHold !== recovery_blocked) setRecoveryHold(recovery_blocked);
   const dirty = isRevision ? revisionDirty : draft.dirty || Boolean(recovery.selection);
   const [seenState, setSeenState] = useState(revisionState);
   if (seenState !== revisionState) {
@@ -227,12 +250,7 @@ export function ProductForm({
       });
     }
   }
-  useLayoutEffect(() => {
-    if ((!initial && !draft_owner_id) || !dirty) return;
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [initial, draft_owner_id, dirty]);
+  useUnsavedChangesGuard(Boolean(initial || draft_owner_id) && dirty);
   // Yalnızca taslak modunda (#45): revizyonun kayıt sonucu taslak sürümü değildir.
   useEffect(() => {
     if (!isRevision && state.success && state.product) onSaved?.(state.product);
@@ -389,6 +407,11 @@ export function ProductForm({
           verify={recovery.verify_continue}
           on_gone={recovery.drop_continue}
         />
+      ) : null}
+      {!isRevision && pending ? (
+        <p role="status" className="muted">
+          Kaydediliyor…
+        </p>
       ) : null}
       {state.success && !dirty && !pending ? (
         <p role="status" className="muted">

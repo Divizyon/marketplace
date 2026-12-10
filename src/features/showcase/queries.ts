@@ -49,6 +49,7 @@ const NO_FILTER: ShowcaseQuery = {
   maturity: [],
   platform: [],
   source: [],
+  technology: [],
   sort: DEFAULT_SORT,
   page: 1,
 };
@@ -80,6 +81,7 @@ export async function listPublishedProducts(
     p_maturities: query.maturity,
     p_platforms: query.platform,
     p_sources: query.source,
+    p_technologies: query.technology,
     p_sort: query.sort,
     p_limit: PAGE_SIZE + 1,
     p_offset: offset,
@@ -116,6 +118,7 @@ const DICTIONARIES = {
   maturity: "maturity_levels",
   platform: "platforms",
   source: "sources",
+  technology: "technologies",
 } as const;
 
 /**
@@ -137,8 +140,8 @@ export async function listShowcaseFilterOptions(): Promise<Result<FilterOptions>
 
   const toOptions = (rows: { code: string; label: string }[] | null): FilterOption[] =>
     (rows ?? []).map((r) => ({ value: r.code, label: r.label }));
-  const [category, maturity, platform, source] = results.map((r) => toOptions(r.data));
-  return ok({ category, maturity, platform, source });
+  const [category, maturity, platform, source, technology] = results.map((r) => toOptions(r.data));
+  return ok({ category, maturity, platform, source, technology });
 }
 
 /**

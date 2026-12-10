@@ -11,6 +11,7 @@ const options: FilterOptions = {
   maturity: [{ value: "beta", label: "Beta" }],
   platform: [],
   source: [{ value: "hackathon", label: "Hackathon" }],
+  technology: [{ value: "next_js", label: "Next.js" }],
 };
 
 const empty: ShowcaseQuery = {
@@ -19,6 +20,7 @@ const empty: ShowcaseQuery = {
   maturity: [],
   platform: [],
   source: [],
+  technology: [],
   sort: "newest",
   page: 1,
 };
@@ -47,6 +49,19 @@ describe("ActiveFilters (AC-3.4.1-02)", () => {
       screen.getByRole("link", { name: "Olgunluk Seviyesi: Beta filtresini kaldır" }),
     ).toHaveAttribute("href", "/?category=web&category=mobile&sort=updated");
     expect(screen.getByRole("link", { name: "Kategori: Mobil filtresini kaldır" })).toBeVisible();
+  });
+
+  it("teknoloji seçimini sözlük adıyla gösterir; etiket yalnızca onu kaldırır (T-061)", () => {
+    render(
+      <ActiveFilters
+        options={options}
+        query={{ ...empty, category: ["web"], technology: ["next_js"] }}
+      />,
+    );
+
+    expect(
+      screen.getByRole("link", { name: "Teknoloji: Next.js filtresini kaldır" }),
+    ).toHaveAttribute("href", "/?category=web");
   });
 
   it("Filtreleri Temizle tüm filtreleri kaldırır, sıralamayı korur", () => {
