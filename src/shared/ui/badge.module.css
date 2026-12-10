@@ -25,6 +25,13 @@
   box-shadow: inset 0 0 0 1px var(--color-accent);
   color: var(--color-accent);
 }
+/* Hata rengindeki rozet (Yayından Kaldırıldı, Geri Çevrildi): accent gibi zemin yok, hata renginde kenar. */
+.danger {
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--color-danger);
+  color: var(--color-danger);
+  font-weight: 600;
+}
 /* Sayaç rozeti (etkin filtre sayısı). */
 .count {
   display: inline-flex;

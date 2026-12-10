@@ -712,10 +712,11 @@ Mevcut `TextField` yapısı korunur (etiket, `aria-invalid`, `aria-describedby`)
 
 ### Rozet
 
-| Tür     | Görünüm                                                                                              | Kullanım                      |
-| ------- | ---------------------------------------------------------------------------------------------------- | ----------------------------- |
-| Normal  | Zemin `--color-fill`, metin `--color-text-muted`, `--text-caption`, iç boşluk 2px 9px, `--radius-sm` | Kategori, platform, "Partner" |
-| Vurgulu | Zemin yok, `box-shadow: inset 0 0 0 1px var(--color-accent)`, metin `--color-accent`                 | "Sprint case"                 |
+| Tür     | Görünüm                                                                                              | Kullanım                               |
+| ------- | ---------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| Normal  | Zemin `--color-fill`, metin `--color-text-muted`, `--text-caption`, iç boşluk 2px 9px, `--radius-sm` | Kategori, platform, "Partner"          |
+| Vurgulu | Zemin yok, `box-shadow: inset 0 0 0 1px var(--color-accent)`, metin `--color-accent`                 | "Sprint case"                          |
+| Hata    | Zemin yok, `box-shadow: inset 0 0 0 1px var(--color-danger)`, metin `--color-danger`, kalınlık 600   | "Geri Çevrildi", "Yayından Kaldırıldı" |
 
 Rozetler satır kırmaz (`white-space: nowrap`); grup aralığı 6px.
 
@@ -785,7 +786,7 @@ Yer tutucu deseni:
 
 ### Pencere (dialog)
 
-- Onay pencereleri (yayından kaldır, arşivle, geri çevir onayı) yerel `<dialog>` ile yazılır.
+- Onay pencereleri (yayından kaldır, arşivle, geri çevir onayı) yerel `<dialog>` ile yazılır. Tek stil dosyası: `src/shared/ui/dialog.module.css` (`dialog`, `body`); özelliğe özel kopya yazılmaz.
 - Zemin `--color-card`, kenarlık, `--radius-lg`, `--shadow-popover`, iç boşluk `--space-6`, en fazla 680px. Arka perde `color-mix(in srgb, var(--color-bg) 70%, transparent)`.
 - Pencerede tek ana buton: pencerenin asıl eylemi, silme ve geri çekme gibi tehlikeli eylemler dahil. Pencereyi açan buton sayfada ikincil ya da metin butonu kalır. "Vazgeç" en sonda metin butonu.
 
@@ -797,12 +798,12 @@ Yer tutucu deseni:
 
 ### Boş durum, yükleniyor, hata
 
-| Durum      | Kural                                                                                                                                                                      |
-| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Boş liste  | Ortalanmamış, listenin yerinde tek cümle (`--color-text-muted`) + varsa bir eylem (metin butonu). Örnek: "Bu filtrelere uyan ürün yok. Filtreleri temizleyip tekrar dene." |
-| Yükleniyor | Gelecek içeriğin yerine aynı ölçüde iskelet blokları (`--color-fill`, `--radius`). Dönen ikon yerine iskelet tercih edilir. `aria-busy="true"`.                            |
-| Hata       | Uyarı kutusu (hata türü) + "Tekrar dene" ikincil butonu. Teknik hata metni kullanıcıya gösterilmez.                                                                        |
-| 404        | Sayfa şablonu içinde başlık + tek cümle açıklama + "Keşfet'e dön" ana butonu.                                                                                              |
+| Durum      | Kural                                                                                                                                                                                                        |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Boş liste  | Ortalanmamış, listenin yerinde tek cümle (`--color-text-muted`) + varsa bir eylem (metin butonu). Örnek: "Bu filtrelere uyan ürün yok. Filtreleri temizleyip tekrar dene."                                   |
+| Yükleniyor | Gelecek içeriğin yerine aynı ölçüde iskelet blokları (`--color-fill`, `--radius`). Dönen ikon yerine iskelet tercih edilir. `aria-busy="true"`. Sayfa ve bölüm `Suspense` yedekleri `LoadingBlock` kullanır. |
+| Hata       | Uyarı kutusu (hata türü) + "Tekrar dene" ikincil butonu. Teknik hata metni kullanıcıya gösterilmez.                                                                                                          |
+| 404        | Sayfa şablonu içinde başlık + tek cümle açıklama + "Keşfet'e dön" ana butonu.                                                                                                                                |
 
 ---
 
@@ -818,12 +819,12 @@ Hazır olmayan bir ekranı yaparken önce hangi şablona uyduğuna bak.
 | **Durum** | Üst menü → ortada başlık + tek cümle + tek ana buton                                                                                                                               | 404, hata, erişim yok                       |
 
 - İçerik genişliği en fazla `--page-max`, yan boşluk `--page-x`.
-- Bölümler arası `--space-8`; sayfa sonu ile alt bilgi arası `--space-12`.
+- Bölümler arası `--space-8`; içerik kısa olsa da alt bilgi sayfanın dibinde durur (gövde `min-height: 100dvh`, `main` esner); Durum şablonunun içeriği `main` alanında dikey ortalanır; sayfa sonu ile alt bilgi arası `--space-12`.
 - **Alt bilgi:** zemin `--color-panel`, üst çizgi, `--text-small` ikincil; solda logo (18px), yanında "021 x Divizyon ürün vitrini", sağda tema seçici.
 - **Detay şablonunda bilgi kutusu** (`<aside>`): başlık "Ürün bilgileri"; satırlar Kategori, Olgunluk, Platform, Kaynak, Partner, Son güncelleme, Teknolojiler (rozet). Ürün bağlantıları başlık bloğunun altındaki eylem butonlarıdır: ilki ana, diğerleri ikincil.
 - **Vitrin hero metni:** "Vitrin" başlığı ve "021 x Divizyon ürün vitrini" açıklaması (PO onayı, T-096). Mobilde hero görünmez; başlık yalnızca ekran okuyucuya okunur.
 
-> **Giriş yap ekranı:** Hangi alanların ve giriş yollarının olacağına PO'lar karar verir. Görünüm **Form** şablonudur: tek sütun, etiketli alanlar, tam genişlik ana buton "Giriş yap", altında gerekirse metin bağlantıları.
+> **Giriş yap ekranı:** Hangi alanların ve giriş yollarının olacağına PO'lar karar verir. Görünüm **Form** şablonudur: tek sütun, etiketli alanlar, tam genişlik ana buton "Giriş yap", altında gerekirse metin bağlantıları. Form `--color-card` yüzeyinde, en fazla 480px genişliğinde bir kartın içindedir.
 
 ---
 
@@ -930,7 +931,9 @@ import styles from "./SiteHeader.module.css";
 | `Button.tsx`, `Button.module.css`           | `<Button variant="primary\|secondary\|text\|icon" full compact>`; bağlantı buton görünümündeyse `buttonClass({ variant })`                                                                                                |
 | `Notice.tsx`                                | Uyarı ve bildirim kutusu: `tone="info\|success\|error"`; `ErrorMessage` hata türüdür                                                                                                                                      |
 | `TextField.tsx`                             | Etiketli alan, yardım ve hata metni                                                                                                                                                                                       |
-| `badge.module.css`                          | `badges` (grup), `badge`, `accent` (vurgulu), `count` (sayaç)                                                                                                                                                             |
+| `badge.module.css`                          | `badges` (grup), `badge`, `accent` (vurgulu), `danger` (hata), `count` (sayaç)                                                                                                                                            |
+| `dialog.module.css`                         | Onay penceresi yüzeyi ve iç dizilimi: `dialog`, `body`                                                                                                                                                                    |
+| `LoadingBlock.tsx`                          | Yükleniyor iskeleti: `<LoadingBlock label="…" />` (`role="status"`, `aria-busy`, `--color-fill` blokları)                                                                                                                 |
 | `table.module.css`                          | Tablo                                                                                                                                                                                                                     |
 | `segmented.module.css`                      | Segment kontrolü                                                                                                                                                                                                          |
 | `panel.module.css`, `useDisclosure.ts`      | Açılır panel görünümü ve davranışı (Esc, dışarı tıklama, `aria-expanded`)                                                                                                                                                 |
@@ -1037,4 +1040,4 @@ PR açıklamasına eklenecek kontrol listesi:
 
 ---
 
-_Son güncelleme: 10 Aralık 2026 (T-096 ekleri) · Kaynak taslaklar: "Asıl açık tema", "Asıl koyu tema" (tema demosu ortak panosu)_
+_Son güncelleme: 11 Aralık 2026 (ortak pencere, hata rozeti, iskelet, giriş kartı) · Kaynak taslaklar: "Asıl açık tema", "Asıl koyu tema" (tema demosu ortak panosu)_

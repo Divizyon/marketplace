@@ -5,6 +5,7 @@ import { ProductTeam } from "@/features/product-submission/components/ProductTea
 import { getProductTeam } from "@/features/product-submission/team-queries";
 import { isProductMember, PRODUCT_MEMBERSHIP_REQUIRED } from "@/lib/auth/permissions";
 import { requireUser } from "@/lib/auth/session";
+import { LoadingBlock } from "@/shared/ui/LoadingBlock";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
 import layout from "@/shared/ui/layout.module.css";
 
@@ -35,7 +36,7 @@ export default function ProductTeamPage({ params }: Params) {
   return (
     <section className={layout.stack_loose}>
       <h1>{TITLE}</h1>
-      <Suspense fallback={<p className={layout.muted}>Yükleniyor…</p>}>
+      <Suspense fallback={<LoadingBlock label="Yükleniyor…" />}>
         <Content params={params} />
       </Suspense>
     </section>

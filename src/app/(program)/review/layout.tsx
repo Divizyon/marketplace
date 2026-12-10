@@ -1,13 +1,13 @@
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { isProgramTeam, PROGRAM_TEAM_REQUIRED } from "@/lib/auth/permissions";
+import { LoadingBlock } from "@/shared/ui/LoadingBlock";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
-import ui from "@/shared/ui/layout.module.css";
 import styles from "./layout.module.css";
 
 export default function ReviewLayout({ children }: { children: ReactNode }) {
   return (
-    <Suspense fallback={<p className={ui.muted}>Yükleniyor…</p>}>
+    <Suspense fallback={<LoadingBlock label="Yükleniyor…" />}>
       <ReviewPanel>{children}</ReviewPanel>
     </Suspense>
   );

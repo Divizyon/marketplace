@@ -7,7 +7,7 @@ import form from "@/shared/ui/form.module.css";
 import type { FormState } from "@/shared/result";
 import type { ProductStatus } from "@/shared/product-status";
 import { canDeleteProduct } from "../delete-rules";
-import dialogStyles from "./dialog.module.css";
+import dialogStyles from "@/shared/ui/dialog.module.css";
 
 const INITIAL_STATE: FormState = {};
 

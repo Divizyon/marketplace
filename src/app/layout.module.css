@@ -1,5 +1,14 @@
+/* Gövde: içerik kısa olsa da alt bilgi sayfanın dibinde durur. */
+.body {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+}
+
 /* Sayfa kapsayıcısı: en fazla --page-max, yan boşluk --page-x (DESIGN.md · Sayfa şablonları). */
 .main {
+  flex: 1;
+  width: 100%;
   max-width: var(--page-max);
   margin: 0 auto;
   padding: var(--space-8) var(--page-x) 0;

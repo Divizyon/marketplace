@@ -7,7 +7,7 @@ import { Button } from "@/shared/ui/Button";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
 import form from "@/shared/ui/form.module.css";
 import { WarningIcon } from "@/shared/ui/icons";
-import styles from "./dialog.module.css";
+import styles from "@/shared/ui/dialog.module.css";
 import { own_team_button_props } from "./own_team_notice";
 import { MIN_UNPUBLISH_REASON_LENGTH, read_unpublish_reason } from "../schemas";
 import type { UnpublishProductAction } from "../types";

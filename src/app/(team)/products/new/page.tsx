@@ -4,6 +4,7 @@ import { ProductForm } from "@/features/product-submission/components/ProductFor
 import { listProductFormOptions } from "@/features/product-submission/queries";
 import { canCreateProduct, PRODUCT_CREATOR_REQUIRED } from "@/lib/auth/permissions";
 import { requireUser } from "@/lib/auth/session";
+import { LoadingBlock } from "@/shared/ui/LoadingBlock";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
 import layout from "@/shared/ui/layout.module.css";
 
@@ -14,7 +15,7 @@ export default function NewProductPage() {
   return (
     <section className={layout.stack_loose}>
       <h1>Yeni ürün</h1>
-      <Suspense fallback={<p className={layout.muted}>Yükleniyor…</p>}>
+      <Suspense fallback={<LoadingBlock label="Yükleniyor…" />}>
         <Content />
       </Suspense>
     </section>

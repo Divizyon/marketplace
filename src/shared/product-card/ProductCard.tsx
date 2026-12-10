@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import badge from "@/shared/ui/badge.module.css";
 import { MATURITY_LABELS, type Maturity } from "@/shared/product-status";
+import { CoverImage } from "./CoverImage";
 import styles from "./ProductCard.module.css";
 
 /** Kartta gösterilen platform: sözlük kodu ve görünen etiketi. */
@@ -49,16 +50,7 @@ export function ProductCard({
   return (
     <div className={styles.card} data-card="">
       {product.coverUrl === undefined ? null : product.coverUrl ? (
-        // İmzalı URL kısa ömürlü ve dış kaynaklı: next/image optimizasyonu kullanılmaz.
-        // Ürün adı başlıkta okunduğu için görsel süs olarak işaretlenir.
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={product.coverUrl}
-          alt=""
-          loading="lazy"
-          className={styles.media}
-          data-card-media=""
-        />
+        <CoverImage src={product.coverUrl} initial={initial} />
       ) : (
         <div
           aria-hidden="true"
