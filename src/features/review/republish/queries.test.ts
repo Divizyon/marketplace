@@ -13,7 +13,7 @@ const calls: [string, string, unknown[]][] = [];
 function table(name: string) {
   const chain: Record<string, unknown> = {};
   let after: string | null = null;
-  for (const method of ["select", "eq", "in", "order", "limit", "gt"]) {
+  for (const method of ["select", "eq", "in", "order", "limit", "gt", "or"]) {
     chain[method] = (...args: unknown[]) => {
       calls.push([name, method, args]);
       if (method === "gt" && args[0] === "created_at") after = args[1] as string;
@@ -248,6 +248,7 @@ describe("get_last_published_at", () => {
         ],
         error: null,
       },
+      { data: [], error: null },
     ];
     await expect(get_last_published_at([PRODUCT_ID, OTHER_ID, "kayitsiz"])).resolves.toEqual({
       ok: true,
@@ -269,6 +270,27 @@ describe("get_last_published_at", () => {
     expect(calls).toContainEqual(["activity_log", "order", ["created_at", { ascending: false }]]);
   });
 
+  it("API ilk sayfayı kesse bile eşit zamanlı sonraki yayın kaydını bulur", async () => {
+    const created_at = "2026-12-08T12:30:00+00:00";
+    responses.activity_log = [
+      { data: [{ id: 2, product_id: PRODUCT_ID, created_at }], error: null },
+      { data: [{ id: 1, product_id: OTHER_ID, created_at }], error: null },
+    ];
+
+    await expect(get_last_published_at([PRODUCT_ID, OTHER_ID])).resolves.toEqual({
+      ok: true,
+      data: { [PRODUCT_ID]: created_at, [OTHER_ID]: created_at },
+    });
+    expect(calls).toContainEqual(["activity_log", "order", ["id", { ascending: false }]]);
+    expect(calls).toContainEqual(["activity_log", "limit", [100]]);
+    expect(calls).toContainEqual(["activity_log", "in", ["product_id", [OTHER_ID]]]);
+    expect(calls).toContainEqual([
+      "activity_log",
+      "or",
+      [`created_at.lt.${created_at},and(created_at.eq.${created_at},id.lt.2)`],
+    ]);
+    expect(responses.activity_log).toHaveLength(0);
+  });
   it("revizyon onayı ve arşivden yayına alma da son yayın sayılır (TS-F2.3-008)", async () => {
     // DB created_at'e göre azalan sırada döner; ürün başına ilk satır seçilir.
     responses.activity_log = [
