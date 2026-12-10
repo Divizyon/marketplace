@@ -225,6 +225,20 @@ describe("ProductDetail", () => {
     expect(isHttpsUrl("ornek.com")).toBe(false);
   });
 
+  it("teknoloji etiketlerini verilen sırayla rozet olarak gösterir (AC-3.1.1-02)", () => {
+    render(<ProductDetail product={base} technology_labels={["PostgreSQL", "React"]} />);
+    const list = screen.getByRole("list", { name: "Teknolojiler" });
+    const items = [...list.querySelectorAll("li")].map((li) => li.textContent);
+    expect(items).toEqual(["PostgreSQL", "React"]);
+  });
+
+  it("teknoloji etiketi verilmezse ya da boşsa bölümü çizmez", () => {
+    const { rerender } = render(<ProductDetail product={base} />);
+    expect(screen.queryByText("Teknolojiler:")).not.toBeInTheDocument();
+    rerender(<ProductDetail product={base} technology_labels={[]} />);
+    expect(screen.queryByText("Teknolojiler:")).not.toBeInTheDocument();
+  });
+
   it("highlightedFields'taki gösterilen alanları vurgular, gösterilmeyenleri yok sayar", () => {
     const { container } = render(
       <ProductDetail
@@ -239,7 +253,7 @@ describe("ProductDetail", () => {
     const highlighted = [...container.querySelectorAll('[data-highlighted="true"]')].map((el) =>
       el.getAttribute("data-field"),
     );
-    // images: galeri verilmediği için bölüm yok; platform/technologies: bileşen göstermiyor.
+    // images: galeri verilmediği için bölüm yok; platform/technologies: etiketleri verilmedi.
     expect(highlighted).toEqual(["name", "links", "members"]);
     expect(screen.getAllByText("Değişti")).toHaveLength(3);
     expect(container.querySelector('[data-field="support_email"]')).not.toHaveAttribute(

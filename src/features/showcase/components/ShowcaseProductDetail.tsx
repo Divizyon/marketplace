@@ -4,6 +4,7 @@ import {
   listPublicGallery,
   listPublicProductLinks,
   listPublicProductMembers,
+  listPublicProductTechnologies,
 } from "../queries";
 import { CopyLinkButton } from "./CopyLinkButton";
 
@@ -23,7 +24,8 @@ type Props = {
  * kontrol edilmiştir: yalnızca Yayında ve Arşivlendi. Video da yalnızca bu durumlarda görünür
  * (AC-3.2.1-02). Olmayan bilgi prop olarak verilmez, bölümü çizilmez (AC-3.2.1-04).
  * Sprint satırı ürün kaydında sprint alanı olana kadar gösterilmez (PO kararı, 8 Ara).
- * Teknoloji etiketleri `public_product_technologies` tipleri dev'e girince eklenecek (T-029 PR'ı).
+ * Kategori okunur adıyla (sözlükte yoksa koduyla), teknoloji etiketleri sözlük sırasıyla
+ * gösterilir (AC-3.1.1-02, TS-F3.1-004).
  * Ekip yalnızca rol etiketiyle gösterilir: "Ekip üyesi · rol" (AC-3.2.1-03, PO kararı 8–9 Ara).
  */
 export async function ShowcaseProductDetail({
@@ -34,17 +36,18 @@ export async function ShowcaseProductDetail({
   videoUrl,
   supportEmail,
 }: Props) {
-  const [gallery, labels, links, members] = await Promise.all([
+  const [gallery, labels, links, members, technologies] = await Promise.all([
     listPublicGallery(productId),
-    getProductLabels(platform, partnerId),
+    getProductLabels(product.category || null, platform, partnerId),
     listPublicProductLinks(productId),
     listPublicProductMembers(productId),
+    listPublicProductTechnologies(productId),
   ]);
 
   return (
     <>
       <ProductDetail
-        product={product}
+        product={{ ...product, category: labels.category ?? product.category }}
         images={gallery.ok ? gallery.data : undefined}
         links={links.ok ? links.data : undefined}
         members={members.ok ? members.data : undefined}
@@ -52,10 +55,12 @@ export async function ShowcaseProductDetail({
         support_email={supportEmail}
         platform_label={labels.platform}
         partner_name={labels.partner}
+        technology_labels={technologies.ok ? technologies.data : undefined}
       />
       {gallery.ok ? null : <p className="muted">{gallery.error}</p>}
       {links.ok ? null : <p className="muted">{links.error}</p>}
       {members.ok ? null : <p className="muted">{members.error}</p>}
+      {technologies.ok ? null : <p className="muted">{technologies.error}</p>}
       <CopyLinkButton />
     </>
   );

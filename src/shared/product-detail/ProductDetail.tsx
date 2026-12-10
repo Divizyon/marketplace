@@ -58,8 +58,8 @@ export type ProductDetailMember = {
 
 /**
  * Vurgulanabilen alanlar: revizyon ad kümesi, sonraki adımın adları (`images`, `links`) ve ekip.
- * ProductDetail'in göstermediği alanlar (`source`, `technologies`) kabul edilir ama vurgulanacak
- * bölümleri olmadığı için yok sayılır. `platform` ve `partner_id` yalnızca etiketleri verilince çizilir.
+ * ProductDetail'in göstermediği alanlar (`source`) kabul edilir ama vurgulanacak bölümleri olmadığı
+ * için yok sayılır. `platform`, `partner_id` ve `technologies` yalnızca etiketleri verilince çizilir.
  */
 export type ProductDetailHighlightField = RevisionField | RevisionFieldNextStep | "members";
 
@@ -74,6 +74,11 @@ export type ProductDetailProps = {
   platform_label?: string | null;
   /** Partnerin görünen adı (`partners.name`); partner yoksa verilmez. */
   partner_name?: string | null;
+  /**
+   * Teknoloji etiketlerinin görünen adları (`technologies.label`), gösterilecek sırayla; çağıran
+   * sözlükten çözer. Verilmezse ya da boşsa bölüm çizilmez.
+   */
+  technology_labels?: readonly string[];
   highlightedFields?: readonly ProductDetailHighlightField[];
 };
 
@@ -126,6 +131,7 @@ export function ProductDetail({
   support_email,
   platform_label,
   partner_name,
+  technology_labels,
   highlightedFields,
 }: ProductDetailProps) {
   const highlighted = new Set(highlightedFields ?? []);
@@ -164,6 +170,30 @@ export function ProductDetail({
           <p>
             <span className="muted">Partner:</span> {partner_name}
           </p>
+        </Highlight>
+      ) : null}
+      {technology_labels && technology_labels.length > 0 ? (
+        <Highlight field="technologies" highlighted={highlighted}>
+          <div>
+            <span className="muted">Teknolojiler:</span>{" "}
+            <ul
+              aria-label="Teknolojiler"
+              style={{
+                display: "inline-flex",
+                flexWrap: "wrap",
+                gap: "0.25rem",
+                listStyle: "none",
+                margin: 0,
+                padding: 0,
+              }}
+            >
+              {technology_labels.map((label) => (
+                <li key={label} className="badge">
+                  {label}
+                </li>
+              ))}
+            </ul>
+          </div>
         </Highlight>
       ) : null}
       <Highlight field="description" highlighted={highlighted}>
