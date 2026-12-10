@@ -39,7 +39,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  * adlarıyla gösterilir. Revizyon karşılaştırması (`diffRevision`) kodlar üzerinden yapılır.
  */
 const PRODUCT_COLUMNS =
-  "id, slug, name, summary, description, category, platform, source, partner_id, support_email, status, maturity, updated_at, video_url, product_links(link_type, title, url, check_status, checked_at), product_images(id, kind, position, storage_key), product_technologies(technology_code), product_members(project_role)" as const;
+  "id, slug, name, summary, description, category, platform, source, sprint_id, partner_id, support_email, status, maturity, updated_at, video_url, product_links(link_type, title, url, check_status, checked_at), product_images(id, kind, position, storage_key), product_technologies(technology_code), product_members(project_role)" as const;
 
 const REVISION_COLUMNS = "id, status, submitted_at, updated_at, changes" as const;
 
@@ -188,6 +188,7 @@ export async function getReviewPreview(productId: string): Promise<Result<Review
     category: row.category,
     platform: row.platform,
     source: row.source,
+    sprint_id: row.sprint_id,
     partner_id: row.partner_id,
     support_email: row.support_email,
     video_url: row.video_url,

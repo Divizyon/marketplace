@@ -404,3 +404,17 @@ Taslak üründe düzenleme ekranının üstünde canlı kontrol listesi, altınd
   sözlük boş.
 - **Yerleşim:** PO masaüstünde formun yanında sabit panel istedi; CSS yaklaşımı seçilmediği için
   liste formun üstünde açılır-kapanır kutudur.
+
+## Sprint alanı (T-001 · divizyon-veri #189, 072000)
+
+- Formda `id="sprint"`, `name="sprint_id"` select'i yalnız kaynak `sprint_case` iken görünür; kaynak
+  değişince seçim temizlenir. Liste `shared/sprints` · `listStartedSprints` (başlamış sprintler, aktif
+  en üstte). Liste okunamazsa kayıtlı değer gizli alanla korunur.
+- `p_sprint_id` her `create_draft_product` / `update_draft_product` çağrısında gider: DB'de
+  `default null` olduğu için gönderilmezse kayıtlı sprint silinir. Yerel tip `rpc.ts`'te;
+  `npm run db:types` yenilenince kaldırılacak.
+- Sprint revizyon alanıdır (`REVISION_FIELDS`: `source` ile `partner_id` arasında, tür `id`).
+- Hatalar: sprint kaynaklı 23514 DB mesajından ayrılır (`schemas.ts` · `sprintViolation`): kayıtta
+  sprint alanına "Seçilen sprint geçerli değil…", gönderimde "Sprint zorunludur…".
+- Kontrol listesi maddesi ve `checkProductSubmission` T-013'tedir (bu PR'da yok). Kuyrukta revizyon
+  satırı yayındaki sprinti gösterir (karar, 10 Ara).

@@ -19,6 +19,7 @@ import {
   SUBMISSION_VERSION_FIELDS,
   type SubmitProductState,
 } from "./submission-checklist";
+import { SPRINT_REQUIRED_ERROR, sprintViolation } from "./schemas";
 import { canSubmitFrom } from "./submit-rules";
 import { productNoticePath, type SubmissionNoticeCode } from "./submission-notices";
 import { notifyReviewSubmission } from "./submission-notify";
@@ -145,6 +146,8 @@ export async function submitProduct(
       case "unauthenticated":
         return { error: MESSAGES.unauthenticated };
       case "rejected":
+        // T-001: kaynak "Sprint case" iken sprint boş (divizyon-veri #189).
+        if (sprintViolation(result.error) === "required") return { error: SPRINT_REQUIRED_ERROR };
         log("submitProduct · submit_product (23514)", result.error);
         return { error: MESSAGES.rejected };
       case "rpc":

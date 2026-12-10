@@ -7,7 +7,7 @@
 
 /**
  * Taslak seviyesinde doğrulanmış ürün alanları. Boş alan `null`, teknoloji yoksa boş dizi.
- * Sprint alanı ortak şemayı bekliyor (AGENTS.md · Açık konular); netleşene kadar burada yok.
+ * Sprint (`sprint_id`, T-001): yalnız kaynak 'sprint_case' iken dolu; divizyon-veri #189 (072000).
  */
 export type ProductDraft = {
   name: string | null;
@@ -18,6 +18,8 @@ export type ProductDraft = {
   source: string | null;
   slug: string | null;
   partner_id: string | null;
+  /** Başlamış sprint (`ortak.sprints.id`); kaynak 'sprint_case' değilse null. */
+  sprint_id: number | null;
   technologies: string[];
   /** Olgunluk seviyesi kodu (maturity_levels.code); ürün durumundan ayrı bir küme. */
   maturity: string | null;
@@ -61,6 +63,7 @@ export const FIELD_LABELS: Record<ProductDraftField, string> = {
   source: "Kaynak",
   slug: "Sayfa adresi",
   partner_id: "Partner",
+  sprint_id: "Sprint",
   technologies: "Teknoloji etiketleri",
   maturity: "Olgunluk seviyesi",
   support_email: "Destek e-postası",

@@ -32,6 +32,7 @@ import type { LinkType } from "@/shared/product-rules/links";
  * Anahtar → değer türü. Sıra, `changed_fields`'ın ve ekrandaki listelerin sırasıdır.
  *  - `text`: kırpılmış, NFC metin ya da `null` (boş = null)
  *  - `uuid`: kayıt kimliği ya da `null`
+ *  - `id`: bigint kayıt kimliği (`number`) ya da `null`
  *  - `codes`: sözlük kodları listesi; sırasız, tekrarsız
  *  - `images`: görsel listesi (`RevisionImage[]`); kapak önce, galeri sıralı
  *  - `links`: bağlantı listesi (`RevisionLink[]`); `LINK_TYPES` sırasıyla, tür başına en fazla 1
@@ -43,6 +44,9 @@ const REVISION_FIELD_KINDS = {
   category: "text", // categories.code
   platform: "text", // platforms.code
   source: "text", // sources.code
+  // ortak.sprints.id; kaynak 'sprint_case' değilse null (T-001 · divizyon-veri #189, 072000).
+  // Sıra revision_fields() ile aynı: source ile partner_id arasında.
+  sprint_id: "id",
   partner_id: "uuid", // partners.id
   support_email: "text",
   video_url: "text", // YouTube ya da Loom; biçim `shared/product-rules/links` · parseVideoUrl
@@ -83,12 +87,19 @@ type ValueOf<K extends RevisionFieldKind> = K extends "codes"
     ? RevisionImage[]
     : K extends "links"
       ? RevisionLink[]
-      : string | null;
+      : K extends "id"
+        ? number | null
+        : string | null;
 
 /** Revizyona giren alanların tam değer kümesi (yayındaki ya da düzenlenmiş sürüm). */
 export type RevisionValues = {
   [F in RevisionField]: ValueOf<(typeof REVISION_FIELD_KINDS)[F]>;
 };
+
+/** `id` türü değeri: pozitif tam sayı ya da `null` (DB `check_revision_changes` ile aynı kural). */
+export function isRevisionIdValue(value: unknown): value is number | null {
+  return value === null || (typeof value === "number" && Number.isSafeInteger(value) && value > 0);
+}
 
 /** `changes` jsonb biçimi. Olmayan anahtar "değişmedi" demektir; onayda yalnızca gelen anahtarlar yazılır. */
 export type RevisionChanges = Partial<RevisionValues>;

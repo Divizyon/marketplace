@@ -3,6 +3,7 @@ import { parseRevisionLinks } from "@/shared/revision/revision-links-schema";
 import { diffRevision } from "@/shared/revision/revision-diff";
 import {
   REVISION_FIELDS,
+  isRevisionIdValue,
   revisionFieldKind,
   type RevisionChanges,
   type RevisionField,
@@ -48,6 +49,7 @@ function isValidValue(field: RevisionField, value: unknown): boolean {
   if (revisionFieldKind(field) === "codes") {
     return Array.isArray(value) && value.every((code) => typeof code === "string");
   }
+  if (revisionFieldKind(field) === "id") return isRevisionIdValue(value);
   return value === null || typeof value === "string";
 }
 

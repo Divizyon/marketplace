@@ -1,3 +1,4 @@
+import type { SprintOption } from "@/shared/sprints/types";
 import type { FormState } from "@/shared/result";
 import type { ProductDraft } from "@/shared/product-rules/fields";
 import type { ProductStatus } from "@/shared/product-status";
@@ -35,6 +36,11 @@ export type MaturityOption = SelectOption & { description: string | null };
 
 /** Kayıt formundaki seçenekler; marketplace sözlük tablolarından gelir (AC-1.1.1-02). */
 export type ProductFormOptions = {
+  /**
+   * Başlamış sprintler (`shared/sprints` · listStartedSprints; T-001). `null`: liste okunamadı;
+   * form açılır, Sprint alanı hata metni gösterir ve kayıtlı değer korunur.
+   */
+  sprints: SprintOption[] | null;
   categories: SelectOption[];
   platforms: SelectOption[];
   sources: SelectOption[];

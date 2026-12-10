@@ -24,6 +24,7 @@ const NEW_ID = "00000000-0000-4000-8000-0000000000aa";
 
 // Sentetik seçenekler: gerçek sözlük değerleri koda yazılmaz.
 const OPTIONS: ProductFormOptions = {
+  sprints: [],
   categories: [{ value: "cat_a", label: "Kategori A" }],
   platforms: [{ value: "plat_a", label: "Platform A" }],
   sources: [{ value: "src_a", label: "Kaynak A" }],
@@ -388,6 +389,126 @@ describe("ProductForm", () => {
   });
 });
 
+describe("ProductForm · Sprint alanı (T-001)", () => {
+  // Sentetik: alan `sprint_case` koduna bağlı; sprintler sentetik.
+  const SPRINT_OPTIONS: ProductFormOptions = {
+    ...OPTIONS,
+    sources: [
+      { value: "src_a", label: "Kaynak A" },
+      { value: "sprint_case", label: "Sprint case" },
+    ],
+    sprints: [
+      {
+        id: 4,
+        name: "Sprint 4",
+        iteration_name: "İterasyon 4",
+        starts_on: "2026-12-07",
+        ends_on: "2026-12-13",
+        label: "Sprint 4",
+      },
+      {
+        id: 3,
+        name: "Sprint 3",
+        iteration_name: "İterasyon 3",
+        starts_on: "2026-11-30",
+        ends_on: "2026-12-06",
+        label: "Sprint 3",
+      },
+    ],
+  };
+  const VALUES: ProductDraft = {
+    name: "Sentetik Ürün",
+    summary: null,
+    description: null,
+    category: null,
+    platform: null,
+    source: "sprint_case",
+    slug: null,
+    partner_id: null,
+    sprint_id: 3,
+    technologies: [],
+    maturity: null,
+    support_email: null,
+  };
+  const sprintField = () => screen.queryByLabelText("Sprint");
+
+  it("kaynak sprint_case değilken alan görünmez", () => {
+    render(<ProductForm options={SPRINT_OPTIONS} newProductId={NEW_ID} />);
+    expect(sprintField()).toBeNull();
+  });
+
+  it("sprint_case seçilince görünür: id=sprint, name=sprint_id, liste sırasıyla", async () => {
+    render(<ProductForm options={SPRINT_OPTIONS} newProductId={NEW_ID} />);
+    await userEvent.selectOptions(screen.getByLabelText("Kaynak"), "sprint_case");
+    const field = sprintField()!;
+    expect(field).toHaveAttribute("id", "sprint");
+    expect(field).toHaveAttribute("name", "sprint_id");
+    expect(field).toHaveValue("");
+    expect(Array.from((field as HTMLSelectElement).options).map((o) => [o.value, o.text])).toEqual([
+      ["", "Sprint seçin"],
+      ["4", "Sprint 4"],
+      ["3", "Sprint 3"],
+    ]);
+  });
+
+  it("kayıtlı sprint açılışta seçili; kaynak değişince temizlenir", async () => {
+    render(
+      <ProductForm
+        options={SPRINT_OPTIONS}
+        newProductId={NEW_ID}
+        initial={{ values: VALUES, updatedAt: "2026-12-05T10:00:00+00:00" }}
+      />,
+    );
+    expect(sprintField()).toHaveValue("3");
+
+    await userEvent.selectOptions(screen.getByLabelText("Kaynak"), "src_a");
+    expect(sprintField()).toBeNull();
+    await userEvent.selectOptions(screen.getByLabelText("Kaynak"), "sprint_case");
+    expect(sprintField()).toHaveValue("");
+  });
+
+  it("liste boşsa açıklama gösterilir", async () => {
+    render(<ProductForm options={{ ...SPRINT_OPTIONS, sprints: [] }} newProductId={NEW_ID} />);
+    await userEvent.selectOptions(screen.getByLabelText("Kaynak"), "sprint_case");
+    expect(sprintField()).toHaveAccessibleDescription("Başlamış sprint yok.");
+  });
+
+  it("liste okunamazsa hata metni; kayıtlı değer gizli alanla korunur", () => {
+    const { container } = render(
+      <ProductForm
+        options={{ ...SPRINT_OPTIONS, sprints: null }}
+        newProductId={NEW_ID}
+        initial={{ values: VALUES, updatedAt: "2026-12-05T10:00:00+00:00" }}
+      />,
+    );
+    expect(sprintField()).toBeDisabled();
+    expect(sprintField()).toHaveAccessibleDescription("Sprint listesi şu an okunamadı.");
+    const hidden = container.querySelector('input[type="hidden"][name="sprint_id"]');
+    expect(hidden).toHaveValue("3");
+  });
+
+  it("sunucu hatası alanın altında gösterilir", async () => {
+    saveDraft.mockResolvedValue({
+      fieldErrors: { sprint_id: "Seçilen sprint geçerli değil. Listeden bir sprint seçin." },
+    });
+    render(
+      <ProductForm
+        options={SPRINT_OPTIONS}
+        newProductId={NEW_ID}
+        initial={{ values: VALUES, updatedAt: "2026-12-05T10:00:00+00:00" }}
+      />,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Taslak Kaydet" }));
+    await waitFor(() =>
+      expect(sprintField()).toHaveAccessibleDescription(
+        "Seçilen sprint geçerli değil. Listeden bir sprint seçin.",
+      ),
+    );
+    const sent = saveDraft.mock.lastCall?.[1];
+    expect(sent?.get("sprint_id")).toBe("3");
+  });
+});
+
 describe("ProductForm · partner etiketi kaynağa göre (T-001)", () => {
   // Sentetik: kural `partner_project` koduna bağlı; etiket metni sözlükten gelir.
   const PARTNER_OPTIONS: ProductFormOptions = {
@@ -407,6 +528,7 @@ describe("ProductForm · partner etiketi kaynağa göre (T-001)", () => {
     source: "partner_project",
     slug: "sentetik-urun",
     partner_id: null,
+    sprint_id: null,
     technologies: [],
     maturity: null,
     support_email: null,
@@ -498,6 +620,7 @@ describe("ProductForm · düzenleme (US-1.1.2)", () => {
     source: "src_a",
     slug: "sentetik-urun",
     partner_id: "partner-1",
+    sprint_id: null,
     technologies: ["t1", "t3"],
     maturity: "beta",
     support_email: "ekip@example.com",
@@ -1234,6 +1357,7 @@ describe("ProductForm · onSaved", () => {
             source: null,
             slug: null,
             partner_id: null,
+            sprint_id: null,
             technologies: [],
             maturity: null,
             support_email: null,

@@ -62,7 +62,20 @@ const V2 = "2026-12-05T10:05:00.000000+00:00";
 const OPTIONS = {
   categories: [{ value: "cat_a", label: "Kategori A" }],
   platforms: [{ value: "plat_a", label: "Platform A" }],
-  sources: [{ value: "src_a", label: "Kaynak A" }],
+  sources: [
+    { value: "src_a", label: "Kaynak A" },
+    { value: "sprint_case", label: "Sprint case" },
+  ],
+  sprints: [
+    {
+      id: 4,
+      name: "Sprint 4",
+      iteration_name: "İterasyon 4",
+      starts_on: "2026-12-07",
+      ends_on: "2026-12-13",
+      label: "Sprint 4",
+    },
+  ],
   partners: [],
   technologies: [
     { value: "t1", label: "T1" },
@@ -140,6 +153,7 @@ const FIELD_ARGS = {
   p_technologies: [],
   p_maturity: null,
   p_support_email: null,
+  p_sprint_id: null,
 };
 
 it("önceden oluşturulan ürünün farklı değerleri varsa ilk kayıt tekrarı başarı dönmez", async () => {
@@ -408,6 +422,39 @@ describe("saveDraft · yayından kaldırılmış ürün (AC-2.5.2-01)", () => {
     rpcResults.update_draft_product = { data: null };
     const state = await save(existing({ name: "Yayındaki ürün" }));
     expect(state.error).toMatch(/artık düzenlenebilir durumda değil/);
+  });
+});
+
+describe("saveDraft · sprint (T-001 · divizyon-veri #189)", () => {
+  it("p_sprint_id her çağrıda gider: sprint_case + seçili sprint → id", async () => {
+    await save(fresh({ name: "Ürün", source: "sprint_case", sprint_id: "4" }));
+    expect(rpc).toHaveBeenCalledWith(
+      "create_draft_product",
+      expect.objectContaining({ p_source: "sprint_case", p_sprint_id: 4 }),
+    );
+  });
+
+  it("kaynak sprint_case değilse formda değer olsa da p_sprint_id null gider", async () => {
+    await save(existing({ name: "Ürün", source: "src_a", sprint_id: "4" }));
+    expect(rpc).toHaveBeenCalledWith(
+      "update_draft_product",
+      expect.objectContaining({ p_source: "src_a", p_sprint_id: null }),
+    );
+  });
+
+  it("listede olmayan sprint RPC'ye gitmez, sprint alanında hata döner", async () => {
+    const state = await save(fresh({ name: "Ürün", source: "sprint_case", sprint_id: "99" }));
+    expect(state.fieldErrors?.sprint_id).toMatch(/Seçilen sprint geçerli değil/);
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("DB 23514 'sprint ... henüz başlamadı' → sprint alanında hata; genel hata değil", async () => {
+    rpcResults.update_draft_product = {
+      error: { code: "23514", message: "sprint bulunamadı ya da henüz başlamadı" },
+    };
+    const state = await save(existing({ name: "Ürün", source: "sprint_case", sprint_id: "4" }));
+    expect(state.fieldErrors?.sprint_id).toMatch(/Seçilen sprint geçerli değil/);
+    expect(state.error).toBeUndefined();
   });
 });
 

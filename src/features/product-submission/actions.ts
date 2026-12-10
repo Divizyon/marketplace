@@ -21,6 +21,8 @@ import {
   parseDraftVersion,
   parseProductDraft,
   SLUG_TAKEN_ERROR,
+  SPRINT_INVALID_ERROR,
+  sprintViolation,
   TECHNOLOGIES_LIMIT_ERROR,
   toAllowedCodes,
 } from "./schemas";
@@ -45,8 +47,9 @@ const SAVE_DRAFT_MESSAGES = {
  *     mevcut ürün → update_draft_product: alanlar ve etiketler tek çağrıda, koşul (draft ya da
  *     unpublished · AC-2.5.2-01, silinmemiş, sürüm, üyelik) tutmazsa null → "başka yerde daha
  *     yeni kaydedilmiş". Durum burada ayrıca denetlenmez; koşul fonksiyonun içindedir.
- *  4) slug çakışması slug alanına, teknoloji etiketi sınırı ihlali (23514) teknoloji alanına hata
- *     olarak döner; diğer 23514'ler genel kayıt hatasıdır
+ *  4) slug çakışması slug alanına, teknoloji etiketi sınırı ihlali (23514) teknoloji alanına,
+ *     başlamamış/olmayan sprint (23514 · T-001) sprint alanına hata olarak döner; diğer 23514'ler
+ *     genel kayıt hatasıdır
  *
  * Sürüm (`updated_at`) yalnızca fonksiyonların dönüşünden gelir, burada üretilmez.
  * Kullanıcı kimliği formdan alınmaz; fonksiyonlar oturumdaki kullanıcıyı (auth.uid()) kullanır.
@@ -157,6 +160,7 @@ async function read_draft_version(
         category: product.category,
         platform: product.platform,
         source: product.source,
+        sprint_id: product.sprint_id,
         slug: product.slug,
         partner_id: product.partner_id,
         maturity: product.maturity,
@@ -207,6 +211,9 @@ function toState(result: DraftProductResult, current: DraftVersion | null): Save
 
   if (result.ok) return { success: true, product: result.data };
   if (result.kind === "conflict") return keep(current, { error: SAVE_DRAFT_MESSAGES.conflict });
+  // Sprint başlamamış ya da yok (23514 · T-001): sayfa açıkken liste değişmiş olabilir.
+  if (sprintViolation(result.error) === "invalid")
+    return keep(current, { fieldErrors: { sprint_id: SPRINT_INVALID_ERROR } });
   // Sayfa açıkken listeden çıkarılan kişi: create_draft_product 42501 + core_participant_required.
   if (hasPermissionHint(result.error, "core_participant_required"))
     return keep(current, { error: PRODUCT_CREATOR_REQUIRED });

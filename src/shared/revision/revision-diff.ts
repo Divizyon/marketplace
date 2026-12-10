@@ -122,6 +122,11 @@ export function diffRevision(published: RevisionValues, edited: RevisionValues):
       const after = normalizeCodes(edited[field] as string[]);
       if (sameCodes(before, after)) continue;
       changes[field] = after;
+    } else if (kind === "id") {
+      const before = (published[field] as number | null) ?? null;
+      const after = (edited[field] as number | null) ?? null;
+      if (before === after) continue;
+      changes[field] = after;
     } else {
       const before = normalizeNullable(published[field] as string | null);
       const after = normalizeNullable(edited[field] as string | null);

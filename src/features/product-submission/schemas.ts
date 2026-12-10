@@ -50,6 +50,30 @@ export const SLUG_TAKEN_ERROR = "Bu sayfa adresi kullanılıyor; başka bir adre
  * Destek e-postası üst sınırı (US-1.3.2): 254 karakter (RFC 5321 yol sınırı).
  * RFC 5321, Tech Lead onaylı (5 Ara). Ekranda sayaç gösterilmez.
  */
+/** Sprint alanının göründüğü kaynak kodu (`sources.code`; T-001 · divizyon-veri #189). */
+export const SPRINT_SOURCE = "sprint_case";
+
+export const SPRINT_INVALID_ERROR = "Seçilen sprint geçerli değil. Listeden bir sprint seçin.";
+
+/** Gönderimde (DB 23514) kaynak "Sprint case" iken sprint boş. */
+export const SPRINT_REQUIRED_ERROR =
+  "Ürün gönderilemedi: Sprint zorunludur. Kaynak “Sprint case” iken listeden bir sprint seçin.";
+
+/**
+ * Sprint kaynaklı 23514 (divizyon-veri #189, 072000). Kod tek başına nedeni ayırmaz (teknoloji
+ * sınırı, gönderim koşulları da 23514); DB mesajı "sprint" içerir:
+ *  - "sprint bulunamadı ya da henüz başlamadı" → `invalid` (kayıt)
+ *  - "Sprint case kaynağında sprint zorunludur" → `required` (gönderim)
+ */
+export function sprintViolation(
+  error: { code?: string; message?: string } | null | undefined,
+): "invalid" | "required" | null {
+  if (error?.code !== "23514") return null;
+  const message = (error.message ?? "").toLocaleLowerCase("tr-TR");
+  if (!message.includes("sprint")) return null;
+  return message.includes("zorunlu") ? "required" : "invalid";
+}
+
 export const SUPPORT_EMAIL_MAX = 254;
 
 /**
@@ -94,6 +118,8 @@ export type AllowedCodes = {
   partner_id: readonly string[];
   technologies: readonly string[];
   maturity: readonly string[];
+  /** Başlamış sprint kimlikleri; `null` liste okunamadı (yalnız biçim aranır, kural DB'de). */
+  sprint_id: readonly number[] | null;
 };
 
 export function toAllowedCodes(options: ProductFormOptions): AllowedCodes {
@@ -105,6 +131,7 @@ export function toAllowedCodes(options: ProductFormOptions): AllowedCodes {
     partner_id: values(options.partners),
     technologies: values(options.technologies),
     maturity: values(options.maturity_levels),
+    sprint_id: options.sprints ? options.sprints.map((s) => s.id) : null,
   };
 }
 
@@ -156,7 +183,7 @@ export function parseProductDraft(
     return value;
   };
 
-  const choice = (field: Exclude<keyof AllowedCodes, "technologies">) => {
+  const choice = (field: Exclude<keyof AllowedCodes, "technologies" | "sprint_id">) => {
     const value = readText(formData, field);
     if (value && !allowed[field].includes(value)) {
       fieldErrors[field] =
@@ -196,6 +223,20 @@ export function parseProductDraft(
     return value;
   };
 
+  // T-001: kaynak "Sprint case" değilse sprint null (DB de aynı kuralı uygular). Değer pozitif tam
+  // sayı ve başlamış sprint listesinde olmalı; liste okunamadıysa yalnız biçim aranır.
+  const sprint = (source: string | null): number | null => {
+    if (source !== SPRINT_SOURCE) return null;
+    const value = readText(formData, "sprint_id");
+    if (!value) return null;
+    const id = /^[1-9][0-9]{0,15}$/.test(value) ? Number(value) : NaN;
+    if (!Number.isSafeInteger(id) || (allowed.sprint_id && !allowed.sprint_id.includes(id))) {
+      fieldErrors.sprint_id = SPRINT_INVALID_ERROR;
+      return null;
+    }
+    return id;
+  };
+
   const technologies = [
     ...new Set(
       formData
@@ -211,13 +252,15 @@ export function parseProductDraft(
     fieldErrors.technologies = TECHNOLOGIES_LIMIT_ERROR;
   }
 
+  const source = choice("source");
   const data: ProductDraft = {
     name: text("name"),
     summary: text("summary"),
     description: text("description"),
     category: choice("category"),
     platform: choice("platform"),
-    source: choice("source"),
+    source,
+    sprint_id: sprint(source),
     slug: slug(),
     partner_id: choice("partner_id"),
     technologies,

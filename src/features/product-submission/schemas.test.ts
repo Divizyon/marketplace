@@ -9,6 +9,8 @@ import {
   parseProductDraft,
   parseProductForSubmission,
   SLUG_LIMITS,
+  SPRINT_INVALID_ERROR,
+  sprintViolation,
   SUPPORT_EMAIL_FORMAT_ERROR,
   SUPPORT_EMAIL_MAX,
   toAllowedCodes,
@@ -20,10 +22,11 @@ import type { ProductDraft } from "./types";
 const ALLOWED: AllowedCodes = {
   category: ["cat_a", "cat_b"],
   platform: ["plat_a"],
-  source: ["src_a"],
+  source: ["src_a", "sprint_case"],
   partner_id: ["partner-1"],
   technologies: ["t1", "t2", "t3", "t4", "t5", "t6"],
   maturity: ["demo", "beta", "live", "discontinued"],
+  sprint_id: [4, 3],
 };
 
 /** "Yayında" kuralı için ürün bilgisi (AC-1.4.1-02). */
@@ -55,6 +58,7 @@ const VALID_DRAFT: ProductDraft = {
   source: "src_a",
   slug: "urun-adi",
   partner_id: null,
+  sprint_id: null,
   technologies: [],
   maturity: null,
   support_email: null,
@@ -71,6 +75,7 @@ describe("parseProductDraft · taslak seviyesi", () => {
       source: null,
       slug: null,
       partner_id: null,
+      sprint_id: null,
       technologies: [],
       maturity: null,
       support_email: null,
@@ -180,9 +185,69 @@ describe("checkProductSubmission · gönderim seviyesi", () => {
   });
 });
 
+describe("parseProductDraft · sprint (T-001)", () => {
+  it("kaynak sprint_case iken başlamış sprint id'si sayıya çevrilir", () => {
+    expect(parseOk({ source: "sprint_case", sprint_id: "4" }).sprint_id).toBe(4);
+  });
+
+  it("taslakta isteğe bağlı: sprint_case + boş → null", () => {
+    expect(parseOk({ source: "sprint_case", sprint_id: "" }).sprint_id).toBeNull();
+  });
+
+  it("kaynak sprint_case değilse gelen değer yok sayılır (null)", () => {
+    expect(parseOk({ source: "src_a", sprint_id: "4" }).sprint_id).toBeNull();
+    expect(parseOk({ sprint_id: "4" }).sprint_id).toBeNull();
+  });
+
+  it.each(["99", "0", "-1", "4.5", "abc", "99999999999999999"])(
+    "geçersiz ya da listede olmayan değer reddedilir: %s",
+    (value) => {
+      const r = parseProductDraft(
+        form({ source: "sprint_case", sprint_id: value }),
+        ALLOWED,
+        NO_LINK,
+      );
+      expect(r.ok).toBe(false);
+      if (!r.ok) expect(r.fieldErrors.sprint_id).toBe(SPRINT_INVALID_ERROR);
+    },
+  );
+
+  it("liste okunamadıysa (null) yalnız biçim aranır; kural DB'de", () => {
+    const r = parseProductDraft(
+      form({ source: "sprint_case", sprint_id: "99" }),
+      { ...ALLOWED, sprint_id: null },
+      NO_LINK,
+    );
+    expect(r.ok && r.data.sprint_id).toBe(99);
+  });
+});
+
+describe("sprintViolation", () => {
+  it("sprint kaynaklı 23514'ü ayırır", () => {
+    expect(
+      sprintViolation({ code: "23514", message: "sprint bulunamadı ya da henüz başlamadı" }),
+    ).toBe("invalid");
+    expect(
+      sprintViolation({ code: "23514", message: "Sprint case kaynağında sprint zorunludur" }),
+    ).toBe("required");
+  });
+
+  it("diğer 23514'ler ve diğer kodlar null", () => {
+    expect(
+      sprintViolation({
+        code: "23514",
+        message: "bir üründe en fazla 5 teknoloji etiketi olabilir",
+      }),
+    ).toBeNull();
+    expect(sprintViolation({ code: "22023", message: "sprint" })).toBeNull();
+    expect(sprintViolation(null)).toBeNull();
+  });
+});
+
 describe("toAllowedCodes", () => {
   it("seçeneklerin değerlerini alana göre çıkarır", () => {
     const codes = toAllowedCodes({
+      sprints: null,
       categories: [{ value: "c", label: "C" }],
       platforms: [],
       sources: [],
