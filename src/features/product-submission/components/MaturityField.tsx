@@ -1,5 +1,9 @@
+import { Button } from "@/shared/ui/Button";
+import { WarningIcon } from "@/shared/ui/icons";
+import form from "@/shared/ui/form.module.css";
 import { isMaturityAllowed, MATURITY_LIVE_LOCKED_ERROR } from "../schemas";
 import type { MaturityOption } from "../types";
+import styles from "./MaturityField.module.css";
 
 /**
  * Açıklamalı tek seçim (AC-1.4.1-01): seviyeler veritabanı sırasıyla, açıklama yalnızca doluysa.
@@ -23,7 +27,7 @@ export function MaturityField({
   return (
     // fieldset'te aria-invalid desteklenmez (ARIA 1.2); hata aria-describedby ile okunur.
     <fieldset
-      className="field"
+      className={form.field}
       data-invalid={error ? true : undefined}
       aria-describedby={error ? errorId : undefined}
     >
@@ -36,8 +40,8 @@ export function MaturityField({
           .filter(Boolean)
           .join(" ");
         return (
-          <div key={o.value}>
-            <label style={{ display: "flex", gap: "0.5rem" }}>
+          <div key={o.value} className={styles.option}>
+            <label className={form.check}>
               <input
                 type="radio"
                 name="maturity"
@@ -52,12 +56,12 @@ export function MaturityField({
               {o.label}
             </label>
             {o.description ? (
-              <p id={descriptionId} className="muted">
+              <p id={descriptionId} className={`${form.help} ${styles.indent}`}>
                 {o.description}
               </p>
             ) : null}
             {locked ? (
-              <p id={lockedId} className="muted">
+              <p id={lockedId} className={`${form.help} ${styles.indent}`}>
                 {MATURITY_LIVE_LOCKED_ERROR}
               </p>
             ) : null}
@@ -65,13 +69,16 @@ export function MaturityField({
         );
       })}
       {value ? (
-        <button type="button" style={{ alignSelf: "flex-start" }} onClick={() => onValueChange("")}>
-          Seçimi kaldır
-        </button>
+        <div>
+          <Button variant="text" onClick={() => onValueChange("")}>
+            Seçimi kaldır
+          </Button>
+        </div>
       ) : null}
       {error ? (
-        <p id={errorId} className="field-error">
-          {error}
+        <p id={errorId} className={form.error}>
+          <WarningIcon size={16} />
+          <span>{error}</span>
         </p>
       ) : null}
     </fieldset>

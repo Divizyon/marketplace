@@ -1,0 +1,100 @@
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ok, type Result } from "@/shared/result";
+import { ProductGridContent } from "./components/ProductGridContent";
+import { load_showcase_grid, type ShowcaseGridData } from "./grid-actions";
+
+vi.mock("./grid-actions", () => ({
+  load_showcase_grid: vi.fn(),
+}));
+
+const fetch_grid = vi.mocked(load_showcase_grid);
+
+function grid(category: string[] = []): ShowcaseGridData {
+  return {
+    options: {
+      category: [{ value: "web", label: "Web" }],
+      maturity: [],
+      platform: [],
+      source: [],
+      technology: [],
+      sprint: [],
+    },
+    query: {
+      q: "",
+      category,
+      maturity: [],
+      platform: [],
+      source: [],
+      technology: [],
+      sprint: [],
+      sort: "newest",
+      page: 1,
+    },
+    result: ok({ products: [], hasNextPage: false }),
+    covers: new Map(),
+  };
+}
+
+beforeEach(() => {
+  vi.spyOn(navigator, "onLine", "get").mockReturnValue(true);
+  window.history.replaceState(null, "", "/");
+  fetch_grid.mockReset();
+});
+
+afterEach(() => vi.restoreAllMocks());
+
+describe("vitrin bağlantı kesintisi", () => {
+  it("istek düştüğünde seçimi korur ve Yeniden Dene ile tek geçmiş girdisi ekler", async () => {
+    const first = Promise.withResolvers<Result<ShowcaseGridData>>();
+    fetch_grid.mockReturnValueOnce(first.promise).mockResolvedValueOnce(ok(grid(["web"])));
+    const push = vi.spyOn(window.history, "pushState");
+    render(<ProductGridContent initial={grid()} />);
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "Web" }));
+    expect(fetch_grid).toHaveBeenCalledExactlyOnceWith("?category=web");
+    await act(async () => first.reject(new TypeError("Failed to fetch")));
+
+    expect(screen.getByRole("alert")).toHaveTextContent("Bağlantı kesildi");
+    expect(screen.getByRole("checkbox", { name: "Web" })).toBeChecked();
+    expect(push).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Yeniden Dene" }));
+    await waitFor(() => expect(window.location.search).toBe("?category=web"));
+    expect(fetch_grid).toHaveBeenCalledTimes(2);
+    expect(push).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("çevrimdışı isteği bağlantı gelince bir kez dener", async () => {
+    const connection = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    fetch_grid.mockResolvedValueOnce(ok(grid(["web"])));
+    render(<ProductGridContent initial={grid()} />);
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "Web" }));
+    expect(fetch_grid).not.toHaveBeenCalled();
+    expect(await screen.findByRole("button", { name: "Yeniden Dene" })).toBeVisible();
+
+    connection.mockReturnValue(true);
+    await act(async () => window.dispatchEvent(new Event("online")));
+    expect(fetch_grid).toHaveBeenCalledExactlyOnceWith("?category=web");
+    expect(window.location.search).toBe("?category=web");
+  });
+
+  it("geri gezinme eski isteği geçersiz kılar ve yeni geçmiş girdisi açmaz", async () => {
+    const first = Promise.withResolvers<Result<ShowcaseGridData>>();
+    fetch_grid.mockReturnValueOnce(first.promise).mockResolvedValueOnce(ok(grid()));
+    const push = vi.spyOn(window.history, "pushState");
+    render(<ProductGridContent initial={grid()} />);
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "Web" }));
+    await act(async () => window.dispatchEvent(new PopStateEvent("popstate")));
+    await act(async () => first.reject(new TypeError("Failed to fetch")));
+    await act(async () => window.dispatchEvent(new Event("online")));
+
+    expect(fetch_grid.mock.calls).toEqual([["?category=web"], [""]]);
+    expect(screen.getByRole("checkbox", { name: "Web" })).not.toBeChecked();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(push).not.toHaveBeenCalled();
+  });
+});

@@ -7,7 +7,12 @@ import { refresh } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import type { FormState } from "@/shared/result";
 import { hasLiveEligibleLink, listProductFormOptions } from "./queries";
-import { diffRevision } from "./revision-diff";
+import { diffRevision } from "@/shared/revision/revision-diff";
+import type { RevisionChanges } from "@/shared/revision/revision-fields";
+import { checkImagesComplete } from "./image-rules";
+import { currentRevisionImages } from "./revision-images";
+import { checkedRevisionLinks, currentRevisionLinks, currentRevisionVideo } from "./revision-links";
+import { checkLink } from "@/shared/link-check/link-check";
 import { getOpenRevision, getPublishedRevisionValues } from "./revision-queries";
 import {
   saveProductRevision,
@@ -27,6 +32,9 @@ import {
   isMaturityAllowed,
   MATURITY_LIVE_LOCKED_ERROR,
   parseProductForSubmission,
+  SPRINT_INVALID_ERROR,
+  SPRINT_REQUIRED_ERROR,
+  sprintViolation,
   toAllowedCodes,
 } from "./schemas";
 
@@ -47,6 +55,20 @@ const MESSAGES = {
   submitConflict:
     "Bu güncelleme başka bir yerde değiştirilmiş ya da zaten incelemeye gönderilmiş. Gönderilmedi; sayfayı yenileyip son hâlini kontrol edin.",
   submitFailed: "Güncelleme şu an incelemeye gönderilemedi. Lütfen tekrar deneyin.",
+  imagesIncomplete:
+    "Görseller incelemeye gönderilemedi: 1 kapak ve 2–8 galeri görseli gerekli. Görselleri tamamlayıp tekrar gönderin.",
+  imagesInvalid:
+    "Güncelleme kaydedilemedi: görsel listesi geçersiz ya da dosyalardan biri bulunamadı. Sayfayı yenileyip tekrar deneyin.",
+  linksInvalid:
+    "Güncelleme kaydedilemedi: bağlantı ya da video önerisi geçersiz. Bağlantılar sayfasını yenileyip kontrol edin.",
+  saveInvalid:
+    "Güncelleme kaydedilemedi: önerilen değerlerden biri kurallara uymuyor. Sayfayı yenileyip tekrar deneyin.",
+  submitInvalid:
+    "Güncelleme incelemeye gönderilemedi: görseller (1 kapak, 2–8 galeri) ya da bağlantılar (en az 1 Canlı Demo, App Store ya da Play Store) eksik. Kontrol edip tekrar gönderin.",
+  linksMissing:
+    "Güncelleme incelemeye gönderilemedi: en az 1 Canlı Demo, App Store ya da Play Store bağlantısı gerekli. Bağlantılar sayfasında ekleyip tekrar gönderin.",
+  linksFailed:
+    "Güncelleme incelemeye gönderilemedi: önerilen Canlı Demo, App Store ya da Play Store bağlantılarının hiçbirine erişilemedi. Bağlantıları kontrol edip tekrar gönderin.",
   withdrawConflict:
     "Bu güncelleme için az önce karar verildi ya da güncelleme zaten geri çekildi. Sayfayı yenileyip son durumu görün.",
   withdrawFailed: "Güncelleme şu an geri çekilemedi. Lütfen tekrar deneyin.",
@@ -65,9 +87,13 @@ const productPath = (productId: string) => `/products/${productId}`;
  *  3) yayındaki değerler okunur; ürün `published` değilse kayıt yok
  *  4) gönderim seviyesi doğrulama (yayındaki ürün her zaman gönderilebilir durumda kalmalı). slug
  *     yayındaki değerle doldurulur, maturity çıkarılır: ikisi de revizyona girmez
- *  5) diffRevision: yalnızca değişen anahtarlar `changes`'e girer. video_url bu adımda girmez
- *     (sonraki adım, bağlantılarla birlikte)
+ *  5) diffRevision: yalnızca değişen anahtarlar `changes`'e girer. Formda olmayan görseller,
+ *     bağlantılar ve video açık taslaktaki öneriden taşınır (K-5): metin formu onları silmez
  *  6) save_product_revision: sürüme koşullu; koşul tutmazsa çakışma mesajı
+ *
+ * `changes` kayıtta tamamen değiştirilir: açık taslaktaki `images` (görsel bölümü · T-008), `links`
+ * ve `video_url` (bağlantılar ekranı · T-009) düzenlenmiş değerlere taslaktaki öneri olarak girer;
+ * fark onları aynen taşır, metin formu silmez.
  *
  * Açık revizyon yokken hiç değişiklik yoksa revizyon açılmaz. Açık taslak varken tüm değişiklikler
  * geri alındıysa boş `changes` kaydedilir (taslak açık kalır, gönderilemez).
@@ -84,11 +110,15 @@ export async function saveRevision(
 
   await requireProductMember(productId);
 
-  const published = await getPublishedRevisionValues(productId);
+  const [published, open] = await Promise.all([
+    getPublishedRevisionValues(productId),
+    getOpenRevision(productId),
+  ]);
   if (!published.ok) return { error: published.error };
   if (published.data.kind === "not_found") return { error: MESSAGES.notFound };
   const product = published.data.product;
   if (product.status !== "published") return { error: MESSAGES.notPublished };
+  if (!open.ok) return { error: open.error };
 
   const options = await listProductFormOptions();
   if (!options.ok) return { error: options.error };
@@ -107,9 +137,16 @@ export async function saveRevision(
     return { fieldErrors };
   }
 
+  // Görsel, bağlantı ve video önerisi yalnızca formun bildiği taslaktan taşınır; sürüm tutmazsa
+  // kayıt zaten çakışır.
+  const draft = open.data?.status === "draft" ? open.data : null;
   const { changes, changed_fields } = diffRevision(
     product.values,
-    toRevisionValues(parsed.data, product.values.video_url),
+    toRevisionValues(parsed.data, {
+      images: currentRevisionImages(product.values.images, draft?.changes),
+      links: currentRevisionLinks(product.values.links, draft?.changes),
+      video_url: currentRevisionVideo(product.values.video_url, draft?.changes),
+    }),
   );
   if (revisionUpdatedAt === null && changed_fields.length === 0) {
     return { error: MESSAGES.noChanges };
@@ -125,6 +162,12 @@ export async function saveRevision(
   if (result.kind === "conflict" || result.error.code === "23505") {
     return { error: MESSAGES.saveConflict };
   }
+  // T-001: önerilen sprint başlamamış ya da yok (23514 · divizyon-veri #189).
+  if (sprintViolation(result.error) === "invalid") {
+    return { fieldErrors: { sprint_id: SPRINT_INVALID_ERROR } };
+  }
+  // 22023: gönderilen değerlerden biri DB kuralına uymadı (ör. taşınan görsel dosyası bulunamadı).
+  if (result.error.code === "22023") return { error: invalidSaveMessage(changes) };
   log("saveRevision · save_product_revision", result.error);
   return { error: MESSAGES.saveFailed };
 }
@@ -133,6 +176,11 @@ export async function saveRevision(
  * Taslak revizyonu incelemeye gönderir (draft → pending · AC-1.1.5-03).
  * Önce açık revizyon okunur: formdaki revizyon ürünün açık taslağı olmalı ve en az bir değişiklik
  * içermeli. Gönderim revizyonun sürümüne koşulludur.
+ *
+ * Bağlantılar değiştiyse (AC-1.2.2-01, 06 · B-15): önerilen listede en az 1 Canlı Demo, App Store ya
+ * da Play Store bağlantısı olmalı ve bunlardan en az birine sunucudan erişilebilmeli. Kontrol
+ * sonucu saklanmaz (revizyon bağlantısı canlı tabloda değil); onayda Program Ekibi kanıtı yeniden
+ * kontrol eder. Bağlantılar değişmediyse yayındaki bağlantılar geçerlidir, kontrol yapılmaz.
  */
 export async function submitRevision(
   _prev: RevisionActionState,
@@ -156,6 +204,17 @@ export async function submitRevision(
     return { error: MESSAGES.submitConflict };
   }
   if (revision.changed_fields.length === 0) return { error: MESSAGES.nothingToSubmit };
+  // Görsel önerisi tam olmalı (AC-1.2.1-01, -07): 1 kapak, 2–8 galeri. DB de denetler (22023).
+  const images = revision.changes.images;
+  if (images && checkImagesComplete(images).length > 0) {
+    return { error: MESSAGES.imagesIncomplete };
+  }
+
+  const links = revision.changes.links;
+  if (links) {
+    const linkError = await checkProposedLinks(links);
+    if (linkError) return { error: linkError };
+  }
 
   const supabase = await createClient();
   const result = await submitProductRevision(supabase, {
@@ -167,6 +226,11 @@ export async function submitRevision(
     return { success: true, revision: result.data, hasChanges: true };
   }
   if (result.kind === "conflict") return { error: MESSAGES.submitConflict };
+  // T-001: kaynak "Sprint case" iken sprint boş ya da sprint artık geçerli değil (23514).
+  const sprint = sprintViolation(result.error);
+  if (sprint === "required") return { error: SPRINT_REQUIRED_ERROR };
+  if (sprint === "invalid") return { error: SPRINT_INVALID_ERROR };
+  if (result.error.code === "22023") return { error: invalidSubmitMessage(revision.changes) };
   log("submitRevision · submit_product_revision", result.error);
   return { error: MESSAGES.submitFailed };
 }
@@ -260,6 +324,45 @@ export async function setPublishedMaturity(
   }
   log("setPublishedMaturity · set_product_maturity", result.error);
   return { error: MESSAGES.maturityFailed };
+}
+
+/**
+ * Kayıtta DB 22023 döndüğünde mesaj: hangi önerinin geçersiz olduğu kodda yazmaz, `changes`'teki
+ * anahtarlardan çıkarılır. Görsel ya da bağlantı/video önerisi tek başınaysa ona özgü mesaj.
+ */
+function invalidSaveMessage(changes: RevisionChanges): string {
+  const images = Object.hasOwn(changes, "images");
+  const links = Object.hasOwn(changes, "links") || Object.hasOwn(changes, "video_url");
+  if (images && !links) return MESSAGES.imagesInvalid;
+  if (links && !images) return MESSAGES.linksInvalid;
+  return MESSAGES.saveInvalid;
+}
+
+/**
+ * Gönderimde DB 22023: görsel listesi tam değil (1 kapak, 2–8 galeri) ya da önerilen bağlantılarda
+ * demo/mağaza yok (divizyon-veri #193). Uygulama ikisini de önceden denetler; bu yalnızca yarışta olur.
+ */
+function invalidSubmitMessage(changes: RevisionChanges): string {
+  const images = Object.hasOwn(changes, "images");
+  const links = Object.hasOwn(changes, "links");
+  if (images && !links) return MESSAGES.imagesIncomplete;
+  if (links && !images) return MESSAGES.linksMissing;
+  return MESSAGES.submitInvalid;
+}
+
+/**
+ * Önerilen bağlantılar gönderilebilir mi? Demo/mağaza bağlantısı yoksa ya da hiçbirine
+ * erişilemiyorsa kullanıcı mesajı, uygunsa `null`. Kontroller paralel, her biri en fazla 10 sn.
+ */
+async function checkProposedLinks(
+  links: Parameters<typeof checkedRevisionLinks>[0],
+): Promise<string | null> {
+  const checked = checkedRevisionLinks(links);
+  if (checked.length === 0) return MESSAGES.linksMissing;
+  const statuses = await Promise.all(
+    checked.map((link) => checkLink(link.link_type as Parameters<typeof checkLink>[0], link.url)),
+  );
+  return statuses.includes("ok") ? null : MESSAGES.linksFailed;
 }
 
 /** Ürün bulunamadı ya da yayında değilse kullanıcı mesajı, yayındaysa `null`. */

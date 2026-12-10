@@ -1,9 +1,14 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { RevisionActionState } from "../revision-types";
 import type { ProductDraft, ProductFormOptions, SaveDraftState } from "../types";
-import { ProductForm, type ProductFormRevision, type SavedRevision } from "./ProductForm";
+import {
+  ProductForm,
+  SAVE_REVISION_MESSAGES,
+  type ProductFormRevision,
+  type SavedRevision,
+} from "./ProductForm";
 
 // Taslak action'ı bu modda çağrılmamalı.
 const saveDraft = vi.fn<(prev: SaveDraftState, fd: FormData) => Promise<SaveDraftState>>();
@@ -22,6 +27,7 @@ const V2 = "2026-12-05T10:05:00+00:00";
 
 // Sentetik seçenekler ve değerler.
 const OPTIONS: ProductFormOptions = {
+  sprints: [],
   categories: [{ value: "cat_a", label: "Kategori A" }],
   platforms: [{ value: "plat_a", label: "Platform A" }],
   sources: [{ value: "src_a", label: "Kaynak A" }],
@@ -45,6 +51,7 @@ const VALUES: ProductDraft = {
   source: "src_a",
   slug: "yayindaki-urun",
   partner_id: null,
+  sprint_id: null,
   technologies: ["t1"],
   maturity: "beta",
   support_email: null,
@@ -97,6 +104,14 @@ describe("ProductForm · revizyon modu (T-006)", () => {
     renderRevision();
     expect(saveButton()).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Taslak Kaydet" })).not.toBeInTheDocument();
+  });
+
+  it("partner etiketi revizyonda da kaynağa göre değişir (T-001)", async () => {
+    renderRevision({ values: { ...VALUES, source: "partner_project" } });
+    expect(screen.getByLabelText("Partner")).toHaveAttribute("aria-required", "true");
+
+    await userEvent.selectOptions(screen.getByLabelText("Kaynak"), "src_a");
+    expect(screen.getByLabelText("Partner (isteğe bağlı)")).not.toHaveAttribute("aria-required");
   });
 
   it("slug salt okunur ve açıklamalı", () => {
@@ -191,6 +206,46 @@ describe("ProductForm · revizyon modu (T-006)", () => {
     await screen.findByText(/Değişiklikler kaydedildi/);
     expect(save.mock.calls[1][1].get("revision_updated_at")).toBe(V2);
     expect(unloadPrevented()).toBe(false);
+  });
+
+  describe("kayıtta bağlantı hatası (AC-1.1.5-06)", () => {
+    let online: ReturnType<typeof vi.spyOn>;
+    beforeEach(() => {
+      online = vi.spyOn(navigator, "onLine", "get").mockReturnValue(true);
+    });
+    afterEach(() => online.mockRestore());
+
+    it("çevrimdışıyken sunucuya gitmez; mesaj gösterir, yazılanlar ve çıkış uyarısı korunur", async () => {
+      online.mockReturnValue(false);
+      renderRevision({ current: { id: REVISION_ID, updated_at: V1, hasChanges: true } });
+      const name = screen.getByLabelText<HTMLInputElement>("Ad (3–60 karakter)");
+      await userEvent.type(name, "x");
+      await userEvent.click(saveButton());
+
+      expect(await screen.findByRole("alert")).toHaveTextContent(SAVE_REVISION_MESSAGES.network);
+      expect(save).not.toHaveBeenCalled();
+      expect(name.value).toBe("Yayındaki Ürünx");
+      expect(unloadPrevented()).toBe(true);
+      expect(saveButton()).toBeEnabled();
+    });
+
+    it("istek ağda düşerse bağlantı mesajı gösterir; sonraki kayıt bilinen sürümle gider", async () => {
+      save.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+      renderRevision({ current: { id: REVISION_ID, updated_at: V1, hasChanges: true } });
+      await userEvent.click(saveButton());
+
+      expect(await screen.findByRole("alert")).toHaveTextContent(SAVE_REVISION_MESSAGES.network);
+      await userEvent.click(saveButton());
+      expect(save.mock.calls[1][1].get("revision_updated_at")).toBe(V1);
+    });
+
+    it("beklenmeyen hatada genel mesaj gösterir", async () => {
+      save.mockRejectedValueOnce(new Error("beklenmeyen"));
+      renderRevision();
+      await userEvent.click(saveButton());
+
+      expect(await screen.findByRole("alert")).toHaveTextContent(SAVE_REVISION_MESSAGES.unexpected);
+    });
   });
 
   describe("İncelemeye Gönder", () => {

@@ -1,11 +1,21 @@
+import type { CSSProperties, ReactNode } from "react";
 import { formatDate } from "@/shared/format";
 import { MATURITY_LABELS, type Maturity } from "@/shared/product-status";
+import type { RevisionField } from "@/shared/revision/revision-fields";
+import { CopySupportEmail } from "./CopySupportEmail";
+import { Gallery } from "./Gallery";
+import badge from "@/shared/ui/badge.module.css";
+import { buttonClass } from "@/shared/ui/Button";
+import layout from "@/shared/ui/layout.module.css";
+import { toVideoEmbedUrl } from "./video-embed";
+import styles from "./ProductDetail.module.css";
 
 /**
  * ORTAK ÜRÜN DETAY BİLEŞENİ — vitrin ve inceleme önizlemesi aynı bileşeni kullanır (ADR v8 §4.3).
  * Saf bileşendir: veri çekmez, yetki bilmez. Yetki ve durum kontrolü çağıran sunucu kodundadır.
+ * Hangi alanın kime gösterileceğine çağıran karar verir: verilmeyen isteğe bağlı prop'un bölümü çizilmez.
  *
- * TODO: galeri (imzalı URL), bağlantılar, ekip üyeleri, video, destek e-postası (AC-3.1.1-02, AC-3.2.1-*).
+ * Prop adları form alan adlarıyla aynıdır (`support_email`, `video_url`, `links`, `images`).
  */
 export type ProductDetailData = {
   name: string;
@@ -17,20 +27,363 @@ export type ProductDetailData = {
   isArchived: boolean;
 };
 
-export function ProductDetail({ product }: { product: ProductDetailData }) {
+/** Galeri görseli. `url` kısa ömürlü imzalı URL'dir; üretilemediyse `null` ve görsel çizilmez. */
+export type ProductDetailImage = { id: string; url: string | null };
+
+/**
+ * Ürün bağlantısı (`product_links` satırının gösterilen alanları). `label` bağlantı türünün görünen
+ * adıdır (`link_types.label`, ör. "Canlı Demo"): verilirse butonda o yazar, ekibin girdiği başlık
+ * butonun altında her zaman görünen küçük açıklama olur; erişilebilir ad "Canlı Demo – başlık"tır
+ * (AC-3.2.1-01, AC-1.2.2-05; PO kararı, 9 Ara: mobilde "üzerine gelme" yok). Verilmezse butonda başlık yazar.
+ */
+export type ProductDetailLink = { link_type: string; title: string; url: string; label?: string };
+
+/**
+ * Ürün ekibi üyesi. Ürün Sahibi işareti bilinçli olarak YOKTUR: ziyaretçiye Ürün Sahibi bilgisi
+ * dönmez (ADR v8 §2). Adı olmayan üye "Ekip üyesi" olarak gösterilir. Vitrin üye kimliği almaz
+ * (`public_product_members` yalnızca rol etiketi döner, T-028); `user_id` bu yüzden isteğe bağlıdır.
+ */
+export type ProductDetailMember = {
+  user_id?: string;
+  name: string | null;
+  project_role_label: string | null;
+};
+
+/**
+ * Vurgulanabilen alanlar: revizyon ad kümesi (`images` ve `links` dahil) ve ekip.
+ * `platform`, `source`, `partner_id` ve `technologies` yalnızca etiketleri verilince çizilir.
+ */
+export type ProductDetailHighlightField = RevisionField | "members";
+
+export type ProductDetailProps = {
+  product: ProductDetailData;
+  descriptionContent?: ReactNode;
+  images?: readonly ProductDetailImage[];
+  links?: readonly ProductDetailLink[];
+  members?: readonly ProductDetailMember[];
+  video_url?: string | null;
+  support_email?: string | null;
+  /** Platformun görünen adı (`platforms.label`); çağıran sözlükten çözer. */
+  platform_label?: string | null;
+  /**
+   * Kaynağın görünen adı (`sources.label`); çağıran sözlükten çözer. İnceleme önizlemesi verir
+   * (AC-2.2.1-03); verilmezse satır çizilmez.
+   */
+  source_label?: string | null;
+  /** Partnerin görünen adı (`partners.name`); partner yoksa verilmez. */
+  partner_name?: string | null;
+  /**
+   * Teknoloji etiketlerinin görünen adları (`technologies.label`), gösterilecek sırayla; çağıran
+   * sözlükten çözer. Verilmezse ya da boşsa bölüm çizilmez.
+   */
+  technology_labels?: readonly string[];
+  highlightedFields?: readonly ProductDetailHighlightField[];
+  /**
+   * Başlık bloğunun altındaki eylem butonlarının yanına eklenen öğeler (ör. vitrinde "Bağlantıyı
+   * kopyala"). Verilmezse yalnızca ürün bağlantıları çizilir.
+   */
+  actions?: ReactNode;
+};
+
+/**
+ * Bağlantı ve video adreslerinde yalnızca https: çizilir (docs/kararlar.md · B-15); http:,
+ * `javascript:` ve diğer protokoller asla.
+ */
+export function isHttpsUrl(value: string): boolean {
+  try {
+    return new URL(value).protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
+function ChangedBadge() {
+  return <span className={`${badge.badge} ${badge.accent} ${styles.changed}`}>Değişti</span>;
+}
+
+function Highlight({
+  field,
+  highlighted,
+  as: Tag = "div",
+  className,
+  children,
+}: {
+  field: ProductDetailHighlightField;
+  highlighted: ReadonlySet<ProductDetailHighlightField>;
+  as?: "div" | "section";
+  className?: string;
+  children: ReactNode;
+}) {
+  const isHighlighted = highlighted.has(field);
+  // Vurgusuz temel alanlar sarmalanmaz: vitrinin DOM'u değişmez.
+  if (!isHighlighted && Tag === "div") return <>{children}</>;
   return (
-    <article className="stack">
-      {product.isArchived ? <span className="badge">Arşiv</span> : null}
-      <h1>{product.name}</h1>
-      <p>{product.summary}</p>
-      <p className="muted">
-        {product.category}
-        {product.maturity ? ` · ${MATURITY_LABELS[product.maturity]}` : null} · Son güncelleme{" "}
-        {formatDate(product.updatedAt)}
-      </p>
-      {/* TODO: Markdown kütüphanesi seçilince güvenli alt kümeyle HTML'e çevrilecek (ADR v8 §4.1).
-          O zamana kadar düz metin: ham HTML ve betik asla çalıştırılmaz. */}
-      <div style={{ whiteSpace: "pre-line" }}>{product.description}</div>
+    <Tag
+      className={[className, isHighlighted ? styles.highlighted : null].filter(Boolean).join(" ")}
+      data-field={field}
+      data-highlighted={isHighlighted ? "true" : undefined}
+    >
+      {isHighlighted ? <ChangedBadge /> : null}
+      {children}
+    </Tag>
+  );
+}
+
+/**
+ * Bilgi kutusundaki tanım satırı (`<dl>` içinde `<div>` + `<dt>` + `<dd>`). Vurguluysa satır
+ * `data-field` taşır ve "Değişti" rozeti değerin önüne gelir.
+ */
+function InfoRow({
+  field,
+  highlighted,
+  label,
+  children,
+}: {
+  field?: ProductDetailHighlightField;
+  highlighted: ReadonlySet<ProductDetailHighlightField>;
+  label: string;
+  children: ReactNode;
+}) {
+  const isHighlighted = field ? highlighted.has(field) : false;
+  return (
+    <div
+      className={[styles.row, isHighlighted ? styles.highlighted : null].filter(Boolean).join(" ")}
+      data-field={isHighlighted ? field : undefined}
+      data-highlighted={isHighlighted ? "true" : undefined}
+    >
+      <dt>{label}</dt>
+      <dd>
+        {isHighlighted ? <ChangedBadge /> : null}
+        {children}
+      </dd>
+    </div>
+  );
+}
+
+/** Avatar zemini: kişiye göre %18–46 arasından sabit oran (DESIGN.md · Avatar ve katılımcı). */
+function avatarMix(key: string): string {
+  let hash = 0;
+  for (const char of key) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+  return `${18 + (hash % 29)}%`;
+}
+
+function initials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  const letters =
+    parts.length > 1 ? parts[0][0] + parts[parts.length - 1][0] : (parts[0] ?? "?").slice(0, 2);
+  return letters.toLocaleUpperCase("tr-TR");
+}
+
+export function ProductDetail({
+  product,
+  descriptionContent,
+  images,
+  links,
+  members,
+  video_url,
+  support_email,
+  platform_label,
+  source_label,
+  partner_name,
+  technology_labels,
+  highlightedFields,
+  actions,
+}: ProductDetailProps) {
+  const highlighted = new Set(highlightedFields ?? []);
+  const visibleImages =
+    images?.flatMap((image) => (image.url ? [{ id: image.id, url: image.url }] : [])) ?? [];
+  const safeLinks = links?.filter((link) => isHttpsUrl(link.url)) ?? [];
+  // Oynatıcı adresi doğrulanmış YouTube/Loom kimliğinden üretilir; uymayan video çizilmez (AC-3.2.1-02/04).
+  const videoEmbedUrl = toVideoEmbedUrl(video_url);
+  const supportEmail = support_email?.trim() || null;
+  const hasActions = safeLinks.length > 0 || Boolean(actions);
+
+  return (
+    <article className={styles.detail}>
+      <div className={styles.head}>
+        {product.isArchived ? (
+          <span className={`${badge.badge} ${badge.accent} ${styles.archived}`}>Arşiv</span>
+        ) : null}
+        <Highlight field="name" highlighted={highlighted}>
+          <h1>{product.name}</h1>
+        </Highlight>
+        <Highlight field="summary" highlighted={highlighted}>
+          <p className={layout.lead}>{product.summary}</p>
+        </Highlight>
+      </div>
+
+      {hasActions ? (
+        <div className={styles.actions}>
+          {safeLinks.length > 0 ? (
+            <Highlight
+              field="links"
+              highlighted={highlighted}
+              as="section"
+              className={styles.links}
+            >
+              <h2 className="visually_hidden">Bağlantılar</h2>
+              <ul className={styles.link_list}>
+                {safeLinks.map((link, index) => {
+                  const text = link.label?.trim() || link.title;
+                  const description = text === link.title ? null : link.title;
+                  return (
+                    <li key={link.link_type} className={styles.link_item}>
+                      <a
+                        href={link.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        aria-label={description ? `${text} – ${description}` : undefined}
+                        className={buttonClass({ variant: index === 0 ? "primary" : "secondary" })}
+                      >
+                        {text}
+                      </a>
+                      {description ? (
+                        <small className={styles.link_note} aria-hidden="true">
+                          {description}
+                        </small>
+                      ) : null}
+                    </li>
+                  );
+                })}
+              </ul>
+            </Highlight>
+          ) : null}
+          {actions}
+        </div>
+      ) : null}
+
+      <div className={styles.body}>
+        <div className={styles.content}>
+          <Highlight field="description" highlighted={highlighted}>
+            {descriptionContent ?? <div className={styles.plain}>{product.description}</div>}
+          </Highlight>
+
+          {visibleImages.length > 0 ? (
+            <Highlight
+              field="images"
+              highlighted={highlighted}
+              as="section"
+              className={styles.section}
+            >
+              <h2>Görseller</h2>
+              <Gallery images={visibleImages} productName={product.name} />
+            </Highlight>
+          ) : null}
+
+          {videoEmbedUrl ? (
+            <Highlight
+              field="video_url"
+              highlighted={highlighted}
+              as="section"
+              className={styles.section}
+            >
+              <h2>Tanıtım videosu</h2>
+              <div className={styles.video}>
+                <iframe
+                  src={videoEmbedUrl}
+                  title={`${product.name} tanıtım videosu`}
+                  loading="lazy"
+                  allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+                  allowFullScreen
+                  referrerPolicy="strict-origin-when-cross-origin"
+                />
+              </div>
+            </Highlight>
+          ) : null}
+
+          {members && members.length > 0 ? (
+            <Highlight
+              field="members"
+              highlighted={highlighted}
+              as="section"
+              className={styles.section}
+            >
+              <h2>Ürün ekibi</h2>
+              <ul className={styles.members}>
+                {members.map((member, index) => {
+                  const name = member.name ?? "Ekip üyesi";
+                  return (
+                    <li key={member.user_id ?? index} className={styles.member}>
+                      <span
+                        className={styles.avatar}
+                        aria-hidden="true"
+                        style={
+                          { "--avatar-mix": avatarMix(member.user_id ?? name) } as CSSProperties
+                        }
+                      >
+                        {member.name ? initials(member.name) : null}
+                      </span>
+                      <span className={styles.member_text}>
+                        <span className={styles.member_name}>{name}</span>
+                        {member.project_role_label ? (
+                          <span className={styles.member_role}>{member.project_role_label}</span>
+                        ) : null}
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </Highlight>
+          ) : null}
+
+          {supportEmail ? (
+            <Highlight
+              field="support_email"
+              highlighted={highlighted}
+              as="section"
+              className={styles.section}
+            >
+              <h2>Destek</h2>
+              <CopySupportEmail email={supportEmail} />
+            </Highlight>
+          ) : null}
+        </div>
+
+        <aside className={styles.info} aria-labelledby="product-info-title">
+          <h2 id="product-info-title" className={styles.info_title}>
+            Ürün bilgileri
+          </h2>
+          <dl className={styles.list}>
+            <InfoRow field="category" highlighted={highlighted} label="Kategori">
+              {product.category}
+            </InfoRow>
+            {product.maturity ? (
+              <InfoRow highlighted={highlighted} label="Olgunluk">
+                {MATURITY_LABELS[product.maturity]}
+              </InfoRow>
+            ) : null}
+            {platform_label ? (
+              <InfoRow field="platform" highlighted={highlighted} label="Platform">
+                {platform_label}
+              </InfoRow>
+            ) : null}
+            {source_label ? (
+              <InfoRow field="source" highlighted={highlighted} label="Kaynak">
+                {source_label}
+              </InfoRow>
+            ) : null}
+            {partner_name ? (
+              <InfoRow field="partner_id" highlighted={highlighted} label="Partner">
+                {partner_name}
+              </InfoRow>
+            ) : null}
+            <InfoRow highlighted={highlighted} label="Son güncelleme">
+              {formatDate(product.updatedAt)}
+            </InfoRow>
+            {technology_labels && technology_labels.length > 0 ? (
+              <InfoRow field="technologies" highlighted={highlighted} label="Teknolojiler">
+                <ul aria-label="Teknolojiler" className={`${badge.badges} ${styles.tech}`}>
+                  {technology_labels.map((label) => (
+                    <li key={label} className={badge.badge}>
+                      {label}
+                    </li>
+                  ))}
+                </ul>
+              </InfoRow>
+            ) : null}
+          </dl>
+        </aside>
+      </div>
     </article>
   );
 }

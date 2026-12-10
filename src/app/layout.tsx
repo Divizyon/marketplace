@@ -1,8 +1,17 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { Suspense } from "react";
-import { UserMenu } from "@/features/auth/components/UserMenu";
+import { Manrope } from "next/font/google";
+import { THEME_SCRIPT } from "@/shared/ui/theme";
+import { SiteFooter } from "./_components/SiteFooter";
+import { SiteHeader } from "./_components/SiteHeader";
+import styles from "./layout.module.css";
 import "./globals.css";
+
+// Türkçe karakterler için latin-ext şart (DESIGN.md · Tipografi).
+const manrope = Manrope({
+  subsets: ["latin", "latin-ext"],
+  variable: "--font-sans",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
   title: { default: "Divizyon Marketplace", template: "%s · Divizyon Marketplace" },
@@ -11,23 +20,15 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="tr">
+    // data-theme sunucuda yoktur, boyamadan önce istemcide eklenir (DESIGN.md · Tema).
+    <html lang="tr" className={manrope.variable} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
       <body>
-        <header className="site-header">
-          <nav className="container">
-            <Link href="/">
-              <strong>Marketplace</strong>
-            </Link>
-            <div style={{ display: "flex", gap: "1rem", alignItems: "center" }}>
-              <Link href="/products">Ürünlerim</Link>
-              {/* Oturum okuyan kısım Suspense içinde: sayfanın geri kalanı beklemez. */}
-              <Suspense fallback={<span className="muted">…</span>}>
-                <UserMenu />
-              </Suspense>
-            </div>
-          </nav>
-        </header>
-        <main className="container">{children}</main>
+        <SiteHeader />
+        <main className={styles.main}>{children}</main>
+        <SiteFooter />
       </body>
     </html>
   );

@@ -20,13 +20,14 @@ Marketplace ADR v8 repoda tutulmaz; ekibin Drive'ında **Marketplace Sprinti / 0
 - **Görsel işleme:** `sharp`, yalnızca sunucuda (küçültme, EXIF temizliği, kapak kırpma; `docs/kararlar.md` · B-14).
 - **Deploy:** Vercel. **CI:** GitHub Actions.
 - **Yerel geliştirme Docker'sızdır.** Uygulama `dev` projesine publishable key ile bağlanır.
-- **Henüz seçilmedi:** UI bileşen kütüphanesi ve stil yaklaşımı, çalışma anı doğrulama kütüphanesi, Markdown kütüphanesi.
+- **Markdown:** `react-markdown`, güvenli alt kümeyle (`docs/kararlar.md` · B-17). Ortak bileşen `src/shared/product-detail/MarkdownDescription.tsx`; vitrinde sunucuda, ürün formu önizlemesinde istemcide çizilir.
+- **Henüz seçilmedi:** UI bileşen kütüphanesi ve stil yaklaşımı, çalışma anı doğrulama kütüphanesi.
 
 ### Açık konular
 
 Bu konularda varsayım yapma, sor.
 
-- UI bileşen kütüphanesi, çalışma anı doğrulama ve Markdown kütüphaneleri
+- UI bileşen kütüphanesi ve çalışma anı doğrulama kütüphanesi
 - Platform ve kaynak listelerinin değerleri; partner ve teknoloji sözlüklerinin yönetim sorumluları
 - Profil görünürlük izni ve "Marketplace profili" (tanımlı değil)
 - Ürün ekibine ve yeni Ürün Sahibi'ne giden bildirimlerin kanalı; Slack kanalı
@@ -88,9 +89,9 @@ CI her PR'da `npm ci`, lint, typecheck, build ve test çalıştırır. Bir göre
 
 Her oturum TEK bir göreve (ClickUp task) aittir. Kullanıcının verdiği görev dışında hiçbir iş yapma.
 
-**Şema ön kontrolü:** Her görevin planından önce [Marketplace A3 şeması v2.1](docs/veritabani/marketplace-db-tasarimi-v2-1-a3.pdf) belgesini incele. Tablo, görünüm, RPC, RLS veya sözlük kullanan işlerde [teknik envanter v2.1](docs/veritabani/marketplace-db-teknik-envanter-v2-1.pdf) içindeki ilgili nesneleri ve açık kararları da oku.
+**Şema ön kontrolü:** Her görevin planından önce [Marketplace ve ortak Supabase A3 şeması](docs/veritabani/marketplace-ortak-supabase-semasi-a3-2026-12-09.pdf) belgesini incele. Tablo, görünüm, RPC, RLS veya sözlük kullanan işlerde [teknik envanter v2.1](docs/veritabani/marketplace-db-teknik-envanter-v2-1.pdf) içindeki ilgili nesneleri ve açık kararları da oku.
 
-PDF'ler 6 Aralık 2026 tarihli tasarım ve denetim kesitidir. Hedef tasarımı dev'de uygulanmış nesnelerden ayır; kullanacağın ad, imza ve izinleri `divizyon-veri` SQL/migration kayıtları, üretilmiş veritabanı tipleri ve hedef ortama uygulanma kanıtıyla doğrula. Planında belge sürümünü, ilgili nesneleri ve eksik DB bağımlılıklarını belirt. Doğrulanamayan ad veya imzayı tahmin ederek uygulama yazma; eksik sözleşmeyi Tech Lead'e bildir.
+A3 şema 9 Aralık 2026 ortak dev kataloğunu, teknik envanter 6 Aralık 2026 tasarım ve denetim kesitini gösterir. Hedef tasarımı dev'de uygulanmış nesnelerden ayır; kullanacağın ad, imza ve izinleri `divizyon-veri` SQL/migration kayıtları, üretilmiş veritabanı tipleri ve hedef ortama uygulanma kanıtıyla doğrula. Planında belge sürümünü, ilgili nesneleri ve eksik DB bağımlılıklarını belirt. Doğrulanamayan ad veya imzayı tahmin ederek uygulama yazma; eksik sözleşmeyi Tech Lead'e bildir.
 
 Kararlarda önce Marketplace Teknik Dokümantasyon artifact'ını, sonra güncel Drive belgelerini esas al. PDF'lerle çelişen veya erişilemeyen bir karar varsa kullanıcıya bildir.
 
@@ -184,9 +185,17 @@ Dört squad paylaşır.
 - Program İzleme Marketplace verisini yalnızca `pizle_*_v1` görünümlerinden okur. Bu görünümlerin beslendiği alanları değiştiren bir iş görürsen kullanıcıyı uyar.
 - `dev` veritabanı ortaktır: yalnızca **sentetik veri** kullan.
 
+### Dizayn
+
+Arayüz, stil, bileşen, renk, tipografi veya boşluk ile ilgili herhangi bir iş yapmadan önce:
+
+1. Repo kökündeki `DESIGN.md` dosyasını oku ve oradaki kurallara uy.
+2. `DESIGN.md` yoksa veya işin konusunu kapsamıyorsa kendi dizayn kararını verme. Mevcut bileşenlerin kalıbını aynen kullan ve PR açıklamasına "dizayn kararı gerekti: <konu>" yaz.
+3. `DESIGN.md` ile mevcut kod çelişirse `DESIGN.md` geçerlidir. Kodu `DESIGN.md`'ye uydur, ama yalnızca görev kapsamındaki dosyalarda; başka dosyalara dokunma, "Kapsam dışı gözlemler"de listele.
+
 ### Git ve PR
 
-- Dal modeli `dev` / `main`'dir (`docs/kararlar.md` · D-01). Dalını `dev`'den aç, PR'ı `dev`'e aç. `dev` varsayılan dal ve entegrasyon dalıdır; kendi Vercel deploy'u yoktur. `main` demodur (Vercel production). `main`'e yalnızca `dev` → `main` yayın PR'ı (`Yayın: YYYY-AA-GG`) gider; onu DevOps veya QA açar, Tech Lead merge eder. Ara dal ve `prod` dalı yoktur.
+- Dal modeli `dev` / `main`'dir (`docs/kararlar.md` · D-01). Dalını `dev`'den aç, PR'ı `dev`'e aç. `dev` varsayılan dal ve entegrasyon dalıdır; her push'ta Vercel önizlemesi alır (sabit adres `marketplace-git-dev-divizyons-projects.vercel.app`). QA bu adreste sentetik veri kullanır. Önizleme ve demo geçici olarak aynı Supabase projesini kullanır. Ayrı ortam hedefi ADR v8 belgesinde kayıtlıdır. `main` demodur (Vercel production, `marketplace.divizyon.dev`). `main`'e yalnızca `dev` → `main` yayın PR'ı (`Yayın: YYYY-AA-GG`) gider; onu DevOps veya QA açar, Tech Lead merge eder. Ara dal ve `prod` dalı yoktur.
 - Acil düzeltme: `hotfix/CU-<clickup-id>-<kisa-ad>`, yine `dev`'den açılır ve `dev`'e gider. `main`'e doğrudan hotfix yok.
 - Dal adı: `feature/CU-<clickup-id>-<kisa-ad>`. Bu desenlerin dışında dal açılamaz (CI `pr-dal` denetler).
 - PR başlığı: `CU-<clickup-id>: Türkçe kısa açıklama`. CI bu formatı denetler, squash merge'de commit mesajı olur. Commit mesajları Türkçedir; dal içindekiler serbesttir.

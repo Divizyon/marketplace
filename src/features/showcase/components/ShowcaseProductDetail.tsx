@@ -1,0 +1,74 @@
+import { MarkdownDescription } from "@/shared/product-detail/MarkdownDescription";
+import { ProductDetail, type ProductDetailData } from "@/shared/product-detail/ProductDetail";
+import { Breadcrumb } from "@/shared/ui/Breadcrumb";
+import layout from "@/shared/ui/layout.module.css";
+import {
+  getProductLabels,
+  listPublicGallery,
+  listPublicProductLinks,
+  listPublicProductMembers,
+  listPublicProductTechnologies,
+} from "../queries";
+import { CopyLinkButton } from "./CopyLinkButton";
+
+type Props = {
+  productId: string;
+  product: ProductDetailData;
+  platform: string | null;
+  partnerId: string | null;
+  /** Tek tip YouTube/Loom adresi (`toLookup`); yoksa `null`. */
+  videoUrl: string | null;
+  supportEmail: string | null;
+};
+
+/**
+ * Vitrin ürün detayı (T-027, T-028): ortak detay bileşenine vitrin verisini (galeri, platform,
+ * partner, bağlantılar, tanıtım videosu, ekip, destek e-postası) verir. Ürün durumu çağıranda (`toLookup`)
+ * kontrol edilmiştir: yalnızca Yayında ve Arşivlendi. Video da yalnızca bu durumlarda görünür
+ * (AC-3.2.1-02). Olmayan bilgi prop olarak verilmez, bölümü çizilmez (AC-3.2.1-04).
+ * Sprint satırı ürün kaydında sprint alanı olana kadar gösterilmez (PO kararı, 8 Ara).
+ * Kategori okunur adıyla (sözlükte yoksa koduyla), teknoloji etiketleri sözlük sırasıyla
+ * gösterilir (AC-3.1.1-02, TS-F3.1-004).
+ * Ekip yalnızca rol etiketiyle gösterilir: "Ekip üyesi · rol" (AC-3.2.1-03, PO kararı 8–9 Ara).
+ */
+export async function ShowcaseProductDetail({
+  productId,
+  product,
+  platform,
+  partnerId,
+  videoUrl,
+  supportEmail,
+}: Props) {
+  const [gallery, labels, links, members, technologies] = await Promise.all([
+    listPublicGallery(productId),
+    getProductLabels(product.category || null, platform, partnerId),
+    listPublicProductLinks(productId),
+    listPublicProductMembers(productId),
+    listPublicProductTechnologies(productId),
+  ]);
+
+  return (
+    <div className={layout.stack}>
+      <Breadcrumb items={[{ label: "Keşfet", href: "/" }, { label: product.name }]} />
+      <ProductDetail
+        product={{ ...product, category: labels.category ?? product.category }}
+        descriptionContent={<MarkdownDescription source={product.description} />}
+        images={gallery.ok ? gallery.data : undefined}
+        links={links.ok ? links.data : undefined}
+        members={members.ok ? members.data : undefined}
+        video_url={videoUrl}
+        support_email={supportEmail}
+        platform_label={labels.platform}
+        partner_name={labels.partner}
+        technology_labels={technologies.ok ? technologies.data : undefined}
+        actions={<CopyLinkButton />}
+      />
+      {gallery.ok ? null : <p className={`${layout.muted} ${layout.small}`}>{gallery.error}</p>}
+      {links.ok ? null : <p className={`${layout.muted} ${layout.small}`}>{links.error}</p>}
+      {members.ok ? null : <p className={`${layout.muted} ${layout.small}`}>{members.error}</p>}
+      {technologies.ok ? null : (
+        <p className={`${layout.muted} ${layout.small}`}>{technologies.error}</p>
+      )}
+    </div>
+  );
+}

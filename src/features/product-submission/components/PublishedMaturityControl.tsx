@@ -1,7 +1,11 @@
 "use client";
 
 import { startTransition, useActionState, useState, type FormEvent } from "react";
+import { Button } from "@/shared/ui/Button";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
+import form from "@/shared/ui/form.module.css";
+import layout from "@/shared/ui/layout.module.css";
+import { Notice } from "@/shared/ui/Notice";
 import { REVISION_VERSION_FIELDS } from "../revision-schemas";
 import type { MaturityActionState } from "../revision-types";
 import type { MaturityOption } from "../types";
@@ -63,14 +67,12 @@ export function PublishedMaturityControl({
   const showResult = !editedSinceSubmit;
 
   return (
-    <form onSubmit={handleSubmit} className="stack" style={{ maxWidth: "40rem" }} noValidate>
+    <form onSubmit={handleSubmit} className={form.form} noValidate>
       <h2>Olgunluk seviyesi</h2>
-      <p className="muted">Olgunluk seviyesi incelemeye gitmez; kaydedince hemen yansır.</p>
+      <p className={layout.muted}>Olgunluk seviyesi incelemeye gitmez; kaydedince hemen yansır.</p>
       {showResult && state.error ? <ErrorMessage message={state.error} /> : null}
       {showResult && state.success ? (
-        <p role="status" className="muted">
-          Olgunluk seviyesi kaydedildi.
-        </p>
+        <Notice tone="success" role="status" title="Olgunluk seviyesi kaydedildi." />
       ) : null}
       <input type="hidden" name={REVISION_VERSION_FIELDS.productId} value={productId} readOnly />
       <input
@@ -89,13 +91,11 @@ export function PublishedMaturityControl({
         hasLiveEligibleLink={hasLiveEligibleLink}
         error={showResult ? state.fieldErrors?.maturity : undefined}
       />
-      <button
-        type="submit"
-        disabled={selected === saved || pending}
-        style={{ alignSelf: "flex-start" }}
-      >
-        {pending ? "Kaydediliyor…" : "Olgunluğu kaydet"}
-      </button>
+      <div className={form.actions}>
+        <Button variant="secondary" type="submit" disabled={selected === saved || pending}>
+          {pending ? "Kaydediliyor…" : "Olgunluğu kaydet"}
+        </Button>
+      </div>
     </form>
   );
 }

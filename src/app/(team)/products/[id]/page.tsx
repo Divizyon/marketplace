@@ -1,12 +1,25 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { Suspense, type ReactNode } from "react";
+import { cache, Suspense, type ReactNode } from "react";
 import { LockedNotice } from "@/features/product-submission/components/LockedNotice";
 import { ProductEditPanel } from "@/features/product-submission/components/ProductEditPanel";
 import { ProductStatusBar } from "@/features/product-submission/components/ProductStatusBar";
 import { PublishedProductEditor } from "@/features/product-submission/components/PublishedProductEditor";
 import { deleteDraftProduct } from "@/features/product-submission/delete-actions";
 import { getEditMode } from "@/features/product-submission/edit-rules";
+import { listProductImages } from "@/features/product-submission/image-queries";
+import { listProductLinks } from "@/features/product-submission/links-queries";
+import { SubmissionNotice } from "@/features/product-submission/components/SubmissionNotice";
+import { WithdrawSubmissionForm } from "@/features/product-submission/components/WithdrawSubmissionForm";
+import {
+  submitProduct,
+  withdrawSubmission,
+} from "@/features/product-submission/submission-actions";
+import {
+  parseSubmissionNotice,
+  SUBMISSION_NOTICE_PARAM,
+} from "@/features/product-submission/submission-notices";
+import { getTeamSummary } from "@/features/product-submission/submission-queries";
 import { FORM_ANCHOR } from "@/features/product-submission/status-bar";
 import {
   getProductForEdit,
@@ -14,54 +27,89 @@ import {
   hasLiveEligibleLink,
   listProductFormOptions,
 } from "@/features/product-submission/queries";
-import { isProductOwner, requireProductMember } from "@/lib/auth/permissions";
+import {
+  isProductMember,
+  isProductOwner,
+  PRODUCT_MEMBERSHIP_REQUIRED,
+} from "@/lib/auth/permissions";
 import { requireUser } from "@/lib/auth/session";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
+import layout from "@/shared/ui/layout.module.css";
 
-export const metadata: Metadata = { title: "Ürünü düzenle" };
-
-type Params = { params: Promise<{ id: string }> };
+type Params = {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+};
 
 const EDIT_TITLE = "Ürünü düzenle";
 
-export default function EditProductPage({ params }: Params) {
+// generateMetadata ile Content aynı istekte aynı sonucu paylaşır; sorgular bir kez çalışır.
+const loadUser = cache(requireUser);
+const loadMembership = cache(isProductMember);
+const loadProduct = cache(getProductForEdit);
+
+/**
+ * Content Suspense içinde çalıştığı için sekme başlığı ondan önce gönderilir; ürün bulunamazsa
+ * (silinmiş ya da yok) notFound() burada da çağrılır, yoksa 404'te başlık "Ürünü düzenle" kalır
+ * (T-005 · TS-F1.1-051). Kontrol sırası Content ile aynıdır: oturum, üyelik, ürün.
+ */
+export async function generateMetadata({ params }: Params): Promise<Metadata> {
+  const { id } = await params;
+  await loadUser(`/products/${id}`);
+  if (!(await loadMembership(id))) return { title: EDIT_TITLE };
+  const result = await loadProduct(id);
+  if (result.ok && result.data.kind === "not_found") notFound();
+  return { title: EDIT_TITLE };
+}
+
+export default function EditProductPage({ params, searchParams }: Params) {
   return (
-    <section className="stack">
+    <section className={layout.stack_loose}>
       {/* Başlık ürünün durumuna göre değişir; Content içinde. Yüklenirken genel başlık gösterilir,
           böylece sayfada her durumda tam bir h1 olur. */}
       <Suspense
         fallback={
           <>
             <h1>{EDIT_TITLE}</h1>
-            <p className="muted">Yükleniyor…</p>
+            <p className={layout.muted}>Yükleniyor…</p>
           </>
         }
       >
-        <Content params={params} />
+        <Content params={params} searchParams={searchParams} />
       </Suspense>
     </section>
   );
 }
 
-async function Content({ params }: Params) {
+async function Content({ params, searchParams }: Params) {
   const { id } = await params;
-  await requireUser(`/products/${id}`);
+  // Gönderim ve geri çekme sonrası bilgi (T-014); action ?notice= ile yönlendirir.
+  const notice = parseSubmissionNotice((await searchParams)[SUBMISSION_NOTICE_PARAM]);
+  const user = await loadUser(`/products/${id}`);
   // Üyelik kontrolü lib/auth'ta (AC-1.1.2-02); saveDraft kaydederken ayrıca kontrol eder.
-  await requireProductMember(id);
+  if (!(await loadMembership(id))) {
+    return (
+      <>
+        <h1>{EDIT_TITLE}</h1>
+        <ErrorMessage message={PRODUCT_MEMBERSHIP_REQUIRED} />
+      </>
+    );
+  }
 
   // Başlık ürünün durumuna göre değişir (yayındaki ürün: "Yayındaki ürünü güncelle"). Durum
   // çubuğu her modda başlığın altında görünür (T-022, T-023).
   const titled = (title: string, content: ReactNode) => (
     <>
       <h1>{title}</h1>
-      <Suspense fallback={<p className="muted">Durum yükleniyor…</p>}>
+      <Suspense fallback={<p className={layout.muted}>Durum yükleniyor…</p>}>
         <ProductStatusBar productId={id} />
       </Suspense>
+      <SubmissionNotice notice={notice} />
       {content}
     </>
   );
 
-  const result = await getProductForEdit(id);
+  const result = await loadProduct(id);
   if (!result.ok) return titled(EDIT_TITLE, <ErrorMessage message={result.error} />);
   if (result.data.kind === "not_found") notFound();
 
@@ -71,31 +119,61 @@ async function Content({ params }: Params) {
   if (mode === "revision") {
     return titled("Yayındaki ürünü güncelle", <PublishedProductEditor productId={product.id} />);
   }
-  if (mode !== "open") return titled(EDIT_TITLE, <LockedNotice mode={mode} />);
+  if (mode !== "open") {
+    return titled(
+      EDIT_TITLE,
+      <LockedNotice mode={mode}>
+        {/* İncelemedeki ürün: ürün ekibindeki herkes başvuruyu geri çekebilir (AC-1.5.2-05). */}
+        {product.status === "pending_review" ? (
+          <WithdrawSubmissionForm
+            productId={product.id}
+            updatedAt={product.updated_at}
+            action={withdrawSubmission}
+          />
+        ) : null}
+      </LockedNotice>,
+    );
+  }
 
   // Sözlükler, ürünün teknolojileri, "Yayında" olgunluğu için bağlantı bilgisi ve "Sil" düğmesinin
   // görünürlüğü için sahiplik birlikte okunur (silme yetkisi deleteDraftProduct'ta ayrıca denetlenir).
-  const [options, technologies, links, isOwner] = await Promise.all([
+  // Görsellerin imzalı URL'leri üyelik kontrolünden sonra üretilir (ADR v8 §4.3 · önizlemede yetki).
+  // Kontrol listesi (T-013) için kayıtlı bağlantılar (kontrol sonucuyla) ve ekip özeti (üye ve
+  // rolü seçilmemiş üye sayısı). Bu ikisi ve görseller okunamazsa form açık kalır, gönderim kapanır.
+  const [options, technologies, links, isOwner, images, productLinks, team] = await Promise.all([
     listProductFormOptions(),
     getProductTechnologies(id),
     hasLiveEligibleLink(id),
     isProductOwner(id),
+    listProductImages(id),
+    listProductLinks(id),
+    getTeamSummary(id),
   ]);
   if (!options.ok) return titled(EDIT_TITLE, <ErrorMessage message={options.error} />);
   if (!technologies.ok) return titled(EDIT_TITLE, <ErrorMessage message={technologies.error} />);
   if (!links.ok) return titled(EDIT_TITLE, <ErrorMessage message={links.error} />);
+  // Geri çevrilmiş taslakta işaretli alanlar formda kırmızı görünür (AC-1.5.2-04).
+  const markedFields = product.rejection_reason?.trim() ? (product.rejected_fields ?? []) : [];
 
   return titled(
     EDIT_TITLE,
     // Çapa: "Düzenleyip Tekrar Gönder" bağlantısı buraya götürür (AC-2.4.2-02).
-    <div id={FORM_ANCHOR}>
+    <div id={FORM_ANCHOR} className={layout.stack_loose}>
       <ProductEditPanel
+        // Sürüm değişince (gönderim çakışması sonrası yeniden okuma) panel güncel veriyle açılır.
+        key={`${product.id}:${product.updated_at}`}
         productId={product.id}
+        draft_owner_id={user.id}
         status={product.status}
         isOwner={isOwner}
         options={options.data}
         hasLiveEligibleLink={links.data}
+        images={images}
+        links={productLinks}
+        team={team}
+        markedFields={markedFields}
         deleteAction={deleteDraftProduct}
+        submitAction={submitProduct}
         initial={{
           updatedAt: product.updated_at,
           values: {
@@ -105,6 +183,7 @@ async function Content({ params }: Params) {
             category: product.category,
             platform: product.platform,
             source: product.source,
+            sprint_id: product.sprint_id,
             slug: product.slug,
             partner_id: product.partner_id,
             technologies: technologies.data,

@@ -1,5 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { isProductOwner, requireProductMember, requireProductOwner } from "./permissions";
+import {
+  canViewProgramPanel,
+  isProductOwner,
+  isProgramTeam,
+  PROGRAM_TEAM_REQUIRED,
+  requireProductMember,
+  requireProductOwner,
+  requireProgramTeam,
+} from "./permissions";
 
 vi.mock("server-only", () => ({}));
 
@@ -22,6 +30,88 @@ beforeEach(() => {
   query.select.mockReturnValue(query);
   query.eq.mockReturnValue(query);
   requireUser.mockResolvedValue({ id: "user-1" });
+});
+
+describe("requireProgramTeam", () => {
+  it("oturumsuzsa requireUser yönlendirir ve RPC çağrılmaz", async () => {
+    requireUser.mockRejectedValue(new Error("NEXT_REDIRECT"));
+    await expect(requireProgramTeam()).rejects.toThrow("NEXT_REDIRECT");
+    expect(schema).not.toHaveBeenCalled();
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("yetkisizse (false veya null) fırlatır", async () => {
+    rpc.mockResolvedValueOnce({ data: false, error: null });
+    await expect(requireProgramTeam()).rejects.toThrow("Program Ekibine açıktır");
+    rpc.mockResolvedValueOnce({ data: null, error: null });
+    await expect(requireProgramTeam()).rejects.toThrow("Program Ekibine açıktır");
+  });
+
+  it("yetkiliyse çözülür ve ortak.has_permission doğru argümanlarla çağrılır", async () => {
+    rpc.mockResolvedValue({ data: true, error: null });
+    await expect(requireProgramTeam()).resolves.toBeUndefined();
+    expect(requireUser).toHaveBeenCalledOnce();
+    expect(schema).toHaveBeenCalledWith("ortak");
+    expect(rpc).toHaveBeenCalledWith("has_permission", {
+      p_app: "marketplace",
+      p_resource: "products",
+      p_action: "read",
+    });
+  });
+
+  it("RPC hatasında fırlatır ve erişim açılmaz", async () => {
+    rpc.mockResolvedValue({ data: null, error: { message: "bağlantı yok" } });
+    await expect(requireProgramTeam()).rejects.toThrow("Yetki kontrolü yapılamadı: bağlantı yok");
+  });
+});
+
+describe("isProgramTeam", () => {
+  it("oturumsuzsa requireUser yönlendirir ve RPC çağrılmaz", async () => {
+    requireUser.mockRejectedValue(new Error("NEXT_REDIRECT"));
+    await expect(isProgramTeam()).rejects.toThrow("NEXT_REDIRECT");
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("yetkiliyse true döner; ortak.has_permission okuma izniyle çağrılır", async () => {
+    rpc.mockResolvedValue({ data: true, error: null });
+    await expect(isProgramTeam()).resolves.toBe(true);
+    expect(requireUser).toHaveBeenCalledOnce();
+    expect(schema).toHaveBeenCalledWith("ortak");
+    expect(rpc).toHaveBeenCalledWith("has_permission", {
+      p_app: "marketplace",
+      p_resource: "products",
+      p_action: "read",
+    });
+  });
+
+  it("yetkisizse (false veya null) false döner, fırlatmaz", async () => {
+    rpc.mockResolvedValueOnce({ data: false, error: null });
+    await expect(isProgramTeam()).resolves.toBe(false);
+    rpc.mockResolvedValueOnce({ data: null, error: null });
+    await expect(isProgramTeam()).resolves.toBe(false);
+  });
+
+  it("RPC hatasında fırlatır: DB hatası yetki reddi sayılmaz", async () => {
+    rpc.mockResolvedValue({ data: null, error: { message: "bağlantı yok" } });
+    await expect(isProgramTeam()).rejects.toThrow("Yetki kontrolü yapılamadı: bağlantı yok");
+  });
+
+  it("erişim mesajı requireProgramTeam'in metniyle aynıdır", async () => {
+    expect(PROGRAM_TEAM_REQUIRED).toBe("Bu sayfa yalnızca Program Ekibine açıktır.");
+    rpc.mockResolvedValue({ data: false, error: null });
+    await expect(requireProgramTeam()).rejects.toThrow(PROGRAM_TEAM_REQUIRED);
+  });
+});
+
+describe("canViewProgramPanel", () => {
+  it("yalnız yetki doğrulandığında panel bağlantısını açar", async () => {
+    rpc.mockResolvedValueOnce({ data: true, error: null });
+    await expect(canViewProgramPanel()).resolves.toBe(true);
+    rpc.mockResolvedValueOnce({ data: false, error: null });
+    await expect(canViewProgramPanel()).resolves.toBe(false);
+    rpc.mockResolvedValueOnce({ data: null, error: { message: "bağlantı yok" } });
+    await expect(canViewProgramPanel()).resolves.toBe(false);
+  });
 });
 
 describe("requireProductMember", () => {

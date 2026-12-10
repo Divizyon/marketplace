@@ -1,0 +1,84 @@
+/* Üst menü (DESIGN.md · Bileşenler · Üst menü). Açılır paneller bu kutuya göre konumlanır. */
+.header {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: var(--color-panel);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.inner {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  max-width: var(--page-max);
+  margin: 0 auto;
+  padding: var(--space-3) var(--page-x);
+}
+
+/* Logo çevresinde en az yüksekliğin yarısı kadar boşluk (DESIGN.md · Logo). */
+.logo_link {
+  display: inline-flex;
+  flex: none;
+  padding: var(--space-3) 0;
+  color: var(--color-logo);
+}
+.logo {
+  height: 26px;
+  width: auto;
+}
+
+/* Ayırıcı çizgi + "Marketplace". */
+.brand {
+  flex: none;
+  padding-left: var(--space-3);
+  border-left: 1px solid var(--color-border);
+  font-size: var(--text-small);
+  color: var(--color-text-muted);
+}
+
+.nav {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+/* Menü bağlantısı: --color-text-muted; aktif sayfa --color-text + kalıcı Carbon. */
+.nav_link {
+  composes: carbon from "@/shared/ui/carbon.module.css";
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 var(--space-3) 0 var(--space-4);
+  border-radius: var(--radius);
+  color: var(--color-text-muted);
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.nav_link:hover,
+.nav_link[aria-current="page"] {
+  color: var(--color-text);
+  background: var(--color-tint);
+}
+
+/* Ana buton sağda (üst menüde). */
+.actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-left: auto;
+}
+
+@media (max-width: 680px) {
+  .inner {
+    gap: var(--space-2);
+  }
+  .logo {
+    height: 20px;
+  }
+  .brand,
+  .nav {
+    display: none;
+  }
+}

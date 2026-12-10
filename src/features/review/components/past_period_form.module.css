@@ -1,0 +1,12 @@
+/* Geçmiş dönem işareti: bilgi kutusu yüzeyinde tek alanlı form (DESIGN.md · Bilgi kutusu, Form alanı). */
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  max-width: 680px;
+  min-width: 0;
+  padding: var(--space-6);
+  background: var(--color-card);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+}

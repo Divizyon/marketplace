@@ -1,0 +1,91 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { cache, Suspense } from "react";
+import { set_product_past_period } from "@/features/review/actions";
+import { PastPeriodForm } from "@/features/review/components/past_period_form";
+import { ReviewPreview } from "@/features/review/preview/components/ReviewPreview";
+import { getReviewPreview } from "@/features/review/preview/queries";
+import { ResubmissionNotice } from "@/features/review/republish/components/ResubmissionNotice";
+import { get_resubmission_info } from "@/features/review/republish/queries";
+import { isProgramTeam } from "@/lib/auth/permissions";
+import { createClient } from "@/lib/supabase/server";
+import { ErrorMessage } from "@/shared/ui/ErrorMessage";
+import ui from "@/shared/ui/layout.module.css";
+
+/** Önizleme indekslenmez; ürünü herkese açık yapmaz (AC-2.2.1-02). */
+const METADATA: Metadata = { title: "İnceleme önizlemesi", robots: { index: false } };
+
+type Params = { params: Promise<{ id: string }> };
+
+// generateMetadata ile Content aynı istekte aynı sonucu paylaşır; önizleme sorgusu bir kez çalışır.
+const loadPreview = cache(getReviewPreview);
+
+/**
+ * Ürün bulunamazsa notFound() başlık gönderilmeden burada da çağrılır; yoksa 404'te sekme başlığı
+ * "İnceleme önizlemesi" kalır (T-005 · TS-F1.1-051). Program Ekibi olmayan kullanıcıya layout
+ * yetki mesajını gösterir; getReviewPreview onun için fırlatacağından önce yetki sorulur.
+ */
+export async function generateMetadata({ params }: Params): Promise<Metadata> {
+  const { id } = await params;
+  if (!(await isProgramTeam())) return METADATA;
+  const result = await loadPreview(id);
+  if (result.ok && result.data.kind === "not_found") notFound();
+  return METADATA;
+}
+
+/**
+ * İnceleme önizlemesi — US-2.2.1. `id` = `products.id`. Yetki (yalnızca Program Ekibi) ve veri
+ * okuma feature'dadır (getReviewPreview → requireProgramTeam). İstek anında çalışır.
+ */
+export default function ReviewPreviewPage({ params }: Params) {
+  return (
+    <Suspense fallback={<p className={ui.muted}>Yükleniyor…</p>}>
+      <Content params={params} />
+    </Suspense>
+  );
+}
+
+async function Content({ params }: Params) {
+  const { id } = await params;
+  const result = await loadPreview(id);
+
+  if (!result.ok) return <ErrorMessage message={result.error} />;
+  if (result.data.kind === "not_found") notFound();
+  const { preview } = result.data;
+  const resubmission =
+    preview.product.status === "pending_review"
+      ? await get_resubmission_info(preview.product.id)
+      : null;
+
+  return (
+    <div className={ui.stack_loose}>
+      {resubmission?.ok ? <ResubmissionNotice info={resubmission.data} /> : null}
+      <Suspense fallback={<p className={ui.muted}>Geçmiş dönem işareti yükleniyor…</p>}>
+        <PastPeriod productId={preview.product.id} />
+      </Suspense>
+      <ReviewPreview preview={preview} />
+    </div>
+  );
+}
+
+async function PastPeriod({ productId }: { productId: string }) {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .schema("marketplace")
+    .rpc("get_product_past_period", { p_product_id: productId })
+    .maybeSingle();
+
+  if (error) {
+    console.error("[review] geçmiş dönem işareti okuma:", error.message);
+    return <ErrorMessage message="Geçmiş dönem işareti şu an okunamıyor." />;
+  }
+  if (!data) return null;
+
+  return (
+    <PastPeriodForm
+      isMarked={data.is_marked}
+      publishedBeforeProgram={data.published_before_program}
+      action={set_product_past_period.bind(null, productId, data.is_marked)}
+    />
+  );
+}

@@ -1,6 +1,9 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
+import layout from "@/shared/ui/layout.module.css";
+import { Notice } from "@/shared/ui/Notice";
+import { listRevisionImageViews } from "../image-queries";
 import { hasLiveEligibleLink, listProductFormOptions } from "../queries";
 import {
   saveRevision,
@@ -9,9 +12,12 @@ import {
   withdrawRevision,
 } from "../revision-actions";
 import { getRevisionView, toRevisionFormValues, toSavedRevision } from "../revision-form";
+import { removeRevisionImageAction, reorderRevisionGalleryAction } from "../revision-image-actions";
+import { currentRevisionImages } from "../revision-images";
 import { getOpenRevision, getPublishedRevisionValues } from "../revision-queries";
-import { ProductForm } from "./ProductForm";
+import notice from "./notice.module.css";
 import { PublishedMaturityControl } from "./PublishedMaturityControl";
+import { PublishedRevisionWorkspace } from "./PublishedRevisionWorkspace";
 import { WithdrawRevisionDialog } from "./WithdrawRevisionDialog";
 
 /**
@@ -21,6 +27,10 @@ import { WithdrawRevisionDialog } from "./WithdrawRevisionDialog";
  *  - taslak revizyon: yayındaki değerler + revizyonun `changes`'i; kaydet ve incelemeye gönder
  *  - incelemede: form kilitli, "Geri çek"
  * Olgunluk seviyesi ve ürün ekibi incelemesiz, hemen yansır; ikisi formun dışındadır.
+ *
+ * Görseller (T-008 · AC-1.2.1-07) de revizyona girer: ekranda açık revizyonun önerdiği liste,
+ * yoksa yayındaki liste düzenlenir. İmzalı URL'ler sayfanın `requireProductMember` kontrolünden
+ * sonra üretilir (ADR v8 §4.3 · önizlemede yetki). Vitrin onaya kadar yayındaki görselleri gösterir.
  */
 export async function PublishedProductEditor({ productId }: { productId: string }) {
   const [published, open, options, links] = await Promise.all([
@@ -38,12 +48,18 @@ export async function PublishedProductEditor({ productId }: { productId: string 
   const product = published.data.product;
   const revision = open.data;
   const view = getRevisionView(revision);
+  const images = await listRevisionImageViews(
+    currentRevisionImages(product.values.images, revision?.changes),
+  );
 
   return (
     <>
       {view === "pending" && revision ? (
-        <section role="status" className="stack">
-          <h2>Güncelleme incelemede</h2>
+        <Notice
+          tone="info"
+          role="status"
+          title={<h2 className={notice.heading}>Güncelleme incelemede</h2>}
+        >
           <p>
             Program Ekibi karar verene kadar alanlar kilitli; vitrinde yayındaki sürüm görünür.
             Değişiklik yapmak için güncellemeyi geri çekin.
@@ -53,22 +69,21 @@ export async function PublishedProductEditor({ productId }: { productId: string 
             revisionId={revision.id}
             action={withdrawRevision}
           />
-        </section>
+        </Notice>
       ) : (
-        <p className="muted">
-          Değişiklikler kaydedildikten sonra incelemeye gönderilir; onaylanana kadar vitrinde
-          yayındaki sürüm görünür.
+        <p className={layout.lead}>
+          Değişiklikler (görseller dahil) kaydedildikten sonra incelemeye gönderilir; onaylanana
+          kadar vitrinde yayındaki sürüm görünür.
         </p>
       )}
 
       {/* key: gönderim (draft → pending) ve geri çekme (pending → yok) formu yeniden kurar; eski
           başarı mesajı ve revizyon sürümü kalmaz. İlk kayıtta key değişmez ("edit"), form
           kurulmaz ve başarı mesajı görünür kalır. */}
-      <ProductForm
+      <PublishedRevisionWorkspace
         key={view === "pending" && revision ? `pending:${revision.id}` : "edit"}
-        mode="revision"
+        productId={productId}
         options={options.data}
-        newProductId={productId}
         initial={{
           values: toRevisionFormValues(product, revision),
           updatedAt: revision?.updated_at ?? "",
@@ -78,6 +93,8 @@ export async function PublishedProductEditor({ productId }: { productId: string 
           current: toSavedRevision(revision),
           locked: view === "pending",
         }}
+        images={images}
+        imageActions={{ remove: removeRevisionImageAction, reorder: reorderRevisionGalleryAction }}
       />
 
       <PublishedMaturityControl
@@ -89,9 +106,20 @@ export async function PublishedProductEditor({ productId }: { productId: string 
         action={setPublishedMaturity}
       />
 
-      <section className="stack">
+      <section className={layout.stack_tight}>
+        <h2>Bağlantılar ve tanıtım videosu</h2>
+        <p className={layout.muted}>
+          Bağlantı ve video değişiklikleri de bu güncellemeye girer ve birlikte incelemeye
+          gönderilir.
+        </p>
+        <p>
+          <Link href={`/products/${productId}/links`}>Bağlantıları düzenle</Link>
+        </p>
+      </section>
+
+      <section className={layout.stack_tight}>
         <h2>Ürün ekibi</h2>
-        <p className="muted">Ekip değişiklikleri incelemeye gitmez, hemen yansır.</p>
+        <p className={layout.muted}>Ekip değişiklikleri incelemeye gitmez, hemen yansır.</p>
         <p>
           <Link href={`/products/${productId}/team`}>Ürün ekibini yönet</Link>
         </p>

@@ -11,7 +11,7 @@
 
 - [ ] `dev`'deki son push CI'ı (`kontrol`) yeşil
 - [ ] Gereken tüm migration'lar `demo`'ya çıktı (`divizyon-veri` PR linkleri aşağıda)
-- [ ] Bu PR'ın Vercel önizlemesi elle kontrol edildi: <!-- ne denedin? -->
+- [ ] `dev`'in son Vercel deploy'u elle kontrol edildi: <!-- ne denedin? -->
 - [ ] Ortam değişkeni değişikliği yok / varsa Vercel Production'a girildi
 
 ## Migration'lar

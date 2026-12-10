@@ -30,6 +30,7 @@ export function toRevisionFormValues(
     category: merged.category,
     platform: merged.platform,
     source: merged.source,
+    sprint_id: merged.sprint_id,
     partner_id: merged.partner_id,
     support_email: merged.support_email,
     technologies: merged.technologies,

@@ -9,9 +9,10 @@ describe("LockedNotice", () => {
     expect(screen.getByText(/kaydetme yapılamaz/)).toBeInTheDocument();
   });
 
-  it("yayında: bağlantı güncellemesinin sonraki adımda geleceğini söyler", () => {
+  it("güncelleme incelemede: bağlantılar kilitli, geri çekme yolu söylenir (T-009)", () => {
     render(<LockedNotice mode="revision" />);
-    expect(screen.getByText(/bağlantıları henüz buradan güncellenemez/)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Güncelleme incelemede" })).toBeInTheDocument();
+    expect(screen.getByText(/güncellemeyi geri çekin/)).toBeInTheDocument();
     expect(screen.queryByText(/buradan düzenlenmez/)).not.toBeInTheDocument();
   });
 

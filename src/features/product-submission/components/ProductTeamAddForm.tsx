@@ -1,11 +1,26 @@
 "use client";
 
-import { startTransition, useActionState, useState, type FormEvent } from "react";
+import { useSearchParams } from "next/navigation";
+import {
+  startTransition,
+  useActionState,
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
+import { Button } from "@/shared/ui/Button";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
+import form from "@/shared/ui/form.module.css";
+import { WarningIcon } from "@/shared/ui/icons";
+import layout from "@/shared/ui/layout.module.css";
+import { Notice } from "@/shared/ui/Notice";
+import { TEAM_FOCUS_PARAM } from "../submission-checklist";
 import { addTeamMember } from "../team-actions";
-import { TEAM_FIELDS } from "../team-schemas";
+import { parseNewMember, TEAM_FIELDS } from "../team-schemas";
 import type { TeamActionState, TeamField } from "../team-types";
 import type { SelectOption } from "../types";
+import styles from "./ProductTeamAddForm.module.css";
 
 const INITIAL_STATE: TeamActionState = {};
 
@@ -23,8 +38,29 @@ export function ProductTeamAddForm({
   candidates: SelectOption[];
   roles: SelectOption[];
 }) {
+  // Kontrol listesinin ekip maddesinden gelindiyse (?focus=team) "Üye ekle" vurgulanır ve
+  // katılımcı seçimine odaklanılır (T-013 · AC-1.5.1-03, PO 7 Ara).
+  const focused = useSearchParams()?.get(TEAM_FOCUS_PARAM.name) === TEAM_FOCUS_PARAM.value;
+  const userSelect = useRef<HTMLSelectElement>(null);
+  useEffect(() => {
+    if (!focused) return;
+    userSelect.current?.scrollIntoView({ block: "center" });
+    userSelect.current?.focus({ preventScroll: true });
+  }, [focused]);
   const [state, formAction, pending] = useActionState(
-    addTeamMember.bind(null, productId),
+    async (previous: TeamActionState, formData: FormData): Promise<TeamActionState> => {
+      const parsed = parseNewMember(formData, {
+        roles: new Set(roles.map((role) => role.value)),
+        users: new Set(candidates.map((candidate) => candidate.value)),
+      });
+      if (!parsed.ok) return { fieldErrors: parsed.fieldErrors };
+
+      try {
+        return await addTeamMember(productId, previous, formData);
+      } catch {
+        return { error: "Üye şu an eklenemedi. Bağlantınızı kontrol edip tekrar deneyin." };
+      }
+    },
     INITIAL_STATE,
   );
   // Son gönderimden sonra değiştirilen alanın hatası gizlenir (ProductForm ile aynı davranış).
@@ -45,7 +81,7 @@ export function ProductTeamAddForm({
   }
 
   if (candidates.length === 0) {
-    return <p className="muted">Eklenebilecek başka aktif katılımcı yok.</p>;
+    return <p className={layout.muted}>Eklenebilecek başka aktif katılımcı yok.</p>;
   }
 
   const userError = errorFor("user_id");
@@ -55,22 +91,19 @@ export function ProductTeamAddForm({
     <form
       onSubmit={handleSubmit}
       onChange={markEdited}
-      className="stack"
-      style={{ maxWidth: "40rem" }}
+      className={`${form.form} ${styles.add_form}`}
+      data-focused={focused ? true : undefined}
       noValidate
     >
       <h2>Üye ekle</h2>
       {state.error ? <ErrorMessage message={state.error} /> : null}
-      {state.success ? (
-        <p role="status" className="muted">
-          Üye eklendi.
-        </p>
-      ) : null}
+      {state.success ? <Notice tone="success" role="status" title="Üye eklendi." /> : null}
 
-      <div className="field">
+      <div className={form.field}>
         <label htmlFor="team-new-user">Katılımcı</label>
         <select
           id="team-new-user"
+          ref={userSelect}
           name={TEAM_FIELDS.userId}
           defaultValue=""
           aria-invalid={userError ? true : undefined}
@@ -87,13 +120,14 @@ export function ProductTeamAddForm({
           ))}
         </select>
         {userError ? (
-          <span id="team-new-user-error" className="field-error">
-            {userError}
+          <span id="team-new-user-error" className={form.error}>
+            <WarningIcon size={16} />
+            <span>{userError}</span>
           </span>
         ) : null}
       </div>
 
-      <div className="field">
+      <div className={form.field}>
         <label htmlFor="team-new-role">Proje rolü</label>
         <select
           id="team-new-role"
@@ -113,15 +147,18 @@ export function ProductTeamAddForm({
           ))}
         </select>
         {roleError ? (
-          <span id="team-new-role-error" className="field-error">
-            {roleError}
+          <span id="team-new-role-error" className={form.error}>
+            <WarningIcon size={16} />
+            <span>{roleError}</span>
           </span>
         ) : null}
       </div>
 
-      <button type="submit" disabled={pending}>
-        {pending ? "Ekleniyor…" : "Ekibe ekle"}
-      </button>
+      <div className={form.actions}>
+        <Button variant="primary" type="submit" disabled={pending}>
+          {pending ? "Ekleniyor…" : "Ekibe ekle"}
+        </Button>
+      </div>
     </form>
   );
 }

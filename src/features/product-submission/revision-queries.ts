@@ -1,17 +1,22 @@
+import { parseRevisionImages } from "@/shared/revision/revision-image-schema";
+import { parseRevisionLinks } from "@/shared/revision/revision-links-schema";
 import "server-only";
 import type { Json } from "@/lib/database.types";
 import { createClient } from "@/lib/supabase/server";
 import type { ProductStatus } from "@/shared/product-status";
 import { fail, ok, type Result } from "@/shared/result";
+import { normalizeRevisionImages, normalizeRevisionLinks } from "@/shared/revision/revision-diff";
 import {
-  OPEN_REVISION_STATUSES,
   REVISION_FIELDS,
+  isRevisionIdValue,
   revisionFieldKind,
-  type OpenRevisionStatus,
   type RevisionChanges,
   type RevisionField,
+  type RevisionImage,
   type RevisionValues,
-} from "./revision-types";
+} from "@/shared/revision/revision-fields";
+import { isLinkType } from "./links-schemas";
+import { OPEN_REVISION_STATUSES, type OpenRevisionStatus } from "./revision-types";
 
 const OPEN_COLUMNS =
   "id, product_id, status, changes, changed_fields, submitted_at, updated_at" as const;
@@ -45,10 +50,11 @@ const isRevisionField = (key: string): key is RevisionField =>
 
 /**
  * `changes` jsonb'yi ad kümesine göre okur: bilinmeyen anahtar ya da türü uymayan değer atılır.
+ * `images` görsel listesi kuralıyla, `links` bağlantı listesi kuralıyla (shared/revision) okunur.
  * Veritabanındaki biçim bozulsa da ekrana yalnızca beklenen alanlar ulaşır. Atılan her anahtar
  * loglanır (yalnızca revizyon id ve anahtar; değer loglanmaz).
  */
-function readChanges(revisionId: string, json: Json): RevisionChanges {
+function readChanges(revisionId: string, productId: string, json: Json): RevisionChanges {
   if (!json || typeof json !== "object" || Array.isArray(json)) {
     console.error("[product-submission] readChanges: changes nesne değil", { revisionId });
     return {};
@@ -62,10 +68,33 @@ function readChanges(revisionId: string, json: Json): RevisionChanges {
       });
       continue;
     }
+    if (revisionFieldKind(key) === "images") {
+      const images = parseRevisionImages(value, productId);
+      if (images) changes[key] = images;
+      else {
+        console.error("[product-submission] readChanges: geçersiz görsel listesi atıldı", {
+          revisionId,
+        });
+      }
+      continue;
+    }
+    if (revisionFieldKind(key) === "links") {
+      const links = parseRevisionLinks(value);
+      if (links) changes[key] = links;
+      else {
+        console.error("[product-submission] readChanges: geçersiz bağlantı listesi atıldı", {
+          revisionId,
+        });
+      }
+      continue;
+    }
+    const kind = revisionFieldKind(key);
     const valid =
-      revisionFieldKind(key) === "codes"
+      kind === "codes"
         ? Array.isArray(value) && value.every((v) => typeof v === "string")
-        : value === null || typeof value === "string";
+        : kind === "id"
+          ? isRevisionIdValue(value)
+          : value === null || typeof value === "string";
     if (!valid) {
       console.error("[product-submission] readChanges: türü uymayan değer atıldı", {
         revisionId,
@@ -105,7 +134,7 @@ export async function getOpenRevision(productId: string): Promise<Result<OpenRev
     product_id: data.product_id,
     // status: check kısıtlı kolon, üretilen tipte string; sorgu yalnızca açık durumları süzer.
     status: data.status as OpenRevisionStatus,
-    changes: readChanges(data.id, data.changes),
+    changes: readChanges(data.id, data.product_id, data.changes),
     changed_fields: (data.changed_fields ?? []).filter(isRevisionField),
     submitted_at: data.submitted_at,
     updated_at: data.updated_at,
@@ -146,7 +175,7 @@ export async function getLatestRejectedRevision(
 }
 
 const PUBLISHED_COLUMNS =
-  "id, status, updated_at, slug, maturity, name, summary, description, category, platform, source, partner_id, support_email, video_url, product_technologies(technology_code)" as const;
+  "id, status, updated_at, slug, maturity, name, summary, description, category, platform, source, sprint_id, partner_id, support_email, video_url, product_technologies(technology_code), product_images(storage_key, kind, position), product_links(link_type, title, url)" as const;
 
 /** Fark hesabı için ürünün yayındaki değerleri ve revizyona girmeyen alanları. */
 export type PublishedRevisionSource = {
@@ -158,6 +187,7 @@ export type PublishedRevisionSource = {
   slug: string | null;
   /** Revizyona girmez; ayrı ve incelemesiz yazılır. */
   maturity: string | null;
+  /** `values.images` ve `values.links`: yayındaki listeler, kanonik sırayla. */
   values: RevisionValues;
 };
 
@@ -165,7 +195,7 @@ export type PublishedRevisionLookup =
   { kind: "found"; product: PublishedRevisionSource } | { kind: "not_found" };
 
 /**
- * Ürünün `products` ve `product_technologies`'teki (her zaman yayındaki sürüm) değerleri.
+ * Ürünün `products`, `product_technologies`, `product_images` ve `product_links`'teki (her zaman yayındaki sürüm) değerleri.
  * Silinmiş ya da bulunamayan ürün `not_found`. Durum burada süzülmez; çağıran `published`
  * olduğunu denetler. Oturumla çalışır (RLS); yetki kontrolü çağıranda yapılır.
  */
@@ -202,10 +232,25 @@ export async function getPublishedRevisionValues(
         category: data.category,
         platform: data.platform,
         source: data.source,
+        sprint_id: data.sprint_id,
         partner_id: data.partner_id,
         support_email: data.support_email,
         video_url: data.video_url,
         technologies: (data.product_technologies ?? []).map((t) => t.technology_code),
+        images: normalizeRevisionImages(
+          (data.product_images ?? []).map((i) => ({
+            storage_key: i.storage_key,
+            // kind: check kısıtlı kolon, üretilen tipte string (docs/kararlar.md · B-16).
+            kind: i.kind as RevisionImage["kind"],
+            position: i.position,
+          })),
+        ),
+        // Bilinmeyen tür kodu atlanır (links-queries.ts · listProductLinks ile aynı kural).
+        links: normalizeRevisionLinks(
+          (data.product_links ?? []).flatMap((l) =>
+            isLinkType(l.link_type) ? [{ link_type: l.link_type, title: l.title, url: l.url }] : [],
+          ),
+        ),
       },
     },
   });

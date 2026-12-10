@@ -5,7 +5,7 @@ import {
   prepareRevisionFormData,
   toRevisionValues,
 } from "./revision-schemas";
-import { REVISION_FIELDS } from "./revision-types";
+import { REVISION_FIELDS } from "@/shared/revision/revision-fields";
 import type { ProductDraft } from "./types";
 
 const PRODUCT_ID = "00000000-0000-4000-8000-000000000001";
@@ -107,7 +107,7 @@ describe("prepareRevisionFormData", () => {
 });
 
 describe("toRevisionValues", () => {
-  it("ad kümesinin tüm alanlarını doldurur; slug ve maturity taşımaz; video_url yayındaki değer", () => {
+  it("ad kümesinin tüm alanlarını doldurur; slug ve maturity taşımaz; formda olmayanlar taşınır (K-5)", () => {
     const draft: ProductDraft = {
       name: "Ad",
       summary: "Özet",
@@ -117,13 +117,29 @@ describe("toRevisionValues", () => {
       source: "s",
       slug: "adres",
       partner_id: null,
+      sprint_id: null,
       technologies: ["t1"],
       maturity: "beta",
       support_email: null,
     };
-    const values = toRevisionValues(draft, "https://youtu.be/x");
+    const images = [
+      {
+        storage_key:
+          "00000000-0000-4000-8000-000000000001/00000000-0000-4000-8000-000000000002.webp",
+        kind: "cover" as const,
+        position: 0,
+      },
+    ];
+    const links = [
+      { link_type: "live_demo" as const, title: "Demo", url: "https://demo.example.com" },
+    ];
+    const values = toRevisionValues(draft, { video_url: "https://youtu.be/x", images, links });
     expect(Object.keys(values).sort()).toEqual([...REVISION_FIELDS].sort());
     expect(values.video_url).toBe("https://youtu.be/x");
+    expect(values.images).toEqual(images);
+    expect(values.images).not.toBe(images);
+    expect(values.links).toEqual(links);
+    expect(values.links).not.toBe(links);
     expect(values).not.toHaveProperty("slug");
     expect(values).not.toHaveProperty("maturity");
   });

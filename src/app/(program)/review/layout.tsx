@@ -1,0 +1,34 @@
+import Link from "next/link";
+import { Suspense, type ReactNode } from "react";
+import { isProgramTeam, PROGRAM_TEAM_REQUIRED } from "@/lib/auth/permissions";
+import { ErrorMessage } from "@/shared/ui/ErrorMessage";
+import ui from "@/shared/ui/layout.module.css";
+import styles from "./layout.module.css";
+
+export default function ReviewLayout({ children }: { children: ReactNode }) {
+  return (
+    <Suspense fallback={<p className={ui.muted}>Yükleniyor…</p>}>
+      <ReviewPanel>{children}</ReviewPanel>
+    </Suspense>
+  );
+}
+
+/**
+ * Yetki lib/auth'ta (AC-2.1.1-01 · TS-F2.1-002). Girişsiz ziyaretçiyi isProgramTeam /login'e
+ * yönlendirir. Program Ekibi olmayan kullanıcıya alt sayfalar render edilmeden erişim mesajı
+ * gösterilir; yetki sorgusu hatası yetki reddi sayılmaz, hata olarak yükselir.
+ */
+async function ReviewPanel({ children }: { children: ReactNode }) {
+  if (!(await isProgramTeam())) {
+    return <ErrorMessage message={PROGRAM_TEAM_REQUIRED} />;
+  }
+  return (
+    <div className={styles.panel}>
+      <nav aria-label="İnceleme paneli" className={styles.nav}>
+        <Link href="/review">İnceleme kuyruğu</Link>
+        <Link href="/review/published">Yayındaki ürünler</Link>
+      </nav>
+      {children}
+    </div>
+  );
+}

@@ -1,5 +1,6 @@
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import badge from "@/shared/ui/badge.module.css";
 import { FORM_ANCHOR } from "../status-bar";
 import type { StatusBarData } from "../types";
 import { StatusBar } from "./StatusBar";
@@ -14,6 +15,7 @@ const base: StatusBarData = {
   rejection: null,
   unpublish: null,
   revision: null,
+  archive_notice: null,
 };
 const bar = (over: Partial<StatusBarData>) => render(<StatusBar data={{ ...base, ...over }} />);
 
@@ -56,7 +58,7 @@ describe("StatusBar · ana akış (AC-2.4.1-01/02)", () => {
 
   it("arşivlenmiş ürün yan durum rozeti alır, aktif aşama yoktur", () => {
     bar({ status: "archived" });
-    expect(screen.getByText("Arşivlendi", { selector: ".badge" })).toBeInTheDocument();
+    expect(screen.getByText("Arşivlendi", { selector: `.${badge.badge}` })).toBeInTheDocument();
     expect(
       screen.getAllByRole("listitem").some((li) => li.getAttribute("aria-current") === "step"),
     ).toBe(false);
@@ -64,9 +66,24 @@ describe("StatusBar · ana akış (AC-2.4.1-01/02)", () => {
   });
 });
 
+describe("StatusBar · arşivlenen ürünün korunan güncellemesi (AC-2.5.1-04)", () => {
+  it("bildirimi ve arşivlenme tarihini gösterir", () => {
+    bar({ status: "archived", archive_notice: { at: AT } });
+    const notice = screen.getByRole("status");
+    expect(within(notice).getByText("Ürün arşivlendi")).toBeInTheDocument();
+    expect(notice).toHaveTextContent("Taslak olarak korunuyor");
+    expect(notice).toHaveTextContent(AT_TEXT);
+  });
+
+  it("korunan güncelleme yoksa bildirim çıkmaz", () => {
+    bar({ status: "archived" });
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  });
+});
+
 describe("StatusBar · geri çevrilmiş taslak (AC-2.4.1-03)", () => {
   it("Taslak aşamasında 'Geri Çevrildi' etiketi ve gerekçe gösterilir", () => {
-    bar({ rejection: { reason: "Açıklama yetersiz.", fields: ["summary"] } });
+    bar({ rejection: { reason: "Açıklama yetersiz.", fields: ["summary"], decision: null } });
     expect(screen.getByText("Geri Çevrildi")).toBeInTheDocument();
     expect(screen.getByText("Açıklama yetersiz.")).toBeInTheDocument();
     expect(screen.getByText("Özet")).toBeInTheDocument();
@@ -78,9 +95,23 @@ describe("StatusBar · geri çevrilmiş taslak (AC-2.4.1-03)", () => {
   });
 
   it("gerekçe düz metindir: HTML çalışmaz", () => {
-    const { container } = bar({ rejection: { reason: "<b>kalın</b>", fields: null } });
+    const { container } = bar({
+      rejection: { reason: "<b>kalın</b>", fields: null, decision: null },
+    });
     expect(screen.getByText("<b>kalın</b>")).toBeInTheDocument();
     expect(container.querySelector("b")).toBeNull();
+  });
+
+  it("ret notu kimin ve ne zaman geri çevirdiğini gösterir (AC-2.3.2-03)", () => {
+    bar({
+      rejection: {
+        reason: "Açıklama yetersiz.",
+        fields: null,
+        decision: { actor_id: "00000000-0000-4000-8000-0000000000bb", at: "2026-12-08T11:05:00Z" },
+      },
+    });
+    const alert = screen.getByRole("alert");
+    expect(within(alert).getByText(/Geri çeviren: Program Ekibi/)).toHaveTextContent(/14:05/);
   });
 
   it("gerekçesiz taslakta 'Geri Çevrildi' çıkmaz", () => {
@@ -102,7 +133,7 @@ describe("StatusBar · yayındaki ürünün güncellemesi (AC-2.4.1-04)", () => 
       status: "published",
       revision: {
         open_status: null,
-        last_rejection: { reason: "<i>Özet yetersiz.</i>", fields: ["summary"] },
+        last_rejection: { reason: "<i>Özet yetersiz.</i>", fields: ["summary"], decision: null },
       },
     });
     const section = screen.getByRole("region", { name: "Güncelleme" });
@@ -125,7 +156,9 @@ describe("StatusBar · yayından kaldırma uyarısı (AC-2.4.2-01/02)", () => {
 
   it("yan durum rozeti, uyarı, gerekçe (düz metin) ve kaldırma tarihi gösterilir", () => {
     const { container } = bar(unpublished);
-    expect(screen.getByText("Yayından Kaldırıldı", { selector: ".badge" })).toBeInTheDocument();
+    expect(
+      screen.getByText("Yayından Kaldırıldı", { selector: `.${badge.badge}` }),
+    ).toBeInTheDocument();
     const alert = screen.getByRole("alert", { name: "Ürün yayından kaldırıldı" });
     expect(alert).toHaveTextContent("Lisans ihlali.");
     expect(alert).toHaveTextContent("<script>x</script>");

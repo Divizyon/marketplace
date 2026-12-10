@@ -44,6 +44,11 @@ vi.mock("./revision-rpc", () => ({
   setProductMaturity: (...a: unknown[]) => setProductMaturity(...a),
 }));
 
+const checkLink = vi.fn();
+vi.mock("@/shared/link-check/link-check", () => ({
+  checkLink: (type: string, url: string) => checkLink(type, url),
+}));
+
 const { saveRevision, submitRevision, withdrawRevision, setPublishedMaturity } =
   await import("./revision-actions");
 
@@ -87,8 +92,27 @@ const PUBLISHED = {
     support_email: null,
     video_url: "https://youtu.be/x",
     technologies: ["t1"],
+    images: [],
+    links: [{ link_type: "live_demo", title: "Demo", url: "https://demo.example.com" }],
   },
 };
+
+const PROPOSED_LINKS = [
+  {
+    link_type: "play_store",
+    title: "Play",
+    url: "https://play.google.com/store/apps/details?id=x",
+  },
+  { link_type: "source_code", title: "Kod", url: "https://git.example.com/urun" },
+];
+
+const imageKey = (n: number) =>
+  `${PRODUCT_ID}/00000000-0000-4000-8000-${String(n).padStart(12, "0")}.webp`;
+const PROPOSED_IMAGES = [
+  { storage_key: imageKey(1), kind: "cover", position: 0 },
+  { storage_key: imageKey(2), kind: "gallery", position: 1 },
+  { storage_key: imageKey(3), kind: "gallery", position: 2 },
+];
 
 const OPEN_DRAFT = {
   id: REVISION_ID,
@@ -185,9 +209,30 @@ describe("saveRevision", () => {
     expect(state).toMatchObject({ success: true, hasChanges: false });
   });
 
-  it("video_url bu adımda changes'e girmez", async () => {
+  it("formdaki video_url yok sayılır: video bağlantılar ekranından gelir", async () => {
     await saveRevision(empty, productForm({ name: "Yeni Ad", video_url: "https://loom.com/y" }));
     expect(saveProductRevision.mock.calls[0][3]).toEqual({ name: "Yeni Ad" });
+  });
+
+  it("taslaktaki bağlantı ve video önerisi metin kaydında korunur (K-5, T-009)", async () => {
+    getOpenRevision.mockResolvedValue({
+      ok: true,
+      data: {
+        ...OPEN_DRAFT,
+        changes: { links: PROPOSED_LINKS, video_url: null },
+        changed_fields: ["video_url", "links"],
+      },
+    });
+    const state = await saveRevision(
+      empty,
+      productForm({ revision_updated_at: V1, name: "Yeni Ad" }),
+    );
+    expect(saveProductRevision).toHaveBeenCalledWith(SUPABASE, PRODUCT_ID, V1, {
+      name: "Yeni Ad",
+      video_url: null,
+      links: PROPOSED_LINKS,
+    });
+    expect(state.hasChanges).toBe(true);
   });
 
   it("açık revizyon yokken değişiklik yoksa revizyon açmaz", async () => {
@@ -199,6 +244,94 @@ describe("saveRevision", () => {
   it("açık taslakta tüm değişiklikler geri alındıysa boş changes kaydedilir", async () => {
     await saveRevision(empty, productForm({ revision_updated_at: V1 }));
     expect(saveProductRevision).toHaveBeenCalledWith(SUPABASE, PRODUCT_ID, V1, {});
+  });
+
+  describe("görsel önerisi (T-008)", () => {
+    it("taslaktaki images metin kaydında aynen korunur", async () => {
+      getOpenRevision.mockResolvedValue({
+        ok: true,
+        data: { ...OPEN_DRAFT, changes: { images: PROPOSED_IMAGES }, changed_fields: ["images"] },
+      });
+      const state = await saveRevision(
+        empty,
+        productForm({ revision_updated_at: V1, name: "Yeni Ad" }),
+      );
+      expect(saveProductRevision.mock.calls[0][3]).toEqual({
+        name: "Yeni Ad",
+        images: PROPOSED_IMAGES,
+      });
+      expect(state).toMatchObject({ success: true, hasChanges: true });
+    });
+
+    it("metin değişiklikleri geri alınsa da images varsa hasChanges true", async () => {
+      getOpenRevision.mockResolvedValue({
+        ok: true,
+        data: { ...OPEN_DRAFT, changes: { images: PROPOSED_IMAGES }, changed_fields: ["images"] },
+      });
+      const state = await saveRevision(empty, productForm({ revision_updated_at: V1 }));
+      expect(saveProductRevision.mock.calls[0][3]).toEqual({ images: PROPOSED_IMAGES });
+      expect(state).toMatchObject({ success: true, hasChanges: true });
+    });
+
+    it("incelemedeki revizyonun görselleri taşınmaz (kayıt zaten çakışır)", async () => {
+      getOpenRevision.mockResolvedValue({
+        ok: true,
+        data: { ...OPEN_DRAFT, status: "pending", changes: { images: PROPOSED_IMAGES } },
+      });
+      await saveRevision(empty, productForm({ revision_updated_at: V1, name: "Yeni Ad" }));
+      expect(saveProductRevision.mock.calls[0][3]).toEqual({ name: "Yeni Ad" });
+    });
+
+    it("22023: taşınan görsel listesi geçersizse görsel mesajı", async () => {
+      getOpenRevision.mockResolvedValue({
+        ok: true,
+        data: { ...OPEN_DRAFT, changes: { images: PROPOSED_IMAGES }, changed_fields: ["images"] },
+      });
+      saveProductRevision.mockResolvedValue({
+        ok: false,
+        kind: "rpc",
+        error: { code: "22023", message: "görsel dosyası bulunamadı" },
+      });
+      const state = await saveRevision(
+        empty,
+        productForm({ revision_updated_at: V1, name: "Yeni Ad" }),
+      );
+      expect(state.error).toMatch(/görsel listesi geçersiz/);
+    });
+
+    it("22023: taşınan bağlantı/video önerisi geçersizse bağlantı mesajı (#193)", async () => {
+      getOpenRevision.mockResolvedValue({
+        ok: true,
+        data: { ...OPEN_DRAFT, changes: { video_url: null }, changed_fields: ["video_url"] },
+      });
+      saveProductRevision.mockResolvedValue({
+        ok: false,
+        kind: "rpc",
+        error: { code: "22023", message: "Tanıtım videosu geçersiz" },
+      });
+      const state = await saveRevision(
+        empty,
+        productForm({ revision_updated_at: V1, name: "Yeni Ad" }),
+      );
+      expect(state.error).toMatch(/bağlantı ya da video önerisi geçersiz/);
+    });
+
+    it("22023: yalnızca metin değişikliğinde genel mesaj", async () => {
+      saveProductRevision.mockResolvedValue({
+        ok: false,
+        kind: "rpc",
+        error: { code: "22023", message: "x" },
+      });
+      const state = await saveRevision(empty, productForm({ name: "Yeni Ad" }));
+      expect(state.error).toMatch(/kurallara uymuyor/);
+    });
+
+    it("açık revizyon okunamazsa kayıt yapılmaz", async () => {
+      getOpenRevision.mockResolvedValue({ ok: false, error: "Okunamadı." });
+      const state = await saveRevision(empty, productForm({ name: "Yeni Ad" }));
+      expect(state.error).toBe("Okunamadı.");
+      expect(saveProductRevision).not.toHaveBeenCalled();
+    });
   });
 
   it("gönderim seviyesi doğrulama: zorunlu alan ve alt sınır", async () => {
@@ -334,6 +467,92 @@ describe("submitRevision", () => {
     const state = await submitRevision(empty, ref());
     expect(state.error).toMatch(/Gönderilmedi/);
     expect(submitProductRevision).not.toHaveBeenCalled();
+  });
+
+  describe("bağlantı önerisi (T-009 · AC-1.2.2-01, 06)", () => {
+    const withLinks = (links: unknown[]) =>
+      getOpenRevision.mockResolvedValue({
+        ok: true,
+        data: { ...OPEN_DRAFT, changes: { links }, changed_fields: ["links"] },
+      });
+
+    it("önerilen demo/mağaza bağlantısına erişilebiliyorsa gönderilir", async () => {
+      withLinks(PROPOSED_LINKS);
+      checkLink.mockResolvedValue("ok");
+      const state = await submitRevision(empty, ref());
+      expect(checkLink).toHaveBeenCalledExactlyOnceWith(
+        "play_store",
+        "https://play.google.com/store/apps/details?id=x",
+      );
+      expect(state.success).toBe(true);
+    });
+
+    it("demo/mağaza bağlantısı yoksa gönderilmez", async () => {
+      withLinks([PROPOSED_LINKS[1]]);
+      const state = await submitRevision(empty, ref());
+      expect(state.error).toMatch(/en az 1 Canlı Demo, App Store ya da Play Store/);
+      expect(checkLink).not.toHaveBeenCalled();
+      expect(submitProductRevision).not.toHaveBeenCalled();
+    });
+
+    it("hiçbirine erişilemiyorsa gönderilmez", async () => {
+      withLinks(PROPOSED_LINKS);
+      checkLink.mockResolvedValue("failed");
+      const state = await submitRevision(empty, ref());
+      expect(state.error).toMatch(/hiçbirine erişilemedi/);
+      expect(submitProductRevision).not.toHaveBeenCalled();
+    });
+
+    it("bağlantılar değişmediyse kontrol yapılmaz", async () => {
+      await submitRevision(empty, ref());
+      expect(checkLink).not.toHaveBeenCalled();
+      expect(submitProductRevision).toHaveBeenCalledOnce();
+    });
+  });
+
+  it("eksik görsel önerisi (1 kapak, 2–8 galeri) gönderilmez (AC-1.2.1-07)", async () => {
+    getOpenRevision.mockResolvedValue({
+      ok: true,
+      data: {
+        ...OPEN_DRAFT,
+        changes: { images: PROPOSED_IMAGES.slice(0, 2) },
+        changed_fields: ["images"],
+      },
+    });
+    const state = await submitRevision(empty, ref());
+    expect(state.error).toMatch(/1 kapak ve 2–8 galeri/);
+    expect(submitProductRevision).not.toHaveBeenCalled();
+  });
+
+  it("tam görsel önerisi ve yalnızca images değişikliği gönderilir", async () => {
+    getOpenRevision.mockResolvedValue({
+      ok: true,
+      data: { ...OPEN_DRAFT, changes: { images: PROPOSED_IMAGES }, changed_fields: ["images"] },
+    });
+    const state = await submitRevision(empty, ref());
+    expect(state.success).toBe(true);
+  });
+
+  it("veritabanı 22023: önerilen anahtara göre görsel, bağlantı ya da genel mesaj", async () => {
+    const rejected = { ok: false, kind: "rpc", error: { code: "22023", message: "x" } };
+    const withChanges = (changes: Record<string, unknown>) =>
+      getOpenRevision.mockResolvedValueOnce({
+        ok: true,
+        data: { ...OPEN_DRAFT, changes, changed_fields: Object.keys(changes) },
+      });
+    checkLink.mockResolvedValue("ok");
+
+    withChanges({ images: PROPOSED_IMAGES });
+    submitProductRevision.mockResolvedValueOnce(rejected);
+    expect((await submitRevision(empty, ref())).error).toMatch(/1 kapak ve 2–8 galeri/);
+
+    withChanges({ links: PROPOSED_LINKS });
+    submitProductRevision.mockResolvedValueOnce(rejected);
+    expect((await submitRevision(empty, ref())).error).toMatch(/en az 1 Canlı Demo/);
+
+    withChanges({ name: "Yeni Ad" });
+    submitProductRevision.mockResolvedValueOnce(rejected);
+    expect((await submitRevision(empty, ref())).error).toMatch(/görseller \(1 kapak/);
   });
 
   it("sürüm çakışması ve hata", async () => {

@@ -2,7 +2,7 @@
  * Revizyon formunun gizli alanları ve doğrulamaya hazırlık (T-006 · Aşama B). Saf fonksiyonlar:
  * "use server" dosyası (revision-actions.ts) yalnızca async fonksiyon dışa açabildiği için burada.
  */
-import type { RevisionValues } from "./revision-types";
+import type { RevisionValues } from "@/shared/revision/revision-fields";
 import type { ProductDraft } from "./types";
 
 /**
@@ -91,16 +91,16 @@ export function prepareRevisionFormData(formData: FormData, publishedSlug: strin
 }
 
 /**
- * Doğrulanmış form verisinden revizyon değerleri. `video_url` ürün formunda yok (bağlantılar
- * ekranında); bu adımda yayındaki değer verilir, böylece fark çıkmaz ve `changes`'e girmez.
- * Sonraki adım: bağlantılarla birlikte.
- *
- * TODO(T-008/T-009): video_url bağlantı revizyonuyla `changes`'e girdiğinde bu fonksiyon yayındaki
- * değeri değil, gelen değeri almalı; yoksa değişiklik sessizce kaybolur (K-5).
+ * Metin formunun taşımadığı revizyon değerleri: görseller (görsel bölümü), bağlantılar ve tanıtım
+ * videosu (bağlantılar ekranı). Açık taslaktaki öneri, yoksa yayındaki değer verilir; böylece metin
+ * formunun kaydı diğer ekranların önerisini korur, silmez (K-5, T-009).
  */
+export type CarriedRevisionValues = Pick<RevisionValues, "images" | "links" | "video_url">;
+
+/** Doğrulanmış form verisinden revizyon değerleri; formda olmayan alanlar `carried`'dan gelir. */
 export function toRevisionValues(
   draft: ProductDraft,
-  publishedVideoUrl: string | null,
+  carried: CarriedRevisionValues,
 ): RevisionValues {
   return {
     name: draft.name,
@@ -109,9 +109,12 @@ export function toRevisionValues(
     category: draft.category,
     platform: draft.platform,
     source: draft.source,
+    sprint_id: draft.sprint_id,
     partner_id: draft.partner_id,
     support_email: draft.support_email,
-    video_url: publishedVideoUrl,
+    video_url: carried.video_url,
     technologies: draft.technologies,
+    images: [...carried.images],
+    links: [...carried.links],
   };
 }

@@ -15,7 +15,8 @@
  *   - ürünün `updated_at`'ine koşullu (Ö-2, Tech Lead); koşul tutmazsa null → çakışma
  *
  * Tech Lead teyitli (5 Ara): koşul tutmazsa hata yok, null/boş sonuç (withdraw'da false) döner.
- * Hata yalnızca üç durumda: 42501 oturum yok, 22023 geçersiz `changes`, 23514 olgunlukta
+ * Hata yalnızca üç durumda: 42501 oturum yok, 22023 geçersiz `changes` (görsel listesi dahil:
+ * kayıtta biçim/dosya, gönderimde 1 kapak ve 2–8 galeri · T-008), 23514 olgunlukta
  * bağlantısız "Yayında" (setPublishedMaturity kilit mesajına eşler). Diğerleri "rpc" türüne düşer.
  *
  * apply_product_revision(p_revision_id): iç fonksiyon; üretilen tiplerde görünse de uygulama ASLA
@@ -26,7 +27,8 @@ import "server-only";
 import type { PostgrestError } from "@supabase/supabase-js";
 import type { Database, Json } from "@/lib/database.types";
 import type { createClient } from "@/lib/supabase/server";
-import type { RevisionChanges, RevisionVersion } from "./revision-types";
+import type { RevisionChanges } from "@/shared/revision/revision-fields";
+import type { RevisionVersion } from "./revision-types";
 
 type MarketplaceFunctions = Database["marketplace"]["Functions"];
 

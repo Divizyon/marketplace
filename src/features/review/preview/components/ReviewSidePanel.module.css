@@ -1,0 +1,39 @@
+/* Yan panel (DESIGN.md · Bilgi kutusu): card zemini, kenarlık, --radius, --space-6 iç boşluk. */
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  min-width: 0;
+  padding: var(--space-6);
+  background: var(--color-card);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+}
+
+/* Bölüm başlıkları kutu başlığı ölçüsünde. */
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.section h2 {
+  font-size: var(--text-h3);
+  line-height: 1.25;
+}
+.section + .section {
+  padding-top: var(--space-6);
+  border-top: 1px solid var(--color-border);
+}
+
+/* Kontrol ve bağlantı listeleri: işaretsiz, satırlar arası ayırıcı. */
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-small);
+  line-height: 1.5;
+}

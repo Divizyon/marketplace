@@ -1,23 +1,34 @@
 import Link from "next/link";
-import { MATURITY_LABELS } from "@/shared/product-status";
+import {
+  ProductCard as ProductCardContent,
+  productCardOverlayClass,
+} from "@/shared/product-card/ProductCard";
 import type { ShowcaseProduct } from "../types";
 
-/** Saf bileşen: veri çekmez, sadece prop gösterir → kolay test edilir. */
-export function ProductCard({ product }: { product: ShowcaseProduct }) {
+type Props = {
+  product: ShowcaseProduct;
+  /**
+   * Kapağın kısa ömürlü imzalı URL'si (AC-3.3.1-02). `null`: kapak yok ya da okunamadı, kart
+   * yer tutucu çizer. Verilmezse kapak alanı çizilmez.
+   */
+  coverUrl?: string | null;
+};
+
+/**
+ * Vitrin kartı: kartın tamamı tıklanır. Kartın üstünü kaplayan tek bir bağlantı vardır
+ * (DESIGN.md · Ürün kartı · Tıklama); kart içinde başka tıklanabilir öğe yoktur.
+ */
+export function ProductCard({ product, coverUrl }: Props) {
   return (
-    <Link href={`/showcase/${product.slug}`} className="card">
-      {/* TODO: kapak görseli (imzalı URL, 16:9) — medya bucket'ı bekleniyor (2 Ara hedefi kaçtı, yeni tarih belirlenecek; ADR v8 §4.3) */}
-      <h3>{product.name}</h3>
-      <p>{product.summary}</p>
-      <p className="muted">
-        {product.category}
-        {product.maturity ? (
-          <>
-            {" "}
-            · <span className="badge">{MATURITY_LABELS[product.maturity]}</span>
-          </>
-        ) : null}
-      </p>
-    </Link>
+    <ProductCardContent
+      product={coverUrl === undefined ? product : { ...product, coverUrl }}
+      overlay={
+        <Link
+          href={`/showcase/${product.slug}`}
+          className={productCardOverlayClass}
+          aria-label={`${product.name} ürününü incele`}
+        />
+      }
+    />
   );
 }

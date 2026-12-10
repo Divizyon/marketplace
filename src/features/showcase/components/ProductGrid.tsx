@@ -1,12 +1,26 @@
-import { listPublishedProducts } from "../queries";
+import layout from "@/shared/ui/layout.module.css";
+import { load_showcase_grid } from "../grid-actions";
+import { ProductGridContent } from "./ProductGridContent";
 import { ProductGridView } from "./ProductGridView";
 
-/**
- * Veri çeken sunucu bileşeni. Sayfada <Suspense> içinde kullanılır.
- * TODO: filtre/arama/sıralama URL'den (US-3.4.x).
- */
-export async function ProductGrid() {
-  const result = await listPublishedProducts();
+type SearchParams = Promise<{ [key: string]: string | string[] | undefined }>;
 
-  return <ProductGridView result={result} />;
+/** İlk adres sunucuda okunur; böylece betik kapalıyken form ve sonuçlar da çalışır. */
+export async function ProductGrid({ searchParams }: { searchParams: SearchParams }) {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(await searchParams)) {
+    for (const entry of Array.isArray(value) ? value : [value]) {
+      if (entry !== undefined) params.append(key, entry);
+    }
+  }
+
+  const initial = await load_showcase_grid(params.toString());
+  if (!initial.ok) {
+    return (
+      <div className={layout.stack} data-showcase-content>
+        <ProductGridView result={initial} />
+      </div>
+    );
+  }
+  return <ProductGridContent initial={initial.data} />;
 }

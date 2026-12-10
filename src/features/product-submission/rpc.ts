@@ -16,6 +16,12 @@
  *
  * p_technologies SQL'de default'lu ama tipte zorunlu; unutulursa etiketlerin sıfırlanmasını önlemek için.
  * p_maturity ve p_support_email varsayılansız; update alanları ezdiği için gönderilmezse kayıtlı değer silinirdi.
+ *
+ * p_sprint_id (T-001 · divizyon-veri #189, 072000): `bigint default null`, imzanın sonunda. DEFAULT
+ * NULL yüzünden gönderilmezse kayıtlı sprint silinir; bu yüzden tipte zorunlu ve her çağrıda gider.
+ * Kaynak 'sprint_case' değilse DB null yazar; değer varsa başlamış sprint olmalı, değilse 23514.
+ * Yerel tip: üretilen tipte henüz yok (Supabase CLI bu repoda çalıştırılmaz).
+ * TODO(T-001): `npm run db:types` yenilenince `SprintArg` kaldırılacak.
  */
 import "server-only";
 import type { PostgrestError } from "@supabase/supabase-js";
@@ -31,17 +37,21 @@ type WithNullableFields<T> = {
   [K in keyof T]: K extends "p_id" | "p_updated_at" | "p_technologies" ? T[K] : T[K] | null;
 };
 
+/** Yerel tip: `p_sprint_id` (bkz. dosya notu). */
+type SprintArg = { p_sprint_id: number | null };
+
 type DraftProductArgs<F extends DraftProductFunction> = WithNullableFields<
-  MarketplaceFunctions[F]["Args"]
->;
+  Omit<MarketplaceFunctions[F]["Args"], "p_sprint_id">
+> &
+  SprintArg;
 
 export type CreateDraftProductArgs = DraftProductArgs<"create_draft_product">;
 
 export type UpdateDraftProductArgs = DraftProductArgs<"update_draft_product">;
 
 /**
- * Ürün alanları: `p_` önekli, ProductDraft alanlarıyla birebir. `p_technologies`, `p_maturity` ve
- * `p_support_email` zorunlu (bkz. dosya notu).
+ * Ürün alanları: `p_` önekli, ProductDraft alanlarıyla birebir. `p_technologies`, `p_maturity`,
+ * `p_support_email` ve `p_sprint_id` zorunlu (bkz. dosya notu).
  */
 type DraftProductFieldArgs = Omit<CreateDraftProductArgs, "p_id"> & {
   p_technologies: string[];
@@ -57,7 +67,8 @@ function callDraftProductRpc<F extends DraftProductFunction>(
   args: DraftProductArgs<F>,
 ) {
   // Postgres argümanları null bilgisi taşımaz, gen types non-null yazar; taslak alanları null olabilir.
-  return supabase.schema("marketplace").rpc(fn, args as MarketplaceFunctions[F]["Args"]);
+  // p_sprint_id üretilen tipte henüz yok (yerel tip); cast bu farkı da kapatır.
+  return supabase.schema("marketplace").rpc(fn, args as unknown as MarketplaceFunctions[F]["Args"]);
 }
 
 function toFieldArgs(draft: ProductDraft): DraftProductFieldArgs {
@@ -73,6 +84,7 @@ function toFieldArgs(draft: ProductDraft): DraftProductFieldArgs {
     p_technologies: draft.technologies,
     p_maturity: draft.maturity,
     p_support_email: draft.support_email,
+    p_sprint_id: draft.sprint_id,
   };
 }
 

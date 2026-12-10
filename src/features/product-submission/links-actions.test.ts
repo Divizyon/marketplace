@@ -19,7 +19,7 @@ vi.mock("./links-queries", () => ({
 }));
 
 const checkLink = vi.fn();
-vi.mock("./link-check", () => ({
+vi.mock("@/shared/link-check/link-check", () => ({
   checkLink: (type: string, url: string) => checkLink(type, url),
 }));
 
@@ -45,7 +45,20 @@ vi.mock("@/lib/supabase/server", () => ({
   }),
 }));
 
-const { checkProductLinks, saveProductLinks } = await import("./links-actions");
+const getPublishedRevisionValues = vi.fn();
+const getOpenRevision = vi.fn();
+vi.mock("./revision-queries", () => ({
+  getPublishedRevisionValues: (id: string) => getPublishedRevisionValues(id),
+  getOpenRevision: (id: string) => getOpenRevision(id),
+}));
+
+const saveProductRevision = vi.fn();
+vi.mock("./revision-rpc", () => ({
+  saveProductRevision: (...a: unknown[]) => saveProductRevision(...a),
+}));
+
+const { checkProductLinks, checkRevisionLinks, saveProductLinks, saveProductLinksRevision } =
+  await import("./links-actions");
 
 const PRODUCT_ID = "00000000-0000-4000-8000-000000000001";
 const V1 = "2026-12-05T10:00:00.000000+00:00";
@@ -256,5 +269,197 @@ describe("checkProductLinks (AC-1.2.2-03 · B-15)", () => {
     await expect(checkProductLinks(PRODUCT_ID)).resolves.toEqual({ ok: true, data: [] });
     expect(checkLink).not.toHaveBeenCalled();
     expect(rpc).not.toHaveBeenCalled();
+  });
+});
+
+describe("yayındaki ürün · bağlantı revizyonu (T-009 · AC-1.2.2-06)", () => {
+  const REVISION_ID = "00000000-0000-4000-8000-000000000002";
+  const R1 = "2026-12-06T10:00:00.000000+00:00";
+  const R2 = "2026-12-06T10:05:00.000000+00:00";
+  const demo = { link_type: "live_demo", title: "Demo", url: "https://demo.example.com" };
+  const code = { link_type: "source_code", title: "Kod", url: "https://git.example.com/urun" };
+  // Kayıtlı video kanonik biçimdedir (parseVideoUrl); formdaki kısa adres aynı videodur.
+  const VIDEO = "https://www.youtube.com/watch?v=dQw4w9WgXcQ";
+
+  const published = (status = "published") => ({
+    ok: true,
+    data: {
+      kind: "found",
+      product: {
+        id: PRODUCT_ID,
+        status,
+        updated_at: V1,
+        slug: "urun",
+        maturity: "beta",
+        values: {
+          name: "Ürün",
+          video_url: VIDEO,
+          technologies: [],
+          images: [],
+          links: [demo, code],
+        },
+      },
+    },
+  });
+  const draft = (changes: Record<string, unknown>, status = "draft") => ({
+    ok: true,
+    data: {
+      id: REVISION_ID,
+      product_id: PRODUCT_ID,
+      status,
+      changes,
+      changed_fields: Object.keys(changes),
+      submitted_at: null,
+      updated_at: R1,
+    },
+  });
+  const revisionForm = (values: Record<string, string> = {}) => {
+    const fd = valid({
+      "link.play_store.title": "Play",
+      "link.play_store.url": "https://play.google.com/store/apps/details?id=x",
+      ...values,
+    });
+    fd.delete("updated_at");
+    fd.set("revision_updated_at", values.revision_updated_at ?? "");
+    return fd;
+  };
+
+  beforeEach(() => {
+    getPublishedRevisionValues.mockResolvedValue(published());
+    getOpenRevision.mockResolvedValue({ ok: true, data: null });
+    saveProductRevision.mockResolvedValue({ ok: true, data: { id: REVISION_ID, updated_at: R2 } });
+  });
+
+  describe("saveProductLinksRevision", () => {
+    it("canlı tabloya değil taslak revizyona önerilen tam listeyi yazar", async () => {
+      const state = await saveProductLinksRevision(revisionForm());
+      expect(requireProductMember).toHaveBeenCalledWith(PRODUCT_ID);
+      expect(rpc).not.toHaveBeenCalled(); // save_product_links çağrılmaz
+      expect(saveProductRevision).toHaveBeenCalledExactlyOnceWith(
+        expect.anything(),
+        PRODUCT_ID,
+        null,
+        {
+          links: [
+            demo,
+            {
+              link_type: "play_store",
+              title: "Play",
+              url: "https://play.google.com/store/apps/details?id=x",
+            },
+            code,
+          ],
+        },
+      );
+      expect(state).toMatchObject({ success: true, revision_updated_at: R2, hasChanges: true });
+      // Aynı adresli demo bağlantısının yayındaki kontrol sonucu gösterilir; yeni bağlantıda yok.
+      expect(state.links?.map((l) => [l.link_type, l.check_status])).toEqual([
+        ["live_demo", null],
+        ["play_store", null],
+        ["source_code", null],
+      ]);
+    });
+
+    it("açık taslağın diğer anahtarlarını korur, sürümüne koşulludur", async () => {
+      getOpenRevision.mockResolvedValue(draft({ name: "Yeni Ad" }));
+      await saveProductLinksRevision(revisionForm({ revision_updated_at: R1, video_url: "" }));
+      expect(saveProductRevision).toHaveBeenCalledWith(expect.anything(), PRODUCT_ID, R1, {
+        name: "Yeni Ad",
+        video_url: null,
+        links: expect.any(Array),
+      });
+    });
+
+    it("açık revizyon yokken değişiklik yoksa revizyon açmaz", async () => {
+      const fd = valid();
+      fd.delete("updated_at");
+      fd.set("revision_updated_at", "");
+      const state = await saveProductLinksRevision(fd);
+      expect(state.error).toMatch(/kaydedilecek değişiklik yok/);
+      expect(saveProductRevision).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      [
+        "güncelleme incelemede",
+        () => getOpenRevision.mockResolvedValue(draft({}, "pending")),
+        /incelemede/,
+      ],
+      ["sürüm eski", () => getOpenRevision.mockResolvedValue(draft({})), /daha yeni kaydedilmiş/],
+      [
+        "ürün yayında değil",
+        () => getPublishedRevisionValues.mockResolvedValue(published("draft")),
+        /yayında değil/,
+      ],
+    ])("%s → kaydedilmez", async (_label, arrange, message) => {
+      arrange();
+      const state = await saveProductLinksRevision(revisionForm());
+      expect(state.error).toMatch(message);
+      expect(saveProductRevision).not.toHaveBeenCalled();
+    });
+
+    it("doğrulama hatası alanlara döner", async () => {
+      const state = await saveProductLinksRevision(
+        revisionForm({ "link.live_demo.url": "http://demo.example.com" }),
+      );
+      expect(state.fieldErrors).toBeDefined();
+      expect(saveProductRevision).not.toHaveBeenCalled();
+    });
+
+    it("çakışma (boş sonuç ya da 23505) ve geçersiz liste (22023) anlaşılır mesaj", async () => {
+      saveProductRevision.mockResolvedValueOnce({ ok: false, kind: "conflict" });
+      expect((await saveProductLinksRevision(revisionForm())).error).toMatch(
+        /daha yeni kaydedilmiş/,
+      );
+      saveProductRevision.mockResolvedValueOnce({
+        ok: false,
+        kind: "rpc",
+        error: { code: "23505", message: "x" },
+      });
+      expect((await saveProductLinksRevision(revisionForm())).error).toMatch(
+        /daha yeni kaydedilmiş/,
+      );
+      saveProductRevision.mockResolvedValueOnce({
+        ok: false,
+        kind: "rpc",
+        error: { code: "22023", message: "x" },
+      });
+      expect((await saveProductLinksRevision(revisionForm())).error).toMatch(/kurallara uymuyor/);
+    });
+
+    it("geçersiz sürüm metninde yetki ve kayıt yapılmaz", async () => {
+      const state = await saveProductLinksRevision(revisionForm({ revision_updated_at: "dün" }));
+      expect(state.error).toBeDefined();
+      expect(requireProductMember).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("checkRevisionLinks", () => {
+    it("taslaktaki önerilen demo/mağaza bağlantılarını kontrol eder, sonucu yazmaz", async () => {
+      getOpenRevision.mockResolvedValue(
+        draft({
+          links: [
+            { link_type: "app_store", title: "App", url: "https://apps.apple.com/app/id1" },
+            code,
+          ],
+        }),
+      );
+      checkLink.mockResolvedValue("failed");
+      const result = await checkRevisionLinks(PRODUCT_ID);
+      expect(checkLink).toHaveBeenCalledExactlyOnceWith(
+        "app_store",
+        "https://apps.apple.com/app/id1",
+      );
+      expect(rpc).not.toHaveBeenCalled();
+      expect(result).toMatchObject({
+        ok: true,
+        data: [{ link_type: "app_store", check_status: "failed" }],
+      });
+    });
+
+    it("öneri yoksa yayındaki bağlantılar kontrol edilir", async () => {
+      await checkRevisionLinks(PRODUCT_ID);
+      expect(checkLink).toHaveBeenCalledExactlyOnceWith("live_demo", "https://demo.example.com");
+    });
   });
 });

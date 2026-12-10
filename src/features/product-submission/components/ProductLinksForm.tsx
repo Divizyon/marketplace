@@ -1,11 +1,23 @@
 "use client";
 
+import Link from "next/link";
 import { useState, useTransition, type FormEvent } from "react";
+import { Button } from "@/shared/ui/Button";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
+import form from "@/shared/ui/form.module.css";
+import { WarningIcon } from "@/shared/ui/icons";
+import layout from "@/shared/ui/layout.module.css";
+import { Notice } from "@/shared/ui/Notice";
 import { TextField } from "@/shared/ui/TextField";
-import { checkProductLinks, saveProductLinks } from "../links-actions";
+import {
+  checkProductLinks,
+  checkRevisionLinks,
+  saveProductLinks,
+  saveProductLinksRevision,
+} from "../links-actions";
 import {
   isCheckedLinkType,
+  LINK_REVISION_VERSION_FIELDS,
   LINK_TITLE_LIMITS,
   LINK_VERSION_FIELDS,
   linkFieldName,
@@ -19,6 +31,7 @@ import type {
   LinkTypeOption,
   ProductLink,
 } from "../links-types";
+import styles from "./ProductLinksForm.module.css";
 
 type LinkValues = Record<string, { title: string; url: string }>;
 
@@ -42,6 +55,11 @@ const checkedAtFormatter = new Intl.DateTimeFormat("tr-TR", {
  * - Kayıt kontrolü beklemez (B-15): başarılı kayıttan sonra kontrol ayrıca çağrılır, sürerken
  *   "Kontrol ediliyor…" görünür (saklanmaz). "Tekrar kontrol et" aynı kontrolü çalıştırır.
  * - Kayıt hatasında mesaj gösterilir, girilenler korunur, kaydet butonu tekrar denemeye açıktır.
+ *
+ * `revision` verilirse ürün yayındadır (T-009 · AC-1.2.2-06): değişiklik taslak revizyona yazılır,
+ * vitrin onaya kadar yayındaki bağlantıları gösterir. `revision.updatedAt` açık taslağın sürümüdür
+ * (`null` = açık revizyon yok). Kontrol sonucu saklanmaz; gönderim ürün sayfasındaki
+ * "İncelemeye Gönder" ile yapılır.
  */
 export function ProductLinksForm({
   productId,
@@ -49,13 +67,17 @@ export function ProductLinksForm({
   options,
   links,
   videoUrl,
+  revision,
 }: {
   productId: string;
+  /** Taslak üründe ürünün sürümü; yayındaki üründe kullanılmaz (boş). */
   updatedAt: string;
   options: LinkTypeOption[];
   links: ProductLink[];
   videoUrl: string | null;
+  revision?: { updatedAt: string | null };
 }) {
+  const isRevision = revision !== undefined;
   const [values, setValues] = useState<LinkValues>(() =>
     Object.fromEntries(
       options.map(({ value }) => {
@@ -65,7 +87,8 @@ export function ProductLinksForm({
     ),
   );
   const [video, setVideo] = useState(videoUrl ?? "");
-  const [version, setVersion] = useState(updatedAt);
+  const [version, setVersion] = useState(isRevision ? (revision.updatedAt ?? "") : updatedAt);
+  const [hasRevisionChanges, setHasRevisionChanges] = useState(false);
   const [saved, setSaved] = useState<ProductLink[]>(links);
   const [fieldErrors, setFieldErrors] = useState<LinkFieldErrors>({});
   const [error, setError] = useState<string | null>(null);
@@ -103,7 +126,9 @@ export function ProductLinksForm({
     setChecking(true);
     setCheckError(null);
     try {
-      const result = await checkProductLinks(productId);
+      const result = await (isRevision
+        ? checkRevisionLinks(productId)
+        : checkProductLinks(productId));
       if (!result.ok) {
         setCheckError(result.error);
         return;
@@ -138,12 +163,28 @@ export function ProductLinksForm({
 
     startSaving(async () => {
       try {
-        const next = await saveProductLinks(formData);
+        let next: {
+          success?: boolean;
+          error?: string;
+          fieldErrors?: LinkFieldErrors;
+          links?: ProductLink[];
+        };
+        let nextVersion: string | undefined;
+        if (isRevision) {
+          const result = await saveProductLinksRevision(formData);
+          next = result;
+          nextVersion = result.revision_updated_at;
+          if (result.success) setHasRevisionChanges(result.hasChanges === true);
+        } else {
+          const result = await saveProductLinks(formData);
+          next = result;
+          nextVersion = result.updated_at;
+        }
         if (next.fieldErrors) setFieldErrors(next.fieldErrors);
         if (next.error) setError(next.error);
-        if (!next.success || !next.updated_at) return;
+        if (!next.success || !nextVersion) return;
 
-        setVersion(next.updated_at);
+        setVersion(nextVersion);
         const nextLinks = next.links ?? saved;
         setSaved(nextLinks);
         setSuccess(true);
@@ -155,18 +196,51 @@ export function ProductLinksForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="stack" style={{ maxWidth: "40rem" }} noValidate>
+    <form onSubmit={handleSubmit} className={form.form} noValidate>
       {error ? <ErrorMessage message={error} /> : null}
-      {success ? (
-        <p role="status" className="muted">
-          Bağlantılar kaydedildi.
-        </p>
+      {success && !isRevision ? (
+        <Notice tone="success" role="status" title="Bağlantılar kaydedildi." />
+      ) : null}
+      {success && isRevision ? (
+        <Notice
+          tone="success"
+          role="status"
+          title={
+            hasRevisionChanges ? (
+              <>
+                Bağlantı değişiklikleri güncellemeye kaydedildi. İncelemeye göndermek için{" "}
+                <Link href={`/products/${productId}`}>ürün sayfasındaki</Link> &quot;İncelemeye
+                Gönder&quot;i kullanın.
+              </>
+            ) : (
+              "Kaydedildi; bağlantılar ve video yayındaki sürümle aynı."
+            )
+          }
+        />
       ) : null}
 
-      <input type="hidden" name={LINK_VERSION_FIELDS.id} value={productId} readOnly />
-      <input type="hidden" name={LINK_VERSION_FIELDS.updatedAt} value={version} readOnly />
+      {isRevision ? (
+        <>
+          <p className={layout.muted}>
+            Ürün yayında: bağlantı ve video değişiklikleri Program Ekibi&apos;nin incelemesine
+            gider; onaylanana kadar vitrinde yayındaki bağlantılar görünür.
+          </p>
+          <input type="hidden" name={LINK_REVISION_VERSION_FIELDS.id} value={productId} readOnly />
+          <input
+            type="hidden"
+            name={LINK_REVISION_VERSION_FIELDS.revisionUpdatedAt}
+            value={version}
+            readOnly
+          />
+        </>
+      ) : (
+        <>
+          <input type="hidden" name={LINK_VERSION_FIELDS.id} value={productId} readOnly />
+          <input type="hidden" name={LINK_VERSION_FIELDS.updatedAt} value={version} readOnly />
+        </>
+      )}
 
-      <p className="muted">
+      <p className={layout.muted}>
         Her türden en fazla 1 bağlantı ekleyebilirsiniz; adres https:// ile başlamalıdır. İncelemeye
         göndermek için en az 1 çalışan Canlı Demo, App Store ya da Play Store bağlantısı gerekir.
       </p>
@@ -175,7 +249,7 @@ export function ProductLinksForm({
         const current = values[type] ?? { title: "", url: "" };
         const savedLink = saved.find((l) => l.link_type === type);
         return (
-          <fieldset key={type} className="stack" style={{ gap: "0.5rem" }} data-link-type={type}>
+          <fieldset key={type} className={styles.group} data-link-type={type}>
             <legend>{label}</legend>
             <TextField
               label="Başlık"
@@ -207,16 +281,16 @@ export function ProductLinksForm({
             ) : null}
             {current.title || current.url ? (
               <div>
-                <button type="button" onClick={() => clearLink(type)}>
+                <Button variant="text" onClick={() => clearLink(type)}>
                   {label} bağlantısını kaldır
-                </button>
+                </Button>
               </div>
             ) : null}
           </fieldset>
         );
       })}
 
-      <fieldset className="stack" style={{ gap: "0.5rem" }}>
+      <fieldset className={styles.group}>
         <legend>Tanıtım videosu (isteğe bağlı)</legend>
         <TextField
           label="YouTube ya da Loom bağlantısı"
@@ -232,22 +306,22 @@ export function ProductLinksForm({
           }}
           error={fieldErrors[VIDEO_FIELD]}
         />
-        <p className="muted">Dosya yüklenmez; en fazla 1 video eklenebilir.</p>
+        <p className={form.help}>Dosya yüklenmez; en fazla 1 video eklenebilir.</p>
       </fieldset>
 
       {checkError ? <ErrorMessage message={checkError} /> : null}
 
-      <div style={{ display: "flex", gap: "0.5rem" }}>
-        <button type="submit" disabled={saving}>
+      <div className={form.actions}>
+        <Button variant="primary" type="submit" disabled={saving}>
           {saving ? "Kaydediliyor…" : "Bağlantıları kaydet"}
-        </button>
-        <button
-          type="button"
+        </Button>
+        <Button
+          variant="secondary"
           onClick={() => void runCheck()}
           disabled={checking || saving || !hasCheckableLinks}
         >
           Tekrar kontrol et
-        </button>
+        </Button>
       </div>
     </form>
   );
@@ -280,8 +354,9 @@ function CheckStatus({
     <p
       role="status"
       aria-label={`${label} kontrol durumu`}
-      className={failed ? "field-error" : "muted"}
+      className={failed ? form.error : form.help}
     >
+      {failed ? <WarningIcon size={16} /> : null}
       {text}
     </p>
   );

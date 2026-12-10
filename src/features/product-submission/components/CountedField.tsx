@@ -1,7 +1,10 @@
 "use client";
 
 import type { ChangeEvent, ClipboardEvent } from "react";
+import { WarningIcon } from "@/shared/ui/icons";
+import form from "@/shared/ui/form.module.css";
 import { clampToLimit, countChars } from "../schemas";
+import styles from "./CountedField.module.css";
 
 type Props = {
   label: string;
@@ -81,25 +84,26 @@ export function CountedField({
 
   return (
     // `hidden` niteliği .field'ın display kuralına yenilir; alan gizlense de form verisinde kalmalı.
-    <div className="field" style={hidden ? { display: "none" } : undefined}>
-      <div style={{ display: "flex", justifyContent: "space-between", gap: "1rem" }}>
+    <div className={hidden ? `${form.field} ${styles.hidden}` : form.field}>
+      <div className={styles.label_row}>
         <label htmlFor={inputId}>
           {label} ({min}–{max.toLocaleString("tr-TR")} karakter)
         </label>
         {/* Sayaç aria-describedby ile odakta okunur; her tuşta duyurulmaz. */}
-        <span id={counterId} className="muted">
+        <span id={counterId} className={styles.counter}>
           {count}/{max}
         </span>
       </div>
       {multiline ? <textarea rows={rows} {...shared} /> : <input type="text" {...shared} />}
       {count >= max ? (
-        <p role="status" className="muted">
+        <p role="status" className={form.help}>
           Azami karakter sayısına ulaşıldı.
         </p>
       ) : null}
       {error ? (
-        <p id={errorId} className="field-error">
-          {error}
+        <p id={errorId} className={form.error}>
+          <WarningIcon size={16} />
+          <span>{error}</span>
         </p>
       ) : null}
     </div>

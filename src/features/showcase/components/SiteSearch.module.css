@@ -1,0 +1,98 @@
+/* Arama (DESIGN.md · Bileşenler · Arama). */
+.root {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 420px;
+}
+
+/* Masaüstü: kutu --color-card, kenarlık, --radius, en az 40px; solda arama ikonu. */
+.form {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+  background: var(--color-card);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+}
+/* Odakta kutunun kenarlığı --color-brand + 1px halka; iç alanın outline'ı kaldırılır. */
+.form:focus-within {
+  border-color: var(--color-brand);
+  box-shadow: 0 0 0 1px var(--color-brand);
+}
+
+.icon {
+  position: absolute;
+  left: var(--space-3);
+  color: var(--color-text-muted);
+  pointer-events: none;
+}
+
+.input {
+  flex: 1;
+  min-width: 0;
+  min-height: 38px;
+  padding: 0 var(--space-3) 0 40px;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius);
+  font-size: var(--text-body);
+}
+.input:focus-visible {
+  outline: none;
+}
+.input::-webkit-search-cancel-button {
+  display: none;
+}
+
+/* Mobil ikon butonu ve kapat butonu masaüstünde yok. */
+.toggle,
+.close {
+  display: none;
+}
+
+@media (max-width: 680px) {
+  .root {
+    flex: 0 0 auto;
+  }
+  .toggle {
+    display: inline-flex;
+  }
+  /* Menünün altında tam genişlik arama alanı; üst menü konumlu kapsayıcıdır. */
+  .form {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    z-index: 20;
+    gap: var(--space-2);
+    padding: var(--space-2) var(--page-x);
+    background: var(--color-panel);
+    border: 0;
+    border-bottom: 1px solid var(--color-border);
+    border-radius: 0;
+  }
+  .form:focus-within {
+    border-color: var(--color-border);
+    box-shadow: none;
+  }
+  .form[data-open="false"] {
+    display: none;
+  }
+  .icon {
+    left: calc(var(--page-x) + var(--space-3));
+  }
+  .input {
+    background: var(--color-card);
+    border: 1px solid var(--color-border);
+    min-height: 40px;
+  }
+  .input:focus-visible {
+    outline: 2px solid var(--color-brand);
+    outline-offset: 0;
+  }
+  .close {
+    display: inline-flex;
+    flex: none;
+  }
+}
