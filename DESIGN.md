@@ -54,7 +54,7 @@ Bu dosya Marketplace arayüzünün **tek görsel kaynağıdır**. Renk, yazı, b
 - Seçim `localStorage` içinde `marketplace_theme` anahtarıyla saklanır. Değerler: `light`, `dark`; anahtarın olmaması "sistem" demektir.
 - Seçim `<html data-theme="light|dark">` ile uygulanır. `data-theme` yoksa sistem ayarı geçerlidir.
 - Sayfa ilk açılırken yanlış temanın görünüp değişmesini (flash) önlemek için tema **boyamadan önce** küçük bir satır içi betikle ayarlanır.
-- Tema seçici üç seçeneklidir: **Sistem / Açık / Koyu**. Yeri (PO kararı, T-096): oturum açmış kullanıcı için **Profilim** menüsü; ayrıca herkes, giriş yapmamış ziyaretçi dahil, **alt bilgideki** seçiciyi kullanır. Sayfadaki seçiciler aynı seçimi gösterir.
+- Tema seçici üç seçeneklidir: **Sistem / Açık / Koyu**. Yeri (PO kararı, T-096): oturum açmış kullanıcı için **Profilim** menüsü; ayrıca herkes, giriş yapmamış ziyaretçi dahil, **alt bilgideki** seçiciyi kullanır. Sayfadaki seçiciler aynı seçimi gösterir. Seçici bir radyo grubudur: Tab seçili seçeneğe gelir, ok tuşları ve Home/End seçimi değiştirir.
 - Kod: `src/shared/ui/theme.ts` (boyamadan önce çalışan betik ve anahtar), `src/shared/ui/ThemeSwitcher.tsx` (seçici). Aşağıdaki örnekler bu dosyaların özüdür.
 
 ### Kod
@@ -787,7 +787,7 @@ Yer tutucu deseni:
 
 - Onay pencereleri (yayından kaldır, arşivle, geri çevir onayı) yerel `<dialog>` ile yazılır.
 - Zemin `--color-card`, kenarlık, `--radius-lg`, `--shadow-popover`, iç boşluk `--space-6`, en fazla 680px. Arka perde `color-mix(in srgb, var(--color-bg) 70%, transparent)`.
-- Pencerede tek ana buton (pencerenin asıl eylemi, tehlikeli olsa da); "Vazgeç" en sonda metin butonu.
+- Pencerede tek ana buton: pencerenin asıl eylemi, silme ve geri çekme gibi tehlikeli eylemler dahil. Pencereyi açan buton sayfada ikincil ya da metin butonu kalır. "Vazgeç" en sonda metin butonu.
 
 ### Tablo
 

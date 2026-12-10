@@ -1,6 +1,6 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useSyncExternalStore, type KeyboardEvent } from "react";
 import styles from "./segmented.module.css";
 import { THEME_STORAGE_KEY } from "./theme";
 
@@ -42,16 +42,40 @@ function applyTheme(choice: ThemeChoice) {
   window.dispatchEvent(new Event(THEME_EVENT));
 }
 
-/** Tema seçici: Sistem / Açık / Koyu (DESIGN.md · Tema). */
+const KEY_STEP: Record<string, number> = {
+  ArrowRight: 1,
+  ArrowDown: 1,
+  ArrowLeft: -1,
+  ArrowUp: -1,
+};
+
+/**
+ * Tema seçici: Sistem / Açık / Koyu (DESIGN.md · Tema). Radyo grubu klavye düzeniyle çalışır:
+ * Tab grubun seçili seçeneğine gelir, oklar ve Home/End seçimi değiştirip odağı taşır.
+ */
 export function ThemeSwitcher({ className }: { className?: string }) {
   // Sunucuda seçim bilinmez; "Sistem" gösterilir, istemcide gerçek seçimle güncellenir.
   const choice = useSyncExternalStore(subscribe, readChoice, () => "system" as ThemeChoice);
+
+  function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    const current = OPTIONS.findIndex((o) => o.value === choice);
+    let next: number;
+    if (event.key === "Home") next = 0;
+    else if (event.key === "End") next = OPTIONS.length - 1;
+    else if (event.key in KEY_STEP)
+      next = (current + KEY_STEP[event.key] + OPTIONS.length) % OPTIONS.length;
+    else return;
+    event.preventDefault();
+    applyTheme(OPTIONS[next].value);
+    event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="radio"]')[next]?.focus();
+  }
 
   return (
     <div
       role="radiogroup"
       aria-label="Tema"
       className={[styles.segmented, className].filter(Boolean).join(" ")}
+      onKeyDown={onKeyDown}
     >
       {OPTIONS.map((o) => (
         <button
@@ -59,6 +83,7 @@ export function ThemeSwitcher({ className }: { className?: string }) {
           type="button"
           role="radio"
           aria-checked={choice === o.value}
+          tabIndex={choice === o.value ? 0 : -1}
           className={styles.option}
           onClick={() => applyTheme(o.value)}
         >

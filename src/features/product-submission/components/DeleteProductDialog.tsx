@@ -49,10 +49,10 @@ export function DeleteProductDialog({
             Ürünlerim listesinden kalkar.
           </p>
           {state.error ? <ErrorMessage message={state.error} /> : null}
-          {/* Silme tehlikeli eylemdir: ikincil kalır (DESIGN.md · Buton). */}
+          {/* Pencerenin asıl eylemi tehlikeli olsa da ana butondur (DESIGN.md · Pencere). */}
           <div className={form.actions}>
             <Button
-              variant="secondary"
+              variant="primary"
               disabled={pending}
               onClick={() => startTransition(() => formAction())}
             >
