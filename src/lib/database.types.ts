@@ -949,6 +949,7 @@ export type Database = {
           published_at: string | null
           slug: string | null
           source: string | null
+          sprint_id: number | null
           status: string | null
           summary: string | null
           support_email: string | null
@@ -968,6 +969,7 @@ export type Database = {
           published_at?: string | null
           slug?: string | null
           source?: string | null
+          sprint_id?: number | null
           status?: string | null
           summary?: string | null
           support_email?: string | null
@@ -986,6 +988,7 @@ export type Database = {
           published_at?: string | null
           slug?: string | null
           source?: string | null
+          sprint_id?: number | null
           status?: string | null
           summary?: string | null
           support_email?: string | null
