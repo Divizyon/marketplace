@@ -9,7 +9,7 @@ import type { SelectOption } from "../types";
 
 const INITIAL_STATE: TeamActionState = {};
 
-/** Ad, aktif katılımcı listesinde yoksa "Ekip üyesi" (team-types.ts · name). */
+/** Ad okunamadıysa "Ekip üyesi" (team-types.ts · name). */
 export function memberDisplayName(member: Pick<ProductTeamMember, "name">) {
   return member.name ?? "Ekip üyesi";
 }

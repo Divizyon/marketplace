@@ -5,7 +5,6 @@ import {
   useActionState,
   useEffect,
   useEffectEvent,
-  useLayoutEffect,
   useState,
   type FormEvent,
   type ReactNode,
@@ -40,6 +39,7 @@ import type {
   SelectOption,
 } from "../types";
 import { isNetworkError, useDraftAutosave } from "../useDraftAutosave";
+import { useUnsavedChangesGuard } from "../useUnsavedChangesGuard";
 import { CountedField } from "./CountedField";
 import { MaturityField } from "./MaturityField";
 import { SubmitRevisionForm } from "./SubmitRevisionForm";
@@ -221,7 +221,6 @@ export function ProductForm({
   const [technologies, setTechnologies] = useState<string[]>(values?.technologies ?? []);
   const [maturity, setMaturity] = useState(values?.maturity ?? "");
   // Çıkış uyarısı yalnızca düzenlemede (AC-1.1.2-07): son başarılı kayıttan sonra değişiklik var mı.
-  // shortcut: yalnızca sekme kapatma/yenileme yakalanır, uygulama içi link tıklaması yakalanmaz (Next.js App Router'da olay yok); istenirse tıklama yakalama eklenir.
   const [revisionDirty, setRevisionDirty] = useState(false);
   const [revisionEditVersion, setRevisionEditVersion] = useState(0);
   const [submittedRevisionVersion, setSubmittedRevisionVersion] = useState(0);
@@ -251,12 +250,7 @@ export function ProductForm({
       });
     }
   }
-  useLayoutEffect(() => {
-    if ((!initial && !draft_owner_id) || !dirty) return;
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [initial, draft_owner_id, dirty]);
+  useUnsavedChangesGuard(Boolean(initial || draft_owner_id) && dirty);
   // Yalnızca taslak modunda (#45): revizyonun kayıt sonucu taslak sürümü değildir.
   useEffect(() => {
     if (!isRevision && state.success && state.product) onSaved?.(state.product);

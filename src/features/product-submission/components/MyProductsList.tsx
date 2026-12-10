@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import Link from "next/link";
 import { formatDate } from "@/shared/format";
 import { PRODUCT_STATUS_LABELS, type ProductStatus } from "@/shared/product-status";
@@ -33,6 +34,15 @@ function NewProductLink({ canCreate }: { canCreate: boolean }) {
     </div>
   );
 }
+
+// Sabit 16:9 kutu: kapaklı ve kapaksız kart aynı yeri tutar, düzen kaymaz (shared/product-card ile aynı kalıp).
+const THUMB: CSSProperties = {
+  display: "block",
+  width: "6rem",
+  aspectRatio: "16 / 9",
+  objectFit: "cover",
+  borderRadius: "0.25rem",
+};
 
 const nameId = (id: string) => `product-${id}-name`;
 
@@ -88,7 +98,18 @@ export function MyProductsList({ items, total, status, page, canCreate, deleted 
           {items.map((p) => (
             <li key={p.id}>
               <Link href={`/products/${p.id}`} className="card">
-                {/* TODO: kapak küçük görseli (imzalı URL) — medya bucket'ı hazır değil (ADR v8 §4.3) */}
+                {p.cover_url ? (
+                  // İmzalı URL kısa ömürlü ve dış kaynaklı: next/image optimizasyonu kullanılmaz.
+                  // Ürün adı başlıkta okunduğu için görsel süs olarak işaretlenir.
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={p.cover_url} alt="" loading="lazy" style={THUMB} />
+                ) : (
+                  <div
+                    aria-hidden="true"
+                    data-testid="cover-placeholder"
+                    style={{ ...THUMB, background: "var(--border)" }}
+                  />
+                )}
                 <h3 id={nameId(p.id)}>{p.name || "Adsız Taslak"}</h3>
                 <p className="muted">
                   {p.category}

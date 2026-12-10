@@ -37,9 +37,9 @@ Dosyalar: `team-*.ts`, `components/ProductTeam*.tsx`, sayfa `app/(team)/products
   üye) ve `42501` (yetki) ayrı mesaja çevriliyor (`team-actions.ts · toMessage`).
 - Aktif katılımcı listesi: 'program' uygulamasının 'katilimci' rolü (divizyon-veri #9) + `is_active = true`;
   Mentor ve Program Ekibi girmez. Süzme veritabanı fonksiyonundadır.
-- Üye adları yalnızca aktif katılımcı listesinden eşlenir; sonradan pasifleşen ya da rolü kalkan üye
-  "Ekip üyesi" görünür.
-  Üye adlarını da döndüren bir fonksiyon gerekip gerekmediği Tech Lead'e soruldu.
+- Üye adları `ortak.users`'tan üye kimlikleriyle okunur (salt okuma, oturum açan herkes okur); aktif
+  katılımcı listesinde olmayan üye de (Ürün Sahibi dahil) adıyla görünür (QA TS-F1.3-001, PO kararı).
+  "Ekip üyesi" yalnızca ad okunamazsa görünür. Vitrin ve detay sayfasındaki gösterim değişmez.
 - Düzenleme ekranından (`app/(team)/products/[id]/page.tsx`, T-003) bu sayfaya bağlantı T-003 tarafında
   eklenecek.
 
