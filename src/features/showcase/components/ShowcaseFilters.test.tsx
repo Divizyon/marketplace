@@ -2,9 +2,33 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { FilterOptions, ShowcaseQuery } from "../types";
 import { ShowcaseFilters } from "./ShowcaseFilters";
+import { SiteSearch } from "./SiteSearch";
 
 const push = vi.fn();
 vi.mock("../safe-navigation", () => ({ useSafeNavigate: () => push }));
+
+// Arama kutusu üst menüdedir (SiteSearch); vitrin sayfasında olduğumuzu varsayıyoruz.
+const routerPush = vi.fn();
+vi.mock("next/navigation", () => ({
+  usePathname: () => "/",
+  useSearchParams: () => new URLSearchParams(),
+  useRouter: () => ({ push: routerPush }),
+}));
+
+/** Üst menüdeki arama kutusu ile vitrin filtre formu birlikte: sayfadaki gibi. */
+function Showcase({ options, query }: { options: FilterOptions; query: ShowcaseQuery }) {
+  return (
+    <>
+      <SiteSearch />
+      <ShowcaseFilters options={options} query={query} />
+    </>
+  );
+}
+
+/** Filtre çubuğu "Filtreler" düğmesiyle açılır (DESIGN.md · Filtre). */
+function openFilters() {
+  fireEvent.click(screen.getByText("Filtreler"));
+}
 
 const options: FilterOptions = {
   category: [
@@ -43,6 +67,7 @@ const empty: ShowcaseQuery = {
 
 beforeEach(() => {
   push.mockClear();
+  routerPush.mockClear();
 });
 
 afterEach(() => {
@@ -51,7 +76,8 @@ afterEach(() => {
 
 describe("ShowcaseFilters", () => {
   it("filtreleri ve üç sıralama seçeneğini gösterir; seçeneği olmayan filtreyi gizler", () => {
-    render(<ShowcaseFilters options={options} query={empty} />);
+    render(<Showcase options={options} query={empty} />);
+    openFilters();
 
     expect(screen.getByRole("group", { name: "Kategori" })).toBeVisible();
     expect(screen.getByRole("group", { name: "Olgunluk Seviyesi" })).toBeVisible();
@@ -63,6 +89,15 @@ describe("ShowcaseFilters", () => {
       "Son Güncellenen",
       "Ada Göre (A–Z)",
     ]);
+  });
+
+  it("filtre çubuğu kapalı başlar, Filtreler düğmesi etkin filtre sayısını gösterir", () => {
+    render(<Showcase options={options} query={{ ...empty, category: ["web"], sprint: ["7"] }} />);
+
+    expect(screen.getByRole("group", { name: "Kategori" })).not.toBeVisible();
+    expect(screen.getByText("Filtreler")).toHaveTextContent("Filtreler, etkin filtre: 2");
+    openFilters();
+    expect(screen.getByRole("group", { name: "Kategori" })).toBeVisible();
   });
 
   it("adresteki seçimleri işaretli gösterir", () => {
@@ -81,7 +116,7 @@ describe("ShowcaseFilters", () => {
   });
 
   it("kutu işaretlenince adresi hemen günceller ve geçmişe ekler (AC-3.4.1-01, -03)", () => {
-    render(<ShowcaseFilters options={options} query={{ ...empty, category: ["web"] }} />);
+    render(<Showcase options={options} query={{ ...empty, category: ["web"] }} />);
 
     fireEvent.click(screen.getByRole("checkbox", { name: "Mobil" }));
 
@@ -91,7 +126,7 @@ describe("ShowcaseFilters", () => {
   });
 
   it("işaret kaldırılınca ve sıralama değişince yeni adrese gider", () => {
-    render(<ShowcaseFilters options={options} query={{ ...empty, maturity: ["beta"] }} />);
+    render(<Showcase options={options} query={{ ...empty, maturity: ["beta"] }} />);
 
     fireEvent.click(screen.getByRole("checkbox", { name: "Beta" }));
     expect(push).toHaveBeenLastCalledWith("/", { scroll: false });
@@ -103,7 +138,7 @@ describe("ShowcaseFilters", () => {
   });
 
   it("seçim ya da sıralama değişince 1. sayfaya döner", () => {
-    render(<ShowcaseFilters options={options} query={{ ...empty, category: ["web"], page: 3 }} />);
+    render(<Showcase options={options} query={{ ...empty, category: ["web"], page: 3 }} />);
 
     fireEvent.click(screen.getByRole("checkbox", { name: "Mobil" }));
     expect(push).toHaveBeenLastCalledWith("/?category=web&category=mobile", { scroll: false });
@@ -134,7 +169,7 @@ describe("ShowcaseFilters", () => {
   });
 
   it("sprint grubu kaynak seçiminden bağımsız görünür, en yeni sprint önce gelir (T-061)", () => {
-    render(<ShowcaseFilters options={options} query={empty} />);
+    render(<Showcase options={options} query={empty} />);
 
     const group = screen.getByRole("group", { name: "Sprint" });
     expect(group).toHaveTextContent("Yalnızca kaynağı Sprint case olan ürünler listelenir.");
@@ -147,7 +182,7 @@ describe("ShowcaseFilters", () => {
   });
 
   it("sprintte çoklu seçim yapılır, sprint kimliği adrese yazılır (T-061)", () => {
-    render(<ShowcaseFilters options={options} query={{ ...empty, sprint: ["7"] }} />);
+    render(<Showcase options={options} query={{ ...empty, sprint: ["7"] }} />);
     expect(screen.getByRole("checkbox", { name: "Sprint 2" })).toBeChecked();
 
     fireEvent.click(screen.getByRole("checkbox", { name: "Sprint 3" }));
@@ -156,13 +191,13 @@ describe("ShowcaseFilters", () => {
   });
 
   it("sprint seçeneği yoksa sprint grubu gösterilmez", () => {
-    render(<ShowcaseFilters options={{ ...options, sprint: [] }} query={empty} />);
+    render(<Showcase options={{ ...options, sprint: [] }} query={empty} />);
 
     expect(screen.queryByRole("group", { name: "Sprint" })).not.toBeInTheDocument();
   });
 
   it("arama kutusunu adresteki metinle gösterir", () => {
-    render(<ShowcaseFilters options={options} query={{ ...empty, q: "harita" }} />);
+    render(<Showcase options={options} query={{ ...empty, q: "harita" }} />);
 
     expect(screen.getByRole("searchbox", { name: "Ara" })).toHaveValue("harita");
     expect(screen.getByRole("searchbox", { name: "Ara" })).toHaveAttribute("maxLength", "100");
@@ -170,7 +205,7 @@ describe("ShowcaseFilters", () => {
 
   it("yazma durunca aramayı filtrelerle birlikte adrese yazar, her tuşta değil (AC-3.4.2-03)", () => {
     vi.useFakeTimers();
-    render(<ShowcaseFilters options={options} query={{ ...empty, category: ["web"] }} />);
+    render(<Showcase options={options} query={{ ...empty, category: ["web"] }} />);
     const box = screen.getByRole("searchbox", { name: "Ara" });
 
     fireEvent.change(box, { target: { value: "İst" } });
@@ -186,7 +221,7 @@ describe("ShowcaseFilters", () => {
 
   it("Enter'da beklemeden arar", () => {
     vi.useFakeTimers();
-    render(<ShowcaseFilters options={options} query={empty} />);
+    render(<Showcase options={options} query={empty} />);
     const box = screen.getByRole("searchbox", { name: "Ara" });
 
     fireEvent.change(box, { target: { value: "harita" } });
@@ -198,7 +233,7 @@ describe("ShowcaseFilters", () => {
   });
 
   it("filtre değişince yazılan aramayı da taşır", () => {
-    render(<ShowcaseFilters options={options} query={empty} />);
+    render(<Showcase options={options} query={empty} />);
 
     fireEvent.change(screen.getByRole("searchbox", { name: "Ara" }), {
       target: { value: "harita" },
@@ -209,23 +244,21 @@ describe("ShowcaseFilters", () => {
   });
 
   it("adresteki arama başka yoldan değişince (geri tuşu) kutuyu günceller", () => {
-    const { rerender } = render(
-      <ShowcaseFilters options={options} query={{ ...empty, q: "harita" }} />,
-    );
+    const { rerender } = render(<Showcase options={options} query={{ ...empty, q: "harita" }} />);
 
-    rerender(<ShowcaseFilters options={options} query={{ ...empty, q: "rehber" }} />);
+    rerender(<Showcase options={options} query={{ ...empty, q: "rehber" }} />);
     expect(screen.getByRole("searchbox", { name: "Ara" })).toHaveValue("rehber");
   });
 
   it("kendi gönderdiği aramanın adrese yansıması, sonradan yazılanı silmez", () => {
-    const { rerender } = render(<ShowcaseFilters options={options} query={empty} />);
+    const { rerender } = render(<Showcase options={options} query={empty} />);
     const box = screen.getByRole("searchbox", { name: "Ara" });
 
     fireEvent.change(box, { target: { value: "har" } });
     fireEvent.submit(screen.getByRole("search"));
     fireEvent.change(box, { target: { value: "harita" } });
     // Gönderilen "har" adrese yansır; kullanıcı bu arada "harita" yazmıştır.
-    rerender(<ShowcaseFilters options={options} query={{ ...empty, q: "har" }} />);
+    rerender(<Showcase options={options} query={{ ...empty, q: "har" }} />);
 
     expect(screen.getByRole("searchbox", { name: "Ara" })).toHaveValue("harita");
   });

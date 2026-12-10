@@ -1,10 +1,13 @@
 import type { Result } from "@/shared/result";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
+import { buttonClass } from "@/shared/ui/Button";
+import layout from "@/shared/ui/layout.module.css";
 import { SafeLink as Link } from "../safe-navigation";
 import type { ShowcasePage } from "../types";
 import { Pagination } from "./Pagination";
 import { ProductCard } from "./ProductCard";
 import { RetryButton } from "./RetryButton";
+import styles from "./ProductGridView.module.css";
 
 /** Sayfa gezinmesi için adresler; filtre, arama ve sıralama korunur (filters.ts · pageHref). */
 export type PageLinks = {
@@ -47,7 +50,7 @@ export function ProductGridView({
 }: Props) {
   if (!result.ok) {
     return (
-      <div className="stack">
+      <div className={layout.stack}>
         <ErrorMessage message={result.error} />
         <div>
           <RetryButton />
@@ -59,24 +62,26 @@ export function ProductGridView({
     // Sonuçların ötesindeki sayfa (ör. ?page=99) 404 değildir: kısa mesaj ve 1. sayfaya bağlantı.
     if (pages.page > 1) {
       return (
-        <div className="stack">
-          <p className="muted" role="status">
+        <div className={layout.stack}>
+          <p className={layout.muted} role="status">
             Bu sayfada ürün yok.
           </p>
           <div>
-            <Link href={pages.firstHref}>İlk sayfaya dön</Link>
+            <Link href={pages.firstHref} className={buttonClass({ variant: "text" })}>
+              İlk sayfaya dön
+            </Link>
           </div>
         </div>
       );
     }
     if (searched) {
       return (
-        <div className="stack">
-          <p className="muted" role="status">
+        <div className={layout.stack}>
+          <p className={layout.muted} role="status">
             Aramanızla eşleşen ürün bulunamadı
           </p>
           <div>
-            <Link href={resetHref} scroll={false}>
+            <Link href={resetHref} scroll={false} className={buttonClass({ variant: "text" })}>
               Aramayı ve Filtreleri Sıfırla
             </Link>
           </div>
@@ -84,17 +89,17 @@ export function ProductGridView({
       );
     }
     return filtered ? (
-      <p className="muted" role="status">
+      <p className={layout.muted} role="status">
         Seçilen filtrelerle eşleşen ürün bulunamadı.
       </p>
     ) : (
-      <p className="muted">Henüz yayımlanmış ürün yok.</p>
+      <p className={layout.muted}>Henüz yayımlanmış ürün yok.</p>
     );
   }
 
   return (
-    <div className="stack">
-      <ul className="grid">
+    <div className={layout.stack}>
+      <ul className={styles.grid}>
         {result.data.products.map((product) => (
           <li key={product.id}>
             <ProductCard

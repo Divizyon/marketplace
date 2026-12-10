@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { Button } from "@/shared/ui/Button";
+import styles from "./CopySupportEmail.module.css";
 
 type Status = "idle" | "copied" | "failed";
 
@@ -27,12 +29,12 @@ export function CopySupportEmail({ email }: { email: string }) {
   }
 
   return (
-    <p style={{ display: "flex", gap: "0.75rem", alignItems: "center", flexWrap: "wrap" }}>
+    <p className={styles.row}>
       <a href={`mailto:${email}`}>{email}</a>
-      <button type="button" onClick={copy} aria-label={`${email} adresini kopyala`}>
+      <Button variant="secondary" onClick={copy} aria-label={`${email} adresini kopyala`}>
         Kopyala
-      </button>
-      <span role="status" className={status === "failed" ? "alert" : "muted"}>
+      </Button>
+      <span role="status" className={status === "failed" ? styles.error : styles.status}>
         {status === "idle" ? "" : MESSAGES[status]}
       </span>
     </p>

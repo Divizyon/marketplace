@@ -1,0 +1,80 @@
+/*
+ * Filtre (DESIGN.md · Bileşenler · Filtre). Satır 1: "Filtreler" düğmesi solda, sıralama sağda.
+ * Düğmeyle açılan filtre çubuğu altta tam genişlikte. `<details>` iki sütunu kaplar; sıralama aynı
+ * satırın sağ hücresine biner.
+ */
+.form {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: start;
+  gap: var(--space-3) var(--space-4);
+}
+
+.filters {
+  grid-column: 1 / -1;
+  grid-row: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.summary {
+  width: max-content;
+  list-style: none;
+}
+.summary::-webkit-details-marker {
+  display: none;
+}
+.filters[open] > .summary::before {
+  transform: scaleY(1);
+}
+
+/* Filtre çubuğu: zemin --color-panel, kenarlık, --radius. */
+.bar {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-panel);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+}
+
+/* Menü zemininde yardım metni --color-text-muted kalır (kontrast 4.5:1). */
+.group {
+  gap: var(--space-1);
+}
+
+.options {
+  display: flex;
+  flex-direction: column;
+}
+
+.sort {
+  grid-column: 2;
+  grid-row: 1;
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-2);
+}
+.sort select {
+  width: auto;
+}
+
+.status {
+  grid-column: 1 / -1;
+}
+
+@media (max-width: 680px) {
+  .bar {
+    grid-template-columns: 1fr;
+  }
+  .sort > label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+}

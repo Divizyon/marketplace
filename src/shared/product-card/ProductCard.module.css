@@ -1,0 +1,87 @@
+/* Ürün kartı (DESIGN.md · Bileşenler · Ürün kartı). */
+.card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+  background: var(--color-card);
+  border: 1px solid var(--color-fill);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-card);
+  color: var(--color-text);
+}
+
+/* Görsel 140px; kartın köşesi keser (görsel ayrıca yuvarlatılmaz). */
+.media {
+  display: block;
+  flex: none;
+  width: 100%;
+  height: 140px;
+  object-fit: cover;
+}
+
+.placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: var(--color-fill);
+  background-image: repeating-linear-gradient(
+    135deg,
+    transparent 0 11px,
+    color-mix(in srgb, var(--color-border) 55%, transparent) 11px 12px
+  );
+}
+
+.initial {
+  font-size: 48px;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--color-accent);
+}
+
+.body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4);
+}
+
+.name {
+  font-size: var(--text-h3);
+  overflow-wrap: anywhere;
+}
+
+/* Özet: --text-small, ikincil, en fazla 2 satır. */
+.summary {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  font-size: var(--text-small);
+  color: var(--color-text-muted);
+}
+
+/* Alt satır: üstte çizgi; platformlar --text-caption, ikincil. */
+.footer {
+  margin-top: auto;
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--color-border);
+  font-size: var(--text-caption);
+  color: var(--color-text-muted);
+}
+
+/* Kartın tamamını kaplayan tek bağlantı; hover'da ad --color-brand olur. */
+.overlay {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius);
+}
+.card:has(.overlay:hover) .name {
+  color: var(--color-brand);
+}
+.overlay:focus-visible {
+  outline-offset: -2px;
+}

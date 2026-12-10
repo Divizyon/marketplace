@@ -8,11 +8,15 @@ import {
   type ChangeEvent,
   type SubmitEvent,
 } from "react";
+import badge from "@/shared/ui/badge.module.css";
+import { buttonClass } from "@/shared/ui/Button";
+import { FilterIcon } from "@/shared/ui/icons";
+import form from "@/shared/ui/form.module.css";
+import layout from "@/shared/ui/layout.module.css";
 import {
   FILTER_HINTS,
   FILTER_KEYS,
   FILTER_LABELS,
-  SEARCH_MAX_LENGTH,
   SEARCH_PARAM,
   SORT_LABELS,
   SORT_PARAM,
@@ -20,7 +24,9 @@ import {
   showcaseHref,
 } from "../filters";
 import { useSafeNavigate } from "../safe-navigation";
+import { SEARCH_INPUT_EVENT, sendSearchSync, type SearchInputDetail } from "../search-bridge";
 import type { FilterOptions, ShowcaseQuery, SortKey } from "../types";
+import styles from "./ShowcaseFilters.module.css";
 
 type Props = { options: FilterOptions; query: ShowcaseQuery };
 
@@ -33,12 +39,17 @@ const SEARCH_DELAY_MS = 300;
  * önceki sonuca döner. Arama yazarken her tuş geçmişe eklenmesin diye yazma durunca (SEARCH_DELAY_MS)
  * ya da Enter'da çalışır.
  *
- * JavaScript kapalıysa form arama ve filtreleri yerel GET isteğiyle gönderir.
+ * Arama kutusu üst menüdedir (`SiteSearch`, DESIGN.md · Arama); yazılan metin `search-bridge`
+ * olaylarıyla bu forma gelir ve gizli `q` alanıyla filtrelerle birlikte gönderilir. Filtreler
+ * "Filtreler" düğmesiyle açılan çubuktadır (DESIGN.md · Filtre); `<details>` olduğu için betik
+ * kapalıyken de açılır.
+ *
+ * JavaScript kapalıysa form filtreleri ve adresteki aramayı yerel GET isteğiyle gönderir.
  *
  * Kutular denetimsizdir (defaultChecked). Adres başka yoldan değişince (etiketten kaldırma, geri tuşu)
  * ProductGrid formu `key` ile yeniden kurar; anahtar arama metnini içermez ki yazarken odak kaybolmasın.
- * Arama kutusu bu yüzden denetimlidir: adresteki `q`, kendi gönderdiğimiz metinden farklıysa (geri
- * tuşu, arama etiketinin kaldırılması) kutuya yazılır.
+ * Arama metni bu yüzden denetimlidir: adresteki `q`, kendi gönderdiğimiz metinden farklıysa (geri
+ * tuşu, arama etiketinin kaldırılması) üst menüdeki kutuya yazılır.
  */
 export function ShowcaseFilters({ options, query }: Props) {
   const go = useSafeNavigate();
@@ -46,25 +57,56 @@ export function ShowcaseFilters({ options, query }: Props) {
   const [search, setSearch] = useState(query.q);
   const [seenQ, setSeenQ] = useState(query.q);
   const [sentQ, setSentQ] = useState(query.q);
+  // Kutuya yazılacak metin; her değişiklikte yeni nesne, aynı metin de yeniden bildirilir.
+  const [sync, setSync] = useState({ q: query.q });
+  const formRef = useRef<HTMLFormElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   if (query.q !== seenQ) {
     setSeenQ(query.q);
-    if (query.q !== sentQ) setSearch(query.q);
+    if (query.q !== sentQ) {
+      setSearch(query.q);
+      setSync({ q: query.q });
+    }
   }
+
+  useEffect(() => sendSearchSync(sync), [sync]);
 
   useEffect(() => () => clearTimeout(timer.current), []);
 
-  function navigate(form: HTMLFormElement) {
+  function navigate(target: HTMLFormElement, q?: string) {
     clearTimeout(timer.current);
-    const data = new FormData(form);
+    const data = new FormData(target);
     const raw = Object.fromEntries(
       [...FILTER_KEYS, SORT_PARAM, SEARCH_PARAM].map((key) => [key, data.getAll(key).map(String)]),
     );
+    if (q !== undefined) raw[SEARCH_PARAM] = [q];
     const next = parseShowcaseQuery(raw, options);
     setSentQ(next.q);
     startTransition(() => go?.(showcaseHref(next), { scroll: false }));
   }
+
+  // Üst menüdeki kutudan gelen arama. Olay üstlenilir ki kutu kendi başına göndermesin.
+  // Dinleyici bir kez kurulur; her çizimden sonra güncel `navigate`'i gören işleyici ref'e yazılır.
+  const onSearchInput = useRef<(detail: SearchInputDetail) => void>(() => {});
+  useEffect(() => {
+    onSearchInput.current = ({ q, submit }) => {
+      const target = formRef.current;
+      if (!target) return;
+      setSearch(q);
+      clearTimeout(timer.current);
+      if (submit) navigate(target, q);
+      else timer.current = setTimeout(() => navigate(target, q), SEARCH_DELAY_MS);
+    };
+  });
+  useEffect(() => {
+    function listener(event: Event) {
+      event.preventDefault();
+      onSearchInput.current((event as CustomEvent<SearchInputDetail>).detail);
+    }
+    window.addEventListener(SEARCH_INPUT_EVENT, listener);
+    return () => window.removeEventListener(SEARCH_INPUT_EVENT, listener);
+  }, []);
 
   function onSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -72,45 +114,69 @@ export function ShowcaseFilters({ options, query }: Props) {
   }
 
   function onChange(event: ChangeEvent<HTMLFormElement>) {
-    const form = event.currentTarget;
-    // React'ın tipi hedefi formun kendisi sayar; değişiklik ise içindeki alandan gelir.
-    const target: EventTarget = event.target;
-    if (!(target instanceof HTMLInputElement) || target.name !== SEARCH_PARAM) {
-      navigate(form);
-      return;
-    }
-    clearTimeout(timer.current);
-    timer.current = setTimeout(() => navigate(form), SEARCH_DELAY_MS);
+    navigate(event.currentTarget);
   }
+
+  const activeCount = FILTER_KEYS.reduce((sum, key) => sum + query[key].length, 0);
 
   return (
     <form
+      ref={formRef}
       action="/"
       method="get"
-      role="search"
-      aria-label="Ürünleri ara, filtrele ve sırala"
+      aria-label="Ürünleri filtrele ve sırala"
       aria-busy={pending}
       onSubmit={onSubmit}
       onChange={onChange}
-      className="stack"
+      className={styles.form}
     >
-      <div className="field">
-        <label htmlFor="showcase-search">Ara</label>
-        <input
-          id="showcase-search"
-          type="search"
-          name={SEARCH_PARAM}
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-          maxLength={SEARCH_MAX_LENGTH}
-          placeholder="Ürün adı, özet, açıklama veya teknoloji"
-          autoComplete="off"
-          enterKeyHint="search"
-        />
-      </div>
+      <input type="hidden" name={SEARCH_PARAM} value={search} />
 
-      <div className="field">
-        <label htmlFor="showcase-sort">Sırala</label>
+      <details className={styles.filters}>
+        <summary className={buttonClass({ variant: "secondary", className: styles.summary })}>
+          <FilterIcon />
+          Filtreler
+          {activeCount > 0 ? (
+            <span className={badge.count}>
+              <span className="visually_hidden">, etkin filtre: </span>
+              {activeCount}
+            </span>
+          ) : null}
+        </summary>
+        <div className={styles.bar}>
+          {FILTER_KEYS.map((key) =>
+            options[key].length === 0 ? null : (
+              <fieldset key={key} className={`${form.field} ${styles.group}`}>
+                <legend>{FILTER_LABELS[key]}</legend>
+                {FILTER_HINTS[key] ? <p className={form.help}>{FILTER_HINTS[key]}</p> : null}
+                <div className={styles.options}>
+                  {options[key].map((option) => (
+                    <label key={option.value} className={form.check}>
+                      <input
+                        type="checkbox"
+                        name={key}
+                        value={option.value}
+                        defaultChecked={query[key].includes(option.value)}
+                      />
+                      {option.label}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+            ),
+          )}
+          <noscript>
+            <button type="submit" className={buttonClass({ variant: "primary" })}>
+              Uygula
+            </button>
+          </noscript>
+        </div>
+      </details>
+
+      <div className={`${form.field} ${styles.sort}`}>
+        <label htmlFor="showcase-sort" className={layout.small}>
+          Sırala
+        </label>
         <select id="showcase-sort" name={SORT_PARAM} defaultValue={query.sort}>
           {(Object.keys(SORT_LABELS) as SortKey[]).map((key) => (
             <option key={key} value={key}>
@@ -120,31 +186,8 @@ export function ShowcaseFilters({ options, query }: Props) {
         </select>
       </div>
 
-      {FILTER_KEYS.map((key) =>
-        options[key].length === 0 ? null : (
-          <fieldset key={key} className="field">
-            <legend>{FILTER_LABELS[key]}</legend>
-            {FILTER_HINTS[key] ? <p className="muted">{FILTER_HINTS[key]}</p> : null}
-            {options[key].map((option) => (
-              <label key={option.value} style={{ display: "flex", gap: "0.5rem" }}>
-                <input
-                  type="checkbox"
-                  name={key}
-                  value={option.value}
-                  defaultChecked={query[key].includes(option.value)}
-                />
-                {option.label}
-              </label>
-            ))}
-          </fieldset>
-        ),
-      )}
-
-      <noscript>
-        <button type="submit">Uygula</button>
-      </noscript>
       {pending ? (
-        <p className="muted" role="status">
+        <p className={`${layout.muted} ${layout.small} ${styles.status}`} role="status">
           Liste güncelleniyor…
         </p>
       ) : null}

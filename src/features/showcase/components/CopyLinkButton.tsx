@@ -1,6 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import { Button } from "@/shared/ui/Button";
+import layout from "@/shared/ui/layout.module.css";
+import styles from "./CopyLinkButton.module.css";
 
 type Status = "idle" | "copied" | "failed";
 
@@ -27,11 +30,11 @@ export function CopyLinkButton() {
   }
 
   return (
-    <p style={{ display: "flex", gap: "0.75rem", alignItems: "center", flexWrap: "wrap" }}>
-      <button type="button" onClick={copy}>
+    <p className={layout.row}>
+      <Button variant="secondary" onClick={copy}>
         Bağlantıyı Kopyala
-      </button>
-      <span role="status" className={status === "failed" ? "alert" : "muted"}>
+      </Button>
+      <span role="status" className={status === "failed" ? styles.error : styles.status}>
         {status === "idle" ? "" : MESSAGES[status]}
       </span>
     </p>

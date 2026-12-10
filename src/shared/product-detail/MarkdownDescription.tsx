@@ -1,5 +1,6 @@
 import Markdown from "react-markdown";
 import { checkHttpsUrl } from "@/shared/product-rules/links";
+import styles from "./MarkdownDescription.module.css";
 
 const allowedElements = [
   "a",
@@ -28,7 +29,7 @@ const allowedElements = [
  */
 export function MarkdownDescription({ source }: { source: string }) {
   return (
-    <div className="stack" style={{ overflowWrap: "anywhere" }}>
+    <div className={styles.markdown}>
       <Markdown
         skipHtml
         allowedElements={allowedElements}
@@ -39,7 +40,7 @@ export function MarkdownDescription({ source }: { source: string }) {
         components={{
           a: ({ href, children }) => (href ? <a href={href}>{children}</a> : <>{children}</>),
           h1: ({ children }) => <h2>{children}</h2>,
-          pre: ({ children }) => <pre style={{ overflowX: "auto" }}>{children}</pre>,
+          pre: ({ children }) => <pre className={styles.pre}>{children}</pre>,
         }}
       >
         {source}

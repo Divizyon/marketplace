@@ -5,7 +5,10 @@ import {
   withoutFilter,
   withoutSearch,
 } from "../filters";
+import badge from "@/shared/ui/badge.module.css";
+import { buttonClass } from "@/shared/ui/Button";
 import { SafeLink as Link } from "../safe-navigation";
+import styles from "./ActiveFilters.module.css";
 import type { FilterOptions, ShowcaseQuery } from "../types";
 
 type Props = { options: FilterOptions; query: ShowcaseQuery };
@@ -27,15 +30,13 @@ export function ActiveFilters({ options, query }: Props) {
 
   return (
     <nav aria-label="Aktif filtreler">
-      <ul
-        style={{ display: "flex", flexWrap: "wrap", gap: "0.5rem", padding: 0, listStyle: "none" }}
-      >
+      <ul className={styles.list}>
         {query.q ? (
           <li>
             <Link
               href={withoutSearch(query)}
               scroll={false}
-              className="badge"
+              className={`${badge.badge} ${styles.chip}`}
               aria-label={`Arama: ${query.q} aramasını kaldır`}
             >
               Arama: “{query.q}” ×
@@ -47,7 +48,7 @@ export function ActiveFilters({ options, query }: Props) {
             <Link
               href={withoutFilter(query, key, code)}
               scroll={false}
-              className="badge"
+              className={`${badge.badge} ${styles.chip}`}
               aria-label={`${FILTER_LABELS[key]}: ${label} filtresini kaldır`}
             >
               {FILTER_LABELS[key]}: {label} ×
@@ -56,7 +57,11 @@ export function ActiveFilters({ options, query }: Props) {
         ))}
         {chips.length > 0 ? (
           <li>
-            <Link href={withoutAllFilters(query)} scroll={false}>
+            <Link
+              href={withoutAllFilters(query)}
+              scroll={false}
+              className={buttonClass({ variant: "text" })}
+            >
               Filtreleri Temizle
             </Link>
           </li>

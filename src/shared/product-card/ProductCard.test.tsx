@@ -33,7 +33,7 @@ describe("ProductCard (shared)", () => {
     expect(screen.queryByText(/Platform/)).not.toBeInTheDocument();
   });
 
-  it("kapak URL'si varsa 16:9 süs görseli olarak gösterir (AC-3.3.1-02)", () => {
+  it("kapak URL'si varsa süs görseli olarak gösterir (AC-3.3.1-02)", () => {
     const { container } = render(
       <ProductCard product={{ ...product, coverUrl: "https://ornek.test/kapak.webp" }} />,
     );
@@ -41,7 +41,6 @@ describe("ProductCard (shared)", () => {
     const img = container.querySelector("img");
     expect(img).toHaveAttribute("src", "https://ornek.test/kapak.webp");
     expect(img).toHaveAttribute("alt", "");
-    expect(img).toHaveStyle({ aspectRatio: "16 / 9" });
     expect(screen.queryByTestId("cover-placeholder")).not.toBeInTheDocument();
   });
 

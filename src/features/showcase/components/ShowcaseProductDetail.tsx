@@ -1,5 +1,7 @@
 import { MarkdownDescription } from "@/shared/product-detail/MarkdownDescription";
 import { ProductDetail, type ProductDetailData } from "@/shared/product-detail/ProductDetail";
+import { Breadcrumb } from "@/shared/ui/Breadcrumb";
+import layout from "@/shared/ui/layout.module.css";
 import {
   getProductLabels,
   listPublicGallery,
@@ -46,7 +48,8 @@ export async function ShowcaseProductDetail({
   ]);
 
   return (
-    <>
+    <div className={layout.stack}>
+      <Breadcrumb items={[{ label: "Keşfet", href: "/" }, { label: product.name }]} />
       <ProductDetail
         product={{ ...product, category: labels.category ?? product.category }}
         descriptionContent={<MarkdownDescription source={product.description} />}
@@ -58,12 +61,14 @@ export async function ShowcaseProductDetail({
         platform_label={labels.platform}
         partner_name={labels.partner}
         technology_labels={technologies.ok ? technologies.data : undefined}
+        actions={<CopyLinkButton />}
       />
-      {gallery.ok ? null : <p className="muted">{gallery.error}</p>}
-      {links.ok ? null : <p className="muted">{links.error}</p>}
-      {members.ok ? null : <p className="muted">{members.error}</p>}
-      {technologies.ok ? null : <p className="muted">{technologies.error}</p>}
-      <CopyLinkButton />
-    </>
+      {gallery.ok ? null : <p className={`${layout.muted} ${layout.small}`}>{gallery.error}</p>}
+      {links.ok ? null : <p className={`${layout.muted} ${layout.small}`}>{links.error}</p>}
+      {members.ok ? null : <p className={`${layout.muted} ${layout.small}`}>{members.error}</p>}
+      {technologies.ok ? null : (
+        <p className={`${layout.muted} ${layout.small}`}>{technologies.error}</p>
+      )}
+    </div>
   );
 }
