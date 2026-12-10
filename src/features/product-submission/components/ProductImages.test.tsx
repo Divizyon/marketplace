@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { IMAGE_MESSAGES } from "../image-rules";
 import type { ImageUploadResponse, ProductImageView } from "../image-types";
+import { read_pending_uploads, write_pending_upload } from "../pending_uploads";
 import type { UploadHandle, UploadRequest } from "../upload-client";
 
 // Server action modülü sunucu kodunu içeri aktarır; bileşen testinde taklit edilir.
@@ -62,6 +63,7 @@ beforeEach(() => {
   // jsdom'da object URL yok.
   URL.createObjectURL = vi.fn(() => "blob:sentetik");
   URL.revokeObjectURL = vi.fn();
+  localStorage.clear();
 });
 
 describe("ProductImages", () => {
@@ -417,5 +419,80 @@ describe("applyGalleryOrder", () => {
   it("listede artık olmayan kimliği yok sayar", () => {
     const result = applyGalleryOrder([galleryImage(1)], ["g9", "g1"]);
     expect(result.map((i) => [i.id, i.position])).toEqual([["g1", 1]]);
+  });
+});
+
+describe("ProductImages · yarıda kalan yükleme (AC-1.6.1-06)", () => {
+  const stale = (id: string, kind: "cover" | "gallery", file_name: string) =>
+    write_pending_upload(ID, { id, kind, file_name, started_at: 1 });
+  const warning = (name: string) =>
+    screen.findByText(`‘${name}’ yüklemesi tamamlanmadı, lütfen tekrar yükleyin`);
+
+  it("yükleme sürerken kayıt yazar, başarıyla bitince siler; yarım dosya görsel listesine girmez", async () => {
+    setup();
+    await userEvent.upload(screen.getByLabelText("Galeri görseli ekle"), png("a.png"));
+    expect(read_pending_uploads(ID)).toMatchObject([{ kind: "gallery", file_name: "a.png" }]);
+
+    await finish(0, { ok: true, image: galleryImage(1) });
+    expect(read_pending_uploads(ID)).toEqual([]);
+  });
+
+  it("kullanıcı Vazgeç deyince kaydı siler", async () => {
+    setup();
+    await userEvent.upload(screen.getByLabelText("Galeri görseli ekle"), png("a.png"));
+    await finish(0, { ok: false, error: "Bağlantı hatası." });
+    expect(read_pending_uploads(ID)).toHaveLength(1);
+
+    await userEvent.click(screen.getByRole("button", { name: "Vazgeç" }));
+    expect(read_pending_uploads(ID)).toEqual([]);
+  });
+
+  it("sayfa yeniden açılınca yarım kalan yükleme için uyarı gösterir, görsel eklemez", async () => {
+    stale("k1", "cover", "kapak.png");
+    stale("g1", "gallery", "galeri.png");
+    setup();
+
+    expect(await warning("kapak.png")).toBeInTheDocument();
+    expect(await warning("galeri.png")).toBeInTheDocument();
+    expect(screen.queryAllByRole("img")).toHaveLength(0);
+    expect(upload).not.toHaveBeenCalled();
+  });
+
+  it("Kapat uyarıyı ve kaydı temizler", async () => {
+    stale("g1", "gallery", "galeri.png");
+    setup();
+    await warning("galeri.png");
+
+    await userEvent.click(screen.getByRole("button", { name: "Kapat" }));
+    expect(screen.queryByText(/yüklemesi tamamlanmadı/)).not.toBeInTheDocument();
+    expect(read_pending_uploads(ID)).toEqual([]);
+  });
+
+  it("aynı görsel yeniden yüklenince uyarı ve kayıt temizlenir; başkasınınki kalır", async () => {
+    stale("g1", "gallery", "galeri.png");
+    stale("g2", "gallery", "baska.png");
+    setup();
+    await warning("galeri.png");
+
+    await userEvent.upload(screen.getByLabelText("Galeri görseli ekle"), png("galeri.png"));
+    expect(screen.queryByText(/‘galeri.png’ yüklemesi/)).not.toBeInTheDocument();
+    expect(await warning("baska.png")).toBeInTheDocument();
+    expect(read_pending_uploads(ID).map((e) => e.file_name)).toEqual(["baska.png", "galeri.png"]);
+  });
+
+  it("yükleme sürerken ekran kapanırsa kayıt kalır ve sonraki açılışta bildirilir", async () => {
+    const first = render(
+      <ProductImages
+        productId={ID}
+        initialImages={[]}
+        onUploadingChange={onUploadingChange}
+        upload={upload}
+      />,
+    );
+    await userEvent.upload(screen.getByLabelText("Galeri görseli ekle"), png("yarim.png"));
+    first.unmount();
+
+    setup();
+    expect(await warning("yarim.png")).toBeInTheDocument();
   });
 });

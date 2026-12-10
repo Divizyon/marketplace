@@ -1,5 +1,6 @@
 import "server-only";
 import { cache } from "react";
+import type { Database } from "@/lib/database.types";
 import { createClient } from "@/lib/supabase/server";
 import type {
   ProductDetailImage,
@@ -71,8 +72,22 @@ export async function listPublishedProducts(
   query: ShowcaseQuery = NO_FILTER,
   platformOptions: readonly FilterOption[] = [],
 ): Promise<Result<ShowcasePage>> {
+  const rows = await fetchPublishedRows(query);
+  return rows.ok ? ok(toShowcasePage(rows.data, platformOptions)) : rows;
+}
+
+/** `list_public_products` satırı (veritabanı tiplerinden). */
+export type PublishedRow =
+  Database["marketplace"]["Functions"]["list_public_products"]["Returns"][number];
+
+/**
+ * listPublishedProducts'ın veritabanı adımı: kartlara çevirmeden ham satırları döndürür (en fazla
+ * PAGE_SIZE + 1). Platform etiketi gerektirmediği için filtre sözlükleriyle aynı anda çalışabilir
+ * (grid-actions · load_showcase_grid).
+ */
+export async function fetchPublishedRows(query: ShowcaseQuery): Promise<Result<PublishedRow[]>> {
   const offset = (query.page - 1) * PAGE_SIZE;
-  if (offset > MAX_OFFSET) return ok({ products: [], hasNextPage: false });
+  if (offset > MAX_OFFSET) return ok([]);
 
   const supabase = await createClient();
   const { data, error } = await supabase.schema("marketplace").rpc("list_public_products", {
@@ -91,7 +106,14 @@ export async function listPublishedProducts(
     console.error("[showcase] listPublishedProducts:", error.message);
     return fail("Ürünler şu an yüklenemiyor.");
   }
-  const rows = data ?? [];
+  return ok(data ?? []);
+}
+
+/** listPublishedProducts'ın çeviri adımı: ham satırlardan bir vitrin sayfası. */
+export function toShowcasePage(
+  rows: readonly PublishedRow[],
+  platformOptions: readonly FilterOption[] = [],
+): ShowcasePage {
   // Kimliği ya da adresi olmayan kart açılamaz, atlanır.
   const platformLabels = new Map(platformOptions.map(({ value, label }) => [value, label]));
   const products: ShowcaseProduct[] = rows.slice(0, PAGE_SIZE).flatMap((p) => {
@@ -110,7 +132,7 @@ export async function listPublishedProducts(
       },
     ];
   });
-  return ok({ products, hasNextPage: rows.length > PAGE_SIZE });
+  return { products, hasNextPage: rows.length > PAGE_SIZE };
 }
 
 const DICTIONARIES = {
@@ -294,22 +316,34 @@ export async function listPublicCoverUrls(
   return ok(covers);
 }
 
-/** Detayda gösterilen sözlük etiketleri. Bulunamayan değer `null` döner ve satırı çizilmez. */
-export type ProductLabels = { platform: string | null; partner: string | null };
+/**
+ * Detayda gösterilen sözlük etiketleri. Bulunamayan platform ve partner `null` döner, satırı
+ * çizilmez; kategori bulunamazsa çağıran kodu gösterir.
+ */
+export type ProductLabels = {
+  category: string | null;
+  platform: string | null;
+  partner: string | null;
+};
 
 /**
- * Platform etiketi ve partner adı sözlüklerden okunur (ikisi de ziyaretçiye açık). Platform şemada
+ * Kategori ve platform etiketi ile partner adı sözlüklerden okunur (üçü de ziyaretçiye açık).
+ * Kategori iç kodla değil okunur adla gösterilir (AC-3.1.1-02, TS-F3.1-004). Platform şemada
  * tek değerlidir (`products.platform`); çoklu seçim kararı Tech Lead'de açık.
- * Sözlük okunamazsa detay bozulmaz: hata loglanır, ilgili satır gösterilmez.
+ * Sözlük okunamazsa detay bozulmaz: hata loglanır, ilgili etiket `null` döner.
  */
 export async function getProductLabels(
+  category: string | null,
   platform: string | null,
   partnerId: string | null,
 ): Promise<ProductLabels> {
   const supabase = await createClient();
   const db = supabase.schema("marketplace");
 
-  const [platformResult, partnerResult] = await Promise.all([
+  const [categoryResult, platformResult, partnerResult] = await Promise.all([
+    category
+      ? db.from("categories").select("label").eq("code", category).maybeSingle()
+      : Promise.resolve(null),
     platform
       ? db.from("platforms").select("label").eq("code", platform).maybeSingle()
       : Promise.resolve(null),
@@ -318,6 +352,9 @@ export async function getProductLabels(
       : Promise.resolve(null),
   ]);
 
+  if (categoryResult?.error) {
+    console.error("[showcase] getProductLabels category:", categoryResult.error.message);
+  }
   if (platformResult?.error) {
     console.error("[showcase] getProductLabels platform:", platformResult.error.message);
   }
@@ -326,9 +363,39 @@ export async function getProductLabels(
   }
 
   return {
+    category: categoryResult?.data?.label?.trim() || null,
     platform: platformResult?.data?.label ?? null,
     partner: partnerResult?.data?.name ?? null,
   };
+}
+
+/**
+ * Teknoloji etiketleri (AC-3.1.1-02, TS-F3.1-004): ürünün teknoloji kodları
+ * `public_product_technologies` görünümünden okunur (yalnızca Yayında ve Arşivlendi ürünler),
+ * görünen adlar `technologies` sözlüğünden, sözlükteki sırayla gelir. Sözlükte olmayan kod
+ * gösterilmez. İç kod ziyaretçiye gösterilmediği için sözlük okunamazsa da hata döner.
+ */
+export async function listPublicProductTechnologies(productId: string): Promise<Result<string[]>> {
+  const supabase = await createClient();
+  const db = supabase.schema("marketplace");
+  const [codes, dictionary] = await Promise.all([
+    db.from("public_product_technologies").select("technology_code").eq("product_id", productId),
+    db.from("technologies").select("code, label").order("position"),
+  ]);
+
+  if (codes.error || dictionary.error) {
+    const message = (codes.error ?? dictionary.error)?.message;
+    console.error("[showcase] listPublicProductTechnologies:", message);
+    return fail("Teknoloji etiketleri şu an yüklenemiyor.");
+  }
+
+  const selected = new Set(codes.data.map(({ technology_code }) => technology_code));
+  return ok(
+    dictionary.data.flatMap(({ code, label }) => {
+      const clean = label.trim();
+      return selected.has(code) && clean ? [clean] : [];
+    }),
+  );
 }
 
 const isLinkType = (value: string): value is LinkType =>

@@ -3,6 +3,26 @@ import { listReviewQueue } from "./queue-queries";
 
 vi.mock("server-only", () => ({}));
 
+const { listStartedSprints } = vi.hoisted(() => ({ listStartedSprints: vi.fn() }));
+vi.mock("@/shared/sprints/queries", () => ({ listStartedSprints }));
+
+const SPRINT_4 = {
+  id: 4,
+  name: "Sprint 4",
+  iteration_name: "İterasyon 4",
+  starts_on: "2026-12-07",
+  ends_on: "2026-12-13",
+  label: "Sprint 4",
+};
+const SPRINT_3 = {
+  id: 3,
+  name: "Sprint 3",
+  iteration_name: "İterasyon 3",
+  starts_on: "2026-11-30",
+  ends_on: "2026-12-06",
+  label: "Sprint 3",
+};
+
 type QueryResult = { data: unknown; error: { message: string } | null };
 type CallRecord = {
   schema: string;
@@ -73,6 +93,8 @@ const USER_2 = "00000000-0000-4000-8000-000000000102";
 beforeEach(() => {
   calls.length = 0;
   responders.clear();
+  listStartedSprints.mockReset();
+  listStartedSprints.mockResolvedValue({ ok: true, data: [SPRINT_4, SPRINT_3] });
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
 
@@ -93,6 +115,7 @@ describe("listReviewQueue", () => {
           published_at: "2026-12-01T09:00:00Z",
           maturity: "beta",
           source: "program",
+          sprint_id: 4,
           status: "pending_review",
           submitted_at: "2026-12-03T10:00:00Z",
           updated_at: "2026-12-03T10:00:00Z",
@@ -119,6 +142,7 @@ describe("listReviewQueue", () => {
           name: "Örnek Revizyon Ürünü",
           maturity: "live",
           source: "hackathon",
+          sprint_id: null,
           status: "published",
           is_deleted: false,
         },
@@ -155,6 +179,12 @@ describe("listReviewQueue", () => {
       ["revision", "Örnek Revizyon Ürünü", USER_2, "Ege Demir"],
       ["new_submission", "Örnek Yeni Ürün", USER_1, "Ada Kaya"],
     ]);
+    expect(result.data.items.map((item) => [item.sprintId, item.sprintLabel])).toEqual([
+      [null, null],
+      [4, "Sprint 4"],
+    ]);
+    expect(result.data.sprints).toEqual([SPRINT_4, SPRINT_3]);
+    expect(result.data.filter).toEqual({});
     expect(result.data.items.find((item) => item.productId === PRODUCT_1)?.isResubmission).toBe(
       true,
     );
@@ -170,6 +200,11 @@ describe("listReviewQueue", () => {
     const pendingProductsCall = calls.find(
       (c) => c.schema === "marketplace" && c.table === "products" && c.in.length === 0,
     );
+    expect(pendingProductsCall?.select).toContain("sprint_id");
+    const revisionProductsCall = calls.find(
+      (c) => c.schema === "marketplace" && c.table === "products" && c.in.length > 0,
+    );
+    expect(revisionProductsCall?.select).toContain("sprint_id");
     expect(pendingProductsCall?.eq).toEqual([
       ["status", "pending_review"],
       ["is_deleted", false],
@@ -290,5 +325,73 @@ describe("listReviewQueue", () => {
       ok: false,
       error: "İnceleme kuyruğu şu an yüklenemiyor.",
     });
+  });
+});
+
+describe("listReviewQueue · sprint filtresi (T-018 · TS-F2.1-005, 008)", () => {
+  function respondWithTwoProducts() {
+    responders.set("marketplace.products", () => ({
+      data: [
+        {
+          id: PRODUCT_1,
+          name: "Sprintli",
+          maturity: null,
+          source: "program",
+          sprint_id: 4,
+          status: "pending_review",
+          submitted_at: "2026-12-03T10:00:00Z",
+          updated_at: "2026-12-03T10:00:00Z",
+        },
+        {
+          id: PRODUCT_2,
+          name: "Sprintsiz",
+          maturity: null,
+          source: "program",
+          sprint_id: null,
+          status: "pending_review",
+          submitted_at: "2026-12-04T10:00:00Z",
+          updated_at: "2026-12-04T10:00:00Z",
+        },
+      ],
+      error: null,
+    }));
+  }
+
+  it("başlamış sprint listesindeki kimlikle filtreler", async () => {
+    respondWithTwoProducts();
+
+    const result = await listReviewQueue({ sprint: 4 });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.data.items.map((item) => item.name)).toEqual(["Sprintli"]);
+    expect(result.data.filter).toEqual({ sprint: 4 });
+  });
+
+  it("listede olmayan sprint kimliğini yok sayar; tüm satırlar döner", async () => {
+    respondWithTwoProducts();
+
+    const result = await listReviewQueue({ sprint: 99, source: "program" });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.data.items.map((item) => item.name)).toEqual(["Sprintli", "Sprintsiz"]);
+    expect(result.data.filter).toEqual({ source: "program" });
+  });
+
+  it("sprint listesi okunamazsa kuyruk yine yüklenir, sprints null ve filtre yok sayılır", async () => {
+    respondWithTwoProducts();
+    listStartedSprints.mockResolvedValue({ ok: false, error: "Sprint listesi şu an okunamadı." });
+
+    const result = await listReviewQueue({ sprint: 4 });
+
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.data.sprints).toBeNull();
+    expect(result.data.filter).toEqual({});
+    expect(result.data.items.map((item) => [item.name, item.sprintLabel])).toEqual([
+      ["Sprintli", null],
+      ["Sprintsiz", null],
+    ]);
   });
 });

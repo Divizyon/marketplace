@@ -17,6 +17,7 @@ describe("buildReviewQueue", () => {
         name: "Yeni Başvuru Ürünü",
         maturity: "beta",
         source: "program",
+        sprint_id: null,
         status: "pending_review",
         submitted_at: "2026-12-03T10:00:00Z",
         updated_at: "2026-12-03T10:00:00Z",
@@ -44,6 +45,7 @@ describe("buildReviewQueue", () => {
         name: "Yayındaki Ürün",
         maturity: "live",
         source: "hackathon",
+        sprint_id: 4,
         status: "published",
         is_deleted: false,
       },
@@ -52,6 +54,7 @@ describe("buildReviewQueue", () => {
         name: "Silinmiş Ürün",
         maturity: "demo",
         source: "program",
+        sprint_id: 4,
         status: "published",
         is_deleted: true,
       },
@@ -63,6 +66,10 @@ describe("buildReviewQueue", () => {
     sourceLabelsByCode: new Map([
       ["program", "Program"],
       ["hackathon", "Hackathon"],
+    ]),
+    sprintLabelsById: new Map([
+      [4, "Sprint 4"],
+      [3, "Sprint 3"],
     ]),
   };
 
@@ -82,6 +89,8 @@ describe("buildReviewQueue", () => {
       maturity: "live",
       sourceCode: "hackathon",
       sourceLabel: "Hackathon",
+      sprintId: 4,
+      sprintLabel: "Sprint 4",
       productStatus: "published",
     });
     expect(items[1]).toEqual({
@@ -97,6 +106,8 @@ describe("buildReviewQueue", () => {
       maturity: "beta",
       sourceCode: "program",
       sourceLabel: "Program",
+      sprintId: null,
+      sprintLabel: null,
       productStatus: "pending_review",
     });
     // Ürün Sahibi seçenekleri tekil ve ada göre (Türkçe) sıralı: "İ" < "Ö"
@@ -156,6 +167,7 @@ describe("buildReviewQueue", () => {
           name: null,
           maturity: null,
           source: "bilinmeyen_kod",
+          sprint_id: null,
           status: "pending_review",
           submitted_at: null,
           updated_at: "2026-12-04T12:00:00Z",
@@ -176,6 +188,104 @@ describe("buildReviewQueue", () => {
     });
     expect(owners).toEqual([]);
   });
+});
+
+describe("buildReviewQueue · sprint (T-018 · TS-F2.1-005, 008)", () => {
+  const product = (id: string, sprint_id: number | null, submitted_at: string, owner: string) => ({
+    row: {
+      id,
+      name: `Ürün ${id.slice(-1)}`,
+      maturity: null,
+      source: "program",
+      sprint_id,
+      status: "pending_review",
+      submitted_at,
+      updated_at: submitted_at,
+    },
+    owner: [id, { userId: owner, name: `Sahip ${owner.slice(-1)}` }] as const,
+  });
+  const a = product(PRODUCT_A, 4, "2026-12-01T08:00:00Z", OWNER_A);
+  const b = product(PRODUCT_B, null, "2026-12-02T08:00:00Z", OWNER_B);
+  const c = product(PRODUCT_DELETED, 3, "2026-12-03T08:00:00Z", OWNER_B);
+  const input = {
+    pendingProducts: [a.row, b.row, c.row],
+    pendingRevisions: [],
+    revisionProducts: [],
+    ownersByProductId: new Map([a.owner, b.owner, c.owner]),
+    sourceLabelsByCode: new Map([["program", "Program"]]),
+    sprintLabelsById: new Map([
+      [4, "Sprint 4"],
+      [3, "Sprint 3"],
+    ]),
+  };
+
+  it("satıra sprint kimliğini ve etiketini koyar; sprint yoksa ya da listede değilse etiket null", () => {
+    const { items } = buildReviewQueue({
+      ...input,
+      sprintLabelsById: new Map([[4, "Sprint 4"]]),
+    });
+    expect(items.map((item) => [item.sprintId, item.sprintLabel])).toEqual([
+      [4, "Sprint 4"],
+      [null, null],
+      [3, null],
+    ]);
+  });
+
+  it("filtre yokken sprint bilgisi olmayan satırlar da görünür", () => {
+    const { items } = buildReviewQueue(input);
+    expect(items.map((item) => item.productId)).toEqual([PRODUCT_A, PRODUCT_B, PRODUCT_DELETED]);
+  });
+
+  it("sprint filtresi yalnız eşleşen satırları bırakır", () => {
+    const { items } = buildReviewQueue({ ...input, filter: { sprint: 4 } });
+    expect(items.map((item) => item.productId)).toEqual([PRODUCT_A]);
+  });
+
+  it("revizyon satırı yayındaki ürünün sprint'iyle filtrelenir", () => {
+    const { items } = buildReviewQueue({ ...baseRevisionInput(), filter: { sprint: 4 } });
+    expect(items.map((item) => [item.kind, item.sprintLabel])).toEqual([["revision", "Sprint 4"]]);
+  });
+
+  it("Ürün Sahibi seçenekleri sprint filtresine göre daralır; diğer filtrelerle birlikte çalışır", () => {
+    const { items, owners } = buildReviewQueue({
+      ...input,
+      filter: { sprint: 3, source: "program" },
+    });
+    expect(items.map((item) => item.productId)).toEqual([PRODUCT_DELETED]);
+    expect(owners.map((owner) => owner.userId)).toEqual([OWNER_B]);
+
+    const none = buildReviewQueue({ ...input, filter: { sprint: 3, owner: OWNER_A } });
+    expect(none.items).toEqual([]);
+  });
+
+  function baseRevisionInput() {
+    return {
+      pendingProducts: [b.row],
+      pendingRevisions: [
+        {
+          id: REVISION_B,
+          product_id: PRODUCT_B,
+          status: "pending",
+          submitted_at: "2026-12-04T08:00:00Z",
+          updated_at: "2026-12-04T08:00:00Z",
+        },
+      ],
+      revisionProducts: [
+        {
+          id: PRODUCT_B,
+          name: "Yayındaki Ürün",
+          maturity: "live",
+          source: "program",
+          sprint_id: 4,
+          status: "published",
+          is_deleted: false,
+        },
+      ],
+      ownersByProductId: new Map([b.owner]),
+      sourceLabelsByCode: new Map([["program", "Program"]]),
+      sprintLabelsById: new Map([[4, "Sprint 4"]]),
+    };
+  }
 });
 
 describe("formatOwnerName & getReviewItemHref", () => {
