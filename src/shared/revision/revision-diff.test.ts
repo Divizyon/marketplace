@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { diffRevision, normalizeRevisionImages, sameRevisionImages } from "./revision-diff";
+import {
+  diffRevision,
+  normalizeRevisionImages,
+  sameRevisionImages,
+  sameRevisionLinks,
+} from "./revision-diff";
 import { REVISION_FIELDS, type RevisionImage, type RevisionValues } from "./revision-fields";
 
 const PRODUCT_ID = "00000000-0000-4000-8000-0000000000aa";
@@ -24,6 +29,10 @@ const PUBLISHED: RevisionValues = {
   video_url: "https://ornek.com/video",
   technologies: ["react", "postgres"],
   images: [cover(), shot(2, 1), shot(3, 2)],
+  links: [
+    { link_type: "live_demo", title: "Canlı demo", url: "https://demo.ornek.com" },
+    { link_type: "source_code", title: "Kaynak", url: "https://git.ornek.com/urun" },
+  ],
 };
 
 describe("diffRevision", () => {
@@ -127,11 +136,11 @@ describe("diffRevision", () => {
     expect(changed([])).toEqual(["images"]);
   });
 
-  it("slug ve maturity ad kümesinde yok; images en sonda, links henüz yok", () => {
+  it("slug ve maturity ad kümesinde yok; images sondan bir önce, links en sonda (T-009)", () => {
     expect(REVISION_FIELDS).not.toContain("slug");
     expect(REVISION_FIELDS).not.toContain("maturity");
-    expect(REVISION_FIELDS.at(-1)).toBe("images");
-    expect(REVISION_FIELDS).not.toContain("links");
+    expect(REVISION_FIELDS.at(-2)).toBe("images");
+    expect(REVISION_FIELDS.at(-1)).toBe("links");
   });
 });
 
@@ -149,5 +158,36 @@ describe("normalizeRevisionImages / sameRevisionImages", () => {
     expect(sameRevisionImages(live, [shot(3, 9), shot(2, 5), cover()])).toBe(true);
     expect(sameRevisionImages(live, [cover(), shot(3, 1), shot(2, 2)])).toBe(false);
     expect(sameRevisionImages(live, [cover(9), shot(2, 1), shot(3, 2)])).toBe(false);
+  });
+});
+
+describe("bağlantılar (T-009)", () => {
+  const [demo, code] = PUBLISHED.links;
+
+  it("sıra ve boşluk farkı değişiklik değil", () => {
+    expect(sameRevisionLinks(PUBLISHED.links, [code, { ...demo, title: " Canlı demo " }])).toBe(
+      true,
+    );
+    expect(diffRevision(PUBLISHED, { ...PUBLISHED, links: [code, demo] }).changed_fields).toEqual(
+      [],
+    );
+  });
+
+  it("adres, başlık ya da tür değişince önerilen tam liste kanonik biçimde yazılır", () => {
+    const store = {
+      link_type: "app_store" as const,
+      title: " Mağaza ",
+      url: "https://apps.apple.com/app/id1",
+    };
+    const { changes, changed_fields } = diffRevision(PUBLISHED, {
+      ...PUBLISHED,
+      links: [code, store],
+    });
+    expect(changed_fields).toEqual(["links"]);
+    expect(changes.links).toEqual([{ ...store, title: "Mağaza" }, code]);
+  });
+
+  it("bağlantının kaldırılması değişikliktir", () => {
+    expect(diffRevision(PUBLISHED, { ...PUBLISHED, links: [demo] }).changes.links).toEqual([demo]);
   });
 });

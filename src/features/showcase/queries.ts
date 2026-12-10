@@ -10,7 +10,7 @@ import { signStorageKeys } from "@/shared/product-images/signed-urls";
 import { checkHttpsUrl, LINK_TYPES, type LinkType } from "@/shared/product-rules/links";
 import { fail, ok, type Result } from "@/shared/result";
 import type { Maturity } from "@/shared/product-status";
-import { DEFAULT_SORT, FILTER_KEYS } from "./filters";
+import { DEFAULT_SORT } from "./filters";
 import { toLookup, type ProductLookup, type PublicProductRow } from "./lookup";
 import type {
   FilterOption,
@@ -51,6 +51,7 @@ const NO_FILTER: ShowcaseQuery = {
   platform: [],
   source: [],
   technology: [],
+  sprint: [],
   sort: DEFAULT_SORT,
   page: 1,
 };
@@ -65,6 +66,8 @@ const NO_FILTER: ShowcaseQuery = {
  *   bu kararlı sıra sayesinde `p_offset` ile sayfalama tekrar ya da atlama üretmez.
  * - Sayfa başına PAGE_SIZE kart. Fonksiyon toplam sayı döndürmez: bir fazla satır istenir, o satır
  *   yalnızca sonraki sayfanın varlığını gösterir ve listeye girmez.
+ * - Sprint filtresinde yalnızca kaynağı Sprint case olan ürünler eşleşir (PO kararı 10 Ara); kural
+ *   fonksiyondadır.
  * Fonksiyon yalnızca vitrin görünümlerini okur; arşiv, taslak ve silinmiş ürün dönmez.
  * Filtre değerleri ve arama metni çağırana gelmeden doğrulanmıştır (filters.ts · parseShowcaseQuery).
  */
@@ -97,6 +100,8 @@ export async function fetchPublishedRows(query: ShowcaseQuery): Promise<Result<P
     p_platforms: query.platform,
     p_sources: query.source,
     p_technologies: query.technology,
+    // Adresteki sprint kimlikleri metindir; fonksiyon bigint[] bekler.
+    p_sprints: query.sprint.map(Number),
     p_sort: query.sort,
     p_limit: PAGE_SIZE + 1,
     p_offset: offset,
@@ -143,18 +148,33 @@ const DICTIONARIES = {
   technology: "technologies",
 } as const;
 
+const DICTIONARY_KEYS = Object.keys(DICTIONARIES) as (keyof typeof DICTIONARIES)[];
+
 /**
  * Filtre seçenekleri (AC-3.4.1-01). Değerler koda yazılmaz; ziyaretçiye açık marketplace sözlük
  * tablolarından, sözlükteki sırayla okunur. Adresteki değerler bu listeyle doğrulanır.
+ *
+ * Sprint seçenekleri sözlük değildir: `public_showcase_sprints` görünümü aktif ve geçmiş (başlamış)
+ * sprintleri verir, `ortak.sprints`'i ziyaretçi okuyamaz. Sıra PO kararıdır (10 Ara): en yeni sprint
+ * önce (`starts_on`), aynı gün başlayanlarda kimlik.
  */
 export async function listShowcaseFilterOptions(): Promise<Result<FilterOptions>> {
   const supabase = await createClient();
   const db = supabase.schema("marketplace");
-  const results = await Promise.all(
-    FILTER_KEYS.map((key) => db.from(DICTIONARIES[key]).select("code, label").order("position")),
-  );
+  const [results, sprints] = await Promise.all([
+    Promise.all(
+      DICTIONARY_KEYS.map((key) =>
+        db.from(DICTIONARIES[key]).select("code, label").order("position"),
+      ),
+    ),
+    db
+      .from("public_showcase_sprints")
+      .select("id, name")
+      .order("starts_on", { ascending: false })
+      .order("id", { ascending: false }),
+  ]);
 
-  const failed = results.find((r) => r.error);
+  const failed = [...results, sprints].find((r) => r.error);
   if (failed?.error) {
     console.error("[showcase] listShowcaseFilterOptions:", failed.error.message);
     return fail("Filtreler şu an yüklenemiyor.");
@@ -163,7 +183,11 @@ export async function listShowcaseFilterOptions(): Promise<Result<FilterOptions>
   const toOptions = (rows: { code: string; label: string }[] | null): FilterOption[] =>
     (rows ?? []).map((r) => ({ value: r.code, label: r.label }));
   const [category, maturity, platform, source, technology] = results.map((r) => toOptions(r.data));
-  return ok({ category, maturity, platform, source, technology });
+  // Görünüm sütunları tipte boş olabilir görünür; kimliği ya da adı olmayan satır seçenek olamaz.
+  const sprint = (sprints.data ?? []).flatMap((r) =>
+    r.id === null || !r.name ? [] : [{ value: String(r.id), label: r.name }],
+  );
+  return ok({ category, maturity, platform, source, technology, sprint });
 }
 
 /**

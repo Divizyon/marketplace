@@ -6,9 +6,18 @@ import type { FilterKey, FilterOptions, ShowcaseQuery, SortKey } from "./types";
  * arama metni `q`'dur, sayfa numarası `page`'dir.
  *
  * Teknoloji filtresi (T-061) çoklu seçimlidir; değerleri `technologies` sözlüğünün kodlarıdır.
- * Sprint filtresi yok: vitrin görünümünde sprint alanı yok (AGENTS.md · Açık konular, T-061).
+ * Sprint filtresi (T-061) çoklu seçimlidir; değerleri sprint kimlikleridir (`public_showcase_sprints`).
+ * PO kararı (10 Ara): yalnızca kaynağı Sprint case olan ürünler eşleşir; bu kural veritabanı
+ * fonksiyonundadır (`list_public_products` · `p_sprints`). Filtre kaynak seçiminden bağımsız görünür.
  */
-export const FILTER_KEYS = ["category", "maturity", "platform", "source", "technology"] as const;
+export const FILTER_KEYS = [
+  "category",
+  "maturity",
+  "platform",
+  "source",
+  "technology",
+  "sprint",
+] as const;
 
 export const FILTER_LABELS: Record<FilterKey, string> = {
   category: "Kategori",
@@ -16,6 +25,12 @@ export const FILTER_LABELS: Record<FilterKey, string> = {
   platform: "Platform",
   source: "Kaynak",
   technology: "Teknoloji",
+  sprint: "Sprint",
+};
+
+/** Filtre grubunun altında gösterilen açıklama. */
+export const FILTER_HINTS: Partial<Record<FilterKey, string>> = {
+  sprint: "Yalnızca kaynağı Sprint case olan ürünler listelenir.",
 };
 
 export const SORT_LABELS: Record<SortKey, string> = {
@@ -84,6 +99,9 @@ export function parseShowcaseQuery(raw: RawParams, options: FilterOptions): Show
 const UNCHECKED_MAX_VALUES = 50;
 const UNCHECKED_MAX_CODE_LENGTH = 64;
 
+/** Sprint kimliği: pozitif tamsayı. Sınır, JavaScript'te kayıpsız taşınan sayı aralığıdır. */
+const SPRINT_ID = /^[1-9]\d{0,14}$/;
+
 /**
  * Filtre sözlükleri gelmeden okunan seçim (AC-3.4.2-02 · hız): liste sorgusu sözlüklerle aynı anda
  * başlasın diye. Değerler sözlükle doğrulanmaz, yalnızca tekrarları atılır. Sonuç yalnızca
@@ -93,7 +111,10 @@ const UNCHECKED_MAX_CODE_LENGTH = 64;
 export function parseUncheckedShowcaseQuery(raw: RawParams): ShowcaseQuery | null {
   let tooLarge = false;
   const query = parseWith(raw, (key) => {
-    const codes = [...new Set(all(raw[key]))];
+    const unique = [...new Set(all(raw[key]))];
+    // Sprint kimliği sayıya çevrilip gönderilir: sayı olmayan değer sorguya gitmez. Doğrulanmış seçimde
+    // de listede olmadığı için atılır, iki seçim yine aynı kalır.
+    const codes = key === "sprint" ? unique.filter((code) => SPRINT_ID.test(code)) : unique;
     if (
       codes.length > UNCHECKED_MAX_VALUES ||
       codes.some((code) => code.length > UNCHECKED_MAX_CODE_LENGTH)
@@ -123,6 +144,7 @@ function parseWith(raw: RawParams, pick: (key: FilterKey) => string[]): Showcase
     platform: pick("platform"),
     source: pick("source"),
     technology: pick("technology"),
+    sprint: pick("sprint"),
     sort: isSortKey(sort) ? sort : DEFAULT_SORT,
     page: parsePage(all(raw[PAGE_PARAM])[0]),
   };
@@ -164,6 +186,7 @@ export function withoutAllFilters(query: ShowcaseQuery): string {
     platform: [],
     source: [],
     technology: [],
+    sprint: [],
     page: 1,
   });
 }
@@ -182,6 +205,7 @@ export function withoutSearchAndFilters(query: ShowcaseQuery): string {
     platform: [],
     source: [],
     technology: [],
+    sprint: [],
     sort: query.sort,
     page: 1,
   });

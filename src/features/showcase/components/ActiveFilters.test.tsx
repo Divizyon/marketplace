@@ -12,6 +12,7 @@ const options: FilterOptions = {
   platform: [],
   source: [{ value: "hackathon", label: "Hackathon" }],
   technology: [{ value: "next_js", label: "Next.js" }],
+  sprint: [{ value: "12", label: "Sprint 3" }],
 };
 
 const empty: ShowcaseQuery = {
@@ -21,6 +22,7 @@ const empty: ShowcaseQuery = {
   platform: [],
   source: [],
   technology: [],
+  sprint: [],
   sort: "newest",
   page: 1,
 };
@@ -62,6 +64,19 @@ describe("ActiveFilters (AC-3.4.1-02)", () => {
     expect(
       screen.getByRole("link", { name: "Teknoloji: Next.js filtresini kaldır" }),
     ).toHaveAttribute("href", "/?category=web");
+  });
+
+  it("sprint seçimini sprint adıyla gösterir; etiket yalnızca onu kaldırır (T-061)", () => {
+    render(
+      <ActiveFilters
+        options={options}
+        query={{ ...empty, source: ["hackathon"], sprint: ["12"] }}
+      />,
+    );
+
+    expect(
+      screen.getByRole("link", { name: "Sprint: Sprint 3 filtresini kaldır" }),
+    ).toHaveAttribute("href", "/?source=hackathon");
   });
 
   it("Filtreleri Temizle tüm filtreleri kaldırır, sıralamayı korur", () => {

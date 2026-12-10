@@ -10,6 +10,8 @@ import { hasLiveEligibleLink, listProductFormOptions } from "./queries";
 import { diffRevision } from "@/shared/revision/revision-diff";
 import { checkImagesComplete } from "./image-rules";
 import { currentRevisionImages } from "./revision-images";
+import { checkedRevisionLinks, currentRevisionLinks, currentRevisionVideo } from "./revision-links";
+import { checkLink } from "@/shared/link-check/link-check";
 import { getOpenRevision, getPublishedRevisionValues } from "./revision-queries";
 import {
   saveProductRevision,
@@ -53,6 +55,10 @@ const MESSAGES = {
     "Görseller incelemeye gönderilemedi: 1 kapak ve 2–8 galeri görseli gerekli. Görselleri tamamlayıp tekrar gönderin.",
   imagesInvalid:
     "Güncelleme kaydedilemedi: görsel listesi geçersiz ya da dosyalardan biri bulunamadı. Sayfayı yenileyip tekrar deneyin.",
+  linksMissing:
+    "Güncelleme incelemeye gönderilemedi: en az 1 Canlı Demo, App Store ya da Play Store bağlantısı gerekli. Bağlantılar sayfasında ekleyip tekrar gönderin.",
+  linksFailed:
+    "Güncelleme incelemeye gönderilemedi: önerilen Canlı Demo, App Store ya da Play Store bağlantılarının hiçbirine erişilemedi. Bağlantıları kontrol edip tekrar gönderin.",
   withdrawConflict:
     "Bu güncelleme için az önce karar verildi ya da güncelleme zaten geri çekildi. Sayfayı yenileyip son durumu görün.",
   withdrawFailed: "Güncelleme şu an geri çekilemedi. Lütfen tekrar deneyin.",
@@ -71,12 +77,13 @@ const productPath = (productId: string) => `/products/${productId}`;
  *  3) yayındaki değerler okunur; ürün `published` değilse kayıt yok
  *  4) gönderim seviyesi doğrulama (yayındaki ürün her zaman gönderilebilir durumda kalmalı). slug
  *     yayındaki değerle doldurulur, maturity çıkarılır: ikisi de revizyona girmez
- *  5) diffRevision: yalnızca değişen anahtarlar `changes`'e girer. video_url bu adımda girmez
- *     (sonraki adım, bağlantılarla birlikte)
+ *  5) diffRevision: yalnızca değişen anahtarlar `changes`'e girer. Formda olmayan görseller,
+ *     bağlantılar ve video açık taslaktaki öneriden taşınır (K-5): metin formu onları silmez
  *  6) save_product_revision: sürüme koşullu; koşul tutmazsa çakışma mesajı
  *
- * `changes` kayıtta tamamen değiştirilir: açık taslaktaki `images` (görsel bölümünün kaydı · T-008)
- * düzenlenmiş değerlere taslaktaki liste olarak girer; fark onu aynen taşır, metin formu silmez.
+ * `changes` kayıtta tamamen değiştirilir: açık taslaktaki `images` (görsel bölümü · T-008), `links`
+ * ve `video_url` (bağlantılar ekranı · T-009) düzenlenmiş değerlere taslaktaki öneri olarak girer;
+ * fark onları aynen taşır, metin formu silmez.
  *
  * Açık revizyon yokken hiç değişiklik yoksa revizyon açılmaz. Açık taslak varken tüm değişiklikler
  * geri alındıysa boş `changes` kaydedilir (taslak açık kalır, gönderilemez).
@@ -120,15 +127,16 @@ export async function saveRevision(
     return { fieldErrors };
   }
 
-  // Görsel önerisi yalnızca formun bildiği taslaktan taşınır; sürüm tutmazsa kayıt zaten çakışır.
+  // Görsel, bağlantı ve video önerisi yalnızca formun bildiği taslaktan taşınır; sürüm tutmazsa
+  // kayıt zaten çakışır.
   const draft = open.data?.status === "draft" ? open.data : null;
   const { changes, changed_fields } = diffRevision(
     product.values,
-    toRevisionValues(
-      parsed.data,
-      product.values.video_url,
-      currentRevisionImages(product.values.images, draft?.changes),
-    ),
+    toRevisionValues(parsed.data, {
+      images: currentRevisionImages(product.values.images, draft?.changes),
+      links: currentRevisionLinks(product.values.links, draft?.changes),
+      video_url: currentRevisionVideo(product.values.video_url, draft?.changes),
+    }),
   );
   if (revisionUpdatedAt === null && changed_fields.length === 0) {
     return { error: MESSAGES.noChanges };
@@ -154,6 +162,11 @@ export async function saveRevision(
  * Taslak revizyonu incelemeye gönderir (draft → pending · AC-1.1.5-03).
  * Önce açık revizyon okunur: formdaki revizyon ürünün açık taslağı olmalı ve en az bir değişiklik
  * içermeli. Gönderim revizyonun sürümüne koşulludur.
+ *
+ * Bağlantılar değiştiyse (AC-1.2.2-01, 06 · B-15): önerilen listede en az 1 Canlı Demo, App Store ya
+ * da Play Store bağlantısı olmalı ve bunlardan en az birine sunucudan erişilebilmeli. Kontrol
+ * sonucu saklanmaz (revizyon bağlantısı canlı tabloda değil); onayda Program Ekibi kanıtı yeniden
+ * kontrol eder. Bağlantılar değişmediyse yayındaki bağlantılar geçerlidir, kontrol yapılmaz.
  */
 export async function submitRevision(
   _prev: RevisionActionState,
@@ -181,6 +194,12 @@ export async function submitRevision(
   const images = revision.changes.images;
   if (images && checkImagesComplete(images).length > 0) {
     return { error: MESSAGES.imagesIncomplete };
+  }
+
+  const links = revision.changes.links;
+  if (links) {
+    const linkError = await checkProposedLinks(links);
+    if (linkError) return { error: linkError };
   }
 
   const supabase = await createClient();
@@ -287,6 +306,21 @@ export async function setPublishedMaturity(
   }
   log("setPublishedMaturity · set_product_maturity", result.error);
   return { error: MESSAGES.maturityFailed };
+}
+
+/**
+ * Önerilen bağlantılar gönderilebilir mi? Demo/mağaza bağlantısı yoksa ya da hiçbirine
+ * erişilemiyorsa kullanıcı mesajı, uygunsa `null`. Kontroller paralel, her biri en fazla 10 sn.
+ */
+async function checkProposedLinks(
+  links: Parameters<typeof checkedRevisionLinks>[0],
+): Promise<string | null> {
+  const checked = checkedRevisionLinks(links);
+  if (checked.length === 0) return MESSAGES.linksMissing;
+  const statuses = await Promise.all(
+    checked.map((link) => checkLink(link.link_type as Parameters<typeof checkLink>[0], link.url)),
+  );
+  return statuses.includes("ok") ? null : MESSAGES.linksFailed;
 }
 
 /** Ürün bulunamadı ya da yayında değilse kullanıcı mesajı, yayındaysa `null`. */

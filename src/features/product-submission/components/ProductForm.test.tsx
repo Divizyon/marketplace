@@ -106,17 +106,75 @@ describe("ProductForm", () => {
     expect(screen.getByLabelText("Ad (3–60 karakter)")).toHaveAccessibleDescription("0/60");
   });
 
-  it("açıklamayı düz metin olarak önizler, HTML çalıştırmaz", async () => {
-    render(<ProductForm options={OPTIONS} newProductId={NEW_ID} />);
-    const text = "**kalın** <b>etiket</b>";
-    fireEvent.change(screen.getByLabelText("Açıklama (300–3.000 karakter)"), {
-      target: { value: text },
+  describe("açıklama önizlemesi (TS-F1.1-008)", () => {
+    async function preview_description(text: string) {
+      render(<ProductForm options={OPTIONS} newProductId={NEW_ID} />);
+      fireEvent.change(screen.getByLabelText("Açıklama (300–3.000 karakter)"), {
+        target: { value: text },
+      });
+      await userEvent.click(screen.getByRole("button", { name: "Önizle" }));
+      return screen.getByTestId("description-preview");
+    }
+
+    it("Markdown'u vitrinle aynı alt kümeyle biçimlendirir", async () => {
+      const preview = await preview_description(
+        [
+          "# Başlık",
+          "**kalın** ve *italik*",
+          "- birinci\n- ikinci",
+          "`kod`",
+          "[Rehber](https://example.com/docs)",
+        ].join("\n\n"),
+      );
+      expect(screen.getByRole("heading", { name: "Başlık", level: 2 })).toBeInTheDocument();
+      expect(preview.querySelector("h1")).toBeNull();
+      expect(preview.querySelector("strong")).toHaveTextContent("kalın");
+      expect(preview.querySelector("em")).toHaveTextContent("italik");
+      expect(preview.querySelectorAll("ul > li")).toHaveLength(2);
+      expect(preview.querySelector("code")).toHaveTextContent("kod");
+      expect(screen.getByRole("link", { name: "Rehber" })).toHaveAttribute(
+        "href",
+        "https://example.com/docs",
+      );
     });
-    await userEvent.click(screen.getByRole("button", { name: "Önizle" }));
-    const preview = screen.getByTestId("description-preview");
-    expect(preview).toHaveTextContent(text);
-    expect(preview.querySelector("b")).toBeNull();
-    expect(screen.getByText(/Markdown biçimlendirmesi henüz gösterilmiyor/)).toBeInTheDocument();
+
+    it("ham HTML, betik ve görsel üretmez; javascript: bağlantısının metnini korur", async () => {
+      const preview = await preview_description(
+        [
+          "<script>alert(1)</script>",
+          '<img src="x" onerror="alert(1)">',
+          "<b>etiket</b>",
+          "![Dış görsel](https://example.com/image.png)",
+          "[Tıkla](javascript:alert(1))",
+        ].join("\n\n"),
+      );
+      expect(preview.querySelector("script, img, b, a")).toBeNull();
+      expect(preview.innerHTML).not.toMatch(/onerror|javascript:/i);
+      expect(preview).toHaveTextContent("Tıkla");
+    });
+
+    it("Türkçe karakterleri bozmadan gösterir", async () => {
+      const preview = await preview_description("İ ı Ş ğ Ü ö Ç");
+      expect(preview).toHaveTextContent("İ ı Ş ğ Ü ö Ç");
+    });
+
+    it("boş açıklamada bilgi gösterir", async () => {
+      const preview = await preview_description("   ");
+      expect(preview).toHaveTextContent("Açıklama boş.");
+    });
+
+    it("eski 'henüz gösterilmiyor' notunu göstermez", async () => {
+      await preview_description("**kalın**");
+      expect(screen.queryByText(/henüz gösterilmiyor/)).toBeNull();
+    });
+
+    it("düzenlemeye dönünce yazılan metni korur", async () => {
+      const text = "# Başlık\n\n**kalın**";
+      await preview_description(text);
+      await userEvent.click(screen.getByRole("button", { name: "Düzenlemeye dön" }));
+      expect(screen.getByLabelText("Açıklama (300–3.000 karakter)")).toHaveValue(text);
+      expect(screen.queryByTestId("description-preview")).toBeNull();
+    });
   });
 
   it("en fazla 5 teknoloji seçtirir", async () => {
@@ -327,6 +385,104 @@ describe("ProductForm", () => {
       expect(email).toHaveAttribute("aria-invalid", "true");
       expect(saveDraft.mock.calls[0][1].get("support_email")).toBe("yanlis");
     });
+  });
+});
+
+describe("ProductForm · partner etiketi kaynağa göre (T-001)", () => {
+  // Sentetik: kural `partner_project` koduna bağlı; etiket metni sözlükten gelir.
+  const PARTNER_OPTIONS: ProductFormOptions = {
+    ...OPTIONS,
+    sources: [
+      { value: "src_a", label: "Kaynak A" },
+      { value: "partner_project", label: "Partner projesi" },
+    ],
+  };
+  const HINT = "Kaynak “Partner projesi” seçildiğinde partner zorunludur.";
+  const VALUES: ProductDraft = {
+    name: "Sentetik Ürün",
+    summary: "Sentetik özet",
+    description: "Sentetik açıklama",
+    category: "cat_a",
+    platform: "plat_a",
+    source: "partner_project",
+    slug: "sentetik-urun",
+    partner_id: null,
+    technologies: [],
+    maturity: null,
+    support_email: null,
+  };
+
+  const expectOptional = () => {
+    const partner = screen.getByLabelText("Partner (isteğe bağlı)");
+    expect(partner).not.toHaveAttribute("aria-required");
+    expect(partner).not.toHaveAttribute("aria-describedby");
+    expect(partner).not.toBeRequired();
+    expect(screen.getByRole("option", { name: "Partner yok" })).toBeInTheDocument();
+    expect(screen.queryByText(HINT)).toBeNull();
+  };
+  const expectRequired = () => {
+    const partner = screen.getByLabelText("Partner");
+    expect(partner).toHaveAttribute("aria-required", "true");
+    // Eksik taslak kaydedilebilmeli: HTML `required` yok.
+    expect(partner).not.toHaveAttribute("required");
+    expect(partner).toHaveAccessibleDescription(HINT);
+    expect(screen.queryByRole("option", { name: "Partner yok" })).toBeNull();
+    expect(screen.queryByLabelText("Partner (isteğe bağlı)")).toBeNull();
+  };
+
+  it("kaynak seçilmemişken partner isteğe bağlıdır", () => {
+    render(<ProductForm options={PARTNER_OPTIONS} newProductId={NEW_ID} />);
+    expectOptional();
+  });
+
+  it("başka kaynakla açılan formda partner isteğe bağlı kalır ve alan görünür", () => {
+    render(
+      <ProductForm
+        options={PARTNER_OPTIONS}
+        newProductId={NEW_ID}
+        initial={{ values: { ...VALUES, source: "src_a" }, updatedAt: "2026-12-05T10:00:00+00:00" }}
+      />,
+    );
+    expectOptional();
+  });
+
+  it("“Partner projesi” kaynağıyla açılan formda partner zorunlu işaretlenir", () => {
+    render(
+      <ProductForm
+        options={PARTNER_OPTIONS}
+        newProductId={NEW_ID}
+        initial={{ values: VALUES, updatedAt: "2026-12-05T10:00:00+00:00" }}
+      />,
+    );
+    expectRequired();
+  });
+
+  it("kaynak değişince etiket anında güncellenir, seçili partner korunur", async () => {
+    render(<ProductForm options={PARTNER_OPTIONS} newProductId={NEW_ID} />);
+    await userEvent.selectOptions(screen.getByLabelText("Partner (isteğe bağlı)"), "partner-1");
+
+    await userEvent.selectOptions(screen.getByLabelText("Kaynak"), "partner_project");
+    expectRequired();
+    expect(screen.getByLabelText("Partner")).toHaveValue("partner-1");
+
+    await userEvent.selectOptions(screen.getByLabelText("Kaynak"), "src_a");
+    expect(screen.getByLabelText("Partner (isteğe bağlı)")).toHaveValue("partner-1");
+    expect(screen.queryByText(HINT)).toBeNull();
+  });
+
+  it("partner hatası ve zorunluluk açıklaması birlikte okunur", () => {
+    render(
+      <ProductForm
+        options={PARTNER_OPTIONS}
+        newProductId={NEW_ID}
+        initial={{ values: VALUES, updatedAt: "2026-12-05T10:00:00+00:00" }}
+        externalErrors={{ partner_id: "Partner seçin." }}
+      />,
+    );
+    const partner = screen.getByLabelText("Partner");
+    expect(partner).toHaveAttribute("aria-invalid", "true");
+    expect(partner).toHaveAttribute("aria-describedby", "partner_id-error partner_id-hint");
+    expect(partner).toHaveAccessibleDescription(`Partner seçin. ${HINT}`);
   });
 });
 
@@ -1044,6 +1200,18 @@ describe("ProductForm · düzenleme (US-1.1.2)", () => {
       await wait(0);
       expect(draft_name()).toHaveValue("Yarım kalan");
       expect(screen.queryByRole("group", { name: "Taslak sürümünü seçin" })).toBeNull();
+    });
+
+    it("geri yüklenen yedekteki kaynağa göre partner etiketini günceller (T-001)", async () => {
+      write_draft_backup(owner_id, "önceki-sekme", {
+        ...OLD_BACKUP,
+        base_updated_at: SAVED_AT,
+        values: { ...VALUES, source: "partner_project", partner_id: null },
+      });
+      await mount();
+      await wait(0);
+      expect(screen.getByLabelText("Partner")).toHaveAttribute("aria-required", "true");
+      expect(screen.queryByLabelText("Partner (isteğe bağlı)")).toBeNull();
     });
   });
 });

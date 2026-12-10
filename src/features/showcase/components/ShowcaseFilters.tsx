@@ -9,6 +9,7 @@ import {
   type SubmitEvent,
 } from "react";
 import {
+  FILTER_HINTS,
   FILTER_KEYS,
   FILTER_LABELS,
   SEARCH_MAX_LENGTH,
@@ -123,6 +124,7 @@ export function ShowcaseFilters({ options, query }: Props) {
         options[key].length === 0 ? null : (
           <fieldset key={key} className="field">
             <legend>{FILTER_LABELS[key]}</legend>
+            {FILTER_HINTS[key] ? <p className="muted">{FILTER_HINTS[key]}</p> : null}
             {options[key].map((option) => (
               <label key={option.value} style={{ display: "flex", gap: "0.5rem" }}>
                 <input

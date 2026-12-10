@@ -86,8 +86,8 @@ describe("işaretli alanlar · REVISION_FIELDS", () => {
     expect(read_rejected_fields([...REVISION_FIELDS].reverse())).toEqual(REVISION_FIELDS);
   });
 
-  it("kümede olmayan ad (slug, maturity, links) ya da metin olmayan değer reddedilir", () => {
-    for (const bad of [["slug"], ["maturity"], ["links"], [1], "name", ["Name"]]) {
+  it("kümede olmayan ad (slug, maturity, product_links) ya da metin olmayan değer reddedilir", () => {
+    for (const bad of [["slug"], ["maturity"], ["product_links"], [1], "name", ["Name"]]) {
       expect(read_rejected_fields(bad)).toBeUndefined();
     }
     expect(parse_rejection_input(ID, V1, REASON_20, ["name", "slug"])).toEqual({

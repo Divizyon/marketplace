@@ -101,6 +101,17 @@ export async function PublishedProductEditor({ productId }: { productId: string 
       />
 
       <section className="stack">
+        <h2>Bağlantılar ve tanıtım videosu</h2>
+        <p className="muted">
+          Bağlantı ve video değişiklikleri de bu güncellemeye girer ve birlikte incelemeye
+          gönderilir.
+        </p>
+        <p>
+          <Link href={`/products/${productId}/links`}>Bağlantıları düzenle</Link>
+        </p>
+      </section>
+
+      <section className="stack">
         <h2>Ürün ekibi</h2>
         <p className="muted">Ekip değişiklikleri incelemeye gitmez, hemen yansır.</p>
         <p>

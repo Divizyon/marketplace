@@ -122,6 +122,32 @@ describe("getOpenRevision", () => {
     expect(result.ok && result.data?.changed_fields).toEqual(["images"]);
   });
 
+  it("links'i bağlantı listesi kuralıyla okur, geçersiz listeyi atar ve loglar (T-009)", async () => {
+    const row = (links: unknown) => ({
+      data: {
+        id: REVISION_ID,
+        product_id: PRODUCT_ID,
+        status: "draft",
+        changes: { links },
+        changed_fields: ["links"],
+        submitted_at: null,
+        updated_at: "2026-12-05T10:00:00Z",
+      },
+      error: null,
+    });
+    const docs = { link_type: "docs", title: "Belge", url: "https://docs.ornek.com" };
+    const demo = { link_type: "live_demo", title: "Demo", url: "https://demo.ornek.com" };
+    maybeSingle.mockResolvedValueOnce(row([docs, demo]));
+    const valid = await getOpenRevision(PRODUCT_ID);
+    expect(valid.ok && valid.data?.changes.links).toEqual([demo, docs]);
+
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    maybeSingle.mockResolvedValueOnce(row([demo, demo])); // aynı türden iki bağlantı
+    const invalid = await getOpenRevision(PRODUCT_ID);
+    expect(invalid.ok && invalid.data?.changes).not.toHaveProperty("links");
+    expect(error).toHaveBeenCalled();
+  });
+
   it("geçersiz görsel listesini (başka ürünün klasörü, null) atar ve loglar", async () => {
     const OTHER = "00000000-0000-4000-8000-000000000099";
     for (const images of [
@@ -321,6 +347,11 @@ describe("getPublishedRevisionValues", () => {
         position: 2,
       },
     ],
+    product_links: [
+      { link_type: "source_code", title: " Kaynak ", url: "https://git.ornek.com/u" },
+      { link_type: "eski_tur", title: "Eski", url: "https://eski.ornek.com" },
+      { link_type: "live_demo", title: "Demo", url: "https://demo.ornek.com" },
+    ],
   };
 
   it("products'tan silinmemiş ürünü etiketleriyle tek sorguda okur", async () => {
@@ -332,6 +363,7 @@ describe("getPublishedRevisionValues", () => {
     expect(columns).toContain("product_technologies(technology_code)");
     expect(columns).toContain("product_images(storage_key, kind, position)");
     expect(columns).toContain("video_url");
+    expect(columns).toContain("product_links(link_type, title, url)");
     expect(columns).toContain("updated_at"); // olgunluk kaydının sürümü (Ö-2)
     expect(query.eq).toHaveBeenCalledWith("id", PRODUCT_ID);
     expect(query.eq).toHaveBeenCalledWith("is_deleted", false);
@@ -378,6 +410,11 @@ describe("getPublishedRevisionValues", () => {
                 kind: "gallery",
                 position: 2,
               },
+            ],
+            // Bilinmeyen tür atlanır; sıra LINK_TYPES, başlık kırpılmış (T-009).
+            links: [
+              { link_type: "live_demo", title: "Demo", url: "https://demo.ornek.com" },
+              { link_type: "source_code", title: "Kaynak", url: "https://git.ornek.com/u" },
             ],
           },
         },

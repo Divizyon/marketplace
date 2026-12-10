@@ -65,3 +65,17 @@ export type LinkCheckResult = {
   check_status: LinkCheckStatus;
   checked_at: string;
 };
+
+/**
+ * Yayındaki üründe "Bağlantıları kaydet" sonucu (T-009 · AC-1.2.2-06): değişiklik taslak revizyona
+ * yazılır. Başarıda revizyonun yeni sürümü, önerilen bağlantılar ve revizyonda en az bir değişiklik
+ * olup olmadığı döner.
+ */
+export type SaveLinksRevisionState = {
+  success?: boolean;
+  error?: string;
+  fieldErrors?: LinkFieldErrors;
+  revision_updated_at?: string;
+  links?: ProductLink[];
+  hasChanges?: boolean;
+};

@@ -949,6 +949,7 @@ export type Database = {
           published_at: string | null
           slug: string | null
           source: string | null
+          sprint_id: number | null
           status: string | null
           summary: string | null
           support_email: string | null
@@ -968,6 +969,7 @@ export type Database = {
           published_at?: string | null
           slug?: string | null
           source?: string | null
+          sprint_id?: number | null
           status?: string | null
           summary?: string | null
           support_email?: string | null
@@ -986,6 +988,7 @@ export type Database = {
           published_at?: string | null
           slug?: string | null
           source?: string | null
+          sprint_id?: number | null
           status?: string | null
           summary?: string | null
           support_email?: string | null
@@ -1029,6 +1032,16 @@ export type Database = {
             referencedColumns: ["code"]
           },
         ]
+      }
+      public_showcase_sprints: {
+        Row: {
+          ends_on: string | null
+          id: number | null
+          name: string | null
+          starts_on: string | null
+        }
+        ComputedFields: never
+        Relationships: []
       }
     }
     Functions: {
@@ -1131,6 +1144,7 @@ export type Database = {
           p_query?: string
           p_sort?: string
           p_sources?: string[]
+          p_sprints?: number[]
           p_technologies?: string[]
         }
         Returns: {

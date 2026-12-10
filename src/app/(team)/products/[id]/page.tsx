@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { Suspense, type ReactNode } from "react";
+import { cache, Suspense, type ReactNode } from "react";
 import { LockedNotice } from "@/features/product-submission/components/LockedNotice";
 import { ProductEditPanel } from "@/features/product-submission/components/ProductEditPanel";
 import { ProductStatusBar } from "@/features/product-submission/components/ProductStatusBar";
@@ -35,14 +35,31 @@ import {
 import { requireUser } from "@/lib/auth/session";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
 
-export const metadata: Metadata = { title: "Ürünü düzenle" };
-
 type Params = {
   params: Promise<{ id: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
 
 const EDIT_TITLE = "Ürünü düzenle";
+
+// generateMetadata ile Content aynı istekte aynı sonucu paylaşır; sorgular bir kez çalışır.
+const loadUser = cache(requireUser);
+const loadMembership = cache(isProductMember);
+const loadProduct = cache(getProductForEdit);
+
+/**
+ * Content Suspense içinde çalıştığı için sekme başlığı ondan önce gönderilir; ürün bulunamazsa
+ * (silinmiş ya da yok) notFound() burada da çağrılır, yoksa 404'te başlık "Ürünü düzenle" kalır
+ * (T-005 · TS-F1.1-051). Kontrol sırası Content ile aynıdır: oturum, üyelik, ürün.
+ */
+export async function generateMetadata({ params }: Params): Promise<Metadata> {
+  const { id } = await params;
+  await loadUser(`/products/${id}`);
+  if (!(await loadMembership(id))) return { title: EDIT_TITLE };
+  const result = await loadProduct(id);
+  if (result.ok && result.data.kind === "not_found") notFound();
+  return { title: EDIT_TITLE };
+}
 
 export default function EditProductPage({ params, searchParams }: Params) {
   return (
@@ -67,9 +84,9 @@ async function Content({ params, searchParams }: Params) {
   const { id } = await params;
   // Gönderim ve geri çekme sonrası bilgi (T-014); action ?notice= ile yönlendirir.
   const notice = parseSubmissionNotice((await searchParams)[SUBMISSION_NOTICE_PARAM]);
-  const user = await requireUser(`/products/${id}`);
+  const user = await loadUser(`/products/${id}`);
   // Üyelik kontrolü lib/auth'ta (AC-1.1.2-02); saveDraft kaydederken ayrıca kontrol eder.
-  if (!(await isProductMember(id))) {
+  if (!(await loadMembership(id))) {
     return (
       <>
         <h1>{EDIT_TITLE}</h1>
@@ -91,7 +108,7 @@ async function Content({ params, searchParams }: Params) {
     </>
   );
 
-  const result = await getProductForEdit(id);
+  const result = await loadProduct(id);
   if (!result.ok) return titled(EDIT_TITLE, <ErrorMessage message={result.error} />);
   if (result.data.kind === "not_found") notFound();
 
