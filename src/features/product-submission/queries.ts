@@ -77,6 +77,9 @@ export async function listMyProducts(
           .select("product_id, storage_key")
           .eq("kind", "cover")
           .in("product_id", ids)
+          // Ürün başına tek kapak beklenir; birden fazlaysa sonuç her istekte aynı olsun diye sıralı.
+          .order("position")
+          .order("created_at", { ascending: false })
       : null,
     db.from("categories").select("code, label"),
   ]);
@@ -84,9 +87,18 @@ export async function listMyProducts(
     console.error("[product-submission] listMyProducts covers:", covers.error.message);
   if (categories.error)
     console.error("[product-submission] listMyProducts categories:", categories.error.message);
-  const keyByProduct = new Map((covers?.data ?? []).map((c) => [c.product_id, c.storage_key]));
+  const keyByProduct = new Map<string, string>();
+  for (const c of covers?.data ?? []) {
+    if (!keyByProduct.has(c.product_id)) keyByProduct.set(c.product_id, c.storage_key); // ilk satır kazanır
+  }
   // Yetki: liste zaten kullanıcının üyesi olduğu ürünlerle sınırlı; imza bundan sonra üretilir.
-  const urls = await signStorageKeys(supabase, [...keyByProduct.values()]);
+  // İmza yalnızca süs: beklenmedik istisna listeyi düşürmez, kartlar yer tutucuyla çıkar.
+  let urls = new Map<string, string | null>();
+  try {
+    urls = await signStorageKeys(supabase, [...keyByProduct.values()]);
+  } catch (e) {
+    console.error("[product-submission] listMyProducts sign:", e);
+  }
   const labelByCode = new Map((categories.data ?? []).map((c) => [c.code, c.label]));
 
   return ok({

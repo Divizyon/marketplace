@@ -70,4 +70,23 @@ describe("listMyProducts · kapak ve kategori (AC-1.1.3-01)", () => {
     if (!r.ok) throw new Error("ok bekleniyordu");
     expect(r.data.items.map((i) => i.category)).toEqual(["web", "other"]);
   });
+
+  it("birden fazla kapak satırı varsa ilk (sıralı) satırı kullanır", async () => {
+    tables.product_images = {
+      data: [
+        { product_id: "p1", storage_key: "k/ilk" },
+        { product_id: "p1", storage_key: "k/ikinci" },
+      ],
+      error: null,
+    };
+    await listMyProducts("u1", { status: null, page: 1 });
+    expect(createSignedUrls).toHaveBeenCalledWith(["k/ilk"], expect.any(Number));
+  });
+
+  it("imzalama istisna fırlatırsa liste çalışır, kapaklar yer tutucu olur", async () => {
+    createSignedUrls.mockRejectedValue(new Error("storage down"));
+    const r = await listMyProducts("u1", { status: null, page: 1 });
+    if (!r.ok) throw new Error("ok bekleniyordu");
+    expect(r.data.items.map((i) => i.coverUrl)).toEqual([null, null]);
+  });
 });
