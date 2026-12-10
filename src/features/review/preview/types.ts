@@ -51,6 +51,13 @@ export type PreviewContent = {
   platform_label: string | null;
   /** `partners.name`; partner yoksa ya da okunamadıysa `null` (satır çizilmez). */
   partner_name: string | null;
+  /** `sources.label`; kaynak yoksa ya da okunamadıysa `null` (satır çizilmez). */
+  source_label: string | null;
+  /**
+   * `technologies.label`, sözlükteki sırayla; sözlükte olmayan kod atlanır. Teknoloji yoksa ya da
+   * sözlük okunamadıysa boş (bölüm çizilmez).
+   */
+  technology_labels: string[];
 };
 
 /**

@@ -52,6 +52,8 @@ const base: ReviewPreviewData = {
     video_url: null,
     platform_label: "Web",
     partner_name: null,
+    source_label: "Program",
+    technology_labels: ["React", "PostgreSQL"],
   },
   changed_fields: [],
   checklist: [
@@ -226,20 +228,52 @@ describe("ReviewPreview", () => {
     ).toEqual(["Özet", "Tanıtım videosu", "Teknoloji etiketleri"]);
   });
 
-  it("platform etiketi ve partner adı ürün sayfasında çizilir", () => {
+  it("platform, kaynak, teknoloji etiketleri ve partner adı ürün sayfasında çizilir (AC-2.2.1-03)", () => {
     render(
       <ReviewPreview
         preview={{ ...base, content: { ...base.content, partner_name: "Örnek Partner" } }}
       />,
     );
     expect(within(detailSection()).getByText("Web")).toBeInTheDocument();
+    expect(within(detailSection()).getByText("Program")).toBeInTheDocument();
     expect(within(detailSection()).getByText("Örnek Partner")).toBeInTheDocument();
+    expect(
+      within(within(detailSection()).getByRole("list", { name: "Teknolojiler" }))
+        .getAllByRole("listitem")
+        .map((li) => li.textContent),
+    ).toEqual(["React", "PostgreSQL"]);
   });
 
-  it("sayfada hiç gösterilmeyen alan (kaynak, teknolojiler) değiştiyse yan panelde not çıkar", () => {
-    for (const field of ["source", "technologies"] as const) {
+  it("etiketi olan kaynak ve teknoloji değişikliği rozet alır, not çıkmaz", () => {
+    const { container } = render(
+      <ReviewPreview
+        preview={{ ...pendingRevision, changed_fields: ["source", "technologies"] }}
+      />,
+    );
+    expect(within(detailSection()).getAllByText("Değişti")).toHaveLength(2);
+    expect(
+      container.querySelector('[data-field="source"][data-highlighted="true"]'),
+    ).not.toBeNull();
+    expect(
+      container.querySelector('[data-field="technologies"][data-highlighted="true"]'),
+    ).not.toBeNull();
+    expect(within(panel()).queryByText(NOT_ON_PAGE_NOTE)).toBeNull();
+  });
+
+  it("kaynak ya da teknolojiler boşaltıldıysa (etiket yok) değişiklik sayfada görünmez, not çıkar", () => {
+    const cases = [
+      { field: "source" as const, content: { source_label: null } },
+      { field: "technologies" as const, content: { technology_labels: [] } },
+    ];
+    for (const { field, content } of cases) {
       const { unmount } = render(
-        <ReviewPreview preview={{ ...pendingRevision, changed_fields: ["summary", field] }} />,
+        <ReviewPreview
+          preview={{
+            ...pendingRevision,
+            content: { ...pendingRevision.content, ...content },
+            changed_fields: ["summary", field],
+          }}
+        />,
       );
       expect(
         within(panel()).getByText(
