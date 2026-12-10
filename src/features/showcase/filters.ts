@@ -74,10 +74,47 @@ export function normalizeSearch(value: string | undefined): string {
  * 1. sayfa sayılır, ilk `page` değeri geçerlidir.
  */
 export function parseShowcaseQuery(raw: RawParams, options: FilterOptions): ShowcaseQuery {
-  const pick = (key: FilterKey) => {
+  return parseWith(raw, (key) => {
     const wanted = new Set(all(raw[key]));
     return options[key].map((o) => o.value).filter((code) => wanted.has(code));
-  };
+  });
+}
+
+/** Sözlük doğrulaması olmadan okunacak en fazla filtre değeri (filtre başına) ve değer uzunluğu. */
+const UNCHECKED_MAX_VALUES = 50;
+const UNCHECKED_MAX_CODE_LENGTH = 64;
+
+/**
+ * Filtre sözlükleri gelmeden okunan seçim (AC-3.4.2-02 · hız): liste sorgusu sözlüklerle aynı anda
+ * başlasın diye. Değerler sözlükle doğrulanmaz, yalnızca tekrarları atılır. Sonuç yalnızca
+ * parseShowcaseQuery ile aynı seçimi verdiği doğrulanırsa kullanılır (sameFilters). Çok sayıda ya da
+ * uzun değer içeren adres için `null` döner: çağıran sözlüğü bekleyip doğrulanmış seçimle sorgular.
+ */
+export function parseUncheckedShowcaseQuery(raw: RawParams): ShowcaseQuery | null {
+  let tooLarge = false;
+  const query = parseWith(raw, (key) => {
+    const codes = [...new Set(all(raw[key]))];
+    if (
+      codes.length > UNCHECKED_MAX_VALUES ||
+      codes.some((code) => code.length > UNCHECKED_MAX_CODE_LENGTH)
+    ) {
+      tooLarge = true;
+    }
+    return codes;
+  });
+  return tooLarge ? null : query;
+}
+
+/** İki seçimde her filtre aynı değer kümesini mi taşıyor (sıra önemsiz). */
+export function sameFilters(a: ShowcaseQuery, b: ShowcaseQuery): boolean {
+  return FILTER_KEYS.every((key) => {
+    const left = new Set(a[key]);
+    const right = new Set(b[key]);
+    return left.size === right.size && [...left].every((code) => right.has(code));
+  });
+}
+
+function parseWith(raw: RawParams, pick: (key: FilterKey) => string[]): ShowcaseQuery {
   const sort = all(raw[SORT_PARAM])[0];
   return {
     q: normalizeSearch(all(raw[SEARCH_PARAM])[0]),

@@ -4,6 +4,8 @@ import {
   normalizeSearch,
   pageHref,
   parseShowcaseQuery,
+  parseUncheckedShowcaseQuery,
+  sameFilters,
   selectionKey,
   showcaseHref,
   withoutAllFilters,
@@ -245,5 +247,55 @@ describe("sayfa numarası (AC-3.3.1-01)", () => {
 
   it("form anahtarı sayfa numarasına bağlı değildir", () => {
     expect(selectionKey({ ...empty, page: 2 })).toBe(selectionKey(empty));
+  });
+});
+
+describe("sözlüğü beklemeden okunan seçim (AC-3.4.2-02 · hız)", () => {
+  it("değerleri doğrulamadan, tekrarsız okur; arama, sıralama ve sayfa aynı kuralla", () => {
+    expect(
+      parseUncheckedShowcaseQuery({
+        q: "  QA  ",
+        category: ["web", "web", "yok"],
+        technology: "react",
+        sort: "name",
+        page: "2",
+      }),
+    ).toEqual({
+      ...empty,
+      q: "QA",
+      category: ["web", "yok"],
+      technology: ["react"],
+      sort: "name",
+      page: 2,
+    });
+  });
+
+  it("çok sayıda ya da uzun değerde null döner (çağıran sözlüğü bekler)", () => {
+    const many = Array.from({ length: 51 }, (_, i) => `c${i}`);
+    expect(parseUncheckedShowcaseQuery({ category: many })).toBeNull();
+    expect(parseUncheckedShowcaseQuery({ category: ["x".repeat(65)] })).toBeNull();
+    expect(parseUncheckedShowcaseQuery({ category: many.slice(0, 50) })).not.toBeNull();
+  });
+
+  it("adresteki her değer sözlükteyse doğrulanmış seçimle aynıdır", () => {
+    const raw = { category: ["mobile", "web"], technology: ["react"], q: "a" };
+    const unchecked = parseUncheckedShowcaseQuery(raw)!;
+    expect(sameFilters(unchecked, parseShowcaseQuery(raw, options))).toBe(true);
+  });
+
+  it("bilinmeyen değer atıldıysa seçim farklıdır", () => {
+    const raw = { category: ["web", "yok"] };
+    const unchecked = parseUncheckedShowcaseQuery(raw)!;
+    expect(sameFilters(unchecked, parseShowcaseQuery(raw, options))).toBe(false);
+  });
+
+  it("sameFilters sırayı önemsemez, arama ve sıralamaya bakmaz", () => {
+    expect(
+      sameFilters(
+        { ...empty, category: ["web", "mobile"], q: "a" },
+        { ...empty, category: ["mobile", "web"], sort: "name" },
+      ),
+    ).toBe(true);
+    expect(sameFilters({ ...empty, source: ["hackathon"] }, empty)).toBe(false);
   });
 });
