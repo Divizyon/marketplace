@@ -1061,6 +1061,7 @@ export type Database = {
           p_query?: string
           p_sort?: string
           p_sources?: string[]
+          p_technologies?: string[]
         }
         Returns: {
           category: string

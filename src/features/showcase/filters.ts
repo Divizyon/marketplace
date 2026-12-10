@@ -5,17 +5,17 @@ import type { FilterKey, FilterOptions, ShowcaseQuery, SortKey } from "./types";
  * modüldür: hem sunucu bileşeni hem istemci formu kullanır. Parametre adları sözlük alan adlarıdır,
  * arama metni `q`'dur, sayfa numarası `page`'dir.
  *
- * Teknoloji ve Sprint filtreleri yok: sprint alanı ortak şemayı bekliyor (AGENTS.md · Açık konular).
- * Ürün teknolojilerinin açık görünümü (`public_product_technologies`) arama migration'ıyla geliyor;
- * teknoloji filtresi bu task'ın (T-032) kapsamında değil.
+ * Teknoloji filtresi (T-061) çoklu seçimlidir; değerleri `technologies` sözlüğünün kodlarıdır.
+ * Sprint filtresi yok: vitrin görünümünde sprint alanı yok (AGENTS.md · Açık konular, T-061).
  */
-export const FILTER_KEYS = ["category", "maturity", "platform", "source"] as const;
+export const FILTER_KEYS = ["category", "maturity", "platform", "source", "technology"] as const;
 
 export const FILTER_LABELS: Record<FilterKey, string> = {
   category: "Kategori",
   maturity: "Olgunluk Seviyesi",
   platform: "Platform",
   source: "Kaynak",
+  technology: "Teknoloji",
 };
 
 export const SORT_LABELS: Record<SortKey, string> = {
@@ -85,6 +85,7 @@ export function parseShowcaseQuery(raw: RawParams, options: FilterOptions): Show
     maturity: pick("maturity"),
     platform: pick("platform"),
     source: pick("source"),
+    technology: pick("technology"),
     sort: isSortKey(sort) ? sort : DEFAULT_SORT,
     page: parsePage(all(raw[PAGE_PARAM])[0]),
   };
@@ -125,6 +126,7 @@ export function withoutAllFilters(query: ShowcaseQuery): string {
     maturity: [],
     platform: [],
     source: [],
+    technology: [],
     page: 1,
   });
 }
@@ -142,6 +144,7 @@ export function withoutSearchAndFilters(query: ShowcaseQuery): string {
     maturity: [],
     platform: [],
     source: [],
+    technology: [],
     sort: query.sort,
     page: 1,
   });
