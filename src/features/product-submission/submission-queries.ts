@@ -35,7 +35,7 @@ export async function getSubmissionCandidate(id: string): Promise<Result<Submiss
     db
       .from("products")
       .select(
-        "status, updated_at, name, summary, description, category, platform, source, slug, partner_id",
+        "status, updated_at, name, summary, description, category, platform, source, slug, partner_id, sprint_id",
       )
       .eq("id", id)
       .eq("is_deleted", false)
@@ -52,7 +52,9 @@ export async function getSubmissionCandidate(id: string): Promise<Result<Submiss
   if (!links.ok) return links;
   if (!product.data) return ok({ kind: "not_found" });
 
-  const { status, updated_at, ...fields } = product.data;
+  // sprint_id kayıtta sayı; liste alanları metin (formdan gelenle aynı biçim).
+  const { status, updated_at, sprint_id, ...rest } = product.data;
+  const fields = { ...rest, sprint_id: sprint_id === null ? null : String(sprint_id) };
   return ok({
     kind: "found",
     product: {

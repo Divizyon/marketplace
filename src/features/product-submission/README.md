@@ -348,8 +348,10 @@ Taslak üründe düzenleme ekranının üstünde canlı kontrol listesi, altınd
   ya da Play Store bağlantısı; kapak ve en az 2 galeri görseli; en az 1 ürün ekibi üyesi ve tüm
   üyelerin proje rolü seçilmiş (AC-1.3.1-02; Ürün Sahibi rolsüz eklendiği için rolünü seçene kadar
   madde eksiktir). Kaynak `partner_project` ise partner zorunludur; başka kaynakta madde listede
-  yoktur. Sprint ve partner yayın onayı listede yok (PO, 7 Ara: sprint alanı şemada yok; partner
-  onayı yayımlama adımında).
+  yoktur. Kaynak `sprint_case` ise sprint zorunludur (AC-1.5.1-01; PO 10 Ara, divizyon-veri #189);
+  başka kaynakta madde listede yoktur. Liste yalnız seçimi arar; sprintin başlamış olması formdaki
+  listeyle (T-001) ve DB'de denetlenir. `sprint_id` taslakta sayı, listede metindir
+  (`toChecklistFields`). Partner yayın onayı listede yok (yayımlama adımında · AC-2.3.1-01).
   Durumlar `done`, `missing`, `invalid`, `pending`; bağlantı kontrol edilmemişse ya da görsel
   yükleniyorsa `pending`, tamam sayılmaz (AC-1.5.1-02).
 - **Formda partner alanı (T-001):** her kaynakta görünür. Kaynak `partner_project` iken etiket
@@ -357,7 +359,8 @@ Taslak üründe düzenleme ekranının üstünde canlı kontrol listesi, altınd
   yok: eksik taslak kaydedilebilir); diğer kaynaklarda "Partner (isteğe bağlı)" kalır.
 - **Ekran (`ProductEditPanel`):** liste formun o anki değerleriyle (`ProductForm.onFieldsChange`),
   görsellerin güncel hâliyle (`ProductImages.onImagesChange`) hesaplanır. Alan maddesi tıklanınca
-  alana kaydırır, odaklar ve kırmızı çerçeve + açıklama gösterir; görsel maddesi görseller bölümüne,
+  alana kaydırır, odaklar ve kırmızı çerçeve + açıklama gösterir (alan id'si addan farklıysa
+  `checklistElementId`: sprint → `id="sprint"`); görsel maddesi görseller bölümüne,
   bağlantı ve ekip maddeleri ayrı sayfalara gider (ekip: `?focus=team`, "Üye ekle" vurgulanır).
   Geri çevrilmiş taslakta `rejected_fields` alanları değiştirilene kadar kırmızıdır (AC-1.5.2-04).
 - **Gönderim (`submitProduct`):** oturum → `requireProductMember` → imza anahtarı yoksa RPC

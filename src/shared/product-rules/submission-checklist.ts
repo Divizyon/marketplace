@@ -3,8 +3,9 @@
  * ekranda canlı liste (form değerleri o anki hâliyle) ve sunucuda gönderim kontrolü (T-014 ·
  * AC-1.5.2-02, kayıtlı veriyle) aynı kuralları kullanır.
  *
- * Kapsam (PO kararı, 7 Ara): sprint ve partner yayın onayı alanlar şemaya gelene kadar listede yer
- * almaz. Partner yayın onayı ürün ekibinin listesinde hiç olmaz (yayımlama adımındadır · AC-2.3.1-01).
+ * Partner yayın onayı ürün ekibinin listesinde hiç olmaz (yayımlama adımındadır · AC-2.3.1-01).
+ * Kaynak "Sprint case" ise sprint zorunludur (AC-1.5.1-01; PO 10 Ara, divizyon-veri #189). 7 Ara
+ * kararındaki "sprint listede yok" kuralı bu kararla kalktı.
  * Teknoloji etiketleri, olgunluk ve destek e-postası isteğe bağlıdır; eksik sayılmaz.
  * Kaynak "Partner projesi" ise partner zorunludur; ekipte en az 1 üye olmalı ve tüm üyelerin proje
  * rolü seçilmiş olmalı (PO, 7 Ara · AC-1.3.1-02). Ürün Sahibi'nin tek başına olması yeter.
@@ -36,10 +37,11 @@ const REQUIRED_FIELDS = [
   "slug",
 ] as const satisfies readonly (keyof ProductDraft)[];
 
-/** Listenin okuduğu form alanları: zorunlular ve koşullu zorunlu partner. */
+/** Listenin okuduğu form alanları: zorunlular ve koşullu zorunlu partner ve sprint. */
 export const CHECKLIST_FIELDS = [
   ...REQUIRED_FIELDS,
   "partner_id",
+  "sprint_id",
 ] as const satisfies readonly (keyof ProductDraft)[];
 
 export type ChecklistField = (typeof CHECKLIST_FIELDS)[number];
@@ -53,6 +55,7 @@ const FIELD_LABELS: Record<ChecklistField, string> = {
   source: "Kaynak",
   slug: "Sayfa adresi",
   partner_id: "Partner",
+  sprint_id: "Sprint",
 };
 
 /**
@@ -60,6 +63,12 @@ const FIELD_LABELS: Record<ChecklistField, string> = {
  * sözlük doldurulunca bu kodla eşleşmeli.
  */
 export const PARTNER_SOURCE = "partner_project";
+
+/**
+ * Sprinti zorunlu kılan kaynak kodu (`sources.code`, dev'de doğrulandı · Tech Lead 10 Ara). DB
+ * kuralıyla aynı: `submit_product` bu kaynakta boş sprinti reddeder (divizyon-veri #189).
+ */
+export const SPRINT_SOURCE = "sprint_case";
 
 /** Görseller bölümünün çapası: düzenleme ekranı bölümü bu id ile sarar (AC-1.5.1-03). */
 export const IMAGES_ANCHOR = "urun-gorselleri";
@@ -123,6 +132,7 @@ export const CHECKLIST_MESSAGES = {
   teamUnavailable: "Ürün ekibi şu an okunamadı. Sayfayı yenileyip tekrar deneyin.",
   memberMissing: "Ürün ekibine en az bir üye ekleyin.",
   partnerMissing: "Kaynak “Partner projesi” seçildiğinde partner zorunludur.",
+  sprintMissing: "Kaynak “Sprint case” seçildiğinde sprint zorunludur.",
 } as const;
 
 /** "N üyenin proje rolü seçilmemiş" mesajı (AC-1.3.1-02). */
@@ -220,6 +230,26 @@ function checkPartner(input: ChecklistInput): ChecklistItem | null {
 }
 
 /**
+ * Kaynak "Sprint case" ise sprint seçilmiş olmalı (AC-1.5.1-01). Başka kaynakta madde listede yer
+ * almaz (`null`). Sprintin başlamış olması formdaki listeyle ve DB'de (`assert_started_sprint`)
+ * denetlenir; burada yalnız seçim aranır. Değer formdan metin, kayıttan sayı olarak gelir.
+ */
+function checkSprint(input: ChecklistInput): ChecklistItem | null {
+  const source = input.fields.source === null ? "" : normalizeText(input.fields.source);
+  if (source !== SPRINT_SOURCE) return null;
+  const raw = input.fields.sprint_id;
+  const value = raw == null ? "" : normalizeText(raw);
+  const base = {
+    id: "sprint_id",
+    label: FIELD_LABELS.sprint_id,
+    target: { kind: "field", field: "sprint_id" },
+  } as const;
+  return value
+    ? { ...base, state: "done", message: null }
+    : { ...base, state: "missing", message: CHECKLIST_MESSAGES.sprintMissing };
+}
+
+/**
  * En az 1 üye ve tüm üyelerin proje rolü seçilmiş (PO, 7 Ara · AC-1.3.1-02). Üye yoksa ekip
  * sayfasında "Üye ekle" vurgulanır; rol eksikse ekip sayfasına gidilir.
  */
@@ -253,14 +283,16 @@ function checkMembers(input: ChecklistInput): ChecklistItem {
 }
 
 /**
- * Kontrol listesi (AC-1.5.1-01): form alanları (partner, kaynağa göre), bağlantı, görseller ve
- * ürün ekibi, bu sırayla.
+ * Kontrol listesi (AC-1.5.1-01): form alanları (partner ve sprint, kaynağa göre), bağlantı,
+ * görseller ve ürün ekibi, bu sırayla.
  */
 export function buildSubmissionChecklist(input: ChecklistInput): ChecklistItem[] {
   const partner = checkPartner(input);
+  const sprint = checkSprint(input);
   return [
     ...REQUIRED_FIELDS.map((field) => checkField(field, input.fields[field])),
     ...(partner ? [partner] : []),
+    ...(sprint ? [sprint] : []),
     checkLinks(input),
     ...checkImages(input),
     checkMembers(input),

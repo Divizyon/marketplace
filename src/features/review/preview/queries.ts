@@ -266,6 +266,7 @@ export async function getReviewPreview(productId: string): Promise<Result<Review
         source: checked.source,
         slug: row.slug,
         partner_id: checked.partner_id,
+        sprint_id: checked.sprint_id === null ? null : String(checked.sprint_id),
       },
       links: checklistLinks,
       images: checked.images,

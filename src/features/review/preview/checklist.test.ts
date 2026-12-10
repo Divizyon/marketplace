@@ -24,6 +24,7 @@ const complete: ChecklistInput = {
     source: "program",
     slug: "ornek-urun",
     partner_id: null,
+    sprint_id: null,
   },
   links: [{ link_type: "live_demo", check_status: "ok" }],
   images: [{ kind: "cover" }, { kind: "gallery" }, { kind: "gallery" }],

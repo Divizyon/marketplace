@@ -28,11 +28,11 @@ import {
   SUPPORT_EMAIL_MAX,
 } from "../schemas";
 import {
-  CHECKLIST_FIELDS,
   CHECKLIST_MESSAGES,
   type ChecklistField,
   PARTNER_SOURCE,
   readChecklistFields,
+  toChecklistFields,
 } from "../submission-checklist";
 import type {
   DraftVersion,
@@ -297,12 +297,7 @@ export function ProductForm({
     setMaturity(next.maturity ?? "");
     setSource(next.source ?? "");
     setSprint(next.sprint_id != null ? String(next.sprint_id) : "");
-    onFieldsChange?.(
-      Object.fromEntries(CHECKLIST_FIELDS.map((field) => [field, next[field]])) as Record<
-        ChecklistField,
-        string | null
-      >,
-    );
+    onFieldsChange?.(toChecklistFields(next));
   }
 
   // <form action> React 19'da gönderimden sonra formu sıfırlar; doğrulama hatasında kullanıcının
