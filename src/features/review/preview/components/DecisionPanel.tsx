@@ -5,7 +5,8 @@ import { startTransition, useActionState, useEffect, useId, useRef, useState } f
 import { REVISION_FIELDS, type RevisionField } from "@/shared/revision/revision-fields";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
 import { MIN_REJECTION_REASON_LENGTH, read_rejection_reason } from "../../decision/schemas";
-import { DECISION_FIELDS, type DecisionState } from "../../decision/types";
+import { call_decision } from "../../decision/network_guard";
+import { DECISION_FIELDS, DECISION_MESSAGES, type DecisionState } from "../../decision/types";
 import { revisionFieldLabel } from "../field-labels";
 import type { ApprovalAction, PreviewKind, RejectionAction } from "../types";
 
@@ -52,6 +53,8 @@ export type DecisionTarget = {
  *    `redirect` olay işleyicisinde kullanılamaz, action ise başarısızlıkta durum döndürdüğü için
  *    yönlendirme istemcide yapılır (docs: functions/redirect, functions/use-router).
  *  - `stale` (DB null) → mesaj + `router.refresh()`: sayfa güncel durumla yeniden çizilir.
+ *  - Ağ kesikken ya da istek düşerken (AC-2.3.1-03 · TS-F2.3-006) action fırlatmaz: çevrimdışıysa
+ *    istek gönderilmez, ağ ve beklenmeyen hata paneldeki mesaj yerinde görünür (decision/network_guard).
  *  - `fieldErrors.partner_approved` (22023) onay kutusunda; gerekçe/alan hataları ret formunda.
  */
 export function DecisionPanel({ target }: { target: DecisionTarget | null }) {
@@ -72,13 +75,22 @@ export function DecisionPanel({ target }: { target: DecisionTarget | null }) {
   const [last, set_last] = useState<"approve" | "reject" | null>(null);
 
   const [approve_state, approve, approving] = useActionState<DecisionState, boolean>(
-    (state, value) => (target ? target.approve(state, value) : Promise.resolve(state)),
+    (state, value) =>
+      target
+        ? call_decision(() => target.approve(state, value), DECISION_MESSAGES.approveNetwork)
+        : Promise.resolve(state),
     INITIAL,
   );
   const [reject_state, reject, rejecting_pending] = useActionState<
     DecisionState,
     { reason: string; rejected_fields: RevisionField[] | null }
-  >((state, payload) => (target ? target.reject(state, payload) : Promise.resolve(state)), INITIAL);
+  >(
+    (state, payload) =>
+      target
+        ? call_decision(() => target.reject(state, payload), DECISION_MESSAGES.rejectNetwork)
+        : Promise.resolve(state),
+    INITIAL,
+  );
 
   const succeeded = Boolean(approve_state.success || reject_state.success);
   const stale = Boolean(approve_state.stale || reject_state.stale);

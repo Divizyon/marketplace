@@ -1,12 +1,17 @@
+import { Component, type ReactNode } from "react";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { DECISION_MESSAGES as M, type DecisionState } from "../../decision/types";
 import type { ApprovalAction, PreviewKind, RejectionAction } from "../types";
 import { APPROVAL_DIALOG_TEXT, DecisionPanel } from "./DecisionPanel";
 
 const router = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn() }));
-vi.mock("next/navigation", () => ({ useRouter: () => router }));
+// Gerçek modül korunur: DecisionPanel `unstable_rethrow`, testler `redirect` kullanır.
+vi.mock("next/navigation", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("next/navigation")>()),
+  useRouter: () => router,
+}));
 
 const REASON = "Kapak görseli ürünü yansıtmıyor.";
 const PRODUCT_NAME = "Örnek Ürün";
@@ -250,5 +255,124 @@ describe("DecisionPanel", () => {
     await user.click(pending);
     expect(approve).toHaveBeenCalledTimes(1);
     resolve({});
+  });
+});
+
+class Boundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  render() {
+    return this.state.failed ? <p>Hata sınırı</p> : this.props.children;
+  }
+}
+
+describe("DecisionPanel · bağlantı hatası (AC-2.3.1-03 · TS-F2.3-006)", () => {
+  let online: ReturnType<typeof vi.spyOn>;
+  beforeEach(() => {
+    online = vi.spyOn(navigator, "onLine", "get").mockReturnValue(true);
+  });
+  afterEach(() => online.mockRestore());
+
+  function render_panel(approve: ApprovalAction, reject: RejectionAction = vi.fn()) {
+    render(
+      <Boundary>
+        <DecisionPanel
+          target={{
+            kind: "submission",
+            product_name: PRODUCT_NAME,
+            has_partner: false,
+            approve,
+            reject,
+          }}
+        />
+      </Boundary>,
+    );
+    return userEvent.setup();
+  }
+
+  async function open_reject(user: ReturnType<typeof userEvent.setup>) {
+    await user.click(reject_button());
+    await user.type(screen.getByRole("textbox", { name: "Gerekçe" }), REASON);
+    await user.click(submit_reject());
+  }
+
+  it("onay: çevrimdışıyken istek gönderilmez; pencere kapanır, mesaj panelde görünür", async () => {
+    online.mockReturnValue(false);
+    const approve = vi.fn<ApprovalAction>();
+    const user = render_panel(approve);
+    await confirm_approval(user);
+
+    expect(approve).not.toHaveBeenCalled();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByRole("alert")).toHaveTextContent(M.approveNetwork);
+    expect(approve_button()).toBeEnabled();
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
+  it("onay: istek ağda düşerse hata sayfası yerine bağlantı mesajı; yeniden denenebilir", async () => {
+    const approve = vi
+      .fn<ApprovalAction>()
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockResolvedValueOnce({ success: true, updated_at: "x" });
+    const user = render_panel(approve);
+    await confirm_approval(user);
+
+    expect(screen.getByRole("alert")).toHaveTextContent(M.approveNetwork);
+    expect(screen.queryByText("Hata sınırı")).toBeNull();
+    await confirm_approval(user);
+    expect(approve).toHaveBeenCalledTimes(2);
+    expect(router.push).toHaveBeenCalledWith("/review");
+  });
+
+  it("onay: beklenmeyen hatada genel mesaj gösterilir, hata sayfası açılmaz", async () => {
+    const user = render_panel(vi.fn<ApprovalAction>().mockRejectedValue(new Error("beklenmeyen")));
+    await confirm_approval(user);
+
+    expect(screen.getByRole("alert")).toHaveTextContent(M.unexpected);
+    expect(screen.queryByText("Hata sınırı")).toBeNull();
+  });
+
+  it("ret: çevrimdışıyken istek gönderilmez; gerekçe korunur, mesaj gösterilir", async () => {
+    online.mockReturnValue(false);
+    const reject = vi.fn<RejectionAction>();
+    const user = render_panel(vi.fn(), reject);
+    await open_reject(user);
+
+    expect(reject).not.toHaveBeenCalled();
+    expect(screen.getByRole("alert")).toHaveTextContent(M.rejectNetwork);
+    expect(screen.getByRole("textbox", { name: "Gerekçe" })).toHaveValue(REASON);
+    expect(submit_reject()).toBeEnabled();
+  });
+
+  it("ret: istek ağda düşerse bağlantı mesajı, beklenmeyen hatada genel mesaj", async () => {
+    const reject = vi
+      .fn<RejectionAction>()
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockRejectedValueOnce(new Error("beklenmeyen"));
+    const user = render_panel(vi.fn(), reject);
+    await open_reject(user);
+    expect(screen.getByRole("alert")).toHaveTextContent(M.rejectNetwork);
+
+    await user.click(submit_reject());
+    expect(screen.getByRole("alert")).toHaveTextContent(M.unexpected);
+    expect(reject).toHaveBeenCalledTimes(2);
+    expect(screen.queryByText("Hata sınırı")).toBeNull();
+  });
+
+  it("Next yönlendirmesini (oturum düştü) yutmaz", async () => {
+    const { redirect } = await import("next/navigation");
+    let redirect_error: unknown;
+    try {
+      redirect("/login");
+    } catch (error) {
+      redirect_error = error;
+    }
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const user = render_panel(vi.fn<ApprovalAction>().mockRejectedValue(redirect_error));
+    await confirm_approval(user);
+
+    expect(await screen.findByText("Hata sınırı")).toBeInTheDocument();
   });
 });

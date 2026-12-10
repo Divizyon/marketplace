@@ -38,4 +38,8 @@ export const DECISION_MESSAGES = {
   rejectedFieldsInvalid: "İşaretlenen alanlar geçersiz.",
   rejectInvalid: "Gerekçe ya da işaretlenen alanlar geçersiz.",
   rejectFailed: "Geri çevirme şu an kaydedilemedi. Biraz sonra tekrar deneyin.",
+  // İstek sunucuya ulaşmadan düştüğünde istemcide gösterilir (TS-F2.3-006 · AC-2.3.1-03).
+  approveNetwork: "Yayımlanamadı. Bağlantınızı kontrol edip tekrar deneyin.",
+  rejectNetwork: "Geri çevrilemedi. Bağlantınızı kontrol edip tekrar deneyin.",
+  unexpected: "İşlem şu an tamamlanamadı. Lütfen tekrar deneyin.",
 } as const;
