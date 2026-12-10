@@ -1,7 +1,9 @@
 "use client";
 
 import { startTransition, useActionState, useEffect, type FormEvent } from "react";
+import { Button } from "@/shared/ui/Button";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
+import form from "@/shared/ui/form.module.css";
 import { SUBMISSION_VERSION_FIELDS, type SubmitProductState } from "../submission-checklist";
 import { NOT_SUBMITTABLE_TEXT } from "./SubmissionChecklist";
 
@@ -60,7 +62,7 @@ export function SubmitProductForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} className="stack" style={{ maxWidth: "40rem" }} noValidate>
+    <form onSubmit={handleSubmit} className={form.form} noValidate>
       <h2>{label}</h2>
       {state.error ? <ErrorMessage message={state.error} /> : null}
       {state.failed && state.failed.length > 0 ? (
@@ -76,18 +78,20 @@ export function SubmitProductForm({
       <input type="hidden" name={SUBMISSION_VERSION_FIELDS.id} value={productId} readOnly />
       <input type="hidden" name={SUBMISSION_VERSION_FIELDS.updatedAt} value={updatedAt} readOnly />
       {reason ? (
-        <p id="submit-product-reason" className="muted">
+        <p id="submit-product-reason" className={form.help}>
           {reason}
         </p>
       ) : null}
-      <button
-        type="submit"
-        disabled={reason !== null || pending}
-        aria-describedby={reason ? "submit-product-reason" : undefined}
-        style={{ alignSelf: "flex-start" }}
-      >
-        {pending ? "Gönderiliyor…" : label}
-      </button>
+      <div className={form.actions}>
+        <Button
+          variant="primary"
+          type="submit"
+          disabled={reason !== null || pending}
+          aria-describedby={reason ? "submit-product-reason" : undefined}
+        >
+          {pending ? "Gönderiliyor…" : label}
+        </Button>
+      </div>
     </form>
   );
 }

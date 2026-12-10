@@ -1,7 +1,10 @@
 "use client";
 
 import { startTransition, useActionState, type FormEvent } from "react";
+import { Button } from "@/shared/ui/Button";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
+import form from "@/shared/ui/form.module.css";
+import layout from "@/shared/ui/layout.module.css";
 import { leaveTeam } from "../team-actions";
 import type { TeamActionState } from "../team-types";
 import { TRANSFER_SECTION_ID } from "./ProductTeamTransfer";
@@ -22,7 +25,7 @@ export function ProductTeamLeave({ productId, isOwner }: { productId: string; is
   if (isOwner) {
     // Sahip devretmeden ayrılamaz; devir bölümüne yönlendirilir (AC-1.7.1-04 · AC-1.7.2-01).
     return (
-      <p className="muted">
+      <p className={layout.muted}>
         Ürün Sahibi olarak ekipten ayrılamazsınız. Ayrılmak için önce{" "}
         <a href={`#${TRANSFER_SECTION_ID}`}>sahipliği ekipten başka birine devretmelisiniz</a>.
       </p>
@@ -42,11 +45,13 @@ export function ProductTeamLeave({ productId, isOwner }: { productId: string; is
   }
 
   return (
-    <form onSubmit={handleSubmit} className="stack">
+    <form onSubmit={handleSubmit} className={form.form}>
       {state.error ? <ErrorMessage message={state.error} /> : null}
-      <button type="submit" disabled={pending}>
-        {pending ? "Ayrılıyor…" : "Ekipten ayrıl"}
-      </button>
+      <div className={form.actions}>
+        <Button variant="secondary" type="submit" disabled={pending}>
+          {pending ? "Ayrılıyor…" : "Ekipten ayrıl"}
+        </Button>
+      </div>
     </form>
   );
 }

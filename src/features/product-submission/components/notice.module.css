@@ -1,0 +1,15 @@
+/*
+ * Notice başlığı başlık öğesi (h2/h3) olduğunda: erişilebilirlik için başlık rolü korunur, görünüm
+ * Notice başlığıyla aynı kalır (gövde boyutu, 600).
+ */
+.heading {
+  font-size: var(--text-body);
+  font-weight: 600;
+  line-height: 1.55;
+  color: inherit;
+}
+/* Gerekçe gibi kullanıcının yazdığı düz metin: satır sonları korunur. */
+.pre {
+  white-space: pre-wrap;
+  color: var(--color-text);
+}

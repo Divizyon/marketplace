@@ -1,5 +1,10 @@
 "use client";
 
+import { Button } from "@/shared/ui/Button";
+import { WarningIcon } from "@/shared/ui/icons";
+import form from "@/shared/ui/form.module.css";
+import styles from "./ImageUploadField.module.css";
+
 /** Kuyruktaki bir yüklemenin durumu. */
 export type UploadItemState =
   | { status: "queued" }
@@ -26,22 +31,23 @@ export function ImageUploadField({
 }) {
   const percent = state.status === "uploading" ? Math.round(state.progress * 100) : 0;
   return (
-    <li className="stack" style={{ gap: "0.25rem" }}>
-      <span>
+    <li className={styles.item}>
+      <span className={styles.name}>
         {label}: {fileName}
       </span>
       {state.status === "failed" ? (
         <>
-          <p role="alert" className="field-error">
-            {state.error}
+          <p role="alert" className={form.error}>
+            <WarningIcon size={16} />
+            <span>{state.error}</span>
           </p>
-          <div style={{ display: "flex", gap: "0.5rem" }}>
-            <button type="button" onClick={onRetry}>
+          <div className={form.actions}>
+            <Button variant="secondary" onClick={onRetry}>
               Tekrar yükle
-            </button>
-            <button type="button" onClick={onRemove}>
+            </Button>
+            <Button variant="text" onClick={onRemove}>
               Vazgeç
-            </button>
+            </Button>
           </div>
         </>
       ) : (
@@ -50,8 +56,9 @@ export function ImageUploadField({
             max={100}
             value={state.status === "uploading" ? percent : undefined}
             aria-label={`${fileName} yükleniyor`}
+            className={styles.progress}
           />
-          <span className="muted" aria-live="polite">
+          <span className={form.help} aria-live="polite">
             {state.status === "queued" ? "Sırada bekliyor…" : `Yükleniyor… %${percent}`}
           </span>
         </>

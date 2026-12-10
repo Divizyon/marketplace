@@ -1,0 +1,6 @@
+/* Bağlantıyla gelinip odaklanılan form (?ekle): görünür odak halkası (DESIGN.md · Odak). */
+.add_form[data-focused="true"] {
+  outline: 2px solid var(--color-brand);
+  outline-offset: var(--space-2);
+  border-radius: var(--radius);
+}

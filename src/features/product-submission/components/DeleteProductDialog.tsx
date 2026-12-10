@@ -1,10 +1,13 @@
 "use client";
 
 import { startTransition, useActionState, useId, useRef } from "react";
+import { Button } from "@/shared/ui/Button";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
+import form from "@/shared/ui/form.module.css";
 import type { FormState } from "@/shared/result";
 import type { ProductStatus } from "@/shared/product-status";
 import { canDeleteProduct } from "../delete-rules";
+import dialogStyles from "./dialog.module.css";
 
 const INITIAL_STATE: FormState = {};
 
@@ -34,28 +37,31 @@ export function DeleteProductDialog({
 
   return (
     <>
-      <button type="button" onClick={() => dialog.current?.showModal()}>
+      <Button variant="secondary" onClick={() => dialog.current?.showModal()}>
         Sil
-      </button>
+      </Button>
       {/* display veren sınıf (stack) <dialog>'a verilmez: kapalıyken tarayıcının gizlemesini bozar. */}
-      <dialog ref={dialog} aria-labelledby={titleId}>
-        <div className="stack">
+      <dialog ref={dialog} aria-labelledby={titleId} className={dialogStyles.dialog}>
+        <div className={dialogStyles.body}>
           <h2 id={titleId}>Taslağı sil</h2>
           <p>
             “{productName?.trim() || "Adsız taslak"}” taslağını silmek istiyor musunuz? Silinen ürün
             Ürünlerim listesinden kalkar.
           </p>
           {state.error ? <ErrorMessage message={state.error} /> : null}
-          <button type="button" disabled={pending} onClick={() => dialog.current?.close()}>
-            Vazgeç
-          </button>
-          <button
-            type="button"
-            disabled={pending}
-            onClick={() => startTransition(() => formAction())}
-          >
-            {pending ? "Siliniyor…" : "Taslağı sil"}
-          </button>
+          {/* Silme tehlikeli eylemdir: ikincil kalır (DESIGN.md · Buton). */}
+          <div className={form.actions}>
+            <Button
+              variant="secondary"
+              disabled={pending}
+              onClick={() => startTransition(() => formAction())}
+            >
+              {pending ? "Siliniyor…" : "Taslağı sil"}
+            </Button>
+            <Button variant="text" disabled={pending} onClick={() => dialog.current?.close()}>
+              Vazgeç
+            </Button>
+          </div>
         </div>
       </dialog>
     </>

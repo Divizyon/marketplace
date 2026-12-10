@@ -1,0 +1,122 @@
+/* Durum filtresi: segment kontrolü görünümünde bağlantılar (DESIGN.md · Segment kontrolü). */
+.filter {
+  max-width: 100%;
+  overflow-x: auto;
+}
+.filter_list {
+  display: inline-flex;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.filter_list > li + li {
+  border-left: 1px solid var(--color-border);
+}
+.filter_link {
+  composes: carbon from "@/shared/ui/carbon.module.css";
+  display: flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 var(--space-3) 0 var(--space-4);
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+  font-weight: 500;
+  white-space: nowrap;
+  text-decoration: none;
+}
+.filter_link:hover {
+  background: var(--color-tint);
+}
+.filter_link[aria-current="true"] {
+  background: var(--color-fill);
+  color: var(--color-text);
+}
+.filter_link[aria-current="true"]::before {
+  transform: scaleY(1);
+}
+
+/* Ürün kartı ızgarası (DESIGN.md · Ürün listesi / Ürün kartı). */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  background: var(--color-card);
+  border: 1px solid var(--color-fill);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-card);
+}
+.card_link {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  color: inherit;
+  text-decoration: none;
+}
+.card_link:hover .name {
+  color: var(--color-brand);
+}
+.thumb {
+  display: block;
+  width: 100%;
+  height: 140px;
+  object-fit: cover;
+}
+/* Kapaksız ürün: soluk dolgu + çapraz çizgi deseni, ortada adın ilk harfi. */
+.placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: var(--color-fill);
+  background-image: repeating-linear-gradient(
+    135deg,
+    transparent 0 11px,
+    color-mix(in srgb, var(--color-border) 55%, transparent) 11px 12px
+  );
+}
+.placeholder::after {
+  content: attr(data-initial);
+  font-size: 48px;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--color-accent);
+}
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4);
+}
+.name {
+  overflow-wrap: anywhere;
+}
+.meta {
+  font-size: var(--text-small);
+  color: var(--color-text-muted);
+  line-height: 1.8;
+}
+/* Kart altı: ayrı "Güncelle" bağlantısı (iç içe bağlantı olamaz). */
+.footer {
+  padding: 0 var(--space-4) var(--space-2);
+  border-top: 1px solid var(--color-border);
+}
+
+@media (max-width: 680px) {
+  .grid {
+    gap: var(--space-2);
+  }
+  .card {
+    border-radius: var(--radius-mobile-card);
+  }
+}

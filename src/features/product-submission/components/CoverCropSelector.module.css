@@ -1,0 +1,20 @@
+/* Kırpma alanı: 16:9 kutu; görselin dışında kalan yer soluk dolgu. */
+.cropper {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: var(--color-fill);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+}
+/* Yakınlaştırma: etiket üstte, kaydırıcı altta (form alanı kutusu kaydırıcıya uygulanmaz). */
+.zoom {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.range {
+  width: 100%;
+  accent-color: var(--color-primary);
+}

@@ -1,11 +1,17 @@
 "use client";
 
 import { startTransition, useActionState, useState, type FormEvent } from "react";
+import { Button } from "@/shared/ui/Button";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
+import form from "@/shared/ui/form.module.css";
+import { WarningIcon } from "@/shared/ui/icons";
+import layout from "@/shared/ui/layout.module.css";
+import { Notice } from "@/shared/ui/Notice";
 import { transferProductOwnership } from "../team-actions";
 import { TEAM_FIELDS } from "../team-schemas";
 import type { ProductTeamMember, TeamActionState } from "../team-types";
 import { memberDisplayName } from "./ProductTeamMemberRow";
+import styles from "./ProductTeamTransfer.module.css";
 
 const INITIAL_STATE: TeamActionState = {};
 const NETWORK_ERROR = "Sahiplik devredilemedi, bağlantınızı kontrol edip tekrar deneyin.";
@@ -46,9 +52,11 @@ export function ProductTeamTransfer({
 
   if (!isOwner) {
     return state.success ? (
-      <p role="status" className="muted">
-        Sahiplik devredildi. Artık ürün ekibinde normal üyesiniz.
-      </p>
+      <Notice
+        tone="success"
+        role="status"
+        title="Sahiplik devredildi. Artık ürün ekibinde normal üyesiniz."
+      />
     ) : null;
   }
 
@@ -74,20 +82,20 @@ export function ProductTeamTransfer({
   }
 
   return (
-    <section id={TRANSFER_SECTION_ID} className="stack" style={{ maxWidth: "40rem" }}>
+    <section id={TRANSFER_SECTION_ID} className={styles.section}>
       <h2>Sahiplik devri</h2>
       {candidates.length === 0 ? (
-        <p className="muted">
+        <p className={layout.muted}>
           Sahipliği devredebileceğiniz başka bir ekip üyesi yok. Önce ekibe üye ekleyin.
         </p>
       ) : (
-        <form onSubmit={handleSubmit} className="stack" noValidate>
-          <p className="muted">
+        <form onSubmit={handleSubmit} className={form.form} noValidate>
+          <p className={layout.muted}>
             Devirden sonra Ürün Sahibi yetkileri yeni sahibe geçer. Ürünün durumu ve bilgileri
             değişmez.
           </p>
           {state.error ? <ErrorMessage message={state.error} /> : null}
-          <div className="field">
+          <div className={form.field}>
             <label htmlFor="team-new-owner">Yeni Ürün Sahibi</label>
             <select
               id="team-new-owner"
@@ -108,14 +116,17 @@ export function ProductTeamTransfer({
               ))}
             </select>
             {userError ? (
-              <span id="team-new-owner-error" className="field-error">
-                {userError}
+              <span id="team-new-owner-error" className={form.error}>
+                <WarningIcon size={16} />
+                <span>{userError}</span>
               </span>
             ) : null}
           </div>
-          <button type="submit" disabled={pending}>
-            {pending ? "Devrediliyor…" : "Sahipliği devret"}
-          </button>
+          <div className={form.actions}>
+            <Button variant="secondary" type="submit" disabled={pending}>
+              {pending ? "Devrediliyor…" : "Sahipliği devret"}
+            </Button>
+          </div>
         </form>
       )}
     </section>

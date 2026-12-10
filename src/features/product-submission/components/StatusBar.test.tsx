@@ -1,5 +1,6 @@
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
+import badge from "@/shared/ui/badge.module.css";
 import { FORM_ANCHOR } from "../status-bar";
 import type { StatusBarData } from "../types";
 import { StatusBar } from "./StatusBar";
@@ -57,7 +58,7 @@ describe("StatusBar · ana akış (AC-2.4.1-01/02)", () => {
 
   it("arşivlenmiş ürün yan durum rozeti alır, aktif aşama yoktur", () => {
     bar({ status: "archived" });
-    expect(screen.getByText("Arşivlendi", { selector: ".badge" })).toBeInTheDocument();
+    expect(screen.getByText("Arşivlendi", { selector: `.${badge.badge}` })).toBeInTheDocument();
     expect(
       screen.getAllByRole("listitem").some((li) => li.getAttribute("aria-current") === "step"),
     ).toBe(false);
@@ -155,7 +156,9 @@ describe("StatusBar · yayından kaldırma uyarısı (AC-2.4.2-01/02)", () => {
 
   it("yan durum rozeti, uyarı, gerekçe (düz metin) ve kaldırma tarihi gösterilir", () => {
     const { container } = bar(unpublished);
-    expect(screen.getByText("Yayından Kaldırıldı", { selector: ".badge" })).toBeInTheDocument();
+    expect(
+      screen.getByText("Yayından Kaldırıldı", { selector: `.${badge.badge}` }),
+    ).toBeInTheDocument();
     const alert = screen.getByRole("alert", { name: "Ürün yayından kaldırıldı" });
     expect(alert).toHaveTextContent("Lisans ihlali.");
     expect(alert).toHaveTextContent("<script>x</script>");

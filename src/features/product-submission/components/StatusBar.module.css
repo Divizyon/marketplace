@@ -1,0 +1,104 @@
+/*
+ * Ürün durum çubuğu. DESIGN.md'de adım göstergesi yok: bilgi kutusu yüzeyi (card, kenarlık,
+ * --radius) içinde aşama kutuları; aktif aşama vurgu kenarlığıyla, geri çevrilen aşama hata rengiyle.
+ */
+.status_bar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+  padding: var(--space-4);
+  background: var(--color-card);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+}
+/* Yayından kaldırılınca çerçeve hata rengine döner (alan hatasıyla aynı kalınlık). */
+.status_bar[data-unpublished="true"] {
+  border-color: var(--color-danger);
+  box-shadow: 0 0 0 1px var(--color-danger);
+}
+
+.flow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.stage {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-3);
+  background: var(--color-card);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+}
+.stage[data-state="upcoming"] {
+  color: var(--color-text-muted);
+}
+.stage[data-state="active"] {
+  background: var(--color-fill);
+  border-color: var(--color-accent);
+  box-shadow: inset 0 0 0 1px var(--color-accent);
+}
+.stage[data-rejected="true"] {
+  border-color: var(--color-danger);
+  box-shadow: inset 0 0 0 1px var(--color-danger);
+}
+.stage_label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+  font-weight: 500;
+}
+.stage[data-state="active"] .stage_label {
+  font-weight: 600;
+}
+.stage_meta {
+  font-size: var(--text-small);
+  color: var(--color-text-muted);
+}
+.stage[data-state="active"] .stage_meta {
+  color: var(--color-text);
+}
+
+/*
+ * Hata rengindeki rozet (Yayından Kaldırıldı, Geri Çevrildi): badge.badge ile birlikte verilir;
+ * vurgulu rozet biçimi, hata rengiyle. Çubuk seçicisi rozet kuralının önüne geçmesi için.
+ */
+.status_bar .badge_danger {
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--color-danger);
+  color: var(--color-danger);
+  font-weight: 600;
+}
+
+.side {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+.side_meta {
+  font-size: var(--text-small);
+  color: var(--color-text-muted);
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.section_title {
+  font-size: var(--text-h3);
+  line-height: 1.25;
+}
+
+@media (max-width: 680px) {
+  .flow {
+    flex-direction: column;
+  }
+}

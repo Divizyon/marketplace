@@ -1,7 +1,13 @@
 "use client";
 
 import { startTransition, useActionState, useRef, type FormEvent } from "react";
+import badge from "@/shared/ui/badge.module.css";
+import { Button } from "@/shared/ui/Button";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
+import form from "@/shared/ui/form.module.css";
+import { WarningIcon } from "@/shared/ui/icons";
+import layout from "@/shared/ui/layout.module.css";
+import { Notice } from "@/shared/ui/Notice";
 import { changeTeamMemberRole, removeTeamMember } from "../team-actions";
 import { TEAM_FIELDS } from "../team-schemas";
 import type { ProductTeamMember, TeamActionState } from "../team-types";
@@ -73,13 +79,13 @@ export function ProductTeamMemberRow({
   const roleError = roleState.fieldErrors?.project_role;
 
   return (
-    <li className="card stack" aria-label={name}>
-      <p>
+    <li className={layout.box} aria-label={name}>
+      <p className={layout.row}>
         <strong>{name}</strong>{" "}
-        {member.is_owner ? <span className="badge">Ürün Sahibi</span> : null}
+        {member.is_owner ? <span className={badge.badge}>Ürün Sahibi</span> : null}
       </p>
 
-      <form onSubmit={submitRole} className="field" noValidate>
+      <form onSubmit={submitRole} className={form.field} noValidate>
         <input type="hidden" name={TEAM_FIELDS.userId} value={member.user_id} />
         <label htmlFor={roleSelectId}>Proje rolü</label>
         <select
@@ -102,27 +108,28 @@ export function ProductTeamMemberRow({
           ))}
         </select>
         {roleError ? (
-          <span id={`${roleSelectId}-error`} className="field-error">
-            {roleError}
+          <span id={`${roleSelectId}-error`} className={form.error}>
+            <WarningIcon size={16} />
+            <span>{roleError}</span>
           </span>
         ) : null}
-        <button type="submit" disabled={rolePending}>
-          {rolePending ? "Kaydediliyor…" : "Rolü kaydet"}
-        </button>
+        <div className={form.actions}>
+          <Button variant="secondary" type="submit" disabled={rolePending}>
+            {rolePending ? "Kaydediliyor…" : "Rolü kaydet"}
+          </Button>
+        </div>
       </form>
       {roleState.error ? <ErrorMessage message={roleState.error} /> : null}
-      {roleState.success ? (
-        <p role="status" className="muted">
-          Rol kaydedildi.
-        </p>
-      ) : null}
+      {roleState.success ? <Notice tone="success" role="status" title="Rol kaydedildi." /> : null}
 
       {canRemove ? (
-        <form onSubmit={submitRemove}>
+        <form onSubmit={submitRemove} className={layout.stack_tight}>
           <input type="hidden" name={TEAM_FIELDS.userId} value={member.user_id} />
-          <button type="submit" disabled={removePending}>
-            {removePending ? "Çıkarılıyor…" : "Ekipten çıkar"}
-          </button>
+          <div className={form.actions}>
+            <Button variant="secondary" type="submit" disabled={removePending}>
+              {removePending ? "Çıkarılıyor…" : "Ekipten çıkar"}
+            </Button>
+          </div>
           {removeState.error ? <ErrorMessage message={removeState.error} /> : null}
         </form>
       ) : null}
