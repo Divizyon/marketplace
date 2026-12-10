@@ -135,3 +135,33 @@ export async function unarchive_product(
 ): Promise<FormState> {
   return change_archive_status("unarchive_product", product_id, updated_at);
 }
+
+export async function set_product_past_period(
+  product_id: string,
+  expected_mark: boolean,
+  _state: FormState,
+  form_data: FormData,
+): Promise<FormState> {
+  await requireProgramTeam();
+  const value = form_data.get("is_past_period");
+  if (value !== "true" && value !== "false") return { error: "Evet ya da Hayır seçin." };
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.schema("marketplace").rpc("set_product_past_period", {
+    p_product_id: product_id,
+    p_is_past_period: value === "true",
+    p_expected_mark: expected_mark,
+  });
+
+  if (error?.code === "42501") return { error: "Geçmiş dönem işaretini değiştirme yetkiniz yok." };
+  if (error) {
+    console.error("[review] geçmiş dönem işareti:", error.message);
+    return { error: "Geçmiş dönem işareti kaydedilemedi. Lütfen tekrar deneyin." };
+  }
+  if (data !== true) {
+    return { error: "Ürün veya işaret değişti. Sayfayı yenileyip tekrar deneyin." };
+  }
+
+  revalidatePath(`/review/${product_id}`);
+  return { success: true };
+}

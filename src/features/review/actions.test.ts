@@ -1,5 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { archive_product, unarchive_product, unpublish_product } from "./actions";
+import {
+  archive_product,
+  set_product_past_period,
+  unarchive_product,
+  unpublish_product,
+} from "./actions";
 
 const { createClient, requireProgramTeam, revalidatePath } = vi.hoisted(() => ({
   createClient: vi.fn(),
@@ -189,6 +194,51 @@ describe.each([
     query.maybeSingle.mockResolvedValue({ data, error });
 
     expect(await action(PRODUCT_ID, UPDATED_AT)).toEqual({ error: message });
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
+});
+
+describe("set_product_past_period action", () => {
+  it("Program Ekibi yetkisini doğrular, iki değeri iletir ve ürün kaydını yeniler", async () => {
+    const form = new FormData();
+    form.set("is_past_period", "true");
+    rpc.mockResolvedValue({ data: true, error: null });
+
+    await expect(set_product_past_period(PRODUCT_ID, false, {}, form)).resolves.toEqual({
+      success: true,
+    });
+    expect(requireProgramTeam).toHaveBeenCalledBefore(createClient);
+    expect(rpc).toHaveBeenCalledExactlyOnceWith("set_product_past_period", {
+      p_product_id: PRODUCT_ID,
+      p_is_past_period: true,
+      p_expected_mark: false,
+    });
+    expect(revalidatePath).toHaveBeenCalledExactlyOnceWith(`/review/${PRODUCT_ID}`);
+  });
+
+  it("yetki hatasında ürün kaydına yazmaz", async () => {
+    requireProgramTeam.mockRejectedValue(new Error("Program Ekibi"));
+    const form = new FormData();
+    form.set("is_past_period", "true");
+
+    await expect(set_product_past_period(PRODUCT_ID, false, {}, form)).rejects.toThrow(
+      "Program Ekibi",
+    );
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("boş değeri reddeder, eski formun RPC sonucunda sayfayı yenilemez", async () => {
+    const form = new FormData();
+    await expect(set_product_past_period(PRODUCT_ID, false, {}, form)).resolves.toEqual({
+      error: "Evet ya da Hayır seçin.",
+    });
+    expect(rpc).not.toHaveBeenCalled();
+
+    form.set("is_past_period", "false");
+    rpc.mockResolvedValue({ data: false, error: null });
+    await expect(set_product_past_period(PRODUCT_ID, false, {}, form)).resolves.toEqual({
+      error: "Ürün veya işaret değişti. Sayfayı yenileyip tekrar deneyin.",
+    });
     expect(revalidatePath).not.toHaveBeenCalled();
   });
 });
