@@ -23,6 +23,10 @@ const options: FilterOptions = {
     { value: "react", label: "React" },
     { value: "next_js", label: "Next.js" },
   ],
+  sprint: [
+    { value: "12", label: "Sprint 3" },
+    { value: "7", label: "Sprint 2" },
+  ],
 };
 
 const empty: ShowcaseQuery = {
@@ -32,6 +36,7 @@ const empty: ShowcaseQuery = {
   platform: [],
   source: [],
   technology: [],
+  sprint: [],
   sort: "newest",
   page: 1,
 };
@@ -126,6 +131,34 @@ describe("ShowcaseFilters", () => {
       "/?category=web&technology=react&technology=next_js",
       { scroll: false },
     );
+  });
+
+  it("sprint grubu kaynak seçiminden bağımsız görünür, en yeni sprint önce gelir (T-061)", () => {
+    render(<ShowcaseFilters options={options} query={empty} />);
+
+    const group = screen.getByRole("group", { name: "Sprint" });
+    expect(group).toHaveTextContent("Yalnızca kaynağı Sprint case olan ürünler listelenir.");
+    expect(
+      screen.getAllByRole("checkbox").filter((box) => box.getAttribute("name") === "sprint"),
+    ).toEqual([
+      screen.getByRole("checkbox", { name: "Sprint 3" }),
+      screen.getByRole("checkbox", { name: "Sprint 2" }),
+    ]);
+  });
+
+  it("sprintte çoklu seçim yapılır, sprint kimliği adrese yazılır (T-061)", () => {
+    render(<ShowcaseFilters options={options} query={{ ...empty, sprint: ["7"] }} />);
+    expect(screen.getByRole("checkbox", { name: "Sprint 2" })).toBeChecked();
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "Sprint 3" }));
+
+    expect(push).toHaveBeenCalledExactlyOnceWith("/?sprint=12&sprint=7", { scroll: false });
+  });
+
+  it("sprint seçeneği yoksa sprint grubu gösterilmez", () => {
+    render(<ShowcaseFilters options={{ ...options, sprint: [] }} query={empty} />);
+
+    expect(screen.queryByRole("group", { name: "Sprint" })).not.toBeInTheDocument();
   });
 
   it("arama kutusunu adresteki metinle gösterir", () => {

@@ -31,6 +31,7 @@ const OPTIONS: FilterOptions = {
   platform: [{ value: "ios", label: "iOS" }],
   source: [],
   technology: [],
+  sprint: [],
 };
 
 const ROW: PublishedRow = {
