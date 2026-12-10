@@ -6,8 +6,10 @@ import {
   type RevisionChanges,
   type RevisionField,
   type RevisionImage,
+  type RevisionLink,
   type RevisionValues,
 } from "./revision-fields";
+import { sortRevisionLinks } from "./revision-links-schema";
 
 export type RevisionDiff = {
   /** Yalnızca değişen anahtarlar, düzenlenmiş (normalleştirilmiş) değerleriyle. */
@@ -67,9 +69,37 @@ export function sameRevisionImages(
 }
 
 /**
+ * Bağlantı listesinin kanonik biçimi: metinler kaydedilen biçimde (kırpılmış, NFC), `LINK_TYPES`
+ * sırasıyla. Karşılaştırma ve kayıt bu biçimle yapılır.
+ */
+export function normalizeRevisionLinks(links: readonly RevisionLink[]): RevisionLink[] {
+  return sortRevisionLinks(
+    links.map((link) => ({
+      link_type: link.link_type,
+      title: normalizeText(link.title),
+      url: normalizeText(link.url),
+    })),
+  );
+}
+
+/** İki liste aynı türlerde aynı başlık ve adresi mi içeriyor? Sıra farkı değişiklik sayılmaz. */
+export function sameRevisionLinks(a: readonly RevisionLink[], b: readonly RevisionLink[]): boolean {
+  const x = normalizeRevisionLinks(a);
+  const y = normalizeRevisionLinks(b);
+  return (
+    x.length === y.length &&
+    x.every(
+      (link, i) =>
+        link.link_type === y[i].link_type && link.title === y[i].title && link.url === y[i].url,
+    )
+  );
+}
+
+/**
  * Yayındaki değerlerle düzenlenmiş değerleri karşılaştırır (saf fonksiyon). Metinler kaydedilen
  * biçimde karşılaştırılır: yalnızca boşluk, satır sonu ya da Unicode biçimi farkı değişiklik sayılmaz.
- * Teknoloji etiketleri sırasızdır. Görsel listesi kanonik biçimde karşılaştırılır ve öyle yazılır.
+ * Teknoloji etiketleri sırasızdır. Görsel ve bağlantı listeleri kanonik biçimde karşılaştırılır ve
+ * öyle yazılır.
  */
 export function diffRevision(published: RevisionValues, edited: RevisionValues): RevisionDiff {
   const changes: Record<string, unknown> = {};
@@ -77,7 +107,12 @@ export function diffRevision(published: RevisionValues, edited: RevisionValues):
 
   for (const field of REVISION_FIELDS) {
     const kind = revisionFieldKind(field);
-    if (kind === "images") {
+    if (kind === "links") {
+      const before = published[field] as RevisionLink[];
+      const after = edited[field] as RevisionLink[];
+      if (sameRevisionLinks(before, after)) continue;
+      changes[field] = normalizeRevisionLinks(after);
+    } else if (kind === "images") {
       const before = published[field] as RevisionImage[];
       const after = edited[field] as RevisionImage[];
       if (sameRevisionImages(before, after)) continue;

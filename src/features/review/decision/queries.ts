@@ -1,4 +1,5 @@
 import "server-only";
+import { parseRevisionLinks } from "@/shared/revision/revision-links-schema";
 import { requireProgramTeam } from "@/lib/auth/permissions";
 import { createClient } from "@/lib/supabase/server";
 import { fail, ok, type Result } from "@/shared/result";
@@ -48,6 +49,26 @@ async function read_links(
   return data;
 }
 
+/** Revizyon `links` önerirse o liste, önermezse kayıtlı bağlantılar; okunamazsa `null`. */
+async function revision_links(
+  supabase: ServerClient,
+  product_id: string,
+  changes: unknown,
+): Promise<CandidateLink[] | null> {
+  const has_links =
+    changes !== null &&
+    typeof changes === "object" &&
+    !Array.isArray(changes) &&
+    Object.hasOwn(changes, "links");
+  if (!has_links) return read_links(supabase, product_id);
+  const proposed = parseRevisionLinks((changes as Record<string, unknown>).links);
+  if (!proposed) {
+    console.error("[review] decision · product_revisions: geçersiz bağlantı önerisi", product_id);
+    return null;
+  }
+  return proposed.map(({ link_type, url }) => ({ link_type, url }));
+}
+
 /** İlk yayın adayı: ürünün durumu, sürüm metni ve kayıtlı bağlantıları (adresler DB'den). */
 export async function get_publish_candidate(product_id: string): Promise<Result<PublishCandidate>> {
   const supabase = await createClient();
@@ -70,9 +91,10 @@ export async function get_publish_candidate(product_id: string): Promise<Result<
 }
 
 /**
- * Revizyon onayı adayı: revizyon, yayındaki ürünün sürümü ve ürünün kayıtlı bağlantıları.
- * TODO(T-008/T-009): bağlantılar revizyona girince revizyonun önerdiği son bağlantı kontrol
- * edilmeli (sözleşme · Yayın onayı bağlantı kanıtı). Şimdilik ürünün kayıtlı bağlantıları.
+ * Revizyon onayı adayı: revizyon, yayındaki ürünün sürümü ve onaydan sonra geçerli olacak
+ * bağlantılar. Revizyon bağlantıları değiştiriyorsa (`changes.links`, T-009) önerilen liste,
+ * değiştirmiyorsa ürünün kayıtlı bağlantıları (sözleşme · Yayın onayı bağlantı kanıtı: kanıt
+ * "revizyonun önerdiği son bağlantı"yla alınır). Önerilen liste okunamazsa onay yapılmaz.
  */
 export async function get_revision_candidate(
   revision_id: string,
@@ -81,7 +103,7 @@ export async function get_revision_candidate(
   const marketplace = supabase.schema("marketplace");
   const { data: revision, error } = await marketplace
     .from("product_revisions")
-    .select("product_id, status, updated_at")
+    .select("product_id, status, updated_at, changes")
     .eq("id", revision_id)
     .maybeSingle();
   if (error) {
@@ -102,7 +124,7 @@ export async function get_revision_candidate(
   }
   if (!product) return ok({ kind: "not_found" });
 
-  const links = await read_links(supabase, revision.product_id);
+  const links = await revision_links(supabase, revision.product_id, revision.changes);
   if (!links) return fail(READ_FAILED);
   return ok({
     kind: "found",

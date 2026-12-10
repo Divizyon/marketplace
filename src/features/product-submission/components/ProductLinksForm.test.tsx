@@ -2,14 +2,23 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Result } from "@/shared/result";
-import type { LinkCheckResult, ProductLink, SaveLinksState } from "../links-types";
+import type {
+  LinkCheckResult,
+  ProductLink,
+  SaveLinksRevisionState,
+  SaveLinksState,
+} from "../links-types";
 import { ProductLinksForm } from "./ProductLinksForm";
 
 const saveProductLinks = vi.fn<(fd: FormData) => Promise<SaveLinksState>>();
 const checkProductLinks = vi.fn<(id: string) => Promise<Result<LinkCheckResult[]>>>();
+const saveProductLinksRevision = vi.fn<(fd: FormData) => Promise<SaveLinksRevisionState>>();
+const checkRevisionLinks = vi.fn<(id: string) => Promise<Result<LinkCheckResult[]>>>();
 vi.mock("../links-actions", () => ({
   saveProductLinks: (fd: FormData) => saveProductLinks(fd),
   checkProductLinks: (id: string) => checkProductLinks(id),
+  saveProductLinksRevision: (fd: FormData) => saveProductLinksRevision(fd),
+  checkRevisionLinks: (id: string) => checkRevisionLinks(id),
 }));
 
 // Sentetik veriler.
@@ -50,6 +59,8 @@ const group = (name: string) => within(screen.getByRole("group", { name }));
 
 beforeEach(() => {
   saveProductLinks.mockReset();
+  saveProductLinksRevision.mockReset();
+  checkRevisionLinks.mockReset();
   checkProductLinks.mockReset();
   saveProductLinks.mockResolvedValue({ success: true, updated_at: V2, links: [DEMO] });
   checkProductLinks.mockResolvedValue({
@@ -198,5 +209,76 @@ describe("ProductLinksForm", () => {
     await userEvent.click(screen.getByRole("button", { name: "Bağlantıları kaydet" }));
     expect(screen.getByText(/yalnızca YouTube ya da Loom/)).toBeInTheDocument();
     expect(saveProductLinks).not.toHaveBeenCalled();
+  });
+});
+
+describe("ProductLinksForm · yayındaki ürün (T-009 · AC-1.2.2-06)", () => {
+  const R1 = "2026-12-06T10:00:00.000000+00:00";
+  const R2 = "2026-12-06T10:05:00.000000+00:00";
+  const renderRevision = (updatedAt: string | null) =>
+    render(
+      <ProductLinksForm
+        productId={PRODUCT_ID}
+        updatedAt=""
+        options={[...OPTIONS]}
+        links={[DEMO]}
+        videoUrl={null}
+        revision={{ updatedAt }}
+      />,
+    );
+
+  beforeEach(() => {
+    saveProductLinksRevision.mockResolvedValue({
+      success: true,
+      revision_updated_at: R2,
+      hasChanges: true,
+      links: [DEMO],
+    });
+    checkRevisionLinks.mockResolvedValue({
+      ok: true,
+      data: [{ link_type: "live_demo", check_status: "ok", checked_at: CHECKED_AT }],
+    });
+  });
+
+  it("revizyona kaydeder, gönderim yolunu söyler ve sonucu saklamadan kontrol eder", async () => {
+    renderRevision(null);
+    expect(screen.getByText(/incelemesine gider/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Bağlantıları kaydet" }));
+
+    const sent = saveProductLinksRevision.mock.calls[0][0];
+    expect(sent.get("product_id")).toBe(PRODUCT_ID);
+    expect(sent.get("revision_updated_at")).toBe("");
+    expect(sent.has("updated_at")).toBe(false);
+    expect(saveProductLinks).not.toHaveBeenCalled();
+
+    expect(await screen.findByText(/güncellemeye kaydedildi/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "ürün sayfasındaki" })).toHaveAttribute(
+      "href",
+      `/products/${PRODUCT_ID}`,
+    );
+    await waitFor(() => expect(checkRevisionLinks).toHaveBeenCalledWith(PRODUCT_ID));
+    expect(checkProductLinks).not.toHaveBeenCalled();
+  });
+
+  it("sonraki kayıt revizyonun yeni sürümüyle gider", async () => {
+    renderRevision(R1);
+    await userEvent.click(screen.getByRole("button", { name: "Bağlantıları kaydet" }));
+    expect(saveProductLinksRevision.mock.calls[0][0].get("revision_updated_at")).toBe(R1);
+    await screen.findByText(/güncellemeye kaydedildi/);
+    await userEvent.click(screen.getByRole("button", { name: "Bağlantıları kaydet" }));
+    await waitFor(() => expect(saveProductLinksRevision).toHaveBeenCalledTimes(2));
+    expect(saveProductLinksRevision.mock.calls[1][0].get("revision_updated_at")).toBe(R2);
+  });
+
+  it("değişiklik kalmadıysa yayındaki sürümle aynı olduğunu söyler", async () => {
+    saveProductLinksRevision.mockResolvedValue({
+      success: true,
+      revision_updated_at: R2,
+      hasChanges: false,
+      links: [DEMO],
+    });
+    renderRevision(R1);
+    await userEvent.click(screen.getByRole("button", { name: "Bağlantıları kaydet" }));
+    expect(await screen.findByText(/yayındaki sürümle aynı/)).toBeInTheDocument();
   });
 });

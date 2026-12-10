@@ -82,6 +82,46 @@ describe("get_revision_candidate", () => {
       },
     });
   });
+
+  it("revizyon bağlantı öneriyorsa kanıt adayı önerilen listedir (T-009)", async () => {
+    const proposed = [
+      { link_type: "app_store", title: "App Store", url: "https://apps.apple.com/app/id1" },
+    ];
+    responses.product_revisions = [
+      {
+        data: {
+          product_id: PRODUCT_ID,
+          status: "pending",
+          updated_at: "R",
+          changes: { links: proposed },
+        },
+        error: null,
+      },
+    ];
+    responses.products = [{ data: { status: "published", updated_at: V1 }, error: null }];
+    const result = await get_revision_candidate(REVISION_ID);
+    expect(result).toMatchObject({
+      ok: true,
+      data: { links: [{ link_type: "app_store", url: "https://apps.apple.com/app/id1" }] },
+    });
+    expect(calls.some(([table]) => table === "product_links")).toBe(false);
+  });
+
+  it("önerilen liste geçersizse onay adayı okunamaz", async () => {
+    responses.product_revisions = [
+      {
+        data: {
+          product_id: PRODUCT_ID,
+          status: "pending",
+          updated_at: "R",
+          changes: { links: [{ link_type: "live_demo", title: "x", url: "http://x" }] },
+        },
+        error: null,
+      },
+    ];
+    responses.products = [{ data: { status: "published", updated_at: V1 }, error: null }];
+    await expect(get_revision_candidate(REVISION_ID)).resolves.toMatchObject({ ok: false });
+  });
 });
 
 describe("get_last_rejection · activity_log", () => {

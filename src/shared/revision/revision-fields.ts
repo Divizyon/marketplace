@@ -1,3 +1,5 @@
+import type { LinkType } from "@/shared/product-rules/links";
+
 /**
  * Yayındaki ürün güncellemesi (revizyon) için ad kümesi ve değer tipleri (T-006, Tech Lead kararları 5 Ara).
  * Ürün ekibi (düzenleme) ve Program Ekibi (inceleme, karşılaştırma) aynı kümeyi kullanır (T-058).
@@ -15,11 +17,15 @@
  *    eklenmeden önce eski adreslerin yönlendirmesi kararlaştırılmalı.
  *  - `maturity`: incelemesiz, anında yansır (AGENTS.md · Ürün kuralları); revizyona girmez.
  *  - Ürün ekibi üyeleri: incelemesiz, anında yansır.
- *  - `links`: SONRAKİ ADIM. Ad ayrıldı (`REVISION_FIELDS_NEXT_STEP`), henüz revizyona girmez.
  *
  * `images` (T-008 · AC-1.2.1-07, Tech Lead onayı 9 Ara): önerilen TAM görsel listesi
  * (divizyon-veri · docs/marketplace-gorsel-revizyon.md). Sırası `marketplace.revision_fields()` ile
- * aynıdır: en sonda.
+ * aynıdır.
+ *
+ * `links` (T-009 · AC-1.2.2-06): önerilen TAM bağlantı listesi (`RevisionLink[]`), her türden en
+ * fazla 1, kanonik sıra `LINK_TYPES`. Kontrol sonucu (`check_status`) listede tutulmaz: revizyon
+ * bağlantıları gönderimde ve onayda yeniden kontrol edilir (B-15). Sırası `revision_fields()` ile
+ * aynıdır: en sonda (divizyon-veri sözleşmesi bekleniyor).
  */
 
 /**
@@ -28,6 +34,7 @@
  *  - `uuid`: kayıt kimliği ya da `null`
  *  - `codes`: sözlük kodları listesi; sırasız, tekrarsız
  *  - `images`: görsel listesi (`RevisionImage[]`); kapak önce, galeri sıralı
+ *  - `links`: bağlantı listesi (`RevisionLink[]`); `LINK_TYPES` sırasıyla, tür başına en fazla 1
  */
 const REVISION_FIELD_KINDS = {
   name: "text",
@@ -38,9 +45,10 @@ const REVISION_FIELD_KINDS = {
   source: "text", // sources.code
   partner_id: "uuid", // partners.id
   support_email: "text",
-  video_url: "text", // biçim doğrulaması T-009'da
+  video_url: "text", // YouTube ya da Loom; biçim `shared/product-rules/links` · parseVideoUrl
   technologies: "codes", // technologies.code[] → product_technologies
   images: "images", // product_images; önerilen tam liste
+  links: "links", // product_links; önerilen tam liste
 } as const;
 
 export type RevisionFieldKind = (typeof REVISION_FIELD_KINDS)[keyof typeof REVISION_FIELD_KINDS];
@@ -54,15 +62,6 @@ export function revisionFieldKind(field: RevisionField): RevisionFieldKind {
   return REVISION_FIELD_KINDS[field];
 }
 
-/**
- * Sonraki adım: bağlantı revizyonu. Ad ayrıldı; henüz kullanılmaz.
- * TODO(T-009): biçim belirlenince REVISION_FIELDS'e taşınır; apply_product_revision ve
- * RejectionNotice etiket haritası da güncellenir.
- */
-export const REVISION_FIELDS_NEXT_STEP = ["links"] as const;
-
-export type RevisionFieldNextStep = (typeof REVISION_FIELDS_NEXT_STEP)[number];
-
 /** Kapak sırası her zaman 0; galeri 1'den başlar (divizyon-veri · `check_revision_images`). */
 export const REVISION_COVER_POSITION = 0;
 
@@ -72,11 +71,19 @@ export const REVISION_COVER_POSITION = 0;
  */
 export type RevisionImage = { storage_key: string; kind: "cover" | "gallery"; position: number };
 
+/**
+ * Revizyon listesindeki bir bağlantı: `product_links` satırının düzenlenen alanları. Kontrol sonucu
+ * ve zamanı listede tutulmaz (yukarıdaki not).
+ */
+export type RevisionLink = { link_type: LinkType; title: string; url: string };
+
 type ValueOf<K extends RevisionFieldKind> = K extends "codes"
   ? string[]
   : K extends "images"
     ? RevisionImage[]
-    : string | null;
+    : K extends "links"
+      ? RevisionLink[]
+      : string | null;
 
 /** Revizyona giren alanların tam değer kümesi (yayındaki ya da düzenlenmiş sürüm). */
 export type RevisionValues = {

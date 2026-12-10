@@ -1,10 +1,11 @@
 import { parseRevisionImages } from "@/shared/revision/revision-image-schema";
+import { parseRevisionLinks } from "@/shared/revision/revision-links-schema";
 import "server-only";
 import type { Json } from "@/lib/database.types";
 import { createClient } from "@/lib/supabase/server";
 import type { ProductStatus } from "@/shared/product-status";
 import { fail, ok, type Result } from "@/shared/result";
-import { normalizeRevisionImages } from "@/shared/revision/revision-diff";
+import { normalizeRevisionImages, normalizeRevisionLinks } from "@/shared/revision/revision-diff";
 import {
   REVISION_FIELDS,
   revisionFieldKind,
@@ -13,6 +14,7 @@ import {
   type RevisionImage,
   type RevisionValues,
 } from "@/shared/revision/revision-fields";
+import { isLinkType } from "./links-schemas";
 import { OPEN_REVISION_STATUSES, type OpenRevisionStatus } from "./revision-types";
 
 const OPEN_COLUMNS =
@@ -47,7 +49,7 @@ const isRevisionField = (key: string): key is RevisionField =>
 
 /**
  * `changes` jsonb'yi ad kümesine göre okur: bilinmeyen anahtar ya da türü uymayan değer atılır.
- * `images` görsel listesi kuralıyla (revision-images.ts) okunur.
+ * `images` görsel listesi kuralıyla, `links` bağlantı listesi kuralıyla (shared/revision) okunur.
  * Veritabanındaki biçim bozulsa da ekrana yalnızca beklenen alanlar ulaşır. Atılan her anahtar
  * loglanır (yalnızca revizyon id ve anahtar; değer loglanmaz).
  */
@@ -70,6 +72,16 @@ function readChanges(revisionId: string, productId: string, json: Json): Revisio
       if (images) changes[key] = images;
       else {
         console.error("[product-submission] readChanges: geçersiz görsel listesi atıldı", {
+          revisionId,
+        });
+      }
+      continue;
+    }
+    if (revisionFieldKind(key) === "links") {
+      const links = parseRevisionLinks(value);
+      if (links) changes[key] = links;
+      else {
+        console.error("[product-submission] readChanges: geçersiz bağlantı listesi atıldı", {
           revisionId,
         });
       }
@@ -159,7 +171,7 @@ export async function getLatestRejectedRevision(
 }
 
 const PUBLISHED_COLUMNS =
-  "id, status, updated_at, slug, maturity, name, summary, description, category, platform, source, partner_id, support_email, video_url, product_technologies(technology_code), product_images(storage_key, kind, position)" as const;
+  "id, status, updated_at, slug, maturity, name, summary, description, category, platform, source, partner_id, support_email, video_url, product_technologies(technology_code), product_images(storage_key, kind, position), product_links(link_type, title, url)" as const;
 
 /** Fark hesabı için ürünün yayındaki değerleri ve revizyona girmeyen alanları. */
 export type PublishedRevisionSource = {
@@ -171,7 +183,7 @@ export type PublishedRevisionSource = {
   slug: string | null;
   /** Revizyona girmez; ayrı ve incelemesiz yazılır. */
   maturity: string | null;
-  /** `values.images`: yayındaki görsel listesi, kanonik sırayla. */
+  /** `values.images` ve `values.links`: yayındaki listeler, kanonik sırayla. */
   values: RevisionValues;
 };
 
@@ -179,7 +191,7 @@ export type PublishedRevisionLookup =
   { kind: "found"; product: PublishedRevisionSource } | { kind: "not_found" };
 
 /**
- * Ürünün `products`, `product_technologies` ve `product_images`'taki (her zaman yayındaki sürüm) değerleri.
+ * Ürünün `products`, `product_technologies`, `product_images` ve `product_links`'teki (her zaman yayındaki sürüm) değerleri.
  * Silinmiş ya da bulunamayan ürün `not_found`. Durum burada süzülmez; çağıran `published`
  * olduğunu denetler. Oturumla çalışır (RLS); yetki kontrolü çağıranda yapılır.
  */
@@ -227,6 +239,12 @@ export async function getPublishedRevisionValues(
             kind: i.kind as RevisionImage["kind"],
             position: i.position,
           })),
+        ),
+        // Bilinmeyen tür kodu atlanır (links-queries.ts · listProductLinks ile aynı kural).
+        links: normalizeRevisionLinks(
+          (data.product_links ?? []).flatMap((l) =>
+            isLinkType(l.link_type) ? [{ link_type: l.link_type, title: l.title, url: l.url }] : [],
+          ),
         ),
       },
     },

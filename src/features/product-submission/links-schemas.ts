@@ -41,6 +41,15 @@ export const linkFieldName = (type: LinkType, part: "title" | "url"): LinkFieldN
 /** Formdaki gizli alanlar: ürün kimliği ve koşullu kaydın sürümü (`updated_at`). */
 export const LINK_VERSION_FIELDS = { id: "product_id", updatedAt: "updated_at" } as const;
 
+/**
+ * Yayındaki üründe formun gizli alanları: ürün kimliği ve açık taslak revizyonun sürümü (boş =
+ * açık revizyon yok). Adlar revizyon formuyla aynıdır (`revision-schemas.ts`).
+ */
+export const LINK_REVISION_VERSION_FIELDS = {
+  id: "product_id",
+  revisionUpdatedAt: "revision_updated_at",
+} as const;
+
 export const VIDEO_FIELD = "video_url" satisfies LinkFieldName;
 
 export const LINK_MESSAGES = {

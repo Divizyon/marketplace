@@ -1,4 +1,5 @@
 import { parseRevisionImages } from "@/shared/revision/revision-image-schema";
+import { parseRevisionLinks } from "@/shared/revision/revision-links-schema";
 import { diffRevision } from "@/shared/revision/revision-diff";
 import {
   REVISION_FIELDS,
@@ -52,8 +53,8 @@ function isValidValue(field: RevisionField, value: unknown): boolean {
 
 /**
  * `product_revisions.changes` jsonb'si çalışma anında ayrıştırılır: üretilen tipte `Json`'dur.
- * Yalnızca REVISION_FIELDS anahtarları ve türüne uyan değerler alınır. Diğerleri (ör. sonraki
- * adımın `links` anahtarı) atlanır; önizleme durmaz.
+ * Yalnızca REVISION_FIELDS anahtarları ve türüne uyan değerler alınır. Diğerleri atlanır;
+ * önizleme durmaz. `images` ve `links` kendi liste kurallarıyla (shared/revision) okunur.
  */
 export function parseRevisionChanges(
   raw: unknown,
@@ -72,6 +73,10 @@ export function parseRevisionChanges(
     if (key === "images") {
       const images = parseRevisionImages(value, productId);
       if (images) changes.images = images;
+      else ignored_keys.push(key);
+    } else if (key === "links") {
+      const links = parseRevisionLinks(value);
+      if (links) changes.links = links;
       else ignored_keys.push(key);
     } else if (isRevisionField(key) && isValidValue(key, value)) changes[key] = value;
     else ignored_keys.push(key);

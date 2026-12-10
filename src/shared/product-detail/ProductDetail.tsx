@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { formatDate } from "@/shared/format";
 import { MATURITY_LABELS, type Maturity } from "@/shared/product-status";
-import type { RevisionField, RevisionFieldNextStep } from "@/shared/revision/revision-fields";
+import type { RevisionField } from "@/shared/revision/revision-fields";
 import { CopySupportEmail } from "./CopySupportEmail";
 import { Gallery } from "./Gallery";
 import { toVideoEmbedUrl } from "./video-embed";
@@ -57,11 +57,11 @@ export type ProductDetailMember = {
 };
 
 /**
- * Vurgulanabilen alanlar: revizyon ad kümesi, sonraki adımın adları (`images`, `links`) ve ekip.
+ * Vurgulanabilen alanlar: revizyon ad kümesi (`images` ve `links` dahil) ve ekip.
  * ProductDetail'in göstermediği alanlar (`source`, `technologies`) kabul edilir ama vurgulanacak
  * bölümleri olmadığı için yok sayılır. `platform` ve `partner_id` yalnızca etiketleri verilince çizilir.
  */
-export type ProductDetailHighlightField = RevisionField | RevisionFieldNextStep | "members";
+export type ProductDetailHighlightField = RevisionField | "members";
 
 export type ProductDetailProps = {
   product: ProductDetailData;
