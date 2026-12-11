@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
   clampToLimit,
   countChars,
+  isTimestamp,
   isValidDate,
   readSelectionForm,
+  readSelectionUpdateForm,
   validateNote,
   validateSelection,
 } from "./schemas";
@@ -126,6 +128,37 @@ describe("validateNote · not sınırı (AC-4.1.2-05 · TS-F4.1-014)", () => {
     expect(validateNote("ş".repeat(501))).toEqual({
       ok: false,
       error: "Not en fazla 500 karakter olabilir, şu an 501.",
+    });
+  });
+});
+
+describe("isTimestamp · sürüm bilgisi (AC-4.1.3-05)", () => {
+  it("Postgres timestamptz metnini kabul eder", () => {
+    expect(isTimestamp("2026-12-12T09:00:00.123456+00:00")).toBe(true);
+    expect(isTimestamp("2026-12-12T09:00:00+03:00")).toBe(true);
+    expect(isTimestamp("2026-12-12 09:00:00.1+00")).toBe(true);
+    expect(isTimestamp("2026-12-12T09:00:00Z")).toBe(true);
+  });
+
+  it("saat dilimsiz, eksik ya da geçersiz değeri reddeder", () => {
+    expect(isTimestamp("")).toBe(false);
+    expect(isTimestamp("2026-12-12")).toBe(false);
+    expect(isTimestamp("2026-12-12T09:00:00")).toBe(false);
+    expect(isTimestamp("2026-13-45T09:00:00Z")).toBe(false);
+    expect(isTimestamp("dün")).toBe(false);
+  });
+});
+
+describe("readSelectionUpdateForm", () => {
+  it("sürümü olduğu gibi (mikro saniyesiyle) okur", () => {
+    const fd = new FormData();
+    fd.set("id", " 00000000-0000-4000-8000-0000000000aa ");
+    fd.set("updated_at", "2026-12-12T09:00:00.123456+00:00");
+    fd.set("title", " Başlık ");
+    expect(readSelectionUpdateForm(fd)).toEqual({
+      id: "00000000-0000-4000-8000-0000000000aa",
+      updated_at: "2026-12-12T09:00:00.123456+00:00",
+      values: { title: " Başlık ", description: "", event_date: "" },
     });
   });
 });

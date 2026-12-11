@@ -1,7 +1,8 @@
 /**
  * Etkinlik seçkisi oluşturma (T-064 · AC-4.1.1). Alan sınırları divizyon-veri #220'deki
  * `marketplace.selections` kısıtlarıyla ve `assert_selection_fields` ile aynıdır.
- * Seçki durumları (draft, published, closed, archived) veri katmanında tanımlıdır; burada tekrar edilmez.
+ * Seçki durumları (draft, published, closed, archived) veri katmanında tanımlıdır (`selections_status_check`);
+ * burada yalnızca ekran etiketleri tutulur (T-066). Tipler üretilince `status` tipi onlarla karşılaştırılır.
  */
 import type { Maturity } from "@/shared/product-status";
 
@@ -68,4 +69,66 @@ export type SelectionProductItem = {
   product: SelectionCandidate;
   position: number;
   note: string | null;
+  /**
+   * Ürün seçkiye eklendikten sonra vitrinden kalktı (T-066 · AC-4.1.3-06). Satır silinmez; ziyaretçi
+   * görünümü (`public_selection_products`) ürünü süzer. Yoksa ürün Yayında sayılır.
+   */
+  unpublished?: boolean;
 };
+
+/** Seçki durumlarının ekran etiketleri (divizyon-veri · docs/marketplace/secki.md). */
+export const SELECTION_STATUS_LABELS = {
+  draft: "Taslak",
+  published: "Yayında",
+  closed: "Kapalı",
+  archived: "Arşiv",
+} as const;
+
+export type SelectionStatus = keyof typeof SELECTION_STATUS_LABELS;
+
+/** İçerik yalnız Taslak, Yayında ve Kapalı seçkide değişir; Arşiv salt okunurdur (AC-4.1.3-03). */
+export function isSelectionEditable(status: SelectionStatus): boolean {
+  return status !== "archived";
+}
+
+/** Seçki detay ve düzenleme ekranının adresi (T-066). T-064 oluşturma sonrası buraya yönlendirir. */
+export function selectionPath(id: string): string {
+  return `/review/selections/${id}`;
+}
+
+/**
+ * Seçki detay ekranında gösterilen bilgiler (T-066 · AC-4.1.3-01). `updated_at` veritabanının
+ * döndürdüğü metin olarak, olduğu gibi tutulur: mikro saniyeyi kaybetmemek için `Date`'e çevrilmez;
+ * kayıtta `p_updated_at` olarak aynen geri gönderilir (AC-4.1.3-05). `event_date` `YYYY-MM-DD`'dir.
+ */
+export type SelectionDetailData = {
+  id: string;
+  title: string;
+  description: string | null;
+  event_date: string;
+  status: SelectionStatus;
+  updated_at: string;
+  /** Son düzenleyenin görünen adı (`updated_by` → `ortak.users`); okunamazsa `null`. */
+  updated_by_name: string | null;
+};
+
+/** `updateSelection` server action'ının `useActionState` durumu. */
+export type UpdateSelectionState = {
+  values?: SelectionFormValues;
+  fieldErrors?: SelectionFieldErrors;
+  error?: string;
+  /** Kayıt başarılı; `values` kaydedilen değerler, `updated_at` yeni sürüm. */
+  success?: boolean;
+  updated_at?: string;
+  /** Ekranın yüklediği sürüm eski: başka biri seçkiyi değiştirmiş, üstüne yazılmadı (AC-4.1.3-05). */
+  stale?: boolean;
+};
+
+export const INITIAL_UPDATE_SELECTION_STATE: UpdateSelectionState = {};
+
+export const SELECTION_STALE_ERROR = "Seçki sen bu ekranı açtıktan sonra değiştirildi.";
+
+export const SELECTION_STALE_HELP =
+  "Değişikliklerin kaydedilmedi. Güncel hali yükleyip tekrar dene.";
+
+export const SELECTION_SAVED = "Değişiklikler kaydedildi.";

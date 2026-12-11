@@ -45,6 +45,19 @@ export function isUuid(value: string): boolean {
   return UUID_PATTERN.test(value);
 }
 
+/** Postgres `timestamptz` metni (ör. `2026-12-12T10:00:00.123456+00:00`); saat dilimi zorunlu. */
+const TIMESTAMP_PATTERN =
+  /^(\d{4}-\d{2}-\d{2})[T ]([01]\d|2[0-3]):[0-5]\d:[0-5]\d(\.\d{1,6})?(Z|[+-]\d{2}(:?\d{2})?)$/;
+
+/**
+ * Formdaki sürüm bilgisi (`updated_at`) geçerli bir zaman damgası mı (AC-4.1.3-05)? Değer
+ * çevrilmeden, olduğu gibi `p_updated_at`'e gider; burada yalnızca biçimi denetlenir.
+ */
+export function isTimestamp(value: string): boolean {
+  const match = TIMESTAMP_PATTERN.exec(value);
+  return match !== null && isValidDate(match[1]);
+}
+
 function readString(formData: FormData, name: string): string {
   const raw = formData.get(name);
   return typeof raw === "string" ? raw : "";
@@ -63,6 +76,16 @@ export function readSelectionForm(formData: FormData): {
       event_date: readString(formData, "event_date").trim(),
     },
   };
+}
+
+/** Düzenleme formu: seçki alanlarına ek olarak ekranın yüklediği sürüm (T-066 · AC-4.1.3-05). */
+export function readSelectionUpdateForm(formData: FormData): {
+  id: string;
+  updated_at: string;
+  values: SelectionFormValues;
+} {
+  const { id, values } = readSelectionForm(formData);
+  return { id, updated_at: readString(formData, "updated_at").trim(), values };
 }
 
 function titleError(title: string): string | undefined {

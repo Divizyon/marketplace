@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Notice } from "@/shared/ui/Notice";
 import { addProduct, moveProduct, removeProduct, setProductNote } from "../ordering";
 import type { SelectionCandidate, SelectionProductItem } from "../types";
 import { SelectionProductList } from "./SelectionProductList";
@@ -15,7 +16,16 @@ type Props = {
   onSearch: (query: string) => void;
   query?: string;
   searching?: boolean;
+  /** Arşivdeki seçki (T-066 · AC-4.1.3-03): ürün ekleme, sıralama, not ve çıkarma kapalı. */
+  readOnly?: boolean;
+  /** Ürün çıkarmadan önce onay istenir (T-066 · AC-4.1.3-02). */
+  confirmRemove?: boolean;
 };
+
+/** Vitrinden kalkmış ürün sayısı için uyarı (T-066 · AC-4.1.3-06). */
+function unpublishedTitle(count: number): string {
+  return count === 1 ? "1 ürün artık yayında değil." : `${count} ürün artık yayında değil.`;
+}
 
 /**
  * Seçkiye ürün ekleme, sıralama ve not (T-065 · AC-4.1.2-01…05). Ekran durumu ordering.ts
@@ -31,9 +41,12 @@ export function SelectionProductsEditor({
   onSearch,
   query,
   searching,
+  readOnly = false,
+  confirmRemove = false,
 }: Props) {
   const [items, setItems] = useState<SelectionProductItem[]>(() => [...initialItems]);
   const addedIds = new Set(items.map((item) => item.product.id));
+  const unpublishedCount = items.filter((item) => item.unpublished).length;
 
   return (
     <div className={styles.editor}>
@@ -41,21 +54,32 @@ export function SelectionProductsEditor({
         <h2 id="selection-products-title" className={styles.title}>
           Seçkideki ürünler ({items.length})
         </h2>
+        {unpublishedCount > 0 ? (
+          <Notice tone="error" role="status" title={unpublishedTitle(unpublishedCount)}>
+            {readOnly
+              ? "Ziyaretçiler bu ürünleri seçkide görmez."
+              : "Ziyaretçiler bu ürünleri seçkide görmez. İstersen seçkiden çıkarabilirsin."}
+          </Notice>
+        ) : null}
         <SelectionProductList
           items={items}
           onMove={(from, to) => setItems((current) => moveProduct(current, from, to))}
           onRemove={(id) => setItems((current) => removeProduct(current, id))}
           onNoteChange={(id, note) => setItems((current) => setProductNote(current, id, note))}
+          readOnly={readOnly}
+          confirmRemove={confirmRemove}
         />
       </section>
-      <SelectionProductPicker
-        candidates={candidates}
-        addedIds={addedIds}
-        onAdd={(product) => setItems((current) => addProduct(current, product))}
-        onSearch={onSearch}
-        query={query}
-        searching={searching}
-      />
+      {readOnly ? null : (
+        <SelectionProductPicker
+          candidates={candidates}
+          addedIds={addedIds}
+          onAdd={(product) => setItems((current) => addProduct(current, product))}
+          onSearch={onSearch}
+          query={query}
+          searching={searching}
+        />
+      )}
     </div>
   );
 }

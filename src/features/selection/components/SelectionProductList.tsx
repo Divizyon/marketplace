@@ -6,6 +6,7 @@ import { Button } from "@/shared/ui/Button";
 import { ChevronDownIcon, InfoIcon } from "@/shared/ui/icons";
 import badge from "@/shared/ui/badge.module.css";
 import type { SelectionProductItem } from "../types";
+import { RemoveSelectionProductDialog } from "./RemoveSelectionProductDialog";
 import { SelectionProductNote } from "./SelectionProductNote";
 import { SelectionProductThumb } from "./SelectionProductThumb";
 import styles from "./SelectionProductList.module.css";
@@ -18,6 +19,10 @@ type Props = {
   onRemove: (productId: string) => void;
   /** Doğrulanmış not; `null` notu siler. */
   onNoteChange: (productId: string, note: string | null) => void;
+  /** Arşivdeki seçki (T-066 · AC-4.1.3-03): sıra, not ve çıkarma eylemleri gösterilmez. */
+  readOnly?: boolean;
+  /** "Çıkar" önce onay penceresi açar (T-066 · AC-4.1.3-02). */
+  confirmRemove?: boolean;
 };
 
 type Direction = "up" | "down";
@@ -28,12 +33,21 @@ type Direction = "up" | "down";
  * - klavyeyle: her satırdaki "yukarı taşı" / "aşağı taşı" butonları. Taşımadan sonra odak aynı
  *   ürünün butonunda kalır ve yeni sıra ekran okuyucuya duyurulur.
  * Numaralar her değişimde `position`'dan yeniden çizilir. Notu olan üründe not simgesi gösterilir.
+ * Vitrinden kalkmış üründe "Yayında değil" rozeti gösterilir (T-066 · AC-4.1.3-06).
  */
-export function SelectionProductList({ items, onMove, onRemove, onNoteChange }: Props) {
+export function SelectionProductList({
+  items,
+  onMove,
+  onRemove,
+  onNoteChange,
+  readOnly = false,
+  confirmRemove = false,
+}: Props) {
   const [dragIndex, setDragIndex] = useState<number | null>(null);
   const [dropIndex, setDropIndex] = useState<number | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState("");
+  const [removingId, setRemovingId] = useState<string | null>(null);
   const pendingFocus = useRef<{ id: string; direction: Direction } | null>(null);
   const buttons = useRef(new Map<string, HTMLButtonElement>());
 
@@ -49,7 +63,19 @@ export function SelectionProductList({ items, onMove, onRemove, onNoteChange }: 
   }, [items]);
 
   if (items.length === 0) {
-    return <p className={styles.empty}>Seçkide henüz ürün yok. Aşağıdaki listeden ürün ekle.</p>;
+    return (
+      <p className={styles.empty}>
+        {readOnly ? "Seçkide ürün yok." : "Seçkide henüz ürün yok. Aşağıdaki listeden ürün ekle."}
+      </p>
+    );
+  }
+
+  const removing = items.find((item) => item.product.id === removingId) ?? null;
+
+  function remove(productId: string, name: string) {
+    if (editingId === productId) setEditingId(null);
+    onRemove(productId);
+    setAnnouncement(`${name} seçkiden çıkarıldı.`);
   }
 
   function move(index: number, to: number, direction?: Direction) {
@@ -105,21 +131,23 @@ export function SelectionProductList({ items, onMove, onRemove, onNoteChange }: 
               className={styles.row}
               data-dragging={dragIndex === index || undefined}
               data-drop-target={(dropIndex === index && dragIndex !== index) || undefined}
-              onDragOver={(event) => handleDragOver(event, index)}
-              onDrop={(event) => handleDrop(event, index)}
+              onDragOver={readOnly ? undefined : (event) => handleDragOver(event, index)}
+              onDrop={readOnly ? undefined : (event) => handleDrop(event, index)}
             >
               <div className={styles.main}>
-                <span
-                  className={styles.handle}
-                  draggable
-                  aria-hidden="true"
-                  title="Sürükleyerek taşı"
-                  data-testid={`drag-handle-${product.id}`}
-                  onDragStart={(event) => handleDragStart(event, index)}
-                  onDragEnd={handleDragEnd}
-                >
-                  ⋮⋮
-                </span>
+                {readOnly ? null : (
+                  <span
+                    className={styles.handle}
+                    draggable
+                    aria-hidden="true"
+                    title="Sürükleyerek taşı"
+                    data-testid={`drag-handle-${product.id}`}
+                    onDragStart={(event) => handleDragStart(event, index)}
+                    onDragEnd={handleDragEnd}
+                  >
+                    ⋮⋮
+                  </span>
+                )}
                 <span className={styles.position} aria-hidden="true">
                   {item.position}
                 </span>
@@ -135,6 +163,14 @@ export function SelectionProductList({ items, onMove, onRemove, onNoteChange }: 
                   {product.maturity ? (
                     <li className={badge.badge}>{MATURITY_LABELS[product.maturity]}</li>
                   ) : null}
+                  {item.unpublished ? (
+                    <li
+                      className={`${badge.badge} ${badge.danger}`}
+                      data-testid={`unpublished-mark-${product.id}`}
+                    >
+                      Yayında değil
+                    </li>
+                  ) : null}
                   {item.note ? (
                     <li className={badge.badge} data-testid={`note-mark-${product.id}`}>
                       <InfoIcon size={14} />
@@ -142,47 +178,47 @@ export function SelectionProductList({ items, onMove, onRemove, onNoteChange }: 
                     </li>
                   ) : null}
                 </ul>
-                <div className={styles.actions}>
-                  <Button
-                    variant="icon"
-                    ref={bindButton(product.id, "up")}
-                    aria-label={`${product.name} ürününü yukarı taşı`}
-                    disabled={index === 0}
-                    onClick={() => move(index, index - 1, "up")}
-                  >
-                    <ChevronDownIcon className={styles.up} />
-                  </Button>
-                  <Button
-                    variant="icon"
-                    ref={bindButton(product.id, "down")}
-                    aria-label={`${product.name} ürününü aşağı taşı`}
-                    disabled={index === items.length - 1}
-                    onClick={() => move(index, index + 1, "down")}
-                  >
-                    <ChevronDownIcon />
-                  </Button>
-                  <Button
-                    variant="text"
-                    aria-expanded={editing}
-                    aria-label={`${product.name} ${item.note ? "notunu düzenle" : "için not ekle"}`}
-                    onClick={() => setEditingId(editing ? null : product.id)}
-                  >
-                    {item.note ? "Notu düzenle" : "Not ekle"}
-                  </Button>
-                  <Button
-                    variant="text"
-                    aria-label={`${product.name} ürününü seçkiden çıkar`}
-                    onClick={() => {
-                      if (editing) setEditingId(null);
-                      onRemove(product.id);
-                      setAnnouncement(`${product.name} seçkiden çıkarıldı.`);
-                    }}
-                  >
-                    Çıkar
-                  </Button>
-                </div>
+                {readOnly ? null : (
+                  <div className={styles.actions}>
+                    <Button
+                      variant="icon"
+                      ref={bindButton(product.id, "up")}
+                      aria-label={`${product.name} ürününü yukarı taşı`}
+                      disabled={index === 0}
+                      onClick={() => move(index, index - 1, "up")}
+                    >
+                      <ChevronDownIcon className={styles.up} />
+                    </Button>
+                    <Button
+                      variant="icon"
+                      ref={bindButton(product.id, "down")}
+                      aria-label={`${product.name} ürününü aşağı taşı`}
+                      disabled={index === items.length - 1}
+                      onClick={() => move(index, index + 1, "down")}
+                    >
+                      <ChevronDownIcon />
+                    </Button>
+                    <Button
+                      variant="text"
+                      aria-expanded={editing}
+                      aria-label={`${product.name} ${item.note ? "notunu düzenle" : "için not ekle"}`}
+                      onClick={() => setEditingId(editing ? null : product.id)}
+                    >
+                      {item.note ? "Notu düzenle" : "Not ekle"}
+                    </Button>
+                    <Button
+                      variant="text"
+                      aria-label={`${product.name} ürününü seçkiden çıkar`}
+                      onClick={() =>
+                        confirmRemove ? setRemovingId(product.id) : remove(product.id, product.name)
+                      }
+                    >
+                      Çıkar
+                    </Button>
+                  </div>
+                )}
               </div>
-              {editing ? (
+              {editing && !readOnly ? (
                 <SelectionProductNote
                   productName={product.name}
                   note={item.note}
@@ -200,6 +236,16 @@ export function SelectionProductList({ items, onMove, onRemove, onNoteChange }: 
       <p role="status" className="visually_hidden">
         {announcement}
       </p>
+      {confirmRemove ? (
+        <RemoveSelectionProductDialog
+          productName={removing?.product.name ?? null}
+          onConfirm={() => {
+            if (removing) remove(removing.product.id, removing.product.name);
+            setRemovingId(null);
+          }}
+          onCancel={() => setRemovingId(null)}
+        />
+      ) : null}
     </>
   );
 }
