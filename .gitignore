@@ -53,3 +53,6 @@ next-env.d.ts
 
 # Supabase CLI geçici dosyaları
 supabase/.temp/
+
+# oh-my-claudecode local state
+.omc/
