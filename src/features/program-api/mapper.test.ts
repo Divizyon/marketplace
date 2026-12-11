@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { is_exposed, to_api_maturity_history, to_api_product } from "./mapper";
-import { MATURITY_LEVELS, to_maturity } from "./maturity";
+import { MATURITY_LEVELS, to_maturity, to_maturity_id } from "./maturity";
 import type { ProductSourceRow } from "./types";
 
 const ORIGIN = "https://marketplace.example";
@@ -154,6 +154,12 @@ describe("olgunluk", () => {
     expect(to_maturity("beta")).toEqual({ id: "beta", name: "Beta" });
     expect(to_maturity("live")).toEqual({ id: "live", name: "Yayında" });
     expect(to_maturity("discontinued")).toEqual({ id: "stopped", name: "Durduruldu" });
+  });
+
+  it("AC-5.1.2-01: boş ya da bilinmeyen kod null olur", () => {
+    for (const code of ["", "constructor", "toString", "unknown"]) {
+      expect(to_maturity_id(code), code).toBeNull();
+    }
   });
 
   it("AC-5.1.2-01: seviyesi olmayan ürün maturity null ile döner, listeden çıkmaz", () => {

@@ -15,6 +15,12 @@ describe("parse_list_params", () => {
     }
   });
 
+  it("AC-5.1.1-04: offset Postgres int sınırını aşan page 400 olur", () => {
+    expect(parse("page=21474837&page_size=100").ok).toBe(true);
+    expect(parse("page=21474838&page_size=100").ok).toBe(false);
+    expect(parse("page=999999999").ok).toBe(false);
+  });
+
   it("AC-5.1.3-01: since UTC'ye çevrilir", () => {
     expect(parse("since=2026-12-10T00:00:00Z")).toMatchObject({
       ok: true,

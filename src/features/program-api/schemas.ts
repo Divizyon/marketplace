@@ -4,6 +4,7 @@
  */
 
 export const MAX_PAGE_SIZE = 100;
+const MAX_OFFSET = 2 ** 31 - 1;
 
 export type ListParams = { page: number; page_size: number; since: string | null };
 
@@ -32,6 +33,11 @@ export function parse_list_params(params: URLSearchParams): ParseResult<ListPara
   if (page_size !== null && (!POSITIVE_INT.test(page_size) || Number(page_size) > MAX_PAGE_SIZE)) {
     return { ok: false, message: `page_size 1 ile ${MAX_PAGE_SIZE} arasında olmalı.` };
   }
+  // Offset RPC'de Postgres int'idir; taşan sayfa 500 değil 400 olmalı.
+  const size = page_size === null ? MAX_PAGE_SIZE : Number(page_size);
+  if (page !== null && (Number(page) - 1) * size > MAX_OFFSET) {
+    return { ok: false, message: "page çok büyük." };
+  }
   let since_utc: string | null = null;
   if (since !== null) {
     const time = Date.parse(since);
@@ -47,7 +53,7 @@ export function parse_list_params(params: URLSearchParams): ParseResult<ListPara
     ok: true,
     value: {
       page: page === null ? 1 : Number(page),
-      page_size: page_size === null ? MAX_PAGE_SIZE : Number(page_size),
+      page_size: size,
       since: since_utc,
     },
   };

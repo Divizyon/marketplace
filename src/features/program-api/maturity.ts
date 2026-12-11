@@ -32,7 +32,7 @@ const DB_TO_API: Record<string, string> = {
 
 /** DB olgunluk kodunu sözleşme kimliğine çevirir; bilinmeyen ya da boş kod `null`. */
 export function to_maturity_id(code: string | null): string | null {
-  return (code && DB_TO_API[code]) ?? null;
+  return code && Object.hasOwn(DB_TO_API, code) ? DB_TO_API[code] : null;
 }
 
 export function to_maturity(code: string | null): ApiRef | null {
