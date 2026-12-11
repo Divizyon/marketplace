@@ -159,14 +159,7 @@ export async function getReviewPreview(productId: string): Promise<Result<Review
       (member) => ({ ok: true as const, member }),
       (error: unknown) => ({ ok: false as const, error }),
     ),
-    // TODO(T-001): `db:types` yenilenince cast kaldırılacak.
-    db
-      .from("product_platforms" as "product_technologies")
-      .select("platform_code")
-      .eq("product_id", productId) as unknown as Promise<{
-      data: { platform_code: string }[] | null;
-      error: { message: string } | null;
-    }>,
+    db.from("product_platforms").select("platform_code").eq("product_id", productId),
   ]);
 
   if (!ownTeam.ok) {
@@ -186,7 +179,10 @@ export async function getReviewPreview(productId: string): Promise<Result<Review
   const linkOrder = new Map(linkTypeRows.map((t) => [t.code, t.position ?? 0]));
 
   if (productPlatformsResult.error) {
-    console.error("[review] getReviewPreview product_platforms:", productPlatformsResult.error.message);
+    console.error(
+      "[review] getReviewPreview product_platforms:",
+      productPlatformsResult.error.message,
+    );
   }
   const livePlatformCodes = (productPlatformsResult.data ?? []).map((p) => p.platform_code);
   const effectiveLivePlatforms =

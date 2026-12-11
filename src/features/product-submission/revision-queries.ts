@@ -226,15 +226,11 @@ export async function getPublishedRevisionValues(
       .eq("id", productId)
       .eq("is_deleted", false)
       .maybeSingle(),
-    // TODO(T-001): `db:types` yenilenince cast kaldırılacak.
     supabase
       .schema("marketplace")
-      .from("product_platforms" as "product_technologies")
+      .from("product_platforms")
       .select("platform_code")
-      .eq("product_id", productId) as unknown as Promise<{
-      data: { platform_code: string }[] | null;
-      error: { message: string } | null;
-    }>,
+      .eq("product_id", productId),
   ]);
   if (productResult.error || platformsResult.error) {
     console.error(

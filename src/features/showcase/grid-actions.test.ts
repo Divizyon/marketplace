@@ -41,6 +41,7 @@ const ROW: PublishedRow = {
   summary: "Özet",
   category: "web",
   platform: "ios",
+  platforms: ["ios"],
   maturity: "beta",
   published_at: "2026-12-01T00:00:00Z",
   updated_at: "2026-12-01T00:00:00Z",

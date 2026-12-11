@@ -362,7 +362,11 @@ export function ProductDetail({
                 {MATURITY_LABELS[product.maturity]}
               </InfoRow>
             ) : null}
-            {(platform_labels && platform_labels.length > 0 ? platform_labels.join(" · ") : platform_label) ? (
+            {(
+              platform_labels && platform_labels.length > 0
+                ? platform_labels.join(" · ")
+                : platform_label
+            ) ? (
               <InfoRow field="platforms" highlighted={highlighted} label="Platform">
                 {platform_labels && platform_labels.length > 0
                   ? platform_labels.join(" · ")

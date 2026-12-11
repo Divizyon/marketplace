@@ -424,6 +424,51 @@ export type Database = {
           },
         ]
       }
+      product_platforms: {
+        Row: {
+          platform_code: string
+          product_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          platform_code: string
+          product_id: string
+        }
+        Update: {
+          platform_code?: string
+          product_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "product_platforms_platform_code_fkey"
+            columns: ["platform_code"]
+            isOneToOne: false
+            referencedRelation: "platforms"
+            referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "product_platforms_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "pizle_marketplace_v1"
+            referencedColumns: ["product_id"]
+          },
+          {
+            foreignKeyName: "product_platforms_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "product_platforms_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "public_products"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       product_revisions: {
         Row: {
           changed_fields: string[] | null
@@ -951,6 +996,43 @@ export type Database = {
           },
         ]
       }
+      public_product_platforms: {
+        Row: {
+          platform_code: string | null
+          product_id: string | null
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "product_platforms_platform_code_fkey"
+            columns: ["platform_code"]
+            isOneToOne: false
+            referencedRelation: "platforms"
+            referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "product_platforms_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "pizle_marketplace_v1"
+            referencedColumns: ["product_id"]
+          },
+          {
+            foreignKeyName: "product_platforms_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "product_platforms_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "public_products"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       public_product_technologies: {
         Row: {
           product_id: string | null
@@ -998,6 +1080,7 @@ export type Database = {
           name_sort_tr: string | null
           partner_id: string | null
           platform: string | null
+          platforms: string[] | null
           published_at: string | null
           slug: string | null
           source: string | null
@@ -1018,6 +1101,7 @@ export type Database = {
           name_sort_tr?: never
           partner_id?: string | null
           platform?: string | null
+          platforms?: never
           published_at?: string | null
           slug?: string | null
           source?: string | null
@@ -1037,6 +1121,7 @@ export type Database = {
           name_sort_tr?: never
           partner_id?: string | null
           platform?: string | null
+          platforms?: never
           published_at?: string | null
           slug?: string | null
           source?: string | null
@@ -1182,6 +1267,7 @@ export type Database = {
           p_name: string
           p_partner_id: string
           p_platform: string
+          p_platforms?: string[]
           p_slug: string
           p_source: string
           p_sprint_id?: number
@@ -1259,6 +1345,7 @@ export type Database = {
           maturity: string
           name: string
           platform: string
+          platforms: string[]
           published_at: string
           slug: string
           summary: string
@@ -1395,6 +1482,7 @@ export type Database = {
           p_name: string
           p_partner_id: string
           p_platform: string
+          p_platforms?: string[]
           p_slug: string
           p_source: string
           p_sprint_id?: number

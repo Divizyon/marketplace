@@ -43,14 +43,7 @@ export async function getSubmissionCandidate(id: string): Promise<Result<Submiss
     db.from("product_images").select("kind").eq("product_id", id),
     db.from("product_members").select("project_role").eq("product_id", id),
     listProductLinks(id),
-    // TODO(T-001): `db:types` yenilenince cast kaldırılacak.
-    db
-      .from("product_platforms" as "product_technologies")
-      .select("platform_code")
-      .eq("product_id", id) as unknown as Promise<{
-      data: { platform_code: string }[] | null;
-      error: { message: string } | null;
-    }>,
+    db.from("product_platforms").select("platform_code").eq("product_id", id),
   ]);
   const error = product.error ?? images.error ?? members.error ?? platformsResult.error;
   if (error) {

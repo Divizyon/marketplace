@@ -263,21 +263,17 @@ export async function getProductTechnologies(productId: string): Promise<Result<
 
 /**
  * Ürünün platform kodları (T-001 · AC-1.1.1-01/02): `product_platforms` tablosundan okunur.
- * TODO(T-001): `db:types` yenilenince tablo adı cast'ı kaldırılacak.
  */
 export async function getProductPlatforms(
   productId: string,
   legacyPlatform: string | null = null,
 ): Promise<Result<string[]>> {
   const supabase = await createClient();
-  const { data, error } = (await supabase
+  const { data, error } = await supabase
     .schema("marketplace")
-    .from("product_platforms" as "product_technologies")
+    .from("product_platforms")
     .select("platform_code")
-    .eq("product_id", productId)) as unknown as {
-    data: { platform_code: string }[] | null;
-    error: { message: string } | null;
-  };
+    .eq("product_id", productId);
   if (error) {
     console.error("[product-submission] getProductPlatforms:", error.message);
     return fail("Ürün platformları şu an okunamadı.");
