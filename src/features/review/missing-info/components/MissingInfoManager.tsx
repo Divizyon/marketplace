@@ -1,0 +1,327 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { MATURITY_LABELS } from "@/shared/product-status";
+import { Button, buttonClass } from "@/shared/ui/Button";
+import { Notice, type NoticeTone } from "@/shared/ui/Notice";
+import badge from "@/shared/ui/badge.module.css";
+import ui from "@/shared/ui/layout.module.css";
+import segmented from "@/shared/ui/segmented.module.css";
+import table from "@/shared/ui/table.module.css";
+import { MAX_BULK_ASSIGN_PRODUCTS } from "../schemas";
+import {
+  MATURITY_REQUIRES_PASSIVE_TEAM,
+  MISSING_FIELD_KINDS,
+  MISSING_FIELD_LABELS,
+  type FillMissingInfoItemResult,
+  type FillMissingInfoSummary,
+  type MissingFieldKind,
+  type MissingInfoListResult,
+  type MissingInfoProductRow,
+} from "../types";
+import { AssignMissingInfoDialog } from "./AssignMissingInfoDialog";
+import styles from "./MissingInfoManager.module.css";
+
+type MissingInfoManagerProps = {
+  data: MissingInfoListResult;
+  activeField: MissingFieldKind | null;
+};
+
+type AssignmentReport = {
+  tone: NoticeTone;
+  title: string;
+  details: Array<{
+    product_id: string;
+    product_name: string;
+    message: string;
+    result: FillMissingInfoItemResult["result"];
+  }>;
+};
+
+function buildAssignmentReport(
+  summary: FillMissingInfoSummary,
+  targetProducts: MissingInfoProductRow[],
+): AssignmentReport {
+  const nameById = new Map(
+    targetProducts.map((product) => [product.id, product.name?.trim() || "İsimsiz ürün"]),
+  );
+
+  const nonUpdated = summary.results
+    .filter((item) => item.result !== "updated")
+    .map((item) => ({
+      product_id: item.product_id,
+      product_name: nameById.get(item.product_id) ?? "Ürün",
+      message: item.message,
+      result: item.result,
+    }));
+
+  const title =
+    summary.updated_count > 0
+      ? `${summary.updated_count} ürün güncellendi.`
+      : summary.unchanged_count > 0 && summary.skipped_count === 0
+        ? "Değişiklik yapılmadı."
+        : "Hiçbir ürün güncellenemedi.";
+
+  const tone: NoticeTone =
+    summary.updated_count > 0 && nonUpdated.length === 0
+      ? "success"
+      : summary.updated_count === 0 && summary.skipped_count > 0
+        ? "error"
+        : "info";
+
+  return { tone, title, details: nonUpdated };
+}
+
+/**
+ * Program Ekibi eksik bilgi tamamlama ekranı (T-085, AC-5.2.3-01..05).
+ * Tür filtresi (segment kontrolü), toplam sayı, satır seçimi (en fazla 200),
+ * tekli/toplu atama ve ürün bazlı sonuç mesajlarını yönetir.
+ */
+export function MissingInfoManager({ data, activeField }: MissingInfoManagerProps) {
+  const router = useRouter();
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [report, setReport] = useState<AssignmentReport | null>(null);
+  const selectAllRef = useRef<HTMLInputElement>(null);
+
+  const visibleIdSet = useMemo(() => new Set(data.items.map((item) => item.id)), [data.items]);
+  const visibleSelectedIds = useMemo(
+    () => selectedIds.filter((id) => visibleIdSet.has(id)),
+    [selectedIds, visibleIdSet],
+  );
+  const selectedIdSet = useMemo(() => new Set(visibleSelectedIds), [visibleSelectedIds]);
+  const selectedProducts = useMemo(
+    () => data.items.filter((item) => selectedIdSet.has(item.id)),
+    [data.items, selectedIdSet],
+  );
+
+  const allSelected = data.items.length > 0 && visibleSelectedIds.length === data.items.length;
+  const someSelected = visibleSelectedIds.length > 0 && !allSelected;
+  const exceedsLimit = visibleSelectedIds.length > MAX_BULK_ASSIGN_PRODUCTS;
+
+  useEffect(() => {
+    if (selectAllRef.current) {
+      selectAllRef.current.indeterminate = someSelected;
+    }
+  }, [someSelected]);
+
+  function toggleAll() {
+    if (allSelected) {
+      setSelectedIds([]);
+      return;
+    }
+    setSelectedIds(data.items.map((item) => item.id));
+  }
+
+  function toggleRow(productId: string) {
+    setSelectedIds((current) => {
+      const visible = current.filter((id) => visibleIdSet.has(id));
+      if (visible.includes(productId)) {
+        return visible.filter((id) => id !== productId);
+      }
+      return [...visible, productId];
+    });
+  }
+
+  function handleAssignCompleted(
+    summary: FillMissingInfoSummary,
+    targetProducts: MissingInfoProductRow[],
+  ) {
+    setReport(buildAssignmentReport(summary, targetProducts));
+    setSelectedIds([]);
+    router.refresh();
+  }
+
+  return (
+    <div className={ui.stack}>
+      <div className={styles.toolbar}>
+        <nav aria-label="Eksik bilgi türü filtresi" className={segmented.segmented}>
+          <Link
+            href="/review/missing-info"
+            className={`${segmented.option} ${styles.segment_link}`}
+            aria-current={activeField === null ? "page" : undefined}
+          >
+            Tümü ({data.counts.total})
+          </Link>
+          {MISSING_FIELD_KINDS.map((kind) => (
+            <Link
+              key={kind}
+              href={`/review/missing-info?field=${kind}`}
+              className={`${segmented.option} ${styles.segment_link}`}
+              aria-current={activeField === kind ? "page" : undefined}
+            >
+              {MISSING_FIELD_LABELS[kind]} ({data.counts[kind]})
+            </Link>
+          ))}
+        </nav>
+
+        <p className={`${ui.small} ${ui.muted}`}>
+          {activeField === null
+            ? `Toplam ${data.counts.total} üründe eksik bilgi var.`
+            : `Seçili filtrede ${data.filtered_count} / ${data.counts.total} ürün gösteriliyor.`}
+        </p>
+      </div>
+
+      {report ? (
+        <Notice tone={report.tone} title={report.title} role="status">
+          {report.details.length > 0 ? (
+            <ul className={styles.result_list}>
+              {report.details.map((item) => (
+                <li key={`${item.product_id}-${item.result}`}>
+                  <strong>{item.product_name}</strong>: {item.message}
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </Notice>
+      ) : null}
+
+      {exceedsLimit ? (
+        <Notice
+          tone="error"
+          title={`Tek seferde en fazla ${MAX_BULK_ASSIGN_PRODUCTS} ürün seçebilirsin. Seçimini azaltıp tekrar dene.`}
+        />
+      ) : null}
+
+      {data.items.length === 0 ? (
+        <div className={ui.stack_tight}>
+          <p className={ui.muted}>
+            {activeField === null
+              ? "Eksik bilgisi olan ürün yok."
+              : "Bu türde eksik bilgisi olan ürün yok."}
+          </p>
+          {activeField !== null ? (
+            <div>
+              <Link href="/review/missing-info" className={buttonClass({ variant: "text" })}>
+                Filtreyi temizle
+              </Link>
+            </div>
+          ) : null}
+        </div>
+      ) : (
+        <>
+          <div className={styles.bulk_bar}>
+            <div className={ui.row}>
+              <span className={`${ui.small} ${ui.muted}`}>
+                {visibleSelectedIds.length > 0
+                  ? `${visibleSelectedIds.length} ürün seçildi`
+                  : "Toplu atama için satır seç"}
+              </span>
+              {visibleSelectedIds.length > 0 ? (
+                <Button variant="text" onClick={() => setSelectedIds([])}>
+                  Seçimi temizle
+                </Button>
+              ) : null}
+            </div>
+
+            <AssignMissingInfoDialog
+              mode="bulk"
+              products={selectedProducts}
+              teams={data.teams}
+              sprints={data.sprints}
+              maturityLevels={data.maturity_levels}
+              triggerLabel="Seçilenlere ata"
+              triggerVariant="secondary"
+              disabled={visibleSelectedIds.length === 0 || exceedsLimit}
+              onCompleted={handleAssignCompleted}
+            />
+          </div>
+
+          <div className={table.wrap}>
+            <table className={table.table}>
+              <thead>
+                <tr>
+                  <th scope="col" className={styles.select_col}>
+                    <input
+                      ref={selectAllRef}
+                      type="checkbox"
+                      className={styles.checkbox}
+                      checked={allSelected}
+                      onChange={toggleAll}
+                      aria-label="Tümünü seç"
+                    />
+                  </th>
+                  <th scope="col">Ürün adı</th>
+                  <th scope="col">Ekip</th>
+                  <th scope="col">Sprint</th>
+                  <th scope="col">Olgunluk</th>
+                  <th scope="col">İşlem</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.items.map((item) => {
+                  const productName = item.name?.trim() || "İsimsiz ürün";
+                  return (
+                    <tr key={item.id}>
+                      <td className={styles.select_col}>
+                        <input
+                          type="checkbox"
+                          className={styles.checkbox}
+                          checked={selectedIdSet.has(item.id)}
+                          onChange={() => toggleRow(item.id)}
+                          aria-label={`${productName} ürününü seç`}
+                        />
+                      </td>
+                      <td>
+                        <Link href={`/review/${item.id}`}>{productName}</Link>
+                      </td>
+                      <td>
+                        {item.missing_team ? (
+                          <span className={`${badge.badge} ${badge.danger}`}>Eksik</span>
+                        ) : (
+                          <div className={styles.team_cell}>
+                            <span>{item.team_name ?? "—"}</span>
+                            {item.team_is_active === false ? (
+                              <span className={badge.badge}>Pasif</span>
+                            ) : null}
+                          </div>
+                        )}
+                      </td>
+                      <td>
+                        {item.missing_sprint ? (
+                          <span className={`${badge.badge} ${badge.danger}`}>Eksik</span>
+                        ) : (
+                          (item.sprint_label ?? "—")
+                        )}
+                      </td>
+                      <td>
+                        {item.missing_maturity ? (
+                          <div className={styles.cell_stack}>
+                            <span className={`${badge.badge} ${badge.danger}`}>Eksik</span>
+                            {!item.can_assign_maturity ? (
+                              <span className={`${ui.small} ${ui.muted}`}>
+                                {MATURITY_REQUIRES_PASSIVE_TEAM}
+                              </span>
+                            ) : null}
+                          </div>
+                        ) : item.maturity ? (
+                          <span className={badge.badge}>{MATURITY_LABELS[item.maturity]}</span>
+                        ) : (
+                          "—"
+                        )}
+                      </td>
+                      <td>
+                        <AssignMissingInfoDialog
+                          mode="single"
+                          products={[item]}
+                          teams={data.teams}
+                          sprints={data.sprints}
+                          maturityLevels={data.maturity_levels}
+                          triggerLabel="Ata"
+                          triggerVariant="text"
+                          triggerAriaLabel={`${productName} için eksik bilgi ata`}
+                          onCompleted={handleAssignCompleted}
+                        />
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
