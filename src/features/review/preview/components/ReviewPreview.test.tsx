@@ -53,6 +53,7 @@ const base: ReviewPreviewData = {
     platform_labels: ["Web"],
     partner_name: null,
     source_label: "Program",
+    sprint_name: null,
     technology_labels: ["React", "PostgreSQL"],
   },
   changed_fields: [],
@@ -314,6 +315,7 @@ describe("ReviewPreview", () => {
     const cases = [
       { changed: "partner_id" as const, content: { partner_name: null } },
       { changed: "platforms" as const, content: { platform_labels: [] } },
+      { changed: "sprint_id" as const, content: { sprint_name: null } },
     ];
     for (const { changed, content } of cases) {
       const { unmount } = render(
@@ -329,6 +331,26 @@ describe("ReviewPreview", () => {
       expect(within(panel()).getByText(NOT_ON_PAGE_NOTE)).toBeInTheDocument();
       unmount();
     }
+  });
+
+  it("sprint adı verilince ürün sayfasında görünür ve revizyonda rozet alır (AC-2.2.1-03)", () => {
+    const { container } = render(
+      <ReviewPreview
+        preview={{
+          ...pendingRevision,
+          content: { ...pendingRevision.content, sprint_name: "Sprint 4" },
+          changed_fields: ["sprint_id"],
+        }}
+      />,
+    );
+    expect(within(detailSection()).getByText("Sprint").nextElementSibling).toHaveTextContent(
+      "Sprint 4",
+    );
+    expect(within(detailSection()).getAllByText("Değişti")).toHaveLength(1);
+    expect(
+      container.querySelector('[data-field="sprint_id"][data-highlighted="true"]'),
+    ).not.toBeNull();
+    expect(within(panel()).queryByText(NOT_ON_PAGE_NOTE)).toBeNull();
   });
 
   it("görsel listesi kısmen görünüyorsa rozeti korur ve eksik görseli bildirir", () => {
