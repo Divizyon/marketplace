@@ -51,7 +51,8 @@ export type ProductDetailMember = {
 
 /**
  * Vurgulanabilen alanlar: revizyon ad kümesi (`images` ve `links` dahil) ve ekip.
- * `platform`, `source`, `partner_id` ve `technologies` yalnızca etiketleri verilince çizilir.
+ * `platform`, `source`, `sprint_id`, `partner_id` ve `technologies` yalnızca etiketleri verilince
+ * çizilir.
  */
 export type ProductDetailHighlightField = RevisionField | "members";
 
@@ -70,6 +71,11 @@ export type ProductDetailProps = {
    * (AC-2.2.1-03); verilmezse satır çizilmez.
    */
   source_label?: string | null;
+  /**
+   * Sprintin görünen adı (`shared/sprints` · `withSprintLabels`); çağıran yalnız kaynak
+   * `sprint_case` ise verir, verilmezse satır çizilmez (AC-2.2.1-03).
+   */
+  sprint_name?: string | null;
   /** Partnerin görünen adı (`partners.name`); partner yoksa verilmez. */
   partner_name?: string | null;
   /**
@@ -184,6 +190,7 @@ export function ProductDetail({
   support_email,
   platform_label,
   source_label,
+  sprint_name,
   partner_name,
   technology_labels,
   highlightedFields,
@@ -360,6 +367,11 @@ export function ProductDetail({
             {source_label ? (
               <InfoRow field="source" highlighted={highlighted} label="Kaynak">
                 {source_label}
+              </InfoRow>
+            ) : null}
+            {sprint_name ? (
+              <InfoRow field="sprint_id" highlighted={highlighted} label="Sprint">
+                {sprint_name}
               </InfoRow>
             ) : null}
             {partner_name ? (

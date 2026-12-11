@@ -178,6 +178,20 @@ describe("ProductDetail", () => {
     expect(screen.queryByText("Değişti")).not.toBeInTheDocument();
   });
 
+  it("sprint verilince satırını gösterir ve vurgulanabilir; verilmezse çizmez (AC-2.2.1-03)", () => {
+    const { container, rerender } = render(
+      <ProductDetail product={base} sprint_name="Sprint 4" highlightedFields={["sprint_id"]} />,
+    );
+    expect(screen.getByText("Sprint").nextElementSibling).toHaveTextContent("Sprint 4");
+    expect(
+      container.querySelector('[data-field="sprint_id"][data-highlighted="true"]'),
+    ).not.toBeNull();
+
+    rerender(<ProductDetail product={base} sprint_name={null} highlightedFields={["sprint_id"]} />);
+    expect(screen.queryByText("Sprint")).not.toBeInTheDocument();
+    expect(screen.queryByText("Değişti")).not.toBeInTheDocument();
+  });
+
   it("galeri görsellerini büyütme düğmesiyle ve verilen sırayla gösterir", () => {
     render(
       <ProductDetail

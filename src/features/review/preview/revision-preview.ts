@@ -11,7 +11,7 @@ import {
 } from "@/shared/revision/revision-fields";
 
 /**
- * Ürün sayfasında görünmeyen revizyon alanları. `platform`, `source`, `partner_id` ve
+ * Ürün sayfasında görünmeyen revizyon alanları. `platform`, `source`, `sprint_id`, `partner_id` ve
  * `technologies` yalnızca etiketleri varsa çizilir (#81, #102); etiket yoksa (alan boşaltıldı ya da
  * okunamadı) değişiklikleri sayfada görünmez. Görsel bölümü de yalnızca imzalı URL'si olan görsel
  * varsa çizilir: hiçbiri imzalanamadıysa `images` değişikliği sayfada (rozetiyle birlikte) görünmez.
@@ -19,6 +19,7 @@ import {
 export function fieldsNotOnPage(page: {
   platform_label: string | null;
   source_label: string | null;
+  sprint_name: string | null;
   partner_name: string | null;
   technology_labels: readonly string[];
   has_visible_images: boolean;
@@ -26,6 +27,7 @@ export function fieldsNotOnPage(page: {
   return [
     ...(page.platform_label ? [] : (["platform"] as const)),
     ...(page.source_label ? [] : (["source"] as const)),
+    ...(page.sprint_name ? [] : (["sprint_id"] as const)),
     ...(page.partner_name ? [] : (["partner_id"] as const)),
     ...(page.technology_labels.length > 0 ? [] : (["technologies"] as const)),
     ...(page.has_visible_images ? [] : (["images"] as const)),

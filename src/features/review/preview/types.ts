@@ -59,6 +59,11 @@ export type PreviewContent = {
   /** `sources.label`; kaynak yoksa ya da okunamadıysa `null` (satır çizilmez). */
   source_label: string | null;
   /**
+   * Sprint etiketi (`shared/sprints` · `withSprintLabels`); kaynak `'sprint_case'` değilse, sprint
+   * yoksa ya da liste okunamadıysa `null` (satır çizilmez).
+   */
+  sprint_name: string | null;
+  /**
    * `technologies.label`, sözlükteki sırayla; sözlükte olmayan kod atlanır. Teknoloji yoksa ya da
    * sözlük okunamadıysa boş (bölüm çizilmez).
    */

@@ -121,8 +121,10 @@ partner_id, support_email, status, maturity, updated_at, video_url`), gömülü 
   "Onay ve geri çevirme" bölümü.
 - **Bağlantı kontrolü:** kayıtlı `check_status` / `checked_at` gösterilir; önizleme kontrolü
   yeniden çalıştırmaz (B-15).
-- **Sprint:** Sprint alanı şemaya eklenene kadar gizli (PO kararı 7 Ara; T-013, T-018, T-019 için
-  aynı). AC'den çıkarılmadı.
+- **Sprint (AC-2.2.1-03):** PO kararı 10 Ara ile gizleme kalktı. Yalnız kaynak `sprint_case` ise
+  `shared/sprints` (`listStartedSprints` → `withSprintLabels`) ile form ve kuyrukla aynı biçimde
+  okunur ve `ProductDetail`'de `Sprint` satırı olarak gösterilir; revizyonda değiştiyse `Değişti`
+  rozeti alır, etiket yoksa yan panelde görünmeyen alan notu çıkar.
 
 ### Açık noktalar
 
