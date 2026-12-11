@@ -555,6 +555,7 @@ export type Database = {
           submitted_at: string | null
           summary: string | null
           support_email: string | null
+          team_id: string | null
           unpublish_reason: string | null
           updated_at: string
           video_url: string | null
@@ -580,6 +581,7 @@ export type Database = {
           submitted_at?: string | null
           summary?: string | null
           support_email?: string | null
+          team_id?: string | null
           unpublish_reason?: string | null
           updated_at?: string
           video_url?: string | null
@@ -604,6 +606,7 @@ export type Database = {
           submitted_at?: string | null
           summary?: string | null
           support_email?: string | null
+          team_id?: string | null
           unpublish_reason?: string | null
           updated_at?: string
           video_url?: string | null
@@ -644,6 +647,20 @@ export type Database = {
             referencedRelation: "sources"
             referencedColumns: ["code"]
           },
+          {
+            foreignKeyName: "products_sprint_id_fkey"
+            columns: ["sprint_id"]
+            isOneToOne: false
+            referencedRelation: "public_showcase_sprints"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "products_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "teams"
+            referencedColumns: ["id"]
+          },
         ]
       }
       project_roles: {
@@ -681,6 +698,34 @@ export type Database = {
           code?: string
           label?: string
           position?: number
+        }
+        Relationships: []
+      }
+      teams: {
+        Row: {
+          created_at: string
+          id: string
+          is_active: boolean
+          name: string
+          squad_id: number | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          name: string
+          squad_id?: number | null
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          name?: string
+          squad_id?: number | null
+          updated_at?: string
         }
         Relationships: []
       }
@@ -795,6 +840,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "sources"
             referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "products_sprint_id_fkey"
+            columns: ["sprint_id"]
+            isOneToOne: false
+            referencedRelation: "public_showcase_sprints"
+            referencedColumns: ["id"]
           },
         ]
       }
@@ -1031,6 +1083,13 @@ export type Database = {
             referencedRelation: "sources"
             referencedColumns: ["code"]
           },
+          {
+            foreignKeyName: "products_sprint_id_fkey"
+            columns: ["sprint_id"]
+            isOneToOne: false
+            referencedRelation: "public_showcase_sprints"
+            referencedColumns: ["id"]
+          },
         ]
       }
       public_showcase_sprints: {
@@ -1041,6 +1100,18 @@ export type Database = {
           starts_on: string | null
         }
         ComputedFields: never
+        Insert: {
+          ends_on?: string | null
+          id?: number | null
+          name?: string | null
+          starts_on?: string | null
+        }
+        Update: {
+          ends_on?: string | null
+          id?: number | null
+          name?: string | null
+          starts_on?: string | null
+        }
         Relationships: []
       }
     }
@@ -1077,20 +1148,31 @@ export type Database = {
           p_revision_id: string
           p_revision_version: string
         }
+        Returns: string
+      }
+      assert_not_own_team_product: {
+        Args: { p_product_id: string }
         Returns: undefined
       }
       assert_publishable_product: {
         Args: { p_product_id: string }
         Returns: undefined
       }
+      assert_started_sprint: {
+        Args: { p_sprint_id: number }
+        Returns: undefined
+      }
+      can_create_product: { Args: Record<PropertyKey, never>; Returns: boolean }
       can_delete_product_image: { Args: { p_name: string }; Returns: boolean }
       can_read_product_image: { Args: { p_name: string }; Returns: boolean }
       can_upload_product_image: { Args: { p_name: string }; Returns: boolean }
+      check_link_list: { Args: { p_links: Json }; Returns: undefined }
       check_revision_changes: { Args: { p_changes: Json }; Returns: undefined }
       check_revision_images: {
         Args: { p_complete: boolean; p_images: Json; p_product_id: string }
         Returns: undefined
       }
+      check_video_url: { Args: { p_video_url: string }; Returns: undefined }
       create_draft_product: {
         Args: {
           p_category: string
@@ -1102,6 +1184,7 @@ export type Database = {
           p_platform: string
           p_slug: string
           p_source: string
+          p_sprint_id?: number
           p_summary: string
           p_support_email: string
           p_technologies?: string[]
@@ -1115,6 +1198,28 @@ export type Database = {
         Args: { p_id: string; p_updated_at: string }
         Returns: string
       }
+      fill_product_missing_info: {
+        Args: {
+          p_maturity?: string
+          p_product_ids: string[]
+          p_sprint_id?: number
+          p_team_id?: string
+        }
+        Returns: {
+          product_id: string
+          result: string
+          updated_at: string
+        }[]
+      }
+      get_product_notification_recipients: {
+        Args: { p_product_id: string }
+        Returns: {
+          email: string
+          name: string
+          surname: string
+          user_id: string
+        }[]
+      }
       get_product_past_period: {
         Args: { p_product_id: string }
         Returns: {
@@ -1123,6 +1228,7 @@ export type Database = {
         }[]
       }
       image_path_product_id: { Args: { p_name: string }; Returns: string }
+      is_core_participant: { Args: { p_user_id: string }; Returns: boolean }
       is_product_member: { Args: { p_product_id: string }; Returns: boolean }
       is_product_public: { Args: { p_product_id: string }; Returns: boolean }
       leave_product: { Args: { p_product_id: string }; Returns: undefined }
@@ -1166,6 +1272,10 @@ export type Database = {
       lock_product_team: {
         Args: { p_owner_only: boolean; p_product_id: string }
         Returns: string
+      }
+      normalize_revision_sprint: {
+        Args: { p_changes: Json; p_product_id: string; p_require: boolean }
+        Returns: Json
       }
       product_review_return_status: {
         Args: {
@@ -1287,6 +1397,7 @@ export type Database = {
           p_platform: string
           p_slug: string
           p_source: string
+          p_sprint_id?: number
           p_summary: string
           p_support_email: string
           p_technologies?: string[]
@@ -1309,6 +1420,10 @@ export type Database = {
       withdraw_product_submission: {
         Args: { p_product_id: string; p_updated_at: string }
         Returns: string
+      }
+      write_product_links: {
+        Args: { p_links: Json; p_product_id: string }
+        Returns: undefined
       }
     }
     Enums: {
@@ -1655,6 +1770,7 @@ export type Database = {
           email: string
           id: string
           is_active: boolean
+          is_active_changed_at: string | null
           name: string
           surname: string
           updated_at: string
@@ -1666,6 +1782,7 @@ export type Database = {
           email: string
           id: string
           is_active?: boolean
+          is_active_changed_at?: string | null
           name: string
           surname: string
           updated_at?: string
@@ -1676,6 +1793,7 @@ export type Database = {
           email?: string
           id?: string
           is_active?: boolean
+          is_active_changed_at?: string | null
           name?: string
           surname?: string
           updated_at?: string
@@ -1692,6 +1810,13 @@ export type Database = {
         Returns: boolean
       }
       is_mentor_of: { Args: { p_user: string }; Returns: boolean }
+      set_user_active: {
+        Args: { p_active: boolean; p_user_id: string }
+        Returns: {
+          is_active: boolean
+          is_active_changed_at: string
+        }[]
+      }
     }
     Enums: {
       [_ in never]: never
