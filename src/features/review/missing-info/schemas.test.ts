@@ -8,32 +8,39 @@ import {
   canAssignMaturity,
   FILL_MISSING_INFO_RESULT_CODES,
   formatFillMissingInfoResultMessage,
+  MATURITY_REQUIRES_PASSIVE_TEAM,
 } from "./types";
 
 const PRODUCT_1 = "00000000-0000-4000-8000-000000000001";
 const PRODUCT_2 = "00000000-0000-4000-8000-000000000002";
+const TEAM_ID = "00000000-0000-4000-8000-0000000000aa";
 
 describe("canAssignMaturity", () => {
-  it("şimdilik her ürün için true döner", () => {
-    expect(canAssignMaturity()).toBe(true);
+  it("yalnızca pasif ekip (is_active: false) için true döner", () => {
+    expect(canAssignMaturity({ is_active: false })).toBe(true);
+    expect(canAssignMaturity({ is_active: true })).toBe(false);
+    expect(canAssignMaturity(null)).toBe(false);
+    expect(canAssignMaturity(undefined)).toBe(false);
   });
 });
 
 describe("formatFillMissingInfoResultMessage", () => {
-  it("tüm 5 RPC sonuç kodu için boş olmayan Türkçe mesaj döner", () => {
-    expect(FILL_MISSING_INFO_RESULT_CODES).toHaveLength(5);
+  it("tüm 6 RPC sonuç kodu için boş olmayan Türkçe mesaj döner", () => {
     for (const code of FILL_MISSING_INFO_RESULT_CODES) {
       const message = formatFillMissingInfoResultMessage(code);
       expect(message.length).toBeGreaterThan(5);
     }
+    expect(formatFillMissingInfoResultMessage("maturity_not_allowed")).toBe(
+      MATURITY_REQUIRES_PASSIVE_TEAM,
+    );
   });
 });
 
 describe("parseMissingInfoFilter", () => {
   it("geçerli alan filtrelerini kabul eder, geçersizleri null yapar", () => {
+    expect(parseMissingInfoFilter({ field: "team" })).toEqual({ field: "team" });
     expect(parseMissingInfoFilter({ field: " SPRINT " })).toEqual({ field: "sprint" });
     expect(parseMissingInfoFilter({ field: "maturity" })).toEqual({ field: "maturity" });
-    expect(parseMissingInfoFilter({ field: "team" })).toEqual({ field: null });
     expect(parseMissingInfoFilter({ field: "period" })).toEqual({ field: null });
     expect(parseMissingInfoFilter({})).toEqual({ field: null });
     expect(parseMissingInfoFilter(null)).toEqual({ field: null });
@@ -44,6 +51,7 @@ describe("parseFillMissingInfoInput", () => {
   it("geçerli tekli/toplu girdiyi normalize eder ve yinelenen ürün ID'lerini tekilleştirir", () => {
     const result = parseFillMissingInfoInput({
       product_ids: [` ${PRODUCT_1} `, PRODUCT_2, PRODUCT_1.toUpperCase()],
+      team_id: ` ${TEAM_ID} `,
       sprint_id: "12",
       maturity: "beta",
     });
@@ -52,6 +60,7 @@ describe("parseFillMissingInfoInput", () => {
       ok: true,
       data: {
         product_ids: [PRODUCT_1, PRODUCT_2],
+        team_id: TEAM_ID,
         sprint_id: 12,
         maturity: "beta",
       },
@@ -62,23 +71,24 @@ describe("parseFillMissingInfoInput", () => {
     expect(
       parseFillMissingInfoInput({
         product_ids: [PRODUCT_1],
+        team_id: "",
         sprint_id: null,
         maturity: undefined,
       }),
     ).toEqual({
       ok: false,
-      error: "En az bir alan seçilmelidir: sprint veya olgunluk.",
+      error: "En az bir alan seçilmelidir: ekip, sprint veya olgunluk.",
     });
   });
 
   it("boş ürün listesini veya geçersiz UUID'yi reddeder", () => {
-    expect(parseFillMissingInfoInput({ product_ids: [], sprint_id: 5 })).toEqual({
+    expect(parseFillMissingInfoInput({ product_ids: [], team_id: TEAM_ID })).toEqual({
       ok: false,
       error: "En az bir ürün seçilmelidir.",
       fieldErrors: { product_ids: "En az bir ürün seçilmelidir." },
     });
 
-    expect(parseFillMissingInfoInput({ product_ids: ["not-a-uuid"], sprint_id: 5 })).toEqual({
+    expect(parseFillMissingInfoInput({ product_ids: ["not-a-uuid"], team_id: TEAM_ID })).toEqual({
       ok: false,
       error: "Seçilen ürünlerden biri geçersiz.",
       fieldErrors: { product_ids: "Seçilen ürünlerden biri geçersiz." },
@@ -90,22 +100,24 @@ describe("parseFillMissingInfoInput", () => {
       { length: MAX_BULK_ASSIGN_PRODUCTS + 1 },
       (_, i) => `00000000-0000-4000-8000-${String(i + 1).padStart(12, "0")}`,
     );
-    const result = parseFillMissingInfoInput({ product_ids: ids, sprint_id: 5 });
+    const result = parseFillMissingInfoInput({ product_ids: ids, team_id: TEAM_ID });
     expect(result.ok).toBe(false);
     if (!result.ok) {
       expect(result.fieldErrors?.product_ids).toContain("200");
     }
   });
 
-  it("geçersiz sprint ve olgunluk alanlarını reddeder", () => {
+  it("geçersiz ekip, sprint ve olgunluk alanlarını reddeder", () => {
     const result = parseFillMissingInfoInput({
       product_ids: [PRODUCT_1],
+      team_id: "bad-uuid",
       sprint_id: -3,
       maturity: "published",
     });
     expect(result.ok).toBe(false);
     if (!result.ok) {
       expect(result.fieldErrors).toEqual({
+        team_id: "Ekip seçimi geçersiz.",
         sprint_id: "Sprint seçimi geçersiz.",
         maturity: "Olgunluk seviyesi geçersiz.",
       });

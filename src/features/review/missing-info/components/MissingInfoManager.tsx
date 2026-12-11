@@ -12,7 +12,7 @@ import segmented from "@/shared/ui/segmented.module.css";
 import table from "@/shared/ui/table.module.css";
 import { MAX_BULK_ASSIGN_PRODUCTS } from "../schemas";
 import {
-  MATURITY_NOT_ASSIGNABLE_REASON,
+  MATURITY_REQUIRES_PASSIVE_TEAM,
   MISSING_FIELD_KINDS,
   MISSING_FIELD_LABELS,
   type FillMissingInfoItemResult,
@@ -218,6 +218,7 @@ export function MissingInfoManager({ data, activeField }: MissingInfoManagerProp
             <AssignMissingInfoDialog
               mode="bulk"
               products={selectedProducts}
+              teams={data.teams}
               sprints={data.sprints}
               maturityLevels={data.maturity_levels}
               triggerLabel="Seçilenlere ata"
@@ -242,6 +243,7 @@ export function MissingInfoManager({ data, activeField }: MissingInfoManagerProp
                     />
                   </th>
                   <th scope="col">Ürün adı</th>
+                  <th scope="col">Ekip</th>
                   <th scope="col">Sprint</th>
                   <th scope="col">Olgunluk</th>
                   <th scope="col">İşlem</th>
@@ -265,6 +267,18 @@ export function MissingInfoManager({ data, activeField }: MissingInfoManagerProp
                         <Link href={`/review/${item.id}`}>{productName}</Link>
                       </td>
                       <td>
+                        {item.missing_team ? (
+                          <span className={`${badge.badge} ${badge.danger}`}>Eksik</span>
+                        ) : (
+                          <div className={styles.team_cell}>
+                            <span>{item.team_name ?? "—"}</span>
+                            {item.team_is_active === false ? (
+                              <span className={badge.badge}>Pasif</span>
+                            ) : null}
+                          </div>
+                        )}
+                      </td>
+                      <td>
                         {item.missing_sprint ? (
                           <span className={`${badge.badge} ${badge.danger}`}>Eksik</span>
                         ) : (
@@ -277,7 +291,7 @@ export function MissingInfoManager({ data, activeField }: MissingInfoManagerProp
                             <span className={`${badge.badge} ${badge.danger}`}>Eksik</span>
                             {!item.can_assign_maturity ? (
                               <span className={`${ui.small} ${ui.muted}`}>
-                                {MATURITY_NOT_ASSIGNABLE_REASON}
+                                {MATURITY_REQUIRES_PASSIVE_TEAM}
                               </span>
                             ) : null}
                           </div>
@@ -291,6 +305,7 @@ export function MissingInfoManager({ data, activeField }: MissingInfoManagerProp
                         <AssignMissingInfoDialog
                           mode="single"
                           products={[item]}
+                          teams={data.teams}
                           sprints={data.sprints}
                           maturityLevels={data.maturity_levels}
                           triggerLabel="Ata"

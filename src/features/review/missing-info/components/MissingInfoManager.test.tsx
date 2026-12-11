@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { MAX_BULK_ASSIGN_PRODUCTS } from "../schemas";
 import {
-  MATURITY_NOT_ASSIGNABLE_REASON,
+  MATURITY_REQUIRES_PASSIVE_TEAM,
   type FillMissingInfoActionResult,
   type MissingInfoListResult,
   type MissingInfoProductRow,
@@ -49,31 +49,39 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 
-const PRODUCT_ASSIGNABLE: MissingInfoProductRow = {
+const PRODUCT_PASSIVE: MissingInfoProductRow = {
   id: "00000000-0000-4000-8000-000000000001",
-  name: "Sprint Vakası Ürünü",
-  slug: "sprint-vakasi-urunu",
+  name: "Pasif Ekip Ürünü",
+  slug: "pasif-ekip-urunu",
   status: "published",
   source: "sprint_case",
+  team_id: "00000000-0000-4000-8000-000000000101",
+  team_name: "Eski Ekip",
+  team_is_active: false,
   sprint_id: null,
   sprint_label: null,
   maturity: null,
   updated_at: "2026-12-10T10:00:00Z",
+  missing_team: false,
   missing_sprint: true,
   missing_maturity: true,
   can_assign_maturity: true,
 };
 
-const PRODUCT_BLOCKED: MissingInfoProductRow = {
+const PRODUCT_ACTIVE: MissingInfoProductRow = {
   id: "00000000-0000-4000-8000-000000000002",
-  name: "Partner Ürünü",
-  slug: "partner-urunu",
+  name: "Aktif Ekip Ürünü",
+  slug: "aktif-ekip-urunu",
   status: "published",
   source: "partner",
+  team_id: null,
+  team_name: null,
+  team_is_active: null,
   sprint_id: null,
   sprint_label: null,
   maturity: null,
   updated_at: "2026-12-10T09:00:00Z",
+  missing_team: true,
   missing_sprint: false,
   missing_maturity: true,
   can_assign_maturity: false,
@@ -81,9 +89,13 @@ const PRODUCT_BLOCKED: MissingInfoProductRow = {
 
 function makeData(overrides: Partial<MissingInfoListResult> = {}): MissingInfoListResult {
   return {
-    items: [PRODUCT_ASSIGNABLE, PRODUCT_BLOCKED],
-    counts: { total: 2, sprint: 1, maturity: 2 },
+    items: [PRODUCT_PASSIVE, PRODUCT_ACTIVE],
+    counts: { total: 2, team: 1, sprint: 1, maturity: 2 },
     filtered_count: 2,
+    teams: [
+      { id: "00000000-0000-4000-8000-000000000102", name: "Squad 03", is_active: true },
+      { id: "00000000-0000-4000-8000-000000000101", name: "Eski Ekip", is_active: false },
+    ],
     sprints: [
       {
         id: 4,
@@ -122,7 +134,7 @@ describe("MissingInfoSection", () => {
       error: "Eksik bilgili ürünler şu an yüklenemiyor.",
     });
 
-    const element = await MissingInfoSection({ searchParams: Promise.resolve({ field: "sprint" }) });
+    const element = await MissingInfoSection({ searchParams: Promise.resolve({ field: "team" }) });
     render(element);
 
     expect(screen.getByRole("alert")).toHaveTextContent(
@@ -130,18 +142,21 @@ describe("MissingInfoSection", () => {
     );
     expect(screen.getByRole("link", { name: "Tekrar dene" })).toHaveAttribute(
       "href",
-      "/review/missing-info?field=sprint",
+      "/review/missing-info?field=team",
     );
   });
 });
 
 describe("MissingInfoManager", () => {
-  it("tür filtresi, toplam sayı ve ayrı sütunları gösterir (ekip ve dönem sütunu yok)", () => {
+  it("tür filtresi, toplam sayı, ayrı sütunlar ve pasif ekip ayrımını gösterir (dönem sütunu yok)", () => {
     render(<MissingInfoManager data={makeData()} activeField={null} />);
 
     expect(screen.getByText("Toplam 2 üründe eksik bilgi var.")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Tümü (2)" })).toHaveAttribute("aria-current", "page");
-    expect(screen.queryByRole("link", { name: /Ekip/i })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Ekip (1)" })).toHaveAttribute(
+      "href",
+      "/review/missing-info?field=team",
+    );
     expect(screen.getByRole("link", { name: "Sprint (1)" })).toHaveAttribute(
       "href",
       "/review/missing-info?field=sprint",
@@ -152,23 +167,26 @@ describe("MissingInfoManager", () => {
     );
 
     expect(screen.getByRole("columnheader", { name: "Ürün adı" })).toBeInTheDocument();
-    expect(screen.queryByRole("columnheader", { name: "Ekip" })).not.toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: "Ekip" })).toBeInTheDocument();
     expect(screen.getByRole("columnheader", { name: "Sprint" })).toBeInTheDocument();
     expect(screen.getByRole("columnheader", { name: "Olgunluk" })).toBeInTheDocument();
     expect(screen.queryByRole("columnheader", { name: /Dönem/i })).not.toBeInTheDocument();
+
+    expect(screen.getByText("Eski Ekip")).toBeInTheDocument();
+    expect(screen.getByText("Pasif")).toBeInTheDocument();
   });
 
   it("canAssignMaturity false olan üründe tekli atama dialogunda olgunluk pasif olur ve nedeni yazar", async () => {
     const user = userEvent.setup();
     render(<MissingInfoManager data={makeData()} activeField={null} />);
 
-    await user.click(screen.getByRole("button", { name: "Partner Ürünü için eksik bilgi ata" }));
+    await user.click(screen.getByRole("button", { name: "Aktif Ekip Ürünü için eksik bilgi ata" }));
     const dialog = screen.getByRole("dialog", { name: "Eksik bilgi ata" });
     const maturitySelect = within(dialog).getByLabelText("Olgunluk");
 
     expect(maturitySelect).toBeDisabled();
-    expect(dialog).toHaveTextContent(MATURITY_NOT_ASSIGNABLE_REASON);
-    expect(within(dialog).queryByLabelText("Ekip")).not.toBeInTheDocument();
+    expect(dialog).toHaveTextContent(MATURITY_REQUIRES_PASSIVE_TEAM);
+    expect(within(dialog).getByRole("option", { name: "Eski Ekip (Pasif)" })).toBeInTheDocument();
   });
 
   it("canAssignMaturity true olan üründe olgunluk seçilebilir ve maturity_levels açıklaması görünür", async () => {
@@ -178,7 +196,7 @@ describe("MissingInfoManager", () => {
       data: {
         results: [
           {
-            product_id: PRODUCT_ASSIGNABLE.id,
+            product_id: PRODUCT_PASSIVE.id,
             result: "updated",
             message: "Eksik bilgi güncellendi.",
             updated_at: "2026-12-11T09:00:00Z",
@@ -192,9 +210,7 @@ describe("MissingInfoManager", () => {
 
     render(<MissingInfoManager data={makeData()} activeField={null} />);
 
-    await user.click(
-      screen.getByRole("button", { name: "Sprint Vakası Ürünü için eksik bilgi ata" }),
-    );
+    await user.click(screen.getByRole("button", { name: "Pasif Ekip Ürünü için eksik bilgi ata" }));
     const dialog = screen.getByRole("dialog", { name: "Eksik bilgi ata" });
     const maturitySelect = within(dialog).getByLabelText("Olgunluk");
 
@@ -205,7 +221,8 @@ describe("MissingInfoManager", () => {
     await user.click(within(dialog).getByRole("button", { name: "Kaydet" }));
 
     expect(fillProductMissingInfoAction).toHaveBeenCalledWith({
-      product_ids: [PRODUCT_ASSIGNABLE.id],
+      product_ids: [PRODUCT_PASSIVE.id],
+      team_id: null,
       sprint_id: null,
       maturity: "demo",
     });
@@ -220,13 +237,13 @@ describe("MissingInfoManager", () => {
       data: {
         results: [
           {
-            product_id: PRODUCT_ASSIGNABLE.id,
+            product_id: PRODUCT_PASSIVE.id,
             result: "updated",
             message: "Eksik bilgi güncellendi.",
             updated_at: "2026-12-11T09:00:00Z",
           },
           {
-            product_id: PRODUCT_BLOCKED.id,
+            product_id: PRODUCT_ACTIVE.id,
             result: "sprint_not_applicable",
             message: "Sprint yalnızca sprint vakası ürünlerine atanabilir.",
             updated_at: null,
@@ -245,13 +262,14 @@ describe("MissingInfoManager", () => {
 
     const dialog = screen.getByRole("dialog", { name: "Toplu eksik bilgi ata" });
     expect(within(dialog).getByLabelText("Olgunluk")).toBeDisabled();
-    expect(dialog).toHaveTextContent(MATURITY_NOT_ASSIGNABLE_REASON);
+    expect(dialog).toHaveTextContent(MATURITY_REQUIRES_PASSIVE_TEAM);
 
     await user.selectOptions(within(dialog).getByLabelText("Sprint"), "4");
     await user.click(within(dialog).getByRole("button", { name: "Kaydet" }));
 
     expect(fillProductMissingInfoAction).toHaveBeenCalledWith({
-      product_ids: [PRODUCT_ASSIGNABLE.id, PRODUCT_BLOCKED.id],
+      product_ids: [PRODUCT_PASSIVE.id, PRODUCT_ACTIVE.id],
+      team_id: null,
       sprint_id: 4,
       maturity: null,
     });
@@ -259,16 +277,16 @@ describe("MissingInfoManager", () => {
     const status = await screen.findByRole("status");
     expect(status).toHaveTextContent("1 ürün güncellendi.");
     expect(status).toHaveTextContent(
-      "Partner Ürünü: Sprint yalnızca sprint vakası ürünlerine atanabilir.",
+      "Aktif Ekip Ürünü: Sprint yalnızca sprint vakası ürünlerine atanabilir.",
     );
-    expect(status).not.toHaveTextContent("Sprint Vakası Ürünü");
+    expect(status).not.toHaveTextContent("Pasif Ekip Ürünü");
   });
 
   it("200 üzeri seçimde uyarı gösterir ve toplu atamayı engeller", () => {
     const manyItems: MissingInfoProductRow[] = Array.from(
       { length: MAX_BULK_ASSIGN_PRODUCTS + 1 },
       (_, index) => ({
-        ...PRODUCT_ASSIGNABLE,
+        ...PRODUCT_ACTIVE,
         id: `00000000-0000-4000-8000-${String(index + 1).padStart(12, "0")}`,
         name: `Ürün ${index + 1}`,
       }),
@@ -278,7 +296,7 @@ describe("MissingInfoManager", () => {
       <MissingInfoManager
         data={makeData({
           items: manyItems,
-          counts: { total: manyItems.length, sprint: manyItems.length, maturity: 0 },
+          counts: { total: manyItems.length, team: manyItems.length, sprint: 0, maturity: 0 },
           filtered_count: manyItems.length,
         })}
         activeField={null}
@@ -296,7 +314,7 @@ describe("MissingInfoManager", () => {
       <MissingInfoManager
         data={makeData({
           items: [],
-          counts: { total: 0, sprint: 0, maturity: 0 },
+          counts: { total: 0, team: 0, sprint: 0, maturity: 0 },
           filtered_count: 0,
         })}
         activeField={null}
@@ -309,7 +327,7 @@ describe("MissingInfoManager", () => {
       <MissingInfoManager
         data={makeData({
           items: [],
-          counts: { total: 1, sprint: 0, maturity: 1 },
+          counts: { total: 1, team: 1, sprint: 0, maturity: 0 },
           filtered_count: 0,
         })}
         activeField="sprint"

@@ -1,4 +1,5 @@
 import "server-only";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireProgramTeam } from "@/lib/auth/permissions";
 import { createClient } from "@/lib/supabase/server";
 import {
@@ -12,13 +13,17 @@ import { listStartedSprints } from "@/shared/sprints/queries";
 import { parseMissingInfoFilter } from "./schemas";
 import {
   canAssignMaturity,
+  type DatabaseWithMissingInfo,
   type MaturityOption,
   type MissingInfoCounts,
   type MissingInfoListResult,
   type MissingInfoProductRow,
+  type TeamOption,
 } from "./types";
 
-const PRODUCT_COLUMNS = "id, name, slug, status, source, sprint_id, maturity, updated_at" as const;
+const PRODUCT_COLUMNS =
+  "id, name, slug, status, source, team_id, sprint_id, maturity, updated_at" as const;
+const TEAM_COLUMNS = "id, name, is_active" as const;
 const MATURITY_COLUMNS = "code, label, description" as const;
 
 const LOAD_ERROR = "Eksik bilgili ürünler şu an yüklenemiyor.";
@@ -33,8 +38,9 @@ function toMaturity(value: string | null): Maturity | null {
 
 /**
  * Program Ekibi eksik bilgi listesi (T-085):
- * Sprint (yalnız `source = 'sprint_case'` iken `sprint_id`) veya olgunluk (`maturity`)
- * bilgisi eksik silinmemiş ürünleri döndürür.
+ * Ekip (`team_id`), sprint (yalnız `source = 'sprint_case'` iken `sprint_id`) veya olgunluk
+ * (`maturity`) bilgisi eksik silinmemiş ürünleri döndürür.
+ * Aktif ve pasif ekiplerin tamamı `is_active` bilgisiyle birlikte döner.
  */
 export async function listProductsWithMissingInfo(
   rawFilter?: { field?: unknown } | null,
@@ -43,15 +49,22 @@ export async function listProductsWithMissingInfo(
 
   const filter = parseMissingInfoFilter(rawFilter);
   const supabase = await createClient();
-  const marketplace = supabase.schema("marketplace");
+  const marketplace = (supabase as unknown as SupabaseClient<DatabaseWithMissingInfo>).schema(
+    "marketplace",
+  );
 
-  const [productsRes, sprintsRes, maturityRes] = await Promise.all([
+  const [productsRes, teamsRes, sprintsRes, maturityRes] = await Promise.all([
     marketplace
       .from("products")
       .select(PRODUCT_COLUMNS)
       .eq("is_deleted", false)
-      .or("maturity.is.null,and(source.eq.sprint_case,sprint_id.is.null)")
+      .or("team_id.is.null,maturity.is.null,and(source.eq.sprint_case,sprint_id.is.null)")
       .order("updated_at", { ascending: false }),
+    marketplace
+      .from("teams")
+      .select(TEAM_COLUMNS)
+      .order("is_active", { ascending: false })
+      .order("name", { ascending: true }),
     listStartedSprints(supabase),
     marketplace
       .from("maturity_levels")
@@ -64,9 +77,21 @@ export async function listProductsWithMissingInfo(
     return fail(LOAD_ERROR);
   }
 
+  if (teamsRes.error) {
+    console.error("[review/missing-info] teams:", teamsRes.error.message);
+    return fail(LOAD_ERROR);
+  }
+
   if (maturityRes.error) {
     console.error("[review/missing-info] maturity_levels:", maturityRes.error.message);
   }
+
+  const teams: TeamOption[] = (teamsRes.data ?? []).map((team) => ({
+    id: team.id,
+    name: team.name,
+    is_active: team.is_active,
+  }));
+  const teamsById = new Map(teams.map((team) => [team.id, team]));
 
   const sprints = sprintsRes.ok ? sprintsRes.data : [];
   const sprintLabelById = new Map(sprints.map((sprint) => [sprint.id, sprint.label]));
@@ -78,18 +103,21 @@ export async function listProductsWithMissingInfo(
   });
 
   const allMissingRows: MissingInfoProductRow[] = [];
-  const counts: MissingInfoCounts = { total: 0, sprint: 0, maturity: 0 };
+  const counts: MissingInfoCounts = { total: 0, team: 0, sprint: 0, maturity: 0 };
 
   for (const product of productsRes.data ?? []) {
+    const missing_team = product.team_id === null;
     const missing_sprint = product.source === "sprint_case" && product.sprint_id === null;
     const missing_maturity = product.maturity === null;
 
-    if (!missing_sprint && !missing_maturity) continue;
+    if (!missing_team && !missing_sprint && !missing_maturity) continue;
 
     counts.total += 1;
+    if (missing_team) counts.team += 1;
     if (missing_sprint) counts.sprint += 1;
     if (missing_maturity) counts.maturity += 1;
 
+    const team = product.team_id ? (teamsById.get(product.team_id) ?? null) : null;
     const sprint_label =
       product.sprint_id !== null ? (sprintLabelById.get(product.sprint_id) ?? null) : null;
 
@@ -99,17 +127,22 @@ export async function listProductsWithMissingInfo(
       slug: product.slug,
       status: toProductStatus(product.status),
       source: product.source,
+      team_id: product.team_id,
+      team_name: team?.name ?? null,
+      team_is_active: team ? team.is_active : null,
       sprint_id: product.sprint_id,
       sprint_label,
       maturity: toMaturity(product.maturity),
       updated_at: product.updated_at,
+      missing_team,
       missing_sprint,
       missing_maturity,
-      can_assign_maturity: canAssignMaturity(),
+      can_assign_maturity: canAssignMaturity(team),
     });
   }
 
   const items = allMissingRows.filter((row) => {
+    if (filter.field === "team") return row.missing_team;
     if (filter.field === "sprint") return row.missing_sprint;
     if (filter.field === "maturity") return row.missing_maturity;
     return true;
@@ -119,6 +152,7 @@ export async function listProductsWithMissingInfo(
     items,
     counts,
     filtered_count: items.length,
+    teams,
     sprints,
     maturity_levels,
   });
