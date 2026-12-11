@@ -33,6 +33,34 @@ export type NotifyDependencies = {
   proof_key?: string | undefined;
 };
 
+function build_decision_email(
+  event: DecisionEvent,
+  product_name: string | null,
+  product_slug: string | null,
+  app_url: string | undefined,
+) {
+  switch (event.kind) {
+    case "published":
+    case "revision_approved":
+      return build_approval_email({
+        kind: event.kind,
+        product_name,
+        product_slug,
+        app_url,
+      });
+    case "rejected":
+    case "revision_rejected":
+      return build_rejection_email({
+        kind: event.kind,
+        product_id: event.product_id,
+        product_name,
+        reason: event.reason,
+        rejected_fields: event.rejected_fields,
+        app_url,
+      });
+  }
+}
+
 /**
  * Karar bildirimi (T-020 / T-021): durum geçişi veritabanına yazıldıktan sonra çağrılır;
  * hatası geçişi geri almaz, yalnız kaydedilir. E-posta adresleri yalnızca sunucu kanıtıyla
@@ -94,22 +122,7 @@ export async function notify_decision(
 
   const config = deps.config ?? get_email_config();
   const sender = deps.sender ?? create_email_sender(config);
-  const content =
-    event.kind === "published" || event.kind === "revision_approved"
-      ? build_approval_email({
-          kind: event.kind,
-          product_name,
-          product_slug,
-          app_url: config.app_url,
-        })
-      : build_rejection_email({
-          kind: event.kind,
-          product_id: event.product_id,
-          product_name,
-          reason: event.reason,
-          rejected_fields: event.rejected_fields,
-          app_url: config.app_url,
-        });
+  const content = build_decision_email(event, product_name, product_slug, config.app_url);
 
   await Promise.allSettled(
     recipients_result.recipients.map((recipient) =>

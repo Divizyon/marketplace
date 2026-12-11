@@ -56,7 +56,7 @@ describe("build_rejection_email (T-021)", () => {
 
     expect(email.subject).toBe("Ürününüz geri çevrildi: Görev Takip");
     expect(email.text).toContain(reason);
-    expect(email.text).toContain("İşaretlenen alanlar: Ürün adı, Tanıtım videosu, Bağlantılar");
+    expect(email.text).toContain("İşaretlenen alanlar: Ad, Tanıtım videosu, Bağlantılar");
     expect(email.text).toContain(`https://marketplace.divizyon.dev/products/${PRODUCT_ID}`);
   });
 
