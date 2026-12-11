@@ -30,7 +30,7 @@ Bu konularda varsayım yapma, sor.
 - UI bileşen kütüphanesi ve çalışma anı doğrulama kütüphanesi
 - Platform ve kaynak listelerinin değerleri; partner ve teknoloji sözlüklerinin yönetim sorumluları
 - Profil görünürlük izni ve "Marketplace profili" (tanımlı değil)
-- Ürün ekibine ve yeni Ürün Sahibi'ne giden bildirimlerin kanalı; Slack kanalı
+- Yeni Ürün Sahibi'ne giden bildirim ve Slack kanalı (ürün ekibine onay ve ret e-postası Resend ile gönderilir, `docs/kararlar.md` §4.8)
 - İşlem geçmişinin hangi ekranda ve kime gösterileceği
 - Sahipsiz görsel dosyalarının Storage'dan temizliği
 

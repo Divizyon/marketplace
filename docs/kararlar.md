@@ -28,7 +28,7 @@ ADR v8 ekibin Drive'ında **Marketplace Sprinti / 03-Teknik Materyaller** klasö
 | §4.5  | Arama, filtreleme ve sıralama       | Vitrin listesi, arama ve filtre sunucuda PostgreSQL ile; yalnızca Yayında ürünler, Türkçe `İ/i`, `I/ı` korunur, seçimler URL'de.                                                        | ADR v8 §4.5 |
 | §4.6  | Program İzleme'ye yayın verisi      | Yayın bilgisi `marketplace` şemasında sürümlü görünümle (`pizle_marketplace_v1` ve olgunluk geçmişi için `pizle_marketplace_maturity_history_v1`) sağlanır; Program İzleme bunları sunucuda `service_role` ile okur. Push, webhook, API ve `since` uç noktası yok, değişim `updated_at` ile izlenir.                                  | ADR v8 §4.6 |
 | §4.7  | Dal akışı ve PR düzeni              | Ortak kod akışı `dev` → `main` dal modeliyle uygulanır (D-01); dal `feature/CU-xxx-ad`, ilgili task'lar tek PR'da olabilir (D-03).                                                      | ADR v8 §4.7 |
-| §4.8  | Bildirimler                         | Bildirimler durum geçişi veritabanına yazıldıktan sonra Next.js sunucusundan gönderilir; bildirim hatası geçişi geri almaz, hata kaydedilir.                                            | ADR v8 §4.8 |
+| §4.8  | Bildirimler                         | Bildirimler durum geçişi veritabanına yazıldıktan sonra Next.js sunucusundan gönderilir; bildirim hatası geçişi geri almaz, hata kaydedilir. Onay ve ret e-postası Resend ile gönderilir; anahtarlar yalnızca sunucu ortamında tutulur, production dışında izin listesi dışına gönderilmez (11 Ara). | ADR v8 §4.8; Tech Lead kararı, 11 Ara; T-020, T-021 |
 
 ## Boilerplate kararları
 
