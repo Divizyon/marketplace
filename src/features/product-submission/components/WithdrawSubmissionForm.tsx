@@ -5,7 +5,7 @@ import { Button } from "@/shared/ui/Button";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
 import form from "@/shared/ui/form.module.css";
 import { SUBMISSION_VERSION_FIELDS, type SubmitProductState } from "../submission-checklist";
-import dialogStyles from "./dialog.module.css";
+import dialogStyles from "@/shared/ui/dialog.module.css";
 
 const INITIAL_STATE: SubmitProductState = {};
 

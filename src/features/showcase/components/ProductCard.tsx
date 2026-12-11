@@ -3,6 +3,7 @@ import {
   ProductCard as ProductCardContent,
   productCardOverlayClass,
 } from "@/shared/product-card/ProductCard";
+import { DEFAULT_SORT, showcaseHref } from "../filters";
 import type { ShowcaseProduct } from "../types";
 
 type Props = {
@@ -14,13 +15,30 @@ type Props = {
   coverUrl?: string | null;
 };
 
+/** Kategori etiketinin adresi: yalnızca o kategori seçili, arama ve diğer filtreler temiz. */
+function categoryHref(category: string): string {
+  return showcaseHref({
+    q: "",
+    sort: DEFAULT_SORT,
+    page: 1,
+    category: [category],
+    maturity: [],
+    platform: [],
+    source: [],
+    technology: [],
+    sprint: [],
+  });
+}
+
 /**
- * Vitrin kartı: kartın tamamı tıklanır. Kartın üstünü kaplayan tek bir bağlantı vardır
- * (DESIGN.md · Ürün kartı · Tıklama); kart içinde başka tıklanabilir öğe yoktur.
+ * Vitrin kartı: kartın tamamı tıklanır (kartın üstünü kaplayan bağlantı, DESIGN.md · Ürün kartı ·
+ * Tıklama). İstisna: kategori etiketi ayrı bir bağlantıdır ve o kategoriyle filtreler; olgunluk
+ * etiketi (Beta vb.) tıklanamaz ve seçilemez.
  */
 export function ProductCard({ product, coverUrl }: Props) {
   return (
     <ProductCardContent
+      categoryHref={product.category ? categoryHref(product.category) : undefined}
       product={coverUrl === undefined ? product : { ...product, coverUrl }}
       overlay={
         <Link

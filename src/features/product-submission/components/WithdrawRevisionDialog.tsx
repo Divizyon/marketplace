@@ -6,7 +6,7 @@ import { Button } from "@/shared/ui/Button";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
 import form from "@/shared/ui/form.module.css";
 import { REVISION_VERSION_FIELDS } from "../revision-schemas";
-import dialogStyles from "./dialog.module.css";
+import dialogStyles from "@/shared/ui/dialog.module.css";
 
 const INITIAL_STATE: FormState = {};
 

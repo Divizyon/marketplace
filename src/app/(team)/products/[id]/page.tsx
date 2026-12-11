@@ -33,6 +33,7 @@ import {
   PRODUCT_MEMBERSHIP_REQUIRED,
 } from "@/lib/auth/permissions";
 import { requireUser } from "@/lib/auth/session";
+import { LoadingBlock } from "@/shared/ui/LoadingBlock";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
 import layout from "@/shared/ui/layout.module.css";
 
@@ -71,7 +72,7 @@ export default function EditProductPage({ params, searchParams }: Params) {
         fallback={
           <>
             <h1>{EDIT_TITLE}</h1>
-            <p className={layout.muted}>Yükleniyor…</p>
+            <LoadingBlock label="Yükleniyor…" />
           </>
         }
       >
@@ -101,7 +102,7 @@ async function Content({ params, searchParams }: Params) {
   const titled = (title: string, content: ReactNode) => (
     <>
       <h1>{title}</h1>
-      <Suspense fallback={<p className={layout.muted}>Durum yükleniyor…</p>}>
+      <Suspense fallback={<LoadingBlock label="Durum yükleniyor…" />}>
         <ProductStatusBar productId={id} />
       </Suspense>
       <SubmissionNotice notice={notice} />

@@ -1,9 +1,10 @@
 /* Segment kontrolü (DESIGN.md · Bileşenler · Segment kontrolü). */
 .segmented {
   display: inline-flex;
+  width: fit-content; /* esneyen kapta (Profilim paneli) seçeneklerin sağında boş parça kalmasın */
+  max-width: 100%;
   border: 1px solid var(--color-border);
   border-radius: var(--radius);
-  overflow: hidden;
 }
 .option {
   composes: carbon from "./carbon.module.css";
@@ -16,6 +17,20 @@
   font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
+}
+/*
+ * Köşeleri kap `overflow: hidden` ile kesmez: Chrome, animasyonlu (transform) Carbon çizgisi olan
+ * çocukları kesmeyi bırakıp düz köşeleri dışarı taşırıyor. Uçtaki seçenekler kendi köşesini taşır.
+ * Odak halkası komşu seçeneklere taşmasın diye içeride çizilir.
+ */
+.option:first-child {
+  border-radius: var(--radius) 0 0 var(--radius);
+}
+.option:last-child {
+  border-radius: 0 var(--radius) var(--radius) 0;
+}
+.option:focus-visible {
+  outline-offset: -3px;
 }
 .option + .option {
   border-left: 1px solid var(--color-border);

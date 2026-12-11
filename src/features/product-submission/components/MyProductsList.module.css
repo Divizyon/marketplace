@@ -10,7 +10,12 @@
   list-style: none;
   border: 1px solid var(--color-border);
   border-radius: var(--radius);
-  overflow: hidden;
+}
+.filter_list > li:first-child .filter_link {
+  border-radius: var(--radius) 0 0 var(--radius);
+}
+.filter_list > li:last-child .filter_link {
+  border-radius: 0 var(--radius) var(--radius) 0;
 }
 .filter_list > li + li {
   border-left: 1px solid var(--color-border);
@@ -26,6 +31,10 @@
   font-weight: 500;
   white-space: nowrap;
   text-decoration: none;
+}
+/* Odak halkası komşu bağlantılara taşmasın diye içeride çizilir (segmented.module.css ile aynı). */
+.filter_link:focus-visible {
+  outline-offset: -3px;
 }
 .filter_link:hover {
   background: var(--color-tint);

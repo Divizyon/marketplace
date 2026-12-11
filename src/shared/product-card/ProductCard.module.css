@@ -10,10 +10,14 @@
   border-radius: var(--radius);
   box-shadow: var(--shadow-card);
   color: var(--color-text);
+  /* Kart bir bütün olarak tıklanır; metin seçimi yalnızca ad ve özette (aşağıda). */
+  -webkit-user-select: none;
+  user-select: none;
 }
 
 /* Görsel 140px; kartın köşesi keser (görsel ayrıca yuvarlatılmaz). */
 .media {
+  -webkit-user-drag: none;
   display: block;
   flex: none;
   width: 100%;
@@ -84,4 +88,40 @@
 }
 .overlay:focus-visible {
   outline-offset: -2px;
+}
+
+/*
+ * Ad ve özet seçilebilir: kartın tamamını kaplayan bağlantının üstüne alınır (yalnızca masaüstü;
+ * mobilde ad dokunulunca ürünü açar). Düz tıklama ürünü açar (CardText); sürükleyip seçmek açmaz.
+ */
+@media (min-width: 681px) {
+  .name,
+  .summary {
+    position: relative;
+    z-index: 1;
+    width: fit-content;
+    max-width: 100%;
+    -webkit-user-select: text;
+    user-select: text;
+    cursor: pointer;
+  }
+  .name:hover {
+    color: var(--color-brand);
+  }
+}
+
+/* Kategori etiketi: vitrinde bağlantıdır, tıklayınca o kategoriyle filtreler (olgunluk etiketi değil). */
+.tag {
+  position: relative;
+  z-index: 1;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background var(--duration-fast) var(--ease),
+    color var(--duration-fast) var(--ease);
+}
+.tag:hover {
+  background: var(--color-tint-solid);
+  color: var(--color-text);
+  box-shadow: inset 0 0 0 1px var(--color-accent);
 }

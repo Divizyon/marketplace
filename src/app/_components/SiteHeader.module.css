@@ -16,11 +16,38 @@
   padding: var(--space-3) var(--page-x);
 }
 
+/* Logo ve "Marketplace" tek imza gibi yan yana durur; menünün geri kalanından ayrı bir grup. */
+.lockup {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* Geniş ekranda üst menü sayfa içeriğinin sütununa kilitlenmez: kenarlara yaslanır, öğeler ferah durur.
+   1100px altında yer dar olduğu için arama kutusu ezilmesin diye eski sıkı düzen kalır. */
+@media (min-width: 1100px) {
+  .inner {
+    max-width: none;
+    padding-inline: var(--space-8);
+    gap: var(--space-6);
+  }
+  .nav {
+    gap: var(--space-2);
+  }
+}
+
 /* Logo çevresinde en az yüksekliğin yarısı kadar boşluk (DESIGN.md · Logo). */
+/* Logo ve marka yazısı tutulup sürüklenemez, seçilemez (görsel kimlik, içerik değil). */
+.logo_link,
+.brand {
+  -webkit-user-drag: none;
+  user-select: none;
+}
 .logo_link {
   display: inline-flex;
   flex: none;
-  padding: var(--space-3) 0;
+  padding: 0;
   color: var(--color-logo);
 }
 .logo {
@@ -28,13 +55,45 @@
   width: auto;
 }
 
-/* Ayırıcı çizgi + "Marketplace". */
+/*
+ * "Marketplace": marka dosyasındaki yazı, logonun devamı. 19px yükseklik, yazının küçük harfini
+ * logonun küçük harfine (26px logoda ~10,5px) denk getirir; ayırıcı çizgi yok. İki sürüm vardır,
+ * temaya göre biri görünür (DESIGN.md · Logo).
+ */
 .brand {
   flex: none;
-  padding-left: var(--space-3);
-  border-left: 1px solid var(--color-border);
-  font-size: var(--text-small);
-  color: var(--color-text-muted);
+  display: inline-flex;
+  transform: translateY(1px);
+}
+.brand_light,
+.brand_dark {
+  -webkit-user-drag: none;
+  display: block;
+  width: auto;
+  height: 19px;
+}
+.brand_dark {
+  display: none;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .brand_light {
+    display: none;
+  }
+  :root:not([data-theme="light"]) .brand_dark {
+    display: block;
+  }
+}
+:root[data-theme="dark"] .brand_light {
+  display: none;
+}
+:root[data-theme="dark"] .brand_dark {
+  display: block;
+}
+:root[data-theme="light"] .brand_light {
+  display: block;
+}
+:root[data-theme="light"] .brand_dark {
+  display: none;
 }
 
 .nav {
@@ -56,10 +115,13 @@
   text-decoration: none;
   white-space: nowrap;
 }
-.nav_link:hover,
-.nav_link[aria-current="page"] {
+.nav_link:hover {
   color: var(--color-text);
   background: var(--color-tint);
+}
+/* Bulunulan sayfa: zemin yok, yalnızca çizgi ve tam renk; fare üzerindeki öğeden ayrışır. */
+.nav_link[aria-current="page"] {
+  color: var(--color-text);
 }
 
 /* Ana buton sağda (üst menüde). */
@@ -68,6 +130,14 @@
   align-items: center;
   gap: var(--space-2);
   margin-left: auto;
+}
+
+/* Geniş ekranda üç bölge: sol (logo + menü), orta (arama, kalan yeri doldurur ve ortalanır), sağ (eylemler). */
+@media (min-width: 1100px) {
+  .actions {
+    gap: var(--space-3);
+    margin-left: 0;
+  }
 }
 
 @media (max-width: 680px) {

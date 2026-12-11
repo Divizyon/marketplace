@@ -7,7 +7,7 @@ import { Button } from "@/shared/ui/Button";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
 import form from "@/shared/ui/form.module.css";
 import { Notice } from "@/shared/ui/Notice";
-import styles from "./dialog.module.css";
+import styles from "@/shared/ui/dialog.module.css";
 import { own_team_button_props } from "./own_team_notice";
 import type { ArchiveProductAction } from "../types";
 
