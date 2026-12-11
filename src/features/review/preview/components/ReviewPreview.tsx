@@ -75,7 +75,7 @@ export function ReviewPreview({ preview }: { preview: ReviewPreviewData }) {
               }))}
               video_url={content.video_url}
               support_email={content.support_email}
-              platform_label={content.platform_label}
+              platform_labels={content.platform_labels}
               source_label={content.source_label}
               partner_name={content.partner_name}
               technology_labels={content.technology_labels}
@@ -89,7 +89,7 @@ export function ReviewPreview({ preview }: { preview: ReviewPreviewData }) {
           links={preview.links}
           changedFields={preview.changed_fields}
           notOnPage={fieldsNotOnPage({
-            platform_label: content.platform_label,
+            platform_labels: content.platform_labels,
             source_label: content.source_label,
             partner_name: content.partner_name,
             technology_labels: content.technology_labels,

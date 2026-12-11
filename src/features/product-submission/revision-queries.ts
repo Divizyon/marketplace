@@ -61,6 +61,18 @@ function readChanges(revisionId: string, productId: string, json: Json): Revisio
   }
   const changes: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(json)) {
+    // Geçiş uyumu: eski revizyonlardaki tekil `platform` anahtarı `platforms` dizisine çevrilir.
+    if (key === "platform" && !("platforms" in json)) {
+      if (value === null) changes.platforms = [];
+      else if (typeof value === "string") changes.platforms = [value];
+      else {
+        console.error("[product-submission] readChanges: türü uymayan değer atıldı", {
+          revisionId,
+          key,
+        });
+      }
+      continue;
+    }
     if (!isRevisionField(key)) {
       console.error("[product-submission] readChanges: bilinmeyen anahtar atıldı", {
         revisionId,
@@ -135,7 +147,9 @@ export async function getOpenRevision(productId: string): Promise<Result<OpenRev
     // status: check kısıtlı kolon, üretilen tipte string; sorgu yalnızca açık durumları süzer.
     status: data.status as OpenRevisionStatus,
     changes: readChanges(data.id, data.product_id, data.changes),
-    changed_fields: (data.changed_fields ?? []).filter(isRevisionField),
+    changed_fields: (data.changed_fields ?? [])
+      .map((field) => (field === "platform" ? "platforms" : field))
+      .filter(isRevisionField),
     submitted_at: data.submitted_at,
     updated_at: data.updated_at,
   });
@@ -204,18 +218,36 @@ export async function getPublishedRevisionValues(
 ): Promise<Result<PublishedRevisionLookup>> {
   if (!UUID.test(productId)) return ok({ kind: "not_found" });
   const supabase = await createClient();
-  const { data, error } = await supabase
-    .schema("marketplace")
-    .from("products")
-    .select(PUBLISHED_COLUMNS)
-    .eq("id", productId)
-    .eq("is_deleted", false)
-    .maybeSingle();
-  if (error) {
-    console.error("[product-submission] getPublishedRevisionValues:", error.message);
+  const [productResult, platformsResult] = await Promise.all([
+    supabase
+      .schema("marketplace")
+      .from("products")
+      .select(PUBLISHED_COLUMNS)
+      .eq("id", productId)
+      .eq("is_deleted", false)
+      .maybeSingle(),
+    // TODO(T-001): `db:types` yenilenince cast kaldırılacak.
+    supabase
+      .schema("marketplace")
+      .from("product_platforms" as "product_technologies")
+      .select("platform_code")
+      .eq("product_id", productId) as unknown as Promise<{
+      data: { platform_code: string }[] | null;
+      error: { message: string } | null;
+    }>,
+  ]);
+  if (productResult.error || platformsResult.error) {
+    console.error(
+      "[product-submission] getPublishedRevisionValues:",
+      productResult.error?.message ?? platformsResult.error?.message,
+    );
     return fail("Ürün şu an yüklenemiyor.");
   }
+  const data = productResult.data;
   if (!data) return ok({ kind: "not_found" });
+  const platformCodes = (platformsResult.data ?? []).map((p) => p.platform_code);
+  const effectivePlatforms =
+    platformCodes.length > 0 ? platformCodes : data.platform ? [data.platform] : [];
   return ok({
     kind: "found",
     product: {
@@ -230,7 +262,7 @@ export async function getPublishedRevisionValues(
         summary: data.summary,
         description: data.description,
         category: data.category,
-        platform: data.platform,
+        platforms: effectivePlatforms,
         source: data.source,
         sprint_id: data.sprint_id,
         partner_id: data.partner_id,
