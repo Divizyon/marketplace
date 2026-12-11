@@ -26,6 +26,15 @@ const OPERATIONS = {
   approve_product_revision: "marketplace.approve_product_revision.v1",
 } as const;
 
+export const RECIPIENTS_PROOF_OPERATION = "marketplace.get_product_notification_recipients.v1";
+export const RECIPIENTS_PROOF_PURPOSE = "recipients";
+
+export type RecipientsProofInput = {
+  /** Oturumdaki Program Ekibi üyesinin kimliği (SQL: `auth.uid()`). */
+  user_id: string;
+  product_id: string;
+};
+
 type ProofBase = {
   /** Oturumdaki Program Ekibi üyesinin kimliği (SQL: `auth.uid()`). */
   user_id: string;
@@ -95,5 +104,33 @@ export function build_approval_proof(
     linkType: input.link_type,
     expiresAt: expires_at,
     signature: sign_approval_proof(approval_proof_message(input, expires_at), key),
+  });
+}
+
+/**
+ * Bildirim alıcıları RPC'si için imzalanan mesaj (divizyon-veri `product_notification.sql`).
+ * Amaç (`recipients`) ve ürün kimliğini içerir; yayın onayı kanıtı bu RPC'de geçerli değildir.
+ */
+export function recipients_proof_message(input: RecipientsProofInput, expires_at: number): string {
+  return [
+    RECIPIENTS_PROOF_OPERATION,
+    RECIPIENTS_PROOF_PURPOSE,
+    input.user_id.toLowerCase(),
+    input.product_id.toLowerCase(),
+    String(expires_at),
+  ].join("\n");
+}
+
+/** Başlık değeri: `{ purpose: "recipients", expiresAt, signature }` JSON'u. */
+export function build_recipients_proof(
+  input: RecipientsProofInput,
+  key: string,
+  now_ms: number = Date.now(),
+): string {
+  const expires_at = approval_proof_expires_at(now_ms);
+  return JSON.stringify({
+    purpose: RECIPIENTS_PROOF_PURPOSE,
+    expiresAt: expires_at,
+    signature: sign_approval_proof(recipients_proof_message(input, expires_at), key),
   });
 }

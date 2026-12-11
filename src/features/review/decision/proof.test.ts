@@ -4,10 +4,13 @@ vi.mock("server-only", () => ({}));
 
 const {
   APPROVAL_PROOF_HEADER,
+  RECIPIENTS_PROOF_PURPOSE,
   approval_proof_expires_at,
   approval_proof_message,
   build_approval_proof,
+  build_recipients_proof,
   is_usable_approval_proof_key,
+  recipients_proof_message,
   sign_approval_proof,
 } = await import("./proof");
 type ApprovalProofInput = import("./proof").ApprovalProofInput;
@@ -176,5 +179,35 @@ describe("build_approval_proof", () => {
 
   it("başlık adı sözleşmedeki gibi", () => {
     expect(APPROVAL_PROOF_HEADER).toBe("x-marketplace-approval-proof");
+  });
+});
+
+describe("build_recipients_proof · bildirim alıcıları kanıtı", () => {
+  it("amaç (recipients) ve ürün kimliğini içerir, onay kanıtından farklıdır", () => {
+    const message = recipients_proof_message(
+      { user_id: USER_ID, product_id: PRODUCT_ID.toUpperCase() },
+      EXPIRES_AT,
+    );
+    expect(message.split("\n")).toEqual([
+      "marketplace.get_product_notification_recipients.v1",
+      "recipients",
+      USER_ID.toLowerCase(),
+      PRODUCT_ID.toLowerCase(),
+      String(EXPIRES_AT),
+    ]);
+    expect(message).not.toBe(approval_proof_message(PUBLISH, EXPIRES_AT));
+
+    const value = build_recipients_proof(
+      { user_id: USER_ID, product_id: PRODUCT_ID },
+      SQL_TEST_KEY,
+      (EXPIRES_AT - 30) * 1000,
+    );
+    const header = JSON.parse(value);
+    expect(header).toEqual({
+      purpose: RECIPIENTS_PROOF_PURPOSE,
+      expiresAt: EXPIRES_AT,
+      signature: sign_approval_proof(message, SQL_TEST_KEY),
+    });
+    expect(Buffer.byteLength(value, "utf8")).toBeLessThanOrEqual(512);
   });
 });
