@@ -23,6 +23,7 @@ import { getTeamSummary } from "@/features/product-submission/submission-queries
 import { FORM_ANCHOR } from "@/features/product-submission/status-bar";
 import {
   getProductForEdit,
+  getProductPlatforms,
   getProductTechnologies,
   hasLiveEligibleLink,
   listProductFormOptions,
@@ -141,17 +142,20 @@ async function Content({ params, searchParams }: Params) {
   // Görsellerin imzalı URL'leri üyelik kontrolünden sonra üretilir (ADR v8 §4.3 · önizlemede yetki).
   // Kontrol listesi (T-013) için kayıtlı bağlantılar (kontrol sonucuyla) ve ekip özeti (üye ve
   // rolü seçilmemiş üye sayısı). Bu ikisi ve görseller okunamazsa form açık kalır, gönderim kapanır.
-  const [options, technologies, links, isOwner, images, productLinks, team] = await Promise.all([
-    listProductFormOptions(),
-    getProductTechnologies(id),
-    hasLiveEligibleLink(id),
-    isProductOwner(id),
-    listProductImages(id),
-    listProductLinks(id),
-    getTeamSummary(id),
-  ]);
+  const [options, technologies, platforms, links, isOwner, images, productLinks, team] =
+    await Promise.all([
+      listProductFormOptions(),
+      getProductTechnologies(id),
+      getProductPlatforms(id, product.platform),
+      hasLiveEligibleLink(id),
+      isProductOwner(id),
+      listProductImages(id),
+      listProductLinks(id),
+      getTeamSummary(id),
+    ]);
   if (!options.ok) return titled(EDIT_TITLE, <ErrorMessage message={options.error} />);
   if (!technologies.ok) return titled(EDIT_TITLE, <ErrorMessage message={technologies.error} />);
+  if (!platforms.ok) return titled(EDIT_TITLE, <ErrorMessage message={platforms.error} />);
   if (!links.ok) return titled(EDIT_TITLE, <ErrorMessage message={links.error} />);
   // Geri çevrilmiş taslakta işaretli alanlar formda kırmızı görünür (AC-1.5.2-04).
   const markedFields = product.rejection_reason?.trim() ? (product.rejected_fields ?? []) : [];
@@ -182,7 +186,7 @@ async function Content({ params, searchParams }: Params) {
             summary: product.summary,
             description: product.description,
             category: product.category,
-            platform: product.platform,
+            platforms: platforms.data,
             source: product.source,
             sprint_id: product.sprint_id,
             slug: product.slug,

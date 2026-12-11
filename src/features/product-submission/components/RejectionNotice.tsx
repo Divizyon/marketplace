@@ -11,6 +11,7 @@ const FIELD_LABELS: Record<string, string> = {
   description: "Açıklama",
   category: "Kategori",
   platform: "Platform",
+  platforms: "Platform",
   source: "Kaynak",
   sprint_id: "Sprint",
   slug: "Sayfa adresi",

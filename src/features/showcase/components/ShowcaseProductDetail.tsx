@@ -14,7 +14,7 @@ import { CopyLinkButton } from "./CopyLinkButton";
 type Props = {
   productId: string;
   product: ProductDetailData;
-  platform: string | null;
+  platforms: readonly string[];
   partnerId: string | null;
   /** Tek tip YouTube/Loom adresi (`toLookup`); yoksa `null`. */
   videoUrl: string | null;
@@ -34,14 +34,14 @@ type Props = {
 export async function ShowcaseProductDetail({
   productId,
   product,
-  platform,
+  platforms,
   partnerId,
   videoUrl,
   supportEmail,
 }: Props) {
   const [gallery, labels, links, members, technologies] = await Promise.all([
     listPublicGallery(productId),
-    getProductLabels(product.category || null, platform, partnerId),
+    getProductLabels(product.category || null, platforms, partnerId),
     listPublicProductLinks(productId),
     listPublicProductMembers(productId),
     listPublicProductTechnologies(productId),
@@ -58,7 +58,7 @@ export async function ShowcaseProductDetail({
         members={members.ok ? members.data : undefined}
         video_url={videoUrl}
         support_email={supportEmail}
-        platform_label={labels.platform}
+        platform_labels={labels.platforms}
         partner_name={labels.partner}
         technology_labels={technologies.ok ? technologies.data : undefined}
         actions={<CopyLinkButton />}

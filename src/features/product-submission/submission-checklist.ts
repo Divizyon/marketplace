@@ -54,6 +54,12 @@ export const SUBMISSION_VERSION_FIELDS = { id: "product_id", updatedAt: "updated
 export function readChecklistFields(formData: FormData): Record<ChecklistField, string | null> {
   return Object.fromEntries(
     CHECKLIST_FIELDS.map((field) => {
+      if (field === "platforms") {
+        const list = formData
+          .getAll("platforms")
+          .filter((v): v is string => typeof v === "string" && v.trim().length > 0);
+        return [field, list.length > 0 ? list.join(",") : null];
+      }
       const raw = formData.get(field);
       return [field, typeof raw === "string" ? raw : null];
     }),
@@ -61,13 +67,14 @@ export function readChecklistFields(formData: FormData): Record<ChecklistField, 
 }
 
 /**
- * Taslak değerlerinden liste alanları. `sprint_id` taslakta sayı, listede metin (formdan okunanla
- * aynı biçim); diğer alanlar olduğu gibi.
+ * Taslak değerlerinden liste alanları. `sprint_id` taslakta sayı, `platforms` dizi; listede metin
+ * (formdan okunanla aynı biçim); diğer alanlar olduğu gibi.
  */
 export function toChecklistFields(values: ProductDraft): Record<ChecklistField, string | null> {
   return Object.fromEntries(
     CHECKLIST_FIELDS.map((field) => {
       const value = values[field];
+      if (Array.isArray(value)) return [field, value.length > 0 ? value.join(",") : null];
       return [field, typeof value === "number" ? String(value) : (value ?? null)];
     }),
   ) as Record<ChecklistField, string | null>;

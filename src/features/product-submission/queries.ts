@@ -261,6 +261,28 @@ export async function getProductTechnologies(productId: string): Promise<Result<
   return ok(data.map((row) => row.technology_code));
 }
 
+/**
+ * Ürünün platform kodları (T-001 · AC-1.1.1-01/02): `product_platforms` tablosundan okunur.
+ */
+export async function getProductPlatforms(
+  productId: string,
+  legacyPlatform: string | null = null,
+): Promise<Result<string[]>> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .schema("marketplace")
+    .from("product_platforms")
+    .select("platform_code")
+    .eq("product_id", productId);
+  if (error) {
+    console.error("[product-submission] getProductPlatforms:", error.message);
+    return fail("Ürün platformları şu an okunamadı.");
+  }
+  const codes = (data ?? []).map((row) => row.platform_code);
+  if (codes.length === 0 && legacyPlatform) return ok([legacyPlatform]);
+  return ok(codes);
+}
+
 const STATUS_BAR_COLUMNS =
   "id, status, rejection_reason, rejected_fields, unpublish_reason" as const;
 

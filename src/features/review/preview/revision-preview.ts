@@ -17,7 +17,7 @@ import {
  * varsa çizilir: hiçbiri imzalanamadıysa `images` değişikliği sayfada (rozetiyle birlikte) görünmez.
  */
 export function fieldsNotOnPage(page: {
-  platform_label: string | null;
+  platform_labels: readonly string[];
   source_label: string | null;
   sprint_name: string | null;
   partner_name: string | null;
@@ -25,7 +25,7 @@ export function fieldsNotOnPage(page: {
   has_visible_images: boolean;
 }): RevisionField[] {
   return [
-    ...(page.platform_label ? [] : (["platform"] as const)),
+    ...(page.platform_labels.length > 0 ? [] : (["platforms"] as const)),
     ...(page.source_label ? [] : (["source"] as const)),
     ...(page.sprint_name ? [] : (["sprint_id"] as const)),
     ...(page.partner_name ? [] : (["partner_id"] as const)),
@@ -74,7 +74,11 @@ export function parseRevisionChanges(
   const changes: Record<string, unknown> = {};
   const ignored_keys: string[] = [];
   for (const [key, value] of Object.entries(raw)) {
-    if (key === "images") {
+    if (key === "platform" && !("platforms" in raw)) {
+      if (value === null) changes.platforms = [];
+      else if (typeof value === "string") changes.platforms = [value];
+      else ignored_keys.push(key);
+    } else if (key === "images") {
       const images = parseRevisionImages(value, productId);
       if (images) changes.images = images;
       else ignored_keys.push(key);

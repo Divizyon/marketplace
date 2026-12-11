@@ -23,9 +23,11 @@ export type ProductCardData = {
    */
   coverUrl?: string | null;
   /**
-   * Ürünün platformu (AC-3.3.1-02). İsteğe bağlıdır; verilmezse ya da `null` ise gösterilmez.
-   * Simge yerine erişilebilir metin etiketidir (Tech Lead kararı, 9 Ara): yeni paket eklenmez.
+   * Ürünün platformları (AC-3.3.1-02, T-001). Sözlük sırasıyla; boş ya da verilmezse çizilmez.
+   * Simge yerine erişilebilir metin etiketleridir (`DESIGN.md`: "Web · Mobil · Masaüstü").
    */
+  platforms?: readonly ProductCardPlatform[];
+  /** Geçiş uyumu için tekil platform; `platforms` verilmediyse kullanılır. */
   platform?: ProductCardPlatform | null;
 };
 
@@ -52,6 +54,13 @@ export function ProductCard({
   categoryHref?: string;
 }) {
   const initial = product.name.trim().charAt(0).toLocaleUpperCase("tr-TR");
+  const platformList =
+    product.platforms && product.platforms.length > 0
+      ? product.platforms
+      : product.platform
+        ? [product.platform]
+        : [];
+  const platformText = platformList.map((p) => p.label).join(" · ");
   return (
     <div className={styles.card} data-card="">
       {product.coverUrl === undefined ? null : product.coverUrl ? (
@@ -95,11 +104,11 @@ export function ProductCard({
         <CardText as="p" className={styles.summary} data-card-meta="">
           {product.summary}
         </CardText>
-        {product.platform ? (
+        {platformText ? (
           <p className={styles.footer} data-card-meta="">
-            <span title={`Platform: ${product.platform.label}`}>
+            <span title={`Platform: ${platformText}`}>
               <span className="visually_hidden">Platform: </span>
-              {product.platform.label}
+              {platformText}
             </span>
           </p>
         ) : null}

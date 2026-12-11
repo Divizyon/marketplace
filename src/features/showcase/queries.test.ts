@@ -178,20 +178,26 @@ describe("listPublishedProducts", () => {
     });
   });
 
-  it("liste RPC'sindeki platform kodunu mevcut filtre sözlüğünden eşler", async () => {
+  it("liste RPC'sindeki platform kodlarını mevcut filtre sözlüğünden sözlük sırasıyla eşler", async () => {
     const [first, second] = rows(2);
     rpc.mockResolvedValue({
       data: [
-        { ...first, platform: "mobile" },
-        { ...second, platform: "unknown" },
+        { ...first, platform: "web", platforms: ["mobile", "web"] },
+        { ...second, platform: "unknown", platforms: ["unknown"] },
       ],
       error: null,
     });
 
-    const result = await listPublishedProducts(EMPTY_QUERY, [{ value: "mobile", label: "Mobil" }]);
+    const result = await listPublishedProducts(EMPTY_QUERY, [
+      { value: "web", label: "Web" },
+      { value: "mobile", label: "Mobil" },
+    ]);
 
-    expect(result.ok && result.data.products.map((product) => product.platform)).toEqual([
-      { code: "mobile", label: "Mobil" },
+    expect(result.ok && result.data.products.map((product) => product.platforms)).toEqual([
+      [
+        { code: "web", label: "Web" },
+        { code: "mobile", label: "Mobil" },
+      ],
       undefined,
     ]);
     expect(from).not.toHaveBeenCalled();
@@ -385,7 +391,7 @@ describe("getPublicProductBySlug", () => {
     expect(schema).toHaveBeenCalledWith("marketplace");
     expect(from).toHaveBeenCalledExactlyOnceWith("public_products");
     expect(query.select).toHaveBeenCalledExactlyOnceWith(
-      "id, slug, name, summary, description, category, platform, partner_id, maturity, status, updated_at, video_url, support_email",
+      "id, slug, name, summary, description, category, platform, platforms, partner_id, maturity, status, updated_at, video_url, support_email",
     );
     expect(query.eq).toHaveBeenCalledExactlyOnceWith("slug", "ornek");
   });
@@ -597,42 +603,50 @@ describe("getPublicCoverImage", () => {
 });
 
 describe("getProductLabels", () => {
-  it("kategori ve platform etiketini, partner adını sözlüklerden okur", async () => {
+  it("kategori ve platform etiketlerini, partner adını sözlüklerden okur", async () => {
     maybeSingle
       .mockResolvedValueOnce({ data: { label: " Web " }, error: null })
-      .mockResolvedValueOnce({ data: { label: "Tarayıcı" }, error: null })
       .mockResolvedValueOnce({ data: { name: "Örnek Partner" }, error: null });
+    (query.order as unknown as Mock).mockResolvedValueOnce({
+      data: [
+        { code: "web", label: "Web" },
+        { code: "mobile", label: "Mobil" },
+      ],
+      error: null,
+    });
 
-    await expect(getProductLabels("web", "browser", "partner-1")).resolves.toEqual({
+    await expect(getProductLabels("web", ["mobile", "web"], "partner-1")).resolves.toEqual({
       category: "Web",
-      platform: "Tarayıcı",
+      platforms: ["Web", "Mobil"],
       partner: "Örnek Partner",
     });
     expect(from).toHaveBeenCalledWith("categories");
     expect(from).toHaveBeenCalledWith("platforms");
     expect(from).toHaveBeenCalledWith("partners");
     expect(query.eq).toHaveBeenCalledWith("code", "web");
-    expect(query.eq).toHaveBeenCalledWith("code", "browser");
+    expect(query.order).toHaveBeenCalledWith("position");
     expect(query.eq).toHaveBeenCalledWith("id", "partner-1");
   });
 
   it("değer yoksa sözlüğe gitmez", async () => {
-    await expect(getProductLabels(null, null, null)).resolves.toEqual({
+    await expect(getProductLabels(null, [], null)).resolves.toEqual({
       category: null,
-      platform: null,
+      platforms: [],
       partner: null,
     });
     expect(from).not.toHaveBeenCalled();
   });
 
   it("sözlük okunamazsa etiketi boş bırakır, hata fırlatmaz", async () => {
-    maybeSingle
-      .mockResolvedValueOnce({ data: null, error: { message: "boom" } })
-      .mockResolvedValueOnce({ data: null, error: { message: "boom" } });
+    maybeSingle.mockResolvedValueOnce({ data: null, error: { message: "boom" } });
+    (query.order as unknown as Mock).mockResolvedValueOnce({
+      data: null,
+      error: { message: "boom" },
+    });
 
-    await expect(getProductLabels("web", "browser", null)).resolves.toEqual({
+    await expect(getProductLabels("web", ["web"], null)).resolves.toEqual({
       category: null,
-      platform: null,
+      platforms: [],
       partner: null,
     });
   });

@@ -42,7 +42,7 @@ const REVISION_FIELD_KINDS = {
   summary: "text",
   description: "text",
   category: "text", // categories.code
-  platform: "text", // platforms.code
+  platforms: "codes", // platforms.code[] → product_platforms (T-001)
   source: "text", // sources.code
   // ortak.sprints.id; kaynak 'sprint_case' değilse null (T-001 · divizyon-veri #189, 072000).
   // Sıra revision_fields() ile aynı: source ile partner_id arasında.

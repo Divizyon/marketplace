@@ -50,7 +50,7 @@ const base: ReviewPreviewData = {
     category: "Web",
     support_email: "destek@ornek.com",
     video_url: null,
-    platform_label: "Web",
+    platform_labels: ["Web"],
     partner_name: null,
     source_label: "Program",
     sprint_name: null,
@@ -297,13 +297,13 @@ describe("ReviewPreview", () => {
         preview={{
           ...pendingRevision,
           content: { ...pendingRevision.content, partner_name: "Örnek Partner" },
-          changed_fields: ["platform", "partner_id"],
+          changed_fields: ["platforms", "partner_id"],
         }}
       />,
     );
     expect(within(detailSection()).getAllByText("Değişti")).toHaveLength(2);
     expect(
-      container.querySelector('[data-field="platform"][data-highlighted="true"]'),
+      container.querySelector('[data-field="platforms"][data-highlighted="true"]'),
     ).not.toBeNull();
     expect(
       container.querySelector('[data-field="partner_id"][data-highlighted="true"]'),
@@ -314,7 +314,7 @@ describe("ReviewPreview", () => {
   it("partner kaldırıldıysa ya da platform etiketi okunamadıysa değişiklik sayfada görünmez, not çıkar", () => {
     const cases = [
       { changed: "partner_id" as const, content: { partner_name: null } },
-      { changed: "platform" as const, content: { platform_label: null } },
+      { changed: "platforms" as const, content: { platform_labels: [] } },
       { changed: "sprint_id" as const, content: { sprint_name: null } },
     ];
     for (const { changed, content } of cases) {

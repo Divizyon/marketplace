@@ -52,8 +52,8 @@ export type PreviewContent = {
   category: string | null;
   support_email: string | null;
   video_url: string | null;
-  /** `platforms.label`; platform yoksa ya da okunamadıysa `null` (satır çizilmez). */
-  platform_label: string | null;
+  /** `platforms.label`, sözlük sırasıyla; platform yoksa ya da okunamadıysa boş (satır çizilmez). */
+  platform_labels: string[];
   /** `partners.name`; partner yoksa ya da okunamadıysa `null` (satır çizilmez). */
   partner_name: string | null;
   /** `sources.label`; kaynak yoksa ya da okunamadıysa `null` (satır çizilmez). */

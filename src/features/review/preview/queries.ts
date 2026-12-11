@@ -95,7 +95,7 @@ function readDictionary(name: string, result: DictionaryResult) {
 
 type ContentWithoutLabels = Omit<
   PreviewContent,
-  "platform_label" | "partner_name" | "source_label" | "sprint_name" | "technology_labels"
+  "platform_labels" | "partner_name" | "source_label" | "sprint_name" | "technology_labels"
 >;
 
 function toContent(values: RevisionValues): ContentWithoutLabels {
@@ -140,7 +140,7 @@ export async function getReviewPreview(productId: string): Promise<Result<Review
     return fail(LOAD_ERROR);
   }
 
-  const [revision, linkTypes, ownTeam] = await Promise.all([
+  const [revision, linkTypes, ownTeam, productPlatformsResult] = await Promise.all([
     // Revizyon yalnızca yayındaki üründe anlamlıdır. Ürün başına en fazla bir açık revizyon var;
     // en son oluşturulan, geri çekilmiş olsa da durumu bildirmek için okunur.
     row.status === "published"
@@ -159,6 +159,7 @@ export async function getReviewPreview(productId: string): Promise<Result<Review
       (member) => ({ ok: true as const, member }),
       (error: unknown) => ({ ok: false as const, error }),
     ),
+    db.from("product_platforms").select("platform_code").eq("product_id", productId),
   ]);
 
   if (!ownTeam.ok) {
@@ -177,6 +178,16 @@ export async function getReviewPreview(productId: string): Promise<Result<Review
   const linkLabels = new Map(linkTypeRows.map((t) => [t.code, t.label]));
   const linkOrder = new Map(linkTypeRows.map((t) => [t.code, t.position ?? 0]));
 
+  if (productPlatformsResult.error) {
+    console.error(
+      "[review] getReviewPreview product_platforms:",
+      productPlatformsResult.error.message,
+    );
+  }
+  const livePlatformCodes = (productPlatformsResult.data ?? []).map((p) => p.platform_code);
+  const effectiveLivePlatforms =
+    livePlatformCodes.length > 0 ? livePlatformCodes : row.platform ? [row.platform] : [];
+
   // products ve product_technologies her zaman kaydın kendisini (yayındaki üründe yayındaki
   // sürümü) tutar; bekleyen güncelleme product_revisions.changes içindedir.
   const published: RevisionValues = {
@@ -187,7 +198,7 @@ export async function getReviewPreview(productId: string): Promise<Result<Review
     summary: row.summary,
     description: row.description,
     category: row.category,
-    platform: row.platform,
+    platforms: effectiveLivePlatforms,
     source: row.source,
     sprint_id: row.sprint_id,
     partner_id: row.partner_id,
@@ -263,7 +274,7 @@ export async function getReviewPreview(productId: string): Promise<Result<Review
         summary: checked.summary,
         description: checked.description,
         category: checked.category,
-        platform: checked.platform,
+        platforms: checked.platforms.length > 0 ? checked.platforms.join(",") : null,
         source: checked.source,
         slug: row.slug,
         partner_id: checked.partner_id,
@@ -297,8 +308,8 @@ export async function getReviewPreview(productId: string): Promise<Result<Review
         supabase,
         imageRows.map((image) => image.storage_key),
       ),
-      checked.platform
-        ? db.from("platforms").select("label").eq("code", checked.platform).maybeSingle()
+      checked.platforms.length > 0
+        ? db.from("platforms").select("code, label").order("position")
         : Promise.resolve(null),
       checked.partner_id
         ? db.from("partners").select("name").eq("id", checked.partner_id).maybeSingle()
@@ -325,6 +336,11 @@ export async function getReviewPreview(productId: string): Promise<Result<Review
   if (technologyResult?.error) {
     console.error("[review] getReviewPreview technologies:", technologyResult.error.message);
   }
+  const selectedPlatforms = new Set(checked.platforms);
+  const platform_labels = (platformResult?.data ?? []).flatMap(({ code, label }) => {
+    const clean = label.trim();
+    return selectedPlatforms.has(code) && clean ? [clean] : [];
+  });
   const sprint_name = sprintsResult?.ok
     ? sprintsResult.data.find((sprint) => sprint.id === checked.sprint_id)?.label.trim() || null
     : null;
@@ -348,7 +364,7 @@ export async function getReviewPreview(productId: string): Promise<Result<Review
       },
       content: {
         ...content,
-        platform_label: platformResult?.data?.label ?? null,
+        platform_labels,
         partner_name: partnerResult?.data?.name ?? null,
         source_label: sourceResult?.data?.label?.trim() || null,
         sprint_name,
