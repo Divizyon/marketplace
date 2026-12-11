@@ -1,15 +1,19 @@
 import "server-only";
-import { createHash } from "node:crypto";
 import { after } from "next/server";
 import { optionalServerEnv } from "@/lib/env";
-import { rpc_data_source, type Authorization, type ProgramApiDataSource } from "./data-source";
+import {
+  InvalidKeyError,
+  rpc_data_source,
+  type Authorization,
+  type ProgramApiDataSource,
+} from "./data-source";
 import { notify_server_error } from "./notify";
 
 /** Sınır SQL'de uygulanır (`api_authorize_request`); burada yalnızca mesaj için. */
 export const RATE_LIMIT_PER_MINUTE = 60;
 const HEADERS = { "Cache-Control": "no-store" } as const;
 
-export type ApiContext = { key_hash: string; data: ProgramApiDataSource };
+export type ApiContext = { token: string; data: ProgramApiDataSource };
 export type ApiResult = { status: number; body: unknown; headers?: Record<string, string> };
 
 export function json(status: number, body: unknown, headers?: Record<string, string>): ApiResult {
@@ -18,11 +22,6 @@ export function json(status: number, body: unknown, headers?: Record<string, str
 
 export function error_body(code: string, message: string) {
   return { error: { code, message } };
-}
-
-/** Anahtar düz metin olarak saklanmaz ve karşılaştırılmaz; yalnızca SHA-256 hash'i gider. */
-export function hash_key(key: string): string {
-  return createHash("sha256").update(key, "utf8").digest("hex");
 }
 
 function bearer_token(header: string | null): string | null {
@@ -36,8 +35,10 @@ const SERVER_ERROR = error_body("server_error", "Sunucu hatası.");
 /**
  * Her v1 isteğinin ortak akışı (T-082 · US-5.1.4):
  * Bearer → `authorize_request` (anahtar fail-closed; kayıt ve sayaç aynı işlemde, sayaç
- * fail-open) → uç nokta → `finish_request` ile durum kodu. Başarısız anahtar denemeleri DB'ye
- * değil sunucu loguna yazılır. 500 Slack bildirimi üretir. Yanıt gövdesine iç hata metni yazılmaz.
+ * fail-open) → uç nokta → `finish_request` ile durum kodu. Anahtar RPC'lere düz gider, hash'i DB
+ * hesaplar; anahtar hiçbir loga yazılmaz. Başarısız anahtar denemeleri DB'ye değil sunucu loguna
+ * yazılır. Okuma RPC'si anahtarı reddederse (`28000`) 401 döner. 500 Slack bildirimi üretir.
+ * Yanıt gövdesine iç hata metni yazılmaz.
  */
 export async function handle_program_api(
   request: Request,
@@ -46,21 +47,20 @@ export async function handle_program_api(
   data: ProgramApiDataSource = rpc_data_source,
 ): Promise<Response> {
   const endpoint = `${request.method} ${path}`;
-  let key_hash: string | null = null;
+  let token: string | null = null;
   let request_id: number | null = null;
   let log_error: string | null = null;
 
   const result = await (async (): Promise<ApiResult> => {
-    const token = bearer_token(request.headers.get("authorization"));
+    token = bearer_token(request.headers.get("authorization"));
     if (!token) {
       console.error("[program-api] unauthorized:", endpoint, "missing_token");
       return json(401, UNAUTHORIZED);
     }
-    key_hash = hash_key(token);
 
     let auth: Authorization;
     try {
-      auth = await data.authorize_request(key_hash, { path, method: request.method });
+      auth = await data.authorize_request(token, { path, method: request.method });
     } catch (error) {
       log_error = (error as Error).message;
       return json(500, SERVER_ERROR);
@@ -81,18 +81,22 @@ export async function handle_program_api(
     if (auth.rate_limit_error) log_error = `rate_limit_unavailable: ${auth.rate_limit_error}`;
 
     try {
-      return await run({ key_hash, data });
+      return await run({ token, data });
     } catch (error) {
+      if (error instanceof InvalidKeyError) {
+        console.error("[program-api] unauthorized:", endpoint, "revoked_key");
+        return json(401, UNAUTHORIZED);
+      }
       log_error = (error as Error).message;
       return json(500, SERVER_ERROR);
     }
   })();
 
-  const finished = { key_hash, request_id, status: result.status, error: log_error };
+  const finished = { token, request_id, status: result.status, error: log_error };
   after(async () => {
-    if (finished.key_hash && finished.request_id !== null) {
+    if (finished.token && finished.request_id !== null) {
       try {
-        await data.finish_request(finished.key_hash, {
+        await data.finish_request(finished.token, {
           request_id: finished.request_id,
           status: finished.status,
           error: finished.error,

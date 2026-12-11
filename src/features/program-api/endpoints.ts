@@ -12,13 +12,13 @@ const NOT_FOUND = error_body("not_found", "Ürün bulunamadı.");
  * sırasıyla (kararlı). `since` verilirse `updated_at > since`. Her ürün bir kez, güncel hâliyle.
  */
 export function list_products(request: Request): Promise<Response> {
-  return handle_program_api(request, "/api/v1/products", async ({ key_hash, data }) => {
+  return handle_program_api(request, "/api/v1/products", async ({ token, data }) => {
     const url = new URL(request.url);
     const parsed = parse_list_params(url.searchParams);
     if (!parsed.ok) return json(400, error_body("invalid_parameter", parsed.message));
     const { page, page_size, since } = parsed.value;
 
-    const { total, rows } = await data.list_products(key_hash, {
+    const { total, rows } = await data.list_products(token, {
       since,
       limit: page_size,
       offset: (page - 1) * page_size,
@@ -35,9 +35,9 @@ export function list_products(request: Request): Promise<Response> {
 
 /** GET /api/v1/products/{id} (T-079). Yoksa ya da hiç yayımlanmadıysa 404. */
 export function get_product(request: Request, id: string): Promise<Response> {
-  return handle_program_api(request, "/api/v1/products/{id}", async ({ key_hash, data }) => {
+  return handle_program_api(request, "/api/v1/products/{id}", async ({ token, data }) => {
     if (!is_product_id(id)) return json(404, NOT_FOUND);
-    const row = await data.get_product(key_hash, id);
+    const row = await data.get_product(token, id);
     if (!row || !is_exposed(row)) return json(404, NOT_FOUND);
     return json(200, to_api_product(row, new URL(request.url).origin));
   });
@@ -48,11 +48,11 @@ export function get_maturity_history(request: Request, id: string): Promise<Resp
   return handle_program_api(
     request,
     "/api/v1/products/{id}/maturity-history",
-    async ({ key_hash, data }) => {
+    async ({ token, data }) => {
       if (!is_product_id(id)) return json(404, NOT_FOUND);
-      const row = await data.get_product(key_hash, id);
+      const row = await data.get_product(token, id);
       if (!row || !is_exposed(row)) return json(404, NOT_FOUND);
-      const rows = await data.list_maturity_history(key_hash, id);
+      const rows = await data.list_maturity_history(token, id);
       return json(200, { product_id: id, history: to_api_maturity_history(rows) });
     },
   );

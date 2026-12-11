@@ -14,7 +14,10 @@ const { data, pending, env, notify } = vi.hoisted(() => ({
   notify: vi.fn(),
 }));
 vi.mock("server-only", () => ({}));
-vi.mock("./data-source", () => ({ rpc_data_source: data }));
+vi.mock("./data-source", async (original) => ({
+  ...(await original<typeof import("./data-source")>()),
+  rpc_data_source: data,
+}));
 const REQUEST_ID = 9001;
 vi.mock("./notify", () => ({ notify_server_error: notify }));
 vi.mock("@/lib/env", () => ({ optionalServerEnv: () => env }));
@@ -22,7 +25,7 @@ vi.mock("next/server", () => ({
   after: (fn: () => Promise<unknown>) => pending.push(fn()),
 }));
 
-import { hash_key } from "./handler";
+import { InvalidKeyError } from "./data-source";
 import {
   get_maturity_history,
   get_product,
@@ -116,7 +119,7 @@ describe("GET /api/v1/products", () => {
     data.list_products.mockResolvedValue({ total: 250, rows });
     const res = await list_products(req("/products?page=2&page_size=100"));
     const body = await res.json();
-    expect(data.list_products).toHaveBeenCalledWith(hash_key(KEY), {
+    expect(data.list_products).toHaveBeenCalledWith(KEY, {
       since: null,
       limit: 100,
       offset: 100,
@@ -149,7 +152,7 @@ describe("GET /api/v1/products", () => {
 
   it("AC-5.1.3-01: since UTC olarak veri kaynağına iletilir", async () => {
     await list_products(req("/products?since=2026-12-10T03:00:00%2B03:00"));
-    expect(data.list_products).toHaveBeenCalledWith(hash_key(KEY), {
+    expect(data.list_products).toHaveBeenCalledWith(KEY, {
       since: "2026-12-10T00:00:00.000Z",
       limit: 100,
       offset: 0,
@@ -304,14 +307,35 @@ describe("güvenlik ve izleme (T-082)", () => {
     expect(JSON.stringify(vi.mocked(console.error).mock.calls)).not.toContain(KEY);
   });
 
-  it("AC-5.1.4-01: anahtar yalnızca SHA-256 hash'iyle, yol ve yöntemle tek RPC'ye gider", async () => {
+  it("AC-5.1.4-01: anahtar düz haliyle, yol ve yöntemle tek RPC'ye gider; hash DB'de hesaplanır", async () => {
     await list_products(req("/products"));
-    expect(data.authorize_request).toHaveBeenCalledWith(hash_key(KEY), {
+    expect(data.authorize_request).toHaveBeenCalledWith(KEY, {
       path: "/api/v1/products",
       method: "GET",
     });
-    expect(hash_key(KEY)).toMatch(/^[0-9a-f]{64}$/);
-    expect(JSON.stringify(data.authorize_request.mock.calls)).not.toContain(KEY);
+    expect(data.list_products).toHaveBeenCalledWith(KEY, expect.anything());
+  });
+
+  it("AC-5.1.4-01: okuma RPC'si anahtarı reddederse (28000) 401, bildirim yok, anahtar loglanmaz", async () => {
+    data.list_products.mockRejectedValue(new InvalidKeyError("api_list_products"));
+    const res = await list_products(req("/products"));
+    expect(res.status).toBe(401);
+    expect(await res.json()).toEqual({
+      error: { code: "unauthorized", message: "Geçerli bir API anahtarı gerekli." },
+    });
+    await settle();
+    expect(notify).not.toHaveBeenCalled();
+    expect(data.finish_request).toHaveBeenCalledWith(KEY, {
+      request_id: REQUEST_ID,
+      status: 401,
+      error: null,
+    });
+    expect(console.error).toHaveBeenCalledWith(
+      "[program-api] unauthorized:",
+      "GET /api/v1/products",
+      "revoked_key",
+    );
+    expect(JSON.stringify(vi.mocked(console.error).mock.calls)).not.toContain(KEY);
   });
 
   it("AC-5.1.4-01: anahtar doğrulanamazsa istek geçmez (fail-closed), 500 ve bildirim", async () => {
@@ -347,7 +371,7 @@ describe("güvenlik ve izleme (T-082)", () => {
     const res = await list_products(req("/products"));
     expect(res.status).toBe(200);
     await settle();
-    expect(data.finish_request).toHaveBeenCalledWith(hash_key(KEY), {
+    expect(data.finish_request).toHaveBeenCalledWith(KEY, {
       request_id: REQUEST_ID,
       status: 200,
       error: "rate_limit_unavailable: counter down",
@@ -357,7 +381,7 @@ describe("güvenlik ve izleme (T-082)", () => {
   it("AC-5.1.4-03: geçerli anahtarlı istek kaydın durum koduyla kapatılır", async () => {
     await list_products(req("/products"));
     await settle();
-    expect(data.finish_request).toHaveBeenCalledWith(hash_key(KEY), {
+    expect(data.finish_request).toHaveBeenCalledWith(KEY, {
       request_id: REQUEST_ID,
       status: 200,
       error: null,
@@ -371,7 +395,7 @@ describe("güvenlik ve izleme (T-082)", () => {
     expect(res.status).toBe(500);
     expect(JSON.stringify(await res.json())).not.toContain("relation");
     await settle();
-    expect(data.finish_request).toHaveBeenCalledWith(hash_key(KEY), {
+    expect(data.finish_request).toHaveBeenCalledWith(KEY, {
       request_id: REQUEST_ID,
       status: 500,
       error: "api_list_products: relation missing",
