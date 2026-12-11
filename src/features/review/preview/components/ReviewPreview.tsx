@@ -91,6 +91,9 @@ export function ReviewPreview({ preview }: { preview: ReviewPreviewData }) {
           notOnPage={fieldsNotOnPage({
             platform_label: content.platform_label,
             source_label: content.source_label,
+            // ProductDetail sprint_name prop'u (shared/) Tech Lead onayıyla eklendiğinde
+            // `content.sprint_name` verilecek; şimdilik sprint sayfada çizilmiyor.
+            sprint_name: null,
             partner_name: content.partner_name,
             technology_labels: content.technology_labels,
             // ProductDetail yalnızca URL'si olan görselleri çizer.

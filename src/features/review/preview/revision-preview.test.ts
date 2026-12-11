@@ -85,6 +85,7 @@ describe("fieldsNotOnPage", () => {
   const page = {
     platform_label: "Web",
     source_label: "Program",
+    sprint_name: "Sprint 4",
     partner_name: "Örnek Partner",
     technology_labels: ["React"],
     has_visible_images: true,
@@ -98,15 +99,16 @@ describe("fieldsNotOnPage", () => {
     expect(fieldsNotOnPage({ ...page, has_visible_images: false })).toEqual(["images"]);
   });
 
-  it("etiketsiz platform, kaynak, partner ve teknolojiler de sayfada görünmez", () => {
+  it("etiketsiz platform, kaynak, sprint, partner ve teknolojiler de sayfada görünmez", () => {
     expect(
       fieldsNotOnPage({
         platform_label: null,
         source_label: null,
+        sprint_name: null,
         partner_name: null,
         technology_labels: [],
         has_visible_images: false,
       }),
-    ).toEqual(["platform", "source", "partner_id", "technologies", "images"]);
+    ).toEqual(["platform", "source", "sprint_id", "partner_id", "technologies", "images"]);
   });
 });
