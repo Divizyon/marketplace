@@ -14,7 +14,8 @@ export type ProductDraft = {
   summary: string | null;
   description: string | null;
   category: string | null;
-  platform: string | null;
+  /** Seçilen platform kodları (`platforms.code`, T-001 · AC-1.1.1-01/02); gönderimde en az 1 zorunlu. */
+  platforms: string[];
   source: string | null;
   slug: string | null;
   partner_id: string | null;
@@ -59,7 +60,7 @@ export const FIELD_LABELS: Record<ProductDraftField, string> = {
   summary: "Özet",
   description: "Açıklama",
   category: "Kategori",
-  platform: "Platform",
+  platforms: "Platform",
   source: "Kaynak",
   slug: "Sayfa adresi",
   partner_id: "Partner",
@@ -75,7 +76,7 @@ const REQUIRED_FOR_SUBMISSION = [
   "summary",
   "description",
   "category",
-  "platform",
+  "platforms",
   "source",
   "slug",
 ] as const satisfies readonly ProductDraftField[];
@@ -93,7 +94,13 @@ export function checkProductSubmission(draft: ProductDraft): ProductFieldErrors 
   const fieldErrors: ProductFieldErrors = {};
 
   for (const field of REQUIRED_FOR_SUBMISSION) {
-    if (!draft[field]) fieldErrors[field] = `${FIELD_LABELS[field]} zorunludur.`;
+    const value = draft[field];
+    if (Array.isArray(value) ? value.length === 0 : !value) {
+      fieldErrors[field] =
+        field === "platforms"
+          ? "En az bir platform seçin."
+          : `${FIELD_LABELS[field]} zorunludur.`;
+    }
   }
 
   for (const field of Object.keys(PRODUCT_TEXT_LIMITS) as LimitedTextField[]) {

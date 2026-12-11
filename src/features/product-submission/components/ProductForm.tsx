@@ -229,6 +229,7 @@ export function ProductForm({
   const [summary, setSummary] = useState(values?.summary ?? "");
   const [description, setDescription] = useState(values?.description ?? "");
   const [preview, setPreview] = useState(false);
+  const [platforms, setPlatforms] = useState<string[]>(values?.platforms ?? []);
   const [technologies, setTechnologies] = useState<string[]>(values?.technologies ?? []);
   const [maturity, setMaturity] = useState(values?.maturity ?? "");
   // Kaynak "Partner projesi" ise partner zorunludur (kontrol listesiyle aynı kural); etiket buna göre.
@@ -287,7 +288,11 @@ export function ProductForm({
   const errorFor = (field: ProductDraftField) =>
     (editedSinceSubmit.has(field) ? undefined : errors[field]) ??
     externalErrors?.[field] ??
-    (markedFields?.includes(field) && !editedSinceLoad.has(field) ? MARKED_FIELD_ERROR : undefined);
+    ((markedFields?.includes(field) ||
+      (field === "platforms" && markedFields?.includes("platform"))) &&
+    !editedSinceLoad.has(field)
+      ? MARKED_FIELD_ERROR
+      : undefined);
 
   function save_draft_backup(version: DraftVersion, unsaved: boolean, form: HTMLFormElement): void {
     recovery.reconcile_save(version, unsaved, form);
@@ -299,6 +304,7 @@ export function ProductForm({
     setName(next.name ?? "");
     setSummary(next.summary ?? "");
     setDescription(next.description ?? "");
+    setPlatforms(next.platforms);
     setTechnologies(next.technologies);
     setMaturity(next.maturity ?? "");
     setSource(next.source ?? "");
@@ -369,12 +375,19 @@ export function ProductForm({
     }
   }
 
+  function togglePlatform(code: string, checked: boolean) {
+    setPlatforms((current) =>
+      checked ? [...current, code] : current.filter((value) => value !== code),
+    );
+  }
+
   function toggleTechnology(code: string, checked: boolean) {
     setTechnologies((current) =>
       checked ? [...current, code] : current.filter((value) => value !== code),
     );
   }
 
+  const platformsError = errorFor("platforms");
   const technologyLimitReached = technologies.length >= MAX_TECHNOLOGIES;
   const technologiesError = errorFor("technologies");
 
@@ -582,13 +595,38 @@ export function ProductForm({
           options={options.categories}
           error={errorFor("category")}
         />
-        <SelectField
-          label="Platform"
-          name="platform"
-          defaultValue={values?.platform ?? ""}
-          options={options.platforms}
-          error={errorFor("platform")}
-        />
+        {/* T-001 · AC-1.1.1-01/02: Platform çoklu seçim, en az 1 zorunlu. */}
+        <fieldset
+          id="platforms"
+          className={formStyles.field}
+          data-invalid={platformsError ? true : undefined}
+          aria-describedby={platformsError ? "platforms-error" : undefined}
+        >
+          <legend>Platform (en az bir tane seçin)</legend>
+          <div className={formStyles.options}>
+            {options.platforms.map((p) => {
+              const checked = platforms.includes(p.value);
+              return (
+                <label key={p.value} className={formStyles.check}>
+                  <input
+                    type="checkbox"
+                    name="platforms"
+                    value={p.value}
+                    checked={checked}
+                    onChange={(e) => togglePlatform(p.value, e.target.checked)}
+                  />
+                  {p.label}
+                </label>
+              );
+            })}
+          </div>
+          {platformsError ? (
+            <p id="platforms-error" className={formStyles.error}>
+              <WarningIcon size={16} />
+              <span>{platformsError}</span>
+            </p>
+          ) : null}
+        </fieldset>
         <SelectField
           label="Kaynak"
           name="source"
