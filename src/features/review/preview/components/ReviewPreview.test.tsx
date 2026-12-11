@@ -53,6 +53,7 @@ const base: ReviewPreviewData = {
     platform_label: "Web",
     partner_name: null,
     source_label: "Program",
+    sprint_name: null,
     technology_labels: ["React", "PostgreSQL"],
   },
   changed_fields: [],

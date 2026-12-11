@@ -14,6 +14,7 @@ import {
   type ChecklistLink,
   type TeamSummary,
 } from "@/shared/product-rules/submission-checklist";
+import { listStartedSprints } from "@/shared/sprints/queries";
 import { fail, ok, type Result } from "@/shared/result";
 import { normalizeRevisionLinks } from "@/shared/revision/revision-diff";
 import type {
@@ -94,7 +95,7 @@ function readDictionary(name: string, result: DictionaryResult) {
 
 type ContentWithoutLabels = Omit<
   PreviewContent,
-  "platform_label" | "partner_name" | "source_label" | "technology_labels"
+  "platform_label" | "partner_name" | "source_label" | "sprint_name" | "technology_labels"
 >;
 
 function toContent(values: RevisionValues): ContentWithoutLabels {
@@ -284,11 +285,13 @@ export async function getReviewPreview(productId: string): Promise<Result<Review
   const liveImageIds = new Map(row.product_images.map(({ storage_key, id }) => [storage_key, id]));
   const imageRows = [...checked.images].sort(byKindThenPosition);
 
-  // Platform, kaynak ve teknoloji etiketleri ile partner adı (vitrindeki getProductLabels ve
+  // Platform, kaynak, sprint ve teknoloji etiketleri ile partner adı (vitrindeki getProductLabels ve
   // listPublicProductTechnologies ile aynı davranış, #81, #102): yayına çıkacak değerlerle okunur;
-  // okunamazsa loglanır ve ProductDetail o bölümü çizmez (AC-2.2.1-03).
+  // okunamazsa loglanır ve ProductDetail o bölümü çizmez (AC-2.2.1-03). Sprint etiketi form ve
+  // kuyrukla aynı biçimde `shared/sprints` (`withSprintLabels`) ile üretilir; yalnız kaynak
+  // `sprint_case` ise okunur.
   // Program Ekibi okuması için platforms/partners RLS'i dev'de teyit bekliyor (README · T-019).
-  const [imageUrls, platformResult, partnerResult, sourceResult, technologyResult] =
+  const [imageUrls, platformResult, partnerResult, sourceResult, sprintsResult, technologyResult] =
     await Promise.all([
       signStorageKeys(
         supabase,
@@ -302,6 +305,9 @@ export async function getReviewPreview(productId: string): Promise<Result<Review
         : Promise.resolve(null),
       checked.source
         ? db.from("sources").select("label").eq("code", checked.source).maybeSingle()
+        : Promise.resolve(null),
+      checked.source === "sprint_case" && checked.sprint_id !== null
+        ? listStartedSprints(supabase)
         : Promise.resolve(null),
       checked.technologies.length > 0
         ? db.from("technologies").select("code, label").order("position")
@@ -319,6 +325,9 @@ export async function getReviewPreview(productId: string): Promise<Result<Review
   if (technologyResult?.error) {
     console.error("[review] getReviewPreview technologies:", technologyResult.error.message);
   }
+  const sprint_name = sprintsResult?.ok
+    ? sprintsResult.data.find((sprint) => sprint.id === checked.sprint_id)?.label.trim() || null
+    : null;
   // Sözlük sırasıyla; sözlükte olmayan kod ve boş etiket atlanır (vitrindeki gibi, #102).
   const selectedTechnologies = new Set(checked.technologies);
   const technology_labels = (technologyResult?.data ?? []).flatMap(({ code, label }) => {
@@ -342,6 +351,7 @@ export async function getReviewPreview(productId: string): Promise<Result<Review
         platform_label: platformResult?.data?.label ?? null,
         partner_name: partnerResult?.data?.name ?? null,
         source_label: sourceResult?.data?.label?.trim() || null,
+        sprint_name,
         technology_labels,
       },
       changed_fields,

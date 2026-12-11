@@ -13,7 +13,7 @@ vi.mock("@/lib/auth/permissions", () => ({
 }));
 
 type TableResult = { data: unknown; error: { message: string } | null };
-type Step = "select" | "eq" | "order" | "limit" | "in";
+type Step = "select" | "eq" | "lte" | "order" | "limit" | "in";
 type Builder = Record<Step, ReturnType<typeof vi.fn>> & {
   maybeSingle: ReturnType<typeof vi.fn>;
   then: PromiseLike<TableResult>["then"];
@@ -26,7 +26,7 @@ let builders: Record<string, Builder> = {};
 function builder(key: string): Builder {
   const result = () => results[key] ?? { data: [], error: null };
   const b = {} as Builder;
-  for (const step of ["select", "eq", "order", "limit", "in"] as const) {
+  for (const step of ["select", "eq", "lte", "order", "limit", "in"] as const) {
     b[step] = vi.fn(() => b);
   }
   b.maybeSingle = vi.fn(async () => result());
@@ -57,6 +57,7 @@ const productRow = {
   category: "web",
   platform: "web",
   source: "program",
+  sprint_id: null,
   partner_id: null,
   support_email: "destek@ornek.com",
   status: "pending_review",
@@ -246,6 +247,7 @@ describe("getReviewPreview · okuma", () => {
       platform_label: "Web",
       partner_name: null,
       source_label: "Program",
+      sprint_name: null,
       technology_labels: ["PostgreSQL", "React"],
     });
     expect(preview.changed_fields).toEqual([]);
@@ -427,6 +429,62 @@ describe("getReviewPreview · okuma", () => {
     expect(console.error).toHaveBeenCalledWith("[review] getReviewPreview technologies:", "rls");
   });
 
+  it("kaynak sprint_case ise sprint etiketi shared/sprints (withSprintLabels) ile okunur (AC-2.2.1-03)", async () => {
+    seed({
+      "marketplace.products": {
+        data: { ...productRow, source: "sprint_case", sprint_id: 2 },
+        error: null,
+      },
+      "ortak.sprints": {
+        data: [
+          {
+            id: 2,
+            name: "Sprint 1",
+            starts_on: "2026-11-01",
+            ends_on: "2026-11-14",
+            iterations: { name: "İterasyon 2" },
+          },
+          {
+            id: 1,
+            name: "Sprint 1",
+            starts_on: "2026-09-01",
+            ends_on: "2026-09-14",
+            iterations: { name: "İterasyon 1" },
+          },
+        ],
+        error: null,
+      },
+    });
+    const preview = await found();
+    expect(schema).toHaveBeenCalledWith("ortak");
+    expect(preview.content.sprint_name).toBe("Sprint 1 · İterasyon 2");
+  });
+
+  it("kaynak sprint_case değilse sprint_id olsa da ortak.sprints okunmaz ve sprint_name null olur", async () => {
+    seed({
+      "marketplace.products": {
+        data: { ...productRow, source: "partner_project", sprint_id: 4 },
+        error: null,
+      },
+    });
+    const preview = await found();
+    expect(builders["ortak.sprints"]).toBeUndefined();
+    expect(preview.content.sprint_name).toBeNull();
+  });
+
+  it("ortak.sprints okunamazsa önizleme açılır, sprint_name null kalır", async () => {
+    seed({
+      "marketplace.products": {
+        data: { ...productRow, source: "sprint_case", sprint_id: 4 },
+        error: null,
+      },
+      "ortak.sprints": { data: null, error: { message: "rls" } },
+    });
+    const preview = await found();
+    expect(preview.content.sprint_name).toBeNull();
+    expect(console.error).toHaveBeenCalledWith("[sprints] listStartedSprints:", "rls");
+  });
+
   it("sözlük okunamazsa önizleme açılır ve bağlantı etiketi boş kalır", async () => {
     seed({ "marketplace.link_types": { data: null, error: { message: "rls" } } });
     const preview = await found();
@@ -606,6 +664,46 @@ describe("getReviewPreview · revizyon (AC-2.2.1-04)", () => {
       technology_labels: ["Vue"],
     });
     expect(preview.changed_fields).toEqual(["source", "technologies"]);
+  });
+
+  it("bekleyen revizyonda sprint_id değiştiyse yeni sprint adı okunur ve sprint_id vurgulanır", async () => {
+    seed({
+      "marketplace.products": {
+        data: { ...publishedRow, source: "sprint_case", sprint_id: 3 },
+        error: null,
+      },
+      "marketplace.product_revisions": {
+        data: {
+          id: "rev-1",
+          status: "pending",
+          submitted_at: "2026-12-06T08:00:00Z",
+          changes: { sprint_id: 4 },
+        },
+        error: null,
+      },
+      "ortak.sprints": {
+        data: [
+          {
+            id: 4,
+            name: "Sprint 4",
+            starts_on: "2026-12-01",
+            ends_on: "2026-12-14",
+            iterations: { name: "İterasyon 1" },
+          },
+          {
+            id: 3,
+            name: "Sprint 3",
+            starts_on: "2026-11-15",
+            ends_on: "2026-11-30",
+            iterations: { name: "İterasyon 1" },
+          },
+        ],
+        error: null,
+      },
+    });
+    const preview = await found();
+    expect(preview.content.sprint_name).toBe("Sprint 4");
+    expect(preview.changed_fields).toEqual(["sprint_id"]);
   });
 
   it("revizyon okunamazsa hata mesajı döner", async () => {
