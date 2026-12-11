@@ -130,7 +130,9 @@ describe("ProductGridView", () => {
     const covers = new Map([[product.id, "https://example.test/kapak.webp"]]);
     const { container } = render(
       <ProductGridView
-        result={ok(page([{ ...product, platform: { code: "mobile", label: "Mobil" } }, second]))}
+        result={ok(
+          page([{ ...product, platforms: [{ code: "mobile", label: "Mobil" }] }, second]),
+        )}
         covers={covers}
       />,
     );

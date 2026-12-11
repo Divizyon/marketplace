@@ -9,7 +9,7 @@ const published: RevisionValues = {
   summary: "Kısa özet",
   description: "Uzun açıklama",
   category: "web",
-  platform: "web",
+  platforms: ["web"],
   source: "program",
   partner_id: null,
   sprint_id: null,
@@ -83,7 +83,7 @@ describe("buildRevisionPreview", () => {
 
 describe("fieldsNotOnPage", () => {
   const page = {
-    platform_label: "Web",
+    platform_labels: ["Web"],
     source_label: "Program",
     partner_name: "Örnek Partner",
     technology_labels: ["React"],
@@ -101,12 +101,12 @@ describe("fieldsNotOnPage", () => {
   it("etiketsiz platform, kaynak, partner ve teknolojiler de sayfada görünmez", () => {
     expect(
       fieldsNotOnPage({
-        platform_label: null,
+        platform_labels: [],
         source_label: null,
         partner_name: null,
         technology_labels: [],
         has_visible_images: false,
       }),
-    ).toEqual(["platform", "source", "partner_id", "technologies", "images"]);
+    ).toEqual(["platforms", "source", "partner_id", "technologies", "images"]);
   });
 });

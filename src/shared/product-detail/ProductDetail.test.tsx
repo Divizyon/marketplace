@@ -153,15 +153,16 @@ describe("ProductDetail", () => {
     const { container } = render(
       <ProductDetail
         product={base}
-        platform_label="Web"
+        platform_labels={["Web", "Mobil"]}
         partner_name="Örnek Partner"
-        highlightedFields={["platform", "partner_id"]}
+        highlightedFields={["platforms", "partner_id"]}
       />,
     );
     const highlighted = [...container.querySelectorAll('[data-highlighted="true"]')].map((el) =>
       el.getAttribute("data-field"),
     );
-    expect(highlighted).toEqual(["platform", "partner_id"]);
+    expect(highlighted).toEqual(["platforms", "partner_id"]);
+    expect(screen.getByText("Platform").nextElementSibling).toHaveTextContent("Web · Mobil");
   });
 
   it("kaynak verilince satırını gösterir ve vurgulanabilir; verilmezse çizmez (AC-2.2.1-03)", () => {
@@ -265,7 +266,7 @@ describe("ProductDetail", () => {
         links={[{ link_type: "docs", title: "Belgeler", url: "https://ornek.com/belge" }]}
         members={[{ user_id: "u1", name: "Deneme Kişi", project_role_label: null }]}
         support_email="destek@ornek.com"
-        highlightedFields={["name", "links", "members", "platform", "technologies", "images"]}
+        highlightedFields={["name", "links", "members", "platforms", "technologies", "images"]}
       />,
     );
 

@@ -76,7 +76,7 @@ const COMPLETE_PRODUCT = {
     summary: "Sentetik test ürünü için yeterince uzun özet.",
     description: "a".repeat(300),
     category: "education",
-    platform: "web",
+    platforms: "web",
     source: "sprint_case",
     slug: "ornek-urun",
     partner_id: null,

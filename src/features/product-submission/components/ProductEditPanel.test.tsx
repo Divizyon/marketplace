@@ -55,7 +55,7 @@ const EMPTY_VALUES: ProductDraft = {
   summary: null,
   description: null,
   category: null,
-  platform: null,
+  platforms: [],
   source: null,
   slug: null,
   partner_id: null,
@@ -70,7 +70,7 @@ const COMPLETE_VALUES: ProductDraft = {
   summary: "Sentetik test ürünü için yeterince uzun özet.",
   description: "a".repeat(300),
   category: "education",
-  platform: "web",
+  platforms: ["web"],
   source: "other",
   slug: "ornek-urun",
 };

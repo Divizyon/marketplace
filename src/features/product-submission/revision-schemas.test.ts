@@ -113,7 +113,7 @@ describe("toRevisionValues", () => {
       summary: "Özet",
       description: "Açıklama",
       category: "c",
-      platform: "p",
+      platforms: ["p"],
       source: "s",
       slug: "adres",
       partner_id: null,

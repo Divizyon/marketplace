@@ -84,7 +84,7 @@ describe("load_showcase_grid · hız (AC-3.4.2-02, TS-F3.4-012)", () => {
               summary: "Özet",
               category: "web",
               maturity: "beta",
-              platform: { code: "ios", label: "iOS" },
+              platforms: [{ code: "ios", label: "iOS" }],
             },
           ],
           hasNextPage: false,

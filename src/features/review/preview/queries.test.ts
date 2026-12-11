@@ -100,7 +100,14 @@ const problems = (preview: Preview) =>
 function seed(overrides: Record<string, TableResult> = {}) {
   results = {
     "marketplace.products": { data: productRow, error: null },
-    "marketplace.platforms": { data: { label: "Web" }, error: null },
+    "marketplace.product_platforms": { data: [{ platform_code: "web" }], error: null },
+    "marketplace.platforms": {
+      data: [
+        { code: "web", label: "Web" },
+        { code: "mobile", label: "Mobil" },
+      ],
+      error: null,
+    },
     "marketplace.partners": { data: { name: "Örnek Partner" }, error: null },
     "marketplace.sources": { data: { label: "Program" }, error: null },
     // Sözlük sırası (position); ürünün kodları farklı sırada, "vue" üründe yok.
@@ -243,7 +250,7 @@ describe("getReviewPreview · okuma", () => {
       category: "web",
       support_email: "destek@ornek.com",
       video_url: "https://www.youtube.com/watch?v=abcdefghijk",
-      platform_label: "Web",
+      platform_labels: ["Web"],
       partner_name: null,
       source_label: "Program",
       technology_labels: ["PostgreSQL", "React"],
@@ -283,7 +290,7 @@ describe("getReviewPreview · okuma", () => {
       "summary",
       "description",
       "category",
-      "platform",
+      "platforms",
       "source",
       "slug",
       "links",
@@ -367,11 +374,11 @@ describe("getReviewPreview · okuma", () => {
     expect(problems(await found())).toEqual([["slug", "missing", "Sayfa adresi zorunludur."]]);
   });
 
-  it("platform etiketi okunur; partner yoksa partner okunmaz", async () => {
+  it("platform etiketleri sözlük sırasıyla okunur; partner yoksa partner okunmaz", async () => {
     const preview = await found();
-    expect(builders["marketplace.platforms"].eq).toHaveBeenCalledWith("code", "web");
+    expect(builders["marketplace.platforms"].order).toHaveBeenCalledWith("position");
     expect(builders["marketplace.partners"]).toBeUndefined();
-    expect(preview.content.platform_label).toBe("Web");
+    expect(preview.content.platform_labels).toEqual(["Web"]);
     expect(preview.content.partner_name).toBeNull();
     expect(preview.has_partner).toBe(false);
   });
@@ -386,7 +393,7 @@ describe("getReviewPreview · okuma", () => {
       "marketplace.partners": { data: null, error: { message: "rls" } },
     });
     const preview = await found();
-    expect(preview.content.platform_label).toBeNull();
+    expect(preview.content.platform_labels).toEqual([]);
     expect(preview.content.partner_name).toBeNull();
     // Partner adı okunamasa da onay kutusu kimliğe göre zorunlu kalır (T-020).
     expect(preview.has_partner).toBe(true);
@@ -567,20 +574,26 @@ describe("getReviewPreview · revizyon (AC-2.2.1-04)", () => {
           id: "rev-1",
           status: "pending",
           submitted_at: "2026-12-06T08:00:00Z",
-          changes: { platform: "mobile", partner_id: PARTNER_ID },
+          changes: { platforms: ["mobile"], partner_id: PARTNER_ID },
         },
         error: null,
       },
-      "marketplace.platforms": { data: { label: "Mobil" }, error: null },
+      "marketplace.platforms": {
+        data: [
+          { code: "web", label: "Web" },
+          { code: "mobile", label: "Mobil" },
+        ],
+        error: null,
+      },
     });
     const preview = await found();
-    expect(builders["marketplace.platforms"].eq).toHaveBeenCalledWith("code", "mobile");
+    expect(builders["marketplace.platforms"].order).toHaveBeenCalledWith("position");
     expect(builders["marketplace.partners"].eq).toHaveBeenCalledWith("id", PARTNER_ID);
     expect(preview.content).toMatchObject({
-      platform_label: "Mobil",
+      platform_labels: ["Mobil"],
       partner_name: "Örnek Partner",
     });
-    expect(preview.changed_fields).toEqual(["platform", "partner_id"]);
+    expect(preview.changed_fields).toEqual(["platforms", "partner_id"]);
     // Yayına çıkacak değerde partner var: onayda partner onay kutusu zorunlu.
     expect(preview.has_partner).toBe(true);
   });
