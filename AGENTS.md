@@ -32,8 +32,6 @@ Bu konularda varsayım yapma, sor.
 - Profil görünürlük izni ve "Marketplace profili" (tanımlı değil)
 - Ürün ekibine ve yeni Ürün Sahibi'ne giden bildirimlerin kanalı; Slack kanalı
 - İşlem geçmişinin hangi ekranda ve kime gösterileceği
-- Ürünün hangi ekiple açılacağı (birden fazla ekipteki katılımcı); ekip ve sprint alanları ortak şemayı bekliyor
-- `pizle_*_v1` görünümlerinin alanları ve kolon isimlendirmesi (Squad 04 ile)
 - Sahipsiz görsel dosyalarının Storage'dan temizliği
 
 ### Alan sözlüğü
@@ -45,7 +43,7 @@ Kodda yalnızca İngilizce karşılık kullanılır. Tüm adlar İngilizce snake
 | Ürün | `product` | Ürün ekibinin kaydettiği kayıt |
 | Ürün ekibi | `product_members` | Ürüne eklenen katılımcılar (`user_id`, proje rolü, Ürün Sahibi işareti) |
 | Ürün Sahibi | `is_owner` | Ürünü oluşturan ya da sahipliği devralan üye |
-| Ekip | açık | Ürünü oluşturan program ekibi; alan adı ve yeri ortak şemayı bekliyor (Açık konular) |
+| Ekip (squad) | `marketplace.teams` · `products.team_id` | Ürün oluşturulurken bir kez atanır; oluşturanın tek aktif squad'ı varsa otomatik, yoksa boş kalır ve Program Ekibi doldurur. Ürün ekibi (`product_members`) ayrı kavramdır; Program İzleme görünümünde ekip yoktur (Veri #208) |
 | Program Ekibi | `program_team` | Ürünleri inceleyip yayımlayan sistem rolü |
 | İnceleme kuyruğu | `review_queue` | İncelemeye gönderilmiş başvurular ve revizyonlar |
 | İncelemeye gönderim | `submission` | Ürünün Program Ekibi'ne gönderilmesi |
@@ -182,7 +180,7 @@ Dört squad paylaşır.
 - Şemalar: `ortak` · `gunluk` · `degerlendirme` · `marketplace` · `izleme`. Marketplace yalnızca `marketplace` şemasına yazar.
 - **Şema değişiklikleri, migration'lar, RLS politikaları, indeksler ve Storage bucket'ları** `divizyon-veri` reposunda PR ile yapılır. Görev şema değişikliği gerektiriyorsa dur, kullanıcıya bildir ve PR özetinde "Migration gerekiyor" olarak belirt.
 - Gereken migration `demo`'ya çıkmadan, onu kullanan kod `main`'e (demoya) taşınmaz. Kod, henüz var olmayan bir tabloya veya kolona bağlıysa bunu açıkça yaz.
-- Program İzleme Marketplace verisini yalnızca `pizle_*_v1` görünümlerinden okur. Bu görünümlerin beslendiği alanları değiştiren bir iş görürsen kullanıcıyı uyar.
+- Program İzleme Marketplace verisini yalnızca `pizle_marketplace_v1` ve `pizle_marketplace_maturity_history_v1` görünümlerinden, sunucuda `service_role` ile okur; API, `since` uç noktası ve anahtar yoktur. Bu görünümlerin beslendiği alanları değiştiren bir iş görürsen kullanıcıyı uyar.
 - `dev` veritabanı ortaktır: yalnızca **sentetik veri** kullan.
 
 ### Dizayn
