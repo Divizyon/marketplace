@@ -19,7 +19,20 @@ describe("ProductCard", () => {
 
     expect(screen.getByRole("heading", { name: "Örnek Ürün" })).toBeInTheDocument();
     expect(screen.getByText("Beta")).toBeInTheDocument();
-    expect(screen.getByRole("link")).toHaveAttribute("href", "/showcase/ornek-urun");
+    expect(screen.getByRole("link", { name: /ürününü incele/ })).toHaveAttribute(
+      "href",
+      "/showcase/ornek-urun",
+    );
+  });
+
+  it("kategori etiketi o kategoriyle filtreleyen bağlantıdır, olgunluk etiketi değildir", () => {
+    render(<ProductCard product={product} />);
+
+    expect(screen.getByRole("link", { name: /Web kategorisindeki/ })).toHaveAttribute(
+      "href",
+      "/?category=Web",
+    );
+    expect(screen.queryByRole("link", { name: /Beta/ })).not.toBeInTheDocument();
   });
 
   it("olgunluk seçilmemişse rozet göstermez", () => {

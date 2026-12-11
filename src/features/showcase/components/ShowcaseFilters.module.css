@@ -29,25 +29,100 @@
   transform: scaleY(1);
 }
 
-/* Filtre çubuğu: zemin --color-panel, kenarlık, --radius. */
+/*
+ * Filtre paneli: her grup bir satır (solda ad, sağda seçenekler). Seçenekler onay kutusu listesi
+ * yerine seçilebilir hap düğmeleridir; panel sütunlara bölünüp aşağı uzamaz, grup sayısı kadar
+ * satır tutar. Onay kutuları DOM'da kalır (klavye, ekran okuyucu, JavaScript'siz gönderim).
+ */
 .bar {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-  gap: var(--space-4);
-  padding: var(--space-3) var(--space-4);
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-2) var(--space-6);
   background: var(--color-panel);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-lg);
 }
 
-/* Menü zemininde yardım metni --color-text-muted kalır (kontrast 4.5:1). */
-.group {
-  gap: var(--space-1);
+/* Satır: ad solda sabit genişlikte kayar (float), seçenekler yanında sarılır. */
+.bar > .group {
+  display: flow-root;
+  gap: 0;
+  padding: var(--space-4) 0;
+}
+/* Ayırıcı alt çizgidir: üst çizgi olsaydı fieldset başlığı (legend) çizginin üstüne oturur ve onu keserdi. */
+.bar > .group:not(:last-child) {
+  border-bottom: 1px solid var(--color-border);
+}
+.group > legend {
+  float: left;
+  width: calc(var(--space-12) * 3);
+  padding-top: var(--space-2);
+  color: var(--color-text-muted);
+}
+/* Yardım metni seçeneklerin üstünde, adın yanında. */
+.group > p {
+  margin-left: calc(var(--space-12) * 3);
+  margin-bottom: var(--space-2);
 }
 
 .options {
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-left: calc(var(--space-12) * 3);
+}
+
+/* Seçenek: onay kutusu görünmez ama etiketin tamamını kaplar; seçili olan amber halkalı ve noktalı. */
+.chip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-4);
+  background: var(--color-card);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+  font-weight: 500;
+  line-height: 1.4;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background var(--duration-fast) var(--ease),
+    color var(--duration-fast) var(--ease);
+}
+.chip input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.chip:hover {
+  background: var(--color-tint-solid);
+  color: var(--color-text);
+}
+.chip:has(input:checked) {
+  background: var(--color-tint-solid);
+  border-color: var(--color-accent);
+  box-shadow: inset 0 0 0 1px var(--color-accent);
+  color: var(--color-text);
+  font-weight: 600;
+}
+/* Seçili olduğu yalnızca renkle değil, baştaki noktayla da anlaşılır. */
+.chip:has(input:checked)::before {
+  content: "";
+  width: var(--space-2);
+  height: var(--space-2);
+  border-radius: var(--radius-full);
+  background: var(--color-accent);
+}
+.chip:has(input:focus-visible) {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 2px;
 }
 
 .sort {
@@ -57,8 +132,18 @@
   align-items: center;
   gap: var(--space-2);
 }
+/* Filtreler düğmesiyle aynı yükseklik ve yazı ölçüsü; etiket ikincil. */
+.sort > label {
+  color: var(--color-text-muted);
+  font-size: var(--text-body);
+  font-weight: 500;
+}
 .sort select {
   width: auto;
+  min-height: 42px;
+  padding: 0 var(--space-3) 0 var(--space-4);
+  font-size: var(--text-body);
+  font-weight: 500;
 }
 
 .status {
@@ -67,7 +152,18 @@
 
 @media (max-width: 680px) {
   .bar {
-    grid-template-columns: 1fr;
+    padding: var(--space-1) var(--space-4);
+  }
+  /* Dar ekranda ad seçeneklerin üstüne geçer. */
+  .group > legend {
+    float: none;
+    width: auto;
+    padding-top: 0;
+    margin-bottom: var(--space-2);
+  }
+  .group > p,
+  .options {
+    margin-left: 0;
   }
   .sort > label {
     position: absolute;

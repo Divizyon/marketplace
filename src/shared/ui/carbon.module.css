@@ -5,11 +5,11 @@
 .carbon::before {
   content: "";
   position: absolute;
-  left: calc(var(--radius) * 0.25);
-  top: 20%;
-  bottom: 20%;
-  width: 4px;
-  border-radius: 2px;
+  left: calc(var(--radius) * 0.5);
+  top: 28%;
+  bottom: 28%;
+  width: 3px;
+  border-radius: var(--radius-full);
   background: var(--color-accent);
   transform: scaleY(0);
   transition: transform var(--duration-fast) var(--ease);

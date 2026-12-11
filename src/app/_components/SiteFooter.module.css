@@ -18,6 +18,8 @@
 }
 
 .logo {
+  -webkit-user-drag: none;
+  user-select: none;
   height: 18px;
   width: auto;
   color: var(--color-logo);

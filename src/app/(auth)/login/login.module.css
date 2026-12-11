@@ -1,0 +1,7 @@
+/* Giriş kartı: Form şablonu, kart yüzeyinde ve dar sütunda (DESIGN.md · Sayfa şablonları · Form). */
+.card {
+  composes: box from "@/shared/ui/layout.module.css";
+  gap: var(--space-6);
+  max-width: 480px;
+  margin: var(--space-8) auto 0;
+}

@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { canCreateProduct } from "@/lib/auth/permissions";
 import { requireUser } from "@/lib/auth/session";
 import { MyProducts } from "@/features/product-submission/components/MyProducts";
+import { LoadingBlock } from "@/shared/ui/LoadingBlock";
 import layout from "@/shared/ui/layout.module.css";
 
 export const metadata: Metadata = { title: "Ürünlerim" };
@@ -20,7 +21,7 @@ export default function MyProductsPage({
   return (
     <section className={layout.stack_loose}>
       <h1>Ürünlerim</h1>
-      <Suspense fallback={<p className={layout.muted}>Yükleniyor…</p>}>
+      <Suspense fallback={<LoadingBlock label="Yükleniyor…" />}>
         <Content searchParams={searchParams} />
       </Suspense>
     </section>

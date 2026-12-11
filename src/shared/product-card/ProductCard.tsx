@@ -1,6 +1,9 @@
+import Link from "next/link";
 import type { ReactNode } from "react";
 import badge from "@/shared/ui/badge.module.css";
 import { MATURITY_LABELS, type Maturity } from "@/shared/product-status";
+import { CardText } from "./CardText";
+import { CoverImage } from "./CoverImage";
 import styles from "./ProductCard.module.css";
 
 /** Kartta gösterilen platform: sözlük kodu ve görünen etiketi. */
@@ -41,24 +44,18 @@ export const productCardOverlayClass = styles.overlay;
 export function ProductCard({
   product,
   overlay,
+  categoryHref,
 }: {
   product: ProductCardData;
   overlay?: ReactNode;
+  /** Verilirse kategori etiketi bu adrese giden bağlantı olur (vitrin: kategoriyle filtre). */
+  categoryHref?: string;
 }) {
   const initial = product.name.trim().charAt(0).toLocaleUpperCase("tr-TR");
   return (
     <div className={styles.card} data-card="">
       {product.coverUrl === undefined ? null : product.coverUrl ? (
-        // İmzalı URL kısa ömürlü ve dış kaynaklı: next/image optimizasyonu kullanılmaz.
-        // Ürün adı başlıkta okunduğu için görsel süs olarak işaretlenir.
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={product.coverUrl}
-          alt=""
-          loading="lazy"
-          className={styles.media}
-          data-card-media=""
-        />
+        <CoverImage src={product.coverUrl} initial={initial} />
       ) : (
         <div
           aria-hidden="true"
@@ -72,7 +69,19 @@ export function ProductCard({
       <div className={styles.body} data-card-body="">
         {product.category || product.maturity ? (
           <p className={badge.badges} data-card-meta="">
-            {product.category ? <span className={badge.badge}>{product.category}</span> : null}
+            {product.category ? (
+              categoryHref ? (
+                <Link
+                  href={categoryHref}
+                  className={`${badge.badge} ${styles.tag}`}
+                  aria-label={`${product.category} kategorisindeki ürünleri listele`}
+                >
+                  {product.category}
+                </Link>
+              ) : (
+                <span className={badge.badge}>{product.category}</span>
+              )
+            ) : null}
             {product.maturity ? (
               <span className={`${badge.badge} ${badge.accent}`}>
                 {MATURITY_LABELS[product.maturity]}
@@ -80,12 +89,12 @@ export function ProductCard({
             ) : null}
           </p>
         ) : null}
-        <h3 className={styles.name} data-card-name="">
+        <CardText as="h3" className={styles.name} data-card-name="">
           {product.name}
-        </h3>
-        <p className={styles.summary} data-card-meta="">
+        </CardText>
+        <CardText as="p" className={styles.summary} data-card-meta="">
           {product.summary}
-        </p>
+        </CardText>
         {product.platform ? (
           <p className={styles.footer} data-card-meta="">
             <span title={`Platform: ${product.platform.label}`}>

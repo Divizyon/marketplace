@@ -34,7 +34,7 @@ function Stage({ stage, data }: { stage: (typeof MAIN_FLOW)[number]; data: Statu
         {rejected ? (
           <>
             {" "}
-            <span className={`${badge.badge} ${styles.badge_danger}`}>Geri Çevrildi</span>
+            <span className={`${badge.badge} ${badge.danger}`}>Geri Çevrildi</span>
           </>
         ) : null}
       </span>
@@ -97,7 +97,7 @@ export function StatusBar({ data }: { data: StatusBarData }) {
 
       {isUnpublished || status === "archived" ? (
         <p className={styles.side}>
-          <span className={isUnpublished ? `${badge.badge} ${styles.badge_danger}` : badge.badge}>
+          <span className={isUnpublished ? `${badge.badge} ${badge.danger}` : badge.badge}>
             <span aria-hidden="true">{isUnpublished ? "✕" : "▣"}</span>{" "}
             {PRODUCT_STATUS_LABELS[status]}
           </span>
