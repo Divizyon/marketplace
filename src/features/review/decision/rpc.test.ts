@@ -5,6 +5,7 @@ vi.mock("server-only", () => ({}));
 
 const {
   call_approve_product_revision,
+  call_get_product_notification_recipients,
   call_publish_product,
   call_reject_product,
   call_reject_product_revision,
@@ -16,7 +17,7 @@ const error = (code: string) =>
   ({ code, message: `hata ${code}`, details: "", hint: "", name: "" }) as unknown as PostgrestError;
 
 // PostgREST sorgu kurucusu gibi: `await` edilebilir, `setHeader` zincirlenir.
-let response: { data: string | null; error: ReturnType<typeof error> | null };
+let response: { data: unknown; error: ReturnType<typeof error> | null };
 const setHeader = vi.fn();
 const builder = {
   setHeader: (...args: unknown[]) => {
@@ -120,5 +121,23 @@ describe("RPC sarmalayıcıları", () => {
     expect(rpc).toHaveBeenNthCalledWith(1, "reject_product", expect.any(Object));
     expect(rpc).toHaveBeenNthCalledWith(2, "reject_product_revision", expect.any(Object));
     expect(setHeader).not.toHaveBeenCalled();
+  });
+
+  it("get_product_notification_recipients: kanıt başlığıyla çağrılır ve listeyi döner", async () => {
+    const recipients = [
+      { user_id: "u1", email: "sahip@example.test", name: "Ürün", surname: "Sahibi" },
+    ];
+    response = { data: recipients, error: null };
+    await expect(
+      call_get_product_notification_recipients(supabase, PRODUCT_ID, '{"purpose":"recipients"}'),
+    ).resolves.toEqual({ ok: true, recipients });
+    expect(schema).toHaveBeenCalledWith("marketplace");
+    expect(rpc).toHaveBeenCalledWith("get_product_notification_recipients", {
+      p_product_id: PRODUCT_ID,
+    });
+    expect(setHeader).toHaveBeenCalledWith(
+      "x-marketplace-approval-proof",
+      '{"purpose":"recipients"}',
+    );
   });
 });

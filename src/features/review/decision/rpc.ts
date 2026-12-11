@@ -46,12 +46,25 @@ export type RejectProductRevisionArgs = {
   p_reason: string;
   p_rejected_fields: string[] | null;
 };
+export type NotificationRecipient = {
+  user_id: string;
+  email: string;
+  name: string;
+  surname: string;
+};
+export type GetProductNotificationRecipientsArgs = {
+  p_product_id: string;
+};
 
 type DecisionFunctions = {
   publish_product: { Args: PublishProductArgs; Returns: string | null };
   approve_product_revision: { Args: ApproveProductRevisionArgs; Returns: string | null };
   reject_product: { Args: RejectProductArgs; Returns: string | null };
   reject_product_revision: { Args: RejectProductRevisionArgs; Returns: string | null };
+  get_product_notification_recipients: {
+    Args: GetProductNotificationRecipientsArgs;
+    Returns: NotificationRecipient[];
+  };
 };
 
 type DatabaseWithDecisionFunctions = Omit<Database, "marketplace"> & {
@@ -142,4 +155,24 @@ export async function call_reject_product_revision(
 ): Promise<DecisionResult> {
   const { data, error } = await marketplace(supabase).rpc("reject_product_revision", args);
   return to_decision_result(data, error);
+}
+
+export type NotificationRecipientsResult =
+  | { ok: true; recipients: NotificationRecipient[] }
+  | { ok: false; error: PostgrestError };
+
+/**
+ * Bildirim alıcıları: yalnızca sunucunun `purpose: "recipients"` kanıt başlığıyla çağrılır.
+ * Adresler istemciye hiç dönmez.
+ */
+export async function call_get_product_notification_recipients(
+  supabase: ServerClient,
+  product_id: string,
+  proof: string,
+): Promise<NotificationRecipientsResult> {
+  const { data, error } = await marketplace(supabase)
+    .rpc("get_product_notification_recipients", { p_product_id: product_id })
+    .setHeader(APPROVAL_PROOF_HEADER, proof);
+  if (error) return { ok: false, error };
+  return { ok: true, recipients: Array.isArray(data) ? data : [] };
 }

@@ -86,7 +86,13 @@ export async function publish_product(
     },
     proof,
   );
-  return finish_approval(result, input.data.id, { kind: "published", product_id: input.data.id });
+  return finish_approval(result, input.data.id, {
+    kind: "published",
+    product_id: input.data.id,
+    actor_id: user.id,
+    product_name: product.name ?? null,
+    product_slug: product.slug ?? null,
+  });
 }
 
 /**
@@ -153,6 +159,9 @@ export async function approve_product_revision(
   return finish_approval(result, revision.product_id, {
     kind: "revision_approved",
     product_id: revision.product_id,
+    actor_id: user.id,
+    product_name: revision.product_name ?? null,
+    product_slug: revision.product_slug ?? null,
     revision_id: input.data.id,
   });
 }
