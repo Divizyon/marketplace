@@ -375,7 +375,13 @@ describe("reject_product", () => {
     expect(serverEnv).not.toHaveBeenCalled(); // ret anahtara bağlı değil
     expect(checkLink).not.toHaveBeenCalled();
     await afterTasks[0]();
-    expect(notify_decision).toHaveBeenCalledWith({ kind: "rejected", product_id: PRODUCT_ID });
+    expect(notify_decision).toHaveBeenCalledWith({
+      kind: "rejected",
+      product_id: PRODUCT_ID,
+      actor_id: USER_ID,
+      reason: REASON,
+      rejected_fields: ["name", "technologies"],
+    });
   });
 
   it("anahtar yokken de ret çalışır", async () => {

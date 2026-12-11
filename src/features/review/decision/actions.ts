@@ -178,7 +178,7 @@ export async function reject_product(
   _state: DecisionState,
   payload: RejectionPayload,
 ): Promise<DecisionState> {
-  await requireUser();
+  const user = await requireUser();
   await requireProgramTeam();
   if (!(await canDecideMarketplaceProducts())) return { error: M.forbidden };
 
@@ -201,6 +201,9 @@ export async function reject_product(
   return finish_rejection(result, input.data.id, "reject_product", {
     kind: "rejected",
     product_id: input.data.id,
+    actor_id: user.id,
+    reason: input.data.reason,
+    rejected_fields: input.data.rejected_fields,
   });
 }
 
@@ -214,7 +217,7 @@ export async function reject_product_revision(
   _state: DecisionState,
   payload: RejectionPayload,
 ): Promise<DecisionState> {
-  await requireUser();
+  const user = await requireUser();
   await requireProgramTeam();
   if (!(await canDecideMarketplaceProducts())) return { error: M.forbidden };
 
@@ -230,6 +233,8 @@ export async function reject_product_revision(
   const candidate = await get_revision_candidate(input.data.id);
   const product_id =
     candidate.ok && candidate.data.kind === "found" ? candidate.data.product_id : null;
+  const product_name =
+    candidate.ok && candidate.data.kind === "found" ? (candidate.data.product_name ?? null) : null;
   if (product_id && (await isProductMember(product_id))) return own_team(product_id);
 
   const supabase = await createClient();
@@ -242,7 +247,11 @@ export async function reject_product_revision(
   return finish_rejection(result, product_id, "reject_product_revision", {
     kind: "revision_rejected",
     product_id: product_id ?? "",
+    actor_id: user.id,
+    product_name,
     revision_id: input.data.id,
+    reason: input.data.reason,
+    rejected_fields: input.data.rejected_fields,
   });
 }
 

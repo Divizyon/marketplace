@@ -3,7 +3,7 @@ import { optionalServerEnv } from "@/lib/env";
 import { createClient } from "@/lib/supabase/server";
 import { create_email_sender, type EmailSender } from "./email";
 import { get_email_config, type EmailConfig } from "./email-config";
-import { build_approval_email } from "./email-templates";
+import { build_approval_email, build_rejection_email } from "./email-templates";
 import { build_recipients_proof, is_usable_approval_proof_key } from "./proof";
 import { get_product_notification_meta } from "./queries";
 import { call_get_product_notification_recipients } from "./rpc";
@@ -20,10 +20,10 @@ export type DecisionEvent =
   | {
       kind: "rejected" | "revision_rejected";
       product_id: string;
-      actor_id?: string;
+      actor_id: string;
       product_name?: string | null;
       revision_id?: string;
-      reason?: string;
+      reason: string;
       rejected_fields?: string[] | null;
     };
 
@@ -34,7 +34,7 @@ export type NotifyDependencies = {
 };
 
 /**
- * Karar bildirimi (T-020): durum geçişi veritabanına yazıldıktan sonra çağrılır;
+ * Karar bildirimi (T-020 / T-021): durum geçişi veritabanına yazıldıktan sonra çağrılır;
  * hatası geçişi geri almaz, yalnız kaydedilir. E-posta adresleri yalnızca sunucu kanıtıyla
  * `get_product_notification_recipients` RPC'sinden okunur ve istemciye hiç dönmez.
  */
@@ -42,11 +42,6 @@ export async function notify_decision(
   event: DecisionEvent,
   deps: NotifyDependencies = {},
 ): Promise<void> {
-  if (event.kind === "rejected" || event.kind === "revision_rejected") {
-    console.info("[review] ret e-posta bildirimi henüz bağlı değil:", event.kind, event.product_id);
-    return;
-  }
-
   if (!event.product_id || !event.actor_id) {
     console.warn("[review] decision_notify_missing_context:", event.kind, event.product_id);
     return;
@@ -84,8 +79,12 @@ export async function notify_decision(
   }
 
   let product_name = event.product_name ?? null;
-  let product_slug = event.product_slug ?? null;
-  if (!product_name || !product_slug) {
+  let product_slug =
+    event.kind === "published" || event.kind === "revision_approved"
+      ? (event.product_slug ?? null)
+      : null;
+  const needs_slug = event.kind === "published" || event.kind === "revision_approved";
+  if (!product_name || (needs_slug && !product_slug)) {
     const meta = await get_product_notification_meta(event.product_id);
     if (meta) {
       product_name = product_name ?? meta.name;
@@ -95,12 +94,22 @@ export async function notify_decision(
 
   const config = deps.config ?? get_email_config();
   const sender = deps.sender ?? create_email_sender(config);
-  const content = build_approval_email({
-    kind: event.kind,
-    product_name,
-    product_slug,
-    app_url: config.app_url,
-  });
+  const content =
+    event.kind === "published" || event.kind === "revision_approved"
+      ? build_approval_email({
+          kind: event.kind,
+          product_name,
+          product_slug,
+          app_url: config.app_url,
+        })
+      : build_rejection_email({
+          kind: event.kind,
+          product_id: event.product_id,
+          product_name,
+          reason: event.reason,
+          rejected_fields: event.rejected_fields,
+          app_url: config.app_url,
+        });
 
   await Promise.allSettled(
     recipients_result.recipients.map((recipient) =>

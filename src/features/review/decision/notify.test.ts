@@ -147,3 +147,74 @@ describe("notify_decision · onay bildirimleri (T-020)", () => {
     expect(console.error).toHaveBeenCalled();
   });
 });
+
+describe("notify_decision · ret bildirimleri (T-021)", () => {
+  it("başvuru reddinde gerekçe ve işaretli alanlarla tüm üyelere e-posta gönderir", async () => {
+    const send = vi.fn().mockResolvedValue({ status: "sent" });
+
+    await notify_decision(
+      {
+        kind: "rejected",
+        product_id: PRODUCT_ID,
+        actor_id: ACTOR_ID,
+        reason: "Ekran görüntüleri güncel arayüzle uyuşmuyor.",
+        rejected_fields: ["description", "links"],
+      },
+      {
+        sender: { send },
+        config: {
+          resend_api_key: "re_test",
+          from: "no-reply@example.test",
+          allowlist: new Set(),
+          app_url: "https://marketplace.divizyon.dev",
+          is_production: true,
+        },
+      },
+    );
+
+    expect(get_product_notification_meta).toHaveBeenCalledWith(PRODUCT_ID);
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(send).toHaveBeenCalledWith(
+      expect.objectContaining({
+        to: "sahip@example.test",
+        subject: "Ürününüz geri çevrildi: Test Ürünü",
+      }),
+    );
+    const body = send.mock.calls[0][0].text as string;
+    expect(body).toContain("Ekran görüntüleri güncel arayüzle uyuşmuyor.");
+    expect(body).toContain("Bağlantılar");
+    expect(body).toContain(`https://marketplace.divizyon.dev/products/${PRODUCT_ID}`);
+  });
+
+  it("revizyon reddinde ayrı metinle gönderir", async () => {
+    const send = vi.fn().mockResolvedValue({ status: "sent" });
+
+    await notify_decision(
+      {
+        kind: "revision_rejected",
+        product_id: PRODUCT_ID,
+        actor_id: ACTOR_ID,
+        product_name: "Test Ürünü",
+        revision_id: "00000000-0000-4000-8000-000000000021",
+        reason: "Revizyondaki açıklama eksik.",
+        rejected_fields: null,
+      },
+      {
+        sender: { send },
+        config: {
+          resend_api_key: undefined,
+          from: undefined,
+          allowlist: new Set(),
+          app_url: undefined,
+          is_production: true,
+        },
+      },
+    );
+
+    expect(send).toHaveBeenCalledWith(
+      expect.objectContaining({
+        subject: "Ürün güncellemeniz geri çevrildi: Test Ürünü",
+      }),
+    );
+  });
+});
