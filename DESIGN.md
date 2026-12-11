@@ -597,7 +597,7 @@ Ekibin kendi adlandırması; IBM Carbon ile ilgisi yoktur. Divizyon uygulamasın
 
 - **Hover:** Arka plan `--color-tint` ile hafifçe renklenir ve solda dikey bir çizgi belirir.
 - **Seçili / aktif:** Aynı görünüm kalıcıdır (ör. menüde bulunulan sayfa).
-- **Çizgi:** 4px genişlik, yüksekliğin %60'ı (üstten ve alttan %20), `border-radius: 2px`, renk `--color-accent`. Sol kenara uzaklığı `calc(var(--radius) * 0.25)`.
+- **Çizgi:** 3px genişlik, yüksekliğin %44'ü (üstten ve alttan %28), `border-radius: var(--radius-full)` (uçları tam yuvarlak; yuvarlak arayüzde düz köşeli çubuk gibi durmaz), renk `--color-accent`. Sol kenara uzaklığı `calc(var(--radius) * 0.5)`.
 - **Hareket:** `transform: scaleY(0)` → `scaleY(1)`, `var(--duration-fast) var(--ease)`.
 - **Ana buton:** Çizgi rengi `--color-primary-bar`, zemin hover rengi `--color-primary-hover`.
 - **Uygulandığı yerler:** Ana ve ikincil butonlar, menü bağlantıları, segment kontrolü, filtre butonu, kategori kartları, katılımcı kartları.
@@ -610,11 +610,11 @@ Ekibin kendi adlandırması; IBM Carbon ile ilgisi yoktur. Divizyon uygulamasın
 .carbon::before {
   content: "";
   position: absolute;
-  left: calc(var(--radius) * 0.25);
-  top: 20%;
-  bottom: 20%;
-  width: 4px;
-  border-radius: 2px;
+  left: calc(var(--radius) * 0.5);
+  top: 28%;
+  bottom: 28%;
+  width: 3px;
+  border-radius: var(--radius-full);
   background: var(--color-accent);
   transform: scaleY(0);
   transition: transform var(--duration-fast) var(--ease);
@@ -628,7 +628,9 @@ Ekibin kendi adlandırması; IBM Carbon ile ilgisi yoktur. Divizyon uygulamasın
 }
 ```
 
-Çizgi metnin üstüne binmemesi için Carbon uygulanan öğede sol iç boşluk en az **16px**'tir.
+Çizgi metnin üstüne binmemesi için Carbon uygulanan öğede sol iç boşluk en az **16px**'tir. Uzaklık `radius × 0.5`'tir (9px): daha küçüğünde çizgi yuvarlak köşeye yapışıp kenarda kesilmiş görünür.
+
+Segment kontrolü ve durum filtresi köşeleri `overflow: hidden` ile kesmez (Chrome, animasyonlu Carbon çizgisi olan çocukları kesmeyi bırakıp düz köşeleri dışarı taşırır); ilk ve son seçenek kendi köşesini taşır. Kap içeriği kadar geniştir (`width: fit-content`); Profilim gibi esneyen bir panelde seçeneklerin sağında boş parça kalmaz. Odak halkası komşu seçeneklere taşmasın diye `outline-offset: -3px` ile içeride çizilir.
 
 ### Buton
 
@@ -670,6 +672,9 @@ Mevcut `TextField` yapısı korunur (etiket, `aria-invalid`, `aria-describedby`)
 - Onay kutusu ve radyo: 18px, `accent-color: --color-primary`, etiket sağında, satır en az 32px.
 - Gruplar `fieldset` + `legend` ile yazılır.
 
+- **Seçim listesi (açılan):** Tarayıcının mavi varsayılanı yerine panel görünümü: zemin `--color-card`, kenarlık, `--radius-lg`, `--shadow-popover`; seçenek üzerine gelince `--color-tint-solid`, seçili seçenek `--color-fill` + 600. Özelleştirilebilir select (`appearance: base-select`) desteklenmeyen tarayıcıda yerel liste kalır.
+- **Sırala (vitrin):** Etiket ve seçici `--text-body`; seçici "Filtreler" düğmesiyle aynı 42px yükseklikte.
+
 ### Arama
 
 - **Masaüstü (üst menü):** Kutu `--color-card`, `1px solid --color-border`, `--radius`, min-height 40px, en fazla 420px; solda arama ikonu. Odakta kutunun kenarlığı `--color-brand` + 1px halka (iç alandaki outline kaldırılır).
@@ -679,9 +684,10 @@ Mevcut `TextField` yapısı korunur (etiket, `aria-invalid`, `aria-describedby`)
 
 ### Üst menü
 
-- `position: sticky; top: 0`, zemin `--color-panel`, alt çizgi `1px solid --color-border`, iç boşluk `--space-3` `--page-x`.
-- Sıra (masaüstü): Logo · ayırıcı çizgi · "Marketplace" (`--text-small`, `--color-text-muted`) · Keşfet · Kategoriler · arama · Ürün ekle (ana) · Giriş yap (ikincil).
-- Menü bağlantıları: `--color-text-muted`; aktif sayfa `--color-text` + Carbon (kalıcı), `aria-current="page"`.
+- `position: sticky; top: 0`, zemin `--color-panel`, alt çizgi `1px solid --color-border`, iç boşluk `--space-3` `--page-x`. Yükseklik 64px (40px öğeler + üst/alt `--space-3`); logo bağlantısına ek dikey boşluk verilmez (logonun çevresinde zaten yüksekliğinin yarısından fazla boşluk kalır). 1100px ve üzeri ekranda menü içerik sütununa (`--page-max`) kilitlenmez: yan boşluk `--space-8`, öğeler arası `--space-6`, menü bağlantıları arası `--space-2`; çünkü menüyü aşağıdaki içerikle hizalamak, öğeleri sıkıştırmaya değmez. Logo ve "Marketplace" tek grup olarak yan yana durur. Geniş ekranda üç bölge vardır: sol (logo, menü), orta (arama, en fazla 560px, kalan yerde ortalanır), sağ (Ürün ekle, Giriş yap / Profilim, aralarında `--space-3`).
+- Sıra (masaüstü): Logo · "Marketplace" · Keşfet · Kategoriler · arama · Ürün ekle (ana) · Giriş yap (ikincil).
+- "Marketplace" yazısı marka dosyasından gelen görseldir (`public/brand/marketplace-light.webp` açık temada koyu harfli, `marketplace-dark.webp` koyu temada açık harfli; her ikisinde logodaki gibi turuncu geçişler vardır). Yükseklik 19px: yazının küçük harfi logonun küçük harfiyle (26px logoda ~10,5px) aynı boyda olur; taban çizgisi logoyla aynı hizadadır. Sürüm CSS ile temaya göre seçilir, ayırıcı çizgi yoktur, görsel süstür (`alt=""`, ad logo bağlantısındadır).
+- Menü bağlantıları: `--color-text-muted`; aktif sayfa `--color-text` + Carbon çizgisi (kalıcı, `aria-current="page"`), zemin rengi **yok**: dolgulu zemin yalnızca fare üzerindeyken (`:hover`) görünür; böylece bulunulan sayfa fare üzerindeki öğeyle karışmaz.
 - Mobil: Logo · arama ikonu · Ürün ekle · Giriş yap. Menü bağlantıları gizlenir.
 
 ### Kategori paneli
@@ -724,15 +730,16 @@ Rozetler satır kırmaz (`white-space: nowrap`); grup aralığı 6px.
 
 **Masaüstü**
 
-| Parça     | Değer                                                                                                                                                                                                              |
-| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Kart      | Zemin `--color-card`, `--radius`, `overflow: hidden`, `--shadow-card` + `1px solid --color-fill`                                                                                                                   |
-| Görsel    | Yükseklik 140px. Ürün görseli varsa `object-fit: cover`. Yoksa yer tutucu: zemin `--color-fill` + çapraz çizgi deseni, ortada ürün adının ilk harfi (48px, 800, `--color-accent`)                                  |
-| İçerik    | İç boşluk `--space-4`, aralık `--space-2`                                                                                                                                                                          |
-| Sıra      | Rozetler (kategori, kaynak) → ad (`--text-h3`) → özet (`--text-small`, ikincil, en fazla 2 satır) → alt satır                                                                                                      |
-| Alt satır | Üstte `1px solid --color-border`; solda katılımcı avatarları (en fazla 3 + "+n"), sağda platformlar ("Web · iOS · Android"), `--text-caption`, ikincil. Şimdilik yalnızca platform (vitrin listesi üye döndürmez). |
-| Hover     | Ad `--color-brand` olur                                                                                                                                                                                            |
-| Tıklama   | Kartın tamamı tıklanır: kartın üstünü kaplayan tek bir `<Link>` ve `aria-label="<Ürün adı> ürününü incele"`. Kart içinde başka tıklanabilir öğe yoktur.                                                            |
+| Parça     | Değer                                                                                                                                                                                                                                                                                                               |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Kart      | Zemin `--color-card`, `--radius`, `overflow: hidden`, `--shadow-card` + `1px solid --color-fill`                                                                                                                                                                                                                    |
+| Görsel    | Yükseklik 140px. Ürün görseli varsa `object-fit: cover`. Yoksa yer tutucu: zemin `--color-fill` + çapraz çizgi deseni, ortada ürün adının ilk harfi (48px, 800, `--color-accent`)                                                                                                                                   |
+| İçerik    | İç boşluk `--space-4`, aralık `--space-2`                                                                                                                                                                                                                                                                           |
+| Sıra      | Rozetler (kategori, kaynak) → ad (`--text-h3`) → özet (`--text-small`, ikincil, en fazla 2 satır) → alt satır                                                                                                                                                                                                       |
+| Alt satır | Üstte `1px solid --color-border`; solda katılımcı avatarları (en fazla 3 + "+n"), sağda platformlar ("Web · iOS · Android"), `--text-caption`, ikincil. Şimdilik yalnızca platform (vitrin listesi üye döndürmez).                                                                                                  |
+| Hover     | Ad `--color-brand` olur                                                                                                                                                                                                                                                                                             |
+| Tıklama   | Kartın tamamı tıklanır: kartın üstünü kaplayan `<Link>` ve `aria-label="<Ürün adı> ürününü incele"`. İstisnalar: **kategori etiketi** (ör. "mobile", "web") vitrinde ayrı bir bağlantıdır, tıklayınca `/?category=<kod>` ile filtreler (üzerine gelince amber çerçeve); **olgunluk etiketi** (Beta vb.) tıklanamaz. |
+| Seçim     | Kart metni seçilemez (`user-select: none`); yalnızca **ad ve özet** seçilebilir (masaüstü; mobilde ad dokunulunca ürünü açar). Ad ve özet kartın bağlantısının üstündedir (`CardText`): düz tıklama ürünü açar (Ctrl/Cmd/Shift ile yeni sekme), sürükleyip metin seçmek açmaz.                                      |
 
 Yer tutucu deseni:
 

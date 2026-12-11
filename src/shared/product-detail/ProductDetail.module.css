@@ -192,8 +192,19 @@
 
 /* İnceleme önizlemesinde değişen alan: sol amber çizgi + "Değişti" rozeti. */
 .highlighted {
-  padding-left: var(--space-3);
-  border-left: 4px solid var(--color-accent);
+  position: relative;
+  padding-left: var(--space-4);
+}
+/* Çizgi tam yuvarlak uçlu: yuvarlak arayüzde düz köşeli çubuk gibi durmaz (Carbon çizgisiyle aynı). */
+.highlighted::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  border-radius: var(--radius-full);
+  background: var(--color-accent);
 }
 .changed {
   margin-right: var(--space-2);

@@ -18,12 +18,38 @@ export function SiteHeader() {
   return (
     <header className={styles.header}>
       <div className={styles.inner}>
-        <Link href="/" aria-label="Divizyon Marketplace ana sayfa" className={styles.logo_link}>
-          <Logo aria-hidden className={styles.logo} />
-        </Link>
-        <span className={styles.brand} aria-hidden>
-          Marketplace
-        </span>
+        <div className={styles.lockup}>
+          <Link
+            href="/"
+            aria-label="Divizyon Marketplace ana sayfa"
+            className={styles.logo_link}
+            draggable={false}
+          >
+            <Logo aria-hidden className={styles.logo} />
+          </Link>
+          {/* Marka dosyasındaki "Marketplace" yazısı: açık temada koyu harfli, koyu temada açık harfli
+              sürüm. Süs görseli (bağlantının adı logo bağlantısında); sürüm CSS ile seçilir. */}
+          <span className={styles.brand} aria-hidden>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/brand/marketplace-light.webp"
+              alt=""
+              width={118}
+              height={19}
+              draggable={false}
+              className={styles.brand_light}
+            />
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/brand/marketplace-dark.webp"
+              alt=""
+              width={118}
+              height={19}
+              draggable={false}
+              className={styles.brand_dark}
+            />
+          </span>
+        </div>
         <nav aria-label="Ana menü" className={styles.nav}>
           <Suspense fallback={<ExploreLinkFallback />}>
             <ExploreLink />
