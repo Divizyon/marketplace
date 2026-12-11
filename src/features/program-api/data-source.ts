@@ -9,7 +9,7 @@ import type { MaturityHistorySourceRow, ProductPage, ProductSourceRow } from "./
  * çalışır. Veri `marketplace` şemasındaki SECURITY DEFINER RPC'lerden okunur; her RPC anahtar
  * hash'ini kendi içinde doğrular (ADR v8 §4.2). Secret key kullanılmaz.
  * RPC'ler divizyon-veri'de henüz yok: imzalar ve SQL taslakları PR CU-z8r3feb5ef'te.
- * TODO: RPC'ler birleşince `npm run db:types` ile üretilen tiplere geç; `untyped_rpc` kalkar.
+ * TODO: RPC'ler birleşince `npm run db:types` ile üretilen tiplere geç; `UntypedRpc` kalkar.
  */
 export type ProgramApiDataSource = {
   /** Geçerli ve iptal edilmemiş anahtarın kimliği; yoksa null. Hata fırlatabilir. */
