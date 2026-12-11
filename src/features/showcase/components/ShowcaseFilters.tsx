@@ -151,7 +151,7 @@ export function ShowcaseFilters({ options, query }: Props) {
                 {FILTER_HINTS[key] ? <p className={form.help}>{FILTER_HINTS[key]}</p> : null}
                 <div className={styles.options}>
                   {options[key].map((option) => (
-                    <label key={option.value} className={form.check}>
+                    <label key={option.value} className={styles.chip}>
                       <input
                         type="checkbox"
                         name={key}
