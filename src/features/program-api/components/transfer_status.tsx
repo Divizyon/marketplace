@@ -13,7 +13,6 @@ const date_time = new Intl.DateTimeFormat("tr-TR", {
 
 const STATUS_LABELS: Record<number, string> = {
   400: "Geçersiz parametre",
-  401: "Anahtar geçersiz",
   404: "Ürün bulunamadı",
   429: "İstek sınırı aşıldı",
   500: "Sunucu hatası",

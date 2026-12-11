@@ -3,9 +3,8 @@ import type { ProductSourceRow } from "./types";
 
 const { data, pending, env, notify } = vi.hoisted(() => ({
   data: {
-    verify_key: vi.fn(),
-    hit_rate_limit: vi.fn(),
-    log_request: vi.fn(),
+    authorize_request: vi.fn(),
+    finish_request: vi.fn(),
     list_products: vi.fn(),
     get_product: vi.fn(),
     list_maturity_history: vi.fn(),
@@ -16,6 +15,7 @@ const { data, pending, env, notify } = vi.hoisted(() => ({
 }));
 vi.mock("server-only", () => ({}));
 vi.mock("./data-source", () => ({ rpc_data_source: data }));
+const REQUEST_ID = 9001;
 vi.mock("./notify", () => ({ notify_server_error: notify }));
 vi.mock("@/lib/env", () => ({ optionalServerEnv: () => env }));
 vi.mock("next/server", () => ({
@@ -31,7 +31,6 @@ import {
 } from "./endpoints";
 
 const KEY = "test-anahtar";
-const KEY_ID = "00000000-0000-4000-8000-0000000000a1";
 const ID = "7c1e2b40-9a3d-4f1e-8b2c-1d5e6f7a8b90";
 const BASE = "https://marketplace.example/api/v1";
 
@@ -71,9 +70,12 @@ beforeEach(() => {
   pending.length = 0;
   vi.spyOn(console, "error").mockImplementation(() => {});
   vi.spyOn(console, "warn").mockImplementation(() => {});
-  data.verify_key.mockResolvedValue(KEY_ID);
-  data.hit_rate_limit.mockResolvedValue(0);
-  data.log_request.mockResolvedValue(undefined);
+  data.authorize_request.mockResolvedValue({
+    outcome: "allowed",
+    request_id: REQUEST_ID,
+    rate_limit_error: null,
+  });
+  data.finish_request.mockResolvedValue(undefined);
   data.list_products.mockResolvedValue({ total: 1, rows: [ROW] });
   data.get_product.mockResolvedValue(ROW);
   data.list_maturity_history.mockResolvedValue([]);
@@ -271,72 +273,93 @@ describe("olgunluk uç noktaları", () => {
 });
 
 describe("güvenlik ve izleme (T-082)", () => {
-  it("AC-5.1.4-01: anahtar yoksa ya da Bearer değilse 401, veri okunmaz", async () => {
+  it("AC-5.1.4-01: anahtar yoksa ya da Bearer değilse 401; DB'ye gidilmez, sunucu loguna düşer", async () => {
     for (const auth of [null, "Basic abc", "Bearer", "Bearer "]) {
       const res = await list_products(req("/products", auth));
       expect(res.status, String(auth)).toBe(401);
     }
-    expect(data.verify_key).not.toHaveBeenCalled();
+    await settle();
+    expect(data.authorize_request).not.toHaveBeenCalled();
+    expect(data.finish_request).not.toHaveBeenCalled();
     expect(data.list_products).not.toHaveBeenCalled();
+    expect(console.error).toHaveBeenCalledWith(
+      "[program-api] unauthorized:",
+      "GET /api/v1/products",
+      "missing_token",
+    );
   });
 
-  it("AC-5.1.4-01: geçersiz ya da iptal edilmiş anahtar 401", async () => {
-    data.verify_key.mockResolvedValue(null);
+  it("AC-5.1.4-01: geçersiz ya da iptal edilmiş anahtar 401; kayıt yazılmaz, sunucu loguna düşer", async () => {
+    data.authorize_request.mockResolvedValue({ outcome: "unauthorized" });
     const res = await list_products(req("/products"));
     expect(res.status).toBe(401);
+    await settle();
     expect(data.list_products).not.toHaveBeenCalled();
+    expect(data.finish_request).not.toHaveBeenCalled();
+    expect(console.error).toHaveBeenCalledWith(
+      "[program-api] unauthorized:",
+      "GET /api/v1/products",
+      "invalid_key",
+    );
+    expect(JSON.stringify(vi.mocked(console.error).mock.calls)).not.toContain(KEY);
   });
 
-  it("AC-5.1.4-01: anahtar yalnızca SHA-256 hash'iyle karşılaştırılır", async () => {
+  it("AC-5.1.4-01: anahtar yalnızca SHA-256 hash'iyle, yol ve yöntemle tek RPC'ye gider", async () => {
     await list_products(req("/products"));
-    expect(data.verify_key).toHaveBeenCalledWith(hash_key(KEY));
+    expect(data.authorize_request).toHaveBeenCalledWith(hash_key(KEY), {
+      path: "/api/v1/products",
+      method: "GET",
+    });
     expect(hash_key(KEY)).toMatch(/^[0-9a-f]{64}$/);
-    expect(JSON.stringify(data.verify_key.mock.calls)).not.toContain(KEY);
+    expect(JSON.stringify(data.authorize_request.mock.calls)).not.toContain(KEY);
   });
 
-  it("AC-5.1.4-01: anahtar doğrulanamazsa istek geçmez (fail-closed), 500", async () => {
-    data.verify_key.mockRejectedValue(new Error("db down"));
+  it("AC-5.1.4-01: anahtar doğrulanamazsa istek geçmez (fail-closed), 500 ve bildirim", async () => {
+    data.authorize_request.mockRejectedValue(new Error("db down"));
     const res = await list_products(req("/products"));
     expect(res.status).toBe(500);
+    await settle();
     expect(data.list_products).not.toHaveBeenCalled();
+    expect(data.finish_request).not.toHaveBeenCalled();
+    expect(notify).toHaveBeenCalledWith("GET /api/v1/products", "https://hooks.example/test");
   });
 
-  it("AC-5.1.4-02: sınır aşılınca 429 ve Retry-After", async () => {
-    data.hit_rate_limit.mockResolvedValue(42);
+  it("AC-5.1.4-02: sınır aşılınca 429 ve Retry-After; kayıt RPC'de yazıldı", async () => {
+    data.authorize_request.mockResolvedValue({
+      outcome: "limited",
+      request_id: REQUEST_ID,
+      retry_after: 42,
+    });
     const res = await list_products(req("/products"));
     expect(res.status).toBe(429);
     expect(res.headers.get("retry-after")).toBe("42");
-    expect(data.hit_rate_limit).toHaveBeenCalledWith(KEY_ID, 60, 60);
+    await settle();
     expect(data.list_products).not.toHaveBeenCalled();
+    expect(data.finish_request).not.toHaveBeenCalled();
   });
 
-  it("AC-5.1.4-02: sayaç erişilemezse istek geçer (fail-open) ve hata kaydedilir", async () => {
-    data.hit_rate_limit.mockRejectedValue(new Error("counter down"));
+  it("AC-5.1.4-02: sayaç yazılamazsa istek geçer (fail-open) ve hata kaydedilir", async () => {
+    data.authorize_request.mockResolvedValue({
+      outcome: "allowed",
+      request_id: REQUEST_ID,
+      rate_limit_error: "counter down",
+    });
     const res = await list_products(req("/products"));
     expect(res.status).toBe(200);
     await settle();
-    expect(data.log_request).toHaveBeenCalledWith({
-      key_id: KEY_ID,
-      endpoint: "GET /api/v1/products",
+    expect(data.finish_request).toHaveBeenCalledWith(hash_key(KEY), {
+      request_id: REQUEST_ID,
       status: 200,
       error: "rate_limit_unavailable: counter down",
     });
   });
 
-  it("AC-5.1.4-03: her istek kaydedilir (401 dahil, anahtar kimliğiyle)", async () => {
+  it("AC-5.1.4-03: geçerli anahtarlı istek kaydın durum koduyla kapatılır", async () => {
     await list_products(req("/products"));
-    await list_products(req("/products", null));
     await settle();
-    expect(data.log_request).toHaveBeenCalledWith({
-      key_id: KEY_ID,
-      endpoint: "GET /api/v1/products",
+    expect(data.finish_request).toHaveBeenCalledWith(hash_key(KEY), {
+      request_id: REQUEST_ID,
       status: 200,
-      error: null,
-    });
-    expect(data.log_request).toHaveBeenCalledWith({
-      key_id: null,
-      endpoint: "GET /api/v1/products",
-      status: 401,
       error: null,
     });
     expect(notify).not.toHaveBeenCalled();
@@ -348,17 +371,16 @@ describe("güvenlik ve izleme (T-082)", () => {
     expect(res.status).toBe(500);
     expect(JSON.stringify(await res.json())).not.toContain("relation");
     await settle();
-    expect(data.log_request).toHaveBeenCalledWith({
-      key_id: KEY_ID,
-      endpoint: "GET /api/v1/products",
+    expect(data.finish_request).toHaveBeenCalledWith(hash_key(KEY), {
+      request_id: REQUEST_ID,
       status: 500,
       error: "api_list_products: relation missing",
     });
     expect(notify).toHaveBeenCalledWith("GET /api/v1/products", "https://hooks.example/test");
   });
 
-  it("AC-5.1.4-03: kayıt yazılamazsa yanıt etkilenmez, hata console'a düşer", async () => {
-    data.log_request.mockRejectedValue(new Error("log down"));
+  it("AC-5.1.4-03: kayıt kapatılamazsa yanıt etkilenmez, hata console'a düşer", async () => {
+    data.finish_request.mockRejectedValue(new Error("log down"));
     const res = await list_products(req("/products"));
     expect(res.status).toBe(200);
     await settle();

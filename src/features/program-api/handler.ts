@@ -2,9 +2,10 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { after } from "next/server";
 import { optionalServerEnv } from "@/lib/env";
-import { rpc_data_source, type ProgramApiDataSource } from "./data-source";
+import { rpc_data_source, type Authorization, type ProgramApiDataSource } from "./data-source";
 import { notify_server_error } from "./notify";
 
+/** Sınır SQL'de uygulanır (`api_authorize_request`); burada yalnızca mesaj için. */
 export const RATE_LIMIT_PER_MINUTE = 60;
 const HEADERS = { "Cache-Control": "no-store" } as const;
 
@@ -29,62 +30,79 @@ function bearer_token(header: string | null): string | null {
   return match ? match[1] : null;
 }
 
+const UNAUTHORIZED = error_body("unauthorized", "Geçerli bir API anahtarı gerekli.");
+const SERVER_ERROR = error_body("server_error", "Sunucu hatası.");
+
 /**
  * Her v1 isteğinin ortak akışı (T-082 · US-5.1.4):
- * Bearer → anahtar doğrulama (fail-closed) → istek sınırı (fail-open) → uç nokta → kayıt.
- * 500 kaydedilir ve Slack bildirimi üretir. Yanıt gövdesine iç hata metni yazılmaz.
+ * Bearer → `authorize_request` (anahtar fail-closed; kayıt ve sayaç aynı işlemde, sayaç
+ * fail-open) → uç nokta → `finish_request` ile durum kodu. Başarısız anahtar denemeleri DB'ye
+ * değil sunucu loguna yazılır. 500 Slack bildirimi üretir. Yanıt gövdesine iç hata metni yazılmaz.
  */
 export async function handle_program_api(
   request: Request,
-  endpoint: string,
+  path: string,
   run: (ctx: ApiContext) => Promise<ApiResult>,
   data: ProgramApiDataSource = rpc_data_source,
 ): Promise<Response> {
-  let key_id: string | null = null;
+  const endpoint = `${request.method} ${path}`;
+  let key_hash: string | null = null;
+  let request_id: number | null = null;
   let log_error: string | null = null;
 
   const result = await (async (): Promise<ApiResult> => {
     const token = bearer_token(request.headers.get("authorization"));
-    if (!token) return json(401, error_body("unauthorized", "Geçerli bir API anahtarı gerekli."));
-    const key_hash = hash_key(token);
+    if (!token) {
+      console.error("[program-api] unauthorized:", endpoint, "missing_token");
+      return json(401, UNAUTHORIZED);
+    }
+    key_hash = hash_key(token);
 
+    let auth: Authorization;
     try {
-      key_id = await data.verify_key(key_hash);
+      auth = await data.authorize_request(key_hash, { path, method: request.method });
     } catch (error) {
       log_error = (error as Error).message;
-      return json(500, error_body("server_error", "Sunucu hatası."));
+      return json(500, SERVER_ERROR);
     }
-    if (!key_id) return json(401, error_body("unauthorized", "Geçerli bir API anahtarı gerekli."));
-
-    try {
-      const retry_after = await data.hit_rate_limit(key_id, RATE_LIMIT_PER_MINUTE, 60);
-      if (retry_after > 0) {
-        return json(429, error_body("rate_limited", "İstek sınırı aşıldı (dakikada 60)."), {
-          "Retry-After": String(retry_after),
-        });
-      }
-    } catch (error) {
-      // shortcut: sayaç erişilemezse istek geçer (fail-open, PO kararı 11 Ara); hata kaydedilir.
-      log_error = `rate_limit_unavailable: ${(error as Error).message}`;
+    if (auth.outcome === "unauthorized") {
+      console.error("[program-api] unauthorized:", endpoint, "invalid_key");
+      return json(401, UNAUTHORIZED);
     }
+    if (auth.outcome === "limited") {
+      // Kayıt RPC'de 429 olarak yazıldı; finish_request gerekmez.
+      return json(
+        429,
+        error_body("rate_limited", `İstek sınırı aşıldı (dakikada ${RATE_LIMIT_PER_MINUTE}).`),
+        { "Retry-After": String(auth.retry_after) },
+      );
+    }
+    request_id = auth.request_id;
+    if (auth.rate_limit_error) log_error = `rate_limit_unavailable: ${auth.rate_limit_error}`;
 
     try {
       return await run({ key_hash, data });
     } catch (error) {
       log_error = (error as Error).message;
-      return json(500, error_body("server_error", "Sunucu hatası."));
+      return json(500, SERVER_ERROR);
     }
   })();
 
-  const entry = { key_id, endpoint, status: result.status, error: log_error };
+  const finished = { key_hash, request_id, status: result.status, error: log_error };
   after(async () => {
-    try {
-      await data.log_request(entry);
-    } catch (error) {
-      console.error("[program-api] request_log_failed:", endpoint, (error as Error).message);
+    if (finished.key_hash && finished.request_id !== null) {
+      try {
+        await data.finish_request(finished.key_hash, {
+          request_id: finished.request_id,
+          status: finished.status,
+          error: finished.error,
+        });
+      } catch (error) {
+        console.error("[program-api] request_log_failed:", endpoint, (error as Error).message);
+      }
     }
-    if (result.status >= 500) {
-      console.error("[program-api] server_error:", endpoint, log_error);
+    if (finished.status >= 500) {
+      console.error("[program-api] server_error:", endpoint, finished.error);
       await notify_server_error(endpoint, optionalServerEnv().PROGRAM_API_SLACK_WEBHOOK_URL);
     }
   });

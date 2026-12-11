@@ -12,11 +12,19 @@ import type { MaturityHistorySourceRow, ProductPage, ProductSourceRow } from "./
  * TODO: RPC'ler birleşince `npm run db:types` ile üretilen tiplere geç; `UntypedRpc` kalkar.
  */
 export type ProgramApiDataSource = {
-  /** Geçerli ve iptal edilmemiş anahtarın kimliği; yoksa null. Hata fırlatabilir. */
-  verify_key(key_hash: string): Promise<string | null>;
-  /** 0: izin var; >0: kaç saniye sonra tekrar denenebilir. */
-  hit_rate_limit(key_id: string, limit: number, window_seconds: number): Promise<number>;
-  log_request(entry: RequestLogEntry): Promise<void>;
+  /**
+   * Tek giriş kapısı: anahtarı doğrular; geçerliyse aynı işlemde istek kaydını yazar ve istek
+   * sayacını artırır. Geçersiz anahtarda DB'ye hiçbir şey yazılmaz. Hata fırlatabilir.
+   */
+  authorize_request(
+    key_hash: string,
+    request: { path: string; method: string },
+  ): Promise<Authorization>;
+  /** Yanıt sonrası durum kodunu ve hatayı kayda işler; RPC anahtarı yeniden doğrular. */
+  finish_request(
+    key_hash: string,
+    entry: { request_id: number; status: number; error: string | null },
+  ): Promise<void>;
   list_products(
     key_hash: string,
     query: { since: string | null; limit: number; offset: number },
@@ -25,12 +33,27 @@ export type ProgramApiDataSource = {
   list_maturity_history(key_hash: string, product_id: string): Promise<MaturityHistorySourceRow[]>;
 };
 
-export type RequestLogEntry = {
-  key_id: string | null;
-  endpoint: string;
-  status: number;
-  error: string | null;
-};
+export type Authorization =
+  | { outcome: "unauthorized" }
+  /** rate_limit_error: sayaç yazılamadı, istek yine de geçti (fail-open). */
+  | { outcome: "allowed"; request_id: number; rate_limit_error: string | null }
+  | { outcome: "limited"; request_id: number; retry_after: number };
+
+/** RPC yanıtı beklenen biçimde değilse istek geçmez (fail-closed). */
+export function to_authorization(data: unknown): Authorization {
+  const d = (data ?? {}) as Record<string, unknown>;
+  if (d.outcome === "unauthorized") return { outcome: "unauthorized" };
+  if (typeof d.request_id === "number") {
+    if (d.outcome === "allowed") {
+      const rate_limit_error = typeof d.rate_limit_error === "string" ? d.rate_limit_error : null;
+      return { outcome: "allowed", request_id: d.request_id, rate_limit_error };
+    }
+    if (d.outcome === "limited" && typeof d.retry_after === "number" && d.retry_after > 0) {
+      return { outcome: "limited", request_id: d.request_id, retry_after: d.retry_after };
+    }
+  }
+  throw new Error("api_authorize_request: unexpected response");
+}
 
 type RpcResult = { data: unknown; error: { message: string } | null };
 type UntypedRpc = { rpc(fn: string, args: Record<string, unknown>): PromiseLike<RpcResult> };
@@ -45,23 +68,17 @@ async function call(fn: string, args: Record<string, unknown>): Promise<unknown>
 }
 
 export const rpc_data_source: ProgramApiDataSource = {
-  async verify_key(key_hash) {
-    return ((await call("api_verify_key", { p_key_hash: key_hash })) as string | null) ?? null;
+  async authorize_request(key_hash, { path, method }) {
+    return to_authorization(
+      await call("api_authorize_request", { p_key_hash: key_hash, p_path: path, p_method: method }),
+    );
   },
-  async hit_rate_limit(key_id, limit, window_seconds) {
-    const retry = await call("api_hit_rate_limit", {
-      p_key_id: key_id,
-      p_limit: limit,
-      p_window_seconds: window_seconds,
-    });
-    return Number(retry) || 0;
-  },
-  async log_request(entry) {
-    await call("api_log_request", {
-      p_key_id: entry.key_id,
-      p_endpoint: entry.endpoint,
-      p_status: entry.status,
-      p_error: entry.error,
+  async finish_request(key_hash, { request_id, status, error }) {
+    await call("api_finish_request", {
+      p_key_hash: key_hash,
+      p_request_id: request_id,
+      p_status: status,
+      p_error: error,
     });
   },
   async list_products(key_hash, { since, limit, offset }) {

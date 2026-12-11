@@ -12,7 +12,7 @@ const NOT_FOUND = error_body("not_found", "Ürün bulunamadı.");
  * sırasıyla (kararlı). `since` verilirse `updated_at > since`. Her ürün bir kez, güncel hâliyle.
  */
 export function list_products(request: Request): Promise<Response> {
-  return handle_program_api(request, "GET /api/v1/products", async ({ key_hash, data }) => {
+  return handle_program_api(request, "/api/v1/products", async ({ key_hash, data }) => {
     const url = new URL(request.url);
     const parsed = parse_list_params(url.searchParams);
     if (!parsed.ok) return json(400, error_body("invalid_parameter", parsed.message));
@@ -35,7 +35,7 @@ export function list_products(request: Request): Promise<Response> {
 
 /** GET /api/v1/products/{id} (T-079). Yoksa ya da hiç yayımlanmadıysa 404. */
 export function get_product(request: Request, id: string): Promise<Response> {
-  return handle_program_api(request, "GET /api/v1/products/{id}", async ({ key_hash, data }) => {
+  return handle_program_api(request, "/api/v1/products/{id}", async ({ key_hash, data }) => {
     if (!is_product_id(id)) return json(404, NOT_FOUND);
     const row = await data.get_product(key_hash, id);
     if (!row || !is_exposed(row)) return json(404, NOT_FOUND);
@@ -47,7 +47,7 @@ export function get_product(request: Request, id: string): Promise<Response> {
 export function get_maturity_history(request: Request, id: string): Promise<Response> {
   return handle_program_api(
     request,
-    "GET /api/v1/products/{id}/maturity-history",
+    "/api/v1/products/{id}/maturity-history",
     async ({ key_hash, data }) => {
       if (!is_product_id(id)) return json(404, NOT_FOUND);
       const row = await data.get_product(key_hash, id);
@@ -60,7 +60,7 @@ export function get_maturity_history(request: Request, id: string): Promise<Resp
 
 /** GET /api/v1/maturity-levels (T-080). Sabit sözlük. */
 export function list_maturity_levels(request: Request): Promise<Response> {
-  return handle_program_api(request, "GET /api/v1/maturity-levels", async () =>
+  return handle_program_api(request, "/api/v1/maturity-levels", async () =>
     json(200, { data: MATURITY_LEVELS }),
   );
 }
