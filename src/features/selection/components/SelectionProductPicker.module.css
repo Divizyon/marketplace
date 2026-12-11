@@ -1,0 +1,64 @@
+.picker {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+.title {
+  margin: 0;
+}
+
+/* Arama alanı ve "Ara" butonu aynı satırda; buton alanın tabanına hizalanır. */
+.search {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-2);
+}
+.search > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.empty {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+/* Liste kutusu (DESIGN.md · Tablo): kart zemini, kenarlık, satırlar arası 1px çizgi. */
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  background: var(--color-card);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3);
+}
+.row + .row {
+  border-top: 1px solid var(--color-border);
+}
+.text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.team {
+  font-size: var(--text-small);
+  color: var(--color-text-muted);
+}
+
+@media (max-width: 680px) {
+  .row {
+    flex-wrap: wrap;
+  }
+}

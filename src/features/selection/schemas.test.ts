@@ -4,6 +4,7 @@ import {
   countChars,
   isValidDate,
   readSelectionForm,
+  validateNote,
   validateSelection,
 } from "./schemas";
 import type { SelectionFormValues } from "./types";
@@ -103,6 +104,28 @@ describe("isValidDate ve readSelectionForm", () => {
     expect(readSelectionForm(fd)).toEqual({
       id: "00000000-0000-4000-8000-000000000001",
       values: { title: " Başlık ", description: "", event_date: "" },
+    });
+  });
+});
+
+describe("validateNote · not sınırı (AC-4.1.2-05 · TS-F4.1-014)", () => {
+  it("düz metni kırpılmış biçimde döner", () => {
+    expect(validateNote("  <b>Açılış</b> için  ")).toEqual({
+      ok: true,
+      note: "<b>Açılış</b> için",
+    });
+  });
+
+  it("boş ya da yalnız boşluk notu silme sayar", () => {
+    expect(validateNote("")).toEqual({ ok: true, note: null });
+    expect(validateNote("   \n ")).toEqual({ ok: true, note: null });
+  });
+
+  it("500 karakteri kabul eder, 501'i reddeder", () => {
+    expect(validateNote("ş".repeat(500))).toEqual({ ok: true, note: "ş".repeat(500) });
+    expect(validateNote("ş".repeat(501))).toEqual({
+      ok: false,
+      error: "Not en fazla 500 karakter olabilir, şu an 501.",
     });
   });
 });

@@ -91,6 +91,25 @@ function eventDateError(eventDate: string): string | undefined {
   return undefined;
 }
 
+export type NoteValidation = { ok: true; note: string | null } | { ok: false; error: string };
+
+/**
+ * Seçkideki ürün notu (AC-4.1.2-05): düz metin, kırpılmış hâliyle en fazla 500 karakter.
+ * Boş not `null` döner; kayıtta notu siler (`set_selection_product_note` boş metni silme sayar).
+ * Not HTML'e çevrilmez; ekranda metin olarak gösterilir.
+ */
+export function validateNote(value: string): NoteValidation {
+  const count = countChars(value);
+  if (count > SELECTION_LIMITS.note_max) {
+    return {
+      ok: false,
+      error: `Not en fazla ${SELECTION_LIMITS.note_max} karakter olabilir, şu an ${count}.`,
+    };
+  }
+  const note = normalizeText(value);
+  return { ok: true, note: note.length ? note : null };
+}
+
 export type SelectionValidation =
   { ok: true; data: SelectionInput } | { ok: false; fieldErrors: SelectionFieldErrors };
 
