@@ -31,7 +31,7 @@ export async function getSubmissionCandidate(id: string): Promise<Result<Submiss
   const supabase = await createClient();
   const db = supabase.schema("marketplace");
 
-  const [product, images, members, links] = await Promise.all([
+  const [product, images, members, links, platformsResult] = await Promise.all([
     db
       .from("products")
       .select(
@@ -43,8 +43,16 @@ export async function getSubmissionCandidate(id: string): Promise<Result<Submiss
     db.from("product_images").select("kind").eq("product_id", id),
     db.from("product_members").select("project_role").eq("product_id", id),
     listProductLinks(id),
+    // TODO(T-001): `db:types` yenilenince cast kaldırılacak.
+    db
+      .from("product_platforms" as "product_technologies")
+      .select("platform_code")
+      .eq("product_id", id) as unknown as Promise<{
+      data: { platform_code: string }[] | null;
+      error: { message: string } | null;
+    }>,
   ]);
-  const error = product.error ?? images.error ?? members.error;
+  const error = product.error ?? images.error ?? members.error ?? platformsResult.error;
   if (error) {
     console.error("[product-submission] getSubmissionCandidate:", error.message);
     return fail("Ürün bilgileri şu an okunamadı.");
@@ -52,9 +60,16 @@ export async function getSubmissionCandidate(id: string): Promise<Result<Submiss
   if (!links.ok) return links;
   if (!product.data) return ok({ kind: "not_found" });
 
-  // sprint_id kayıtta sayı; liste alanları metin (formdan gelenle aynı biçim).
-  const { status, updated_at, sprint_id, ...rest } = product.data;
-  const fields = { ...rest, sprint_id: sprint_id === null ? null : String(sprint_id) };
+  // sprint_id kayıtta sayı, platforms N:N; liste alanları metin (formdan gelenle aynı biçim).
+  const { status, updated_at, sprint_id, platform: legacyPlatform, ...rest } = product.data;
+  const platformCodes = (platformsResult.data ?? []).map((p) => p.platform_code);
+  const effectivePlatforms =
+    platformCodes.length > 0 ? platformCodes : legacyPlatform ? [legacyPlatform] : [];
+  const fields = {
+    ...rest,
+    platforms: effectivePlatforms.length > 0 ? effectivePlatforms.join(",") : null,
+    sprint_id: sprint_id === null ? null : String(sprint_id),
+  };
   return ok({
     kind: "found",
     product: {

@@ -37,13 +37,13 @@ type WithNullableFields<T> = {
   [K in keyof T]: K extends "p_id" | "p_updated_at" | "p_technologies" ? T[K] : T[K] | null;
 };
 
-/** Yerel tip: `p_sprint_id` (bkz. dosya notu). */
-type SprintArg = { p_sprint_id: number | null };
+/** Yerel tip: `p_sprint_id` ve `p_platforms` (bkz. dosya notu; db:types yenilenince kaldırılacak). */
+type LocalDraftArgs = { p_sprint_id: number | null; p_platforms: string[] };
 
 type DraftProductArgs<F extends DraftProductFunction> = WithNullableFields<
-  Omit<MarketplaceFunctions[F]["Args"], "p_sprint_id">
+  Omit<MarketplaceFunctions[F]["Args"], "p_sprint_id" | "p_platforms">
 > &
-  SprintArg;
+  LocalDraftArgs;
 
 export type CreateDraftProductArgs = DraftProductArgs<"create_draft_product">;
 
@@ -77,7 +77,9 @@ function toFieldArgs(draft: ProductDraft): DraftProductFieldArgs {
     p_summary: draft.summary,
     p_description: draft.description,
     p_category: draft.category,
-    p_platform: draft.platform,
+    // Geçiş süresince eski p_platform kolonu ilk seçili platformla uyumlu gönderilir; asıl kaynak p_platforms.
+    p_platform: draft.platforms[0] ?? null,
+    p_platforms: draft.platforms,
     p_source: draft.source,
     p_slug: draft.slug,
     p_partner_id: draft.partner_id,
