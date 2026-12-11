@@ -1,4 +1,3 @@
-import type { Database } from "@/lib/database.types";
 import type { Maturity, ProductStatus } from "@/shared/product-status";
 import type { SprintOption } from "@/shared/sprints/types";
 
@@ -129,73 +128,3 @@ export type FillMissingInfoFieldErrors = Partial<
 export type FillMissingInfoActionResult =
   | { ok: true; data: FillMissingInfoSummary }
   | { ok: false; error: string; fieldErrors?: FillMissingInfoFieldErrors };
-
-export type FillMissingInfoRpcArgs = {
-  p_product_ids: string[];
-  p_team_id: string | null;
-  p_sprint_id: number | null;
-  p_maturity: Maturity | null;
-};
-
-export type FillMissingInfoRpcRow = {
-  product_id: string;
-  result: string;
-  updated_at: string | null;
-};
-
-/*
- * Geçici veritabanı tipleri: `marketplace.teams`, `marketplace.products.team_id` ve
- * `marketplace.fill_product_missing_info` (divizyon-veri sprint-ekip PR'ı) henüz
- * `src/lib/database.types.ts` içinde yok.
- * TODO(T-085): divizyon-veri PR'ı dev'e uygulanıp `npm run db:types` yenilenince bu geçici tip kaldırılacak.
- */
-type TeamsTable = {
-  Row: {
-    id: string;
-    squad_id: number | null;
-    name: string;
-    is_active: boolean;
-    created_at: string;
-    updated_at: string;
-  };
-  Insert: {
-    id?: string;
-    squad_id?: number | null;
-    name: string;
-    is_active?: boolean;
-    created_at?: string;
-    updated_at?: string;
-  };
-  Update: {
-    id?: string;
-    squad_id?: number | null;
-    name?: string;
-    is_active?: boolean;
-    created_at?: string;
-    updated_at?: string;
-  };
-  Relationships: [];
-};
-
-type ProductsWithTeamId = Omit<Database["marketplace"]["Tables"]["products"], "Row"> & {
-  Row: Database["marketplace"]["Tables"]["products"]["Row"] & {
-    team_id: string | null;
-  };
-};
-
-type MissingInfoFunctions = {
-  fill_product_missing_info: {
-    Args: FillMissingInfoRpcArgs;
-    Returns: FillMissingInfoRpcRow[];
-  };
-};
-
-export type DatabaseWithMissingInfo = Omit<Database, "marketplace"> & {
-  marketplace: Omit<Database["marketplace"], "Tables" | "Functions"> & {
-    Tables: Omit<Database["marketplace"]["Tables"], "products"> & {
-      products: ProductsWithTeamId;
-      teams: TeamsTable;
-    };
-    Functions: Database["marketplace"]["Functions"] & MissingInfoFunctions;
-  };
-};

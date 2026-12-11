@@ -1,6 +1,6 @@
 "use server";
 
-import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
+import type { PostgrestError } from "@supabase/supabase-js";
 import { revalidatePath } from "next/cache";
 import { requireProgramTeam } from "@/lib/auth/permissions";
 import { createClient } from "@/lib/supabase/server";
@@ -8,7 +8,6 @@ import { parseFillMissingInfoInput } from "./schemas";
 import {
   formatFillMissingInfoResultMessage,
   isFillMissingInfoResultCode,
-  type DatabaseWithMissingInfo,
   type FillMissingInfoActionResult,
   type FillMissingInfoItemResult,
 } from "./types";
@@ -68,15 +67,13 @@ export async function fillProductMissingInfoAction(
   }
 
   const supabase = await createClient();
-  const marketplace = (supabase as unknown as SupabaseClient<DatabaseWithMissingInfo>).schema(
-    "marketplace",
-  );
+  const marketplace = supabase.schema("marketplace");
 
   const { data, error } = await marketplace.rpc("fill_product_missing_info", {
     p_product_ids: parsed.data.product_ids,
-    p_team_id: parsed.data.team_id,
-    p_sprint_id: parsed.data.sprint_id,
-    p_maturity: parsed.data.maturity,
+    ...(parsed.data.team_id !== null ? { p_team_id: parsed.data.team_id } : {}),
+    ...(parsed.data.sprint_id !== null ? { p_sprint_id: parsed.data.sprint_id } : {}),
+    ...(parsed.data.maturity !== null ? { p_maturity: parsed.data.maturity } : {}),
   });
 
   if (error) {

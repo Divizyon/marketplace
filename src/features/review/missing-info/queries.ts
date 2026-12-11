@@ -1,5 +1,4 @@
 import "server-only";
-import type { SupabaseClient } from "@supabase/supabase-js";
 import { requireProgramTeam } from "@/lib/auth/permissions";
 import { createClient } from "@/lib/supabase/server";
 import {
@@ -13,7 +12,6 @@ import { listStartedSprints } from "@/shared/sprints/queries";
 import { parseMissingInfoFilter } from "./schemas";
 import {
   canAssignMaturity,
-  type DatabaseWithMissingInfo,
   type MaturityOption,
   type MissingInfoCounts,
   type MissingInfoListResult,
@@ -49,9 +47,7 @@ export async function listProductsWithMissingInfo(
 
   const filter = parseMissingInfoFilter(rawFilter);
   const supabase = await createClient();
-  const marketplace = (supabase as unknown as SupabaseClient<DatabaseWithMissingInfo>).schema(
-    "marketplace",
-  );
+  const marketplace = supabase.schema("marketplace");
 
   const [productsRes, teamsRes, sprintsRes, maturityRes] = await Promise.all([
     marketplace

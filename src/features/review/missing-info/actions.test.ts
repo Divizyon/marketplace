@@ -50,7 +50,6 @@ describe("fillProductMissingInfoAction", () => {
       p_product_ids: [PRODUCT_1],
       p_team_id: TEAM_ID,
       p_sprint_id: 7,
-      p_maturity: null,
     });
     expect(result).toEqual({
       ok: true,
