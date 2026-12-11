@@ -15,8 +15,8 @@ export type ProductLookup =
       kind: "found";
       productId: string;
       product: ProductDetailData;
-      /** Platform kodu (`platforms.code`); etiketi sözlükten okunur. Şemada tek değerlidir. */
-      platform: string | null;
+      /** Platform kodları (`platforms.code`, sözlük sırasıyla); etiketler sözlükten okunur (T-001). */
+      platforms: string[];
       /** Partner kimliği (`partners.id`); adı sözlükten okunur. */
       partnerId: string | null;
       /** Tanıtım videosu (AC-3.2.1-02): tek tip YouTube/Loom adresi; yoksa ya da kurala uymuyorsa `null`. */
@@ -34,6 +34,7 @@ export type PublicProductRow = {
   description: string | null;
   category: string | null;
   platform: string | null;
+  platforms?: string[] | null;
   partner_id: string | null;
   maturity: ProductDetailData["maturity"];
   status: string | null;
@@ -57,10 +58,16 @@ export function toLookup(row: PublicProductRow | null): ProductLookup {
   // Tabloda `updated_at` zorunludur; görünüm tipi nullable gösterir. Tarihsiz satır gösterilmez.
   if (!row.updated_at) return { kind: "not_found" };
 
+  const platforms =
+    Array.isArray(row.platforms) && row.platforms.length > 0
+      ? row.platforms
+      : row.platform
+        ? [row.platform]
+        : [];
   return {
     kind: "found",
     productId: row.id,
-    platform: row.platform,
+    platforms,
     partnerId: row.partner_id,
     videoUrl: (row.video_url && parseVideoUrl(row.video_url)?.url) || null,
     supportEmail: toSupportEmail(row.support_email),

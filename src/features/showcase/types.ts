@@ -11,7 +11,7 @@ export type ShowcaseProduct = {
   summary: string;
   category: string;
   maturity: Maturity | null;
-  platform?: ProductCardPlatform;
+  platforms?: ProductCardPlatform[];
 };
 
 /**

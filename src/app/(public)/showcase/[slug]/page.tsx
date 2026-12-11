@@ -47,7 +47,7 @@ async function ProductContent({ params }: Params) {
         <ShowcaseProductDetail
           productId={result.data.productId}
           product={result.data.product}
-          platform={result.data.platform}
+          platforms={result.data.platforms}
           partnerId={result.data.partnerId}
           videoUrl={result.data.videoUrl}
           supportEmail={result.data.supportEmail}

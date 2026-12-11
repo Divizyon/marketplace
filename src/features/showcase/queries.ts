@@ -36,7 +36,7 @@ const VIEW = "public_products";
 
 // Ziyaretçiye açık alanlar (ADR v8 §2). Gerekçe, Ürün Sahibi, işlem geçmişi görünümde de yoktur.
 const DETAIL_COLUMNS =
-  "id, slug, name, summary, description, category, platform, partner_id, maturity, status, updated_at, video_url, support_email" as const;
+  "id, slug, name, summary, description, category, platform, platforms, partner_id, maturity, status, updated_at, video_url, support_email" as const;
 
 /** Vitrin listesinde sayfa başına kart sayısı (AC-3.3.1-01; #69 ve #78 arasındaki sayfalama sözleşmesi). */
 export const PAGE_SIZE = 12;
@@ -79,9 +79,11 @@ export async function listPublishedProducts(
   return rows.ok ? ok(toShowcasePage(rows.data, platformOptions)) : rows;
 }
 
-/** `list_public_products` satırı (veritabanı tiplerinden). */
+/** `list_public_products` satırı (veritabanı tiplerinden; `platforms` db:types yenilenince eklenecek). */
 export type PublishedRow =
-  Database["marketplace"]["Functions"]["list_public_products"]["Returns"][number];
+  Database["marketplace"]["Functions"]["list_public_products"]["Returns"][number] & {
+    platforms?: string[] | null;
+  };
 
 /**
  * listPublishedProducts'ın veritabanı adımı: kartlara çevirmeden ham satırları döndürür (en fazla
@@ -120,10 +122,24 @@ export function toShowcasePage(
   platformOptions: readonly FilterOption[] = [],
 ): ShowcasePage {
   // Kimliği ya da adresi olmayan kart açılamaz, atlanır.
+  const platformIndex = new Map(platformOptions.map(({ value }, idx) => [value, idx]));
   const platformLabels = new Map(platformOptions.map(({ value, label }) => [value, label]));
   const products: ShowcaseProduct[] = rows.slice(0, PAGE_SIZE).flatMap((p) => {
     if (!p.id || !p.slug) return [];
-    const platformLabel = platformLabels.get(p.platform);
+    const rawCodes =
+      Array.isArray(p.platforms) && p.platforms.length > 0
+        ? p.platforms
+        : p.platform
+          ? [p.platform]
+          : [];
+    const platforms = [...new Set(rawCodes)]
+      .filter((code) => platformLabels.has(code))
+      .sort(
+        (a, b) =>
+          (platformIndex.get(a) ?? Number.MAX_SAFE_INTEGER) -
+          (platformIndex.get(b) ?? Number.MAX_SAFE_INTEGER),
+      )
+      .map((code) => ({ code, label: platformLabels.get(code)! }));
     return [
       {
         id: p.id,
@@ -133,7 +149,7 @@ export function toShowcasePage(
         category: p.category ?? "",
         // Değer kümesini tablodaki check kısıtı garanti eder; tipte string gelir.
         maturity: p.maturity as Maturity | null,
-        ...(platformLabel ? { platform: { code: p.platform, label: platformLabel } } : {}),
+        ...(platforms.length > 0 ? { platforms } : {}),
       },
     ];
   });
@@ -217,12 +233,15 @@ export async function listShowcaseCategories(): Promise<Result<FilterOption[]>> 
 export const getPublicProductBySlug = cache(
   async (slug: string): Promise<Result<ProductLookup>> => {
     const supabase = await createClient();
-    const { data, error } = await supabase
+    const { data, error } = (await supabase
       .schema("marketplace")
       .from(VIEW)
       .select(DETAIL_COLUMNS)
       .eq("slug", slug)
-      .maybeSingle();
+      .maybeSingle()) as unknown as {
+      data: PublicProductRow | null;
+      error: { message: string } | null;
+    };
 
     if (error) {
       console.error("[showcase] getPublicProductBySlug:", error.message);
@@ -365,19 +384,18 @@ export async function listPublicCoverUrls(
  */
 export type ProductLabels = {
   category: string | null;
-  platform: string | null;
+  platforms: string[];
   partner: string | null;
 };
 
 /**
- * Kategori ve platform etiketi ile partner adı sözlüklerden okunur (üçü de ziyaretçiye açık).
- * Kategori iç kodla değil okunur adla gösterilir (AC-3.1.1-02, TS-F3.1-004). Platform şemada
- * tek değerlidir (`products.platform`); çoklu seçim kararı Tech Lead'de açık.
- * Sözlük okunamazsa detay bozulmaz: hata loglanır, ilgili etiket `null` döner.
+ * Kategori ve platform etiketleri ile partner adı sözlüklerden okunur (üçü de ziyaretçiye açık).
+ * Kategori iç kodla değil okunur adla gösterilir (AC-3.1.1-02, TS-F3.1-004). Platformlar sözlük
+ * `position` sırasıyla döner (T-001). Sözlük okunamazsa detay bozulmaz: hata loglanır.
  */
 export async function getProductLabels(
   category: string | null,
-  platform: string | null,
+  platforms: readonly string[],
   partnerId: string | null,
 ): Promise<ProductLabels> {
   const supabase = await createClient();
@@ -387,8 +405,8 @@ export async function getProductLabels(
     category
       ? db.from("categories").select("label").eq("code", category).maybeSingle()
       : Promise.resolve(null),
-    platform
-      ? db.from("platforms").select("label").eq("code", platform).maybeSingle()
+    platforms.length > 0
+      ? db.from("platforms").select("code, label").order("position")
       : Promise.resolve(null),
     partnerId
       ? db.from("partners").select("name").eq("id", partnerId).maybeSingle()
@@ -405,9 +423,15 @@ export async function getProductLabels(
     console.error("[showcase] getProductLabels partner:", partnerResult.error.message);
   }
 
+  const selected = new Set(platforms);
+  const platformLabels = (platformResult?.data ?? []).flatMap(({ code, label }) => {
+    const clean = label.trim();
+    return selected.has(code) && clean ? [clean] : [];
+  });
+
   return {
     category: categoryResult?.data?.label?.trim() || null,
-    platform: platformResult?.data?.label ?? null,
+    platforms: platformLabels,
     partner: partnerResult?.data?.name ?? null,
   };
 }

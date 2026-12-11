@@ -63,7 +63,9 @@ export type ProductDetailProps = {
   members?: readonly ProductDetailMember[];
   video_url?: string | null;
   support_email?: string | null;
-  /** Platformun görünen adı (`platforms.label`); çağıran sözlükten çözer. */
+  /** Platformların görünen adları (`platforms.label`, sözlük sırasıyla); çağıran sözlükten çözer. */
+  platform_labels?: readonly string[];
+  /** Geçiş uyumu için tekil platform etiketi; `platform_labels` verilmediyse kullanılır. */
   platform_label?: string | null;
   /**
    * Kaynağın görünen adı (`sources.label`); çağıran sözlükten çözer. İnceleme önizlemesi verir
@@ -182,6 +184,7 @@ export function ProductDetail({
   members,
   video_url,
   support_email,
+  platform_labels,
   platform_label,
   source_label,
   partner_name,
@@ -352,9 +355,11 @@ export function ProductDetail({
                 {MATURITY_LABELS[product.maturity]}
               </InfoRow>
             ) : null}
-            {platform_label ? (
-              <InfoRow field="platform" highlighted={highlighted} label="Platform">
-                {platform_label}
+            {(platform_labels && platform_labels.length > 0 ? platform_labels.join(" · ") : platform_label) ? (
+              <InfoRow field="platforms" highlighted={highlighted} label="Platform">
+                {platform_labels && platform_labels.length > 0
+                  ? platform_labels.join(" · ")
+                  : platform_label}
               </InfoRow>
             ) : null}
             {source_label ? (
