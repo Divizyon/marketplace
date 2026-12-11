@@ -187,9 +187,7 @@ describe("ProductDetail", () => {
       container.querySelector('[data-field="sprint_id"][data-highlighted="true"]'),
     ).not.toBeNull();
 
-    rerender(
-      <ProductDetail product={base} sprint_name={null} highlightedFields={["sprint_id"]} />,
-    );
+    rerender(<ProductDetail product={base} sprint_name={null} highlightedFields={["sprint_id"]} />);
     expect(screen.queryByText("Sprint")).not.toBeInTheDocument();
     expect(screen.queryByText("Değişti")).not.toBeInTheDocument();
   });
