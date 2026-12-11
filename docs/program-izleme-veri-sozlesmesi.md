@@ -32,27 +32,28 @@
 
 - Değeri olmayan alan yanıttan çıkarılmaz, `null` gönderilir.
 - Alan adları İngilizce snake_case.
+- category, platforms ve source değerleri Marketplace sözlük tablolarındaki kodlardır (İngilizce snake_case); Türkçe etiketler gönderilmez.
 - Tarih-saatler ISO 8601 ve UTC, `Z` ekiyle.
 
-| Alan               | Tip                   | Boş olabilir mi | Açıklama                                                                |
-| ------------------ | --------------------- | --------------- | ----------------------------------------------------------------------- |
-| id                 | string (UUID)         | Hayır           | Ürünün değişmeyen kimliği                                               |
-| name               | string                | Hayır           | Ürün adı                                                                |
-| summary            | string                | Hayır           | Tek cümlelik özet                                                       |
-| category           | string (sözlük)       | Hayır           | Web, Mobil, Yapay zekâ, Blockchain, Araç/Kütüphane, Diğer (ör. "mobil") |
-| platforms          | string[] (sözlük)     | Hayır           | En az bir: Web, Mobil, Masaüstü, Diğer (ör. ["web","mobil"])            |
-| source             | string (sözlük)       | Hayır           | Sprint case, Ekip projesi, Partner projesi (ör. "sprint_case")          |
-| url                | string (URL)          | Hayır           | Herkese açık ürün sayfası                                               |
-| status             | string                | Hayır           | published, archived, unpublished                                        |
-| is_active          | boolean               | Hayır           | Kaldırılan üründe false                                                 |
-| first_published_at | tarih-saat            | Hayır           | İlk yayın, sonradan değişmez (AC-2.3.1-05)                              |
-| updated_at         | tarih-saat            | Hayır           | Son onaylı güncelleme                                                   |
-| unpublished_at     | tarih-saat            | Evet            | Yayından kaldırılma zamanı                                              |
-| is_past_period     | boolean               | Hayır           | Geçmiş dönem ürünü, hedef sayımına girmez (AC-1.1.1-10)                 |
-| period             | {id, name}            | Evet            | E6 (T-093) bitene kadar her zaman null                                  |
-| maturity           | {id, name}            | Evet            | Olgunluk seviyesi                                                       |
-| team               | {id, name, is_active} | Evet            | Programda olmayan ekipte is_active: false. Üye bilgisi gönderilmez      |
-| sprint             | {id, name, period}    | Evet            | Yalnızca Sprint case ürünlerinde dolu. Bir üründe en fazla bir sprint   |
+| Alan               | Tip                   | Boş olabilir mi | Açıklama                                                              |
+| ------------------ | --------------------- | --------------- | --------------------------------------------------------------------- |
+| id                 | string (UUID)         | Hayır           | Ürünün değişmeyen kimliği                                             |
+| name               | string                | Hayır           | Ürün adı                                                              |
+| summary            | string                | Hayır           | Tek cümlelik özet                                                     |
+| category           | string (sözlük)       | Hayır           | `categories` sözlüğünün kodu, ör. `web`, `mobile`                     |
+| platforms          | string[] (sözlük)     | Hayır           | `platforms` sözlüğünün kodları, en az bir, ör. `["web","mobile"]`     |
+| source             | string (sözlük)       | Hayır           | `sources` sözlüğünün kodu, ör. `sprint_case`, `partner_project`       |
+| url                | string (URL)          | Hayır           | Herkese açık ürün sayfası                                             |
+| status             | string                | Hayır           | published, archived, unpublished                                      |
+| is_active          | boolean               | Hayır           | Kaldırılan üründe false                                               |
+| first_published_at | tarih-saat            | Hayır           | İlk yayın, sonradan değişmez (AC-2.3.1-05)                            |
+| updated_at         | tarih-saat            | Hayır           | Son onaylı güncelleme                                                 |
+| unpublished_at     | tarih-saat            | Evet            | Yayından kaldırılma zamanı                                            |
+| is_past_period     | boolean               | Hayır           | Geçmiş dönem ürünü, hedef sayımına girmez (AC-1.1.1-10)               |
+| period             | {id, name}            | Evet            | E6 (T-093) bitene kadar her zaman null                                |
+| maturity           | {id, name}            | Evet            | Olgunluk seviyesi                                                     |
+| team               | {id, name, is_active} | Evet            | Programda olmayan ekipte is_active: false. Üye bilgisi gönderilmez    |
+| sprint             | {id, name, period}    | Evet            | Yalnızca Sprint case ürünlerinde dolu. Bir üründe en fazla bir sprint |
 
 ## Olgunluk ölçeği
 
@@ -92,8 +93,8 @@ Kimlikler iki tarafta birebir aynıdır ve ad değişse de değişmez. Aynı eki
       "id": "7c1e2b40-9a3d-4f1e-8b2c-1d5e6f7a8b90",
       "name": "Stilağı",
       "summary": "Kombin öneren uygulama",
-      "category": "mobil",
-      "platforms": ["web", "mobil"],
+      "category": "mobile",
+      "platforms": ["web", "mobile"],
       "source": "sprint_case",
       "url": "https://marketplace.example/urun/stilagi",
       "status": "published",
