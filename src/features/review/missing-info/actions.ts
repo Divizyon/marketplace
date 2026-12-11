@@ -23,9 +23,8 @@ function mapRpcError(error: PostgrestError): string {
 
   if (error.code === "22023") {
     const message = error.message.toLowerCase();
-    if (message.includes("ekip")) return "Seçilen ekip bulunamadı.";
     if (message.includes("olgunluk")) return "Seçilen olgunluk seviyesi geçersiz.";
-    if (message.includes("alan")) return "En az bir alan seçilmelidir: ekip, sprint veya olgunluk.";
+    if (message.includes("alan")) return "En az bir alan seçilmelidir: sprint veya olgunluk.";
     if (message.includes("ürün listesi")) {
       return "Tek seferde 1 ile 200 arasında ürün güncellenebilir.";
     }
@@ -50,7 +49,7 @@ function revalidateUpdatedProducts(productIds: string[]) {
 
 /**
  * Tekli veya toplu eksik bilgi atama (T-085):
- * `marketplace.fill_product_missing_info(uuid[], uuid, bigint, text)` RPC'sini çağırır.
+ * `marketplace.fill_product_missing_info(uuid[], bigint, text)` RPC'sini çağırır.
  * İncelemeye gitmez; ürün bazlı sonuç kodlarını Türkçe mesajlara çevirir.
  */
 export async function fillProductMissingInfoAction(
@@ -74,7 +73,6 @@ export async function fillProductMissingInfoAction(
 
   const { data, error } = await marketplace.rpc("fill_product_missing_info", {
     p_product_ids: parsed.data.product_ids,
-    p_team_id: parsed.data.team_id,
     p_sprint_id: parsed.data.sprint_id,
     p_maturity: parsed.data.maturity,
   });

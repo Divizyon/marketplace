@@ -12,7 +12,6 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export type FillMissingInfoInput = {
   product_ids: string[];
-  team_id: string | null;
   sprint_id: number | null;
   maturity: Maturity | null;
 };
@@ -35,18 +34,6 @@ export function parseMissingInfoFilter(
   if (!raw || typeof raw.field !== "string") return { field: null };
   const normalized = raw.field.trim().toLowerCase();
   return { field: isMissingFieldKind(normalized) ? normalized : null };
-}
-
-function parseOptionalUuid(
-  value: unknown,
-  label: string,
-): { ok: true; value: string | null } | { ok: false; error: string } {
-  if (value === undefined || value === null || value === "") return { ok: true, value: null };
-  if (typeof value !== "string") return { ok: false, error: `${label} geçersiz.` };
-  const trimmed = value.trim();
-  if (trimmed === "") return { ok: true, value: null };
-  if (!UUID.test(trimmed)) return { ok: false, error: `${label} geçersiz.` };
-  return { ok: true, value: trimmed };
 }
 
 function parseOptionalPositiveInt(
@@ -86,7 +73,7 @@ function parseOptionalMaturity(
 
 /**
  * Tekli veya toplu eksik bilgi atama girdisini doğrular (`fill_product_missing_info` ile uyumlu).
- * 1–200 benzersiz ürün UUID'si ve en az bir alan (`team_id`, `sprint_id`, `maturity`) gerekir.
+ * 1–200 benzersiz ürün UUID'si ve en az bir alan (`sprint_id`, `maturity`) gerekir.
  */
 export function parseFillMissingInfoInput(raw: unknown): ParseFillMissingInfoResult {
   if (!raw || typeof raw !== "object") {
@@ -124,9 +111,6 @@ export function parseFillMissingInfoInput(raw: unknown): ParseFillMissingInfoRes
     }
   }
 
-  const team = parseOptionalUuid(record.team_id, "Ekip seçimi");
-  if (!team.ok) fieldErrors.team_id = team.error;
-
   const sprint = parseOptionalPositiveInt(record.sprint_id, "Sprint seçimi");
   if (!sprint.ok) fieldErrors.sprint_id = sprint.error;
 
@@ -136,21 +120,19 @@ export function parseFillMissingInfoInput(raw: unknown): ParseFillMissingInfoRes
   if (Object.keys(fieldErrors).length > 0) {
     const firstError =
       fieldErrors.product_ids ??
-      fieldErrors.team_id ??
       fieldErrors.sprint_id ??
       fieldErrors.maturity ??
       "Girdi geçersiz.";
     return { ok: false, error: firstError, fieldErrors };
   }
 
-  const team_id = team.ok ? team.value : null;
   const sprint_id = sprint.ok ? sprint.value : null;
   const maturityValue = maturity.ok ? maturity.value : null;
 
-  if (team_id === null && sprint_id === null && maturityValue === null) {
+  if (sprint_id === null && maturityValue === null) {
     return {
       ok: false,
-      error: "En az bir alan seçilmelidir: ekip, sprint veya olgunluk.",
+      error: "En az bir alan seçilmelidir: sprint veya olgunluk.",
     };
   }
 
@@ -158,7 +140,6 @@ export function parseFillMissingInfoInput(raw: unknown): ParseFillMissingInfoRes
     ok: true,
     data: {
       product_ids: uniqueIds,
-      team_id,
       sprint_id,
       maturity: maturityValue,
     },

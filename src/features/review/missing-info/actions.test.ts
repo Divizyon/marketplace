@@ -18,7 +18,6 @@ vi.mock("next/cache", () => ({ revalidatePath }));
 
 const PRODUCT_1 = "00000000-0000-4000-8000-000000000001";
 const PRODUCT_2 = "00000000-0000-4000-8000-000000000002";
-const TEAM_ID = "00000000-0000-4000-8000-0000000000aa";
 const UPDATED_AT = "2026-12-11T08:00:00.123456+00:00";
 
 const rpc = vi.fn();
@@ -39,7 +38,6 @@ describe("fillProductMissingInfoAction", () => {
   it("tekli atamada RPC'yi çağırır, sonucu Türkçe mesaja çevirir ve rotaları yeniler", async () => {
     const result = await fillProductMissingInfoAction({
       product_ids: [PRODUCT_1],
-      team_id: TEAM_ID,
       sprint_id: 7,
       maturity: null,
     });
@@ -48,7 +46,6 @@ describe("fillProductMissingInfoAction", () => {
     expect(schema).toHaveBeenCalledExactlyOnceWith("marketplace");
     expect(rpc).toHaveBeenCalledExactlyOnceWith("fill_product_missing_info", {
       p_product_ids: [PRODUCT_1],
-      p_team_id: TEAM_ID,
       p_sprint_id: 7,
       p_maturity: null,
     });
@@ -76,7 +73,7 @@ describe("fillProductMissingInfoAction", () => {
     expect(revalidatePath).toHaveBeenCalledWith(`/products/${PRODUCT_1}`);
   });
 
-  it("toplu atamada tüm 6 sonuç kodunu doğru sayar ve Türkçe mesajlarla döner", async () => {
+  it("toplu atamada tüm 5 sonuç kodunu doğru sayar ve Türkçe mesajlarla döner", async () => {
     const rows = FILL_MISSING_INFO_RESULT_CODES.map((code, index) => ({
       product_id: `00000000-0000-4000-8000-${String(index + 1).padStart(12, "0")}`,
       result: code,
@@ -94,7 +91,7 @@ describe("fillProductMissingInfoAction", () => {
 
     expect(result.data.updated_count).toBe(1);
     expect(result.data.unchanged_count).toBe(1);
-    expect(result.data.skipped_count).toBe(4);
+    expect(result.data.skipped_count).toBe(3);
     expect(result.data.results).toEqual(
       rows.map((r) => ({
         product_id: r.product_id,
@@ -113,7 +110,7 @@ describe("fillProductMissingInfoAction", () => {
 
     const result = await fillProductMissingInfoAction({
       product_ids: [PRODUCT_1],
-      team_id: TEAM_ID,
+      sprint_id: 7,
     });
 
     expect(result.ok).toBe(true);
@@ -124,7 +121,7 @@ describe("fillProductMissingInfoAction", () => {
     requireProgramTeam.mockRejectedValue(new Error("Bu sayfa yalnızca Program Ekibine açıktır."));
 
     await expect(
-      fillProductMissingInfoAction({ product_ids: [PRODUCT_1], team_id: TEAM_ID }),
+      fillProductMissingInfoAction({ product_ids: [PRODUCT_1], sprint_id: 7 }),
     ).rejects.toThrow("Bu sayfa yalnızca Program Ekibine açıktır.");
     expect(createClient).not.toHaveBeenCalled();
   });
@@ -136,7 +133,7 @@ describe("fillProductMissingInfoAction", () => {
 
     expect(result).toEqual({
       ok: false,
-      error: "En az bir alan seçilmelidir: ekip, sprint veya olgunluk.",
+      error: "En az bir alan seçilmelidir: sprint veya olgunluk.",
     });
     expect(rpc).not.toHaveBeenCalled();
   });
@@ -147,7 +144,7 @@ describe("fillProductMissingInfoAction", () => {
       error: { code: "42501", message: "Program Ekibi yazma yetkisi gerekli" },
     });
     expect(
-      await fillProductMissingInfoAction({ product_ids: [PRODUCT_1], team_id: TEAM_ID }),
+      await fillProductMissingInfoAction({ product_ids: [PRODUCT_1], sprint_id: 7 }),
     ).toEqual({
       ok: false,
       error: "Bu işlem için Program Ekibi yazma yetkisi gereklidir.",
@@ -166,13 +163,13 @@ describe("fillProductMissingInfoAction", () => {
 
     rpc.mockResolvedValueOnce({
       data: null,
-      error: { code: "22023", message: "ekip bulunamadı" },
+      error: { code: "22023", message: "olgunluk seviyesi geçersiz" },
     });
     expect(
-      await fillProductMissingInfoAction({ product_ids: [PRODUCT_2], team_id: TEAM_ID }),
+      await fillProductMissingInfoAction({ product_ids: [PRODUCT_2], maturity: "beta" }),
     ).toEqual({
       ok: false,
-      error: "Seçilen ekip bulunamadı.",
+      error: "Seçilen olgunluk seviyesi geçersiz.",
     });
   });
 });
