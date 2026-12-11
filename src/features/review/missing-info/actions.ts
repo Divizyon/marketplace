@@ -50,7 +50,9 @@ function revalidateUpdatedProducts(productIds: string[]) {
 /**
  * Tekli veya toplu eksik bilgi atama (T-085):
  * `marketplace.fill_product_missing_info(uuid[], uuid, bigint, text)` RPC'sini çağırır.
- * İncelemeye gitmez; ürün bazlı sonuç kodlarını Türkçe mesajlara çevirir.
+ * Ekip bir kez atanır, mevcut ekip değiştirilmez (ekibi dolu ürünlerde ekip atlanır).
+ * İncelemeye gitmez; 6 ürün bazlı sonuç kodunu (`updated`, `unchanged`, `not_found`,
+ * `sprint_not_applicable`, `maturity_not_allowed`, `live_link_required`) Türkçe mesajlara çevirir.
  */
 export async function fillProductMissingInfoAction(
   rawInput: unknown,

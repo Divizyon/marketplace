@@ -263,6 +263,8 @@ describe("MissingInfoManager", () => {
     const dialog = screen.getByRole("dialog", { name: "Toplu eksik bilgi ata" });
     expect(within(dialog).getByLabelText("Olgunluk")).toBeDisabled();
     expect(dialog).toHaveTextContent(MATURITY_REQUIRES_PASSIVE_TEAM);
+    expect(within(dialog).getByLabelText("Ekip")).toBeEnabled();
+    expect(dialog).toHaveTextContent("Ekibi dolu 1 ürün atlanacak.");
 
     await user.selectOptions(within(dialog).getByLabelText("Sprint"), "4");
     await user.click(within(dialog).getByRole("button", { name: "Kaydet" }));
@@ -280,6 +282,46 @@ describe("MissingInfoManager", () => {
       "Aktif Ekip Ürünü: Sprint yalnızca sprint vakası ürünlerine atanabilir.",
     );
     expect(status).not.toHaveTextContent("Pasif Ekip Ürünü");
+  });
+
+  it("ekibi dolu üründe tekli atama dialogunda ekip pasif olur ve değiştirilemez notu yazar", async () => {
+    const user = userEvent.setup();
+    render(<MissingInfoManager data={makeData()} activeField={null} />);
+
+    await user.click(screen.getByRole("button", { name: "Pasif Ekip Ürünü için eksik bilgi ata" }));
+    const dialog = screen.getByRole("dialog", { name: "Eksik bilgi ata" });
+
+    expect(within(dialog).getByLabelText("Ekip")).toBeDisabled();
+    expect(dialog).toHaveTextContent("Ekip bir kez atanır, değiştirilemez.");
+  });
+
+  it("toplu atamada seçilenlerin tamamının ekibi doluysa ekip pasif olur", async () => {
+    const user = userEvent.setup();
+    const secondFilledTeamProduct: MissingInfoProductRow = {
+      ...PRODUCT_PASSIVE,
+      id: "00000000-0000-4000-8000-000000000003",
+      name: "İkinci Dolu Ekip Ürünü",
+      slug: "ikinci-dolu-ekip-urunu",
+    };
+
+    render(
+      <MissingInfoManager
+        data={makeData({
+          items: [PRODUCT_PASSIVE, secondFilledTeamProduct],
+          counts: { total: 2, team: 0, sprint: 2, maturity: 2 },
+          filtered_count: 2,
+        })}
+        activeField={null}
+      />,
+    );
+
+    await user.click(screen.getByLabelText("Tümünü seç"));
+    await user.click(screen.getByRole("button", { name: "Seçilenlere ata" }));
+
+    const dialog = screen.getByRole("dialog", { name: "Toplu eksik bilgi ata" });
+    expect(within(dialog).getByLabelText("Ekip")).toBeDisabled();
+    expect(dialog).toHaveTextContent("Ekip bir kez atanır, değiştirilemez.");
+    expect(dialog).not.toHaveTextContent("atlanacak");
   });
 
   it("200 üzeri seçimde uyarı gösterir ve toplu atamayı engeller", () => {

@@ -37,6 +37,7 @@ type AssignMissingInfoDialogProps = {
 /**
  * Tekli veya toplu eksik bilgi atama penceresi (T-085, DESIGN.md · Pencere).
  * `dialog.module.css` + `useDisclosure` kalıbını kullanır.
+ * Ekip bir kez atanır: tüm hedef ürünlerin ekibi doluysa Ekip alanı pasif olur.
  * Olgunluk alanı yalnızca hedef ürünlerin tamamı `can_assign_maturity` ise etkindir.
  */
 export function AssignMissingInfoDialog({
@@ -56,6 +57,7 @@ export function AssignMissingInfoDialog({
 
   const titleId = useId();
   const teamIdField = useId();
+  const teamHelpId = useId();
   const teamErrorId = useId();
   const sprintIdField = useId();
   const sprintErrorId = useId();
@@ -72,6 +74,13 @@ export function AssignMissingInfoDialog({
 
   const activeTeams = useMemo(() => teams.filter((team) => team.is_active), [teams]);
   const passiveTeams = useMemo(() => teams.filter((team) => !team.is_active), [teams]);
+
+  const filledTeamCount = useMemo(
+    () => products.filter((product) => product.team_id !== null).length,
+    [products],
+  );
+  const allTeamsFilled = products.length > 0 && filledTeamCount === products.length;
+  const teamAllowed = products.length > 0 && !allTeamsFilled;
 
   const maturityAllowed =
     products.length > 0 && products.every((product) => product.can_assign_maturity);
@@ -109,8 +118,9 @@ export function AssignMissingInfoDialog({
     event.preventDefault();
     if (pending || products.length === 0) return;
 
+    const effectiveTeamId = teamAllowed && teamId ? teamId : null;
     const effectiveMaturity = maturityAllowed && maturity ? maturity : null;
-    if (!teamId && !sprintId && !effectiveMaturity) {
+    if (!effectiveTeamId && !sprintId && !effectiveMaturity) {
       setError("En az bir alan seçmelisin: ekip, sprint veya olgunluk.");
       return;
     }
@@ -122,7 +132,7 @@ export function AssignMissingInfoDialog({
     try {
       const result = await fillProductMissingInfoAction({
         product_ids: products.map((product) => product.id),
-        team_id: teamId || null,
+        team_id: effectiveTeamId,
         sprint_id: sprintId ? Number(sprintId) : null,
         maturity: effectiveMaturity,
       });
@@ -143,8 +153,21 @@ export function AssignMissingInfoDialog({
   }
 
   const singleProductName = products[0]?.name?.trim() || "İsimsiz ürün";
-  const hasSelection = Boolean(teamId || sprintId || (maturityAllowed && maturity));
+  const hasSelection = Boolean(
+    (teamAllowed && teamId) || sprintId || (maturityAllowed && maturity),
+  );
   const submitDisabled = pending || products.length === 0 || !hasSelection;
+
+  const teamHelpText = allTeamsFilled
+    ? "Ekip bir kez atanır, değiştirilemez."
+    : mode === "bulk" && filledTeamCount > 0
+      ? `Ekibi dolu ${filledTeamCount} ürün atlanacak.`
+      : null;
+
+  const teamDescribedBy =
+    [teamHelpText ? teamHelpId : null, fieldErrors.team_id ? teamErrorId : null]
+      .filter(Boolean)
+      .join(" ") || undefined;
 
   const maturityReason =
     mode === "bulk"
@@ -202,11 +225,11 @@ export function AssignMissingInfoDialog({
             <label htmlFor={teamIdField}>Ekip</label>
             <select
               id={teamIdField}
-              value={teamId}
-              disabled={pending}
+              value={teamAllowed ? teamId : ""}
+              disabled={!teamAllowed || pending}
               onChange={(event) => setTeamId(event.target.value)}
               aria-invalid={Boolean(fieldErrors.team_id)}
-              aria-describedby={fieldErrors.team_id ? teamErrorId : undefined}
+              aria-describedby={teamDescribedBy}
             >
               <option value="">Değiştirme</option>
               {activeTeams.length > 0 ? (
@@ -228,6 +251,11 @@ export function AssignMissingInfoDialog({
                 </optgroup>
               ) : null}
             </select>
+            {teamHelpText ? (
+              <small className={form.help} id={teamHelpId}>
+                {teamHelpText}
+              </small>
+            ) : null}
             {fieldErrors.team_id ? (
               <small className={form.error} id={teamErrorId} role="alert">
                 <WarningIcon size={16} />
