@@ -45,6 +45,7 @@ Kodda yalnızca İngilizce karşılık kullanılır. Tüm adlar İngilizce snake
 | Ürün Sahibi | `is_owner` | Ürünü oluşturan ya da sahipliği devralan üye |
 | Ekip (squad) | `marketplace.teams` · `products.team_id` | Ürün oluşturulurken bir kez atanır; oluşturanın tek aktif squad'ı varsa otomatik, yoksa boş kalır ve Program Ekibi doldurur. Ürün ekibi (`product_members`) ayrı kavramdır; Program İzleme görünümünde ekip yoktur (Veri #208) |
 | Program Ekibi | `program_team` | Ürünleri inceleyip yayımlayan sistem rolü |
+| Seçki | `selection` | Bir etkinlik için seçilen ürünlerin sunum listesi (T-068, T-076) |
 | İnceleme kuyruğu | `review_queue` | İncelemeye gönderilmiş başvurular ve revizyonlar |
 | İncelemeye gönderim | `submission` | Ürünün Program Ekibi'ne gönderilmesi |
 | Geri çevirme | `rejection` | Taslak üzerinde gerekçe ve işaretli alanlarla tutulan etiket |
