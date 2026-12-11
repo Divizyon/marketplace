@@ -39,6 +39,7 @@ function mapRpcError(error: PostgrestError): string {
 function revalidateUpdatedProducts(productIds: string[]) {
   revalidatePath("/review");
   revalidatePath("/review/published");
+  revalidatePath("/review/missing-info");
   revalidatePath("/");
   revalidatePath("/showcase/[slug]", "page");
   for (const productId of productIds) {

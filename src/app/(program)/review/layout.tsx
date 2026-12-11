@@ -27,6 +27,7 @@ async function ReviewPanel({ children }: { children: ReactNode }) {
       <nav aria-label="İnceleme paneli" className={styles.nav}>
         <Link href="/review">İnceleme kuyruğu</Link>
         <Link href="/review/published">Yayındaki ürünler</Link>
+        <Link href="/review/missing-info">Eksik bilgiler</Link>
       </nav>
       {children}
     </div>
