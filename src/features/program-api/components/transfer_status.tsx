@@ -71,9 +71,7 @@ export function TransferStatusView({
                         {date_time.format(new Date(e.created_at))}
                       </time>
                     </td>
-                    <td>
-                      <code>{e.endpoint}</code>
-                    </td>
+                    <td>{e.endpoint}</td>
                     <td>
                       {e.status} · {status_label(e.status)}
                     </td>
