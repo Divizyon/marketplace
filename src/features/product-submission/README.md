@@ -385,7 +385,7 @@ Taslak üründe düzenleme ekranının üstünde canlı kontrol listesi, altınd
   kaydedilir (B-15) → liste kayıtlı veriyle yeniden çalışır; eksikte maddeler ve alan hataları döner
   (AC-1.5.2-02) → doğrulanan ilk demo/mağaza bağlantısı imzalanır ve `submit_product`
   `x-marketplace-submission-proof` başlığıyla çağrılır (`submission-proof.ts`, `submission-rpc.ts`).
-  Yeni sürüm dönerse Slack bildirimi `after()` ile gönderilir ve sayfa `?notice=submitted` ile açılır
+  Yeni sürüm dönerse Program Ekibi'ne e-posta `after()` ile gönderilir ve sayfa `?notice=submitted` ile açılır
   (AC-1.5.2-03); `null` dönerse ya da sürüm tutmazsa sayfa güncel durumla `?notice=submit_stale`
   ile açılır. Kaydedilmemiş değişiklik ya da süren yükleme varken buton pasiftir.
 - **Geri çekme (`withdrawSubmission`):** kilitli ekranda "Başvuruyu Geri Çek" ve onay penceresi
@@ -396,11 +396,14 @@ Taslak üründe düzenleme ekranının üstünde canlı kontrol listesi, altınd
   kullanıcı, ürün, sürüm, bağlantı türü, son geçerlilik (şimdi + 30 sn), adres; LF ile. Anahtar
   `MARKETPLACE_SUBMISSION_PROOF_KEY` (Vault: `marketplace_submission_proof_key`, aynı değer), en az
   32 bayt; loglara ve istemciye girmez.
-- **Ortam değişkenleri:** `MARKETPLACE_SUBMISSION_PROOF_KEY` ve `SLACK_REVIEW_WEBHOOK_URL`
-  `lib/env.ts` · `optionalServerEnv()` ile istek anında, yalnızca sunucuda okunur; `required()`
-  değildir, CI ve yerel build değersiz çalışır (Tech Lead onayı, 7 Ara).
-- **Slack bildirimi (`submission-notify.ts`):** yalnızca `submit_product` yeni sürüm döndürünce;
-  adres boşsa atlanır ve adres içermeyen uyarı yazılır. 5 sn zaman aşımı; hata geçişi geri almaz.
+- **Ortam değişkenleri:** `MARKETPLACE_SUBMISSION_PROOF_KEY` `lib/env.ts` · `optionalServerEnv()`
+  ile, `REVIEW_NOTIFY_EMAIL` (Program Ekibi grup adresi) ve diğer e-posta değişkenleri
+  `shared/email/email-config.ts` ile istek anında, yalnızca sunucuda okunur; `required()` değildir,
+  CI ve yerel build değersiz çalışır (Tech Lead onayı, 7 Ara).
+- **E-posta bildirimi (`submission-notify.ts`, `submission-email.ts`):** yalnızca `submit_product`
+  yeni sürüm döndürünce; `shared/email` (Resend) ile `REVIEW_NOTIFY_EMAIL` grup adresine düz metin
+  gider, production dışında `EMAIL_ALLOWLIST` uygulanır. Adres boşsa atlanır ve adres içermeyen
+  uyarı yazılır; hata geçişi geri almaz, adres loglarda maskelenir. Slack kaldırıldı (12 Ara).
 - **Görseller okunamazsa:** form açık kalır, hata görsel bölümünde görünür (#49); listede görsel
   maddeleri "okunamadı" olarak bekler, eksik denmez.
 

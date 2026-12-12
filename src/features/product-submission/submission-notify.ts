@@ -1,67 +1,54 @@
 import "server-only";
+import { create_email_sender, mask_email, type EmailSender } from "@/shared/email/email";
+import { get_email_config, type EmailConfig } from "@/shared/email/email-config";
+import { build_submission_email } from "./submission-email";
 
 /**
- * Program Ekibi'ne "incelemeye gönderildi" Slack bildirimi (T-014 · AC-1.5.2-03). Kurallar
- * (AGENTS.md · Mimari ve güvenlik, DevOps, 7 Ara):
- *  - durum geçişi veritabanına yazıldıktan SONRA çağrılır; hata geçişi geri almaz, yalnızca kaydedilir
- *  - webhook adresi yalnızca ortam değişkenindedir (`SLACK_REVIEW_WEBHOOK_URL`, sunucuda okunur);
- *    boşsa bildirim atlanır ve uyarı yazılır (CI ve yerelde webhook yoktur)
- *  - kısa zaman aşımı: Slack yavaşlasa da istek uzamaz
- *  - kayda adres ve kişisel veri yazılmaz: olay adı, ürün id'si, HTTP durumu ya da hata mesajı
+ * Program Ekibi'ne "incelemeye gönderildi" e-posta bildirimi (T-014 · AC-1.5.2-03). Kanal e-posta,
+ * Slack kaldırıldı (12 Ara); gönderici `shared/email` (Resend; production dışında izin listesi).
+ *
+ *  - durum geçişi veritabanına yazıldıktan SONRA çağrılır; hiçbir durumda fırlatmaz: bildirim
+ *    hatası geçişi geri almaz, yalnızca kaydedilir (AGENTS.md · Mimari ve güvenlik)
+ *  - alıcı Program Ekibi'nin grup adresidir (`REVIEW_NOTIFY_EMAIL`, sunucuda okunur); boşsa
+ *    bildirim atlanır ve uyarı yazılır (CI ve yerelde adres yoktur)
+ *  - kayda adres açık yazılmaz: olay adı, ürün id'si ve maskeli adres
  *
  * Çağıran, yanıtı bekletmemek için `after()` (next/server) içinde çağırır.
- * TODO(T-014): `SLACK_REVIEW_WEBHOOK_URL`'nin isteğe bağlı okunması lib/env.ts'te Tech Lead
- * onayıyla eklenecek; submit_product gelince submitProduct'a bağlanır.
  */
+export type SubmissionEvent = { product_id: string; product_name: string | null | undefined };
 
-export const SLACK_NOTIFY_TIMEOUT_MS = 5_000;
+export type SubmissionNotifyDependencies = {
+  config?: EmailConfig;
+  sender?: EmailSender;
+};
 
-export type SubmissionNotice = { productId: string; productName: string };
+const LOG_PREFIX = "[product-submission] submission_notify";
 
-export type NotifyResult = "sent" | "skipped" | "failed";
-
-/** Slack metin biçiminde özel karakterler kaçırılır (ürün adı bağlantı ya da etiket üretmesin). */
-export function escapeSlackText(value: string): string {
-  return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-}
-
-export function buildSubmissionMessage({ productName }: SubmissionNotice): { text: string } {
-  return { text: `İncelemeye yeni ürün gönderildi: ${escapeSlackText(productName)}` };
-}
-
-export async function notifyReviewSubmission(
-  notice: SubmissionNotice,
-  webhookUrl: string | undefined,
-  send: typeof fetch = fetch,
-): Promise<NotifyResult> {
-  if (!webhookUrl) {
-    console.warn("[product-submission] submission_notification_skipped:", notice.productId);
-    return "skipped";
-  }
+export async function notify_review_submission(
+  event: SubmissionEvent,
+  deps: SubmissionNotifyDependencies = {},
+): Promise<void> {
   try {
-    const response = await send(webhookUrl, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(buildSubmissionMessage(notice)),
-      signal: AbortSignal.timeout(SLACK_NOTIFY_TIMEOUT_MS),
+    const config = deps.config ?? get_email_config();
+    const to = config.review_notify_email;
+    if (!to) {
+      console.warn(`${LOG_PREFIX}_skipped:`, event.product_id);
+      return;
+    }
+
+    const sender = deps.sender ?? create_email_sender(config);
+    const content = build_submission_email({
+      product_id: event.product_id,
+      product_name: event.product_name,
+      app_url: config.app_url,
     });
-    if (response.ok) return "sent";
-    console.error(
-      "[product-submission] submission_notification_failed:",
-      notice.productId,
-      response.status,
-    );
-    return "failed";
+
+    const result = await sender.send({ to, subject: content.subject, text: content.text });
+    if (result.status === "failed") {
+      console.error(`${LOG_PREFIX}_send_failed:`, event.product_id, mask_email(to));
+    }
   } catch (error) {
-    console.error(
-      "[product-submission] submission_notification_failed:",
-      notice.productId,
-      // Yalnızca hata adı (TimeoutError, TypeError…): mesaj adresi içerebilir. DOMException her
-      // ortamda Error örneği değildir; ad bu yüzden doğrudan okunur.
-      error && typeof error === "object" && "name" in error
-        ? String(error.name)
-        : "bilinmeyen hata",
-    );
-    return "failed";
+    const message = error instanceof Error ? error.message : "bilinmeyen hata";
+    console.error(`${LOG_PREFIX}_failed:`, event.product_id, message);
   }
 }
