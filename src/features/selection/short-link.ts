@@ -1,13 +1,20 @@
 import "server-only";
 import { headers } from "next/headers";
-import { SELECTION_PAGE_PATH, SHORT_CODE_PATTERN, SHORT_LINK_PATH } from "./paths";
+import { createClient } from "@/lib/supabase/server";
+import { SELECTION_PAGE_PATH, SHORT_CODE_PATTERN, SHORT_LINK_PATH, UUID_PATTERN } from "./paths";
 import { synthetic } from "./synthetic";
 import type { AccessChannel, ShortCodeTarget } from "./types";
 
 /**
- * Kısa bağlantı adaptörü (T-076). Kod üretimi ve eşleme Elif'in T-068'inde / divizyon-veri'de;
- * burada aynı imzayla sentetik veriden okunur. Gerçeği gelince yalnızca bu dosya değişir.
- * Biçim: `<site>/s/<8 karakterlik kod>`; yol 11 karakter (25 sınırının altında).
+ * Kısa bağlantı adaptörü (T-076, T-068). Kodlar sunucuda üretilir (divizyon-veri #220, #221);
+ * uygulama kod üretmez. Biçim: `<site>/s/<8 karakterlik kod>`; yol 11 karakter (25 sınırının altında).
+ * - Seçki bağlantısı `public_selections`'tan okunur (T-068).
+ * - Kod çözümü (`resolve_short_code`) şimdilik sentetiktir; `resolve_selection_short_code`'a geçişi ve
+ *   `/s/` yönlendirmesi T-076 PR'ında yapılıyor (Ali ile anlaşıldı, çakışmamak için).
+ * - Ürün bağlantısı şimdilik sentetiktir: tek çağıranı sentetik kimliklerle çalışan sahne
+ *   (`get_stage_data`). Sahne gerçek veriye geçince `selection_products.short_code`'dan okunacak
+ *   (Program Ekibi RLS ile okur, secki-sunum.md · Okuma).
+ * - Erişim sayımı (`follow_short_link`) şimdilik sentetiktir; gerçeği `record_selection_access`.
  */
 
 export type ShortLink = { code: string; url: string };
@@ -20,10 +27,26 @@ async function site_origin(): Promise<string> {
   return `${proto}://${host}`;
 }
 
+/**
+ * Seçkinin kısa bağlantısı (AC-4.1.5-02, -03). Kod yalnızca Yayında seçkide `public_selections`'ta
+ * görünür; Taslak, Kapalı, Arşiv ya da bilinmeyen seçkide `null` döner. Okunamazsa loglanır, `null`.
+ */
 export async function get_short_link_for_selection(
   selection_id: string,
 ): Promise<ShortLink | null> {
-  const code = synthetic.selection_by_id(selection_id)?.short_code;
+  if (!UUID_PATTERN.test(selection_id)) return null;
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .schema("marketplace")
+    .from("public_selections")
+    .select("short_code")
+    .eq("id", selection_id)
+    .maybeSingle();
+  if (error) {
+    console.error("[selection] public_selections:", error.code, error.message);
+    return null;
+  }
+  const code = data?.short_code;
   return code ? { code, url: `${await site_origin()}${SHORT_LINK_PATH(code)}` } : null;
 }
 

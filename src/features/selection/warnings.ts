@@ -48,3 +48,17 @@ export function hasSameTitle(title: string, existingTitles: readonly string[]): 
   if (!target) return false;
   return existingTitles.some((existing) => comparableTitle(existing) === target);
 }
+
+/**
+ * Kopyalamada alınmayan ürünler (T-070 · AC-4.1.7-02). `done` false: formda önceden bildirim
+ * ("kopyalanmayacak"); true: kopya açıldıktan sonra ("kopyalanmadı").
+ */
+export function skippedProductsText(count: number, done: boolean): string {
+  return `${count} ürün yayında olmadığı için ${done ? "kopyalanmadı" : "kopyalanmayacak"}.`;
+}
+
+/** Adresteki `?skipped=N` değerini okur; pozitif tam sayı değilse bildirim gösterilmez (0). */
+export function parseSkippedCount(raw: string | undefined): number {
+  if (!raw || !/^\d{1,4}$/.test(raw)) return 0;
+  return Number(raw);
+}

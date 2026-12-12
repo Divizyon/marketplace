@@ -190,6 +190,58 @@ export const SELECTION_STALE_HELP =
   "Değişikliklerin kaydedilmedi. Güncel hali yükleyip tekrar dene.";
 
 export const SELECTION_SAVED = "Değişiklikler kaydedildi.";
+
+/*
+ * Yayımlama, kapatma ve paylaşım (T-068 · AC-4.1.5). Durum yalnızca sunucuda, `publish_selection` ve
+ * `close_selection` ile değişir (ADR v8 §4.2); işlem geçmişini bu fonksiyonlar yazar (AC-4.1.5-05).
+ */
+
+/** Yayımlama ve kapatma sonucu: ürün işlemleriyle aynı biçim (`stale`: seçki başka biri tarafından değişti). */
+export type SelectionStatusActionResult = SelectionProductActionResult;
+
+export const SELECTION_PUBLISHED = "Seçki yayımlandı. Kısa bağlantı ve QR kodu artık çalışıyor.";
+
+export const SELECTION_CLOSED =
+  "Seçki kapatıldı. Kısa bağlantı ve QR kodları artık açılmıyor; istersen yeniden yayımlayabilirsin.";
+
+/*
+ * Arşivleme ve geri getirme (T-069 · AC-4.1.6). Durum yalnızca sunucuda, `archive_selection` ve
+ * `unarchive_selection` ile değişir; önceki durum ve işlem geçmişi veritabanında tutulur.
+ */
+
+/** Yayında seçki arşivlenmez (AC-4.1.6-01): ekranda açıklama, sunucuda aynı metinle ret. */
+export const SELECTION_ARCHIVE_REQUIRES_CLOSE = "Arşivlemek için önce seçkiyi kapatın.";
+
+export const SELECTION_ARCHIVE_KEEPS = "Seçki silinmez, istediğin zaman geri getirebilirsin.";
+
+export const SELECTION_ARCHIVED =
+  "Seçki arşive kaldırıldı. Varsayılan listede görünmez; istediğin zaman geri getirebilirsin.";
+
+export const SELECTION_UNARCHIVED = "Seçki arşivden geri getirildi; önceki durumuyla açıldı.";
+
+/** Ürünsüz seçkide "Yayınla" pasiftir; sunucudan `no_products` gelirse de aynı metin gösterilir. */
+export const SELECTION_NO_PRODUCTS = SELECTION_HINT_MESSAGES.no_products;
+
+export const SELECTION_QR_UNAVAILABLE =
+  "QR kodu yalnızca Yayında seçki için indirilebilir. Sayfayı yenileyip tekrar dene.";
+
+export const SELECTION_SHARE_LOAD_FAILED =
+  "Paylaşım bağlantısı şu an yüklenemedi. Sayfayı yenileyip tekrar dene.";
+
+/**
+ * Yayında seçkinin paylaşım bilgisi (AC-4.1.5-02). `url` ve `display` işaretsizdir (elle yazılan
+ * bağlantı); `qr_svg` `?via=qr` taşıyan adresin QR'ıdır (erişim sayacı kanalı).
+ */
+export type SelectionShareLink = {
+  code: string;
+  url: string;
+  display: string;
+  qr_svg: string;
+};
+
+/** PNG QR indirme sonucu: PNG sunucuda üretilir, base64 olarak döner. */
+export type SelectionQrPngResult =
+  { ok: true; code: string; png_base64: string } | { ok: false; error: string };
 /*
  * Sunum (T-071, T-076, T-077). Alan adları divizyon-veri #220 (`marketplace.selections`,
  * `selection_products`, `list_selection_products`) ile aynıdır; sunum durumu ve erişim sayacı
@@ -252,3 +304,38 @@ export type ShortCodeTarget = {
   /** Yalnızca ürün kodunda. */
   product_slug: string | null;
 };
+
+/*
+ * Kopyalama (T-070 · AC-4.1.7). Kopya `copy_selection` ile Taslak olarak açılır; yalnız Yayında ürünler
+ * sıraları ve notlarıyla gelir. İstatistik ve bağlantı kopyalanmaz, kopyaya yeni kısa kod üretilir.
+ */
+
+/** Kopyalama formunun değerleri: başlık ve etkinlik tarihi (açıklama kaynaktan veritabanında gelir). */
+export type CopySelectionValues = Pick<SelectionFormValues, "title" | "event_date">;
+
+/** `copySelection` server action'ının `useActionState` durumu; hata dönüşünde girilenler korunur. */
+export type CopySelectionState = {
+  values?: CopySelectionValues;
+  fieldErrors?: Partial<Record<keyof CopySelectionValues, string>>;
+  error?: string;
+};
+
+export const INITIAL_COPY_SELECTION_STATE: CopySelectionState = {};
+
+/** Kaynak seçki yok ya da silinmiş: `copy_selection` satır döndürmedi. */
+export const SELECTION_NOT_FOUND = "Seçki bulunamadı. Sayfayı yenileyip tekrar dene.";
+
+const COPY_SUFFIX = " (Kopya)";
+
+/**
+ * Kopyanın varsayılan başlığı (AC-4.1.7-01): "<başlık> (Kopya)". 100 karakteri aşarsa "(Kopya)"
+ * korunur, başlık sondan kısaltılır; böylece varsayılan başlık her zaman kaydedilebilir.
+ */
+export function copyTitle(title: string): string {
+  const base = [...title.trim()];
+  const room = SELECTION_LIMITS.title_max - [...COPY_SUFFIX].length;
+  return `${base.slice(0, room).join("").trimEnd()}${COPY_SUFFIX}`;
+}
+
+/** Yönlendirme adresinde atlanan ürün sayısı (`?skipped=N`); detay ekranı bildirimi buradan okur. */
+export const COPY_SKIPPED_PARAM = "skipped";

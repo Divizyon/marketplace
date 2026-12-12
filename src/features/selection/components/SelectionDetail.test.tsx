@@ -5,8 +5,10 @@ import type {
   SelectionCandidate,
   SelectionDetailData,
   SelectionProductItem,
+  SelectionShareLink,
   UpdateSelectionState,
 } from "../types";
+import { SELECTION_SHARE_LOAD_FAILED } from "../types";
 import { ARCHIVED_LOCK_MESSAGE, SelectionDetail } from "./SelectionDetail";
 
 const replace = vi.fn();
@@ -25,6 +27,12 @@ vi.mock("../actions", () => ({
   addSelectionProduct: vi.fn(),
   reorderSelectionProducts: vi.fn(),
   setSelectionProductNote: vi.fn(),
+  publishSelection: vi.fn(),
+  closeSelection: vi.fn(),
+  archiveSelection: vi.fn(),
+  unarchiveSelection: vi.fn(),
+  getSelectionQrPng: vi.fn(),
+  copySelection: vi.fn(async () => ({})),
 }));
 
 const AFTER_REMOVE = "2026-12-12T09:01:00.000001+00:00";
@@ -72,9 +80,28 @@ const SELECTION: SelectionDetailData = {
   updated_by_name: "Test Kullanıcı",
 };
 
-function setup(selection: Partial<SelectionDetailData> = {}, items = ITEMS) {
+const SHARE: SelectionShareLink = {
+  code: "AB2CD3EF",
+  url: "https://marketplace.divizyon.dev/s/AB2CD3EF",
+  display: "marketplace.divizyon.dev/s/AB2CD3EF",
+  qr_svg: "<svg></svg>",
+};
+
+function setup(
+  selection: Partial<SelectionDetailData> = {},
+  items = ITEMS,
+  share: SelectionShareLink | null = SHARE,
+  skippedCount = 0,
+) {
   render(
-    <SelectionDetail selection={{ ...SELECTION, ...selection }} items={items} candidates={[]} />,
+    <SelectionDetail
+      selection={{ ...SELECTION, ...selection }}
+      items={items}
+      candidates={[]}
+      share={share}
+      copyId="00000000-0000-4000-8000-0000000000cc"
+      skippedCount={skippedCount}
+    />,
   );
   return { user: userEvent.setup() };
 }
@@ -87,6 +114,88 @@ function order() {
     .filter((li) => li.parentElement === selectedList())
     .map((li) => li.querySelector("[class*='name']")?.textContent);
 }
+
+describe("SelectionDetail · yayımlama ve paylaşım (T-068)", () => {
+  it("Yayında seçkide Kapat ve paylaşım paneli görünür (AC-4.1.5-02, -04)", () => {
+    setup({ status: "published" });
+
+    expect(screen.getByRole("button", { name: "Kapat" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Yayınla" })).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Paylaş" })).toBeInTheDocument();
+    expect(screen.getByTestId("selection-share-link")).toHaveTextContent(SHARE.display);
+  });
+
+  it.each(["draft", "closed"] as const)(
+    "%s seçkide Yayınla görünür, paylaşım paneli gizlidir (AC-4.1.5-03)",
+    (status) => {
+      setup({ status }, ITEMS, null);
+
+      expect(screen.getByRole("button", { name: "Yayınla" })).toBeEnabled();
+      expect(screen.queryByRole("heading", { name: "Paylaş" })).not.toBeInTheDocument();
+      expect(screen.queryByText(SELECTION_SHARE_LOAD_FAILED)).not.toBeInTheDocument();
+    },
+  );
+
+  it("ürünsüz Taslak seçkide Yayınla pasiftir (AC-4.1.5-01)", () => {
+    setup({ status: "draft" }, [], null);
+    expect(screen.getByRole("button", { name: "Yayınla" })).toBeDisabled();
+  });
+
+  it("Yayında seçkinin bağlantısı okunamazsa panel yerine hata görünür", () => {
+    setup({ status: "published" }, ITEMS, null);
+    expect(screen.getByText(SELECTION_SHARE_LOAD_FAILED)).toBeInTheDocument();
+  });
+});
+
+describe("SelectionDetail · kopyalama (T-070)", () => {
+  it.each(["draft", "published", "closed", "archived"] as const)(
+    "%s seçkide 'Seçkiyi kopyala' görünür; paylaşımdaki 'Kopyala' ile karışmaz (AC-4.1.7-01 · TS-F4.1-036)",
+    (status) => {
+      setup({ status }, ITEMS, status === "published" ? SHARE : null);
+      expect(screen.getByRole("button", { name: "Seçkiyi kopyala" })).toBeEnabled();
+    },
+  );
+
+  it("pencere varsayılan '(Kopya)' başlığı ve kaynakta yayında olmayan ürün sayısıyla açılır (AC-4.1.7-01, -02)", async () => {
+    const { user } = setup({ status: "archived" }, ITEMS, null);
+    await user.click(screen.getByRole("button", { name: "Seçkiyi kopyala" }));
+
+    const dialog = screen.getByRole("dialog", { name: "Seçkiyi kopyala" });
+    expect(within(dialog).getByLabelText(/Başlık/)).toHaveValue("Demo Günü seçkisi (Kopya)");
+    expect(dialog).toHaveTextContent("1 ürün yayında olmadığı için kopyalanmayacak.");
+  });
+
+  it("kopyaya yönlendirildikten sonra alınmayan ürün sayısı bildirilir (AC-4.1.7-02 · TS-F4.1-037)", () => {
+    setup({ status: "draft" }, ITEMS, null, 2);
+    expect(screen.getByText("2 ürün yayında olmadığı için kopyalanmadı.")).toBeInTheDocument();
+  });
+
+  it("kopya Taslak açıldığında paylaşım paneli yoktur; bağlantı yayımlanınca üretilir (AC-4.1.7-03 · TS-F4.1-038)", () => {
+    setup({ status: "draft" }, ITEMS, null, 1);
+    expect(screen.queryByRole("heading", { name: "Paylaş" })).not.toBeInTheDocument();
+    expect(screen.queryByTestId("selection-share-link")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Yayınla" })).toBeInTheDocument();
+  });
+});
+
+describe("SelectionDetail · arşiv (T-069)", () => {
+  it("arşivdeki seçkide paylaşım paneli, Yayınla ve Kapat yoktur; Geri Getir vardır (AC-4.1.6-02 · TS-F4.1-034)", () => {
+    setup({ status: "archived" }, ITEMS, SHARE);
+
+    expect(screen.getByRole("button", { name: "Geri Getir" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Yayınla" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Kapat" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Arşive Kaldır" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Paylaş" })).not.toBeInTheDocument();
+    expect(screen.queryByTestId("selection-share-link")).not.toBeInTheDocument();
+  });
+
+  it("Yayında seçkide arşiv butonu yerine önce kapatılması gerektiği yazar (AC-4.1.6-01)", () => {
+    setup({ status: "published" });
+    expect(screen.queryByRole("button", { name: "Arşive Kaldır" })).not.toBeInTheDocument();
+    expect(screen.getByText("Arşivlemek için önce seçkiyi kapatın.")).toBeInTheDocument();
+  });
+});
 
 describe("SelectionDetail", () => {
   it("başlık, tarih, açıklama, durum, ürün sayısı, son düzenleyen ve ürünler sunum sırasıyla görünür (AC-4.1.3-01 · TS-F4.1-015)", () => {

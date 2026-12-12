@@ -24,6 +24,7 @@ import {
   type SelectionListItem,
   type SelectionProduct,
   type SelectionProductItem,
+  type SelectionShareLink,
 } from "./types";
 import { visible_products, type ViewerPhase } from "./visibility";
 
@@ -66,6 +67,25 @@ function stage_link(link: { url: string } | null): StageLink | null {
     display: link.url.replace(/^https?:\/\//, ""),
     qr_svg: qr_svg(`${link.url}?via=qr`),
   };
+}
+
+/** QR'a kodlanan adres: `?via=qr` erişim sayacında QR kanalını ayırır (T-076). */
+export function qr_link_url(url: string): string {
+  return `${url}?via=qr`;
+}
+
+/**
+ * Detay ekranındaki paylaşım paneli (T-068 · AC-4.1.5-02). Yalnızca Program Ekibi. Kısa kod
+ * `public_selections`'tan okunduğu için seçki Yayında değilse `null` döner (AC-4.1.5-03); uygulama
+ * kod üretmez. Bağlantı sahnedekiyle aynı kalıpla hazırlanır (`stage_link`).
+ */
+export async function get_selection_share_link(
+  selection_id: string,
+): Promise<SelectionShareLink | null> {
+  await requireProgramTeam();
+  const link = await get_short_link_for_selection(selection_id);
+  const shown = stage_link(link);
+  return link && shown ? { code: link.code, ...shown } : null;
 }
 
 /**
