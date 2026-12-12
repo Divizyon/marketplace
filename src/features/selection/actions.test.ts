@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   addSelectionProduct,
+  archiveSelection,
   checkSameSelectionTitle,
   closeSelection,
   createSelection,
@@ -9,10 +10,12 @@ import {
   removeSelectionProduct,
   reorderSelectionProducts,
   setSelectionProductNote,
+  unarchiveSelection,
   updateSelection,
 } from "./actions";
 import {
   INVALID_FORM_ERROR,
+  SELECTION_ARCHIVE_REQUIRES_CLOSE,
   SELECTION_HINT_MESSAGES,
   SELECTION_NO_ACCESS,
   SELECTION_QR_UNAVAILABLE,
@@ -453,6 +456,110 @@ describe("yayımlama ve kapatma (T-068)", () => {
     });
     expect(await closeSelection("x", VERSION)).toEqual({ ok: false, error: INVALID_FORM_ERROR });
     expect(await publishSelection(SELECTION_ID, "dün")).toEqual({
+      ok: false,
+      error: INVALID_FORM_ERROR,
+    });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+});
+
+describe("arşivleme ve geri getirme (T-069)", () => {
+  const VERSION = "2026-12-12T09:00:00.123456+00:00";
+
+  /** `get_selection` verilen durumu, diğer RPC'ler `result`'ı döner. */
+  function database(status: string | null, result: { data: string | null; error: unknown }) {
+    rpc.mockImplementation(async (name: string) =>
+      name === "get_selection"
+        ? { data: status ? [{ id: SELECTION_ID, status }] : [], error: null }
+        : result,
+    );
+  }
+
+  it.each(["draft", "closed"])(
+    "%s seçki archive_selection'a ekranın sürümüyle gider; detay ve liste yenilenir (AC-4.1.6-01 · TS-F4.1-032)",
+    async (status) => {
+      database(status, { data: NEW_VERSION, error: null });
+
+      expect(await archiveSelection(SELECTION_ID, VERSION)).toEqual({
+        ok: true,
+        updated_at: NEW_VERSION,
+      });
+      expect(rpc).toHaveBeenCalledWith("get_selection", { p_id: SELECTION_ID });
+      expect(rpc).toHaveBeenLastCalledWith("archive_selection", {
+        p_id: SELECTION_ID,
+        p_updated_at: VERSION,
+      });
+      expect(revalidatePath).toHaveBeenCalledWith(`/review/selections/${SELECTION_ID}`);
+      expect(revalidatePath).toHaveBeenCalledWith("/review/selections");
+    },
+  );
+
+  it("Yayında seçki sunucuda reddedilir: archive_selection hiç çağrılmaz (AC-4.1.6-01 · TS-F4.1-033)", async () => {
+    database("published", { data: NEW_VERSION, error: null });
+
+    expect(await archiveSelection(SELECTION_ID, VERSION)).toEqual({
+      ok: false,
+      error: SELECTION_ARCHIVE_REQUIRES_CLOSE,
+    });
+    expect(rpc).not.toHaveBeenCalledWith("archive_selection", expect.anything());
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
+
+  it("durum okunamazsa arşivleme denenmez", async () => {
+    rpc.mockResolvedValue({ data: null, error: { code: "XX000", message: "sentetik" } });
+
+    expect(await archiveSelection(SELECTION_ID, VERSION)).toEqual({
+      ok: false,
+      error: SELECTION_SAVE_FAILED,
+    });
+    expect(rpc).toHaveBeenCalledTimes(1);
+  });
+
+  it("null dönüş: seçki yok, zaten arşivde ya da başka biri değiştirdi (AC-4.1.3-05 kalıbı)", async () => {
+    database("draft", { data: null, error: null });
+    expect(await archiveSelection(SELECTION_ID, VERSION)).toEqual({
+      ok: false,
+      stale: true,
+      error: SELECTION_STALE_ERROR,
+    });
+
+    rpc.mockReset();
+    rpc.mockResolvedValue({ data: null, error: null });
+    expect(await unarchiveSelection(SELECTION_ID, VERSION)).toEqual({
+      ok: false,
+      stale: true,
+      error: SELECTION_STALE_ERROR,
+    });
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
+
+  it("Geri Getir unarchive_selection'a gider; önceki durum veritabanında döner, ürün işlemi çağrılmaz (AC-4.1.6-03 · TS-F4.1-035)", async () => {
+    rpc.mockResolvedValue({ data: NEW_VERSION, error: null });
+
+    expect(await unarchiveSelection(SELECTION_ID, VERSION)).toEqual({
+      ok: true,
+      updated_at: NEW_VERSION,
+    });
+    expect(rpc).toHaveBeenCalledTimes(1);
+    expect(rpc).toHaveBeenCalledWith("unarchive_selection", {
+      p_id: SELECTION_ID,
+      p_updated_at: VERSION,
+    });
+    expect(revalidatePath).toHaveBeenCalledWith(`/review/selections/${SELECTION_ID}`);
+    expect(revalidatePath).toHaveBeenCalledWith("/review/selections");
+  });
+
+  it("Program Ekibi değilse ya da kimlik/sürüm bozuksa durum değişmez (ADR v8 §4.2)", async () => {
+    isProgramTeam.mockResolvedValueOnce(false);
+    expect(await archiveSelection(SELECTION_ID, VERSION)).toEqual({
+      ok: false,
+      error: "Bu sayfa yalnızca Program Ekibine açıktır.",
+    });
+    expect(await unarchiveSelection("x", VERSION)).toEqual({
+      ok: false,
+      error: INVALID_FORM_ERROR,
+    });
+    expect(await archiveSelection(SELECTION_ID, "dün")).toEqual({
       ok: false,
       error: INVALID_FORM_ERROR,
     });

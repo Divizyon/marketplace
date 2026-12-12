@@ -39,6 +39,8 @@ export const ARCHIVED_LOCK_MESSAGE = "Bu seçki arşivde. Arşivdeki seçki düz
  * - Taslak, Yayında ve Kapalı seçkide başlık, açıklama ve tarih düzenlenir; ürün onayla çıkarılır.
  * - Arşivdeki seçki salt okunurdur: form ve ürün eylemleri gösterilmez (sunucu da reddeder).
  * - Yayımlama ve kapatma onayla yapılır; Yayında seçkide paylaşım paneli görünür (T-068 · AC-4.1.5).
+ * - Taslak ve Kapalı seçki onayla arşive kaldırılır, arşivdeki "Geri Getir" ile önceki durumuna döner
+ *   (T-069 · AC-4.1.6). Arşivde paylaşım paneli ve Yayınla/Kapat görünmez.
  *   Durum istemcide yazılmaz (ADR v8 §4.2): geçiş sunucuda, sonra sayfa sunucudan yeniden çizilir.
  *
  * Seçkinin sürümü (`updated_at`) yalnızca burada tutulur: bilgi formu ve ürün işlemleri her kayıtta

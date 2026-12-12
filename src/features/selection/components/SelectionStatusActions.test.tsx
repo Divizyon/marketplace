@@ -2,19 +2,32 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  SELECTION_ARCHIVE_KEEPS,
+  SELECTION_ARCHIVE_REQUIRES_CLOSE,
+  SELECTION_ARCHIVED,
   SELECTION_CLOSED,
   SELECTION_HINT_MESSAGES,
   SELECTION_PUBLISHED,
   SELECTION_STALE_ERROR,
+  SELECTION_UNARCHIVED,
   type SelectionStatus,
 } from "../types";
 import { SelectionStatusActions } from "./SelectionStatusActions";
 
-const { publishSelection, closeSelection } = vi.hoisted(() => ({
-  publishSelection: vi.fn(),
-  closeSelection: vi.fn(),
+const { publishSelection, closeSelection, archiveSelection, unarchiveSelection } = vi.hoisted(
+  () => ({
+    publishSelection: vi.fn(),
+    closeSelection: vi.fn(),
+    archiveSelection: vi.fn(),
+    unarchiveSelection: vi.fn(),
+  }),
+);
+vi.mock("../actions", () => ({
+  publishSelection,
+  closeSelection,
+  archiveSelection,
+  unarchiveSelection,
 }));
-vi.mock("../actions", () => ({ publishSelection, closeSelection }));
 
 // jsdom <dialog>.showModal/close desteklemez; yalnızca `open` özniteliğini taklit eder.
 beforeAll(() => {
@@ -37,6 +50,8 @@ beforeEach(() => {
   vi.clearAllMocks();
   publishSelection.mockResolvedValue({ ok: true, updated_at: NEW_VERSION });
   closeSelection.mockResolvedValue({ ok: true, updated_at: NEW_VERSION });
+  archiveSelection.mockResolvedValue({ ok: true, updated_at: NEW_VERSION });
+  unarchiveSelection.mockResolvedValue({ ok: true, updated_at: NEW_VERSION });
 });
 
 function setup(
@@ -146,8 +161,83 @@ describe("SelectionStatusActions (T-068)", () => {
     expect(screen.getByRole("button", { name: "Güncel hali yükle" })).toBeInTheDocument();
   });
 
-  it("Arşivdeki seçkide durum eylemi yoktur", () => {
+  it("Arşivdeki seçkide yalnız 'Geri Getir' vardır: Yayınla, Kapat ve Arşive Kaldır yoktur (AC-4.1.6-02)", () => {
     setup("archived");
-    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual([
+      "Geri Getir",
+    ]);
+  });
+});
+
+describe("SelectionStatusActions · arşiv (T-069)", () => {
+  it.each(["draft", "closed"] as const)(
+    "%s seçki onayla arşive kaldırılır; pencerede silinmediği yazar (AC-4.1.6-01 · TS-F4.1-032)",
+    async (status) => {
+      const { user } = setup(status);
+
+      await user.click(screen.getByRole("button", { name: "Arşive Kaldır" }));
+      const dialog = screen.getByRole("dialog", { name: "Seçkiyi arşive kaldır" });
+      expect(dialog).toHaveTextContent(SELECTION_ARCHIVE_KEEPS);
+      expect(archiveSelection).not.toHaveBeenCalled();
+
+      await user.click(within(dialog).getByRole("button", { name: "Arşive Kaldır" }));
+      expect(archiveSelection).toHaveBeenCalledWith(ID, VERSION);
+      expect(onVersionChange).toHaveBeenCalledWith(NEW_VERSION);
+      expect(await screen.findByRole("status")).toHaveTextContent(SELECTION_ARCHIVED);
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    },
+  );
+
+  it("'Vazgeç' arşivlemez", async () => {
+    const { user } = setup("draft");
+    await user.click(screen.getByRole("button", { name: "Arşive Kaldır" }));
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Vazgeç" }));
+
+    expect(archiveSelection).not.toHaveBeenCalled();
+  });
+
+  it("Yayında seçkide arşiv butonu yoktur; önce kapatılması gerektiği yazar (AC-4.1.6-01 · TS-F4.1-033)", () => {
+    setup("published");
+
+    expect(screen.queryByRole("button", { name: "Arşive Kaldır" })).not.toBeInTheDocument();
+    expect(screen.getByText(SELECTION_ARCHIVE_REQUIRES_CLOSE)).toBeInTheDocument();
+  });
+
+  it("sunucu Yayında seçkiyi reddederse aynı açıklama hata olarak görünür (AC-4.1.6-01)", async () => {
+    archiveSelection.mockResolvedValue({ ok: false, error: SELECTION_ARCHIVE_REQUIRES_CLOSE });
+    const { user } = setup("closed");
+    await user.click(screen.getByRole("button", { name: "Arşive Kaldır" }));
+    await user.click(
+      within(screen.getByRole("dialog")).getByRole("button", { name: "Arşive Kaldır" }),
+    );
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(SELECTION_ARCHIVE_REQUIRES_CLOSE);
+    expect(onVersionChange).not.toHaveBeenCalled();
+  });
+
+  it("Arşivdeki seçki onayla geri getirilir (AC-4.1.6-03 · TS-F4.1-035)", async () => {
+    const { user } = setup("archived");
+
+    await user.click(screen.getByRole("button", { name: "Geri Getir" }));
+    const dialog = screen.getByRole("dialog", { name: "Seçkiyi geri getir" });
+    expect(dialog).toHaveTextContent("önceki durumuna dönecek");
+    expect(dialog).toHaveTextContent("olduğu gibi korunur");
+
+    await user.click(within(dialog).getByRole("button", { name: "Geri Getir" }));
+    expect(unarchiveSelection).toHaveBeenCalledWith(ID, VERSION);
+    expect(onVersionChange).toHaveBeenCalledWith(NEW_VERSION);
+    expect(await screen.findByRole("status")).toHaveTextContent(SELECTION_UNARCHIVED);
+  });
+
+  it("geri getirmede başka biri değiştirdiyse 'Güncel hali yükle' gösterilir (AC-4.1.3-05 kalıbı)", async () => {
+    unarchiveSelection.mockResolvedValue({ ok: false, stale: true, error: SELECTION_STALE_ERROR });
+    const { user } = setup("archived");
+    await user.click(screen.getByRole("button", { name: "Geri Getir" }));
+    await user.click(
+      within(screen.getByRole("dialog")).getByRole("button", { name: "Geri Getir" }),
+    );
+
+    expect(await screen.findByText(SELECTION_STALE_ERROR)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Güncel hali yükle" })).toBeInTheDocument();
   });
 });

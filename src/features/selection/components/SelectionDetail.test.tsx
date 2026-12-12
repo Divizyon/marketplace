@@ -29,6 +29,8 @@ vi.mock("../actions", () => ({
   setSelectionProductNote: vi.fn(),
   publishSelection: vi.fn(),
   closeSelection: vi.fn(),
+  archiveSelection: vi.fn(),
+  unarchiveSelection: vi.fn(),
   getSelectionQrPng: vi.fn(),
 }));
 
@@ -138,6 +140,25 @@ describe("SelectionDetail · yayımlama ve paylaşım (T-068)", () => {
   it("Yayında seçkinin bağlantısı okunamazsa panel yerine hata görünür", () => {
     setup({ status: "published" }, ITEMS, null);
     expect(screen.getByText(SELECTION_SHARE_LOAD_FAILED)).toBeInTheDocument();
+  });
+});
+
+describe("SelectionDetail · arşiv (T-069)", () => {
+  it("arşivdeki seçkide paylaşım paneli, Yayınla ve Kapat yoktur; Geri Getir vardır (AC-4.1.6-02 · TS-F4.1-034)", () => {
+    setup({ status: "archived" }, ITEMS, SHARE);
+
+    expect(screen.getByRole("button", { name: "Geri Getir" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Yayınla" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Kapat" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Arşive Kaldır" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Paylaş" })).not.toBeInTheDocument();
+    expect(screen.queryByTestId("selection-share-link")).not.toBeInTheDocument();
+  });
+
+  it("Yayında seçkide arşiv butonu yerine önce kapatılması gerektiği yazar (AC-4.1.6-01)", () => {
+    setup({ status: "published" });
+    expect(screen.queryByRole("button", { name: "Arşive Kaldır" })).not.toBeInTheDocument();
+    expect(screen.getByText("Arşivlemek için önce seçkiyi kapatın.")).toBeInTheDocument();
   });
 });
 

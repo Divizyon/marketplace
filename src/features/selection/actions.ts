@@ -16,6 +16,7 @@ import {
 } from "./schemas";
 import {
   INVALID_FORM_ERROR,
+  SELECTION_ARCHIVE_REQUIRES_CLOSE,
   SELECTION_SAVE_FAILED,
   SELECTION_QR_UNAVAILABLE,
   SELECTION_STALE_ERROR,
@@ -123,13 +124,19 @@ export async function checkSameSelectionTitle(title: string): Promise<boolean> {
   return titles.ok ? hasSameTitle(title, titles.data) : false;
 }
 
-type ProductCall = (db: Awaited<ReturnType<typeof marketplace>>) => PromiseLike<{
+type Marketplace = Awaited<ReturnType<typeof marketplace>>;
+
+type ProductCall = (db: Marketplace) => PromiseLike<{
   data: string | null;
   error: { code?: string; hint?: string | null; message?: string } | null;
 }>;
 
+/** RPC'den önce çalışan sunucu kontrolü: hata metni dönerse RPC çağrılmaz (T-069 · AC-4.1.6-01). */
+type ProductGuard = (db: Marketplace) => Promise<string | null>;
+
 /**
- * Ürün ve durum işlemlerinin ortak akışı (T-065, T-066, T-068): yetki → kimlik ve sürüm biçimi → RPC → sonuç.
+ * Ürün ve durum işlemlerinin ortak akışı (T-065, T-066, T-068, T-069): yetki → kimlik ve sürüm biçimi →
+ * varsa sunucu kontrolü (`guard`) → RPC → sonuç.
  * `null` dönüş seçkinin yok, arşivde ya da başka biri tarafından değiştirilmiş olduğunu gösterir
  * (AC-4.1.3-05); başarıda dönen yeni `updated_at` ekranın sonraki çağrısında kullanılır.
  */
@@ -139,13 +146,18 @@ async function runProductAction(
   updatedAt: string,
   ids: readonly string[],
   call: ProductCall,
+  guard?: ProductGuard,
 ): Promise<SelectionProductActionResult> {
   if (!(await isProgramTeam())) return { ok: false, error: PROGRAM_TEAM_REQUIRED };
   if (!isUuid(selectionId) || !isTimestamp(updatedAt) || !ids.every(isUuid)) {
     return { ok: false, error: INVALID_FORM_ERROR };
   }
 
-  const { data, error } = await call(await marketplace());
+  const db = await marketplace();
+  const refused = guard ? await guard(db) : null;
+  if (refused) return { ok: false, error: refused };
+
+  const { data, error } = await call(db);
   if (error) return { ok: false, error: selectionErrorMessage(scope, error) };
   if (data === null) return { ok: false, stale: true, error: SELECTION_STALE_ERROR };
 
@@ -245,6 +257,48 @@ export async function closeSelection(
 ): Promise<SelectionStatusActionResult> {
   const result = await runProductAction("close_selection", selectionId, updatedAt, [], (db) =>
     db.rpc("close_selection", { p_id: selectionId, p_updated_at: updatedAt }),
+  );
+  if (result.ok) revalidatePath("/review/selections");
+  return result;
+}
+
+/**
+ * Seçkiyi arşive kaldırır (T-069 · AC-4.1.6-01, -03): Taslak ya da Kapalı → Arşiv. Hiçbir şey silinmez;
+ * `archive_selection` önceki durumu saklar ve işlem geçmişine yazar. Veritabanı Yayında seçkiyi de
+ * kabul eder, ama AC-4.1.6-01 önce kapatılmasını ister: durum burada okunur, Yayında ise RPC
+ * çağrılmadan reddedilir. Okuma ile RPC arasında yayımlanma yarışı ihmal edilmiştir (kalıcı çözüm
+ * veritabanı fonksiyonunda). `null` dönüş: seçki yok, durumu uygun değil ya da başka biri değiştirmiş.
+ */
+export async function archiveSelection(
+  selectionId: string,
+  updatedAt: string,
+): Promise<SelectionStatusActionResult> {
+  const result = await runProductAction(
+    "archive_selection",
+    selectionId,
+    updatedAt,
+    [],
+    (db) => db.rpc("archive_selection", { p_id: selectionId, p_updated_at: updatedAt }),
+    async (db) => {
+      const { data, error } = await db.rpc("get_selection", { p_id: selectionId });
+      if (error) return selectionErrorMessage("get_selection", error);
+      return data?.[0]?.status === "published" ? SELECTION_ARCHIVE_REQUIRES_CLOSE : null;
+    },
+  );
+  if (result.ok) revalidatePath("/review/selections");
+  return result;
+}
+
+/**
+ * Arşivdeki seçkiyi önceki durumuna (Taslak, Yayında ya da Kapalı) geri getirir (T-069 · AC-4.1.6-03).
+ * Ürün, sıra, not ve istatistiklere dokunulmaz; işlem geçmişini `unarchive_selection` yazar.
+ */
+export async function unarchiveSelection(
+  selectionId: string,
+  updatedAt: string,
+): Promise<SelectionStatusActionResult> {
+  const result = await runProductAction("unarchive_selection", selectionId, updatedAt, [], (db) =>
+    db.rpc("unarchive_selection", { p_id: selectionId, p_updated_at: updatedAt }),
   );
   if (result.ok) revalidatePath("/review/selections");
   return result;

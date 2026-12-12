@@ -195,6 +195,21 @@ export const SELECTION_PUBLISHED = "Seçki yayımlandı. Kısa bağlantı ve QR 
 export const SELECTION_CLOSED =
   "Seçki kapatıldı. Kısa bağlantı ve QR kodları artık açılmıyor; istersen yeniden yayımlayabilirsin.";
 
+/*
+ * Arşivleme ve geri getirme (T-069 · AC-4.1.6). Durum yalnızca sunucuda, `archive_selection` ve
+ * `unarchive_selection` ile değişir; önceki durum ve işlem geçmişi veritabanında tutulur.
+ */
+
+/** Yayında seçki arşivlenmez (AC-4.1.6-01): ekranda açıklama, sunucuda aynı metinle ret. */
+export const SELECTION_ARCHIVE_REQUIRES_CLOSE = "Arşivlemek için önce seçkiyi kapatın.";
+
+export const SELECTION_ARCHIVE_KEEPS = "Seçki silinmez, istediğin zaman geri getirebilirsin.";
+
+export const SELECTION_ARCHIVED =
+  "Seçki arşive kaldırıldı. Varsayılan listede görünmez; istediğin zaman geri getirebilirsin.";
+
+export const SELECTION_UNARCHIVED = "Seçki arşivden geri getirildi; önceki durumuyla açıldı.";
+
 /** Ürünsüz seçkide "Yayınla" pasiftir; sunucudan `no_products` gelirse de aynı metin gösterilir. */
 export const SELECTION_NO_PRODUCTS = SELECTION_HINT_MESSAGES.no_products;
 

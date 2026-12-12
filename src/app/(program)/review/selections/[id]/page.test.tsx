@@ -36,6 +36,8 @@ vi.mock("@/features/selection/actions", () => ({
   setSelectionProductNote: vi.fn(),
   publishSelection: vi.fn(),
   closeSelection: vi.fn(),
+  archiveSelection: vi.fn(),
+  unarchiveSelection: vi.fn(),
   getSelectionQrPng: vi.fn(),
 }));
 vi.mock("@/lib/auth/session", () => ({ requireUser }));
