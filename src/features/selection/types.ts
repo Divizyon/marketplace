@@ -112,6 +112,21 @@ export type SelectionDetailData = {
   updated_by_name: string | null;
 };
 
+/**
+ * Seçki listesindeki satır (T-067 · AC-4.1.4-01): `list_selections` satırının ekrandaki karşılığı.
+ * `product_count` seçkideki tüm ürünler, `unpublished_count` bunlardan vitrinden kalkmış olanlar
+ * (T-066 · AC-4.1.3-06 ile aynı "Yayında değil" koşulu). `updated_at` zaman damgası metnidir.
+ */
+export type SelectionListItem = {
+  id: string;
+  title: string;
+  event_date: string;
+  status: SelectionStatus;
+  updated_at: string;
+  product_count: number;
+  unpublished_count: number;
+};
+
 /** `updateSelection` server action'ının `useActionState` durumu. */
 export type UpdateSelectionState = {
   values?: SelectionFormValues;

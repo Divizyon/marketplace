@@ -1,0 +1,27 @@
+/* Seçki listesi (DESIGN.md · Tablo, Boş durum). Tablo kutusu src/shared/ui/table.module.css'tedir. */
+.title_cell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.title_link {
+  font-weight: 600;
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+/* Boş liste: ortalanmamış tek cümle ve varsa bir eylem. */
+.empty {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.empty p {
+  margin: 0;
+}

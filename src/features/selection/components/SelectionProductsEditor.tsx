@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Notice } from "@/shared/ui/Notice";
 import { addProduct, moveProduct, removeProduct, setProductNote } from "../ordering";
 import type { SelectionCandidate, SelectionProductItem } from "../types";
+import { unpublishedProductsText } from "../warnings";
 import { SelectionProductList } from "./SelectionProductList";
 import { SelectionProductPicker } from "./SelectionProductPicker";
 import styles from "./SelectionProductsEditor.module.css";
@@ -21,11 +22,6 @@ type Props = {
   /** Ürün çıkarmadan önce onay istenir (T-066 · AC-4.1.3-02). */
   confirmRemove?: boolean;
 };
-
-/** Vitrinden kalkmış ürün sayısı için uyarı (T-066 · AC-4.1.3-06). */
-function unpublishedTitle(count: number): string {
-  return count === 1 ? "1 ürün artık yayında değil." : `${count} ürün artık yayında değil.`;
-}
 
 /**
  * Seçkiye ürün ekleme, sıralama ve not (T-065 · AC-4.1.2-01…05). Ekran durumu ordering.ts
@@ -55,7 +51,7 @@ export function SelectionProductsEditor({
           Seçkideki ürünler ({items.length})
         </h2>
         {unpublishedCount > 0 ? (
-          <Notice tone="error" role="status" title={unpublishedTitle(unpublishedCount)}>
+          <Notice tone="error" role="status" title={unpublishedProductsText(unpublishedCount)}>
             {readOnly
               ? "Ziyaretçiler bu ürünleri seçkide görmez."
               : "Ziyaretçiler bu ürünleri seçkide görmez. İstersen seçkiden çıkarabilirsin."}
