@@ -43,6 +43,15 @@ export const INITIAL_CREATE_SELECTION_STATE: CreateSelectionState = {};
 
 export const INVALID_FORM_ERROR = "Form bilgisi eksik. Sayfayı yenileyip tekrar dene.";
 
+/** Ürün ekleme listesinde bir seferde gösterilen ürün sayısı (`list_selection_candidates` varsayılanı). */
+export const SELECTION_CANDIDATE_LIMIT = 20;
+
+/**
+ * Liste sınıra ulaşınca gösterilen uyarı (T-065 · AC-4.1.2-01). Sayfalama yok (Tech Lead, #133
+ * incelemesi); sınırın dışındaki ürünlere adıyla aranarak ulaşılır.
+ */
+export const CANDIDATE_LIMIT_NOTICE = `İlk ${SELECTION_CANDIDATE_LIMIT} ürün gösteriliyor; aradığın ürün yoksa adıyla ara.`;
+
 /** Beklenmeyen veritabanı hatası; ayrıntı sunucu loguna yazılır. */
 export const SELECTION_SAVE_FAILED = "İşlem şu an yapılamadı. Bilgilerin korunuyor; tekrar dene.";
 
