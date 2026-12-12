@@ -1,65 +1,43 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fake_db } from "./__fixtures__/db";
-import {
-  CODE_ROWS,
-  HIDDEN,
-  P1,
-  PRODUCT_ROWS,
-  PUBLIC_PRODUCT_ROWS,
-  SELECTION_ID,
-  presentation_row,
-  selection_row,
-} from "./__fixtures__/selection";
+import { P1, P2, SELECTION_ID } from "./__fixtures__/selection";
 
-const { db, requireProgramTeam } = vi.hoisted(() => ({
-  db: { current: null as unknown },
-  requireProgramTeam: vi.fn(),
-}));
 vi.mock("server-only", () => ({}));
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
-vi.mock("@/lib/auth/permissions", () => ({ requireProgramTeam }));
-vi.mock("@/lib/supabase/server", () => ({ createClient: async () => db.current }));
+vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 
-import { get_presenter_data } from "./stage-data";
+import { READ_ERROR, read_stage_extras, type Db } from "./stage-data";
 
 const fake = fake_db();
+const db = () => fake.client as unknown as Db;
 
-beforeEach(() => {
-  fake.reset();
-  db.current = fake.client;
-  requireProgramTeam.mockReset().mockResolvedValue(undefined);
-  fake.rows("get_selection", [selection_row()]);
-  fake.rows("list_selection_products", PRODUCT_ROWS);
-  fake.rows("selection_products", CODE_ROWS);
-  fake.rows("public_products", PUBLIC_PRODUCT_ROWS);
-  fake.rows("selection_presentations", [presentation_row()]);
-});
+beforeEach(() => fake.reset());
 
-describe("get_presenter_data (US-4.2.4)", () => {
-  it("yetkisizse okumaz", async () => {
-    requireProgramTeam.mockRejectedValue(new Error("yetki"));
-    await expect(get_presenter_data(SELECTION_ID)).rejects.toThrow();
+describe("read_stage_extras", () => {
+  it("ürün kısa kodu ve vitrin özeti; özet yalnızca istenen ürünler için", async () => {
+    fake.rows("selection_products", [
+      { product_id: P1, short_code: "HK2M3N4P" },
+      { product_id: P2, short_code: "HK2M3N5P" },
+    ]);
+    fake.rows("public_products", [{ id: P1, summary: "Özet" }]);
+    const result = await read_stage_extras(db(), SELECTION_ID, [P1]);
+    if (!result.ok) throw new Error("veri bekleniyordu");
+    expect(result.data.short_codes.get(P1)).toBe("HK2M3N4P");
+    expect(result.data.summaries.get(P1)).toBe("Özet");
+    expect(fake.called("public_products")[0].filters).toEqual([["in", "id", [P1]]]);
+    expect(fake.called("selection_products")[0].filters).toEqual([
+      ["eq", "selection_id", SELECTION_ID],
+    ]);
+  });
+
+  it("ürün yoksa sorgu yapmaz; okuma hatasında genel hata", async () => {
+    expect((await read_stage_extras(db(), SELECTION_ID, [])).ok).toBe(true);
     expect(fake.calls).toHaveLength(0);
-  });
-
-  it("notlar list_selection_products'tan gelir; sunuma alınmayanlar ayrı listelenir", async () => {
-    const result = await get_presenter_data(SELECTION_ID);
-    if (!result.ok || !result.data) throw new Error("veri bekleniyordu");
-    expect(result.data.deck).toHaveLength(3);
-    expect(result.data.deck[0]).toEqual({
-      product_id: P1,
-      name: "Örnek ürün 1",
-      note: "Canlı demo için telefonu hazır tut.",
+    fake.set("public_products", { data: null, error: { code: "XX000", message: "x" } });
+    expect(await read_stage_extras(db(), SELECTION_ID, [P1])).toEqual({
+      ok: false,
+      error: READ_ERROR,
     });
-    expect(result.data.deck.map((p) => p.product_id)).not.toContain(HIDDEN);
-    expect(result.data.excluded).toEqual(["Örnek ürün 4"]);
-    expect(result.data.presentation.started_at).toBe(presentation_row().started_at);
-  });
-
-  it("biçimsiz kimlikte ve olmayan seçkide null", async () => {
-    expect(await get_presenter_data("yok")).toEqual({ ok: true, data: null });
-    fake.rows("get_selection", []);
-    expect(await get_presenter_data(SELECTION_ID)).toEqual({ ok: true, data: null });
   });
 });

@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeBroadcastChannel } from "../__fixtures__/broadcast";
 import type { StageData } from "../queries";
-import type { PresenterData } from "../stage-data";
+import type { PresenterData } from "../queries";
 import type { StageMessage, StageStatus } from "../stage-sync";
 import type { PresentationState } from "../types";
 import { PresentationStage } from "./PresentationStage";
@@ -58,7 +58,7 @@ const stage_data = (): StageData => ({
     description: null,
     event_date: "2026-12-14",
     status: "published",
-    short_code: "AB2CD3EF",
+    updated_by_name: null,
     updated_at: STARTED,
   },
   deck: [1, 2, 3].map((n) => ({

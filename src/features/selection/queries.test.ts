@@ -31,7 +31,12 @@ vi.mock("@/shared/product-images/signed-urls", () => ({
     new Map(keys.map((k) => [k, `https://storage.example/${k}?token=x`])),
 }));
 
-import { get_return_selection, get_selection_viewer, get_stage_data } from "./queries";
+import {
+  get_presenter_data,
+  get_return_selection,
+  get_selection_viewer,
+  get_stage_data,
+} from "./queries";
 
 const fake = fake_db();
 
@@ -44,6 +49,7 @@ beforeEach(() => {
   fake.rows("selection_products", CODE_ROWS);
   fake.rows("public_products", PUBLIC_PRODUCT_ROWS);
   fake.rows("selection_presentations", [presentation_row()]);
+  fake.rows("public_selections", [{ short_code: "AB2CD3EF" }]);
 });
 
 describe("get_stage_data (US-4.2.3)", () => {
@@ -93,9 +99,22 @@ describe("get_stage_data (US-4.2.3)", () => {
     });
     expect(selection_link?.url).toBe("https://marketplace.divizyon.dev/s/AB2CD3EF");
     expect(blocked_reason).toBeNull();
+    // Özet yalnızca sahnedeki (vitrindeki) ürünler için okunur.
     expect(fake.called("public_products")[0].filters).toEqual([
-      ["in", "id", PRODUCT_ROWS.map((p) => p.product_id)],
+      ["in", "id", deck.map((p) => p.product_id)],
     ]);
+    // Seçki ve ürün listesi Elif'in okumalarından (get_selection_detail, list_selection_items) bir kez.
+    expect(fake.called("get_selection")).toHaveLength(1);
+    expect(fake.called("list_selection_products")).toHaveLength(1);
+  });
+
+  it("Taslak seçkide kapanış bağlantısı okunmaz, prova olarak açılır", async () => {
+    fake.rows("get_selection", [selection_row("draft")]);
+    const result = await get_stage_data(SELECTION_ID);
+    if (!result.ok || !result.data) throw new Error("veri bekleniyordu");
+    expect(result.data.selection_link).toBeNull();
+    expect(fake.called("public_selections")).toHaveLength(0);
+    expect(result.data.blocked_reason).toBeNull();
   });
 
   it("sunum kaydı yoksa başlamamış sayılır, sürüm null", async () => {
@@ -123,6 +142,34 @@ describe("get_stage_data (US-4.2.3)", () => {
   it("okuma hatası Result hatası döner, fırlatmaz", async () => {
     fake.set("list_selection_products", { data: null, error: { message: "boom" } });
     expect(await get_stage_data(SELECTION_ID)).toMatchObject({ ok: false });
+  });
+});
+
+describe("get_presenter_data (US-4.2.4)", () => {
+  it("yetkisizse okumaz", async () => {
+    requireProgramTeam.mockRejectedValue(new Error("yetki"));
+    await expect(get_presenter_data(SELECTION_ID)).rejects.toThrow();
+    expect(fake.calls).toHaveLength(0);
+  });
+
+  it("notlar list_selection_items'tan gelir; sunuma alınmayanlar ayrı listelenir", async () => {
+    const result = await get_presenter_data(SELECTION_ID);
+    if (!result.ok || !result.data) throw new Error("veri bekleniyordu");
+    expect(result.data.deck).toHaveLength(3);
+    expect(result.data.deck[0]).toEqual({
+      product_id: P1,
+      name: "Örnek ürün 1",
+      note: "Canlı demo için telefonu hazır tut.",
+    });
+    expect(result.data.deck.map((p) => p.product_id)).not.toContain(HIDDEN);
+    expect(result.data.excluded).toEqual(["Örnek ürün 4"]);
+    expect(result.data.presentation.started_at).toBe(presentation_row().started_at);
+  });
+
+  it("biçimsiz kimlikte ve olmayan seçkide null", async () => {
+    expect(await get_presenter_data("yok")).toEqual({ ok: true, data: null });
+    fake.rows("get_selection", []);
+    expect(await get_presenter_data(SELECTION_ID)).toEqual({ ok: true, data: null });
   });
 });
 

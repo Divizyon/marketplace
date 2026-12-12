@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { PresenterView } from "@/features/selection/components/PresenterView";
-import { get_presenter_data } from "@/features/selection/stage-data";
+import { get_presenter_data } from "@/features/selection/queries";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
 import { LoadingBlock } from "@/shared/ui/LoadingBlock";
 

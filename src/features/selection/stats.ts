@@ -3,7 +3,8 @@ import { requireProgramTeam } from "@/lib/auth/permissions";
 import { createClient } from "@/lib/supabase/server";
 import { fail, ok, type Result } from "@/shared/result";
 import { UUID_PATTERN } from "./paths";
-import { READ_ERROR, read_stage_selection } from "./stage-data";
+import { get_selection_detail } from "./queries";
+import { READ_ERROR } from "./stage-data";
 
 /** Erişim istatistikleri (US-4.3.3): kanal ve etkinlik gününe göre açılış sayıları. */
 export type AccessStatsRow = {
@@ -32,7 +33,7 @@ export async function get_access_stats(selection_id: string): Promise<Result<Acc
   if (!UUID_PATTERN.test(selection_id)) return ok(null);
   const db = await createClient();
   const [selection, stats] = await Promise.all([
-    read_stage_selection(db, selection_id),
+    get_selection_detail(selection_id),
     db.schema("marketplace").rpc("get_selection_access_stats", { p_selection_id: selection_id }),
   ]);
   if (!selection.ok) return selection;

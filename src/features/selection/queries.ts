@@ -10,9 +10,11 @@ import { fail, ok, type Result } from "@/shared/result";
 import { effectiveRange, pageRange, SELECTION_STATUSES, type SelectionListQuery } from "./list";
 import { SELECTION_GO_PATH, SHORT_LINK_PATH, UUID_PATTERN } from "./paths";
 import { build_deck, start_blocked_reason } from "./presentation";
+import { get_short_link_for_selection } from "./short-link";
 import {
   READ_ERROR,
-  read_stage_source,
+  read_stage_extras,
+  read_stage_presentation,
   sign_covers,
   site_origin,
   type PresentationSnapshot,
@@ -23,7 +25,6 @@ import {
   SELECTION_LOAD_FAILED,
   SELECTION_CANDIDATE_LIMIT,
   SELECTION_NO_ACCESS,
-  type Selection,
   type SelectionCandidate,
   type SelectionDetailData,
   type SelectionListItem,
@@ -51,7 +52,7 @@ export type StageProduct = {
 };
 
 export type StageData = {
-  selection: Selection;
+  selection: SelectionDetailData;
   /** Vitrindeki ürünler, sunum sırasıyla. */
   deck: StageProduct[];
   /** Sunum açılamıyorsa nedeni (AC-4.2.1-01). */
@@ -68,8 +69,24 @@ function stage_link(origin: string, code: string | null): StageLink | null {
   return { url, display: url.replace(/^https?:\/\//, ""), qr_svg: qr_svg(`${url}?via=qr`) };
 }
 
-const maturity_label = (value: string | null) =>
-  value ? ((MATURITY_LABELS as Record<string, string>)[value] ?? null) : null;
+/** Sahne ve sunucu görünümünün ortak okuması: Elif'in seçki okumaları + sunum kaydı. */
+async function read_stage_base(selection_id: string) {
+  const [detail, items, presentation] = await Promise.all([
+    get_selection_detail(selection_id),
+    list_selection_items(selection_id),
+    createClient().then((db) => read_stage_presentation(db, selection_id)),
+  ]);
+  if (!detail.ok) return detail;
+  if (!items.ok) return items;
+  if (!presentation.ok) return presentation;
+  if (!detail.data) return ok(null);
+  const products = items.data.map((item) => ({
+    ...item,
+    product_id: item.product.id,
+    is_public: !item.unpublished,
+  }));
+  return ok({ selection: detail.data, products, presentation: presentation.data });
+}
 
 /**
  * Sahne ekranı verisi (US-4.2.1, US-4.3.1-01). Yalnızca Program Ekibi. Ürünlerin kapakları ve QR
@@ -78,29 +95,71 @@ const maturity_label = (value: string | null) =>
 export async function get_stage_data(selection_id: string): Promise<Result<StageData | null>> {
   await requireProgramTeam();
   if (!UUID_PATTERN.test(selection_id)) return ok(null);
-  const db = await createClient();
-  const source = await read_stage_source(db, selection_id);
-  if (!source.ok) return source;
-  if (!source.data) return ok(null);
+  const base = await read_stage_base(selection_id);
+  if (!base.ok || !base.data) return base as Result<null>;
 
-  const { selection, products, presentation } = source.data;
+  const { selection, products, presentation } = base.data;
   const deck = build_deck(products);
-  const [covers, origin] = await Promise.all([sign_covers(db, deck), site_origin()]);
+  const [extras, selection_short_link, origin] = await Promise.all([
+    createClient().then((db) =>
+      read_stage_extras(
+        db,
+        selection_id,
+        deck.map((p) => p.product_id),
+      ),
+    ),
+    selection.status === "published" ? get_short_link_for_selection(selection_id) : null,
+    site_origin(),
+  ]);
+  if (!extras.ok) return extras;
+  const { short_codes, summaries } = extras.data;
   return ok({
     selection,
-    deck: deck.map((p) => ({
-      product_id: p.product_id,
-      name: p.name,
-      summary: p.summary,
-      team_name: p.team_name,
-      maturity: maturity_label(p.maturity),
-      cover_url: covers.get(p.product_id) ?? null,
-      link: stage_link(origin, p.short_code),
+    deck: deck.map(({ product }) => ({
+      product_id: product.id,
+      name: product.name,
+      summary: summaries.get(product.id) ?? null,
+      team_name: product.team_name,
+      maturity: product.maturity ? MATURITY_LABELS[product.maturity] : null,
+      cover_url: product.cover_url,
+      link: stage_link(origin, short_codes.get(product.id) ?? null),
     })),
     blocked_reason: start_blocked_reason(selection, products),
     presentation,
-    selection_link:
-      selection.status === "published" ? stage_link(origin, selection.short_code) : null,
+    selection_link: stage_link(origin, selection_short_link?.code ?? null),
+  });
+}
+
+/** Sunucu görünümünün ürünü: adı ve etkinlik notu (yalnızca burada; sahneye gitmez). */
+export type PresenterProduct = { product_id: string; name: string; note: string | null };
+
+export type PresenterData = {
+  selection: Pick<SelectionDetailData, "id" | "title">;
+  /** Sahnedeki sırayla aynı: vitrindeki ürünler, sunum sırasıyla. */
+  deck: PresenterProduct[];
+  /** Yayında olmadığı için sunuma alınmayan ürünlerin adları (AC-4.2.5-04). */
+  excluded: string[];
+  presentation: PresentationSnapshot;
+};
+
+/** Sunucu görünümü verisi (T-074). Yalnızca Program Ekibi. Notlar `list_selection_items`'tan. */
+export async function get_presenter_data(
+  selection_id: string,
+): Promise<Result<PresenterData | null>> {
+  await requireProgramTeam();
+  if (!UUID_PATTERN.test(selection_id)) return ok(null);
+  const base = await read_stage_base(selection_id);
+  if (!base.ok || !base.data) return base as Result<null>;
+  const { selection, products, presentation } = base.data;
+  return ok({
+    selection: { id: selection.id, title: selection.title },
+    deck: build_deck(products).map((p) => ({
+      product_id: p.product_id,
+      name: p.product.name,
+      note: p.note,
+    })),
+    excluded: products.filter((p) => !p.is_public).map((p) => p.product.name),
+    presentation,
   });
 }
 

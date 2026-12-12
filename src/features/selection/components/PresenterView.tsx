@@ -12,7 +12,7 @@ import {
   type Slide,
   type StepAction,
 } from "../presentation";
-import type { PresenterData } from "../stage-data";
+import type { PresenterData } from "../queries";
 import {
   presentation_channel,
   type PresenterMessage,

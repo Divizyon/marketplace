@@ -15,20 +15,23 @@ export type Slide = { kind: "opening" } | { kind: "product"; index: number } | {
 
 export type StepAction = "next" | "prev" | { jump: number };
 
+/** Sunum kurallarının okuduğu seçki alanları (Selection ve Elif'in SelectionDetailData'sı karşılar). */
+export type SelectionInfo = Pick<Selection, "id" | "title" | "status">;
+
 /** Sunuma dahil ürünler: vitrinde olanlar, `position` sırasıyla. */
 export function build_deck<T extends DeckSource>(products: readonly T[]): T[] {
   return products.filter((p) => p.is_public).sort((a, b) => a.position - b.position);
 }
 
 /** "Sunumu Başlat" yalnızca ürün içeren Taslak (prova) ve Yayında seçkide aktiftir (AC-4.2.1-01). */
-export function can_start(selection: Selection, products: readonly DeckSource[]): boolean {
+export function can_start(selection: SelectionInfo, products: readonly DeckSource[]): boolean {
   const open = selection.status === "draft" || selection.status === "published";
   return open && build_deck(products).length > 0;
 }
 
 /** Sunum açılamıyorsa nedeni (AC-4.2.1-01: pasif durum); açılabiliyorsa `null`. */
 export function start_blocked_reason(
-  selection: Selection,
+  selection: SelectionInfo,
   products: readonly DeckSource[],
 ): string | null {
   if (selection.status === "closed" || selection.status === "archived") {
@@ -39,7 +42,7 @@ export function start_blocked_reason(
     : "Seçkide sunulacak, vitrinde yayında bir ürün yok.";
 }
 
-export function start_presentation(selection: Selection, now: string): PresentationState {
+export function start_presentation(selection: SelectionInfo, now: string): PresentationState {
   return {
     selection_id: selection.id,
     phase: "opening",
@@ -155,7 +158,7 @@ export function progress(
 }
 
 /** Kapanış ekranı: metin seçkiden oluşur; Taslak seçkide bağlantı ve QR gösterilmez (AC-4.2.1-03). */
-export function closing_info(selection: Selection): { text: string; show_link: boolean } {
+export function closing_info(selection: SelectionInfo): { text: string; show_link: boolean } {
   return {
     text: `${selection.title} sunumunu izlediğin için teşekkürler. Ürünlere telefonundan seçki bağlantısıyla ulaşabilirsin.`,
     show_link: selection.status === "published",

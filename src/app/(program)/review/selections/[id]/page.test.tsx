@@ -104,6 +104,7 @@ describe("Seçki detay ekranı (T-066)", () => {
       get_selection: { data: [SELECTION_ROW], error: null },
       list_selection_products: { data: [PRODUCT_ROW], error: null },
       list_selection_candidates: { data: [], error: null },
+      get_selection_access_stats: { data: [], error: null },
     });
     const { html, onError } = await render(SELECTION_ID, "İstanbul");
 
@@ -137,4 +138,85 @@ describe("Seçki detay ekranı (T-066)", () => {
     expect(html).toContain("Seçki bilgileri şu an yüklenemedi.");
     expect(notFound).not.toHaveBeenCalled();
   });
+});
+
+describe("Seçki detayında sunum ve istatistik (T-073, T-078)", () => {
+  const PUBLIC_ROW = { ...PRODUCT_ROW, is_public: true };
+
+  function replies(status: string, products: unknown[]) {
+    respond({
+      get_selection: { data: [{ ...SELECTION_ROW, status }], error: null },
+      list_selection_products: { data: products, error: null },
+      list_selection_candidates: { data: [], error: null },
+      get_selection_access_stats: {
+        data: [
+          {
+            product_id: null,
+            name: "",
+            qr: 0,
+            short_link: 0,
+            selection_page: 5,
+            total: 5,
+            before_event: 0,
+            event_day: 5,
+            after_event: 0,
+          },
+          {
+            product_id: PRODUCT_ROW.product_id,
+            name: "Ankara Atlası",
+            qr: 7,
+            short_link: 1,
+            selection_page: 2,
+            total: 10,
+            before_event: 0,
+            event_day: 10,
+            after_event: 0,
+          },
+        ],
+        error: null,
+      },
+    });
+  }
+
+  it("istatistik bölümü SelectionDetail'in altında görünür, CSV bağlantısıyla", async () => {
+    replies("published", [PUBLIC_ROW]);
+    const { html, onError } = await render(SELECTION_ID);
+
+    expect(onError).not.toHaveBeenCalled();
+    expect(html).toContain("Erişim istatistikleri");
+    expect(html).toContain(`/review/selections/${SELECTION_ID}/stats.csv`);
+    expect(html.indexOf("Erişim istatistikleri")).toBeGreaterThan(html.indexOf("Ankara Atlası"));
+    expect(rpc).toHaveBeenCalledWith("get_selection_access_stats", {
+      p_selection_id: SELECTION_ID,
+    });
+  });
+
+  it.each([
+    ["published", [PUBLIC_ROW], true],
+    ["draft", [PUBLIC_ROW], true],
+    ["published", [PRODUCT_ROW], false],
+    ["published", [], false],
+    ["closed", [PUBLIC_ROW], false],
+    ["archived", [PUBLIC_ROW], false],
+  ] as const)(
+    "%s seçki, ürünler %j: Sunumu Başlat aktif = %s (AC-4.2.1-01)",
+    async (status, products, active) => {
+      replies(status, [...products]);
+      const { html } = await render(SELECTION_ID);
+
+      const link = `href="/review/selections/${SELECTION_ID}/present"`;
+      if (active) {
+        expect(html).toContain(link);
+        expect(html).not.toContain("start-presentation-reason");
+      } else {
+        expect(html).not.toContain(link);
+        expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Sunumu Başlat<\/button>/);
+        expect(html).toMatch(
+          status === "closed" || status === "archived"
+            ? /Kapalı ya da arşivdeki seçkiyle sunum başlatılamaz/
+            : /Seçkide sunulacak, vitrinde yayında bir ürün yok/,
+        );
+      }
+    },
+  );
 });

@@ -8,6 +8,9 @@
 // eslint-disable-next-line @typescript-eslint/no-unused-vars -- T-066 merge olunca adres id'yi kullanacak
 export const SELECTION_DETAIL_PATH = (id: string) => "/review";
 
+/** Sahne ekranı (T-073): seçki detayındaki "Sunumu Başlat" buraya açar. */
+export const PRESENT_PATH = (id: string) => `/review/selections/${id}/present`;
+
 /** Sunucu görünümü (T-074): ayrı pencere, review layout'unun Program Ekibi korumasında. */
 export const PRESENTER_PATH = (id: string) => `/review/selections/${id}/presenter`;
 

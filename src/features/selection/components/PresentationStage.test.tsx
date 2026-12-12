@@ -79,7 +79,7 @@ function data(status: SelectionStatus = "published"): StageData {
       description: "Açıklama",
       event_date: "2026-12-14",
       status,
-      short_code: "AB2CD3EF",
+      updated_by_name: null,
       updated_at: "2026-12-12T09:00:00.000Z",
     },
     deck: [product(1), product(2), product(3)],
