@@ -1,6 +1,6 @@
 import "server-only";
-import { createHmac } from "node:crypto";
 import type { CheckedLinkType } from "@/shared/link-check/types";
+import { approval_proof_expires_at, sign_approval_proof } from "@/shared/proof/proof";
 
 /**
  * Yayın onayı bağlantı kanıtı (T-020). Sözleşme: divizyon-veri docs/marketplace/yayin-onayi.md
@@ -15,11 +15,9 @@ import type { CheckedLinkType } from "@/shared/link-check/types";
  *   SQL: `extensions.hmac(concat_ws(E'\n', ...), v_key, 'sha256')`  (pgcrypto hmac(text, text, text))
  *   SQL: `coalesce(octet_length(v_key), 0) < 32` → reddedilir
  * Bu yüzden uzunluk karakterle değil UTF-8 bayt sayısıyla ölçülür. Anahtar kırpılmaz.
+ * Anahtar kontrolü, süre ve imza `shared/proof/proof.ts`'tedir; burada mesaj ve başlık kurulur.
  */
 export const APPROVAL_PROOF_HEADER = "x-marketplace-approval-proof";
-export const APPROVAL_PROOF_TTL_SECONDS = 30;
-/** SQL `octet_length(v_key) < 32` ile aynı sınır. */
-export const APPROVAL_PROOF_MIN_KEY_BYTES = 32;
 
 const OPERATIONS = {
   publish_product: "marketplace.publish_product.v1",
@@ -55,16 +53,6 @@ export type ApprovalProofInput =
       revision_version: string;
     });
 
-/** Anahtar kullanılabilir mi: tanımlı ve UTF-8 olarak en az 32 bayt (SQL ile aynı ölçü). */
-export function is_usable_approval_proof_key(key: string | undefined): key is string {
-  return !!key && Buffer.byteLength(key, "utf8") >= APPROVAL_PROOF_MIN_KEY_BYTES;
-}
-
-/** Sona erme zamanı: Unix saniyesi, sunucu saati + 30. */
-export function approval_proof_expires_at(now_ms: number): number {
-  return Math.floor(now_ms / 1000) + APPROVAL_PROOF_TTL_SECONDS;
-}
-
 /**
  * İmzalanan mesaj. SQL'deki `concat_ws(E'\n', ...)` sırası; tek LF ile birleşir, sonda LF yok.
  * İlk yayında revizyon kimliği ve sürümü boş metindir. UUID'ler küçük harf.
@@ -84,11 +72,6 @@ export function approval_proof_message(input: ApprovalProofInput, expires_at: nu
     String(expires_at),
     input.url,
   ].join("\n");
-}
-
-/** HMAC-SHA256, küçük harf hex. Anahtar metnin UTF-8 baytlarıdır (SQL ile aynı). */
-export function sign_approval_proof(message: string, key: string): string {
-  return createHmac("sha256", Buffer.from(key, "utf8")).update(message, "utf8").digest("hex");
 }
 
 /** Başlık değeri: `{ productVersion, revisionVersion, linkType, expiresAt, signature }` JSON'u. */

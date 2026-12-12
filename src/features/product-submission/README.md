@@ -72,13 +72,28 @@ Ekip sayfasında yalnızca Ürün Sahibi'ne görünen "Sahiplik devri" bölümü
   sahip normal üye kalır, ürünün durumu ve bilgileri değişmez (AC-1.7.2-02).
 - Hata olursa fonksiyon hiçbir şey yazmaz, mevcut sahip korunur; kullanıcıya iç hata metni gösterilmeden
   bilgi verilir (AC-1.7.2-04).
+- Devir fonksiyonu: `transfer_product_ownership(p_product_id, p_new_owner_id, p_expected_owner_id)`
+  ([veri #128](https://github.com/Divizyon/divizyon-veri/pull/128)). Mevcut sahip kimliği oturumdan
+  alınır; başarı yalnızca `true` dönerse gösterilir. Devir `activity_log`'a aynı işlemde yazılır.
 
-Bekleyenler:
+#### Yeni sahibe e-posta (AC-1.7.2-03)
 
-- Ortak dev migration’ı [veri #128](https://github.com/Divizyon/divizyon-veri/pull/128) ile uygulandı. `transfer_product_ownership(p_product_id, p_new_owner_id, p_expected_owner_id)` çağrısında mevcut sahip kimliği oturumdan alınır. Başarı yalnızca `true` dönerse gösterilir.
-- Yeni sahibe bildirim (AC-1.7.2-03): kanal açık (AGENTS.md · Açık konular). Yeri
-  `transferProductOwnership`'te `TODO(T-017)` ile işaretli.
-- İşlem geçmişinin hangi ekranda ve kime gösterileceği açık; bu task yalnızca kaydın yazılmasını şart koşar.
+Kanal e-posta (Ömer Faruk kararı, 12 Ara). Dosyalar: `transfer-notify.ts`, `transfer-email.ts`,
+`transfer-proof.ts`, `team-rpc.ts · getOwnershipTransferRecipient`.
+
+- Yalnızca devir `true` döndükten sonra, yanıttan sonra (`after`) gönderilir. Bildirim hatası devri geri
+  almaz, yalnızca loglanır; adres loglarda maskelenir.
+- Alıcı `get_ownership_transfer_recipient(p_product_id)` ile okunur
+  ([veri #222](https://github.com/Divizyon/divizyon-veri/pull/222), sözleşme divizyon-veri
+  `docs/marketplace/sahiplik-devri.md` · "Devir alıcısı"). Yalnızca sunucu, devri yapan adına imzalı
+  kanıt başlığıyla (`x-marketplace-approval-proof`, purpose `ownership_transfer_recipient`) çağırır;
+  adres istemciye dönmez. Satır yalnızca son devir 10 dakika içindeyse, alıcı hâlâ sahipse ve aktifse
+  döner; boş sonuç bildirimin atlanması demektir, devrin başarısızlığı değil.
+- Gönderici `shared/email` (Resend; production dışında `EMAIL_ALLOWLIST`), kanıt imzası `shared/proof`.
+  `MARKETPLACE_APPROVAL_PROOF_KEY` yoksa bildirim atlanır, devir etkilenmez.
+
+Bekleyen: işlem geçmişinin hangi ekranda ve kime gösterileceği açık (AGENTS.md · Açık konular); devir
+kaydı yazılıyor, gösterimi o karara bağlı.
 
 ## Revizyon (T-006 · US-1.1.5)
 
