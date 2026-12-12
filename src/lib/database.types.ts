@@ -1913,6 +1913,7 @@ export type Database = {
           p_limit?: number
           p_maturities?: string[]
           p_offset?: number
+          p_periods?: string[]
           p_platforms?: string[]
           p_query?: string
           p_sort?: string
@@ -1991,6 +1992,7 @@ export type Database = {
         Args: { p_changes: Json; p_product_id: string; p_require: boolean }
         Returns: Json
       }
+      period_for_date: { Args: { p_date: string }; Returns: string }
       period_name_key: { Args: { p_name: string }; Returns: string }
       product_review_return_status: {
         Args: {
@@ -2113,6 +2115,14 @@ export type Database = {
           p_product_id: string
         }
         Returns: boolean
+      }
+      set_product_period: {
+        Args: {
+          p_expected_updated_at: string
+          p_period_id: string
+          p_product_id: string
+        }
+        Returns: string
       }
       set_selection_presentation_state: {
         Args: {
