@@ -14,7 +14,8 @@ import { createClient } from "@/lib/supabase/server";
 import { checkLink } from "@/shared/link-check/link-check";
 import { CHECKED_LINK_TYPES, type CheckedLinkType } from "@/shared/link-check/types";
 import { notify_decision, type DecisionEvent } from "./notify";
-import { build_approval_proof, is_usable_approval_proof_key } from "./proof";
+import { is_usable_approval_proof_key } from "@/shared/proof/proof";
+import { build_approval_proof } from "./proof";
 import { get_publish_candidate, get_revision_candidate, type CandidateLink } from "./queries";
 import {
   call_approve_product_revision,

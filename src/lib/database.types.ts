@@ -1716,6 +1716,13 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: string
       }
+      get_ownership_transfer_recipient: {
+        Args: { p_product_id: string }
+        Returns: {
+          email: string
+          user_id: string
+        }[]
+      }
       get_product_notification_recipients: {
         Args: { p_product_id: string }
         Returns: {
