@@ -130,9 +130,7 @@ describe("ProductGridView", () => {
     const covers = new Map([[product.id, "https://example.test/kapak.webp"]]);
     const { container } = render(
       <ProductGridView
-        result={ok(
-          page([{ ...product, platforms: [{ code: "mobile", label: "Mobil" }] }, second]),
-        )}
+        result={ok(page([{ ...product, platforms: [{ code: "mobile", label: "Mobil" }] }, second]))}
         covers={covers}
       />,
     );
@@ -150,5 +148,22 @@ describe("ProductGridView", () => {
 
     expect(screen.queryByTestId("cover-placeholder")).not.toBeInTheDocument();
     expect(screen.getByRole("listitem").querySelector("img")).toBeNull();
+  });
+
+  it("dönemi olan kartta dönem bağlantısını çizer, dönemsiz kartta çizmez (AC-6.3.3-01/02)", () => {
+    const second: ShowcaseProduct = {
+      ...product,
+      id: "00000000-0000-0000-0000-000000000002",
+      slug: "ikinci-urun",
+      name: "İkinci Ürün",
+    };
+    const periods = new Map([[product.id, { name: "2026 Güz", href: "/?period=d1" }]]);
+    render(<ProductGridView result={ok(page([product, second]))} periods={periods} />);
+
+    const cards = screen.getAllByRole("listitem");
+    expect(
+      within(cards[0]).getByRole("link", { name: "2026 Güz dönemindeki ürünleri listele" }),
+    ).toHaveAttribute("href", "/?period=d1");
+    expect(within(cards[1]).queryByText("2026 Güz")).not.toBeInTheDocument();
   });
 });

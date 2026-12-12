@@ -294,4 +294,25 @@ describe("ProductDetail", () => {
       "data-highlighted",
     );
   });
+
+  it("dönemi ürün adının altında 'Dönem: <ad>' olarak, filtre bağlantısıyla gösterir (AC-6.3.3-01/02)", () => {
+    render(<ProductDetail product={base} period={{ name: "2026 Güz", href: "/?period=d1" }} />);
+
+    expect(screen.getByText(/Dönem:/)).toHaveTextContent("Dönem: 2026 Güz");
+    expect(
+      screen.getByRole("link", { name: "2026 Güz dönemindeki ürünleri listele" }),
+    ).toHaveAttribute("href", "/?period=d1");
+  });
+
+  it("adres verilmezse dönem adı düz metindir", () => {
+    render(<ProductDetail product={base} period={{ name: "2026 Güz" }} />);
+
+    expect(screen.getByText(/Dönem:/)).toHaveTextContent("Dönem: 2026 Güz");
+    expect(screen.queryByRole("link", { name: /dönemindeki/ })).not.toBeInTheDocument();
+  });
+
+  it("dönemsiz üründe dönem satırı hiç çizilmez (AC-6.3.3-02)", () => {
+    render(<ProductDetail product={base} period={null} />);
+    expect(screen.queryByText(/Dönem:/)).not.toBeInTheDocument();
+  });
 });

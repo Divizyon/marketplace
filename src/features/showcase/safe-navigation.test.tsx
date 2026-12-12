@@ -35,6 +35,7 @@ function grid(category: string[] = []): ShowcaseGridData {
     },
     result: ok({ products: [], hasNextPage: false }),
     covers: new Map(),
+    periods: new Map(),
   };
 }
 

@@ -9,6 +9,7 @@ import {
   toShowcasePage,
   type PublishedRow,
 } from "./queries";
+import { listProductPeriods, type ShowcasePeriod } from "./periods";
 import type { FilterOptions, ShowcasePage, ShowcaseQuery } from "./types";
 
 export type ShowcaseGridData = {
@@ -16,20 +17,30 @@ export type ShowcaseGridData = {
   query: ShowcaseQuery;
   result: Result<ShowcasePage>;
   covers: Map<string, string | null>;
+  /** Ürün kimliğine göre dönem (AC-6.3.3-01); dönemsiz ürün haritada yoktur. */
+  periods: Map<string, ShowcasePeriod>;
 };
 
 type RowsAndCovers = {
   rows: Result<PublishedRow[]>;
   covers: Map<string, string | null>;
+  periods: Map<string, ShowcasePeriod>;
 };
 
-/** Liste satırları ve o satırların kapakları: kapak sorgusu satırlar gelir gelmez başlar. */
+/**
+ * Liste satırları ve o satırların kapakları ve dönemleri: ikisi de satırlar gelir gelmez aynı anda
+ * başlar. Dönem okunamazsa kartlar etiketsiz çizilir (hata `listProductPeriods`'ta loglanır).
+ */
 async function loadRowsAndCovers(query: ShowcaseQuery): Promise<RowsAndCovers> {
   const rows = await fetchPublishedRows(query);
-  if (!rows.ok) return { rows, covers: new Map() };
+  if (!rows.ok) return { rows, covers: new Map(), periods: new Map() };
   const ids = toShowcasePage(rows.data).products.map((product) => product.id);
-  const covers = await listPublicCoverUrls(ids);
-  return { rows, covers: covers.ok ? covers.data : new Map() };
+  const [covers, periods] = await Promise.all([listPublicCoverUrls(ids), listProductPeriods(ids)]);
+  return {
+    rows,
+    covers: covers.ok ? covers.data : new Map(),
+    periods: periods.ok ? periods.data : new Map(),
+  };
 }
 
 /**
@@ -70,5 +81,6 @@ export async function load_showcase_grid(search: string): Promise<Result<Showcas
       ? ok(toShowcasePage(loaded.rows.data, options.data.platform))
       : loaded.rows,
     covers: loaded.covers,
+    periods: loaded.periods,
   });
 }
