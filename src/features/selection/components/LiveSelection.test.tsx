@@ -136,21 +136,23 @@ describe("LiveSelection yoklaması", () => {
     expect(screen.getByRole("region", { name: "Şu an sahnede" })).toHaveTextContent("Ürün 2");
   });
 
-  it("yanıt gelmeyen istek 4 sn'de kesilir, hata sayılır; sonraki yoklamada eşitlenir", async () => {
-    // Tarayıcının AbortSignal.timeout'u sahte saate bağlı değil: aynı davranış sahte saatle.
-    const timeout = vi.spyOn(AbortSignal, "timeout").mockImplementation((ms: number) => {
+  // Tarayıcının AbortSignal.timeout'u sahte saate bağlı değil: aynı davranış sahte saatle.
+  const fake_timeout = () =>
+    vi.spyOn(AbortSignal, "timeout").mockImplementation((ms: number) => {
       const controller = new AbortController();
       setTimeout(() => controller.abort(new DOMException("zaman aşımı", "TimeoutError")), ms);
       return controller.signal;
     });
-    // Asılı bağlantı: yanıt hiç gelmez, yalnızca zaman aşımıyla düşer.
+  // Asılı bağlantı: yanıt hiç gelmez, yalnızca zaman aşımıyla düşer.
+  const hang = (_url: string, init: RequestInit) =>
+    new Promise<Response>((_resolve, reject) =>
+      init.signal?.addEventListener("abort", () => reject(init.signal?.reason)),
+    );
+
+  it("yanıt gelmeyen istek zaman aşımında kesilir, hata sayılır; sonraki yoklamada eşitlenir", async () => {
+    const timeout = fake_timeout();
     fetch_mock
-      .mockImplementationOnce(
-        (_url: string, init: RequestInit) =>
-          new Promise((_resolve, reject) =>
-            init.signal?.addEventListener("abort", () => reject(init.signal?.reason)),
-          ),
-      )
+      .mockImplementationOnce(hang)
       .mockResolvedValue(
         Response.json({ kind: "found", view: LIVE }, { headers: { ETag: '"v2"' } }),
       );
@@ -161,6 +163,29 @@ describe("LiveSelection yoklaması", () => {
     expect(screen.getByRole("status")).toHaveTextContent("Bağlantı yeniden kuruluyor");
 
     await act(async () => void (await vi.advanceTimersByTimeAsync(MAX_BACKOFF_MS)));
+    expect(screen.getByRole("region", { name: "Şu an sahnede" })).toHaveTextContent("Ürün 2");
+    timeout.mockRestore();
+  });
+
+  it("en kötü durum: ağ geldiği anda başlayan istek de asılı kalsa 5 sn'de eşitlenir (AC-4.2.5-03)", async () => {
+    const worst = FETCH_TIMEOUT_MS + MAX_BACKOFF_MS;
+    expect(worst).toBeLessThanOrEqual(5000);
+    const timeout = fake_timeout();
+    fetch_mock.mockImplementation(hang);
+    setup();
+    // Her istek asılı kalır: döngü (zaman aşımı + bekleme). Tam yeni bir isteğin başladığı ana gel.
+    await act(async () => void (await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS + 10 * worst)));
+    const calls = fetch_mock.mock.calls.length;
+    expect(calls).toBe(11);
+    expect(screen.getByRole("status")).toHaveTextContent("Bağlantı yeniden kuruluyor");
+
+    // Ağ şimdi geldi ama az önce başlayan istek asılı: kesilmesini ve beklemeyi bekler.
+    fetch_mock.mockResolvedValue(
+      Response.json({ kind: "found", view: LIVE }, { headers: { ETag: '"v2"' } }),
+    );
+    await act(async () => void (await vi.advanceTimersByTimeAsync(worst - 1)));
+    expect(screen.getByText("Şu anda sahnede sunum yok")).toBeInTheDocument();
+    await act(async () => void (await vi.advanceTimersByTimeAsync(1)));
     expect(screen.getByRole("region", { name: "Şu an sahnede" })).toHaveTextContent("Ürün 2");
     timeout.mockRestore();
   });

@@ -41,6 +41,8 @@ export const IDLE_HIDE_MS = 3000;
 export const RETRY_MS = 2000;
 /** Sunum sırasında ürünlerin yayın durumu bu aralıkla kontrol edilir (AC-4.2.5-04). */
 export const PUBLIC_CHECK_MS = 10_000;
+/** Önceki koşunun bitişi bu kadar ardışık denemede yazılamazsa sunucu görünümü uyarılır. */
+export const END_WARN_AFTER = 3;
 
 const NEXT_KEYS = new Set(["ArrowRight", "PageDown", " "]);
 const PREV_KEYS = new Set(["ArrowLeft", "PageUp"]);
@@ -236,8 +238,16 @@ export function PresentationStage({ data }: { data: StageData }) {
    */
   async function begin(end_first: boolean) {
     // Önceki koşu çevrimdışı bitirildiyse bitiş önce yazılır; ardından yeni koşu açılır.
-    while (end_first && alive.current && !(await write_end())) {
+    for (let failures = 1; end_first && alive.current; failures++) {
+      const outcome = await write_end();
+      if (outcome === "done") break;
+      if (outcome === "rejected") {
+        warn("Önceki sunumun bitişi reddedildi (yetki ya da geçersiz kayıt); geçişler kaydedilmiyor.");
+        return;
+      }
       if (status.current.online) set_status({ online: false });
+      if (failures === END_WARN_AFTER)
+        warn("Önceki sunumun bitişi yazılamıyor; yeniden deneniyor, geçişler henüz kaydedilmiyor.");
       await sleep(RETRY_MS);
     }
     let retried = false;
@@ -269,10 +279,11 @@ export function PresentationStage({ data }: { data: StageData }) {
   }
 
   /**
-   * Bitişi yazar; sürüm değiştiyse güncel sürümle bir kez daha. Ağ yoksa `false`: yerel kayıt bitmiş
-   * durumda kalır, ağ gelince ya da sunum yeniden açılınca bitiş yine yazılır.
+   * Bitişi yazar; sürüm değiştiyse güncel sürümle bir kez daha. Ağ yoksa `failed`: yerel kayıt bitmiş
+   * durumda kalır, ağ gelince ya da sunum yeniden açılınca bitiş yine yazılır. 42501/22023 kalıcıdır:
+   * `rejected`, yeniden denenmez.
    */
-  async function write_end(): Promise<boolean> {
+  async function write_end(): Promise<"done" | "failed" | "rejected"> {
     try {
       let result = await save_presentation_end(selection.id, version.current);
       if (!result.ok && result.reason === "stale" && result.current) {
@@ -280,10 +291,10 @@ export function PresentationStage({ data }: { data: StageData }) {
       }
       if (result.ok) version.current = result.version;
       end_unsent.current = false;
-      return true;
+      return !result.ok && result.reason === "rejected" ? "rejected" : "done";
     } catch {
       end_unsent.current = true;
-      return false;
+      return "failed";
     }
   }
 
