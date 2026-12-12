@@ -4,12 +4,27 @@ import { requireProgramTeam } from "@/lib/auth/permissions";
 import { createClient } from "@/lib/supabase/server";
 import { signStorageKeys } from "@/shared/product-images/signed-urls";
 import { qr_svg } from "@/shared/qr/qr";
-import { ok, type Result } from "@/shared/result";
+import { MATURITY_LABELS, type Maturity } from "@/shared/product-status";
+import { fail, ok, type Result } from "@/shared/result";
+import { effectiveRange, pageRange, SELECTION_STATUSES, type SelectionListQuery } from "./list";
 import { SHORT_LINK_PATH, UUID_PATTERN } from "./paths";
 import { build_deck, start_blocked_reason } from "./presentation";
 import { get_short_link_for_product, get_short_link_for_selection } from "./short-link";
 import { synthetic } from "./synthetic";
-import type { PresentationState, Selection, SelectionProduct } from "./types";
+import {
+  isSelectionStatus,
+  SELECTION_HINT_MESSAGES,
+  SELECTION_LOAD_FAILED,
+  SELECTION_CANDIDATE_LIMIT,
+  SELECTION_NO_ACCESS,
+  type PresentationState,
+  type Selection,
+  type SelectionCandidate,
+  type SelectionDetailData,
+  type SelectionListItem,
+  type SelectionProduct,
+  type SelectionProductItem,
+} from "./types";
 import { visible_products, type ViewerPhase } from "./visibility";
 
 /**
@@ -217,4 +232,185 @@ export async function get_return_selection(
   if (!UUID_PATTERN.test(selection_id)) return null;
   const selection = synthetic.selection_by_id(selection_id);
   return selection?.status === "published" ? { id: selection.id, title: selection.title } : null;
+}
+
+/*
+ * Seçki yönetimi okumaları (T-065, T-066, T-067). Kullanıcının oturumuyla, RLS altında çalışır; her
+ * okuma önce Program Ekibi yetkisini lib/auth ile doğrular. Sözleşme: divizyon-veri ·
+ * docs/marketplace/secki.md · Okuma. Kapaklar yetki kontrolünden sonra sunucuda imzalanır.
+ */
+
+/** Aynı başlık uyarısı için okunan en fazla seçki (`list_selections` `limit` üst sınırı). */
+const SAME_TITLE_SCAN_LIMIT = 100;
+
+type ReadError = { code?: string; hint?: string | null; message?: string };
+
+function read_failure(scope: string, error: ReadError): Result<never> {
+  if (error.code === "42501") return fail(SELECTION_NO_ACCESS);
+  if (error.code === "22023" && error.hint && Object.hasOwn(SELECTION_HINT_MESSAGES, error.hint)) {
+    return fail(SELECTION_HINT_MESSAGES[error.hint as keyof typeof SELECTION_HINT_MESSAGES]);
+  }
+  console.error(`[selection] ${scope}:`, error.code, error.message);
+  return fail(SELECTION_LOAD_FAILED);
+}
+
+function to_maturity(value: string | null): Maturity | null {
+  return value !== null && Object.hasOwn(MATURITY_LABELS, value) ? (value as Maturity) : null;
+}
+
+/** Kapak yollarını tek çağrıda imzalar; kapağı olmayan ya da imzalanamayan `null`. */
+async function sign_cover_paths(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  paths: readonly (string | null)[],
+): Promise<(string | null)[]> {
+  const keys = paths.filter((p): p is string => Boolean(p));
+  const urls = keys.length > 0 ? await signStorageKeys(supabase, keys) : new Map();
+  return paths.map((p) => (p ? (urls.get(p) ?? null) : null));
+}
+
+/**
+ * Seçki detayı (T-066 · AC-4.1.3-01). Seçki yoksa `null` (sayfa 404 verir); arşivdeki de döner.
+ * `updated_at` olduğu gibi tutulur; kayıtlarda `p_updated_at` olarak aynen geri gider (AC-4.1.3-05).
+ */
+export async function get_selection_detail(
+  selection_id: string,
+): Promise<Result<SelectionDetailData | null>> {
+  await requireProgramTeam();
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .schema("marketplace")
+    .rpc("get_selection", { p_id: selection_id });
+  if (error) return read_failure("get_selection", error);
+
+  const row = data?.[0];
+  if (!row) return ok(null);
+  if (!isSelectionStatus(row.status)) {
+    console.error("[selection] get_selection: bilinmeyen durum", row.status);
+    return fail(SELECTION_LOAD_FAILED);
+  }
+  return ok({
+    id: row.id,
+    title: row.title,
+    description: row.description || null,
+    event_date: row.event_date,
+    status: row.status,
+    updated_at: row.updated_at,
+    updated_by_name: row.updated_by_name || null,
+  });
+}
+
+/**
+ * Seçkideki ürünler, sunum sırasıyla (T-066 · AC-4.1.3-01, -06). Silinmiş ya da vitrinden kalkmış
+ * ürün de döner ve `unpublished` işaretlenir. Not yalnızca Program Ekibine döner (AC-4.1.2-05).
+ */
+export async function list_selection_items(
+  selection_id: string,
+): Promise<Result<SelectionProductItem[]>> {
+  await requireProgramTeam();
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .schema("marketplace")
+    .rpc("list_selection_products", { p_id: selection_id });
+  if (error) return read_failure("list_selection_products", error);
+
+  const rows = [...(data ?? [])].sort((a, b) => a.position - b.position);
+  const covers = await sign_cover_paths(
+    supabase,
+    rows.map((row) => row.cover_path),
+  );
+  return ok(
+    rows.map((row, i) => ({
+      product: {
+        id: row.product_id,
+        name: row.name,
+        team_name: row.team_name || null,
+        maturity: to_maturity(row.maturity),
+        cover_url: covers[i],
+      },
+      position: row.position,
+      note: row.note || null,
+      unpublished: !row.is_public,
+    })),
+  );
+}
+
+/**
+ * Seçkiye eklenebilir ürünler (T-065 · AC-4.1.2-01, -02): yalnız Yayında ve silinmemiş ürünler,
+ * ad içinde sunucuda PostgreSQL araması (Türkçe İ/i, I/ı eşleşmesi veritabanında).
+ */
+export async function list_candidates(q: string): Promise<Result<SelectionCandidate[]>> {
+  await requireProgramTeam();
+  const supabase = await createClient();
+  const { data, error } = await supabase.schema("marketplace").rpc("list_selection_candidates", {
+    p_q: q || undefined,
+    p_limit: SELECTION_CANDIDATE_LIMIT,
+    p_offset: 0,
+  });
+  if (error) return read_failure("list_selection_candidates", error);
+
+  const rows = data ?? [];
+  const covers = await sign_cover_paths(
+    supabase,
+    rows.map((row) => row.cover_path),
+  );
+  return ok(
+    rows.map((row, i) => ({
+      id: row.id,
+      name: row.name,
+      team_name: row.team_name || null,
+      maturity: to_maturity(row.maturity),
+      cover_url: covers[i],
+    })),
+  );
+}
+
+/**
+ * Seçki listesinin bir sayfası (T-067 · AC-4.1.4-01, -02). Bir fazla satır istenir; çağıran
+ * `splitPage` ile böler. Durum seçilmediyse Arşiv hariç hepsi döner (veritabanı kuralı).
+ */
+export async function list_selection_page(
+  query: SelectionListQuery,
+): Promise<Result<SelectionListItem[]>> {
+  await requireProgramTeam();
+  const { from, to } = effectiveRange(query);
+  const { offset, limit } = pageRange(query.page);
+  const supabase = await createClient();
+  const { data, error } = await supabase.schema("marketplace").rpc("list_selections", {
+    p_statuses: query.statuses.length > 0 ? query.statuses : undefined,
+    p_from: from ?? undefined,
+    p_to: to ?? undefined,
+    p_q: query.q || undefined,
+    p_offset: offset,
+    p_limit: limit,
+  });
+  if (error) return read_failure("list_selections", error);
+
+  const items: SelectionListItem[] = [];
+  for (const row of data ?? []) {
+    if (!isSelectionStatus(row.status)) {
+      console.error("[selection] list_selections: bilinmeyen durum", row.status);
+      continue;
+    }
+    items.push({ ...row, status: row.status });
+  }
+  return ok(items);
+}
+
+/**
+ * Başlıkta kısmi eşleşen seçkilerin başlıkları, Arşiv dahil (AC-4.1.1-03 · aynı başlık uyarısı).
+ * Tam eşleşme uygulamada `hasSameTitle` ile aranır; en fazla 100 seçki okunur.
+ */
+export async function find_selection_titles(title: string): Promise<Result<string[]>> {
+  await requireProgramTeam();
+  const q = title.trim();
+  if (!q) return ok([]);
+  const supabase = await createClient();
+  const { data, error } = await supabase.schema("marketplace").rpc("list_selections", {
+    p_statuses: [...SELECTION_STATUSES],
+    p_q: q,
+    p_limit: SAME_TITLE_SCAN_LIMIT,
+    p_offset: 0,
+  });
+  if (error) return read_failure("list_selections", error);
+  return ok((data ?? []).map((row) => row.title));
 }

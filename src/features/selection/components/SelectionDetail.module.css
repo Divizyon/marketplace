@@ -1,0 +1,64 @@
+.detail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  min-width: 0;
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+.title {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Bilgi kutusu (DESIGN.md · Bilgi kutusu): solda etiket (ikincil), sağda değer (500, sağa hizalı). */
+.summary {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin: 0;
+  padding: var(--space-6);
+  background: var(--color-card);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+}
+.summary_row {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+.summary_row dt {
+  flex: none;
+  color: var(--color-text-muted);
+}
+.summary_row dd {
+  margin: 0;
+  font-weight: 500;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+.section_title {
+  margin: 0;
+}
+
+@media (max-width: 680px) {
+  .summary_row {
+    flex-direction: column;
+    gap: var(--space-1);
+  }
+  .summary_row dd {
+    text-align: left;
+  }
+}

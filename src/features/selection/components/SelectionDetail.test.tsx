@@ -1,0 +1,197 @@
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import type {
+  SelectionCandidate,
+  SelectionDetailData,
+  SelectionProductItem,
+  UpdateSelectionState,
+} from "../types";
+import { ARCHIVED_LOCK_MESSAGE, SelectionDetail } from "./SelectionDetail";
+
+const replace = vi.fn();
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ replace }),
+  usePathname: () => "/review/selections/00000000-0000-4000-8000-0000000000aa",
+  useSearchParams: () => new URLSearchParams(),
+}));
+const { updateSelection, removeSelectionProduct } = vi.hoisted(() => ({
+  updateSelection: vi.fn(),
+  removeSelectionProduct: vi.fn(),
+}));
+vi.mock("../actions", () => ({
+  updateSelection,
+  removeSelectionProduct,
+  addSelectionProduct: vi.fn(),
+  reorderSelectionProducts: vi.fn(),
+  setSelectionProductNote: vi.fn(),
+}));
+
+const AFTER_REMOVE = "2026-12-12T09:01:00.000001+00:00";
+
+// jsdom <dialog>.showModal/close desteklemez; yalnızca `open` özniteliğini taklit eder.
+beforeAll(() => {
+  HTMLDialogElement.prototype.showModal = function showModal() {
+    this.setAttribute("open", "");
+  };
+  HTMLDialogElement.prototype.close = function close() {
+    this.removeAttribute("open");
+  };
+});
+
+beforeEach(() => {
+  replace.mockReset();
+  updateSelection.mockReset();
+  updateSelection.mockResolvedValue({} satisfies UpdateSelectionState);
+  removeSelectionProduct.mockReset();
+  removeSelectionProduct.mockResolvedValue({ ok: true, updated_at: AFTER_REMOVE });
+});
+
+// Sentetik veri.
+function candidate(id: string, name: string): SelectionCandidate {
+  return { id, name, team_name: "Squad 03", maturity: "beta", cover_url: null };
+}
+
+const A = candidate("a", "Ankara Atlası");
+const B = candidate("b", "Bursa Bülteni");
+const C = candidate("c", "Çorum Çizelgesi");
+
+const ITEMS: SelectionProductItem[] = [
+  { product: B, position: 1, note: "Açılışta göster" },
+  { product: A, position: 2, note: null, unpublished: true },
+  { product: C, position: 3, note: null },
+];
+
+const SELECTION: SelectionDetailData = {
+  id: "00000000-0000-4000-8000-0000000000aa",
+  title: "Demo Günü seçkisi",
+  description: "Sentetik açıklama.",
+  event_date: "2027-01-15",
+  status: "published",
+  updated_at: "2026-12-12T09:00:00.123456+00:00",
+  updated_by_name: "Test Kullanıcı",
+};
+
+function setup(selection: Partial<SelectionDetailData> = {}, items = ITEMS) {
+  render(
+    <SelectionDetail selection={{ ...SELECTION, ...selection }} items={items} candidates={[]} />,
+  );
+  return { user: userEvent.setup() };
+}
+
+const selectedList = () => screen.getByRole("list", { name: "Seçkideki ürünler" });
+
+function order() {
+  return within(selectedList())
+    .getAllByRole("listitem")
+    .filter((li) => li.parentElement === selectedList())
+    .map((li) => li.querySelector("[class*='name']")?.textContent);
+}
+
+describe("SelectionDetail", () => {
+  it("başlık, tarih, açıklama, durum, ürün sayısı, son düzenleyen ve ürünler sunum sırasıyla görünür (AC-4.1.3-01 · TS-F4.1-015)", () => {
+    setup();
+
+    expect(screen.getByRole("heading", { level: 1, name: SELECTION.title })).toBeInTheDocument();
+    expect(screen.getByTestId("selection-status")).toHaveTextContent("Durum: Yayında");
+    const text = document.querySelector('dl[aria-label="Seçki özeti"]')?.textContent ?? "";
+    expect(text).toContain("Etkinlik tarihi");
+    expect(text).toContain("2027");
+    expect(text).toContain(SELECTION.description);
+    expect(text).toContain("Ürün sayısı3");
+    expect(text).toContain("Son düzenleyenTest Kullanıcı · ");
+    expect(order()).toEqual(["1. Bursa Bülteni", "2. Ankara Atlası", "3. Çorum Çizelgesi"]);
+  });
+
+  it("açıklama yoksa ve son düzenleyen okunamazsa yerine metin gösterilir (AC-4.1.3-01)", () => {
+    setup({ description: null, updated_by_name: null });
+    expect(screen.getByText("Açıklama yok")).toBeInTheDocument();
+    expect(screen.getByText(/^Bilinmiyor · /)).toBeInTheDocument();
+  });
+
+  it("ürün onayla çıkarılır; 'Vazgeç' ürünü listede bırakır (AC-4.1.3-02 · TS-F4.1-018)", async () => {
+    const { user } = setup();
+
+    await user.click(screen.getByRole("button", { name: "Bursa Bülteni ürününü seçkiden çıkar" }));
+    const dialog = screen.getByRole("dialog", { name: "Ürünü seçkiden çıkar" });
+    expect(dialog).toHaveTextContent("“Bursa Bülteni” seçkiden çıkarılacak");
+    await user.click(within(dialog).getByRole("button", { name: "Vazgeç" }));
+    expect(order()).toHaveLength(3);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Bursa Bülteni ürününü seçkiden çıkar" }));
+    await user.click(
+      within(screen.getByRole("dialog", { name: "Ürünü seçkiden çıkar" })).getByRole("button", {
+        name: "Çıkar",
+      }),
+    );
+    expect(order()).toEqual(["1. Ankara Atlası", "2. Çorum Çizelgesi"]);
+    expect(screen.getByRole("heading", { name: "Seçkideki ürünler (2)" })).toBeInTheDocument();
+    expect(removeSelectionProduct).toHaveBeenCalledWith(SELECTION.id, SELECTION.updated_at, "b");
+  });
+
+  it("ürün işleminin döndürdüğü sürüm bilgi formuna geçer; kendi değişikliği 'başka biri değiştirdi' sayılmaz (AC-4.1.3-05)", async () => {
+    const { user } = setup();
+
+    await user.click(screen.getByRole("button", { name: "Bursa Bülteni ürününü seçkiden çıkar" }));
+    await user.click(
+      within(screen.getByRole("dialog", { name: "Ürünü seçkiden çıkar" })).getByRole("button", {
+        name: "Çıkar",
+      }),
+    );
+
+    await waitFor(() =>
+      expect(document.querySelector('input[name="updated_at"]')).toHaveValue(AFTER_REMOVE),
+    );
+  });
+
+  it("arşivdeki seçki düzenlemeye kapalıdır: form ve ürün eylemleri yoktur (AC-4.1.3-03 · TS-F4.1-019)", () => {
+    setup({ status: "archived" });
+
+    expect(screen.getByText(ARCHIVED_LOCK_MESSAGE)).toBeInTheDocument();
+    expect(screen.getByTestId("selection-status")).toHaveTextContent("Durum: Arşiv");
+    expect(screen.queryByRole("form", { name: "Seçki bilgileri" })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/^Başlık/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /seçkiden çıkar/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /taşı$/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /not/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("searchbox")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("drag-handle-a")).not.toBeInTheDocument();
+    // Ürünler sırasıyla yine görünür.
+    expect(order()).toEqual(["1. Bursa Bülteni", "2. Ankara Atlası", "3. Çorum Çizelgesi"]);
+  });
+
+  it.each(["draft", "published", "closed"] as const)(
+    "%s seçkide düzenleme formu açıktır (AC-4.1.3-02, AC-4.1.3-03)",
+    (status) => {
+      setup({ status });
+      expect(screen.getByRole("form", { name: "Seçki bilgileri" })).toBeInTheDocument();
+      expect(screen.queryByText(ARCHIVED_LOCK_MESSAGE)).not.toBeInTheDocument();
+    },
+  );
+
+  it("yayında olmayan ürün 'Yayında değil' etiketi ve uyarıyla gösterilir (AC-4.1.3-06 · TS-F4.1-021)", () => {
+    setup();
+
+    expect(screen.getByTestId("unpublished-mark-a")).toHaveTextContent("Yayında değil");
+    expect(screen.queryByTestId("unpublished-mark-b")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("unpublished-mark-c")).not.toBeInTheDocument();
+    expect(screen.getByText("1 ürün artık yayında değil.")).toBeInTheDocument();
+    expect(screen.getByText(/Ziyaretçiler bu ürünleri seçkide görmez/)).toBeInTheDocument();
+  });
+
+  it("tüm ürünler yayındaysa uyarı gösterilmez (AC-4.1.3-06)", () => {
+    setup({}, [{ product: A, position: 1, note: null }]);
+    expect(screen.queryByText(/artık yayında değil/)).not.toBeInTheDocument();
+  });
+
+  it("ürün araması sayfa adresine yazılır (T-065 araması · AGENTS.md · Arama)", async () => {
+    const { user } = setup({ status: "draft" });
+    const box = screen.getByRole("searchbox");
+    await user.type(box, "İstanbul{Enter}");
+    expect(replace).toHaveBeenCalledWith(
+      "/review/selections/00000000-0000-4000-8000-0000000000aa?q=%C4%B0stanbul",
+      { scroll: false },
+    );
+  });
+});
