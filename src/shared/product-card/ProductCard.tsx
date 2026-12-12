@@ -31,6 +31,12 @@ export type ProductCardData = {
   platform?: ProductCardPlatform | null;
 };
 
+/**
+ * Ürünün dönemi (US-6.3.3): görünen ad ve verilirse filtre adresi. Dönemsiz üründe verilmez,
+ * etiket hiç çizilmez (AC-6.3.3-02).
+ */
+export type ProductCardPeriod = { name: string; href?: string };
+
 /** Vitrin kartının tamamını kaplayan bağlantının sınıfı (DESIGN.md · Ürün kartı · Tıklama). */
 export const productCardOverlayClass = styles.overlay;
 
@@ -47,11 +53,17 @@ export function ProductCard({
   product,
   overlay,
   categoryHref,
+  period,
 }: {
   product: ProductCardData;
   overlay?: ReactNode;
   /** Verilirse kategori etiketi bu adrese giden bağlantı olur (vitrin: kategoriyle filtre). */
   categoryHref?: string;
+  /**
+   * Dönem etiketi (AC-6.3.3-01). `href` verilirse etiket o dönemle filtreleyen bağlantı olur
+   * (kategori etiketi kalıbı). Rozet satırındadır: mobil ızgarada rozetler gizlenir (DESIGN.md).
+   */
+  period?: ProductCardPeriod | null;
 }) {
   const initial = product.name.trim().charAt(0).toLocaleUpperCase("tr-TR");
   const platformList =
@@ -76,7 +88,7 @@ export function ProductCard({
         </div>
       )}
       <div className={styles.body} data-card-body="">
-        {product.category || product.maturity ? (
+        {product.category || product.maturity || period ? (
           <p className={badge.badges} data-card-meta="">
             {product.category ? (
               categoryHref ? (
@@ -95,6 +107,19 @@ export function ProductCard({
               <span className={`${badge.badge} ${badge.accent}`}>
                 {MATURITY_LABELS[product.maturity]}
               </span>
+            ) : null}
+            {period ? (
+              period.href ? (
+                <Link
+                  href={period.href}
+                  className={`${badge.badge} ${styles.tag}`}
+                  aria-label={`${period.name} dönemindeki ürünleri listele`}
+                >
+                  {period.name}
+                </Link>
+              ) : (
+                <span className={badge.badge}>{period.name}</span>
+              )
             ) : null}
           </p>
         ) : null}

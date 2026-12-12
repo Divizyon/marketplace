@@ -159,6 +159,12 @@ export function ShowcaseFilters({ options, query }: Props) {
                         defaultChecked={query[key].includes(option.value)}
                       />
                       {option.label}
+                      {option.count !== undefined ? (
+                        <span className={styles.count}>
+                          <span className="visually_hidden">, ürün sayısı: </span>
+                          {option.count}
+                        </span>
+                      ) : null}
                     </label>
                   ))}
                 </div>

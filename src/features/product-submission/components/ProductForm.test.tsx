@@ -8,7 +8,7 @@ import {
   write_draft_nav,
 } from "../draft_backup";
 import type { ProductDraft, ProductFormOptions, SaveDraftState } from "../types";
-import { ProductForm } from "./ProductForm";
+import { PERIOD_TEXT, ProductForm } from "./ProductForm";
 
 const saveDraft = vi.fn<(prev: SaveDraftState, fd: FormData) => Promise<SaveDraftState>>();
 const check_draft_target = vi.fn<(id: string) => Promise<"editable" | "gone" | "unknown">>();
@@ -1404,5 +1404,74 @@ describe("ProductForm · görsel yüklenirken (T-007 · AC-1.2.1-04)", () => {
     rerender(<ProductForm options={OPTIONS} newProductId={NEW_ID} saveBlocked={false} />);
     expect(screen.getByRole("button", { name: "Taslak Kaydet" })).toBeEnabled();
     expect(screen.queryByText(/Görseller yüklenirken kaydedilemez/)).toBeNull();
+  });
+});
+
+describe("ProductForm · Dönem (T-092 · US-6.3.1)", () => {
+  it("dönem verilmezse alanı çizmez", () => {
+    render(<ProductForm options={OPTIONS} newProductId={NEW_ID} />);
+    expect(screen.queryByLabelText("Dönem")).toBeNull();
+  });
+
+  it("yeni üründe Güncel Dönem salt okunur görünür ve formla gönderilmez (AC-6.3.1-01)", async () => {
+    render(
+      <ProductForm
+        options={OPTIONS}
+        newProductId={NEW_ID}
+        period={{ kind: "new", current: "2026 Güz" }}
+      />,
+    );
+    const field = screen.getByLabelText<HTMLInputElement>("Dönem");
+    expect(field).toHaveValue("2026 Güz");
+    expect(field).toHaveAttribute("readonly");
+    expect(field).not.toHaveAttribute("name");
+    expect(field).toHaveAccessibleDescription(PERIOD_TEXT.newHint);
+
+    await userEvent.type(field, "x");
+    expect(field).toHaveValue("2026 Güz");
+
+    await userEvent.type(screen.getByLabelText("Ad (3–60 karakter)"), "Ürün");
+    await userEvent.click(screen.getByRole("button", { name: "Taslak Kaydet" }));
+    await waitFor(() => expect(saveDraft).toHaveBeenCalled());
+    const sent = saveDraft.mock.calls[0][1];
+    expect([...sent.keys()].some((key) => key.includes("period"))).toBe(false);
+  });
+
+  it("bugüne denk gelen dönem yoksa 'Atanmadı' ve Program Ekibi notu (AC-6.3.1-02)", () => {
+    render(
+      <ProductForm
+        options={OPTIONS}
+        newProductId={NEW_ID}
+        period={{ kind: "new", current: null }}
+      />,
+    );
+    const field = screen.getByLabelText("Dönem");
+    expect(field).toHaveValue(PERIOD_TEXT.unassigned);
+    expect(field).toHaveAccessibleDescription(PERIOD_TEXT.newNoCurrentHint);
+  });
+
+  it("kayıtlı üründe atanmış dönem adı, ekip değiştiremez notuyla", () => {
+    render(
+      <ProductForm
+        options={OPTIONS}
+        newProductId={NEW_ID}
+        period={{ kind: "assigned", name: "2025 Bahar" }}
+      />,
+    );
+    const field = screen.getByLabelText("Dönem");
+    expect(field).toHaveValue("2025 Bahar");
+    expect(field).toHaveAccessibleDescription(PERIOD_TEXT.assignedHint);
+  });
+
+  it("dönemsiz kayıtlı ürün 'Atanmadı'; okuma hatası hata metniyle", () => {
+    const { rerender } = render(
+      <ProductForm options={OPTIONS} newProductId={NEW_ID} period={{ kind: "unassigned" }} />,
+    );
+    expect(screen.getByLabelText("Dönem")).toHaveValue(PERIOD_TEXT.unassigned);
+    expect(screen.getByLabelText("Dönem")).toHaveAccessibleDescription(PERIOD_TEXT.unassignedHint);
+
+    rerender(<ProductForm options={OPTIONS} newProductId={NEW_ID} period={{ kind: "error" }} />);
+    expect(screen.getByLabelText("Dönem")).toHaveValue("");
+    expect(screen.getByLabelText("Dönem")).toHaveAccessibleDescription(PERIOD_TEXT.error);
   });
 });

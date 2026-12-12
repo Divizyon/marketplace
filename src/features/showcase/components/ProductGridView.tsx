@@ -3,6 +3,7 @@ import { ErrorMessage } from "@/shared/ui/ErrorMessage";
 import { buttonClass } from "@/shared/ui/Button";
 import layout from "@/shared/ui/layout.module.css";
 import { SafeLink as Link } from "../safe-navigation";
+import type { ShowcasePeriod } from "../periods";
 import type { ShowcasePage } from "../types";
 import { Pagination } from "./Pagination";
 import { ProductCard } from "./ProductCard";
@@ -38,6 +39,8 @@ type Props = {
    * kart nötr yer tutucu çizer. Verilmezse kartlarda kapak alanı yoktur.
    */
   covers?: ReadonlyMap<string, string | null>;
+  /** Ürün kimliğine göre dönem (AC-6.3.3-01). Haritada olmayan üründe dönem etiketi çizilmez. */
+  periods?: ReadonlyMap<string, ShowcasePeriod>;
 };
 
 export function ProductGridView({
@@ -47,6 +50,7 @@ export function ProductGridView({
   searched = false,
   resetHref = "/",
   covers,
+  periods,
 }: Props) {
   if (!result.ok) {
     return (
@@ -105,6 +109,7 @@ export function ProductGridView({
             <ProductCard
               product={product}
               coverUrl={covers ? (covers.get(product.id) ?? null) : undefined}
+              period={periods?.get(product.id)}
             />
           </li>
         ))}

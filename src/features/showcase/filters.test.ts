@@ -35,6 +35,11 @@ const options: FilterOptions = {
     { value: "12", label: "Sprint 3" },
     { value: "7", label: "Sprint 2" },
   ],
+  // Dönem seçenekleri en yeni dönem önce gelir, yalnızca Yayında ürünü olanlar (T-095).
+  period: [
+    { value: "00000000-0000-4000-8000-0000000000a1", label: "2026", count: 3 },
+    { value: "00000000-0000-4000-8000-0000000000a2", label: "2025", count: 1 },
+  ],
 };
 
 const empty: ShowcaseQuery = {
@@ -45,6 +50,7 @@ const empty: ShowcaseQuery = {
   source: [],
   technology: [],
   sprint: [],
+  period: [],
   sort: "newest",
   page: 1,
 };
@@ -165,6 +171,55 @@ describe("aktif filtre adresleri (AC-3.4.1-02)", () => {
     expect(withoutAllFilters(withSprint)).toBe("/?sort=name");
     expect(withoutSearchAndFilters({ ...withSprint, q: "harita" })).toBe("/?sort=name");
     expect(hasActiveFilters({ ...empty, sprint: ["12"] })).toBe(true);
+  });
+
+  it("dönemi tekli ve çoklu okur, seçenek sırasına dizer, listede olmayanı atar (T-095)", () => {
+    expect(parseShowcaseQuery({ period: "00000000-0000-4000-8000-0000000000a2" }, options)).toEqual(
+      { ...empty, period: ["00000000-0000-4000-8000-0000000000a2"] },
+    );
+    expect(
+      parseShowcaseQuery(
+        {
+          period: [
+            "00000000-0000-4000-8000-0000000000a2",
+            "yok",
+            "00000000-0000-4000-8000-0000000000a1",
+            "00000000-0000-4000-8000-0000000000a2",
+          ],
+        },
+        options,
+      ),
+    ).toEqual({
+      ...empty,
+      period: ["00000000-0000-4000-8000-0000000000a1", "00000000-0000-4000-8000-0000000000a2"],
+    });
+  });
+
+  it("dönem seçimi period parametresiyle adrese yazılır, okunan adres aynı adresi üretir (T-095)", () => {
+    const href =
+      "/?category=web&period=00000000-0000-4000-8000-0000000000a1&period=00000000-0000-4000-8000-0000000000a2";
+    const params = new URLSearchParams(href.slice(2));
+    const raw = Object.fromEntries([...params.keys()].map((k) => [k, params.getAll(k)]));
+    expect(showcaseHref(parseShowcaseQuery(raw, options))).toBe(href);
+    expect(showcaseHref({ ...empty, period: ["00000000-0000-4000-8000-0000000000a1"] })).toBe(
+      "/?period=00000000-0000-4000-8000-0000000000a1",
+    );
+  });
+
+  it("dönem etiketi tek değeri kaldırır; temizle ve sıfırla dönemi de kaldırır (T-095)", () => {
+    const withPeriod: ShowcaseQuery = {
+      ...empty,
+      q: "harita",
+      period: ["00000000-0000-4000-8000-0000000000a1", "00000000-0000-4000-8000-0000000000a2"],
+    };
+    expect(withoutFilter(withPeriod, "period", "00000000-0000-4000-8000-0000000000a1")).toBe(
+      "/?q=harita&period=00000000-0000-4000-8000-0000000000a2",
+    );
+    expect(withoutAllFilters(withPeriod)).toBe("/?q=harita");
+    expect(withoutSearchAndFilters(withPeriod)).toBe("/");
+    expect(hasActiveFilters({ ...empty, period: ["00000000-0000-4000-8000-0000000000a1"] })).toBe(
+      true,
+    );
   });
 
   it("aktif filtre varlığını sıralamadan bağımsız söyler", () => {
@@ -316,6 +371,21 @@ describe("sözlüğü beklemeden okunan seçim (AC-3.4.2-02 · hız)", () => {
     const raw = { sprint: ["12", "abc", "-1", "0", "1.5", "07", "9".repeat(16)] };
     const unchecked = parseUncheckedShowcaseQuery(raw)!;
     expect(unchecked.sprint).toEqual(["12"]);
+    expect(sameFilters(unchecked, parseShowcaseQuery(raw, options))).toBe(true);
+  });
+
+  it("uuid olmayan dönem değeri sorguya gitmez; seçim doğrulanmış seçimle aynı kalır (T-095)", () => {
+    const raw = {
+      period: [
+        "00000000-0000-4000-8000-0000000000a1",
+        "abc",
+        "12",
+        "00000000-0000-4000-8000-0000000000a1x",
+        "' or 1=1",
+      ],
+    };
+    const unchecked = parseUncheckedShowcaseQuery(raw)!;
+    expect(unchecked.period).toEqual(["00000000-0000-4000-8000-0000000000a1"]);
     expect(sameFilters(unchecked, parseShowcaseQuery(raw, options))).toBe(true);
   });
 

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
 import { formatDate } from "@/shared/format";
 import { MATURITY_LABELS, type Maturity } from "@/shared/product-status";
@@ -78,6 +79,12 @@ export type ProductDetailProps = {
    * `sprint_case` ise verir, verilmezse satır çizilmez (AC-2.2.1-03).
    */
   sprint_name?: string | null;
+  /**
+   * Ürünün dönemi (US-6.3.3): ürün adının altında "Dönem: <ad>" olarak çizilir (AC-6.3.3-01).
+   * `href` verilirse ad o dönemle filtreleyen bağlantıdır (AC-6.3.3-02). Dönemsiz üründe verilmez,
+   * satır hiç çizilmez.
+   */
+  period?: { name: string; href?: string } | null;
   /** Partnerin görünen adı (`partners.name`); partner yoksa verilmez. */
   partner_name?: string | null;
   /**
@@ -194,6 +201,7 @@ export function ProductDetail({
   platform_label,
   source_label,
   sprint_name,
+  period,
   partner_name,
   technology_labels,
   highlightedFields,
@@ -217,6 +225,18 @@ export function ProductDetail({
         <Highlight field="name" highlighted={highlighted}>
           <h1>{product.name}</h1>
         </Highlight>
+        {period ? (
+          <p className={styles.period}>
+            Dönem:{" "}
+            {period.href ? (
+              <Link href={period.href} aria-label={`${period.name} dönemindeki ürünleri listele`}>
+                {period.name}
+              </Link>
+            ) : (
+              period.name
+            )}
+          </p>
+        ) : null}
         <Highlight field="summary" highlighted={highlighted}>
           <p className={layout.lead}>{product.summary}</p>
         </Highlight>

@@ -103,7 +103,7 @@ export function ProductGridContent({ initial }: { initial: ShowcaseGridData }) {
   const navigate = (href: string, options: { scroll: boolean }) =>
     load({ href, push: true, scroll: options.scroll });
 
-  const { query, options, result, covers } = grid;
+  const { query, options, result, covers, periods } = grid;
   // Bölüm başlığı (DESIGN.md · Filtre, Arama). Öne çıkanlar kriteri belirlenene kadar yok.
   const resultsTitle = query.q
     ? `“${query.q}” için sonuçlar`
@@ -150,6 +150,7 @@ export function ProductGridContent({ initial }: { initial: ShowcaseGridData }) {
             searched={query.q !== ""}
             resetHref={withoutSearchAndFilters(query)}
             covers={covers}
+            periods={periods}
           />
         )}
       </ShowcaseNavigation.Provider>

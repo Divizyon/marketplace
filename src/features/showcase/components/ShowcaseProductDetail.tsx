@@ -9,6 +9,7 @@ import {
   listPublicProductMembers,
   listPublicProductTechnologies,
 } from "../queries";
+import { listProductPeriods } from "../periods";
 import { CopyLinkButton } from "./CopyLinkButton";
 
 type Props = {
@@ -29,6 +30,8 @@ type Props = {
  * Sprint satırı ürün kaydında sprint alanı olana kadar gösterilmez (PO kararı, 8 Ara).
  * Kategori okunur adıyla (sözlükte yoksa koduyla), teknoloji etiketleri sözlük sırasıyla
  * gösterilir (AC-3.1.1-02, TS-F3.1-004).
+ * Dönem ürün adının altında "Dönem: <ad>" olarak, o dönemle filtreleyen bağlantıyla gösterilir;
+ * dönemsiz üründe ya da dönem okunamazsa satır çizilmez (US-6.3.3, AC-6.3.3-01/02).
  * Ekip yalnızca rol etiketiyle gösterilir: "Ekip üyesi · rol" (AC-3.2.1-03, PO kararı 8–9 Ara).
  */
 export async function ShowcaseProductDetail({
@@ -39,12 +42,13 @@ export async function ShowcaseProductDetail({
   videoUrl,
   supportEmail,
 }: Props) {
-  const [gallery, labels, links, members, technologies] = await Promise.all([
+  const [gallery, labels, links, members, technologies, periods] = await Promise.all([
     listPublicGallery(productId),
     getProductLabels(product.category || null, platforms, partnerId),
     listPublicProductLinks(productId),
     listPublicProductMembers(productId),
     listPublicProductTechnologies(productId),
+    listProductPeriods([productId]),
   ]);
 
   return (
@@ -61,6 +65,7 @@ export async function ShowcaseProductDetail({
         platform_labels={labels.platforms}
         partner_name={labels.partner}
         technology_labels={technologies.ok ? technologies.data : undefined}
+        period={periods.ok ? periods.data.get(productId) : undefined}
         actions={<CopyLinkButton />}
       />
       {gallery.ok ? null : <p className={`${layout.muted} ${layout.small}`}>{gallery.error}</p>}
