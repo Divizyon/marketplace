@@ -89,7 +89,10 @@ type Reply = { data: unknown; error: unknown };
 /** Yetki kontrolü ve seçki okumaları aynı `rpc` taklidinden geçer. */
 function respond(replies: Record<string, Reply>) {
   // Detayın altındaki istatistik bölümü (T-078) her testte okunur; boş liste varsayılan.
-  const all = { get_selection_access_stats: { data: [], error: null }, ...replies };
+  const all: Record<string, Reply> = {
+    get_selection_access_stats: { data: [], error: null },
+    ...replies,
+  };
   rpc.mockImplementation(async (name: string) => all[name] ?? { data: true, error: null });
 }
 

@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { StageData, StageProduct } from "../queries";
+import type { StageStatus } from "../stage-sync";
 import type { SelectionStatus } from "../types";
 import { IDLE_HIDE_MS, PUBLIC_CHECK_MS, PresentationStage, RETRY_MS } from "./PresentationStage";
 
@@ -305,7 +306,7 @@ describe("PresentationStage", () => {
 /** Sahnenin sunucu görünümüne yayınladığı son yazım durumu. */
 function last_status() {
   const states = posted.filter((m) => (m as { type?: string }).type === "state");
-  return (states.at(-1) as { status: { online: boolean; warnings: string[] } }).status;
+  return (states.at(-1) as { status: StageStatus }).status;
 }
 
 describe("Sunum koruması (US-4.2.5)", () => {
