@@ -365,6 +365,91 @@ describe("Sunum koruması (US-4.2.5)", () => {
     expect(save).toHaveBeenCalledWith("s1", "v7", "live", "p2");
   });
 
+  it("çevrimdışı bitirilen sunum yeniden açılınca bekleyen bitiş yazılır, açılış ekranıyla yeni koşu başlar", async () => {
+    const first = render(<PresentationStage data={data()} />);
+    await act(async () => {});
+    key("ArrowRight");
+    await act(async () => {});
+    end.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    await act(
+      async () => void fireEvent.click(screen.getByRole("button", { name: "Sunumu bitir" })),
+    );
+    first.unmount();
+    end.mockClear();
+
+    // Bitiş DB'ye hiç gitmedi: kayıt son yazılan geçişte (v2) canlı duruyor.
+    const d = data();
+    d.presentation = {
+      ...d.presentation,
+      version: "v2",
+      state: { ...d.presentation.state, phase: "live", current_product_id: "p1" },
+    };
+    render(<PresentationStage data={d} />);
+    await act(async () => {});
+    expect(visible("Açılış")).toBe(true);
+    expect(end).toHaveBeenCalledWith("s1", "v2");
+    expect(JSON.parse(localStorage.getItem("presentation:s1")!).state.phase).toBe("opening");
+  });
+
+  it("yerel kayıt bitmiş, DB canlı (bitiş hiç gitmedi): önce bitiş, sonra yeni koşu", async () => {
+    const d = data();
+    d.presentation = {
+      ...d.presentation,
+      version: "v7",
+      state: { ...d.presentation.state, phase: "live", current_product_id: "p2" },
+    };
+    localStorage.setItem(
+      "presentation:s1",
+      JSON.stringify({
+        state: { ...d.presentation.state, phase: "ended", current_product_id: null },
+        version: "v7",
+        pending: null,
+      }),
+    );
+    start.mockResolvedValue({ ok: true, snapshot: { version: "v9", started_at: null, state: {} } });
+    render(<PresentationStage data={d} />);
+    await act(async () => {});
+    expect(end).toHaveBeenCalledWith("s1", "v7");
+    expect(start).toHaveBeenCalledWith("s1", "v3");
+    expect(end.mock.invocationCallOrder[0]).toBeLessThan(start.mock.invocationCallOrder[0]);
+    expect(visible("Açılış")).toBe(true);
+    expect(save).toHaveBeenLastCalledWith("s1", "v9", "opening", null);
+  });
+
+  it("bitiş çevrimdışı yazılamazsa sayfa açıkken ağ gelince yazılır", async () => {
+    render(<PresentationStage data={data()} />);
+    await act(async () => {});
+    end.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    await act(
+      async () => void fireEvent.click(screen.getByRole("button", { name: "Sunumu bitir" })),
+    );
+    expect(end).toHaveBeenCalledTimes(1);
+    await act(async () => void window.dispatchEvent(new Event("online")));
+    expect(end).toHaveBeenCalledTimes(2);
+    expect(end).toHaveBeenLastCalledWith("s1", "v2");
+  });
+
+  it("yerel kayıt bitmiş ama DB başka sürümdeyse DB kazanır, bitiş yazılmaz", async () => {
+    const d = data();
+    d.presentation = {
+      ...d.presentation,
+      version: "v9",
+      state: { ...d.presentation.state, phase: "live", current_product_id: "p3" },
+    };
+    localStorage.setItem(
+      "presentation:s1",
+      JSON.stringify({
+        state: { ...d.presentation.state, phase: "ended", current_product_id: null },
+        version: "v7",
+        pending: null,
+      }),
+    );
+    render(<PresentationStage data={d} />);
+    await act(async () => {});
+    expect(end).not.toHaveBeenCalled();
+    expect(visible("Ürün 3")).toBe(true);
+  });
+
   it("yerel kayıt eski sürüme dayanıyorsa DB'deki durum geçerlidir", async () => {
     const d = data();
     d.presentation = {

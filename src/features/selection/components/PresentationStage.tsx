@@ -94,6 +94,8 @@ export function PresentationStage({ data }: { data: StageData }) {
   const ready = useRef(false);
   /** Sunum başka yerde bitirildi ya da bu sahne bitirdi: yazım yok. */
   const halted = useRef(false);
+  /** Bu sahnede bitirildi ama bitiş ağ yüzünden yazılamadı: ağ gelince yazılır. */
+  const end_unsent = useRef(false);
   const stale_retry = useRef<Desired | null>(null);
   const sending = useRef(false);
   const alive = useRef(true);
@@ -230,7 +232,12 @@ export function PresentationStage({ data }: { data: StageData }) {
    * Sunumu başlatır ya da süren koşuyu sürdürür (mükerrer çağrı güvenli). Biten sunum ya da yayından
    * sonra süren prova yeni koşu olarak açılır (`started_at` yenilenir). Yazımlar bundan sonra gider.
    */
-  async function begin() {
+  async function begin(end_first: boolean) {
+    // Önceki koşu çevrimdışı bitirildiyse bitiş önce yazılır; ardından yeni koşu açılır.
+    while (end_first && alive.current && !(await write_end())) {
+      if (status.current.online) set_status({ online: false });
+      await sleep(RETRY_MS);
+    }
     let retried = false;
     while (alive.current) {
       let result;
@@ -259,19 +266,31 @@ export function PresentationStage({ data }: { data: StageData }) {
     }
   }
 
+  /**
+   * Bitişi yazar; sürüm değiştiyse güncel sürümle bir kez daha. Ağ yoksa `false`: yerel kayıt bitmiş
+   * durumda kalır, ağ gelince ya da sunum yeniden açılınca bitiş yine yazılır.
+   */
+  async function write_end(): Promise<boolean> {
+    try {
+      let result = await save_presentation_end(selection.id, version.current);
+      if (!result.ok && result.reason === "stale" && result.current) {
+        result = await save_presentation_end(selection.id, result.current.version);
+      }
+      if (result.ok) version.current = result.version;
+      end_unsent.current = false;
+      return true;
+    } catch {
+      end_unsent.current = true;
+      return false;
+    }
+  }
+
   async function finish() {
     halted.current = true;
     pending.current = null;
     show(end_presentation(state_ref.current, new Date().toISOString()));
-    // Sayfadan çıkmadan önce bitişi yaz; sürüm değiştiyse güncel sürümle bir kez daha.
-    try {
-      const result = await save_presentation_end(selection.id, version.current);
-      if (!result.ok && result.reason === "stale" && result.current) {
-        await save_presentation_end(selection.id, result.current.version);
-      }
-    } catch {
-      // Ağ yok: sunum kaydı açık kalır, sahne yine kapanır.
-    }
+    // Sayfadan çıkmadan önce bitişi yaz; ağ yoksa sahne yine kapanır.
+    await write_end();
     if (document.fullscreenElement) await document.exitFullscreen().catch(() => {});
     router.push(SELECTION_DETAIL_PATH(selection.id));
   }
@@ -318,17 +337,23 @@ export function PresentationStage({ data }: { data: StageData }) {
     window.addEventListener("pagehide", closed);
     // Yenilemede ya da yeniden açılışta: yerel kayıt DB sürümüne dayanıyorsa kaldığı yerden.
     const local = resume_from(load_local(selection.id), data.presentation.version);
-    if (local) {
-      state_ref.current = local.state;
+    // Yerel kayıt bitmişse bitiş DB'ye hiç gitmemiştir: geri yüklenmez, yeni koşu açılışla başlar.
+    const end_first = local?.state.phase === "ended";
+    const restored = end_first
+      ? start_presentation(selection, new Date().toISOString())
+      : local?.state;
+    if (restored) {
+      state_ref.current = restored;
       // localStorage sunucuda yok: ilk çizim DB durumuyla, yerel durum hydration'dan sonra.
       // eslint-disable-next-line react-hooks/set-state-in-effect
-      set_state(local.state);
+      set_state(restored);
     }
-    pending.current = local ? local.pending : to_desired(state_ref.current);
+    pending.current = local && !end_first ? local.pending : to_desired(state_ref.current);
     publish();
-    void begin();
+    void begin(end_first);
     const offline = () => set_status({ online: false });
     const online = () => {
+      if (halted.current && end_unsent.current) void write_end();
       void flush();
       void check_public();
     };
