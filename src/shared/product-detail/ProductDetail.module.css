@@ -20,6 +20,16 @@
   align-self: flex-start;
 }
 
+/* Dönem satırı (US-6.3.3): adın altında, --text-small, ikincil; ad bağlantıdır (altı çizili). */
+.period {
+  margin: 0;
+  font-size: var(--text-small);
+  color: var(--color-text-muted);
+}
+.period a {
+  text-decoration: underline;
+}
+
 .actions {
   display: flex;
   flex-wrap: wrap;
