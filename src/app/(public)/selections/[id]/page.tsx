@@ -24,9 +24,8 @@ async function Content({ params }: Params) {
   const { id } = await params;
   const result = await get_selection_viewer(id);
   if (!result.ok) return <ErrorMessage message={result.error} />;
-  const viewer = result.data;
-  if (!viewer) return <SelectionUnavailable kind="not_found" />;
-  if (viewer.availability === "closed") return <SelectionUnavailable kind="unavailable" />;
+  if (result.data.kind !== "found") return <SelectionUnavailable kind={result.data.kind} />;
+  const viewer = result.data.viewer;
   return (
     <LiveSelection
       selection_id={id}

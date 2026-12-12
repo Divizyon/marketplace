@@ -1,7 +1,7 @@
 import { act, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ViewerProduct, ViewerView } from "../queries";
-import { LiveSelection, POLL_INTERVAL_MS } from "./LiveSelection";
+import { FETCH_TIMEOUT_MS, LiveSelection, MAX_BACKOFF_MS, POLL_INTERVAL_MS } from "./LiveSelection";
 import { LiveSelectionView } from "./LiveSelectionView";
 
 const SELECTION = { title: "Demo Day", event_date: "2026-12-14" };
@@ -11,7 +11,7 @@ const product = (n: number): ViewerProduct => ({
   name: `Ürün ${n}`,
   team_name: `Squad 0${n}`,
   cover_url: null,
-  href: `/s/HK2M3N${n}P?via=list`,
+  href: `/selections/s1/go/p${n}`,
 });
 
 const NOT_STARTED: ViewerView = {
@@ -44,7 +44,9 @@ describe("LiveSelectionView", () => {
     expect(screen.getAllByRole("listitem")).toHaveLength(2);
     expect(screen.getByText("1 ürün daha sunulacak")).toBeInTheDocument();
     const links = screen.getAllByRole("link", { name: "Ürün sayfasına git" });
-    expect(links[0]).toHaveAttribute("href", "/s/HK2M3N2P?via=list");
+    expect(links[0]).toHaveAttribute("href", "/selections/s1/go/p2");
+    // Düz <a>: önden yükleme sayacı şişirmez; botlar izlemez.
+    expect(links[0]).toHaveAttribute("rel", "nofollow");
   });
 
   it("bağlantı koptuğunda uyarı gösterir (AC-4.3.2-04)", () => {
@@ -90,6 +92,7 @@ describe("LiveSelection yoklaması", () => {
     expect(fetch_mock).toHaveBeenLastCalledWith("/selections/s1/state", {
       cache: "no-store",
       headers: { "If-None-Match": '"v1"' },
+      signal: expect.any(AbortSignal),
     });
     expect(screen.getByText("Şu anda sahnede sunum yok")).toBeInTheDocument();
 
@@ -116,6 +119,50 @@ describe("LiveSelection yoklaması", () => {
     await act(async () => void (await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS * 2)));
     expect(screen.queryByText("Bağlantı yeniden kuruluyor")).not.toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Şu an sahnede" })).toHaveTextContent("Ürün 2");
+  });
+
+  it("uzun kopuştan sonra ağ gelince en geç 5 sn'de eşitlenir (AC-4.2.5-03)", async () => {
+    expect(MAX_BACKOFF_MS).toBeLessThanOrEqual(5000);
+    fetch_mock.mockRejectedValue(new TypeError("Failed to fetch"));
+    setup();
+    // Bir dakika internetsiz: bekleme tavana oturur.
+    await act(async () => void (await vi.advanceTimersByTimeAsync(60_000)));
+    expect(screen.getByRole("status")).toHaveTextContent("Bağlantı yeniden kuruluyor");
+
+    fetch_mock.mockResolvedValue(
+      Response.json({ kind: "found", view: LIVE }, { headers: { ETag: '"v2"' } }),
+    );
+    await act(async () => void (await vi.advanceTimersByTimeAsync(5000)));
+    expect(screen.getByRole("region", { name: "Şu an sahnede" })).toHaveTextContent("Ürün 2");
+  });
+
+  it("yanıt gelmeyen istek 4 sn'de kesilir, hata sayılır; sonraki yoklamada eşitlenir", async () => {
+    // Tarayıcının AbortSignal.timeout'u sahte saate bağlı değil: aynı davranış sahte saatle.
+    const timeout = vi.spyOn(AbortSignal, "timeout").mockImplementation((ms: number) => {
+      const controller = new AbortController();
+      setTimeout(() => controller.abort(new DOMException("zaman aşımı", "TimeoutError")), ms);
+      return controller.signal;
+    });
+    // Asılı bağlantı: yanıt hiç gelmez, yalnızca zaman aşımıyla düşer.
+    fetch_mock
+      .mockImplementationOnce(
+        (_url: string, init: RequestInit) =>
+          new Promise((_resolve, reject) =>
+            init.signal?.addEventListener("abort", () => reject(init.signal?.reason)),
+          ),
+      )
+      .mockResolvedValue(
+        Response.json({ kind: "found", view: LIVE }, { headers: { ETag: '"v2"' } }),
+      );
+    setup();
+    await tick();
+    expect(timeout).toHaveBeenCalledWith(FETCH_TIMEOUT_MS);
+    await act(async () => void (await vi.advanceTimersByTimeAsync(FETCH_TIMEOUT_MS)));
+    expect(screen.getByRole("status")).toHaveTextContent("Bağlantı yeniden kuruluyor");
+
+    await act(async () => void (await vi.advanceTimersByTimeAsync(MAX_BACKOFF_MS)));
+    expect(screen.getByRole("region", { name: "Şu an sahnede" })).toHaveTextContent("Ürün 2");
+    timeout.mockRestore();
   });
 
   it("seçki izlenirken kapanırsa erişime kapalı ekranına geçer ve yoklamayı bırakır", async () => {

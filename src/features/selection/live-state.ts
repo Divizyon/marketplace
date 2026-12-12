@@ -19,9 +19,8 @@ export async function live_state_response(
   const result = await get_selection_viewer(selection_id);
   if (!result.ok) return Response.json({ error: result.error }, { status: 503, headers });
 
-  const viewer = result.data;
-  if (!viewer) return Response.json({ kind: "not_found" }, { headers });
-  if (viewer.availability === "closed") return Response.json({ kind: "unavailable" }, { headers });
+  if (result.data.kind !== "found") return Response.json({ kind: result.data.kind }, { headers });
+  const viewer = result.data.viewer;
   if (if_none_match === viewer.version) {
     return new Response(null, { status: 304, headers: { ...headers, ETag: viewer.version } });
   }

@@ -1,60 +1,64 @@
 import "server-only";
 import { connection } from "next/server";
 import { requireProgramTeam } from "@/lib/auth/permissions";
+import type { Json } from "@/lib/database.types";
 import { createClient } from "@/lib/supabase/server";
 import { signStorageKeys } from "@/shared/product-images/signed-urls";
 import { qr_svg } from "@/shared/qr/qr";
 import { MATURITY_LABELS, type Maturity } from "@/shared/product-status";
 import { fail, ok, type Result } from "@/shared/result";
 import { effectiveRange, pageRange, SELECTION_STATUSES, type SelectionListQuery } from "./list";
-import { SHORT_LINK_PATH, UUID_PATTERN } from "./paths";
+import { SELECTION_GO_PATH, SHORT_LINK_PATH, UUID_PATTERN } from "./paths";
 import { build_deck, start_blocked_reason } from "./presentation";
-import { get_short_link_for_product, get_short_link_for_selection } from "./short-link";
-import { synthetic } from "./synthetic";
+import { get_short_link_for_selection } from "./short-link";
+import {
+  READ_ERROR,
+  read_stage_extras,
+  read_stage_presentation,
+  sign_covers,
+  site_origin,
+  type PresentationSnapshot,
+} from "./stage-data";
 import {
   isSelectionStatus,
   SELECTION_HINT_MESSAGES,
   SELECTION_LOAD_FAILED,
   SELECTION_CANDIDATE_LIMIT,
   SELECTION_NO_ACCESS,
-  type PresentationState,
-  type Selection,
   type SelectionCandidate,
   type SelectionDetailData,
   type SelectionListItem,
-  type SelectionProduct,
   type SelectionProductItem,
   type SelectionShareLink,
 } from "./types";
-import { visible_products, type ViewerPhase } from "./visibility";
 
 /**
- * Seçki okumaları. Veri şimdilik sentetik (synthetic.ts); imzalar Result döndürür ki gerçek
- * sorgulara geçişte çağıranlar değişmesin. Kapaklar gerçek kalıpla imzalanır: `cover_path`
- * (`list_selection_products`) → kısa ömürlü imzalı URL (vitrin kartıyla aynı yardımcı).
+ * Seçki okumaları (divizyon-veri #220, #221), kullanıcının oturumuyla (RLS). Sahnenin Program Ekibi
+ * okumaları stage-data.ts'te; izleyici okumaları oturumsuz (anon RPC). Kapaklar `cover_path` →
+ * kısa ömürlü imzalı URL (vitrin kartıyla aynı yardımcı).
  */
-
-/** Kapak yollarını tek çağrıda imzalar; kapağı olmayan ya da imzalanamayan ürün `null`. */
-async function sign_covers(
-  products: readonly Pick<SelectionProduct, "product_id" | "cover_path">[],
-): Promise<Map<string, string | null>> {
-  const paths = products.flatMap((p) => (p.cover_path ? [p.cover_path] : []));
-  const urls = paths.length > 0 ? await signStorageKeys(await createClient(), paths) : new Map();
-  return new Map(
-    products.map((p) => [p.product_id, p.cover_path ? (urls.get(p.cover_path) ?? null) : null]),
-  );
-}
 
 export type StageLink = { url: string; display: string; qr_svg: string };
 
-export type StageProduct = SelectionProduct & { cover_url: string | null; link: StageLink | null };
+/** Sahnedeki ürün. Etkinlik notu bilerek yoktur: sahneye hiçbir koşulda gitmez (AC-4.2.4-02). */
+export type StageProduct = {
+  product_id: string;
+  name: string;
+  summary: string | null;
+  team_name: string | null;
+  /** Olgunluk rozeti metni (Demo, Beta, Yayında, Durduruldu). */
+  maturity: string | null;
+  cover_url: string | null;
+  link: StageLink | null;
+};
 
 export type StageData = {
-  selection: Selection;
+  selection: SelectionDetailData;
+  /** Vitrindeki ürünler, sunum sırasıyla. */
   deck: StageProduct[];
   /** Sunum açılamıyorsa nedeni (AC-4.2.1-01). */
   blocked_reason: string | null;
-  state: PresentationState;
+  presentation: PresentationSnapshot;
   /** Kapanış ekranındaki seçki bağlantısı; yalnızca Yayında seçkide (AC-4.2.1-03). */
   selection_link: StageLink | null;
 };
@@ -67,6 +71,28 @@ function stage_link(link: { url: string } | null): StageLink | null {
     display: link.url.replace(/^https?:\/\//, ""),
     qr_svg: qr_svg(`${link.url}?via=qr`),
   };
+}
+
+const product_link = (origin: string, code: string | undefined) =>
+  stage_link(code ? { url: `${origin}${SHORT_LINK_PATH(code)}` } : null);
+
+/** Sahne ve sunucu görünümünün ortak okuması: Elif'in seçki okumaları + sunum kaydı. */
+async function read_stage_base(selection_id: string) {
+  const [detail, items, presentation] = await Promise.all([
+    get_selection_detail(selection_id),
+    list_selection_items(selection_id),
+    createClient().then((db) => read_stage_presentation(db, selection_id)),
+  ]);
+  if (!detail.ok) return detail;
+  if (!items.ok) return items;
+  if (!presentation.ok) return presentation;
+  if (!detail.data) return ok(null);
+  const products = items.data.map((item) => ({
+    ...item,
+    product_id: item.product.id,
+    is_public: !item.unpublished,
+  }));
+  return ok({ selection: detail.data, products, presentation: presentation.data });
 }
 
 /** QR'a kodlanan adres: `?via=qr` erişim sayacında QR kanalını ayırır (T-076). */
@@ -94,115 +120,154 @@ export async function get_selection_share_link(
  */
 export async function get_stage_data(selection_id: string): Promise<Result<StageData | null>> {
   await requireProgramTeam();
-  const selection = synthetic.selection_by_id(selection_id);
-  if (!selection) return ok(null);
+  if (!UUID_PATTERN.test(selection_id)) return ok(null);
+  const base = await read_stage_base(selection_id);
+  if (!base.ok || !base.data) return base as Result<null>;
 
-  const products = synthetic.products(selection.id);
+  const { selection, products, presentation } = base.data;
   const deck = build_deck(products);
-  const [covers, links, selection_link] = await Promise.all([
-    sign_covers(deck),
-    Promise.all(deck.map((p) => get_short_link_for_product(selection.id, p.product_id))),
-    selection.status === "published" ? get_short_link_for_selection(selection.id) : null,
+  const [extras, selection_short_link, origin] = await Promise.all([
+    createClient().then((db) =>
+      read_stage_extras(
+        db,
+        selection_id,
+        deck.map((p) => p.product_id),
+      ),
+    ),
+    selection.status === "published" ? get_short_link_for_selection(selection_id) : null,
+    site_origin(),
   ]);
-
+  if (!extras.ok) return extras;
+  const { short_codes, summaries } = extras.data;
   return ok({
     selection,
-    deck: deck.map((p, i) => ({
-      ...p,
-      cover_url: covers.get(p.product_id) ?? null,
-      link: stage_link(links[i]),
+    deck: deck.map(({ product }) => ({
+      product_id: product.id,
+      name: product.name,
+      summary: summaries.get(product.id) ?? null,
+      team_name: product.team_name,
+      maturity: product.maturity ? MATURITY_LABELS[product.maturity] : null,
+      cover_url: product.cover_url,
+      link: product_link(origin, short_codes.get(product.id)),
     })),
     blocked_reason: start_blocked_reason(selection, products),
-    state: synthetic.presentation(selection.id),
-    selection_link: stage_link(selection_link),
+    presentation,
+    selection_link: stage_link(selection_short_link),
   });
 }
 
-/** `get_selection_viewer` ürünü: ziyaretçiye açık alanlar; not dönmez. */
-export type SelectionViewerProduct = Pick<
-  SelectionProduct,
-  "product_id" | "name" | "team_name" | "cover_path" | "short_code"
->;
+/** Sunucu görünümünün ürünü: adı ve etkinlik notu (yalnızca burada; sahneye gitmez). */
+export type PresenterProduct = { product_id: string; name: string; note: string | null };
 
-/** `get_selection_viewer` sözleşmesi (divizyon-veri sunum PR'ı ile aynı adlar). */
-export type SelectionViewer =
-  | {
-      /** Seçki var ama Yayında değil: "Bu seçki şu anda erişime kapalı". Diğer alanlar boş. */
-      availability: "closed";
-      title: null;
-      event_date: null;
-      phase: null;
-      current_product: null;
-      products: null;
-      remaining_count: null;
-      version: null;
-    }
-  | {
-      availability: "available";
-      title: string;
-      event_date: string;
-      phase: ViewerPhase;
-      current_product: SelectionViewerProduct | null;
-      /** Listelenecek ürünler, sunum sırasıyla. */
-      products: SelectionViewerProduct[];
-      remaining_count: number;
-      /** Seçki ya da sunum durumu değişince değişir (ETag). */
-      version: string;
-    };
+export type PresenterData = {
+  selection: Pick<SelectionDetailData, "id" | "title">;
+  /** Sahnedeki sırayla aynı: vitrindeki ürünler, sunum sırasıyla. */
+  deck: PresenterProduct[];
+  /** Yayında olmadığı için sunuma alınmayan ürünlerin adları (AC-4.2.5-04). */
+  excluded: string[];
+  presentation: PresentationSnapshot;
+};
 
-const CLOSED: SelectionViewer = {
-  availability: "closed",
-  title: null,
-  event_date: null,
-  phase: null,
-  current_product: null,
-  products: null,
-  remaining_count: null,
-  version: null,
+/** Sunucu görünümü verisi (T-074). Yalnızca Program Ekibi. Notlar `list_selection_items`'tan. */
+export async function get_presenter_data(
+  selection_id: string,
+): Promise<Result<PresenterData | null>> {
+  await requireProgramTeam();
+  if (!UUID_PATTERN.test(selection_id)) return ok(null);
+  const base = await read_stage_base(selection_id);
+  if (!base.ok || !base.data) return base as Result<null>;
+  const { selection, products, presentation } = base.data;
+  return ok({
+    selection: { id: selection.id, title: selection.title },
+    deck: build_deck(products).map((p) => ({
+      product_id: p.product_id,
+      name: p.product.name,
+      note: p.note,
+    })),
+    excluded: products.filter((p) => !p.is_public).map((p) => p.product.name),
+    presentation,
+  });
+}
+
+export type ViewerPhase = "not_started" | "live" | "ended";
+
+/** `get_selection_viewer` ürün öğesi: ziyaretçiye açık alanlar; not ve kısa kod dönmez. */
+export type SelectionViewerProduct = {
+  product_id: string;
+  name: string;
+  team_name: string | null;
+  cover_path: string | null;
+  slug: string;
+};
+
+/** `get_selection_viewer` sözleşmesi (divizyon-veri #221). */
+export type SelectionViewer = {
+  selection_id: string;
+  title: string;
+  event_date: string;
+  phase: ViewerPhase;
+  current_product: SelectionViewerProduct | null;
+  /** Listelenecek ürünler: sunum sürerken sunulanlar, bitince hepsi. */
+  products: SelectionViewerProduct[];
+  remaining_count: number;
+  /** Seçki ya da sunum durumu değişince değişir (ETag, tırnaklı). */
+  version: string;
 };
 
 /**
- * İzleyici okuması (US-4.3.2). Oturumsuz. Seçki yoksa `null` ("Seçki bulunamadı"); Yayında
- * değilse `availability: "closed"` (AC-4.3.2-05). Ürünler vitrin kuralıyla süzülür; provada
- * `not_started` ve boş liste döner (visibility.ts). Not dönmez.
+ * `not_found`: biçimsiz kimlik. `unavailable`: satır yok; seçki yok ya da Yayında değil, ikisi aynı
+ * ekranı gösterir (uuid varlığı dışarı açılmaz; Tech Lead kararı, 12 Ara).
  */
-export async function get_selection_viewer(
-  selection_id: string,
-): Promise<Result<SelectionViewer | null>> {
+export type ViewerLookup =
+  { kind: "not_found" } | { kind: "unavailable" } | { kind: "found"; viewer: SelectionViewer };
+
+function viewer_product(value: Json | undefined): SelectionViewerProduct | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const { product_id, name, team_name, cover_path, slug } = value;
+  if (typeof product_id !== "string" || typeof name !== "string" || typeof slug !== "string") {
+    return null;
+  }
+  return {
+    product_id,
+    name,
+    slug,
+    team_name: typeof team_name === "string" ? team_name : null,
+    cover_path: typeof cover_path === "string" ? cover_path : null,
+  };
+}
+
+/** Sunumun açılışı ve kapanışı izleyici için "sunum sürüyor"dur. */
+const to_viewer_phase = (phase: string): ViewerPhase =>
+  phase === "ended" ? "ended" : phase === "not_started" ? "not_started" : "live";
+
+/**
+ * İzleyici okuması (US-4.3.2). Oturumsuz. Ürünler vitrin kuralıyla süzülür, provada `not_started`
+ * ve boş liste döner (SQL'de). Not dönmez.
+ */
+export async function get_selection_viewer(selection_id: string): Promise<Result<ViewerLookup>> {
   await connection();
-  const selection = UUID_PATTERN.test(selection_id)
-    ? synthetic.selection_by_id(selection_id)
-    : null;
-  if (!selection) return ok(null);
-  if (selection.status !== "published") return ok(CLOSED);
-
-  const state = synthetic.presentation(selection.id);
-  const deck = build_deck(synthetic.products(selection.id));
-  const visibility = visible_products(deck, state);
-  const to_viewer = ({
-    product_id,
-    name,
-    team_name,
-    cover_path,
-    short_code,
-  }: SelectionProduct) => ({
-    product_id,
-    name,
-    team_name,
-    cover_path,
-    short_code,
-  });
-  const by_id = new Map(deck.map((p) => [p.product_id, to_viewer(p)]));
-
+  if (!UUID_PATTERN.test(selection_id)) return ok({ kind: "not_found" });
+  const db = await createClient();
+  const { data, error } = await db
+    .schema("marketplace")
+    .rpc("get_selection_viewer", { p_selection_id: selection_id })
+    .maybeSingle();
+  if (error) return fail(READ_ERROR);
+  if (!data) return ok({ kind: "unavailable" });
   return ok({
-    availability: "available",
-    title: selection.title,
-    event_date: selection.event_date,
-    phase: visibility.phase,
-    current_product: visibility.current_id ? (by_id.get(visibility.current_id) ?? null) : null,
-    products: visibility.listed_ids.flatMap((id) => by_id.get(id) ?? []),
-    remaining_count: visibility.remaining,
-    version: `"${selection.updated_at}|${state.updated_at}"`,
+    kind: "found",
+    viewer: {
+      selection_id: data.selection_id,
+      title: data.title,
+      event_date: data.event_date,
+      phase: to_viewer_phase(data.phase),
+      current_product: viewer_product(data.current_product),
+      products: (Array.isArray(data.products) ? data.products : []).flatMap(
+        (p) => viewer_product(p) ?? [],
+      ),
+      remaining_count: data.remaining_count,
+      version: `"${data.version}"`,
+    },
   });
 }
 
@@ -211,11 +276,11 @@ export type ViewerProduct = {
   name: string;
   team_name: string | null;
   cover_url: string | null;
-  /** `/s/<ürün kodu>?via=list`: sayım kısa bağlantı route'unda yapılır. */
+  /** `/selections/<id>/go/<ürün>`: "Ürün sayfasına git" sayımı bu route'ta yapılır. */
   href: string;
 };
 
-/** İstemciye giden görünüm: kapaklar imzalı, bağlantılar kısa koddan. */
+/** İstemciye giden görünüm: kapaklar imzalı. */
 export type ViewerView = {
   phase: ViewerPhase;
   current_product: ViewerProduct | null;
@@ -224,17 +289,15 @@ export type ViewerView = {
 };
 
 /** Görünümü istemciye hazırlar. Kapaklar yalnızca burada imzalanır (304'te çağrılmaz). */
-export async function to_viewer_view(
-  viewer: Extract<SelectionViewer, { availability: "available" }>,
-): Promise<ViewerView> {
+export async function to_viewer_view(viewer: SelectionViewer): Promise<ViewerView> {
   const shown = [...(viewer.current_product ? [viewer.current_product] : []), ...viewer.products];
-  const covers = await sign_covers(shown);
+  const covers = await sign_covers(await createClient(), shown);
   const to_view = (p: SelectionViewerProduct): ViewerProduct => ({
     product_id: p.product_id,
     name: p.name,
     team_name: p.team_name,
     cover_url: covers.get(p.product_id) ?? null,
-    href: `${SHORT_LINK_PATH(p.short_code)}?via=list`,
+    href: SELECTION_GO_PATH(viewer.selection_id, p.product_id),
   });
   return {
     phase: viewer.phase,
@@ -250,15 +313,15 @@ export async function get_return_selection(
 ): Promise<{ id: string; title: string } | null> {
   await connection();
   if (!UUID_PATTERN.test(selection_id)) return null;
-  const selection = synthetic.selection_by_id(selection_id);
-  return selection?.status === "published" ? { id: selection.id, title: selection.title } : null;
+  const db = await createClient();
+  const { data } = await db
+    .schema("marketplace")
+    .from("public_selections")
+    .select("id, title")
+    .eq("id", selection_id)
+    .maybeSingle();
+  return data?.id && data.title ? { id: data.id, title: data.title } : null;
 }
-
-/*
- * Seçki yönetimi okumaları (T-065, T-066, T-067). Kullanıcının oturumuyla, RLS altında çalışır; her
- * okuma önce Program Ekibi yetkisini lib/auth ile doğrular. Sözleşme: divizyon-veri ·
- * docs/marketplace/secki.md · Okuma. Kapaklar yetki kontrolünden sonra sunucuda imzalanır.
- */
 
 /** Aynı başlık uyarısı için okunan en fazla seçki (`list_selections` `limit` üst sınırı). */
 const SAME_TITLE_SCAN_LIMIT = 100;

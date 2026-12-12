@@ -16,7 +16,11 @@
   height: 100%;
   border-radius: var(--radius-sm);
 }
+/* Dar sütunda kısa bağlantı ekran dışına taşmaz (AC-4.2.3-03). */
 .link {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  text-align: center;
   font-size: var(--text-h3);
   font-weight: 600;
   letter-spacing: 0.02em;

@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { SelectionDetail } from "@/features/selection/components/SelectionDetail";
+import { SelectionStats } from "@/features/selection/components/SelectionStats";
+import { StartPresentation } from "@/features/selection/components/StartPresentation";
 import { normalizeSelectionSearch } from "@/features/selection/list";
 import { COPY_SKIPPED_PARAM } from "@/features/selection/types";
 import { parseSkippedCount } from "@/features/selection/warnings";
@@ -67,7 +69,7 @@ async function Content({ params, searchParams }: Props) {
   if (!items.ok) return <LoadFailed message={items.error} />;
   if (!candidates.ok) return <LoadFailed message={candidates.error} />;
 
-  return (
+  const detail = (
     <SelectionDetail
       selection={selection.data}
       items={items.data}
@@ -77,6 +79,16 @@ async function Content({ params, searchParams }: Props) {
       copyId={crypto.randomUUID()}
       skippedCount={skippedCount}
     />
+  );
+  // Sunum (T-073) ve erişim istatistikleri (T-078): ayrı blok, okunan seçki ve ürünlerden.
+  return (
+    <>
+      {detail}
+      <StartPresentation selection={selection.data} items={items.data} />
+      <Suspense fallback={<LoadingBlock label="İstatistikler yükleniyor…" />}>
+        <SelectionStats selection_id={id} />
+      </Suspense>
+    </>
   );
 }
 

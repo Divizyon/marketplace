@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   build_deck,
+  skipped_products,
   can_start,
   closing_info,
   current_slide,
@@ -214,5 +215,34 @@ describe("closing_info ve rehearsal_warning (AC-4.2.1-03/04)", () => {
       "Seçki yayında değil; seçki bağlantısı izleyicilere kapalı",
     );
     expect(rehearsal_warning(state())).toBeNull();
+  });
+});
+
+describe("yayından kalkan ürünü atlama (AC-4.2.5-04)", () => {
+  const [a, b, c] = DECK.map((p) => p.product_id);
+  const on = (id: string) => state({ phase: "live", current_product_id: id });
+
+  it("ileri ve geri, yayında olmayan ürünü aynı yönde atlar ve atlananı bildirir", () => {
+    const gone = new Set([b]);
+    const forward = step(on(a), DECK, "next", NOW, gone);
+    expect(forward.current_product_id).toBe(c);
+    expect(skipped_products(on(a), forward, DECK, gone)).toEqual([b]);
+    const back = step(on(c), DECK, "prev", NOW, gone);
+    expect(back.current_product_id).toBe(a);
+    expect(skipped_products(on(c), back, DECK, gone)).toEqual([b]);
+  });
+
+  it("sondaki ürün yoksa kapanışa, baştaki yoksa açılışa geçer", () => {
+    expect(step(on(b), DECK, "next", NOW, new Set([c])).phase).toBe("closing");
+    expect(step(on(b), DECK, "prev", NOW, new Set([a])).phase).toBe("opening");
+  });
+
+  it("yayında olmayan ürüne doğrudan atlama etkisizdir", () => {
+    const current = on(a);
+    expect(step(current, DECK, { jump: 2 }, NOW, new Set([b]))).toBe(current);
+  });
+
+  it("atlanan yoksa boş liste", () => {
+    expect(skipped_products(on(a), on(b), DECK, new Set([c]))).toEqual([]);
   });
 });
