@@ -14,6 +14,7 @@ import {
   selection_row,
 } from "@/features/selection/__fixtures__/selection";
 import PresentPage from "./page";
+import PresenterPage from "../presenter/page";
 
 const { db, requireUser } = vi.hoisted(() => ({
   db: { current: null as unknown },
@@ -95,5 +96,24 @@ describe("Sahne ekranına erişim (AC-4.2.1-01)", () => {
     expect(html).toContain("Sunum başlatılamıyor");
     expect(html).toContain(reason);
     expect(html).not.toContain('data-testid="stage"');
+  });
+});
+
+describe("Sunucu görünümüne erişim (AC-4.2.4-01)", () => {
+  const presenter = (id: string) => <PresenterPage params={Promise.resolve({ id })} />;
+
+  it("yol oturum gerektirir; Program Ekibi olmayana açılmaz", async () => {
+    expect(isProtectedPath(`/review/selections/${SELECTION_ID}/presenter`)).toBe(true);
+    permission(false);
+    const { html } = await render(presenter(SELECTION_ID));
+    expect(html).toContain("Bu sayfa yalnızca Program Ekibine açıktır.");
+    expect(html).not.toContain("Canlı demo için");
+  });
+
+  it("Program Ekibine not ve sahne bilgisiyle açılır", async () => {
+    permission(true);
+    const { html, onError } = await render(presenter(SELECTION_ID));
+    expect(onError).not.toHaveBeenCalled();
+    expect(html).toContain("Şu an sahnede");
   });
 });

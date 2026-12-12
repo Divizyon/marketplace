@@ -1,0 +1,69 @@
+/* Sunucu görünümü (T-074): ikinci ekranda okunur, DESIGN.md tokenları ve yazı ölçüleri. */
+.presenter {
+  max-width: var(--page-max);
+}
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+.title {
+  margin: 0;
+  font-size: var(--text-h1);
+  overflow-wrap: anywhere;
+}
+.facts {
+  display: flex;
+  gap: var(--space-8);
+  margin: 0;
+}
+.facts dt {
+  font-size: var(--text-small);
+  color: var(--color-text-muted);
+}
+.facts dd {
+  margin: 0;
+  font-size: var(--text-h2);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.label {
+  margin: 0;
+  font-size: var(--text-small);
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
+.current {
+  margin: 0;
+  font-size: var(--text-h1);
+  font-weight: 800;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+.note {
+  margin: 0;
+  font-size: var(--text-h2);
+  line-height: 1.4;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.next {
+  margin: 0;
+  font-size: var(--text-h2);
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+.jump {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: var(--space-2);
+}
+.jump button {
+  width: 100%;
+  justify-content: flex-start;
+}
+.jump button[aria-current] {
+  font-weight: 800;
+}

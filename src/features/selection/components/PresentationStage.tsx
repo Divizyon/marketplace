@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { formatDate } from "@/shared/format";
 import { Button } from "@/shared/ui/Button";
 import dialog_styles from "@/shared/ui/dialog.module.css";
-import { SELECTION_DETAIL_PATH } from "../paths";
+import { PRESENTER_PATH, SELECTION_DETAIL_PATH } from "../paths";
 import {
   closing_info,
   current_slide,
@@ -22,6 +22,12 @@ import {
   type WritePhase,
 } from "../presentation-actions";
 import type { StageData } from "../queries";
+import {
+  presentation_channel,
+  type PresenterMessage,
+  type StageMessage,
+  type StageStatus,
+} from "../stage-sync";
 import type { PresentationState } from "../types";
 import styles from "./PresentationStage.module.css";
 import { StageCover } from "./StageCover";
@@ -35,8 +41,7 @@ export const RETRY_MS = 2000;
 const NEXT_KEYS = new Set(["ArrowRight", "PageDown", " "]);
 const PREV_KEYS = new Set(["ArrowLeft", "PageUp"]);
 
-/** Aynı bilgisayardaki sahne ve sunucu pencerelerinin eşitlendiği kanal (T-074, T-075 zemini). */
-export const presentation_channel = (selection_id: string) => `presentation:${selection_id}`;
+export const POPUP_BLOCKED = "Tarayıcı pencereyi engelledi, açılır pencerelere izin verin";
 
 type KeyboardLock = { lock(codes: string[]): Promise<void>; unlock(): void };
 
@@ -73,7 +78,12 @@ export function PresentationStage({ data }: { data: StageData }) {
   const state_ref = useRef(state);
   const channel = useRef<BroadcastChannel | null>(null);
   const version = useRef(data.presentation.version);
-  const started_at = useRef(data.presentation.started_at);
+  const status = useRef<StageStatus>({
+    online: true,
+    pending: false,
+    started_at: data.presentation.started_at,
+    warnings: [],
+  });
   const pending = useRef<Desired | null>(null);
   /** Sunum başlatıldı (ya da sürdürüldü); yazımlar bundan sonra gider. */
   const ready = useRef(false);
@@ -86,11 +96,33 @@ export function PresentationStage({ data }: { data: StageData }) {
   const [typed, set_typed] = useState("");
   const [active, set_active] = useState(true);
   const [fullscreen, set_fullscreen] = useState(false);
+  const [popup_blocked, set_popup_blocked] = useState(false);
+
+  /** Durum ve yazım durumu sunucu görünümüne (ve diğer sahne pencerelerine). Not içermez. */
+  function publish() {
+    status.current = { ...status.current, pending: pending.current !== null };
+    const message: StageMessage = {
+      type: "state",
+      state: state_ref.current,
+      status: status.current,
+    };
+    channel.current?.postMessage(message);
+  }
+
+  function set_status(patch: Partial<StageStatus>) {
+    status.current = { ...status.current, ...patch };
+    publish();
+  }
+
+  /** Yalnızca sunucu görünümünde görünür; sahnede uyarı gösterilmez (AC-4.2.5-05). */
+  function warn(text: string) {
+    set_status({ warnings: [...status.current.warnings, text] });
+  }
 
   function show(next: PresentationState) {
     state_ref.current = next;
     set_state(next);
-    channel.current?.postMessage(next);
+    publish();
   }
 
   async function flush() {
@@ -107,9 +139,11 @@ export function PresentationStage({ data }: { data: StageData }) {
           want.product_id,
         );
       } catch {
+        if (status.current.online) set_status({ online: false });
         await sleep(RETRY_MS);
         continue;
       }
+      if (!status.current.online) set_status({ online: true });
       if (pending.current === want) pending.current = null;
       if (result.ok) {
         version.current = result.version;
@@ -119,14 +153,17 @@ export function PresentationStage({ data }: { data: StageData }) {
           stale_retry.current = want;
           version.current = result.current.version;
           pending.current ??= want;
-        } else console.error("[selection] sunum durumu yazılamadı (sürüm)", want);
+        } else
+          warn("Sunum durumu kaydedilemedi: sunum başka bir pencereden ya da cihazdan değişti.");
       } else if (result.reason === "stale") {
-        halted.current = true; // seçki kapatıldı ya da sunum başka yerde bitirildi
+        halted.current = true;
+        warn("Sunum başka bir yerde bitirildi ya da seçki kapatıldı; geçişler kaydedilmiyor.");
       } else {
-        console.error("[selection] sunum durumu reddedildi", result.reason, want);
+        warn("Sunum durumu kaydedilemedi.");
       }
     }
     sending.current = false;
+    publish();
   }
 
   function apply(next: PresentationState) {
@@ -152,13 +189,14 @@ export function PresentationStage({ data }: { data: StageData }) {
       try {
         result = await save_presentation_start(selection.id, version.current);
       } catch {
+        if (status.current.online) set_status({ online: false });
         await sleep(RETRY_MS);
         continue;
       }
       if (result.ok) {
         // Sahnede görünen durum korunur; yeni koşuda da sıradaki yazım onu kayda geçirir.
         version.current = result.snapshot.version;
-        started_at.current = result.snapshot.started_at;
+        set_status({ online: true, started_at: result.snapshot.started_at });
         ready.current = true;
         await flush();
         return;
@@ -168,7 +206,7 @@ export function PresentationStage({ data }: { data: StageData }) {
         version.current = result.current.version;
         continue;
       }
-      console.error("[selection] sunum başlatılamadı", result.reason);
+      warn("Sunum başlatılamadı; geçişler kaydedilmiyor.");
       return;
     }
   }
@@ -190,6 +228,12 @@ export function PresentationStage({ data }: { data: StageData }) {
     router.push(SELECTION_DETAIL_PATH(selection.id));
   }
 
+  /** Sunucu görünümü ayrı penceredir; ikinci ekrana taşınabilir (AC-4.2.4-01). */
+  function open_presenter() {
+    const opened = window.open(PRESENTER_PATH(selection.id), `presenter:${selection.id}`, "popup");
+    set_popup_blocked(!opened);
+  }
+
   function open_list() {
     list.current?.showModal();
     // Tam ekranda Esc'yi tarayıcı yakalar; liste açıkken Esc yalnızca listeyi kapatsın (AC-4.2.2-03).
@@ -209,16 +253,28 @@ export function PresentationStage({ data }: { data: StageData }) {
     alive.current = true;
     if (typeof BroadcastChannel !== "undefined") {
       const bc = new BroadcastChannel(presentation_channel(selection.id));
-      bc.onmessage = (event: MessageEvent<PresentationState>) => {
-        state_ref.current = event.data;
-        set_state(event.data);
+      bc.onmessage = (event: MessageEvent<StageMessage | PresenterMessage>) => {
+        const message = event.data;
+        if (message.type === "hello") publish();
+        else if (message.type === "command") go(message.action);
+        else if (message.type === "state") {
+          // Aynı seçkinin başka bir sahne penceresi: yalnızca görüntü eşitlenir.
+          state_ref.current = message.state;
+          set_state(message.state);
+        }
       };
       channel.current = bc;
     }
+    // Sahne kapanırsa sunucu görünümü komutları kapatır.
+    const closed = () => channel.current?.postMessage({ type: "closed" } satisfies StageMessage);
+    window.addEventListener("pagehide", closed);
     pending.current = to_desired(state_ref.current);
+    publish();
     void begin();
     return () => {
       alive.current = false;
+      closed();
+      window.removeEventListener("pagehide", closed);
       channel.current?.close();
       channel.current = null;
     };
@@ -350,6 +406,9 @@ export function PresentationStage({ data }: { data: StageData }) {
         <Button variant="secondary" onClick={open_list}>
           Ürüne atla (L)
         </Button>
+        <Button variant="secondary" onClick={open_presenter}>
+          Sunucu Görünümünü Aç
+        </Button>
         {fullscreen ? null : (
           <Button
             variant="secondary"
@@ -359,6 +418,11 @@ export function PresentationStage({ data }: { data: StageData }) {
           </Button>
         )}
         <Button onClick={finish}>Sunumu bitir</Button>
+        {popup_blocked ? (
+          <p className={styles.controls_notice} role="alert">
+            {POPUP_BLOCKED}
+          </p>
+        ) : null}
       </div>
 
       <dialog

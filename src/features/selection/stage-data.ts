@@ -1,8 +1,11 @@
 import "server-only";
 import { headers } from "next/headers";
+import { requireProgramTeam } from "@/lib/auth/permissions";
 import { createClient } from "@/lib/supabase/server";
 import { signStorageKeys } from "@/shared/product-images/signed-urls";
 import { fail, ok, type Result } from "@/shared/result";
+import { UUID_PATTERN } from "./paths";
+import { build_deck } from "./presentation";
 import type { PresentationPhase, PresentationState, Selection, SelectionStatus } from "./types";
 
 /**
@@ -206,5 +209,35 @@ export async function read_stage_source(
     selection: selection.data,
     products: products.data,
     presentation: presentation.data,
+  });
+}
+
+/** Sunucu görünümünün ürünü: adı ve etkinlik notu (yalnızca burada; sahneye gitmez). */
+export type PresenterProduct = { product_id: string; name: string; note: string | null };
+
+export type PresenterData = {
+  selection: Pick<Selection, "id" | "title">;
+  /** Sahnedeki sırayla aynı: vitrindeki ürünler, sunum sırasıyla. */
+  deck: PresenterProduct[];
+  /** Yayında olmadığı için sunuma alınmayan ürünlerin adları (AC-4.2.5-04). */
+  excluded: string[];
+  presentation: PresentationSnapshot;
+};
+
+/** Sunucu görünümü verisi (T-074). Yalnızca Program Ekibi. Notlar `list_selection_products`'tan. */
+export async function get_presenter_data(
+  selection_id: string,
+): Promise<Result<PresenterData | null>> {
+  await requireProgramTeam();
+  if (!UUID_PATTERN.test(selection_id)) return ok(null);
+  const source = await read_stage_source(await createClient(), selection_id);
+  if (!source.ok) return source;
+  if (!source.data) return ok(null);
+  const { selection, products, presentation } = source.data;
+  return ok({
+    selection: { id: selection.id, title: selection.title },
+    deck: build_deck(products).map(({ product_id, name, note }) => ({ product_id, name, note })),
+    excluded: products.filter((p) => !p.is_public).map((p) => p.name),
+    presentation,
   });
 }

@@ -183,7 +183,10 @@ describe("PresentationStage", () => {
   it("her geçişte aynı bilgisayardaki pencerelere durum gönderilir (AC-4.2.2-04)", () => {
     render(<PresentationStage data={data()} />);
     key("ArrowRight");
-    expect(posted.at(-1)).toMatchObject({ phase: "live", current_product_id: "p1" });
+    expect(posted.at(-1)).toMatchObject({
+      type: "state",
+      state: { phase: "live", current_product_id: "p1" },
+    });
   });
 
   it("sunucu yazımı başarısızsa sahne değişir, son durum yeniden denenir", async () => {
