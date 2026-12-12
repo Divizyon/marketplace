@@ -1,7 +1,7 @@
 import { act, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ViewerProduct, ViewerView } from "../queries";
-import { LiveSelection, POLL_INTERVAL_MS } from "./LiveSelection";
+import { LiveSelection, MAX_BACKOFF_MS, POLL_INTERVAL_MS } from "./LiveSelection";
 import { LiveSelectionView } from "./LiveSelectionView";
 
 const SELECTION = { title: "Demo Day", event_date: "2026-12-14" };
@@ -117,6 +117,21 @@ describe("LiveSelection yoklaması", () => {
 
     await act(async () => void (await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS * 2)));
     expect(screen.queryByText("Bağlantı yeniden kuruluyor")).not.toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Şu an sahnede" })).toHaveTextContent("Ürün 2");
+  });
+
+  it("uzun kopuştan sonra ağ gelince en geç 5 sn'de eşitlenir (AC-4.2.5-03)", async () => {
+    expect(MAX_BACKOFF_MS).toBeLessThanOrEqual(5000);
+    fetch_mock.mockRejectedValue(new TypeError("Failed to fetch"));
+    setup();
+    // Bir dakika internetsiz: bekleme tavana oturur.
+    await act(async () => void (await vi.advanceTimersByTimeAsync(60_000)));
+    expect(screen.getByRole("status")).toHaveTextContent("Bağlantı yeniden kuruluyor");
+
+    fetch_mock.mockResolvedValue(
+      Response.json({ kind: "found", view: LIVE }, { headers: { ETag: '"v2"' } }),
+    );
+    await act(async () => void (await vi.advanceTimersByTimeAsync(5000)));
     expect(screen.getByRole("region", { name: "Şu an sahnede" })).toHaveTextContent("Ürün 2");
   });
 

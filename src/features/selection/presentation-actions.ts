@@ -141,3 +141,21 @@ export async function save_presentation_end(
   if (error) return rejected(error);
   return data ? { ok: true, version: data } : stale(db, selection_id);
 }
+
+/**
+ * Sunum sırasında yayın durumu kontrolü (T-075 AC-03/04/05): seçkideki ürün → vitrinde mi.
+ * Yalnızca bu harita döner; not ve diğer alanlar dönmez. Okunamazsa `null` (sahne bir sonraki
+ * kontrolü bekler).
+ */
+export async function get_public_status(
+  selection_id: unknown,
+): Promise<Record<string, boolean> | null> {
+  await requireProgramTeam();
+  if (typeof selection_id !== "string" || !UUID_PATTERN.test(selection_id)) return null;
+  const db = await createClient();
+  const { data, error } = await db
+    .schema("marketplace")
+    .rpc("list_selection_products", { p_id: selection_id });
+  if (error) return null;
+  return Object.fromEntries((data ?? []).map((p) => [p.product_id, p.is_public]));
+}

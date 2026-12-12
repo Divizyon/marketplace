@@ -1,7 +1,14 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fake_db } from "./__fixtures__/db";
-import { P1, SELECTION_ID, VERSION, presentation_row } from "./__fixtures__/selection";
+import {
+  HIDDEN,
+  P1,
+  PRODUCT_ROWS,
+  SELECTION_ID,
+  VERSION,
+  presentation_row,
+} from "./__fixtures__/selection";
 
 const { db, requireProgramTeam } = vi.hoisted(() => ({
   db: { current: null as unknown },
@@ -13,6 +20,7 @@ vi.mock("@/lib/auth/permissions", () => ({ requireProgramTeam }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => db.current }));
 
 import {
+  get_public_status,
   save_presentation_end,
   save_presentation_start,
   save_presentation_state,
@@ -154,5 +162,25 @@ describe("save_presentation_end", () => {
       reason: "stale",
       current: { version: VERSION },
     });
+  });
+});
+
+describe("get_public_status (AC-4.2.5-04)", () => {
+  it("yalnızca ürün → vitrinde mi haritası döner; not dönmez", async () => {
+    fake.rows("list_selection_products", PRODUCT_ROWS);
+    const status = await get_public_status(SELECTION_ID);
+    expect(status).toMatchObject({ [P1]: true, [HIDDEN]: false });
+    expect(Object.values(status!).every((v) => typeof v === "boolean")).toBe(true);
+    expect(JSON.stringify(status)).not.toContain("Canlı demo");
+  });
+
+  it("yetkisizse okumaz; biçimsiz kimlikte ve okuma hatasında null", async () => {
+    expect(await get_public_status("yok")).toBeNull();
+    fake.set("list_selection_products", { data: null, error: { code: "XX000", message: "x" } });
+    expect(await get_public_status(SELECTION_ID)).toBeNull();
+    requireProgramTeam.mockRejectedValue(new Error("yetki"));
+    fake.reset();
+    await expect(get_public_status(SELECTION_ID)).rejects.toThrow();
+    expect(fake.calls).toHaveLength(0);
   });
 });

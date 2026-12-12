@@ -11,17 +11,19 @@ import {
   current_slide,
   end_presentation,
   progress,
+  skipped_products,
   start_presentation,
   step,
   type StepAction,
 } from "../presentation";
 import {
+  get_public_status,
   save_presentation_end,
   save_presentation_start,
   save_presentation_state,
-  type WritePhase,
 } from "../presentation-actions";
 import type { StageData } from "../queries";
+import { load_local, preload_covers, resume_from, save_local, type Desired } from "../stage-cache";
 import {
   presentation_channel,
   type PresenterMessage,
@@ -37,6 +39,8 @@ import { StageProductQr } from "./StageProductQr";
 export const IDLE_HIDE_MS = 3000;
 /** Sunum durumu yazılamazsa (ağ) yeniden deneme aralığı. Sahne beklemez. */
 export const RETRY_MS = 2000;
+/** Sunum sırasında ürünlerin yayın durumu bu aralıkla kontrol edilir (AC-4.2.5-04). */
+export const PUBLIC_CHECK_MS = 10_000;
 
 const NEXT_KEYS = new Set(["ArrowRight", "PageDown", " "]);
 const PREV_KEYS = new Set(["ArrowLeft", "PageUp"]);
@@ -49,13 +53,14 @@ function keyboard(): KeyboardLock | undefined {
   return (navigator as Navigator & { keyboard?: KeyboardLock }).keyboard;
 }
 
-/** Sunucuya yazılacak durum: aşama ve sahnedeki ürün. Sunulanlar listesi sunucuda biriktirilir. */
-type Desired = { phase: WritePhase; product_id: string | null };
-
 function to_desired(state: PresentationState): Desired {
   if (state.phase === "live") return { phase: "live", product_id: state.current_product_id };
   return { phase: state.phase === "closing" ? "closing" : "opening", product_id: null };
 }
+
+const revoke = (url: string | null) => {
+  if (url?.startsWith("blob:")) URL.revokeObjectURL(url);
+};
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -92,6 +97,9 @@ export function PresentationStage({ data }: { data: StageData }) {
   const stale_retry = useRef<Desired | null>(null);
   const sending = useRef(false);
   const alive = useRef(true);
+  /** Sunum sırasında yayından kalkan ürünler: ileri/geri bunları atlar. */
+  const unavailable = useRef(new Set<string>());
+  const [covers, set_covers] = useState<Map<string, string | null> | null>(null);
   const list = useRef<HTMLDialogElement>(null);
   const [typed, set_typed] = useState("");
   const [active, set_active] = useState(true);
@@ -107,6 +115,11 @@ export function PresentationStage({ data }: { data: StageData }) {
       status: status.current,
     };
     channel.current?.postMessage(message);
+    save_local(selection.id, {
+      state: state_ref.current,
+      version: version.current,
+      pending: pending.current,
+    });
   }
 
   function set_status(patch: Partial<StageStatus>) {
@@ -155,6 +168,8 @@ export function PresentationStage({ data }: { data: StageData }) {
           pending.current ??= want;
         } else
           warn("Sunum durumu kaydedilemedi: sunum başka bir pencereden ya da cihazdan değişti.");
+      } else if (result.reason === "product_not_public") {
+        mark_unavailable([result.product_id]);
       } else if (result.reason === "stale") {
         halted.current = true;
         warn("Sunum başka bir yerde bitirildi ya da seçki kapatıldı; geçişler kaydedilmiyor.");
@@ -173,9 +188,42 @@ export function PresentationStage({ data }: { data: StageData }) {
     void flush();
   }
 
+  const product_name = (id: string) => deck.find((p) => p.product_id === id)?.name ?? "Bir ürün";
+
   function go(action: StepAction) {
-    const next = step(state_ref.current, deck, action, new Date().toISOString());
-    if (next !== state_ref.current) apply(next);
+    const now = new Date().toISOString();
+    const next = step(state_ref.current, deck, action, now, unavailable.current);
+    if (next === state_ref.current) return;
+    for (const id of skipped_products(state_ref.current, next, deck, unavailable.current))
+      warn(`${product_name(id)} yayında olmadığı için atlandı`);
+    apply(next);
+  }
+
+  /**
+   * Yayından kalkan ürünler bundan sonra atlanır. Sahnedeki ürün kalkarsa sahnede kalır, yalnızca
+   * sunucu uyarılır (AC-4.2.5-04/05). 23514 product_not_public de buraya gelir.
+   */
+  function mark_unavailable(ids: string[]) {
+    for (const id of ids) {
+      if (unavailable.current.has(id)) continue;
+      unavailable.current.add(id);
+      const on_stage = state_ref.current.current_product_id === id;
+      warn(
+        on_stage
+          ? `${product_name(id)} vitrinden kaldırıldı; sahnede kalıyor, geçince bir daha gösterilmeyecek`
+          : `${product_name(id)} vitrinden kaldırıldı; sunumda atlanacak`,
+      );
+    }
+  }
+
+  async function check_public() {
+    if (!navigator.onLine) return;
+    try {
+      const status = await get_public_status(selection.id);
+      if (status) mark_unavailable(Object.keys(status).filter((id) => status[id] === false));
+    } catch {
+      // Ağ hatası: bir sonraki kontrolde yeniden.
+    }
   }
 
   /**
@@ -268,15 +316,53 @@ export function PresentationStage({ data }: { data: StageData }) {
     // Sahne kapanırsa sunucu görünümü komutları kapatır.
     const closed = () => channel.current?.postMessage({ type: "closed" } satisfies StageMessage);
     window.addEventListener("pagehide", closed);
-    pending.current = to_desired(state_ref.current);
+    // Yenilemede ya da yeniden açılışta: yerel kayıt DB sürümüne dayanıyorsa kaldığı yerden.
+    const local = resume_from(load_local(selection.id), data.presentation.version);
+    if (local) {
+      state_ref.current = local.state;
+      // localStorage sunucuda yok: ilk çizim DB durumuyla, yerel durum hydration'dan sonra.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      set_state(local.state);
+    }
+    pending.current = local ? local.pending : to_desired(state_ref.current);
     publish();
     void begin();
+    const offline = () => set_status({ online: false });
+    const online = () => {
+      void flush();
+      void check_public();
+    };
+    window.addEventListener("offline", offline);
+    window.addEventListener("online", online);
+    const checker = setInterval(() => void check_public(), PUBLIC_CHECK_MS);
     return () => {
       alive.current = false;
+      clearInterval(checker);
+      window.removeEventListener("offline", offline);
+      window.removeEventListener("online", online);
       closed();
       window.removeEventListener("pagehide", closed);
       channel.current?.close();
       channel.current = null;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- yalnızca açılışta
+  }, [selection.id]);
+
+  // Kapaklar sunum başında indirilip önbelleğe alınır; bitene kadar "Sunum hazırlanıyor".
+  useEffect(() => {
+    let cancelled = false;
+    let urls: (string | null)[] = [];
+    void preload_covers(
+      selection.id,
+      deck.map((p) => ({ product_id: p.product_id, url: p.cover_url })),
+    ).then((map) => {
+      urls = [...map.values()];
+      if (cancelled) urls.forEach(revoke);
+      else set_covers(map);
+    });
+    return () => {
+      cancelled = true;
+      urls.forEach(revoke);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- yalnızca açılışta
   }, [selection.id]);
@@ -355,7 +441,11 @@ export function PresentationStage({ data }: { data: StageData }) {
           hidden={slide.kind !== "product" || slide.index !== index}
           aria-label={product.name}
         >
-          <StageCover key={product.cover_url} src={product.cover_url} name={product.name} />
+          <StageCover
+            key={covers?.get(product.product_id) ?? product.cover_url}
+            src={covers?.get(product.product_id) ?? product.cover_url}
+            name={product.name}
+          />
           <div className={styles.text}>
             <h2 className={styles.title}>{product.name}</h2>
             {product.team_name || product.maturity ? (
@@ -424,6 +514,12 @@ export function PresentationStage({ data }: { data: StageData }) {
           </p>
         ) : null}
       </div>
+
+      {covers ? null : (
+        <p className={styles.preparing} role="status">
+          Sunum hazırlanıyor
+        </p>
+      )}
 
       <dialog
         ref={list}

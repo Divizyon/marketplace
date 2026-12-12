@@ -87,17 +87,18 @@ function slide_state(
 /**
  * Sonraki, önceki ya da sıra numarasına (1'den) geçiş. Etkisiz adımda (kapanışta ileri, açılışta
  * geri, geçersiz ya da aynı sıra numarası) aynı nesne döner; çağıran yazım yapmaz.
+ * `unavailable`: yayından kalkmış ürünler (T-075 AC-04). İleri/geri bunları aynı yönde atlar; böyle
+ * bir ürüne doğrudan atlama etkisizdir.
  */
 export function step(
   state: PresentationState,
   deck: readonly DeckItem[],
   action: StepAction,
   now: string,
+  unavailable: ReadonlySet<string> = new Set(),
 ): PresentationState {
   const slide = current_slide(state, deck);
-  // Slaytlar tek sırada: 0 açılış, 1..n ürünler, n + 1 kapanış.
-  const at =
-    slide.kind === "opening" ? 0 : slide.kind === "closing" ? deck.length + 1 : slide.index + 1;
+  const at = slide_position(slide, deck);
 
   let target: number;
   if (action === "next") target = Math.min(at + 1, deck.length + 1);
@@ -105,6 +106,12 @@ export function step(
   else if (Number.isInteger(action.jump) && action.jump >= 1 && action.jump <= deck.length) {
     target = action.jump;
   } else return state;
+
+  const blocked = (t: number) =>
+    t >= 1 && t <= deck.length && unavailable.has(deck[t - 1].product_id);
+  if (typeof action === "object" && blocked(target)) return state;
+  const direction = action === "prev" ? -1 : 1;
+  while (blocked(target)) target += direction;
 
   if (target === at) return state;
   const next: Slide =
@@ -114,6 +121,29 @@ export function step(
         ? { kind: "closing" }
         : { kind: "product", index: target - 1 };
   return slide_state(state, deck, next, now);
+}
+
+/** Slaytın tek sıradaki yeri: 0 açılış, 1..n ürünler, n + 1 kapanış. */
+function slide_position(slide: Slide, deck: readonly DeckItem[]): number {
+  return slide.kind === "opening"
+    ? 0
+    : slide.kind === "closing"
+      ? deck.length + 1
+      : slide.index + 1;
+}
+
+/** Bir geçişte üzerinden atlanan (yayından kalkmış) ürünler, geçiş sırasıyla. */
+export function skipped_products(
+  from: PresentationState,
+  to: PresentationState,
+  deck: readonly DeckItem[],
+  unavailable: ReadonlySet<string>,
+): string[] {
+  const a = slide_position(current_slide(from, deck), deck);
+  const b = slide_position(current_slide(to, deck), deck);
+  const [lo, hi] = a < b ? [a, b] : [b, a];
+  const between = deck.slice(lo, hi - 1).map((p) => p.product_id);
+  return (a < b ? between : between.reverse()).filter((id) => unavailable.has(id));
 }
 
 /** Sahnedeki "3 / 10" bilgisi; açılış ve kapanışta yok (AC-4.2.2-05). */

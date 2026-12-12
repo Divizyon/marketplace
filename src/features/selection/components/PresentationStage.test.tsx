@@ -2,9 +2,10 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { StageData, StageProduct } from "../queries";
 import type { SelectionStatus } from "../types";
-import { IDLE_HIDE_MS, PresentationStage, RETRY_MS } from "./PresentationStage";
+import { IDLE_HIDE_MS, PUBLIC_CHECK_MS, PresentationStage, RETRY_MS } from "./PresentationStage";
 
-const { start, save, end, push } = vi.hoisted(() => ({
+const { start, save, end, push, public_status } = vi.hoisted(() => ({
+  public_status: vi.fn(),
   start: vi.fn(),
   save: vi.fn(),
   end: vi.fn(),
@@ -14,6 +15,7 @@ vi.mock("../presentation-actions", () => ({
   save_presentation_start: start,
   save_presentation_state: save,
   save_presentation_end: end,
+  get_public_status: public_status,
 }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
 
@@ -38,6 +40,8 @@ beforeAll(() => {
 
 beforeEach(() => {
   posted.length = 0;
+  localStorage.clear();
+  public_status.mockReset().mockResolvedValue(null);
   start.mockReset().mockResolvedValue({
     ok: true,
     snapshot: { version: "v1", started_at: "2026-12-14T09:55:00.000Z", state: {} },
@@ -295,5 +299,143 @@ describe("PresentationStage", () => {
     key("ArrowRight");
     expect(JSON.stringify(posted)).not.toContain("note");
     expect(JSON.stringify(data())).not.toContain("note");
+  });
+});
+
+/** Sahnenin sunucu görünümüne yayınladığı son yazım durumu. */
+function last_status() {
+  const states = posted.filter((m) => (m as { type?: string }).type === "state");
+  return (states.at(-1) as { status: { online: boolean; warnings: string[] } }).status;
+}
+
+describe("Sunum koruması (US-4.2.5)", () => {
+  it("kapaklar inene kadar 'Sunum hazırlanıyor' gösterilir (AC-4.2.5-01)", async () => {
+    let done!: (r: Response) => void;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => new Promise<Response>((r) => (done = r))),
+    );
+    URL.createObjectURL = () => "blob:kapak";
+    const d = data();
+    d.deck[0] = { ...d.deck[0], cover_url: "https://storage.test/1" };
+    render(<PresentationStage data={d} />);
+    expect(screen.getByRole("status")).toHaveTextContent("Sunum hazırlanıyor");
+    await act(async () => done(new Response(new Blob(["x"]))));
+    expect(screen.queryByText("Sunum hazırlanıyor")).not.toBeInTheDocument();
+    key("ArrowRight");
+    expect(
+      screen.getByLabelText("Ürün 1", { selector: "section" }).querySelector("img"),
+    ).toHaveAttribute("src", "blob:kapak");
+    vi.unstubAllGlobals();
+    vi.stubGlobal("BroadcastChannel", FakeChannel);
+  });
+
+  it("internetsizken geçişler sürer, sunucuda çevrimdışı görünür; ağ gelince son durum yazılır (AC-4.2.5-01/03)", async () => {
+    vi.useFakeTimers();
+    render(<PresentationStage data={data()} />);
+    await act(async () => void (await vi.advanceTimersByTimeAsync(0)));
+    save.mockRejectedValue(new TypeError("Failed to fetch"));
+    key("ArrowRight");
+    await act(async () => void (await vi.advanceTimersByTimeAsync(0)));
+    key("ArrowRight");
+    expect(visible("Ürün 2")).toBe(true);
+    expect(last_status().online).toBe(false);
+
+    save.mockResolvedValue({ ok: true, version: "v5" });
+    await act(async () => void (await vi.advanceTimersByTimeAsync(RETRY_MS)));
+    expect(save).toHaveBeenLastCalledWith("s1", "v2", "live", "p2");
+    expect(last_status().online).toBe(true);
+  });
+
+  it("yenilemede yerel kayıt DB sürümüne dayanıyorsa kaldığı yerden, bekleyen yazımla sürer (AC-4.2.5-02)", async () => {
+    const d = data();
+    d.presentation = { ...d.presentation, version: "v7" };
+    localStorage.setItem(
+      "presentation:s1",
+      JSON.stringify({
+        state: { ...d.presentation.state, phase: "live", current_product_id: "p2" },
+        version: "v7",
+        pending: { phase: "live", product_id: "p2" },
+      }),
+    );
+    start.mockResolvedValue({ ok: true, snapshot: { version: "v7", started_at: null, state: {} } });
+    render(<PresentationStage data={d} />);
+    await act(async () => {});
+    expect(visible("Ürün 2")).toBe(true);
+    expect(save).toHaveBeenCalledWith("s1", "v7", "live", "p2");
+  });
+
+  it("yerel kayıt eski sürüme dayanıyorsa DB'deki durum geçerlidir", async () => {
+    const d = data();
+    d.presentation = {
+      ...d.presentation,
+      version: "v8",
+      state: { ...d.presentation.state, phase: "live", current_product_id: "p3" },
+    };
+    localStorage.setItem(
+      "presentation:s1",
+      JSON.stringify({
+        state: { ...d.presentation.state, current_product_id: "p1" },
+        version: "v7",
+        pending: null,
+      }),
+    );
+    render(<PresentationStage data={d} />);
+    await act(async () => {});
+    expect(visible("Ürün 3")).toBe(true);
+  });
+
+  it("10 sn'de bir yayın durumu kontrol edilir; kalkan ürün atlanır, sunucu uyarılır (AC-4.2.5-04/05)", async () => {
+    vi.useFakeTimers();
+    public_status.mockResolvedValue({ p1: true, p2: false, p3: true });
+    render(<PresentationStage data={data()} />);
+    await act(async () => void (await vi.advanceTimersByTimeAsync(PUBLIC_CHECK_MS)));
+    expect(public_status).toHaveBeenCalledWith("s1");
+    key("ArrowRight");
+    key("ArrowRight");
+    expect(visible("Ürün 3")).toBe(true);
+    expect(last_status().warnings).toContain("Ürün 2 yayında olmadığı için atlandı");
+    // Sahnede uyarı yok.
+    expect(screen.queryByText(/atlandı|kaldırıldı/)).not.toBeInTheDocument();
+  });
+
+  it("sahnedeki ürün kalkarsa sahnede kalır, sunucu uyarılır", async () => {
+    vi.useFakeTimers();
+    render(<PresentationStage data={data()} />);
+    key("ArrowRight");
+    public_status.mockResolvedValue({ p1: false, p2: true, p3: true });
+    await act(async () => void (await vi.advanceTimersByTimeAsync(PUBLIC_CHECK_MS)));
+    expect(visible("Ürün 1")).toBe(true);
+    expect(last_status().warnings.join()).toMatch(/Ürün 1 vitrinden kaldırıldı; sahnede kalıyor/);
+    key("ArrowRight");
+    key("ArrowLeft");
+    expect(visible("Açılış")).toBe(true);
+  });
+
+  it("internetsizken yayın kontrolü yapılmaz", async () => {
+    vi.useFakeTimers();
+    vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    render(<PresentationStage data={data()} />);
+    await act(async () => void (await vi.advanceTimersByTimeAsync(PUBLIC_CHECK_MS * 2)));
+    expect(public_status).not.toHaveBeenCalled();
+    vi.restoreAllMocks();
+  });
+
+  it("yazım 23514 product_not_public dönerse aynı atlama yolu çalışır", async () => {
+    vi.useFakeTimers();
+    save
+      .mockResolvedValueOnce({ ok: true, version: "v2" })
+      .mockResolvedValueOnce({ ok: false, reason: "product_not_public", product_id: "p2" })
+      .mockResolvedValue({ ok: true, version: "v3" });
+    render(<PresentationStage data={data()} />);
+    await act(async () => void (await vi.advanceTimersByTimeAsync(0)));
+    key("ArrowRight");
+    key("ArrowRight");
+    await act(async () => void (await vi.advanceTimersByTimeAsync(0)));
+    expect(last_status().warnings.join()).toMatch(/Ürün 2 vitrinden kaldırıldı/);
+    // Ürün 2'de kalındı; geri gelip ileri gidince Ürün 2 atlanır.
+    key("ArrowLeft");
+    key("ArrowRight");
+    expect(visible("Ürün 3")).toBe(true);
   });
 });

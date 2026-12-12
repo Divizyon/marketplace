@@ -8,8 +8,8 @@ import { SelectionUnavailable } from "./SelectionUnavailable";
 
 /** Yoklama aralığı (Tech Lead kararı: 2 sn polling, Realtime yok). */
 export const POLL_INTERVAL_MS = 2000;
-/** Bağlantı koparsa bekleme 2 → 4 → 8 sn, en fazla bu kadar. */
-export const MAX_BACKOFF_MS = 10_000;
+/** Bağlantı koparsa bekleme 2 → 4 sn, en fazla bu kadar: ağ gelince ≤ 5 sn'de eşitlenir (AC-4.2.5-03). */
+export const MAX_BACKOFF_MS = 4_000;
 
 type Props = {
   selection_id: string;
