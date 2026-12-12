@@ -4,9 +4,10 @@ import {
   SELECTION_PAGE_PATH,
   SELECTION_UNAVAILABLE_PATH,
   SHORT_CODE_PATTERN,
+  SHORT_LINK_PATH,
   UUID_PATTERN,
 } from "./paths";
-import { nullable_arg, type Db } from "./stage-data";
+import { nullable_arg, site_origin, type Db } from "./stage-data";
 import type { AccessChannel } from "./types";
 
 /**
@@ -14,6 +15,32 @@ import type { AccessChannel } from "./types";
  * `resolve_selection_short_code`, `record_selection_access` ve `public_products` anon'a açıktır.
  * Sayım anonimdir: kanal ve gün; IP, çerez ya da kimlik tutulmaz, loglanmaz (AC-4.3.3-03).
  */
+
+export type ShortLink = { code: string; url: string };
+
+/**
+ * Seçkinin kısa bağlantısı (AC-4.1.5-02, -03; T-068 ile aynı). Kod yalnızca Yayında seçkide
+ * `public_selections`'ta görünür; Taslak, Kapalı, Arşiv ya da bilinmeyen seçkide `null` döner.
+ * Okunamazsa loglanır, `null`.
+ */
+export async function get_short_link_for_selection(
+  selection_id: string,
+): Promise<ShortLink | null> {
+  if (!UUID_PATTERN.test(selection_id)) return null;
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .schema("marketplace")
+    .from("public_selections")
+    .select("short_code")
+    .eq("id", selection_id)
+    .maybeSingle();
+  if (error) {
+    console.error("[selection] public_selections:", error.code, error.message);
+    return null;
+  }
+  const code = data?.short_code;
+  return code ? { code, url: `${await site_origin()}${SHORT_LINK_PATH(code)}` } : null;
+}
 
 /**
  * `resolve_selection_short_code` dönüşü. `available` false ise (kapalı seçki ya da vitrinden kalkmış

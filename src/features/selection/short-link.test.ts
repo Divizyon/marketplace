@@ -5,10 +5,17 @@ import { P1, SELECTION_ID } from "./__fixtures__/selection";
 
 const { db } = vi.hoisted(() => ({ db: { current: null as unknown } }));
 vi.mock("server-only", () => ({}));
-vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
+vi.mock("next/headers", () => ({
+  headers: async () => new Headers({ host: "m.test", "x-forwarded-proto": "https" }),
+}));
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => db.current }));
 
-import { access_channel, follow_selection_product, follow_short_link } from "./short-link";
+import {
+  access_channel,
+  follow_selection_product,
+  follow_short_link,
+  get_short_link_for_selection,
+} from "./short-link";
 
 const fake = fake_db();
 const resolves = (row: Record<string, unknown> | null) =>
@@ -129,4 +136,32 @@ it("kanal: yalnızca via=qr QR'dır, diğerleri kısa bağlantı", () => {
   expect(access_channel("qr")).toBe("qr");
   expect(access_channel(null)).toBe("short_link");
   expect(access_channel("list")).toBe("short_link");
+});
+
+describe("get_short_link_for_selection (AC-4.1.5-02/03)", () => {
+  it("Yayında seçkinin kodunu public_selections'tan okur", async () => {
+    fake.rows("public_selections", [{ short_code: "AB2CD3EF" }]);
+    expect(await get_short_link_for_selection(SELECTION_ID)).toEqual({
+      code: "AB2CD3EF",
+      url: "https://m.test/s/AB2CD3EF",
+    });
+    const [call] = fake.called("public_selections");
+    expect(call.select).toBe("short_code");
+    expect(call.filters).toEqual([["eq", "id", SELECTION_ID]]);
+  });
+
+  it("Yayında değilse ya da yoksa null; biçimsiz kimlikte sorgu yok", async () => {
+    fake.rows("public_selections", []);
+    expect(await get_short_link_for_selection(SELECTION_ID)).toBeNull();
+    fake.reset();
+    expect(await get_short_link_for_selection("yok")).toBeNull();
+    expect(fake.calls).toHaveLength(0);
+  });
+
+  it("okuma hatasında loglar, null", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    fake.set("public_selections", { data: null, error: { code: "42501", message: "izin" } });
+    expect(await get_short_link_for_selection(SELECTION_ID)).toBeNull();
+    expect(log).toHaveBeenCalledWith("[selection] public_selections:", "42501", "izin");
+  });
 });
