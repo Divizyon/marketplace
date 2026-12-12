@@ -54,9 +54,9 @@ vi.mock("./submission-rpc", () => ({
     callWithdrawProductSubmission(...rest),
 }));
 
-const notifyReviewSubmission = vi.fn();
+const notify_review_submission = vi.fn();
 vi.mock("./submission-notify", () => ({
-  notifyReviewSubmission: (...a: unknown[]) => notifyReviewSubmission(...a),
+  notify_review_submission: (...a: unknown[]) => notify_review_submission(...a),
 }));
 
 const { submitProduct, withdrawSubmission } = await import("./submission-actions");
@@ -66,7 +66,6 @@ const PRODUCT_ID = "00000000-0000-4000-8000-000000000001";
 const USER_ID = "00000000-0000-4000-8000-0000000000aa";
 const V1 = "2026-12-07T10:00:00.123456+00:00";
 const V2 = "2026-12-07T10:05:00.654321+00:00";
-const WEBHOOK = "https://hooks.example.test/sentetik";
 
 const COMPLETE_PRODUCT = {
   status: "draft",
@@ -200,10 +199,7 @@ describe("submitProduct · durum ve sürüm", () => {
   });
 
   it("Yayından Kaldırıldı ürün aynı akışla gönderilir: yeniden kontrol, kanıt, RPC, bildirim (T-025)", async () => {
-    serverEnv.mockReturnValue({
-      MARKETPLACE_SUBMISSION_PROOF_KEY: PROOF_KEY,
-      SLACK_REVIEW_WEBHOOK_URL: WEBHOOK,
-    });
+    serverEnv.mockReturnValue({ MARKETPLACE_SUBMISSION_PROOF_KEY: PROOF_KEY });
     getSubmissionCandidate.mockResolvedValueOnce({
       ok: true,
       data: { kind: "found", product: { ...COMPLETE_PRODUCT, status: "unpublished" } },
@@ -214,7 +210,7 @@ describe("submitProduct · durum ve sürüm", () => {
     expect(args).toEqual({ p_product_id: PRODUCT_ID, p_updated_at: V1 });
     expect(JSON.parse(proof)).toMatchObject({ version: V1, linkType: "live_demo" });
     await afterTasks[0]();
-    expect(notifyReviewSubmission).toHaveBeenCalledTimes(1);
+    expect(notify_review_submission).toHaveBeenCalledTimes(1);
   });
 
   it("Yayından Kaldırıldı üründe eksik alan gönderimi engeller, RPC çağrılmaz (T-025)", async () => {
@@ -369,19 +365,16 @@ describe("submitProduct · submit_product (divizyon-veri #125)", () => {
   });
 
   it("başarıda bildirim yanıttan sonra gönderilir ve sayfa 'gönderildi' mesajıyla açılır", async () => {
-    serverEnv.mockReturnValue({
-      MARKETPLACE_SUBMISSION_PROOF_KEY: PROOF_KEY,
-      SLACK_REVIEW_WEBHOOK_URL: WEBHOOK,
-    });
+    serverEnv.mockReturnValue({ MARKETPLACE_SUBMISSION_PROOF_KEY: PROOF_KEY });
     expect(await redirectedTo(submit())).toBe(noticePath("submitted"));
     expect(revalidatePath).toHaveBeenCalledWith(`/products/${PRODUCT_ID}`);
-    expect(notifyReviewSubmission).not.toHaveBeenCalled();
+    expect(notify_review_submission).not.toHaveBeenCalled();
     expect(afterTasks).toHaveLength(1);
     await afterTasks[0]();
-    expect(notifyReviewSubmission).toHaveBeenCalledWith(
-      { productId: PRODUCT_ID, productName: "Örnek Ürün" },
-      WEBHOOK,
-    );
+    expect(notify_review_submission).toHaveBeenCalledWith({
+      product_id: PRODUCT_ID,
+      product_name: "Örnek Ürün",
+    });
   });
 
   it("null dönerse bildirim yok; güncel durum tekrar deneme mesajıyla açılır", async () => {
