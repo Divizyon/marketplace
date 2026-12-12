@@ -3,7 +3,13 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import type { StageData, StageProduct } from "../queries";
 import type { StageStatus } from "../stage-sync";
 import type { SelectionStatus } from "../types";
-import { IDLE_HIDE_MS, PUBLIC_CHECK_MS, PresentationStage, RETRY_MS } from "./PresentationStage";
+import {
+  END_WARN_AFTER,
+  IDLE_HIDE_MS,
+  PUBLIC_CHECK_MS,
+  PresentationStage,
+  RETRY_MS,
+} from "./PresentationStage";
 
 const { start, save, end, push, public_status } = vi.hoisted(() => ({
   public_status: vi.fn(),
@@ -392,7 +398,8 @@ describe("Sunum koruması (US-4.2.5)", () => {
     expect(JSON.parse(localStorage.getItem("presentation:s1")!).state.phase).toBe("opening");
   });
 
-  it("yerel kayıt bitmiş, DB canlı (bitiş hiç gitmedi): önce bitiş, sonra yeni koşu", async () => {
+  /** Yerel kayıt bitmiş, DB canlı (bitiş hiç gitmedi): açılışta önce bitiş yazılır. */
+  function ended_locally() {
     const d = data();
     d.presentation = {
       ...d.presentation,
@@ -407,6 +414,11 @@ describe("Sunum koruması (US-4.2.5)", () => {
         pending: null,
       }),
     );
+    return d;
+  }
+
+  it("yerel kayıt bitmiş, DB canlı (bitiş hiç gitmedi): önce bitiş, sonra yeni koşu", async () => {
+    const d = ended_locally();
     start.mockResolvedValue({ ok: true, snapshot: { version: "v9", started_at: null, state: {} } });
     render(<PresentationStage data={d} />);
     await act(async () => {});
@@ -415,6 +427,41 @@ describe("Sunum koruması (US-4.2.5)", () => {
     expect(end.mock.invocationCallOrder[0]).toBeLessThan(start.mock.invocationCallOrder[0]);
     expect(visible("Açılış")).toBe(true);
     expect(save).toHaveBeenLastCalledWith("s1", "v9", "opening", null);
+  });
+
+  it(`önceki bitiş ${END_WARN_AFTER} kez üst üste yazılamazsa sunucu uyarılır, deneme sürer`, async () => {
+    vi.useFakeTimers();
+    end.mockRejectedValue(new TypeError("Failed to fetch"));
+    render(<PresentationStage data={ended_locally()} />);
+    const warned = () => last_status().warnings.some((w) => w.includes("bitişi yazılamıyor"));
+    await act(async () => void (await vi.advanceTimersByTimeAsync(RETRY_MS * (END_WARN_AFTER - 2))));
+    expect(end).toHaveBeenCalledTimes(END_WARN_AFTER - 1);
+    expect(warned()).toBe(false);
+    await act(async () => void (await vi.advanceTimersByTimeAsync(RETRY_MS)));
+    expect(end).toHaveBeenCalledTimes(END_WARN_AFTER);
+    expect(warned()).toBe(true);
+    expect(start).not.toHaveBeenCalled();
+
+    end.mockResolvedValue({ ok: true, version: "v8" });
+    await act(async () => void (await vi.advanceTimersByTimeAsync(RETRY_MS)));
+    expect(start).toHaveBeenCalledWith("s1", "v8");
+    expect(last_status().warnings.filter((w) => w.includes("bitişi yazılamıyor"))).toHaveLength(1);
+  });
+
+  it("önceki bitiş kalıcı hatayla (42501, 22023) reddedilirse deneme durur, sunucu uyarılır", async () => {
+    vi.useFakeTimers();
+    end.mockResolvedValue({ ok: false, reason: "rejected" });
+    render(<PresentationStage data={ended_locally()} />);
+    await act(async () => void (await vi.advanceTimersByTimeAsync(RETRY_MS * 5)));
+    expect(end).toHaveBeenCalledTimes(1);
+    expect(start).not.toHaveBeenCalled();
+    expect(save).not.toHaveBeenCalled();
+    expect(last_status().warnings).toContainEqual(expect.stringContaining("bitişi reddedildi"));
+    // AC-4.2.5-05: sahnede hata ya da boş ekran yok; açılış ekranı kalır, uyarı yalnızca sunucuda.
+    expect(visible("Açılış")).toBe(true);
+    expect(screen.getByRole("heading", { name: "Demo Day" })).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.queryByText(/reddedildi|kaydedilmiyor|kaydedilemedi/)).not.toBeInTheDocument();
   });
 
   it("bitiş çevrimdışı yazılamazsa sayfa açıkken ağ gelince yazılır", async () => {

@@ -8,10 +8,13 @@ import { SelectionUnavailable } from "./SelectionUnavailable";
 
 /** Yoklama aralığı (Tech Lead kararı: 2 sn polling, Realtime yok). */
 export const POLL_INTERVAL_MS = 2000;
-/** Bağlantı koparsa bekleme 2 → 4 sn, en fazla bu kadar: ağ gelince ≤ 5 sn'de eşitlenir (AC-4.2.5-03). */
-export const MAX_BACKOFF_MS = 4_000;
-/** Yanıt gelmeyen istek bu sürede kesilir ve hata sayılır: asılı istek 5 sn sözünü bozmaz. */
-export const FETCH_TIMEOUT_MS = 4_000;
+/**
+ * Hatadan sonra bekleme en fazla bu kadar. En kötü durum: ağ geldiği anda başlayan istek asılı kalır,
+ * FETCH_TIMEOUT_MS'de kesilir, MAX_BACKOFF_MS sonra yeniden sorulur; toplam 5 sn + yanıt süresi (AC-4.2.5-03).
+ */
+export const MAX_BACKOFF_MS = 2_500;
+/** Yanıt gelmeyen istek bu sürede kesilir ve hata sayılır. */
+export const FETCH_TIMEOUT_MS = 2_500;
 
 type Props = {
   selection_id: string;
