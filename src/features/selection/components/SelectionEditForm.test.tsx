@@ -1,5 +1,6 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   SELECTION_SAVED,
@@ -24,11 +25,27 @@ const INITIAL = {
   event_date: "2027-01-15",
 };
 
+const onVersionChange = vi.fn<(updatedAt: string) => void>();
+
+/** Sürümü SelectionDetail gibi üstte tutar (AC-4.1.3-05). */
+function Harness() {
+  const [version, setVersion] = useState(LOADED_AT);
+  return (
+    <SelectionEditForm
+      selectionId={SELECTION_ID}
+      updatedAt={version}
+      onVersionChange={(next) => {
+        onVersionChange(next);
+        setVersion(next);
+      }}
+      initialValues={INITIAL}
+    />
+  );
+}
+
 function setup() {
   const user = userEvent.setup();
-  const { container } = render(
-    <SelectionEditForm selectionId={SELECTION_ID} updatedAt={LOADED_AT} initialValues={INITIAL} />,
-  );
+  const { container } = render(<Harness />);
   return {
     user,
     title: () => screen.getByLabelText(/^Başlık/),
@@ -46,6 +63,7 @@ const stopNavigation = (event: MouseEvent) => {
 beforeEach(() => {
   updateSelection.mockReset();
   updateSelection.mockResolvedValue({});
+  onVersionChange.mockReset();
   confirm.mockReset();
   confirm.mockReturnValue(false);
   vi.spyOn(window, "confirm").mockImplementation(confirm);
@@ -135,6 +153,7 @@ describe("SelectionEditForm", () => {
 
     expect(await screen.findByText(SELECTION_SAVED)).toBeInTheDocument();
     expect(version()).toHaveValue(NEW_VERSION);
+    expect(onVersionChange).toHaveBeenCalledWith(NEW_VERSION);
     expect(save()).toBeDisabled();
   });
 

@@ -35,8 +35,10 @@ function sameValues(a: SelectionFormValues, b: SelectionFormValues): boolean {
 
 type Props = {
   selectionId: string;
-  /** Ekranın yüklediği sürüm (`selections.updated_at`), olduğu gibi. */
+  /** Seçkinin bilinen son sürümü (`selections.updated_at`), olduğu gibi; SelectionDetail tutar. */
   updatedAt: string;
+  /** Başarılı kayıttan dönen yeni sürüm SelectionDetail'e yazılır. */
+  onVersionChange: (updatedAt: string) => void;
   initialValues: SelectionFormValues;
 };
 
@@ -45,31 +47,38 @@ type Props = {
  * - Doğrulama oluşturma formuyla aynıdır (schemas.ts · validateSelection); sunucu ayrıca doğrular.
  * - Kayıtlı değerlerden farklı bir değer varsa sayfadan ayrılırken uyarı çıkar; "Vazgeç" değerleri
  *   son kayıtlı hâline döndürür.
- * - Formda ekranın yüklediği `updated_at` gider; başarılı kayıttan sonra dönen yeni sürüm kullanılır.
+ * - Formda seçkinin bilinen son sürümü gider (ürün işlemleri de ilerletir); başarılı kayıttan sonra
+ *   dönen yeni sürüm SelectionDetail'e yazılır.
  *   Başka biri araya kayıt yaptıysa sunucu üstüne yazmaz; girilenler korunur ve güncel hali yükleme
  *   düğmesi gösterilir.
  */
-export function SelectionEditForm({ selectionId, updatedAt, initialValues }: Props) {
+export function SelectionEditForm({
+  selectionId,
+  updatedAt,
+  onVersionChange,
+  initialValues,
+}: Props) {
   const [state, formAction, pending] = useActionState(
     updateSelection,
     INITIAL_UPDATE_SELECTION_STATE,
   );
   const [values, setValues] = useState<SelectionFormValues>(initialValues);
   const [saved, setSaved] = useState<SelectionFormValues>(initialValues);
-  const [version, setVersion] = useState(updatedAt);
   const [attempted, setAttempted] = useState(false);
   const [editedSinceSubmit, setEditedSinceSubmit] = useState(false);
   const [reloading, setReloading] = useState(false);
   const [seenState, setSeenState] = useState(state);
 
-  // Yeni action sonucu: başarıda kayıtlı değerler ve sürüm güncellenir (render sırasında, bir kez).
+  // Yeni action sonucu: başarıda kayıtlı değerler güncellenir (render sırasında, bir kez).
   if (seenState !== state) {
     setSeenState(state);
-    if (state.success && state.values && state.updated_at) {
-      setSaved(state.values);
-      setVersion(state.updated_at);
-    }
+    if (state.success && state.values) setSaved(state.values);
   }
+
+  // Yeni sürüm üst bileşene bildirilir (başka bileşenin durumu render sırasında değiştirilmez).
+  useEffect(() => {
+    if (state.success && state.updated_at) onVersionChange(state.updated_at);
+  }, [state, onVersionChange]);
 
   const dirty = !sameValues(values, saved);
   useUnsavedChangesGuard(dirty && !reloading);
@@ -129,7 +138,7 @@ export function SelectionEditForm({ selectionId, updatedAt, initialValues }: Pro
       ) : null}
       {showSaved ? <Notice tone="success" role="status" title={SELECTION_SAVED} /> : null}
       <input type="hidden" name="id" value={selectionId} readOnly />
-      <input type="hidden" name="updated_at" value={version} readOnly />
+      <input type="hidden" name="updated_at" value={updatedAt} readOnly />
       <SelectionCountedField
         label="Başlık"
         name="title"

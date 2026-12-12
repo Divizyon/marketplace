@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useTransition } from "react";
+import { useState, useTransition } from "react";
 import { formatDate } from "@/shared/format";
 import { Notice } from "@/shared/ui/Notice";
 import badge from "@/shared/ui/badge.module.css";
@@ -33,6 +33,10 @@ export const ARCHIVED_LOCK_MESSAGE = "Bu seçki arşivde. Arşivdeki seçki düz
  * - Taslak, Yayında ve Kapalı seçkide başlık, açıklama ve tarih düzenlenir; ürün onayla çıkarılır.
  * - Arşivdeki seçki salt okunurdur: form ve ürün eylemleri gösterilmez (sunucu da reddeder).
  * Durum burada değişmez (ADR v8 §4.2); yayımlama, kapatma ve arşiv ayrı task'lardadır.
+ *
+ * Seçkinin sürümü (`updated_at`) yalnızca burada tutulur: bilgi formu ve ürün işlemleri her kayıtta
+ * dönen yeni sürümü buraya yazar, sonraki kayıt onu gönderir. Böylece ürün ekleyen kullanıcı ardından
+ * başlığı kaydettiğinde kendi değişikliği "başka biri değiştirdi" sayılmaz (AC-4.1.3-05).
  */
 export function SelectionDetail({ selection, items, candidates, query }: Props) {
   const router = useRouter();
@@ -40,6 +44,7 @@ export function SelectionDetail({ selection, items, candidates, query }: Props) 
   const searchParams = useSearchParams();
   const [searching, startSearch] = useTransition();
   const editable = isSelectionEditable(selection.status);
+  const [version, setVersion] = useState(selection.updated_at);
 
   // Arama sayfa adresinde tutulur (AGENTS.md · Mimari ve güvenlik); sorgu sunucuda çalışır.
   function search(text: string) {
@@ -89,7 +94,8 @@ export function SelectionDetail({ selection, items, candidates, query }: Props) 
           </h2>
           <SelectionEditForm
             selectionId={selection.id}
-            updatedAt={selection.updated_at}
+            updatedAt={version}
+            onVersionChange={setVersion}
             initialValues={{
               title: selection.title,
               description: selection.description ?? "",
@@ -102,6 +108,9 @@ export function SelectionDetail({ selection, items, candidates, query }: Props) 
       )}
 
       <SelectionProductsEditor
+        selectionId={selection.id}
+        version={version}
+        onVersionChange={setVersion}
         initialItems={items}
         candidates={candidates}
         onSearch={search}

@@ -1,4 +1,5 @@
-/* Tarih alanı ve altındaki uyarı kutusu. */
+/* Başlık ya da tarih alanı ve altındaki uyarı kutusu. */
+.title_group,
 .date_group {
   display: flex;
   flex-direction: column;

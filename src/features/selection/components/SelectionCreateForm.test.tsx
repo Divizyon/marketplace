@@ -2,13 +2,15 @@ import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { CreateSelectionState } from "../types";
-import { PAST_EVENT_DATE_WARNING } from "../warnings";
+import { PAST_EVENT_DATE_WARNING, SAME_TITLE_WARNING } from "../warnings";
 import { SelectionCreateForm } from "./SelectionCreateForm";
 
 const createSelection =
   vi.fn<(prev: CreateSelectionState, fd: FormData) => Promise<CreateSelectionState>>();
+const checkSameSelectionTitle = vi.fn<(title: string) => Promise<boolean>>();
 vi.mock("../actions", () => ({
   createSelection: (prev: CreateSelectionState, fd: FormData) => createSelection(prev, fd),
+  checkSameSelectionTitle: (title: string) => checkSameSelectionTitle(title),
 }));
 
 const SELECTION_ID = "00000000-0000-4000-8000-0000000000aa";
@@ -28,6 +30,8 @@ function setup() {
 beforeEach(() => {
   createSelection.mockReset();
   createSelection.mockResolvedValue({});
+  checkSameSelectionTitle.mockReset();
+  checkSameSelectionTitle.mockResolvedValue(false);
 });
 
 afterEach(() => {
@@ -88,6 +92,22 @@ describe("SelectionCreateForm", () => {
     await waitFor(() => expect(createSelection).toHaveBeenCalledOnce());
     const fd = createSelection.mock.calls[0][1];
     expect(fd.get("event_date")).toBe("2020-05-01");
+  });
+
+  it("aynı başlık başlık alanından çıkınca kontrol edilir; uyarı gönderimi engellemez, başlık değişince kalkar (AC-4.1.1-03 · TS-F4.1-006)", async () => {
+    checkSameSelectionTitle.mockResolvedValue(true);
+    const { user, title, description } = setup();
+
+    await user.type(title(), "Demo Günü");
+    expect(checkSameSelectionTitle).not.toHaveBeenCalled();
+    await user.click(description());
+
+    expect(await screen.findByText(SAME_TITLE_WARNING)).toBeInTheDocument();
+    expect(checkSameSelectionTitle).toHaveBeenCalledTimes(1);
+    expect(checkSameSelectionTitle).toHaveBeenCalledWith("Demo Günü");
+
+    await user.type(title(), " 2");
+    expect(screen.queryByText(SAME_TITLE_WARNING)).not.toBeInTheDocument();
   });
 
   it("gelecek tarihte uyarı göstermez", async () => {

@@ -2,7 +2,7 @@
  * Etkinlik seçkisi oluşturma (T-064 · AC-4.1.1). Alan sınırları divizyon-veri #220'deki
  * `marketplace.selections` kısıtlarıyla ve `assert_selection_fields` ile aynıdır.
  * Seçki durumları (draft, published, closed, archived) veri katmanında tanımlıdır (`selections_status_check`);
- * burada yalnızca ekran etiketleri tutulur (T-066). Tipler üretilince `status` tipi onlarla karşılaştırılır.
+ * burada yalnızca ekran etiketleri tutulur (T-066). Üretilen tipte `status` metindir; `isSelectionStatus` ile doğrulanır.
  */
 import type { Maturity } from "@/shared/product-status";
 
@@ -43,9 +43,38 @@ export const INITIAL_CREATE_SELECTION_STATE: CreateSelectionState = {};
 
 export const INVALID_FORM_ERROR = "Form bilgisi eksik. Sayfayı yenileyip tekrar dene.";
 
-/** Veri katmanı (divizyon-veri #220) dev'e uygulanıp tipler üretilene kadar dönen hata. */
-export const SELECTION_STORAGE_PENDING =
-  "Seçki kaydı henüz veritabanına bağlı değil. Bilgilerin korunuyor.";
+/** Beklenmeyen veritabanı hatası; ayrıntı sunucu loguna yazılır. */
+export const SELECTION_SAVE_FAILED = "İşlem şu an yapılamadı. Bilgilerin korunuyor; tekrar dene.";
+
+export const SELECTION_NO_ACCESS =
+  "Bu işlem için yetkin yok. Oturumun kapanmış olabilir; yeniden giriş yapıp tekrar dene.";
+
+export const SELECTION_LOAD_FAILED =
+  "Seçki bilgileri şu an yüklenemedi. Sayfayı yenileyip tekrar dene.";
+
+/**
+ * Veritabanı hata ipuçlarının (`22023`, `23514`, `23505` hint'leri) kullanıcı metinleri
+ * (divizyon-veri · docs/marketplace/secki.md · Hata sözleşmesi).
+ */
+export const SELECTION_HINT_MESSAGES = {
+  title_length: `Başlık ${SELECTION_LIMITS.title_min}–${SELECTION_LIMITS.title_max} karakter olmalı.`,
+  description_length: `Kısa açıklama en fazla ${SELECTION_LIMITS.description_max} karakter olabilir.`,
+  event_date_required: "Etkinlik tarihini seç.",
+  note_length: `Not en fazla ${SELECTION_LIMITS.note_max} karakter olabilir.`,
+  order_mismatch: "Ürün listesi güncel değil. Güncel hali yükleyip sırayı tekrar düzenle.",
+  invalid_status: "Seçilen durum filtresi geçersiz. Filtreleri temizleyip tekrar dene.",
+  invalid_paging: "Sayfa bilgisi geçersiz. Listeyi ilk sayfadan aç.",
+  query_length: "Arama metni en fazla 100 karakter olabilir.",
+  product_not_published: "Bu ürün artık yayında değil; seçkiye eklenemez.",
+  no_products: "Ürünsüz seçki yayımlanamaz. Önce seçkiye ürün ekle.",
+  duplicate_product: "Bu ürün seçkide zaten var.",
+} as const;
+
+export type SelectionHint = keyof typeof SELECTION_HINT_MESSAGES;
+
+/** Ürün işlemlerinin (ekleme, çıkarma, sıralama, not) sonucu. `stale`: seçki başka biri tarafından değişti. */
+export type SelectionProductActionResult =
+  { ok: true; updated_at: string } | { ok: false; error: string; stale?: boolean };
 
 /**
  * Ürün ekleme listesindeki yayındaki ürün (T-065 · AC-4.1.2-01). Yalnızca herkese açık alanlar
@@ -85,6 +114,11 @@ export const SELECTION_STATUS_LABELS = {
 } as const;
 
 export type SelectionStatus = keyof typeof SELECTION_STATUS_LABELS;
+
+/** Veritabanından metin olarak dönen durum kodunu doğrular (üretilen tipte `status: string`). */
+export function isSelectionStatus(value: string): value is SelectionStatus {
+  return Object.hasOwn(SELECTION_STATUS_LABELS, value);
+}
 
 /** İçerik yalnız Taslak, Yayında ve Kapalı seçkide değişir; Arşiv salt okunurdur (AC-4.1.3-03). */
 export function isSelectionEditable(status: SelectionStatus): boolean {

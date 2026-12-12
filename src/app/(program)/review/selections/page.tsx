@@ -3,30 +3,29 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { SelectionActiveFilters } from "@/features/selection/components/SelectionActiveFilters";
+import { SelectionList } from "@/features/selection/components/SelectionList";
 import { SelectionListFilters } from "@/features/selection/components/SelectionListFilters";
-import { parseSelectionListQuery } from "@/features/selection/list";
+import { SelectionPagination } from "@/features/selection/components/SelectionPagination";
+import {
+  hasActiveSelectionFilters,
+  parseSelectionListQuery,
+  splitPage,
+} from "@/features/selection/list";
+import { list_selection_page } from "@/features/selection/queries";
 import { buttonClass } from "@/shared/ui/Button";
+import { ErrorMessage } from "@/shared/ui/ErrorMessage";
 import { LoadingBlock } from "@/shared/ui/LoadingBlock";
-import { Notice } from "@/shared/ui/Notice";
 import ui from "@/shared/ui/layout.module.css";
 
 export const metadata: Metadata = { title: "Seçkiler", robots: { index: false } };
 
 type Props = { searchParams: Promise<{ [key: string]: string | string[] | undefined }> };
 
-const SELECTION_LIST_PENDING =
-  "Seçki listesi henüz veritabanına bağlı değil. Seçki tabloları dev'e uygulanınca seçkiler burada listelenecek.";
-
 /**
  * Seçki listesi (T-067 · US-4.1.4): seçki bölümünün giriş sayfası. İnce sayfa (AGENTS.md · Klasör
  * yapısı). Program Ekibi kontrolü review/layout.tsx'te lib/auth ile yapılır. İstek anında çalışır;
- * filtreler adresten okunur (features/selection/list.ts).
- *
- * Veri adımı: divizyon-veri #220 dev'e uygulanıp `npm run db:types` çalışınca
- * `marketplace.list_selections` sunucuda, kullanıcının oturumuyla çağrılır (`p_statuses`,
- * `effectiveRange` → `p_from`/`p_to`, `p_q`, `pageRange` → `p_offset`/`p_limit`); sonuç `splitPage` ile
- * bölünüp `SelectionList` ve `SelectionPagination`'a verilir. O zamana kadar listenin yerinde bilgi
- * kutusu durur; filtreler ve aktif filtreler çalışır.
+ * filtreler adresten okunur (features/selection/list.ts). Liste `list_selections` ile sunucuda,
+ * kullanıcının oturumuyla okunur; bir fazla satır `splitPage` ile sonraki sayfa bilgisine çevrilir.
  */
 export default function SelectionsPage({ searchParams }: Props) {
   return (
@@ -50,11 +49,27 @@ export default function SelectionsPage({ searchParams }: Props) {
 async function Content({ searchParams }: Props) {
   await connection();
   const query = parseSelectionListQuery(await searchParams);
-  return (
-    <div className={ui.stack}>
+  const result = await list_selection_page(query);
+  const filters = (
+    <>
       <SelectionListFilters query={query} />
       <SelectionActiveFilters query={query} />
-      <Notice tone="info" role="status" title={SELECTION_LIST_PENDING} />
+    </>
+  );
+  if (!result.ok) {
+    return (
+      <div className={ui.stack}>
+        {filters}
+        <ErrorMessage message={result.error} />
+      </div>
+    );
+  }
+  const { items, hasNextPage } = splitPage(result.data);
+  return (
+    <div className={ui.stack}>
+      {filters}
+      <SelectionList items={items} query={query} filtered={hasActiveSelectionFilters(query)} />
+      <SelectionPagination query={query} hasNextPage={hasNextPage} />
     </div>
   );
 }

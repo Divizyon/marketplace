@@ -16,23 +16,64 @@ const { createClient, rpc, requireUser, notFound } = vi.hoisted(() => {
 
 vi.mock("server-only", () => ({}));
 vi.mock("next/server", () => ({ connection: vi.fn(async () => {}) }));
-vi.mock("next/navigation", () => ({ notFound }));
+vi.mock("next/navigation", () => ({
+  notFound,
+  useRouter: () => ({ replace: vi.fn() }),
+  usePathname: () => "/review/selections/x",
+  useSearchParams: () => new URLSearchParams(),
+}));
+vi.mock("@/features/selection/actions", () => ({
+  updateSelection: vi.fn(),
+  addSelectionProduct: vi.fn(),
+  removeSelectionProduct: vi.fn(),
+  reorderSelectionProducts: vi.fn(),
+  setSelectionProductNote: vi.fn(),
+}));
 vi.mock("@/lib/auth/session", () => ({ requireUser }));
 vi.mock("@/lib/supabase/server", () => ({ createClient }));
 vi.mock("@/lib/env", () => ({ env: {}, optionalServerEnv: () => ({}) }));
 
 const SELECTION_ID = "00000000-0000-4000-8000-0000000000aa";
 
-async function render(id: string) {
+async function render(id: string, q?: string) {
   const onError = vi.fn();
   const stream = await renderToReadableStream(
     <ReviewLayout>
-      <SelectionPage params={Promise.resolve({ id })} />
+      <SelectionPage params={Promise.resolve({ id })} searchParams={Promise.resolve({ q })} />
     </ReviewLayout>,
     { onError },
   );
   await stream.allReady;
   return { html: await new Response(stream).text(), onError };
+}
+
+// Sentetik veri.
+const SELECTION_ROW = {
+  id: SELECTION_ID,
+  title: "Demo Günü seçkisi",
+  description: "",
+  event_date: "2027-01-15",
+  status: "published",
+  short_code: "HK2M3N4P",
+  updated_at: "2026-12-12T09:00:00.123456+00:00",
+  updated_by_name: "Test Kullanıcı",
+};
+const PRODUCT_ROW = {
+  product_id: "00000000-0000-4000-8000-0000000000b1",
+  position: 1,
+  note: "Açılışta göster",
+  name: "Ankara Atlası",
+  team_name: "Squad 03",
+  maturity: "beta",
+  cover_path: null,
+  is_public: false,
+};
+
+type Reply = { data: unknown; error: unknown };
+
+/** Yetki kontrolü ve seçki okumaları aynı `rpc` taklidinden geçer. */
+function respond(replies: Record<string, Reply>) {
+  rpc.mockImplementation(async (name: string) => replies[name] ?? { data: true, error: null });
 }
 
 beforeEach(() => {
@@ -58,12 +99,42 @@ describe("Seçki detay ekranı (T-066)", () => {
     expect(onError).toHaveBeenCalled();
   });
 
-  it("T-064'ün yönlendirdiği adres bu ekrandır; veri bağlanana kadar bilgi kutusu gösterilir", async () => {
-    rpc.mockResolvedValue({ data: true, error: null });
-    const { html, onError } = await render(SELECTION_ID);
+  it("T-064'ün yönlendirdiği adres bu ekrandır: seçki, ürünleri ve ürün ekleme listesi okunur (AC-4.1.3-01, -06)", async () => {
+    respond({
+      get_selection: { data: [SELECTION_ROW], error: null },
+      list_selection_products: { data: [PRODUCT_ROW], error: null },
+      list_selection_candidates: { data: [], error: null },
+    });
+    const { html, onError } = await render(SELECTION_ID, "İstanbul");
 
     expect(onError).not.toHaveBeenCalled();
     expect(notFound).not.toHaveBeenCalled();
-    expect(html).toContain("Seçki verisi henüz veritabanına bağlı değil.");
+    expect(html).toContain("Demo Günü seçkisi");
+    expect(html).toContain("Açıklama yok");
+    expect(html).toContain("Ankara Atlası");
+    expect(html).toContain("1 ürün artık yayında değil.");
+    expect(rpc).toHaveBeenCalledWith("get_selection", { p_id: SELECTION_ID });
+    expect(rpc).toHaveBeenCalledWith("list_selection_products", { p_id: SELECTION_ID });
+    expect(rpc).toHaveBeenCalledWith("list_selection_candidates", {
+      p_q: "İstanbul",
+      p_limit: 20,
+      p_offset: 0,
+    });
+  });
+
+  it("seçki yoksa 404 verir", async () => {
+    respond({ get_selection: { data: [], error: null } });
+    const { onError } = await render(SELECTION_ID);
+
+    expect(notFound).toHaveBeenCalled();
+    expect(onError).toHaveBeenCalled();
+  });
+
+  it("seçki okunamazsa hata gösterilir", async () => {
+    respond({ get_selection: { data: null, error: { code: "XX000", message: "x" } } });
+    const { html } = await render(SELECTION_ID);
+
+    expect(html).toContain("Seçki bilgileri şu an yüklenemedi.");
+    expect(notFound).not.toHaveBeenCalled();
   });
 });

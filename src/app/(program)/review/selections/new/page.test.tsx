@@ -16,7 +16,10 @@ vi.mock("next/server", () => ({ connection: vi.fn(async () => {}) }));
 vi.mock("@/lib/auth/session", () => ({ requireUser }));
 vi.mock("@/lib/supabase/server", () => ({ createClient }));
 vi.mock("@/lib/env", () => ({ env: {}, optionalServerEnv: () => ({}) }));
-vi.mock("@/features/selection/actions", () => ({ createSelection: vi.fn() }));
+vi.mock("@/features/selection/actions", () => ({
+  createSelection: vi.fn(),
+  checkSameSelectionTitle: vi.fn(),
+}));
 
 const MESSAGE = "Bu sayfa yalnızca Program Ekibine açıktır.";
 

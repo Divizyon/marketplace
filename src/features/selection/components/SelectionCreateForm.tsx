@@ -7,7 +7,7 @@ import { ErrorMessage } from "@/shared/ui/ErrorMessage";
 import { Notice } from "@/shared/ui/Notice";
 import { TextField } from "@/shared/ui/TextField";
 import form from "@/shared/ui/form.module.css";
-import { createSelection } from "../actions";
+import { checkSameSelectionTitle, createSelection } from "../actions";
 import { validateSelection } from "../schemas";
 import {
   INITIAL_CREATE_SELECTION_STATE,
@@ -16,7 +16,7 @@ import {
   type SelectionFieldErrors,
   type SelectionFormValues,
 } from "../types";
-import { isPastEventDate, PAST_EVENT_DATE_WARNING } from "../warnings";
+import { isPastEventDate, PAST_EVENT_DATE_WARNING, SAME_TITLE_WARNING } from "../warnings";
 import { SelectionCountedField } from "./SelectionCountedField";
 import styles from "./SelectionCreateForm.module.css";
 
@@ -33,7 +33,8 @@ function fieldErrorsOf(values: SelectionFormValues): SelectionFieldErrors {
  * - Alanlar kontrollüdür: sunucu hatası dönse de girilenler kaybolmaz (AC-4.1.1-05).
  * - İlk gönderim denemesinden sonra hatalar yazdıkça güncellenir; hatalı alanlar vurgulanır ve ilk
  *   hatalı alana odaklanılır (AC-4.1.1-04). Tarayıcı doğrulaması yerine aynı kural kullanılır (noValidate).
- * - Geçmiş tarih yalnızca uyarıdır, gönderimi engellemez (AC-4.1.1-03).
+ * - Geçmiş tarih ve aynı başlık yalnızca uyarıdır, gönderimi engellemez (AC-4.1.1-03). Aynı başlık her
+ *   tuşta değil, başlık alanından çıkınca sunucuda kontrol edilir; başlık değişince uyarı kalkar.
  * - Gönderim sürerken düğme kilitlenir; seçki id'si sayfada bir kez üretilir, tekrar basış aynı id'yi
  *   gönderir (çift kayıt engeli · AC-4.1.1-05).
  */
@@ -46,11 +47,21 @@ export function SelectionCreateForm({ selectionId }: { selectionId: string }) {
   const [attempted, setAttempted] = useState(false);
   // Sunucunun alan hataları yalnızca son gönderimden sonra alan değişmediyse gösterilir.
   const [editedSinceSubmit, setEditedSinceSubmit] = useState(false);
+  // Son kontrol edilen başlık ve sonucu; uyarı yalnızca başlık o hâlindeyken gösterilir.
+  const [titleCheck, setTitleCheck] = useState<{ title: string; same: boolean } | null>(null);
 
   const clientErrors = attempted ? fieldErrorsOf(values) : {};
   const serverErrors = editedSinceSubmit ? {} : (state.fieldErrors ?? {});
   const errors: SelectionFieldErrors = { ...serverErrors, ...clientErrors };
   const pastDate = isPastEventDate(values.event_date);
+  const sameTitle = titleCheck?.same === true && titleCheck.title === values.title;
+
+  async function checkTitle() {
+    const title = values.title;
+    if (title.trim().length < SELECTION_LIMITS.title_min || titleCheck?.title === title) return;
+    const same = await checkSameSelectionTitle(title).catch(() => false);
+    setTitleCheck({ title, same });
+  }
 
   function update(field: SelectionField, value: string) {
     setValues((current) => ({ ...current, [field]: value }));
@@ -72,16 +83,19 @@ export function SelectionCreateForm({ selectionId }: { selectionId: string }) {
     <form action={formAction} onSubmit={handleSubmit} noValidate className={form.form}>
       {state.error ? <ErrorMessage message={state.error} /> : null}
       <input type="hidden" name="id" value={selectionId} readOnly />
-      <SelectionCountedField
-        label="Başlık"
-        name="title"
-        value={values.title}
-        onValueChange={(value) => update("title", value)}
-        min={SELECTION_LIMITS.title_min}
-        max={SELECTION_LIMITS.title_max}
-        required
-        error={errors.title}
-      />
+      <div className={styles.title_group} onBlur={checkTitle}>
+        <SelectionCountedField
+          label="Başlık"
+          name="title"
+          value={values.title}
+          onValueChange={(value) => update("title", value)}
+          min={SELECTION_LIMITS.title_min}
+          max={SELECTION_LIMITS.title_max}
+          required
+          error={errors.title}
+        />
+        {sameTitle ? <Notice tone="info" role="status" title={SAME_TITLE_WARNING} /> : null}
+      </div>
       <SelectionCountedField
         label="Kısa açıklama"
         name="description"

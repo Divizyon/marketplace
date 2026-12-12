@@ -41,7 +41,7 @@ function comparableTitle(title: string): string {
 
 /**
  * Başlık mevcut seçki başlıklarından biriyle aynı mı? Büyük/küçük harf ve fazladan boşluk fark sayılmaz.
- * Mevcut başlıklar sunucudan okunur (veri katmanı #220 merge edilip tipler üretilince bağlanacak).
+ * Mevcut başlıklar sunucudan okunur (actions.ts · checkSameSelectionTitle).
  */
 export function hasSameTitle(title: string, existingTitles: readonly string[]): boolean {
   const target = comparableTitle(title);

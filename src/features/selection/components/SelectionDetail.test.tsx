@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type {
@@ -15,9 +15,19 @@ vi.mock("next/navigation", () => ({
   usePathname: () => "/review/selections/00000000-0000-4000-8000-0000000000aa",
   useSearchParams: () => new URLSearchParams(),
 }));
-vi.mock("../actions", () => ({
-  updateSelection: vi.fn(async (): Promise<UpdateSelectionState> => ({})),
+const { updateSelection, removeSelectionProduct } = vi.hoisted(() => ({
+  updateSelection: vi.fn(),
+  removeSelectionProduct: vi.fn(),
 }));
+vi.mock("../actions", () => ({
+  updateSelection,
+  removeSelectionProduct,
+  addSelectionProduct: vi.fn(),
+  reorderSelectionProducts: vi.fn(),
+  setSelectionProductNote: vi.fn(),
+}));
+
+const AFTER_REMOVE = "2026-12-12T09:01:00.000001+00:00";
 
 // jsdom <dialog>.showModal/close desteklemez; yalnızca `open` özniteliğini taklit eder.
 beforeAll(() => {
@@ -31,6 +41,10 @@ beforeAll(() => {
 
 beforeEach(() => {
   replace.mockReset();
+  updateSelection.mockReset();
+  updateSelection.mockResolvedValue({} satisfies UpdateSelectionState);
+  removeSelectionProduct.mockReset();
+  removeSelectionProduct.mockResolvedValue({ ok: true, updated_at: AFTER_REMOVE });
 });
 
 // Sentetik veri.
@@ -113,6 +127,22 @@ describe("SelectionDetail", () => {
     );
     expect(order()).toEqual(["1. Ankara Atlası", "2. Çorum Çizelgesi"]);
     expect(screen.getByRole("heading", { name: "Seçkideki ürünler (2)" })).toBeInTheDocument();
+    expect(removeSelectionProduct).toHaveBeenCalledWith(SELECTION.id, SELECTION.updated_at, "b");
+  });
+
+  it("ürün işleminin döndürdüğü sürüm bilgi formuna geçer; kendi değişikliği 'başka biri değiştirdi' sayılmaz (AC-4.1.3-05)", async () => {
+    const { user } = setup();
+
+    await user.click(screen.getByRole("button", { name: "Bursa Bülteni ürününü seçkiden çıkar" }));
+    await user.click(
+      within(screen.getByRole("dialog", { name: "Ürünü seçkiden çıkar" })).getByRole("button", {
+        name: "Çıkar",
+      }),
+    );
+
+    await waitFor(() =>
+      expect(document.querySelector('input[name="updated_at"]')).toHaveValue(AFTER_REMOVE),
+    );
   });
 
   it("arşivdeki seçki düzenlemeye kapalıdır: form ve ürün eylemleri yoktur (AC-4.1.3-03 · TS-F4.1-019)", () => {

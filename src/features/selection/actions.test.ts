@@ -1,17 +1,46 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { createSelection, updateSelection } from "./actions";
-import { INVALID_FORM_ERROR, SELECTION_STALE_ERROR, SELECTION_STORAGE_PENDING } from "./types";
+import {
+  addSelectionProduct,
+  checkSameSelectionTitle,
+  createSelection,
+  removeSelectionProduct,
+  reorderSelectionProducts,
+  setSelectionProductNote,
+  updateSelection,
+} from "./actions";
+import {
+  INVALID_FORM_ERROR,
+  SELECTION_HINT_MESSAGES,
+  SELECTION_NO_ACCESS,
+  SELECTION_SAVE_FAILED,
+  SELECTION_STALE_ERROR,
+} from "./types";
 import { finishSelectionUpdate } from "./update-result";
 
-const { isProgramTeam, revalidatePath } = vi.hoisted(() => ({
-  isProgramTeam: vi.fn(),
-  revalidatePath: vi.fn(),
-}));
+const { isProgramTeam, requireProgramTeam, revalidatePath, redirect, rpc, schema } = vi.hoisted(
+  () => {
+    const rpc = vi.fn();
+    return {
+      isProgramTeam: vi.fn(),
+      requireProgramTeam: vi.fn(),
+      revalidatePath: vi.fn(),
+      redirect: vi.fn((path: string) => {
+        throw new Error(`NEXT_REDIRECT:${path}`);
+      }),
+      rpc,
+      schema: vi.fn(() => ({ rpc })),
+    };
+  },
+);
 
 vi.mock("server-only", () => ({}));
 vi.mock("next/cache", () => ({ revalidatePath }));
+vi.mock("next/navigation", () => ({ redirect }));
+vi.mock("@/lib/env", () => ({ env: {}, optionalServerEnv: () => ({}) }));
+vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({ schema }) }));
 vi.mock("@/lib/auth/permissions", () => ({
   isProgramTeam,
+  requireProgramTeam,
   PROGRAM_TEAM_REQUIRED: "Bu sayfa yalnızca Program Ekibine açıktır.",
 }));
 
@@ -30,9 +59,13 @@ const VALID = {
   event_date: "2027-01-15",
 };
 
+const NEW_VERSION = "2026-12-12T09:05:00.654321+00:00";
+
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.spyOn(console, "error").mockImplementation(() => {});
   isProgramTeam.mockResolvedValue(true);
+  rpc.mockResolvedValue({ data: null, error: null });
 });
 
 describe("createSelection", () => {
@@ -78,14 +111,49 @@ describe("createSelection", () => {
     });
   });
 
-  it("geçmiş tarih ve geçerli alanlar doğrulamadan geçer; veri katmanı bağlanana kadar değerler korunur (AC-4.1.1-03, AC-4.1.1-05)", async () => {
-    const result = await createSelection({}, formData({ ...VALID, event_date: "2020-01-01" }));
+  it("geçerli seçki create_selection ile kaydedilir, düzenleme ekranına yönlendirilir; geçmiş tarih engellemez (AC-4.1.1-03, AC-4.1.1-04)", async () => {
+    rpc.mockResolvedValue({ data: [{ id: SELECTION_ID, updated_at: NEW_VERSION }], error: null });
 
-    expect(result.fieldErrors).toBeUndefined();
-    expect(result).toEqual({
-      error: SELECTION_STORAGE_PENDING,
-      values: { title: VALID.title, description: VALID.description, event_date: "2020-01-01" },
+    await expect(
+      createSelection({}, formData({ ...VALID, event_date: "2020-01-01" })),
+    ).rejects.toThrow(`NEXT_REDIRECT:/review/selections/${SELECTION_ID}`);
+
+    expect(schema).toHaveBeenCalledWith("marketplace");
+    expect(rpc).toHaveBeenCalledWith("create_selection", {
+      p_id: SELECTION_ID,
+      p_title: VALID.title,
+      p_description: VALID.description,
+      p_event_date: "2020-01-01",
     });
+  });
+
+  it("boş açıklama boş metin olarak gider (veritabanı null saklar)", async () => {
+    rpc.mockResolvedValue({ data: [{ id: SELECTION_ID, updated_at: NEW_VERSION }], error: null });
+    await expect(createSelection({}, formData({ ...VALID, description: "  " }))).rejects.toThrow();
+    expect(rpc).toHaveBeenCalledWith(
+      "create_selection",
+      expect.objectContaining({ p_description: "" }),
+    );
+  });
+
+  it("veritabanı alan hatası ilgili alanda, yetki hatası formun üstünde gösterilir; girilenler korunur (AC-4.1.1-05 · TS-F4.1-005)", async () => {
+    rpc.mockResolvedValue({ data: null, error: { code: "22023", hint: "title_length" } });
+    expect(await createSelection({}, formData(VALID))).toEqual({
+      values: { title: VALID.title, description: VALID.description, event_date: VALID.event_date },
+      fieldErrors: { title: SELECTION_HINT_MESSAGES.title_length },
+    });
+
+    rpc.mockResolvedValue({ data: null, error: { code: "42501", hint: null } });
+    expect(await createSelection({}, formData(VALID))).toMatchObject({
+      error: SELECTION_NO_ACCESS,
+      values: { title: VALID.title },
+    });
+
+    rpc.mockResolvedValue({ data: null, error: { code: "XX000", message: "beklenmeyen" } });
+    expect(await createSelection({}, formData(VALID))).toMatchObject({
+      error: SELECTION_SAVE_FAILED,
+    });
+    expect(redirect).not.toHaveBeenCalled();
   });
 });
 
@@ -130,31 +198,175 @@ describe("updateSelection", () => {
     });
   });
 
-  it("geçerli düzenleme doğrulamadan geçer; veri katmanı bağlanana kadar değerler korunur", async () => {
+  it("geçerli düzenleme update_selection'a ekranın sürümüyle gider; dönen yeni sürüm ekrana döner (AC-4.1.3-02, -04)", async () => {
+    rpc.mockResolvedValue({ data: NEW_VERSION, error: null });
     expect(await updateSelection({}, formData(UPDATE_VALID))).toEqual({
-      error: SELECTION_STORAGE_PENDING,
       values: VALUES,
+      success: true,
+      updated_at: NEW_VERSION,
+    });
+    expect(rpc).toHaveBeenCalledWith("update_selection", {
+      p_id: SELECTION_ID,
+      p_updated_at: UPDATE_VALID.updated_at,
+      p_title: VALID.title,
+      p_description: VALID.description,
+      p_event_date: VALID.event_date,
+    });
+    expect(revalidatePath).toHaveBeenCalledWith(`/review/selections/${SELECTION_ID}`);
+  });
+
+  it("null dönüş 'başka biri değiştirdi' demektir; üstüne yazılmaz (AC-4.1.3-05 · TS-F4.1-020)", async () => {
+    rpc.mockResolvedValue({ data: null, error: null });
+    expect(await updateSelection({}, formData(UPDATE_VALID))).toEqual({
+      values: VALUES,
+      stale: true,
+      error: SELECTION_STALE_ERROR,
     });
   });
 });
 
 describe("finishSelectionUpdate", () => {
-  it("null sonuç: başka biri değiştirdi, üstüne yazılmadı, önbellek dokunulmaz (AC-4.1.3-05 · TS-F4.1-020)", () => {
+  it("null sürüm: kayıt yapılmadı, uyarı ve girilen değerler döner; önbellek dokunulmaz (AC-4.1.3-05)", () => {
     expect(finishSelectionUpdate(SELECTION_ID, null, VALUES)).toEqual({
+      values: VALUES,
       stale: true,
       error: SELECTION_STALE_ERROR,
-      values: VALUES,
     });
     expect(revalidatePath).not.toHaveBeenCalled();
   });
 
-  it("başarıda seçki sayfası hemen geçersiz kılınır ve yeni sürüm döner (AC-4.1.3-04)", () => {
-    const version = "2026-12-12T09:05:00.654321+00:00";
-    expect(finishSelectionUpdate(SELECTION_ID, version, VALUES)).toEqual({
-      success: true,
-      updated_at: version,
+  it("yeni sürüm: seçki sayfası hemen geçersiz kılınır, sürüm ekrana döner (AC-4.1.3-04)", () => {
+    expect(finishSelectionUpdate(SELECTION_ID, NEW_VERSION, VALUES)).toEqual({
       values: VALUES,
+      success: true,
+      updated_at: NEW_VERSION,
     });
     expect(revalidatePath).toHaveBeenCalledWith(`/review/selections/${SELECTION_ID}`);
+  });
+});
+
+const PRODUCT_ID = "00000000-0000-4000-8000-0000000000b1";
+const PRODUCT_2 = "00000000-0000-4000-8000-0000000000b2";
+const VERSION = UPDATE_VALID.updated_at;
+
+describe("ürün işlemleri (T-065, T-066)", () => {
+  it("her işlem kendi RPC'sine p_selection_id ve sürümle gider; yeni sürüm döner (AC-4.1.2-03…05, AC-4.1.3-02)", async () => {
+    rpc.mockResolvedValue({ data: NEW_VERSION, error: null });
+    const ok = { ok: true, updated_at: NEW_VERSION };
+
+    expect(await addSelectionProduct(SELECTION_ID, VERSION, PRODUCT_ID)).toEqual(ok);
+    expect(rpc).toHaveBeenLastCalledWith("add_selection_product", {
+      p_selection_id: SELECTION_ID,
+      p_updated_at: VERSION,
+      p_product_id: PRODUCT_ID,
+    });
+
+    expect(await removeSelectionProduct(SELECTION_ID, VERSION, PRODUCT_ID)).toEqual(ok);
+    expect(rpc).toHaveBeenLastCalledWith("remove_selection_product", {
+      p_selection_id: SELECTION_ID,
+      p_updated_at: VERSION,
+      p_product_id: PRODUCT_ID,
+    });
+
+    expect(await reorderSelectionProducts(SELECTION_ID, VERSION, [PRODUCT_2, PRODUCT_ID])).toEqual(
+      ok,
+    );
+    expect(rpc).toHaveBeenLastCalledWith("reorder_selection_products", {
+      p_selection_id: SELECTION_ID,
+      p_updated_at: VERSION,
+      p_product_ids: [PRODUCT_2, PRODUCT_ID],
+    });
+
+    expect(await setSelectionProductNote(SELECTION_ID, VERSION, PRODUCT_ID, "  Not  ")).toEqual(ok);
+    expect(rpc).toHaveBeenLastCalledWith("set_selection_product_note", {
+      p_selection_id: SELECTION_ID,
+      p_updated_at: VERSION,
+      p_product_id: PRODUCT_ID,
+      p_note: "Not",
+    });
+    expect(revalidatePath).toHaveBeenCalledWith(`/review/selections/${SELECTION_ID}`);
+  });
+
+  it("Program Ekibi değilse ya da kimlik/sürüm bozuksa RPC çağrılmaz", async () => {
+    isProgramTeam.mockResolvedValueOnce(false);
+    expect(await addSelectionProduct(SELECTION_ID, VERSION, PRODUCT_ID)).toEqual({
+      ok: false,
+      error: "Bu sayfa yalnızca Program Ekibine açıktır.",
+    });
+    expect(await addSelectionProduct(SELECTION_ID, "dün", PRODUCT_ID)).toEqual({
+      ok: false,
+      error: INVALID_FORM_ERROR,
+    });
+    expect(await removeSelectionProduct(SELECTION_ID, VERSION, "x")).toMatchObject({ ok: false });
+    expect(await reorderSelectionProducts(SELECTION_ID, VERSION, [])).toMatchObject({ ok: false });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("500 karakteri aşan not sunucuda reddedilir (AC-4.1.2-05)", async () => {
+    expect(
+      await setSelectionProductNote(SELECTION_ID, VERSION, PRODUCT_ID, "x".repeat(501)),
+    ).toEqual({ ok: false, error: "Not en fazla 500 karakter olabilir, şu an 501." });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("null dönüş: seçki yok, arşivde ya da değişmiş (AC-4.1.3-03, -05)", async () => {
+    rpc.mockResolvedValue({ data: null, error: null });
+    expect(await addSelectionProduct(SELECTION_ID, VERSION, PRODUCT_ID)).toEqual({
+      ok: false,
+      stale: true,
+      error: SELECTION_STALE_ERROR,
+    });
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["23514", "product_not_published"],
+    ["23505", "duplicate_product"],
+    ["22023", "order_mismatch"],
+    ["22023", "note_length"],
+  ] as const)("%s / %s Türkçe metne çevrilir", async (code, hint) => {
+    rpc.mockResolvedValue({ data: null, error: { code, hint } });
+    expect(await addSelectionProduct(SELECTION_ID, VERSION, PRODUCT_ID)).toEqual({
+      ok: false,
+      error: SELECTION_HINT_MESSAGES[hint],
+    });
+  });
+
+  it("42501 yetki metni, bilinmeyen hata genel metin döner", async () => {
+    rpc.mockResolvedValue({ data: null, error: { code: "42501" } });
+    expect(await removeSelectionProduct(SELECTION_ID, VERSION, PRODUCT_ID)).toEqual({
+      ok: false,
+      error: SELECTION_NO_ACCESS,
+    });
+    rpc.mockResolvedValue({ data: null, error: { code: "22023", hint: "bilinmeyen" } });
+    expect(await removeSelectionProduct(SELECTION_ID, VERSION, PRODUCT_ID)).toEqual({
+      ok: false,
+      error: SELECTION_SAVE_FAILED,
+    });
+  });
+});
+
+describe("checkSameSelectionTitle (AC-4.1.1-03)", () => {
+  it("Arşiv dahil kısmi eşleşenler okunur, tam eşleşme Türkçe harf kuralıyla aranır", async () => {
+    rpc.mockResolvedValue({
+      data: [{ title: "Demo Günü seçkisi 2" }, { title: "  DEMO GÜNÜ   SEÇKİSİ " }],
+      error: null,
+    });
+    expect(await checkSameSelectionTitle("demo günü seçkisi")).toBe(true);
+    expect(rpc).toHaveBeenCalledWith("list_selections", {
+      p_statuses: ["draft", "published", "closed", "archived"],
+      p_q: "demo günü seçkisi",
+      p_limit: 100,
+      p_offset: 0,
+    });
+  });
+
+  it("eşleşme yoksa, okunamazsa ya da Program Ekibi değilse uyarı yok", async () => {
+    rpc.mockResolvedValue({ data: [{ title: "Demo Günü seçkisi 2" }], error: null });
+    expect(await checkSameSelectionTitle("Demo Günü seçkisi")).toBe(false);
+    rpc.mockResolvedValue({ data: null, error: { code: "XX000" } });
+    expect(await checkSameSelectionTitle("Demo Günü seçkisi")).toBe(false);
+    isProgramTeam.mockResolvedValueOnce(false);
+    expect(await checkSameSelectionTitle("Demo Günü seçkisi")).toBe(false);
   });
 });
