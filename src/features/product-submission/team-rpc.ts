@@ -27,6 +27,7 @@ import "server-only";
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/database.types";
 import type { createClient } from "@/lib/supabase/server";
+import { TRANSFER_RECIPIENT_PROOF_HEADER } from "./transfer-proof";
 
 /** TAHMİNİ: katılımcı listesi satırı. Ad ve soyad `ortak.users`'tan gelir. */
 export type ActiveParticipantRow = { id: string; name: string; surname: string };
@@ -114,4 +115,30 @@ export async function transferOwnership(
 ): Promise<{ ok: true; transferred: boolean } | Extract<TeamRpcResult, { ok: false }>> {
   const { data, error } = await marketplace(supabase).rpc("transfer_product_ownership", args);
   return error ? { ok: false, error } : { ok: true, transferred: data === true };
+}
+
+/** Devir alıcısı: yalnızca yeni sahibin kimliği ve adresi (divizyon-veri #222). */
+export type OwnershipTransferRecipient =
+  Database["marketplace"]["Functions"]["get_ownership_transfer_recipient"]["Returns"][number];
+
+export type OwnershipTransferRecipientResult =
+  { ok: true; recipient: OwnershipTransferRecipient | null } | { ok: false; error: PostgrestError };
+
+/**
+ * Yeni sahibin adresi (T-017 · AC-1.7.2-03): yalnızca sunucu, `transfer-proof.ts`'teki kanıt başlığıyla
+ * çağırır; adres istemciye hiç dönmez. Fonksiyon satırı yalnızca çağıran son devri 10 dakika içinde
+ * yaptıysa, alıcı hâlâ sahipse ve aktifse döner; aksi halde 0 satır (hata değil, `recipient: null`).
+ * Hatalar: `42501` oturum yok · `23514` kanıt eksik, bozuk ya da süresi geçmiş.
+ */
+export async function getOwnershipTransferRecipient(
+  supabase: ServerClient,
+  productId: string,
+  proof: string,
+): Promise<OwnershipTransferRecipientResult> {
+  const { data, error } = await supabase
+    .schema("marketplace")
+    .rpc("get_ownership_transfer_recipient", { p_product_id: productId })
+    .setHeader(TRANSFER_RECIPIENT_PROOF_HEADER, proof);
+  if (error) return { ok: false, error };
+  return { ok: true, recipient: data?.[0] ?? null };
 }

@@ -1,0 +1,23 @@
+/* Küçük kapak kutusu: kart kapağı ve yer tutucusu bu kutuya sığdırılır. */
+.thumb {
+  flex: none;
+  width: 64px;
+  height: 48px;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  background: var(--color-fill);
+}
+.thumb > img,
+.thumb > div {
+  width: 100%;
+  height: 100%;
+}
+.placeholder {
+  composes: placeholder from "@/shared/product-card/ProductCard.module.css";
+}
+.initial {
+  font-size: var(--text-body);
+  font-weight: 800;
+  line-height: 1;
+  color: var(--color-accent);
+}

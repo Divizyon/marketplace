@@ -1,10 +1,11 @@
 import "server-only";
 import { optionalServerEnv } from "@/lib/env";
 import { createClient } from "@/lib/supabase/server";
-import { create_email_sender, type EmailSender } from "./email";
-import { get_email_config, type EmailConfig } from "./email-config";
+import { create_email_sender, type EmailSender } from "@/shared/email/email";
+import { get_email_config, type EmailConfig } from "@/shared/email/email-config";
 import { build_approval_email, build_rejection_email } from "./email-templates";
-import { build_recipients_proof, is_usable_approval_proof_key } from "./proof";
+import { is_usable_approval_proof_key } from "@/shared/proof/proof";
+import { build_recipients_proof } from "./proof";
 import { get_product_notification_meta } from "./queries";
 import { call_get_product_notification_recipients } from "./rpc";
 
