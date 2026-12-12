@@ -55,9 +55,9 @@ export function PresentationStage({ data }: { data: StageData }) {
   const { selection, deck } = data;
   const router = useRouter();
   const [state, set_state] = useState<PresentationState>(() =>
-    data.state.phase === "not_started" || data.state.phase === "ended"
-      ? start_presentation(selection, data.state.updated_at)
-      : data.state,
+    data.presentation.state.phase === "not_started" || data.presentation.state.phase === "ended"
+      ? start_presentation(selection, data.presentation.state.updated_at)
+      : data.presentation.state,
   );
   const state_ref = useRef(state);
   const channel = useRef<BroadcastChannel | null>(null);

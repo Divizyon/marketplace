@@ -12,12 +12,17 @@ type Props = {
 };
 
 /**
- * "Ürün sayfasına git" düz `<a>`dır: Next prefetch'i kısa bağlantıyı açıp sayacı şişirirdi.
+ * "Ürün sayfasına git" düz `<a>`dır: Next prefetch'i sayım route'unu açıp sayacı şişirirdi. Botlar
+ * izlemesin diye `nofollow`.
  * Geri dönüşte kaydırma konumunu tarayıcı korur (AC-4.3.2-04).
  */
 function ProductLink({ product, primary }: { product: ViewerProduct; primary?: boolean }) {
   return (
-    <a href={product.href} className={buttonClass({ variant: primary ? "primary" : "secondary" })}>
+    <a
+      href={product.href}
+      rel="nofollow"
+      className={buttonClass({ variant: primary ? "primary" : "secondary" })}
+    >
       Ürün sayfasına git
     </a>
   );

@@ -13,6 +13,13 @@ export const SELECTION_PAGE_PATH = (id: string) => `/selections/${id}`;
 
 export const SHORT_LINK_PATH = (code: string) => `/s/${code}`;
 
+/** Seçki sayfasındaki "Ürün sayfasına git": seçki sayfası kanalını sayar, vitrine yönlendirir. */
+export const SELECTION_GO_PATH = (selection_id: string, product_id: string) =>
+  `/selections/${selection_id}/go/${product_id}`;
+
+/** Kapalı ya da vitrinden kalkmış kodun açıldığı ekran (çözümleyici bu kodlarda kimlik döndürmez). */
+export const SELECTION_UNAVAILABLE_PATH = "/selections/unavailable";
+
 /** Seçkinin canlı durumu (izleyici yoklaması). */
 export const SELECTION_STATE_PATH = (id: string) => `/selections/${id}/state`;
 

@@ -1,4 +1,8 @@
-import type { PresentationState, Selection, SelectionProduct } from "./types";
+import type { PresentationState, Selection } from "./types";
+
+/** Sunuma girecek ürünün sunum kurallarının ihtiyaç duyduğu alanları. */
+type DeckSource = { product_id: string; position: number; is_public: boolean };
+type DeckItem = { product_id: string };
 
 /**
  * Sunum geçiş mantığı (US-4.2.1, US-4.2.2): saf fonksiyonlar. Sahne ekranı, server action ve
@@ -12,12 +16,12 @@ export type Slide = { kind: "opening" } | { kind: "product"; index: number } | {
 export type StepAction = "next" | "prev" | { jump: number };
 
 /** Sunuma dahil ürünler: vitrinde olanlar, `position` sırasıyla. */
-export function build_deck(products: readonly SelectionProduct[]): SelectionProduct[] {
+export function build_deck<T extends DeckSource>(products: readonly T[]): T[] {
   return products.filter((p) => p.is_public).sort((a, b) => a.position - b.position);
 }
 
 /** "Sunumu Başlat" yalnızca ürün içeren Taslak (prova) ve Yayında seçkide aktiftir (AC-4.2.1-01). */
-export function can_start(selection: Selection, products: readonly SelectionProduct[]): boolean {
+export function can_start(selection: Selection, products: readonly DeckSource[]): boolean {
   const open = selection.status === "draft" || selection.status === "published";
   return open && build_deck(products).length > 0;
 }
@@ -25,7 +29,7 @@ export function can_start(selection: Selection, products: readonly SelectionProd
 /** Sunum açılamıyorsa nedeni (AC-4.2.1-01: pasif durum); açılabiliyorsa `null`. */
 export function start_blocked_reason(
   selection: Selection,
-  products: readonly SelectionProduct[],
+  products: readonly DeckSource[],
 ): string | null {
   if (selection.status === "closed" || selection.status === "archived") {
     return "Kapalı ya da arşivdeki seçkiyle sunum başlatılamaz.";
@@ -51,7 +55,7 @@ export function end_presentation(state: PresentationState, now: string): Present
 }
 
 /** Durumun sahnedeki karşılığı. Sahnedeki ürün sunumdan çıkmışsa açılış sayılır. */
-export function current_slide(state: PresentationState, deck: readonly SelectionProduct[]): Slide {
+export function current_slide(state: PresentationState, deck: readonly DeckItem[]): Slide {
   if (state.phase === "closing") return { kind: "closing" };
   if (state.phase !== "live") return { kind: "opening" };
   const index = deck.findIndex((p) => p.product_id === state.current_product_id);
@@ -60,7 +64,7 @@ export function current_slide(state: PresentationState, deck: readonly Selection
 
 function slide_state(
   state: PresentationState,
-  deck: readonly SelectionProduct[],
+  deck: readonly DeckItem[],
   slide: Slide,
   now: string,
 ): PresentationState {
@@ -86,7 +90,7 @@ function slide_state(
  */
 export function step(
   state: PresentationState,
-  deck: readonly SelectionProduct[],
+  deck: readonly DeckItem[],
   action: StepAction,
   now: string,
 ): PresentationState {
@@ -115,7 +119,7 @@ export function step(
 /** Sahnedeki "3 / 10" bilgisi; açılış ve kapanışta yok (AC-4.2.2-05). */
 export function progress(
   slide: Slide,
-  deck: readonly SelectionProduct[],
+  deck: readonly DeckItem[],
 ): { current: number; total: number } | null {
   return slide.kind === "product" ? { current: slide.index + 1, total: deck.length } : null;
 }

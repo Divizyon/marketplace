@@ -44,15 +44,10 @@ const LINK = {
 function product(n: number): StageProduct {
   return {
     product_id: `p${n}`,
-    position: n,
-    note: null,
-    short_code: `HK2M3N${n}P`,
     name: `Ürün ${n}`,
-    slug: `urun-${n}`,
     summary: `Özet ${n}`,
     team_name: null,
-    cover_path: null,
-    is_public: true,
+    maturity: null,
     cover_url: null,
     link: LINK,
   };
@@ -71,13 +66,17 @@ function data(status: SelectionStatus = "published"): StageData {
     },
     deck: [product(1), product(2), product(3)],
     blocked_reason: null,
-    state: {
-      selection_id: "s1",
-      phase: "not_started",
-      current_product_id: null,
-      presented_product_ids: [],
-      is_rehearsal: false,
-      updated_at: "2026-12-12T09:00:00.000Z",
+    presentation: {
+      version: null,
+      started_at: null,
+      state: {
+        selection_id: "s1",
+        phase: "not_started",
+        current_product_id: null,
+        presented_product_ids: [],
+        is_rehearsal: false,
+        updated_at: "2026-12-12T09:00:00.000Z",
+      },
     },
     selection_link: status === "published" ? LINK : null,
   };

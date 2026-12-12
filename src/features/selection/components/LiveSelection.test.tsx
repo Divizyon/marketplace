@@ -11,7 +11,7 @@ const product = (n: number): ViewerProduct => ({
   name: `Ürün ${n}`,
   team_name: `Squad 0${n}`,
   cover_url: null,
-  href: `/s/HK2M3N${n}P?via=list`,
+  href: `/selections/s1/go/p${n}`,
 });
 
 const NOT_STARTED: ViewerView = {
@@ -44,7 +44,9 @@ describe("LiveSelectionView", () => {
     expect(screen.getAllByRole("listitem")).toHaveLength(2);
     expect(screen.getByText("1 ürün daha sunulacak")).toBeInTheDocument();
     const links = screen.getAllByRole("link", { name: "Ürün sayfasına git" });
-    expect(links[0]).toHaveAttribute("href", "/s/HK2M3N2P?via=list");
+    expect(links[0]).toHaveAttribute("href", "/selections/s1/go/p2");
+    // Düz <a>: önden yükleme sayacı şişirmez; botlar izlemez.
+    expect(links[0]).toHaveAttribute("rel", "nofollow");
   });
 
   it("bağlantı koptuğunda uyarı gösterir (AC-4.3.2-04)", () => {

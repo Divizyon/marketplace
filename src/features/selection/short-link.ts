@@ -1,79 +1,130 @@
 import "server-only";
-import { headers } from "next/headers";
-import { SELECTION_PAGE_PATH, SHORT_CODE_PATTERN, SHORT_LINK_PATH } from "./paths";
-import { synthetic } from "./synthetic";
-import type { AccessChannel, ShortCodeTarget } from "./types";
+import { createClient } from "@/lib/supabase/server";
+import {
+  SELECTION_PAGE_PATH,
+  SELECTION_UNAVAILABLE_PATH,
+  SHORT_CODE_PATTERN,
+  UUID_PATTERN,
+} from "./paths";
+import { nullable_arg, type Db } from "./stage-data";
+import type { AccessChannel } from "./types";
 
 /**
- * Kısa bağlantı adaptörü (T-076). Kod üretimi ve eşleme Elif'in T-068'inde / divizyon-veri'de;
- * burada aynı imzayla sentetik veriden okunur. Gerçeği gelince yalnızca bu dosya değişir.
- * Biçim: `<site>/s/<8 karakterlik kod>`; yol 11 karakter (25 sınırının altında).
+ * Kısa bağlantı ve erişim sayacı (T-076, T-078; divizyon-veri #221). Ziyaretçi oturumsuzdur:
+ * `resolve_selection_short_code`, `record_selection_access` ve `public_products` anon'a açıktır.
+ * Sayım anonimdir: kanal ve gün; IP, çerez ya da kimlik tutulmaz, loglanmaz (AC-4.3.3-03).
  */
 
-export type ShortLink = { code: string; url: string };
+/**
+ * `resolve_selection_short_code` dönüşü. `available` false ise (kapalı seçki ya da vitrinden kalkmış
+ * ürün) `selection_id` ve `product_slug` null'dır.
+ */
+export type ShortCodeResolution = {
+  kind: "selection" | "product";
+  available: boolean;
+  selection_id: string | null;
+  product_slug: string | null;
+};
 
-/** Bağlantının açıldığı site adresi. QA'nın preview'da okuttuğu QR preview'a gider. */
-async function site_origin(): Promise<string> {
-  const h = await headers();
-  const host = h.get("x-forwarded-host") ?? h.get("host") ?? "marketplace.divizyon.dev";
-  const proto = h.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
-  return `${proto}://${host}`;
+export async function resolve_short_code(
+  db: Db,
+  code: string,
+): Promise<ShortCodeResolution | null> {
+  const { data, error } = await db
+    .schema("marketplace")
+    .rpc("resolve_selection_short_code", { p_code: code })
+    .maybeSingle();
+  if (error) throw new Error(`Kısa kod çözülemedi: ${error.message}`);
+  if (!data) return null;
+  return {
+    kind: data.kind === "product" ? "product" : "selection",
+    available: data.available,
+    selection_id: data.selection_id,
+    product_slug: data.product_slug,
+  };
 }
 
-export async function get_short_link_for_selection(
+/** Sayım yönlendirmeyi bekletmez ama engellemez de: hata yalnızca kaydedilir. */
+async function record_access(
+  db: Db,
   selection_id: string,
-): Promise<ShortLink | null> {
-  const code = synthetic.selection_by_id(selection_id)?.short_code;
-  return code ? { code, url: `${await site_origin()}${SHORT_LINK_PATH(code)}` } : null;
+  product_id: string | null,
+  channel: AccessChannel,
+): Promise<void> {
+  const { error } = await db.schema("marketplace").rpc("record_selection_access", {
+    p_selection_id: selection_id,
+    p_product_id: nullable_arg(product_id),
+    p_channel: channel,
+  });
+  if (error) console.error("[selection] erişim sayılamadı", error.code, error.message);
 }
 
-export async function get_short_link_for_product(
+async function public_product(db: Db, column: "id" | "slug", value: string) {
+  const { data } = await db
+    .schema("marketplace")
+    .from("public_products")
+    .select("id, slug")
+    .eq(column, value)
+    .maybeSingle();
+  return data?.id && data.slug ? { id: data.id, slug: data.slug } : null;
+}
+
+const showcase_path = (slug: string, selection_id: string) =>
+  `/showcase/${encodeURIComponent(slug)}?selection=${selection_id}`;
+
+/** QR `?via=qr` taşır; elle yazılan bağlantı işaretsizdir. */
+export function access_channel(via: string | null): AccessChannel {
+  return via === "qr" ? "qr" : "short_link";
+}
+
+/**
+ * `/s/<kod>` açılınca gidilecek adres (AC-4.3.1-02). Sayım yalnızca açık kodda yapılır.
+ * - Seçki kodu → `/selections/<id>`; seçki ziyareti sayılır (ürünsüz).
+ * - Ürün kodu → `/showcase/<slug>?selection=<id>`; ürün id'si vitrinden slug ile bulunur.
+ * - Kapalı seçki ya da vitrinden kalkmış ürün → erişime kapalı ekranı (ürün kodunda "Sayfa
+ *   bulunamadı"); çözümleyici bu kodlarda seçki kimliği döndürmez.
+ * - Bilinmeyen ya da biçimsiz kod → `/selections/<kod>`: kimlik biçiminde olmadığı için "Seçki bulunamadı".
+ * Küçük harf ve baştaki/sondaki boşluk önemsizdir.
+ */
+export async function follow_short_link(raw_code: string, via: string | null): Promise<string> {
+  const code = raw_code.trim().toUpperCase();
+  const not_found = SELECTION_PAGE_PATH(encodeURIComponent(raw_code));
+  if (!SHORT_CODE_PATTERN.test(code)) return not_found;
+
+  const db = await createClient();
+  const target = await resolve_short_code(db, code);
+  if (!target) return not_found;
+  if (!target.available || !target.selection_id) {
+    return target.kind === "product"
+      ? `${SELECTION_UNAVAILABLE_PATH}?kind=product`
+      : SELECTION_UNAVAILABLE_PATH;
+  }
+
+  const channel = access_channel(via);
+  if (target.kind === "selection" || !target.product_slug) {
+    await record_access(db, target.selection_id, null, channel);
+    return SELECTION_PAGE_PATH(target.selection_id);
+  }
+  const product = await public_product(db, "slug", target.product_slug);
+  if (product) await record_access(db, target.selection_id, product.id, channel);
+  return showcase_path(target.product_slug, target.selection_id);
+}
+
+/**
+ * Seçki sayfasındaki "Ürün sayfasına git" (`/selections/<id>/go/<ürün>`): seçki sayfası kanalını
+ * sayar ve vitrine yönlendirir. Biçimsiz kimlik sayılmaz. Ürün vitrinde değilse seçki sayfasına
+ * döner. Seçki ya da ürün uygun değilse RPC hata vermeden sayımı reddeder.
+ */
+export async function follow_selection_product(
   selection_id: string,
   product_id: string,
-): Promise<ShortLink | null> {
-  const code = synthetic
-    .products(selection_id)
-    .find((p) => p.product_id === product_id)?.short_code;
-  return code ? { code, url: `${await site_origin()}${SHORT_LINK_PATH(code)}` } : null;
-}
-
-export async function resolve_short_code(code: string): Promise<ShortCodeTarget | null> {
-  return synthetic.resolve_code(code);
-}
-
-/** Etkinlik günü karşılaştırması için Europe/Istanbul takvim günü (YYYY-MM-DD). */
-export function istanbul_day(at: Date): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Istanbul" }).format(at);
-}
-
-/** `?via=` → kanal. QR `via=qr`, seçki sayfasındaki buton `via=list` taşır; elle yazılan bağlantı hiçbirini. */
-export function access_channel(via: string | null): AccessChannel {
-  return via === "qr" ? "qr" : via === "list" ? "selection_page" : "short_link";
-}
-
-/**
- * `/s/<kod>` açılınca gidilecek adres (AC-4.3.1-02). Sayım yalnızca burada yapılır ve anonimdir:
- * kısa kod, kanal ve gün; IP, çerez ya da kimlik yok (AC-4.3.3-03).
- * - Seçki kodu → `/selections/<id>`; açılış seçki ziyareti sayılır.
- * - Ürün kodu → `/showcase/<slug>?selection=<seçki id>`.
- * - Seçki Yayında değilse (`available` false) iki kod da seçki sayfasına gider ("erişime kapalı"),
- *   sayılmaz.
- * - Bilinmeyen kod → `/selections/<kod>`: kimlik biçiminde olmadığı için "Seçki bulunamadı" açılır.
- * Küçük harfle yazılan kod da kabul edilir.
- */
-export async function follow_short_link(
-  raw_code: string,
-  via: string | null,
-  at = new Date(),
 ): Promise<string> {
-  const code = raw_code.toUpperCase();
-  const target = SHORT_CODE_PATTERN.test(code) ? await resolve_short_code(code) : null;
-  if (!target) return SELECTION_PAGE_PATH(encodeURIComponent(raw_code));
-
-  const page = SELECTION_PAGE_PATH(target.selection_id);
-  if (!target.available) return page;
-
-  synthetic.record_access(code, access_channel(via), istanbul_day(at));
-  if (target.kind === "selection" || !target.product_slug) return page;
-  return `/showcase/${encodeURIComponent(target.product_slug)}?selection=${target.selection_id}`;
+  if (!UUID_PATTERN.test(selection_id) || !UUID_PATTERN.test(product_id)) {
+    return SELECTION_PAGE_PATH(encodeURIComponent(selection_id));
+  }
+  const db = await createClient();
+  const product = await public_product(db, "id", product_id);
+  if (!product) return SELECTION_PAGE_PATH(selection_id);
+  await record_access(db, selection_id, product.id, "selection_page");
+  return showcase_path(product.slug, selection_id);
 }
