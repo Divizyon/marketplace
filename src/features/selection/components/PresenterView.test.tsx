@@ -81,7 +81,14 @@ function stage_says(s: PresentationState, status: Partial<StageStatus> = {}) {
   bc.postMessage({
     type: "state",
     state: s,
-    status: { online: true, pending: false, started_at: STARTED, warnings: [], ...status },
+    status: {
+      online: true,
+      pending: false,
+      started_at: STARTED,
+      warnings: [],
+      unavailable: [],
+      ...status,
+    },
   } satisfies StageMessage);
   bc.close();
 }
@@ -136,6 +143,16 @@ describe("PresenterView (US-4.2.4)", () => {
     stage_says(state({ phase: "live", current_product_id: "p3" }));
     await flush();
     expect(screen.getByTestId("presenter-note")).toHaveTextContent(NO_NOTE);
+    expect(screen.getByRole("region", { name: "Sıradaki" })).toHaveTextContent("Kapanış");
+  });
+
+  it("'Sıradaki' sahnenin atlayacağı (yayından kalkmış) ürünü göstermez", async () => {
+    render(<PresenterView data={presenter_data()} />);
+    stage_says(state({ phase: "live", current_product_id: "p1" }), { unavailable: ["p2"] });
+    await flush();
+    expect(screen.getByRole("region", { name: "Sıradaki" })).toHaveTextContent("Ürün 3");
+    stage_says(state({ phase: "live", current_product_id: "p1" }), { unavailable: ["p2", "p3"] });
+    await flush();
     expect(screen.getByRole("region", { name: "Sıradaki" })).toHaveTextContent("Kapanış");
   });
 

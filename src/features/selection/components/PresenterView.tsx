@@ -57,6 +57,7 @@ export function PresenterView({ data }: { data: PresenterData }) {
     pending: false,
     started_at: data.presentation.started_at,
     warnings: [],
+    unavailable: [],
   });
   const [stage_open, set_stage_open] = useState<boolean | null>(null);
   const [now, set_now] = useState(() => Date.now());
@@ -104,7 +105,8 @@ export function PresenterView({ data }: { data: PresenterData }) {
   });
 
   const slide = current_slide(state, deck);
-  const next = current_slide(step(state, deck, "next", ""), deck);
+  // Sahnenin atlayacağı ürün (yayından kalkmış) "Sıradaki"de de atlanır: step ile aynı kural.
+  const next = current_slide(step(state, deck, "next", "", new Set(status.unavailable)), deck);
   const counter = progress(slide, deck);
   const current = slide.kind === "product" ? deck[slide.index] : null;
   const ended = state.phase === "ended";

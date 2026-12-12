@@ -88,6 +88,7 @@ export function PresentationStage({ data }: { data: StageData }) {
     pending: false,
     started_at: data.presentation.started_at,
     warnings: [],
+    unavailable: [],
   });
   const pending = useRef<Desired | null>(null);
   /** Sunum başlatıldı (ya da sürdürüldü); yazımlar bundan sonra gider. */
@@ -209,6 +210,7 @@ export function PresentationStage({ data }: { data: StageData }) {
     for (const id of ids) {
       if (unavailable.current.has(id)) continue;
       unavailable.current.add(id);
+      status.current = { ...status.current, unavailable: [...unavailable.current] };
       const on_stage = state_ref.current.current_product_id === id;
       warn(
         on_stage

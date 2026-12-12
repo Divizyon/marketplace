@@ -19,6 +19,8 @@ export type StageStatus = {
   started_at: string | null;
   /** Sunucuya yönelik uyarılar (atlanan ürünler, yazılamayan durum). */
   warnings: string[];
+  /** Sunum sırasında yayından kalkan ürünler: sunucu görünümü de "Sıradaki"de sahne gibi atlar. */
+  unavailable: string[];
 };
 
 export type StageMessage =

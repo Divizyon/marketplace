@@ -476,6 +476,8 @@ describe("Sunum koruması (US-4.2.5)", () => {
     render(<PresentationStage data={data()} />);
     await act(async () => void (await vi.advanceTimersByTimeAsync(PUBLIC_CHECK_MS)));
     expect(public_status).toHaveBeenCalledWith("s1");
+    // Sunucu görünümü "Sıradaki"de aynı ürünü atlasın diye kalkanlar yayınlanır.
+    expect(last_status().unavailable).toEqual(["p2"]);
     key("ArrowRight");
     key("ArrowRight");
     expect(visible("Ürün 3")).toBe(true);
