@@ -1,10 +1,20 @@
 // @vitest-environment node
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const { maybeSingle, from, eq } = vi.hoisted(() => {
+  const maybeSingle = vi.fn();
+  const eq = vi.fn(() => ({ maybeSingle }));
+  const select = vi.fn(() => ({ eq }));
+  return { maybeSingle, eq, from: vi.fn(() => ({ select })) };
+});
 
 vi.mock("server-only", () => ({}));
 vi.mock("next/headers", () => ({
   headers: async () =>
     new Headers({ host: "marketplace.divizyon.dev", "x-forwarded-proto": "https" }),
+}));
+vi.mock("@/lib/supabase/server", () => ({
+  createClient: async () => ({ schema: () => ({ from }) }),
 }));
 
 import { SHORT_CODE_PATTERN } from "./paths";
@@ -12,6 +22,7 @@ import {
   access_channel,
   follow_short_link,
   get_short_link_for_product,
+  get_short_link_for_selection,
   istanbul_day,
   resolve_short_code,
 } from "./short-link";
@@ -25,7 +36,19 @@ const AT = new Date("2026-12-13T23:30:00.000Z");
 const count = (code: string, channel: string) =>
   synthetic.access_counts().get([code, channel, "2026-12-14"].join("|")) ?? 0;
 
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.spyOn(console, "error").mockImplementation(() => {});
+});
+
 describe("kısa kodlar", () => {
+  it("biçim 8 karakter; karışabilen 0/O, 1/I/L kullanılmaz (AC-4.1.5-02)", () => {
+    expect(SHORT_CODE_PATTERN.test("AB2CD3EF")).toBe(true);
+    for (const code of ["AB2CD3E0", "AB2CD3EO", "AB2CD3E1", "AB2CD3EI", "AB2CD3EL", "AB2CD3E"]) {
+      expect(SHORT_CODE_PATTERN.test(code)).toBe(false);
+    }
+  });
+
   it("8 karakter, karışabilen karakter yok, benzersiz (AC-4.3.1-01)", () => {
     const codes = synthetic.all_codes();
     expect(codes.every((c) => SHORT_CODE_PATTERN.test(c))).toBe(true);
@@ -36,6 +59,31 @@ describe("kısa kodlar", () => {
     const link = await get_short_link_for_product(SELECTION, P1);
     expect(link).toEqual({ code: "HK2M3N4P", url: "https://marketplace.divizyon.dev/s/HK2M3N4P" });
     expect(new URL(link!.url).pathname.length).toBeLessThanOrEqual(25);
+  });
+});
+
+describe("get_short_link_for_selection (T-068)", () => {
+  it("Yayında seçkinin kodu public_selections'tan okunur; site adresiyle bağlantı kurulur (AC-4.1.5-02)", async () => {
+    maybeSingle.mockResolvedValue({ data: { short_code: "AB2CD3EF" }, error: null });
+
+    const link = await get_short_link_for_selection(SELECTION);
+    expect(link).toEqual({ code: "AB2CD3EF", url: "https://marketplace.divizyon.dev/s/AB2CD3EF" });
+    expect(new URL(link!.url).pathname.length).toBeLessThanOrEqual(25);
+    expect(from).toHaveBeenCalledWith("public_selections");
+    expect(eq).toHaveBeenCalledWith("id", SELECTION);
+  });
+
+  it("Yayında olmayan (satır yok) ya da okunamayan seçkide bağlantı yok (AC-4.1.5-03)", async () => {
+    maybeSingle.mockResolvedValueOnce({ data: null, error: null });
+    expect(await get_short_link_for_selection(SELECTION)).toBeNull();
+
+    maybeSingle.mockResolvedValueOnce({ data: null, error: { code: "XX000", message: "x" } });
+    expect(await get_short_link_for_selection(SELECTION)).toBeNull();
+  });
+
+  it("kimlik biçiminde olmayan değer sorguya gitmez", async () => {
+    expect(await get_short_link_for_selection("x")).toBeNull();
+    expect(from).not.toHaveBeenCalled();
   });
 });
 
