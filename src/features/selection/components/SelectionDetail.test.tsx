@@ -32,6 +32,7 @@ vi.mock("../actions", () => ({
   archiveSelection: vi.fn(),
   unarchiveSelection: vi.fn(),
   getSelectionQrPng: vi.fn(),
+  copySelection: vi.fn(async () => ({})),
 }));
 
 const AFTER_REMOVE = "2026-12-12T09:01:00.000001+00:00";
@@ -90,6 +91,7 @@ function setup(
   selection: Partial<SelectionDetailData> = {},
   items = ITEMS,
   share: SelectionShareLink | null = SHARE,
+  skippedCount = 0,
 ) {
   render(
     <SelectionDetail
@@ -97,6 +99,8 @@ function setup(
       items={items}
       candidates={[]}
       share={share}
+      copyId="00000000-0000-4000-8000-0000000000cc"
+      skippedCount={skippedCount}
     />,
   );
   return { user: userEvent.setup() };
@@ -140,6 +144,37 @@ describe("SelectionDetail · yayımlama ve paylaşım (T-068)", () => {
   it("Yayında seçkinin bağlantısı okunamazsa panel yerine hata görünür", () => {
     setup({ status: "published" }, ITEMS, null);
     expect(screen.getByText(SELECTION_SHARE_LOAD_FAILED)).toBeInTheDocument();
+  });
+});
+
+describe("SelectionDetail · kopyalama (T-070)", () => {
+  it.each(["draft", "published", "closed", "archived"] as const)(
+    "%s seçkide 'Seçkiyi kopyala' görünür; paylaşımdaki 'Kopyala' ile karışmaz (AC-4.1.7-01 · TS-F4.1-036)",
+    (status) => {
+      setup({ status }, ITEMS, status === "published" ? SHARE : null);
+      expect(screen.getByRole("button", { name: "Seçkiyi kopyala" })).toBeEnabled();
+    },
+  );
+
+  it("pencere varsayılan '(Kopya)' başlığı ve kaynakta yayında olmayan ürün sayısıyla açılır (AC-4.1.7-01, -02)", async () => {
+    const { user } = setup({ status: "archived" }, ITEMS, null);
+    await user.click(screen.getByRole("button", { name: "Seçkiyi kopyala" }));
+
+    const dialog = screen.getByRole("dialog", { name: "Seçkiyi kopyala" });
+    expect(within(dialog).getByLabelText(/Başlık/)).toHaveValue("Demo Günü seçkisi (Kopya)");
+    expect(dialog).toHaveTextContent("1 ürün yayında olmadığı için kopyalanmayacak.");
+  });
+
+  it("kopyaya yönlendirildikten sonra alınmayan ürün sayısı bildirilir (AC-4.1.7-02 · TS-F4.1-037)", () => {
+    setup({ status: "draft" }, ITEMS, null, 2);
+    expect(screen.getByText("2 ürün yayında olmadığı için kopyalanmadı.")).toBeInTheDocument();
+  });
+
+  it("kopya Taslak açıldığında paylaşım paneli yoktur; bağlantı yayımlanınca üretilir (AC-4.1.7-03 · TS-F4.1-038)", () => {
+    setup({ status: "draft" }, ITEMS, null, 1);
+    expect(screen.queryByRole("heading", { name: "Paylaş" })).not.toBeInTheDocument();
+    expect(screen.queryByTestId("selection-share-link")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Yayınla" })).toBeInTheDocument();
   });
 });
 

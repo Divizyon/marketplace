@@ -295,3 +295,38 @@ export type ShortCodeTarget = {
   /** Yalnızca ürün kodunda. */
   product_slug: string | null;
 };
+
+/*
+ * Kopyalama (T-070 · AC-4.1.7). Kopya `copy_selection` ile Taslak olarak açılır; yalnız Yayında ürünler
+ * sıraları ve notlarıyla gelir. İstatistik ve bağlantı kopyalanmaz, kopyaya yeni kısa kod üretilir.
+ */
+
+/** Kopyalama formunun değerleri: başlık ve etkinlik tarihi (açıklama kaynaktan veritabanında gelir). */
+export type CopySelectionValues = Pick<SelectionFormValues, "title" | "event_date">;
+
+/** `copySelection` server action'ının `useActionState` durumu; hata dönüşünde girilenler korunur. */
+export type CopySelectionState = {
+  values?: CopySelectionValues;
+  fieldErrors?: Partial<Record<keyof CopySelectionValues, string>>;
+  error?: string;
+};
+
+export const INITIAL_COPY_SELECTION_STATE: CopySelectionState = {};
+
+/** Kaynak seçki yok ya da silinmiş: `copy_selection` satır döndürmedi. */
+export const SELECTION_NOT_FOUND = "Seçki bulunamadı. Sayfayı yenileyip tekrar dene.";
+
+const COPY_SUFFIX = " (Kopya)";
+
+/**
+ * Kopyanın varsayılan başlığı (AC-4.1.7-01): "<başlık> (Kopya)". 100 karakteri aşarsa "(Kopya)"
+ * korunur, başlık sondan kısaltılır; böylece varsayılan başlık her zaman kaydedilebilir.
+ */
+export function copyTitle(title: string): string {
+  const base = [...title.trim()];
+  const room = SELECTION_LIMITS.title_max - [...COPY_SUFFIX].length;
+  return `${base.slice(0, room).join("").trimEnd()}${COPY_SUFFIX}`;
+}
+
+/** Yönlendirme adresinde atlanan ürün sayısı (`?skipped=N`); detay ekranı bildirimi buradan okur. */
+export const COPY_SKIPPED_PARAM = "skipped";

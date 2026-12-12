@@ -14,6 +14,8 @@ import {
   type SelectionProductItem,
   type SelectionShareLink,
 } from "../types";
+import { skippedProductsText } from "../warnings";
+import { SelectionCopyDialog } from "./SelectionCopyDialog";
 import { SelectionEditForm } from "./SelectionEditForm";
 import { SelectionProductsEditor } from "./SelectionProductsEditor";
 import { SelectionSharePanel } from "./SelectionSharePanel";
@@ -29,6 +31,10 @@ type Props = {
   query?: string;
   /** Yayında seçkinin kısa bağlantısı ve QR'ı (T-068); diğer durumlarda ya da okunamazsa `null`. */
   share?: SelectionShareLink | null;
+  /** Kopyalama penceresinin yeni seçki id'si (T-070); sayfa isteğinde bir kez üretilir. */
+  copyId: string;
+  /** Bu seçki kopya olarak yeni açıldıysa kaynakta alınmayan ürün sayısı (`?skipped=N`, AC-4.1.7-02). */
+  skippedCount?: number;
 };
 
 export const ARCHIVED_LOCK_MESSAGE = "Bu seçki arşivde. Arşivdeki seçki düzenlenemez.";
@@ -42,18 +48,29 @@ export const ARCHIVED_LOCK_MESSAGE = "Bu seçki arşivde. Arşivdeki seçki düz
  * - Taslak ve Kapalı seçki onayla arşive kaldırılır, arşivdeki "Geri Getir" ile önceki durumuna döner
  *   (T-069 · AC-4.1.6). Arşivde paylaşım paneli ve Yayınla/Kapat görünmez.
  *   Durum istemcide yazılmaz (ADR v8 §4.2): geçiş sunucuda, sonra sayfa sunucudan yeniden çizilir.
+ * - Her durumda (Arşiv dahil) "Seçkiyi kopyala": kopya Taslak olarak açılır (T-070 · AC-4.1.7). Kopyaya
+ *   yönlendirildikten sonra alınmayan ürün sayısı bildirilir.
  *
  * Seçkinin sürümü (`updated_at`) yalnızca burada tutulur: bilgi formu ve ürün işlemleri her kayıtta
  * dönen yeni sürümü buraya yazar, sonraki kayıt onu gönderir. Böylece ürün ekleyen kullanıcı ardından
  * başlığı kaydettiğinde kendi değişikliği "başka biri değiştirdi" sayılmaz (AC-4.1.3-05).
  */
-export function SelectionDetail({ selection, items, candidates, query, share = null }: Props) {
+export function SelectionDetail({
+  selection,
+  items,
+  candidates,
+  query,
+  share = null,
+  copyId,
+  skippedCount = 0,
+}: Props) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const [searching, startSearch] = useTransition();
   const editable = isSelectionEditable(selection.status);
   const [version, setVersion] = useState(selection.updated_at);
+  const unpublishedCount = items.filter((item) => item.unpublished).length;
 
   // Arama sayfa adresinde tutulur (AGENTS.md · Mimari ve güvenlik); sorgu sunucuda çalışır.
   function search(text: string) {
@@ -74,6 +91,10 @@ export function SelectionDetail({ selection, items, candidates, query, share = n
           </li>
         </ul>
       </header>
+
+      {skippedCount > 0 ? (
+        <Notice tone="info" role="status" title={skippedProductsText(skippedCount, true)} />
+      ) : null}
 
       <dl className={styles.summary} aria-label="Seçki özeti">
         <div className={styles.summary_row}>
@@ -103,7 +124,14 @@ export function SelectionDetail({ selection, items, candidates, query, share = n
         version={version}
         onVersionChange={setVersion}
         productCount={items.length}
-        unpublishedCount={items.filter((item) => item.unpublished).length}
+        unpublishedCount={unpublishedCount}
+      />
+
+      <SelectionCopyDialog
+        sourceId={selection.id}
+        sourceTitle={selection.title}
+        copyId={copyId}
+        unpublishedCount={unpublishedCount}
       />
 
       {selection.status === "published" ? (

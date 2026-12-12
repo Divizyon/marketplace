@@ -158,3 +158,19 @@ export function validateSelection(values: SelectionFormValues): SelectionValidat
     },
   };
 }
+
+/** Kopyalama formu (T-070): yeni seçkinin id'si, kaynak seçki, başlık ve etkinlik tarihi. */
+export function readSelectionCopyForm(formData: FormData): {
+  id: string;
+  source_id: string;
+  values: { title: string; event_date: string };
+} {
+  return {
+    id: readString(formData, "id").trim(),
+    source_id: readString(formData, "source_id").trim(),
+    values: {
+      title: readString(formData, "title"),
+      event_date: readString(formData, "event_date").trim(),
+    },
+  };
+}

@@ -4,6 +4,7 @@ import {
   archiveSelection,
   checkSameSelectionTitle,
   closeSelection,
+  copySelection,
   createSelection,
   getSelectionQrPng,
   publishSelection,
@@ -18,6 +19,7 @@ import {
   SELECTION_ARCHIVE_REQUIRES_CLOSE,
   SELECTION_HINT_MESSAGES,
   SELECTION_NO_ACCESS,
+  SELECTION_NOT_FOUND,
   SELECTION_QR_UNAVAILABLE,
   SELECTION_SAVE_FAILED,
   SELECTION_STALE_ERROR,
@@ -166,6 +168,112 @@ describe("createSelection", () => {
     rpc.mockResolvedValue({ data: null, error: { code: "XX000", message: "beklenmeyen" } });
     expect(await createSelection({}, formData(VALID))).toMatchObject({
       error: SELECTION_SAVE_FAILED,
+    });
+    expect(redirect).not.toHaveBeenCalled();
+  });
+});
+
+describe("copySelection (T-070)", () => {
+  const SOURCE_ID = "00000000-0000-4000-8000-0000000000bb";
+  const COPY_ID = "00000000-0000-4000-8000-0000000000cc";
+  const COPY = {
+    id: COPY_ID,
+    source_id: SOURCE_ID,
+    title: "Demo Günü seçkisi (Kopya)",
+    event_date: "2027-04-10",
+  };
+  const COPY_VALUES = { title: COPY.title, event_date: COPY.event_date };
+  const copied = (skipped: number) => ({
+    data: [{ id: COPY_ID, updated_at: NEW_VERSION, copied_count: 3, skipped_count: skipped }],
+    error: null,
+  });
+
+  it("copy_selection'a formdaki id, kaynak, başlık ve tarih gider; istatistik ya da kod gönderilmez, kopyaya yönlendirilir (AC-4.1.7-01, -03 · TS-F4.1-036)", async () => {
+    rpc.mockResolvedValue(copied(0));
+
+    await expect(copySelection({}, formData(COPY))).rejects.toThrow(
+      `NEXT_REDIRECT:/review/selections/${COPY_ID}`,
+    );
+    expect(rpc).toHaveBeenCalledTimes(1);
+    expect(rpc).toHaveBeenCalledWith("copy_selection", {
+      p_id: COPY_ID,
+      p_source_id: SOURCE_ID,
+      p_title: COPY.title,
+      p_event_date: COPY.event_date,
+    });
+    expect(revalidatePath).toHaveBeenCalledWith("/review/selections");
+  });
+
+  it("kaynağın durumu sorulmaz: Arşiv dahil her durumdaki seçki kopyalanır, durum veritabanında Taslak olur (AC-4.1.7-01 · AC-4.1.6-02)", async () => {
+    rpc.mockResolvedValue(copied(0));
+    await expect(copySelection({}, formData(COPY))).rejects.toThrow("NEXT_REDIRECT");
+    expect(rpc).not.toHaveBeenCalledWith("get_selection", expect.anything());
+  });
+
+  it("alınmayan ürün sayısı yönlendirme adresinde taşınır (AC-4.1.7-02 · TS-F4.1-037)", async () => {
+    rpc.mockResolvedValue(copied(2));
+    await expect(copySelection({}, formData(COPY))).rejects.toThrow(
+      `NEXT_REDIRECT:/review/selections/${COPY_ID}?skipped=2`,
+    );
+  });
+
+  it("aynı id ile tekrar gönderim aynı p_id'yi taşır (çift kayıt engeli)", async () => {
+    rpc.mockResolvedValue(copied(0));
+    await expect(copySelection({}, formData(COPY))).rejects.toThrow();
+    await expect(copySelection({}, formData(COPY))).rejects.toThrow();
+    expect(rpc.mock.calls.map(([, args]) => args.p_id)).toEqual([COPY_ID, COPY_ID]);
+  });
+
+  it("Program Ekibi değilse ya da kimlikler bozuksa kopya denenmez; girilenler korunur (ADR v8 §4.2)", async () => {
+    isProgramTeam.mockResolvedValue(false);
+    expect(await copySelection({}, formData(COPY))).toEqual({
+      values: COPY_VALUES,
+      error: "Bu sayfa yalnızca Program Ekibine açıktır.",
+    });
+
+    isProgramTeam.mockResolvedValue(true);
+    expect(await copySelection({}, formData({ ...COPY, id: "" }))).toMatchObject({
+      error: INVALID_FORM_ERROR,
+    });
+    expect(await copySelection({}, formData({ ...COPY, source_id: "x" }))).toMatchObject({
+      error: INVALID_FORM_ERROR,
+    });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("başlık ve tarih sunucuda da doğrulanır: tarih zorunlu, başlık 3–100 (AC-4.1.7-01)", async () => {
+    const result = await copySelection({}, formData({ ...COPY, title: "ab", event_date: "" }));
+    expect(result).toEqual({
+      values: { title: "ab", event_date: "" },
+      fieldErrors: {
+        title: "Başlık en az 3 karakter olmalı, şu an 2.",
+        event_date: "Etkinlik tarihini seç.",
+      },
+    });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("kaynak yoksa 'seçki bulunamadı'; hint'ler T-064 metinleriyle alanda, 42501 formun üstünde (AC-4.1.7-01)", async () => {
+    rpc.mockResolvedValue({ data: [], error: null });
+    expect(await copySelection({}, formData(COPY))).toEqual({
+      values: COPY_VALUES,
+      error: SELECTION_NOT_FOUND,
+    });
+
+    rpc.mockResolvedValue({ data: null, error: { code: "22023", hint: "title_length" } });
+    expect(await copySelection({}, formData(COPY))).toMatchObject({
+      fieldErrors: { title: SELECTION_HINT_MESSAGES.title_length },
+    });
+
+    rpc.mockResolvedValue({ data: null, error: { code: "22023", hint: "event_date_required" } });
+    expect(await copySelection({}, formData(COPY))).toMatchObject({
+      fieldErrors: { event_date: SELECTION_HINT_MESSAGES.event_date_required },
+    });
+
+    rpc.mockResolvedValue({ data: null, error: { code: "42501", hint: null } });
+    expect(await copySelection({}, formData(COPY))).toEqual({
+      values: COPY_VALUES,
+      error: SELECTION_NO_ACCESS,
     });
     expect(redirect).not.toHaveBeenCalled();
   });

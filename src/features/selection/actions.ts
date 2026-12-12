@@ -9,18 +9,22 @@ import { find_selection_titles, qr_link_url } from "./queries";
 import {
   isTimestamp,
   isUuid,
+  readSelectionCopyForm,
   readSelectionForm,
   readSelectionUpdateForm,
   validateNote,
   validateSelection,
 } from "./schemas";
 import {
+  COPY_SKIPPED_PARAM,
   INVALID_FORM_ERROR,
   SELECTION_ARCHIVE_REQUIRES_CLOSE,
+  SELECTION_NOT_FOUND,
   SELECTION_SAVE_FAILED,
   SELECTION_QR_UNAVAILABLE,
   SELECTION_STALE_ERROR,
   selectionPath,
+  type CopySelectionState,
   type CreateSelectionState,
   type SelectionProductActionResult,
   type SelectionQrPngResult,
@@ -73,6 +77,57 @@ export async function createSelection(
 
   revalidatePath("/review/selections");
   redirect(selectionPath(created.id));
+}
+
+/**
+ * Seçkiyi yeni başlık ve tarihle Taslak olarak kopyalar (T-070 · AC-4.1.7-01…03). Sıra createSelection
+ * ile aynıdır: oturum ve Program Ekibi yetkisi (lib/auth) → kimlikler → başlık ve tarih doğrulaması →
+ * `copy_selection`. Kaynak her durumda (Arşiv dahil) kabul edilir; yalnız Yayında ürünler sıraları ve
+ * notlarıyla gelir, istatistik ve bağlantı kopyalanmaz, kopyaya yeni kısa kod veritabanında üretilir.
+ * `p_id` formda bir kez üretilen id'dir; aynı id ile tekrar çağrı yeni kopya açmaz (çift kayıt engeli).
+ * Başarıda kopyanın detayına yönlendirilir; alınmayan ürün varsa sayısı adreste taşınır (AC-4.1.7-02).
+ */
+export async function copySelection(
+  _prev: CopySelectionState,
+  formData: FormData,
+): Promise<CopySelectionState> {
+  const { id, source_id, values } = readSelectionCopyForm(formData);
+
+  if (!(await isProgramTeam())) return { values, error: PROGRAM_TEAM_REQUIRED };
+  if (!isUuid(id) || !isUuid(source_id)) return { values, error: INVALID_FORM_ERROR };
+
+  // Açıklama formda yoktur; kaynağınki veritabanında kopyalanır. Doğrulama yalnız başlık ve tarihe bakar.
+  const validation = validateSelection({ ...values, description: "" });
+  if (!validation.ok) {
+    const { title, event_date } = validation.fieldErrors;
+    return { values, fieldErrors: { title, event_date } };
+  }
+
+  const { title, event_date } = validation.data;
+  const { data, error } = await (
+    await marketplace()
+  ).rpc("copy_selection", {
+    p_id: id,
+    p_source_id: source_id,
+    p_title: title,
+    p_event_date: event_date,
+  });
+
+  if (error) {
+    const failed = selectionFormError("copy_selection", error, { ...values, description: "" });
+    const fieldErrors = failed.fieldErrors
+      ? { title: failed.fieldErrors.title, event_date: failed.fieldErrors.event_date }
+      : undefined;
+    return fieldErrors?.title || fieldErrors?.event_date
+      ? { values, fieldErrors }
+      : { values, error: failed.error ?? SELECTION_SAVE_FAILED };
+  }
+  const copied = data?.[0];
+  if (!copied) return { values, error: SELECTION_NOT_FOUND };
+
+  revalidatePath("/review/selections");
+  const skipped = copied.skipped_count > 0 ? `?${COPY_SKIPPED_PARAM}=${copied.skipped_count}` : "";
+  redirect(`${selectionPath(copied.id)}${skipped}`);
 }
 
 /**

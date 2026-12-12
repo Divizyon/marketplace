@@ -39,6 +39,7 @@ vi.mock("@/features/selection/actions", () => ({
   archiveSelection: vi.fn(),
   unarchiveSelection: vi.fn(),
   getSelectionQrPng: vi.fn(),
+  copySelection: vi.fn(),
 }));
 vi.mock("@/lib/auth/session", () => ({ requireUser }));
 vi.mock("@/lib/supabase/server", () => ({ createClient }));
@@ -46,11 +47,14 @@ vi.mock("@/lib/env", () => ({ env: {}, optionalServerEnv: () => ({}) }));
 
 const SELECTION_ID = "00000000-0000-4000-8000-0000000000aa";
 
-async function render(id: string, q?: string) {
+async function render(id: string, q?: string, skipped?: string) {
   const onError = vi.fn();
   const stream = await renderToReadableStream(
     <ReviewLayout>
-      <SelectionPage params={Promise.resolve({ id })} searchParams={Promise.resolve({ q })} />
+      <SelectionPage
+        params={Promise.resolve({ id })}
+        searchParams={Promise.resolve({ q, skipped })}
+      />
     </ReviewLayout>,
     { onError },
   );
@@ -160,6 +164,29 @@ describe("Seçki detay ekranı (T-066)", () => {
     expect(maybeSingle).not.toHaveBeenCalled();
     expect(html).not.toContain("/s/AB2CD3EF");
     expect(html).toContain("Yayınla");
+  });
+
+  it("her durumda 'Seçkiyi kopyala' vardır; kopyadan gelinen adresteki atlanan ürün sayısı bildirilir (T-070 · AC-4.1.7-01, -02)", async () => {
+    respond({
+      get_selection: { data: [{ ...SELECTION_ROW, status: "archived" }], error: null },
+      list_selection_products: { data: [PRODUCT_ROW], error: null },
+      list_selection_candidates: { data: [], error: null },
+    });
+    const { html, onError } = await render(SELECTION_ID, undefined, "3");
+
+    expect(onError).not.toHaveBeenCalled();
+    expect(html).toContain("Seçkiyi kopyala");
+    expect(html).toContain("3 ürün yayında olmadığı için kopyalanmadı.");
+  });
+
+  it("bozuk atlanan sayısı bildirim göstermez (T-070)", async () => {
+    respond({
+      get_selection: { data: [{ ...SELECTION_ROW, status: "draft" }], error: null },
+      list_selection_products: { data: [PRODUCT_ROW], error: null },
+      list_selection_candidates: { data: [], error: null },
+    });
+    const { html } = await render(SELECTION_ID, undefined, "-1");
+    expect(html).not.toContain("kopyalanmadı");
   });
 
   it("seçki yoksa 404 verir", async () => {
