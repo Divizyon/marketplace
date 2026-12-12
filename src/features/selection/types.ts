@@ -181,6 +181,43 @@ export const SELECTION_STALE_HELP =
   "Değişikliklerin kaydedilmedi. Güncel hali yükleyip tekrar dene.";
 
 export const SELECTION_SAVED = "Değişiklikler kaydedildi.";
+
+/*
+ * Yayımlama, kapatma ve paylaşım (T-068 · AC-4.1.5). Durum yalnızca sunucuda, `publish_selection` ve
+ * `close_selection` ile değişir (ADR v8 §4.2); işlem geçmişini bu fonksiyonlar yazar (AC-4.1.5-05).
+ */
+
+/** Yayımlama ve kapatma sonucu: ürün işlemleriyle aynı biçim (`stale`: seçki başka biri tarafından değişti). */
+export type SelectionStatusActionResult = SelectionProductActionResult;
+
+export const SELECTION_PUBLISHED = "Seçki yayımlandı. Kısa bağlantı ve QR kodu artık çalışıyor.";
+
+export const SELECTION_CLOSED =
+  "Seçki kapatıldı. Kısa bağlantı ve QR kodları artık açılmıyor; istersen yeniden yayımlayabilirsin.";
+
+/** Ürünsüz seçkide "Yayınla" pasiftir; sunucudan `no_products` gelirse de aynı metin gösterilir. */
+export const SELECTION_NO_PRODUCTS = SELECTION_HINT_MESSAGES.no_products;
+
+export const SELECTION_QR_UNAVAILABLE =
+  "QR kodu yalnızca Yayında seçki için indirilebilir. Sayfayı yenileyip tekrar dene.";
+
+export const SELECTION_SHARE_LOAD_FAILED =
+  "Paylaşım bağlantısı şu an yüklenemedi. Sayfayı yenileyip tekrar dene.";
+
+/**
+ * Yayında seçkinin paylaşım bilgisi (AC-4.1.5-02). `url` ve `display` işaretsizdir (elle yazılan
+ * bağlantı); `qr_svg` `?via=qr` taşıyan adresin QR'ıdır (erişim sayacı kanalı).
+ */
+export type SelectionShareLink = {
+  code: string;
+  url: string;
+  display: string;
+  qr_svg: string;
+};
+
+/** PNG QR indirme sonucu: PNG sunucuda üretilir, base64 olarak döner. */
+export type SelectionQrPngResult =
+  { ok: true; code: string; png_base64: string } | { ok: false; error: string };
 /*
  * Sunum (T-071, T-076, T-077). Alan adları divizyon-veri #220 (`marketplace.selections`,
  * `selection_products`, `list_selection_products`) ile aynıdır; sunum durumu ve erişim sayacı

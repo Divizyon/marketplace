@@ -6,6 +6,7 @@ import { SelectionDetail } from "@/features/selection/components/SelectionDetail
 import { normalizeSelectionSearch } from "@/features/selection/list";
 import {
   get_selection_detail,
+  get_selection_share_link,
   list_candidates,
   list_selection_items,
 } from "@/features/selection/queries";
@@ -28,6 +29,7 @@ type Props = {
  *
  * Seçki (`get_selection`), ürünleri (`list_selection_products`, `unpublished` işaretiyle) ve ürün
  * ekleme listesi (`list_selection_candidates`, adresteki `q` ile) sunucuda okunur; seçki yoksa 404.
+ * Yayında seçkide paylaşım bağlantısı ve QR'ı da okunur (T-068 · AC-4.1.5-02).
  */
 export default function SelectionPage({ params, searchParams }: Props) {
   return (
@@ -50,7 +52,11 @@ async function Content({ params, searchParams }: Props) {
   if (!selection.ok) return <LoadFailed message={selection.error} />;
   if (!selection.data) notFound();
 
-  const [items, candidates] = await Promise.all([list_selection_items(id), list_candidates(query)]);
+  const [items, candidates, share] = await Promise.all([
+    list_selection_items(id),
+    list_candidates(query),
+    selection.data.status === "published" ? get_selection_share_link(id) : null,
+  ]);
   if (!items.ok) return <LoadFailed message={items.error} />;
   if (!candidates.ok) return <LoadFailed message={candidates.error} />;
 
@@ -60,6 +66,7 @@ async function Content({ params, searchParams }: Props) {
       items={items.data}
       candidates={candidates.data}
       query={query}
+      share={share}
     />
   );
 }

@@ -5,8 +5,10 @@ import type {
   SelectionCandidate,
   SelectionDetailData,
   SelectionProductItem,
+  SelectionShareLink,
   UpdateSelectionState,
 } from "../types";
+import { SELECTION_SHARE_LOAD_FAILED } from "../types";
 import { ARCHIVED_LOCK_MESSAGE, SelectionDetail } from "./SelectionDetail";
 
 const replace = vi.fn();
@@ -25,6 +27,9 @@ vi.mock("../actions", () => ({
   addSelectionProduct: vi.fn(),
   reorderSelectionProducts: vi.fn(),
   setSelectionProductNote: vi.fn(),
+  publishSelection: vi.fn(),
+  closeSelection: vi.fn(),
+  getSelectionQrPng: vi.fn(),
 }));
 
 const AFTER_REMOVE = "2026-12-12T09:01:00.000001+00:00";
@@ -72,9 +77,25 @@ const SELECTION: SelectionDetailData = {
   updated_by_name: "Test Kullanıcı",
 };
 
-function setup(selection: Partial<SelectionDetailData> = {}, items = ITEMS) {
+const SHARE: SelectionShareLink = {
+  code: "AB2CD3EF",
+  url: "https://marketplace.divizyon.dev/s/AB2CD3EF",
+  display: "marketplace.divizyon.dev/s/AB2CD3EF",
+  qr_svg: "<svg></svg>",
+};
+
+function setup(
+  selection: Partial<SelectionDetailData> = {},
+  items = ITEMS,
+  share: SelectionShareLink | null = SHARE,
+) {
   render(
-    <SelectionDetail selection={{ ...SELECTION, ...selection }} items={items} candidates={[]} />,
+    <SelectionDetail
+      selection={{ ...SELECTION, ...selection }}
+      items={items}
+      candidates={[]}
+      share={share}
+    />,
   );
   return { user: userEvent.setup() };
 }
@@ -87,6 +108,38 @@ function order() {
     .filter((li) => li.parentElement === selectedList())
     .map((li) => li.querySelector("[class*='name']")?.textContent);
 }
+
+describe("SelectionDetail · yayımlama ve paylaşım (T-068)", () => {
+  it("Yayında seçkide Kapat ve paylaşım paneli görünür (AC-4.1.5-02, -04)", () => {
+    setup({ status: "published" });
+
+    expect(screen.getByRole("button", { name: "Kapat" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Yayınla" })).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Paylaş" })).toBeInTheDocument();
+    expect(screen.getByTestId("selection-share-link")).toHaveTextContent(SHARE.display);
+  });
+
+  it.each(["draft", "closed"] as const)(
+    "%s seçkide Yayınla görünür, paylaşım paneli gizlidir (AC-4.1.5-03)",
+    (status) => {
+      setup({ status }, ITEMS, null);
+
+      expect(screen.getByRole("button", { name: "Yayınla" })).toBeEnabled();
+      expect(screen.queryByRole("heading", { name: "Paylaş" })).not.toBeInTheDocument();
+      expect(screen.queryByText(SELECTION_SHARE_LOAD_FAILED)).not.toBeInTheDocument();
+    },
+  );
+
+  it("ürünsüz Taslak seçkide Yayınla pasiftir (AC-4.1.5-01)", () => {
+    setup({ status: "draft" }, [], null);
+    expect(screen.getByRole("button", { name: "Yayınla" })).toBeDisabled();
+  });
+
+  it("Yayında seçkinin bağlantısı okunamazsa panel yerine hata görünür", () => {
+    setup({ status: "published" }, ITEMS, null);
+    expect(screen.getByText(SELECTION_SHARE_LOAD_FAILED)).toBeInTheDocument();
+  });
+});
 
 describe("SelectionDetail", () => {
   it("başlık, tarih, açıklama, durum, ürün sayısı, son düzenleyen ve ürünler sunum sırasıyla görünür (AC-4.1.3-01 · TS-F4.1-015)", () => {

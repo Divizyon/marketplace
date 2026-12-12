@@ -4,7 +4,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { isProgramTeam, PROGRAM_TEAM_REQUIRED } from "@/lib/auth/permissions";
 import { createClient } from "@/lib/supabase/server";
-import { find_selection_titles } from "./queries";
+import { qr_png } from "@/shared/qr/qr";
+import { find_selection_titles, qr_link_url } from "./queries";
 import {
   isTimestamp,
   isUuid,
@@ -16,13 +17,17 @@ import {
 import {
   INVALID_FORM_ERROR,
   SELECTION_SAVE_FAILED,
+  SELECTION_QR_UNAVAILABLE,
   SELECTION_STALE_ERROR,
   selectionPath,
   type CreateSelectionState,
   type SelectionProductActionResult,
+  type SelectionQrPngResult,
+  type SelectionStatusActionResult,
   type UpdateSelectionState,
 } from "./types";
 import { finishSelectionUpdate, selectionErrorMessage, selectionFormError } from "./update-result";
+import { get_short_link_for_selection } from "./short-link";
 import { hasSameTitle } from "./warnings";
 
 async function marketplace() {
@@ -124,7 +129,7 @@ type ProductCall = (db: Awaited<ReturnType<typeof marketplace>>) => PromiseLike<
 }>;
 
 /**
- * Ürün işlemlerinin ortak akışı (T-065, T-066): yetki → kimlik ve sürüm biçimi → RPC → sonuç.
+ * Ürün ve durum işlemlerinin ortak akışı (T-065, T-066, T-068): yetki → kimlik ve sürüm biçimi → RPC → sonuç.
  * `null` dönüş seçkinin yok, arşivde ya da başka biri tarafından değiştirilmiş olduğunu gösterir
  * (AC-4.1.3-05); başarıda dönen yeni `updated_at` ekranın sonraki çağrısında kullanılır.
  */
@@ -211,4 +216,50 @@ export async function setSelectionProductNote(
       p_note: validation.note ?? "",
     }),
   );
+}
+
+/**
+ * Seçkiyi yayımlar (T-068 · AC-4.1.5-01, -04): Taslak ya da Kapalı → Yayında. Geçiş ve işlem kaydı
+ * veritabanında yapılır (AC-4.1.5-05); ürünsüz seçki `23514` / `no_products` ile reddedilir.
+ * `null` dönüş: seçki yok, durumu uygun değil ya da başka biri değiştirmiş (AC-4.1.3-05 kalıbı).
+ * Yayında olmayan ürünler için uyarı ekrandadır, yayımlamayı engellemez.
+ */
+export async function publishSelection(
+  selectionId: string,
+  updatedAt: string,
+): Promise<SelectionStatusActionResult> {
+  const result = await runProductAction("publish_selection", selectionId, updatedAt, [], (db) =>
+    db.rpc("publish_selection", { p_id: selectionId, p_updated_at: updatedAt }),
+  );
+  if (result.ok) revalidatePath("/review/selections");
+  return result;
+}
+
+/**
+ * Seçkiyi kapatır (T-068 · AC-4.1.5-04): Yayında → Kapalı. Kısa kod `public_selections`'tan
+ * düştüğü için bağlantılar anında kapanır; süren sunum aynı işlemde biter (divizyon-veri #221).
+ */
+export async function closeSelection(
+  selectionId: string,
+  updatedAt: string,
+): Promise<SelectionStatusActionResult> {
+  const result = await runProductAction("close_selection", selectionId, updatedAt, [], (db) =>
+    db.rpc("close_selection", { p_id: selectionId, p_updated_at: updatedAt }),
+  );
+  if (result.ok) revalidatePath("/review/selections");
+  return result;
+}
+
+/**
+ * Yayında seçkinin QR kodu, baskı için PNG (T-068 · AC-4.1.5-02). PNG sunucuda `qr_png` ile üretilir;
+ * QR `?via=qr` taşır. Kısa kod yalnızca Yayında seçkide okunur; değilse PNG üretilmez.
+ */
+export async function getSelectionQrPng(selectionId: string): Promise<SelectionQrPngResult> {
+  if (!(await isProgramTeam())) return { ok: false, error: PROGRAM_TEAM_REQUIRED };
+  if (!isUuid(selectionId)) return { ok: false, error: INVALID_FORM_ERROR };
+
+  const link = await get_short_link_for_selection(selectionId);
+  if (!link) return { ok: false, error: SELECTION_QR_UNAVAILABLE };
+  const png = await qr_png(qr_link_url(link.url));
+  return { ok: true, code: link.code, png_base64: png.toString("base64") };
 }

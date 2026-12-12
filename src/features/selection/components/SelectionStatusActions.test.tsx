@@ -1,0 +1,153 @@
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  SELECTION_CLOSED,
+  SELECTION_HINT_MESSAGES,
+  SELECTION_PUBLISHED,
+  SELECTION_STALE_ERROR,
+  type SelectionStatus,
+} from "../types";
+import { SelectionStatusActions } from "./SelectionStatusActions";
+
+const { publishSelection, closeSelection } = vi.hoisted(() => ({
+  publishSelection: vi.fn(),
+  closeSelection: vi.fn(),
+}));
+vi.mock("../actions", () => ({ publishSelection, closeSelection }));
+
+// jsdom <dialog>.showModal/close desteklemez; yalnızca `open` özniteliğini taklit eder.
+beforeAll(() => {
+  HTMLDialogElement.prototype.showModal = function showModal() {
+    this.setAttribute("open", "");
+  };
+  HTMLDialogElement.prototype.close = function close() {
+    this.removeAttribute("open");
+  };
+});
+
+// Sentetik veri.
+const ID = "00000000-0000-4000-8000-0000000000aa";
+const VERSION = "2026-12-12T09:00:00.123456+00:00";
+const NEW_VERSION = "2026-12-12T09:05:00.654321+00:00";
+
+const onVersionChange = vi.fn();
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  publishSelection.mockResolvedValue({ ok: true, updated_at: NEW_VERSION });
+  closeSelection.mockResolvedValue({ ok: true, updated_at: NEW_VERSION });
+});
+
+function setup(
+  status: SelectionStatus,
+  {
+    productCount = 3,
+    unpublishedCount = 0,
+  }: { productCount?: number; unpublishedCount?: number } = {},
+) {
+  render(
+    <SelectionStatusActions
+      selectionId={ID}
+      title="Demo Günü seçkisi"
+      status={status}
+      version={VERSION}
+      onVersionChange={onVersionChange}
+      productCount={productCount}
+      unpublishedCount={unpublishedCount}
+    />,
+  );
+  return { user: userEvent.setup() };
+}
+
+describe("SelectionStatusActions (T-068)", () => {
+  it("Taslak seçki onayla yayımlanır; ekranın sürümü gider, yeni sürüm geri yazılır (AC-4.1.5-01)", async () => {
+    const { user } = setup("draft");
+
+    expect(screen.queryByRole("button", { name: "Kapat" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Yayınla" }));
+    const dialog = screen.getByRole("dialog", { name: "Seçkiyi yayınla" });
+    expect(dialog).toHaveTextContent("“Demo Günü seçkisi” Yayında olacak.");
+    expect(publishSelection).not.toHaveBeenCalled();
+
+    await user.click(within(dialog).getByRole("button", { name: "Yayınla" }));
+    expect(publishSelection).toHaveBeenCalledWith(ID, VERSION);
+    expect(onVersionChange).toHaveBeenCalledWith(NEW_VERSION);
+    expect(await screen.findByRole("status")).toHaveTextContent(SELECTION_PUBLISHED);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("'Vazgeç' yayımlamaz", async () => {
+    const { user } = setup("draft");
+    await user.click(screen.getByRole("button", { name: "Yayınla" }));
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Vazgeç" }));
+
+    expect(publishSelection).not.toHaveBeenCalled();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("yayında olmayan ürün varsa onayda sayısı ve uyarı görünür, yayımlama engellenmez (AC-4.1.5-01)", async () => {
+    const { user } = setup("draft", { unpublishedCount: 2 });
+    await user.click(screen.getByRole("button", { name: "Yayınla" }));
+    const dialog = screen.getByRole("dialog", { name: "Seçkiyi yayınla" });
+
+    expect(dialog).toHaveTextContent("2 ürün artık yayında değil.");
+    expect(dialog).toHaveTextContent("Ziyaretçiler bu ürünleri seçkide görmez.");
+    await user.click(within(dialog).getByRole("button", { name: "Yayınla" }));
+    expect(publishSelection).toHaveBeenCalledWith(ID, VERSION);
+  });
+
+  it("ürünsüz seçkide Yayınla pasiftir ve nedenini söyler (AC-4.1.5-01)", () => {
+    setup("draft", { productCount: 0 });
+    const button = screen.getByRole("button", { name: "Yayınla" });
+
+    expect(button).toBeDisabled();
+    expect(button).toHaveAccessibleDescription(SELECTION_HINT_MESSAGES.no_products);
+  });
+
+  it("sunucudan no_products gelirse aynı metin gösterilir", async () => {
+    publishSelection.mockResolvedValue({ ok: false, error: SELECTION_HINT_MESSAGES.no_products });
+    const { user } = setup("draft");
+    await user.click(screen.getByRole("button", { name: "Yayınla" }));
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Yayınla" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(SELECTION_HINT_MESSAGES.no_products);
+    expect(onVersionChange).not.toHaveBeenCalled();
+  });
+
+  it("Yayında seçki onayla kapatılır (AC-4.1.5-04)", async () => {
+    const { user } = setup("published");
+
+    expect(screen.queryByRole("button", { name: "Yayınla" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Kapat" }));
+    const dialog = screen.getByRole("dialog", { name: "Seçkiyi kapat" });
+    expect(dialog).toHaveTextContent("Kısa bağlantı ve QR kodları hemen çalışmayı bırakır");
+
+    await user.click(within(dialog).getByRole("button", { name: "Kapat" }));
+    expect(closeSelection).toHaveBeenCalledWith(ID, VERSION);
+    expect(await screen.findByRole("status")).toHaveTextContent(SELECTION_CLOSED);
+  });
+
+  it("Kapalı seçki yeniden yayımlanabilir (AC-4.1.5-04)", async () => {
+    const { user } = setup("closed");
+    await user.click(screen.getByRole("button", { name: "Yayınla" }));
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Yayınla" }));
+
+    expect(publishSelection).toHaveBeenCalledWith(ID, VERSION);
+  });
+
+  it("başka biri değiştirdiyse uyarı ve 'Güncel hali yükle' gösterilir (AC-4.1.3-05 kalıbı)", async () => {
+    closeSelection.mockResolvedValue({ ok: false, stale: true, error: SELECTION_STALE_ERROR });
+    const { user } = setup("published");
+    await user.click(screen.getByRole("button", { name: "Kapat" }));
+    await user.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Kapat" }));
+
+    expect(await screen.findByText(SELECTION_STALE_ERROR)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Güncel hali yükle" })).toBeInTheDocument();
+  });
+
+  it("Arşivdeki seçkide durum eylemi yoktur", () => {
+    setup("archived");
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  });
+});

@@ -1,13 +1,19 @@
 import "server-only";
 import { headers } from "next/headers";
-import { SELECTION_PAGE_PATH, SHORT_CODE_PATTERN, SHORT_LINK_PATH } from "./paths";
+import { createClient } from "@/lib/supabase/server";
+import { SELECTION_PAGE_PATH, SHORT_CODE_PATTERN, SHORT_LINK_PATH, UUID_PATTERN } from "./paths";
 import { synthetic } from "./synthetic";
 import type { AccessChannel, ShortCodeTarget } from "./types";
 
 /**
- * Kısa bağlantı adaptörü (T-076). Kod üretimi ve eşleme Elif'in T-068'inde / divizyon-veri'de;
- * burada aynı imzayla sentetik veriden okunur. Gerçeği gelince yalnızca bu dosya değişir.
- * Biçim: `<site>/s/<8 karakterlik kod>`; yol 11 karakter (25 sınırının altında).
+ * Kısa bağlantı adaptörü (T-076, T-068). Kodlar sunucuda üretilir (divizyon-veri #220, #221);
+ * uygulama kod üretmez. Biçim: `<site>/s/<8 karakterlik kod>`; yol 11 karakter (25 sınırının altında).
+ * - Seçki bağlantısı `public_selections`'tan, kod çözümü `resolve_selection_short_code`'dan okunur
+ *   (T-068).
+ * - Ürün bağlantısı şimdilik sentetiktir: tek çağıranı sentetik kimliklerle çalışan sahne
+ *   (`get_stage_data`). Sahne gerçek veriye geçince `selection_products.short_code`'dan okunacak
+ *   (Program Ekibi RLS ile okur, secki-sunum.md · Okuma).
+ * - Erişim sayımı (`follow_short_link`) şimdilik sentetiktir; gerçeği `record_selection_access`.
  */
 
 export type ShortLink = { code: string; url: string };
@@ -20,10 +26,26 @@ async function site_origin(): Promise<string> {
   return `${proto}://${host}`;
 }
 
+/**
+ * Seçkinin kısa bağlantısı (AC-4.1.5-02, -03). Kod yalnızca Yayında seçkide `public_selections`'ta
+ * görünür; Taslak, Kapalı, Arşiv ya da bilinmeyen seçkide `null` döner. Okunamazsa loglanır, `null`.
+ */
 export async function get_short_link_for_selection(
   selection_id: string,
 ): Promise<ShortLink | null> {
-  const code = synthetic.selection_by_id(selection_id)?.short_code;
+  if (!UUID_PATTERN.test(selection_id)) return null;
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .schema("marketplace")
+    .from("public_selections")
+    .select("short_code")
+    .eq("id", selection_id)
+    .maybeSingle();
+  if (error) {
+    console.error("[selection] public_selections:", error.code, error.message);
+    return null;
+  }
+  const code = data?.short_code;
   return code ? { code, url: `${await site_origin()}${SHORT_LINK_PATH(code)}` } : null;
 }
 
@@ -37,8 +59,31 @@ export async function get_short_link_for_product(
   return code ? { code, url: `${await site_origin()}${SHORT_LINK_PATH(code)}` } : null;
 }
 
+/**
+ * `/s/<kod>` çözümü (AC-4.1.5-03): `resolve_selection_short_code` (oturumsuz da çağrılır). Satır yoksa
+ * (Taslak ya da bilinmeyen kod) `null`.
+ * Kapalı seçkinin ve vitrinden kalkmış ürünün kodu veritabanından `selection_id` olmadan döner;
+ * gidilecek seçki sayfası bilinmediği için bunlar da şimdilik `null` sayılır ("Seçki bulunamadı").
+ * divizyon-veri kapalı seçkide kimliği döndürünce `available: false` yolu "erişime kapalı"yı gösterir.
+ */
 export async function resolve_short_code(code: string): Promise<ShortCodeTarget | null> {
-  return synthetic.resolve_code(code);
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .schema("marketplace")
+    .rpc("resolve_selection_short_code", { p_code: code });
+  if (error) {
+    console.error("[selection] resolve_selection_short_code:", error.code, error.message);
+    return null;
+  }
+  const row = data?.[0];
+  if (!row || !row.selection_id) return null;
+  if (row.kind !== "selection" && row.kind !== "product") return null;
+  return {
+    kind: row.kind,
+    available: row.available,
+    selection_id: row.selection_id,
+    product_slug: row.product_slug || null,
+  };
 }
 
 /** Etkinlik günü karşılaştırması için Europe/Istanbul takvim günü (YYYY-MM-DD). */

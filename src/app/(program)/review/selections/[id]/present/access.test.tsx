@@ -8,7 +8,10 @@ import PresentPage from "./page";
 
 const { createClient, rpc, requireUser } = vi.hoisted(() => {
   const rpc = vi.fn();
-  const createClient = vi.fn(async () => ({ schema: () => ({ rpc }) }));
+  // Seçki bağlantısı public_selections'tan okunur (T-068); sentetik seçki orada yok.
+  const maybeSingle = async () => ({ data: null, error: null });
+  const from = () => ({ select: () => ({ eq: () => ({ maybeSingle }) }) });
+  const createClient = vi.fn(async () => ({ schema: () => ({ rpc, from }) }));
   return { createClient, rpc, requireUser: vi.fn() };
 });
 

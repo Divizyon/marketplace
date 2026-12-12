@@ -7,13 +7,17 @@ import { Notice } from "@/shared/ui/Notice";
 import badge from "@/shared/ui/badge.module.css";
 import {
   isSelectionEditable,
+  SELECTION_SHARE_LOAD_FAILED,
   SELECTION_STATUS_LABELS,
   type SelectionCandidate,
   type SelectionDetailData,
   type SelectionProductItem,
+  type SelectionShareLink,
 } from "../types";
 import { SelectionEditForm } from "./SelectionEditForm";
 import { SelectionProductsEditor } from "./SelectionProductsEditor";
+import { SelectionSharePanel } from "./SelectionSharePanel";
+import { SelectionStatusActions } from "./SelectionStatusActions";
 import styles from "./SelectionDetail.module.css";
 
 type Props = {
@@ -23,6 +27,8 @@ type Props = {
   /** Ürün ekleme listesi (T-065): sunucuda `q` ile aranan yayındaki ürünler. */
   candidates: readonly SelectionCandidate[];
   query?: string;
+  /** Yayında seçkinin kısa bağlantısı ve QR'ı (T-068); diğer durumlarda ya da okunamazsa `null`. */
+  share?: SelectionShareLink | null;
 };
 
 export const ARCHIVED_LOCK_MESSAGE = "Bu seçki arşivde. Arşivdeki seçki düzenlenemez.";
@@ -32,13 +38,14 @@ export const ARCHIVED_LOCK_MESSAGE = "Bu seçki arşivde. Arşivdeki seçki düz
  * - Başlık, tarih, açıklama, durum, ürün sayısı ve son düzenleyen; ürünler sunum sırasıyla.
  * - Taslak, Yayında ve Kapalı seçkide başlık, açıklama ve tarih düzenlenir; ürün onayla çıkarılır.
  * - Arşivdeki seçki salt okunurdur: form ve ürün eylemleri gösterilmez (sunucu da reddeder).
- * Durum burada değişmez (ADR v8 §4.2); yayımlama, kapatma ve arşiv ayrı task'lardadır.
+ * - Yayımlama ve kapatma onayla yapılır; Yayında seçkide paylaşım paneli görünür (T-068 · AC-4.1.5).
+ *   Durum istemcide yazılmaz (ADR v8 §4.2): geçiş sunucuda, sonra sayfa sunucudan yeniden çizilir.
  *
  * Seçkinin sürümü (`updated_at`) yalnızca burada tutulur: bilgi formu ve ürün işlemleri her kayıtta
  * dönen yeni sürümü buraya yazar, sonraki kayıt onu gönderir. Böylece ürün ekleyen kullanıcı ardından
  * başlığı kaydettiğinde kendi değişikliği "başka biri değiştirdi" sayılmaz (AC-4.1.3-05).
  */
-export function SelectionDetail({ selection, items, candidates, query }: Props) {
+export function SelectionDetail({ selection, items, candidates, query, share = null }: Props) {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -86,6 +93,24 @@ export function SelectionDetail({ selection, items, candidates, query }: Props) 
           </dd>
         </div>
       </dl>
+
+      <SelectionStatusActions
+        selectionId={selection.id}
+        title={selection.title}
+        status={selection.status}
+        version={version}
+        onVersionChange={setVersion}
+        productCount={items.length}
+        unpublishedCount={items.filter((item) => item.unpublished).length}
+      />
+
+      {selection.status === "published" ? (
+        share ? (
+          <SelectionSharePanel selectionId={selection.id} share={share} />
+        ) : (
+          <Notice tone="error" title={SELECTION_SHARE_LOAD_FAILED} />
+        )
+      ) : null}
 
       {editable ? (
         <section className={styles.section} aria-labelledby="selection-edit-title">

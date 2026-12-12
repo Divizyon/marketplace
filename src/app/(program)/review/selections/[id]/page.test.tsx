@@ -4,18 +4,24 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import ReviewLayout from "../../layout";
 import SelectionPage from "./page";
 
-const { createClient, rpc, requireUser, notFound } = vi.hoisted(() => {
+const { createClient, rpc, maybeSingle, requireUser, notFound } = vi.hoisted(() => {
   const rpc = vi.fn();
-  const createClient = vi.fn(async () => ({ schema: () => ({ rpc }) }));
+  const maybeSingle = vi.fn();
+  const from = vi.fn(() => ({ select: () => ({ eq: () => ({ maybeSingle }) }) }));
+  const createClient = vi.fn(async () => ({ schema: () => ({ rpc, from }) }));
   const requireUser = vi.fn();
   const notFound = vi.fn(() => {
     throw new Error("NEXT_NOT_FOUND");
   });
-  return { createClient, rpc, requireUser, notFound };
+  return { createClient, rpc, maybeSingle, requireUser, notFound };
 });
 
 vi.mock("server-only", () => ({}));
 vi.mock("next/server", () => ({ connection: vi.fn(async () => {}) }));
+vi.mock("next/headers", () => ({
+  headers: async () =>
+    new Headers({ host: "marketplace.divizyon.dev", "x-forwarded-proto": "https" }),
+}));
 vi.mock("next/navigation", () => ({
   notFound,
   useRouter: () => ({ replace: vi.fn() }),
@@ -28,6 +34,9 @@ vi.mock("@/features/selection/actions", () => ({
   removeSelectionProduct: vi.fn(),
   reorderSelectionProducts: vi.fn(),
   setSelectionProductNote: vi.fn(),
+  publishSelection: vi.fn(),
+  closeSelection: vi.fn(),
+  getSelectionQrPng: vi.fn(),
 }));
 vi.mock("@/lib/auth/session", () => ({ requireUser }));
 vi.mock("@/lib/supabase/server", () => ({ createClient }));
@@ -80,6 +89,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.spyOn(console, "error").mockImplementation(() => {});
   requireUser.mockResolvedValue({ id: "seed-katilimci" });
+  maybeSingle.mockResolvedValue({ data: { short_code: "AB2CD3EF" }, error: null });
 });
 
 describe("Seçki detay ekranı (T-066)", () => {
@@ -120,6 +130,34 @@ describe("Seçki detay ekranı (T-066)", () => {
       p_limit: 20,
       p_offset: 0,
     });
+  });
+
+  it("Yayında seçkide kısa bağlantı public_selections'tan okunur; ekranda işaretsiz, QR'da ?via=qr (T-068 · AC-4.1.5-02)", async () => {
+    respond({
+      get_selection: { data: [SELECTION_ROW], error: null },
+      list_selection_products: { data: [PRODUCT_ROW], error: null },
+      list_selection_candidates: { data: [], error: null },
+    });
+    const { html, onError } = await render(SELECTION_ID);
+
+    expect(onError).not.toHaveBeenCalled();
+    expect(html).toContain("marketplace.divizyon.dev/s/AB2CD3EF");
+    expect(html).not.toContain("via=qr");
+    expect(html).toContain("<svg");
+    expect(html).toContain("Kapat");
+  });
+
+  it("Taslak seçkide kısa bağlantı okunmaz, paylaşım paneli yoktur (T-068 · AC-4.1.5-03)", async () => {
+    respond({
+      get_selection: { data: [{ ...SELECTION_ROW, status: "draft" }], error: null },
+      list_selection_products: { data: [PRODUCT_ROW], error: null },
+      list_selection_candidates: { data: [], error: null },
+    });
+    const { html } = await render(SELECTION_ID);
+
+    expect(maybeSingle).not.toHaveBeenCalled();
+    expect(html).not.toContain("/s/AB2CD3EF");
+    expect(html).toContain("Yayınla");
   });
 
   it("seçki yoksa 404 verir", async () => {
