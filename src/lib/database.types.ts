@@ -727,6 +727,293 @@ export type Database = {
         }
         Relationships: []
       }
+      selection_access_counts: {
+        Row: {
+          channel: string
+          count: number
+          day: string
+          id: number
+          product_id: string | null
+          selection_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          channel: string
+          count?: number
+          day: string
+          id?: never
+          product_id?: string | null
+          selection_id: string
+        }
+        Update: {
+          channel?: string
+          count?: number
+          day?: string
+          id?: never
+          product_id?: string | null
+          selection_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "selection_access_counts_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "pizle_marketplace_v1"
+            referencedColumns: ["product_id"]
+          },
+          {
+            foreignKeyName: "selection_access_counts_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "selection_access_counts_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "public_products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "selection_access_counts_selection_id_fkey"
+            columns: ["selection_id"]
+            isOneToOne: false
+            referencedRelation: "public_selections"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "selection_access_counts_selection_id_fkey"
+            columns: ["selection_id"]
+            isOneToOne: false
+            referencedRelation: "selections"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      selection_activity_log: {
+        Row: {
+          action: string
+          actor_id: string
+          created_at: string
+          details: Json | null
+          id: number
+          selection_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          actor_id: string
+          created_at?: string
+          details?: Json | null
+          id?: never
+          selection_id: string
+        }
+        Update: {
+          action?: string
+          actor_id?: string
+          created_at?: string
+          details?: Json | null
+          id?: never
+          selection_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "selection_activity_log_selection_id_fkey"
+            columns: ["selection_id"]
+            isOneToOne: false
+            referencedRelation: "public_selections"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "selection_activity_log_selection_id_fkey"
+            columns: ["selection_id"]
+            isOneToOne: false
+            referencedRelation: "selections"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      selection_presentations: {
+        Row: {
+          current_product_id: string | null
+          is_rehearsal: boolean
+          phase: string
+          presented_product_ids: string[]
+          selection_id: string
+          started_at: string
+          updated_at: string
+          updated_by: string
+        }
+        ComputedFields: never
+        Insert: {
+          current_product_id?: string | null
+          is_rehearsal: boolean
+          phase?: string
+          presented_product_ids?: string[]
+          selection_id: string
+          started_at?: string
+          updated_at?: string
+          updated_by: string
+        }
+        Update: {
+          current_product_id?: string | null
+          is_rehearsal?: boolean
+          phase?: string
+          presented_product_ids?: string[]
+          selection_id?: string
+          started_at?: string
+          updated_at?: string
+          updated_by?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "selection_presentations_current_product_id_fkey"
+            columns: ["current_product_id"]
+            isOneToOne: false
+            referencedRelation: "pizle_marketplace_v1"
+            referencedColumns: ["product_id"]
+          },
+          {
+            foreignKeyName: "selection_presentations_current_product_id_fkey"
+            columns: ["current_product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "selection_presentations_current_product_id_fkey"
+            columns: ["current_product_id"]
+            isOneToOne: false
+            referencedRelation: "public_products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "selection_presentations_selection_id_fkey"
+            columns: ["selection_id"]
+            isOneToOne: true
+            referencedRelation: "public_selections"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "selection_presentations_selection_id_fkey"
+            columns: ["selection_id"]
+            isOneToOne: true
+            referencedRelation: "selections"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      selection_products: {
+        Row: {
+          added_at: string
+          added_by: string
+          note: string | null
+          position: number
+          product_id: string
+          selection_id: string
+          short_code: string
+        }
+        ComputedFields: never
+        Insert: {
+          added_at?: string
+          added_by: string
+          note?: string | null
+          position: number
+          product_id: string
+          selection_id: string
+          short_code?: string
+        }
+        Update: {
+          added_at?: string
+          added_by?: string
+          note?: string | null
+          position?: number
+          product_id?: string
+          selection_id?: string
+          short_code?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "selection_products_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "pizle_marketplace_v1"
+            referencedColumns: ["product_id"]
+          },
+          {
+            foreignKeyName: "selection_products_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "selection_products_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "public_products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "selection_products_selection_id_fkey"
+            columns: ["selection_id"]
+            isOneToOne: false
+            referencedRelation: "public_selections"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "selection_products_selection_id_fkey"
+            columns: ["selection_id"]
+            isOneToOne: false
+            referencedRelation: "selections"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      selections: {
+        Row: {
+          created_at: string
+          created_by: string
+          description: string | null
+          event_date: string
+          id: string
+          previous_status: string | null
+          short_code: string
+          status: string
+          title: string
+          updated_at: string
+          updated_by: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by: string
+          description?: string | null
+          event_date: string
+          id?: string
+          previous_status?: string | null
+          short_code: string
+          status?: string
+          title: string
+          updated_at?: string
+          updated_by: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          description?: string | null
+          event_date?: string
+          id?: string
+          previous_status?: string | null
+          short_code?: string
+          status?: string
+          title?: string
+          updated_at?: string
+          updated_by?: string
+        }
+        Relationships: []
+      }
       sources: {
         Row: {
           code: string
@@ -1177,6 +1464,79 @@ export type Database = {
           },
         ]
       }
+      public_selection_products: {
+        Row: {
+          position: number | null
+          product_id: string | null
+          selection_id: string | null
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "selection_products_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "pizle_marketplace_v1"
+            referencedColumns: ["product_id"]
+          },
+          {
+            foreignKeyName: "selection_products_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "selection_products_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "public_products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "selection_products_selection_id_fkey"
+            columns: ["selection_id"]
+            isOneToOne: false
+            referencedRelation: "public_selections"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "selection_products_selection_id_fkey"
+            columns: ["selection_id"]
+            isOneToOne: false
+            referencedRelation: "selections"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      public_selections: {
+        Row: {
+          description: string | null
+          event_date: string | null
+          id: string | null
+          short_code: string | null
+          title: string | null
+          updated_at: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          description?: string | null
+          event_date?: string | null
+          id?: string | null
+          short_code?: string | null
+          title?: string | null
+          updated_at?: string | null
+        }
+        Update: {
+          description?: string | null
+          event_date?: string | null
+          id?: string | null
+          short_code?: string | null
+          title?: string | null
+          updated_at?: string | null
+        }
+        Relationships: []
+      }
       public_showcase_sprints: {
         Row: {
           ends_on: string | null
@@ -1210,6 +1570,15 @@ export type Database = {
         }
         Returns: undefined
       }
+      add_selection_product: {
+        Args: {
+          p_note?: string
+          p_product_id: string
+          p_selection_id: string
+          p_updated_at: string
+        }
+        Returns: string
+      }
       apply_product_revision: {
         Args: { p_revision_id: string }
         Returns: undefined
@@ -1224,6 +1593,10 @@ export type Database = {
       }
       archive_product: {
         Args: { p_product_id: string; p_updated_at: string }
+        Returns: string
+      }
+      archive_selection: {
+        Args: { p_id: string; p_updated_at: string }
         Returns: string
       }
       assert_approval_link_proof: {
@@ -1243,6 +1616,14 @@ export type Database = {
         Args: { p_product_id: string }
         Returns: undefined
       }
+      assert_selection_fields: {
+        Args: { p_description: string; p_event_date: string; p_title: string }
+        Returns: undefined
+      }
+      assert_selection_permission: {
+        Args: { p_action: string }
+        Returns: string
+      }
       assert_started_sprint: {
         Args: { p_sprint_id: number }
         Returns: undefined
@@ -1258,6 +1639,24 @@ export type Database = {
         Returns: undefined
       }
       check_video_url: { Args: { p_video_url: string }; Returns: undefined }
+      close_selection: {
+        Args: { p_id: string; p_updated_at: string }
+        Returns: string
+      }
+      copy_selection: {
+        Args: {
+          p_event_date: string
+          p_id?: string
+          p_source_id: string
+          p_title: string
+        }
+        Returns: {
+          copied_count: number
+          id: string
+          skipped_count: number
+          updated_at: string
+        }[]
+      }
       create_draft_product: {
         Args: {
           p_category: string
@@ -1280,8 +1679,24 @@ export type Database = {
           updated_at: string
         }[]
       }
+      create_selection: {
+        Args: {
+          p_description: string
+          p_event_date: string
+          p_id?: string
+          p_title: string
+        }
+        Returns: {
+          id: string
+          updated_at: string
+        }[]
+      }
       delete_draft_product: {
         Args: { p_id: string; p_updated_at: string }
+        Returns: string
+      }
+      end_selection_presentation: {
+        Args: { p_selection_id: string; p_updated_at: string }
         Returns: string
       }
       fill_product_missing_info: {
@@ -1297,6 +1712,10 @@ export type Database = {
           updated_at: string
         }[]
       }
+      generate_selection_short_code: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
       get_product_notification_recipients: {
         Args: { p_product_id: string }
         Returns: {
@@ -1311,6 +1730,46 @@ export type Database = {
         Returns: {
           is_marked: boolean
           published_before_program: boolean
+        }[]
+      }
+      get_selection: {
+        Args: { p_id: string }
+        Returns: {
+          description: string
+          event_date: string
+          id: string
+          short_code: string
+          status: string
+          title: string
+          updated_at: string
+          updated_by_name: string
+        }[]
+      }
+      get_selection_access_stats: {
+        Args: { p_selection_id: string }
+        Returns: {
+          after_event: number
+          before_event: number
+          event_day: number
+          name: string
+          product_id: string
+          qr: number
+          selection_page: number
+          short_link: number
+          total: number
+        }[]
+      }
+      get_selection_viewer: {
+        Args: { p_selection_id: string }
+        Returns: {
+          current_product: Json
+          event_date: string
+          phase: string
+          products: Json
+          remaining_count: number
+          selection_id: string
+          title: string
+          version: string
         }[]
       }
       image_path_product_id: { Args: { p_name: string }; Returns: string }
@@ -1352,6 +1811,48 @@ export type Database = {
           updated_at: string
         }[]
       }
+      list_selection_candidates: {
+        Args: { p_limit?: number; p_offset?: number; p_q?: string }
+        Returns: {
+          cover_path: string
+          id: string
+          maturity: string
+          name: string
+          team_name: string
+        }[]
+      }
+      list_selection_products: {
+        Args: { p_id: string }
+        Returns: {
+          cover_path: string
+          is_public: boolean
+          maturity: string
+          name: string
+          note: string
+          position: number
+          product_id: string
+          team_name: string
+        }[]
+      }
+      list_selections: {
+        Args: {
+          p_from?: string
+          p_limit?: number
+          p_offset?: number
+          p_q?: string
+          p_statuses?: string[]
+          p_to?: string
+        }
+        Returns: {
+          event_date: string
+          id: string
+          product_count: number
+          status: string
+          title: string
+          unpublished_count: number
+          updated_at: string
+        }[]
+      }
       lock_editable_product_content: {
         Args: { p_product_id: string }
         Returns: boolean
@@ -1359,6 +1860,10 @@ export type Database = {
       lock_product_team: {
         Args: { p_owner_only: boolean; p_product_id: string }
         Returns: string
+      }
+      lock_selection: {
+        Args: { p_id: string; p_statuses: string[]; p_updated_at: string }
+        Returns: boolean
       }
       normalize_revision_sprint: {
         Args: { p_changes: Json; p_product_id: string; p_require: boolean }
@@ -1380,6 +1885,10 @@ export type Database = {
         }
         Returns: string
       }
+      publish_selection: {
+        Args: { p_id: string; p_updated_at: string }
+        Returns: string
+      }
       record_link_check: {
         Args: {
           p_link_type: string
@@ -1388,6 +1897,14 @@ export type Database = {
           p_url: string
         }
         Returns: string
+      }
+      record_selection_access: {
+        Args: {
+          p_channel: string
+          p_product_id: string
+          p_selection_id: string
+        }
+        Returns: boolean
       }
       reject_product: {
         Args: {
@@ -1411,9 +1928,34 @@ export type Database = {
         Args: { p_product_id: string; p_user_id: string }
         Returns: undefined
       }
+      remove_selection_product: {
+        Args: {
+          p_product_id: string
+          p_selection_id: string
+          p_updated_at: string
+        }
+        Returns: string
+      }
       reorder_product_images: {
         Args: { p_ordered_ids: string[]; p_product_id: string }
         Returns: boolean
+      }
+      reorder_selection_products: {
+        Args: {
+          p_product_ids: string[]
+          p_selection_id: string
+          p_updated_at: string
+        }
+        Returns: string
+      }
+      resolve_selection_short_code: {
+        Args: { p_code: string }
+        Returns: {
+          available: boolean
+          kind: string
+          product_slug: string
+          selection_id: string
+        }[]
       }
       revision_fields: { Args: Record<PropertyKey, never>; Returns: string[] }
       save_product_links: {
@@ -1449,12 +1991,38 @@ export type Database = {
         }
         Returns: boolean
       }
+      set_selection_presentation_state: {
+        Args: {
+          p_phase: string
+          p_product_id: string
+          p_selection_id: string
+          p_updated_at: string
+        }
+        Returns: string
+      }
+      set_selection_product_note: {
+        Args: {
+          p_note: string
+          p_product_id: string
+          p_selection_id: string
+          p_updated_at: string
+        }
+        Returns: string
+      }
+      start_selection_presentation: {
+        Args: { p_selection_id: string; p_updated_at: string }
+        Returns: string
+      }
       submit_product: {
         Args: { p_product_id: string; p_updated_at: string }
         Returns: string
       }
       submit_product_revision: {
         Args: { p_revision_id: string; p_updated_at: string }
+        Returns: string
+      }
+      touch_selection: {
+        Args: { p_id: string; p_user: string }
         Returns: string
       }
       transfer_product_ownership: {
@@ -1465,8 +2033,22 @@ export type Database = {
         }
         Returns: boolean
       }
+      transition_selection: {
+        Args: {
+          p_action: string
+          p_from: string[]
+          p_id: string
+          p_to: string
+          p_updated_at: string
+        }
+        Returns: string
+      }
       unarchive_product: {
         Args: { p_product_id: string; p_updated_at: string }
+        Returns: string
+      }
+      unarchive_selection: {
+        Args: { p_id: string; p_updated_at: string }
         Returns: string
       }
       unpublish_product: {
@@ -1500,6 +2082,16 @@ export type Database = {
           p_user_id: string
         }
         Returns: undefined
+      }
+      update_selection: {
+        Args: {
+          p_description: string
+          p_event_date: string
+          p_id: string
+          p_title: string
+          p_updated_at: string
+        }
+        Returns: string
       }
       withdraw_product_revision: {
         Args: { p_revision_id: string }
