@@ -32,6 +32,7 @@ const OPTIONS: FilterOptions = {
   source: [],
   technology: [],
   sprint: [],
+  period: [],
 };
 
 const ROW: PublishedRow = {

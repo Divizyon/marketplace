@@ -29,12 +29,15 @@ type Query = {
   eq: (column: string, value: unknown) => Query;
   in: (column: string, values: unknown[]) => Query;
   order: (column: string, options?: object) => Query;
+  not: (column: string, operator: string, value: unknown) => Promise<unknown>;
 };
 const query = {
   select: vi.fn<Query["select"]>().mockReturnThis(),
   eq: vi.fn<Query["eq"]>().mockReturnThis(),
   in: vi.fn<Query["in"]>().mockReturnThis(),
   order: vi.fn().mockReturnThis(),
+  // Dönem başına ürün sayısı sorgusu (listShowcaseFilterOptions) `not` ile biter.
+  not: vi.fn<Query["not"]>(),
   limit,
   maybeSingle,
 };
@@ -42,6 +45,12 @@ const from = vi.fn(() => query);
 const rpc = vi.fn();
 const schema = vi.fn(() => ({ from, rpc }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({ schema }) }));
+
+// Dönem listesi ortak modülden gelir (T-093); kendi testleri oradadır.
+const listPeriods = vi.fn();
+vi.mock("@/shared/periods/queries", () => ({
+  listPeriods: (...args: unknown[]) => listPeriods(...args),
+}));
 
 const PRODUCT_ID = "00000000-0000-4000-8000-000000000001";
 
@@ -53,6 +62,7 @@ const EMPTY_QUERY: ShowcaseQuery = {
   source: [],
   technology: [],
   sprint: [],
+  period: [],
   sort: "newest",
   page: 1,
 };
@@ -70,6 +80,8 @@ const rows = (n: number) =>
 beforeEach(() => {
   vi.clearAllMocks();
   vi.spyOn(console, "error").mockImplementation(() => {});
+  query.not.mockResolvedValue({ data: [], error: null });
+  listPeriods.mockResolvedValue({ ok: true, data: [] });
 });
 
 afterEach(() => {
@@ -90,6 +102,7 @@ describe("listPublishedProducts", () => {
       p_sources: [],
       p_technologies: [],
       p_sprints: [],
+      p_periods: [],
       p_sort: "newest",
       p_limit: 13,
       p_offset: 0,
@@ -107,6 +120,7 @@ describe("listPublishedProducts", () => {
       source: ["hackathon"],
       technology: ["react", "next_js"],
       sprint: ["12", "7"],
+      period: ["00000000-0000-4000-8000-0000000000a1"],
       sort: "name",
       page: 1,
     };
@@ -120,6 +134,7 @@ describe("listPublishedProducts", () => {
       p_sources: ["hackathon"],
       p_technologies: ["react", "next_js"],
       p_sprints: [12, 7],
+      p_periods: ["00000000-0000-4000-8000-0000000000a1"],
       p_sort: "name",
       p_limit: 13,
       p_offset: 0,
@@ -150,6 +165,7 @@ describe("listPublishedProducts", () => {
       source: [],
       technology: [],
       sprint: [],
+      period: [],
       sort: "name",
       page: 1,
     });
@@ -288,6 +304,12 @@ describe("listShowcaseCategories", () => {
 });
 
 describe("listShowcaseFilterOptions", () => {
+  /** Beş boş sözlük ve boş sprint listesi (sprint sorgusu iki sıralama alır). */
+  function emptyDictionariesAndSprints() {
+    for (let i = 0; i < 5; i++) query.order.mockResolvedValueOnce({ data: [], error: null });
+    query.order.mockReturnValueOnce(query).mockResolvedValueOnce({ data: [], error: null });
+  }
+
   it("beş sözlüğü sözlük sırasıyla, sprintleri en yeniden eskiye okur ve seçeneklere çevirir", async () => {
     query.order
       .mockResolvedValueOnce({ data: [{ code: "web", label: "Web" }], error: null })
@@ -319,6 +341,7 @@ describe("listShowcaseFilterOptions", () => {
           { value: "12", label: "Sprint 3" },
           { value: "7", label: "Sprint 2" },
         ],
+        period: [],
       },
     });
     expect(from.mock.calls).toEqual([
@@ -328,6 +351,7 @@ describe("listShowcaseFilterOptions", () => {
       ["sources"],
       ["technologies"],
       ["public_showcase_sprints"],
+      ["public_products"],
     ]);
     expect(query.select).toHaveBeenCalledWith("code, label");
     expect(query.select).toHaveBeenCalledWith("id, name");
@@ -336,6 +360,73 @@ describe("listShowcaseFilterOptions", () => {
       ["starts_on", { ascending: false }],
       ["id", { ascending: false }],
     ]);
+  });
+
+  it("dönemleri en yeniden eskiye, Yayında ürün sayısıyla verir; ürünü olmayanı gizler (T-095)", async () => {
+    emptyDictionariesAndSprints();
+    listPeriods.mockResolvedValue({
+      ok: true,
+      data: [
+        {
+          id: "00000000-0000-4000-8000-0000000000a1",
+          name: "2026",
+          starts_on: "2026-01-01",
+          ends_on: "2026-12-31",
+          is_current: true,
+        },
+        {
+          id: "00000000-0000-4000-8000-0000000000a2",
+          name: "2025",
+          starts_on: "2025-01-01",
+          ends_on: "2025-12-31",
+          is_current: false,
+        },
+        {
+          id: "00000000-0000-4000-8000-0000000000a3",
+          name: "2024",
+          starts_on: "2024-01-01",
+          ends_on: "2024-12-31",
+          is_current: false,
+        },
+      ],
+    });
+    query.not.mockResolvedValue({
+      data: [
+        { period_id: "00000000-0000-4000-8000-0000000000a2" },
+        { period_id: "00000000-0000-4000-8000-0000000000a1" },
+        { period_id: "00000000-0000-4000-8000-0000000000a2" },
+        { period_id: null },
+        { period_id: "silinmis-donem" },
+      ],
+      error: null,
+    });
+
+    const result = await listShowcaseFilterOptions();
+
+    expect(result.ok && result.data.period).toEqual([
+      { value: "00000000-0000-4000-8000-0000000000a1", label: "2026", count: 1 },
+      { value: "00000000-0000-4000-8000-0000000000a2", label: "2025", count: 2 },
+    ]);
+    expect(query.select).toHaveBeenCalledWith("period_id");
+    expect(query.eq).toHaveBeenCalledWith("status", "published");
+    expect(query.not).toHaveBeenCalledWith("period_id", "is", null);
+  });
+
+  it("dönemler ya da sayıları okunamazsa kullanıcı mesajı döner (T-095)", async () => {
+    emptyDictionariesAndSprints();
+    listPeriods.mockResolvedValue({ ok: false, error: "Dönem listesi şu an okunamadı." });
+    await expect(listShowcaseFilterOptions()).resolves.toEqual({
+      ok: false,
+      error: "Filtreler şu an yüklenemiyor.",
+    });
+
+    emptyDictionariesAndSprints();
+    listPeriods.mockResolvedValue({ ok: true, data: [] });
+    query.not.mockResolvedValue({ data: null, error: { message: "permission denied" } });
+    await expect(listShowcaseFilterOptions()).resolves.toEqual({
+      ok: false,
+      error: "Filtreler şu an yüklenemiyor.",
+    });
   });
 
   it("sprintler okunamazsa kullanıcı mesajı döner", async () => {

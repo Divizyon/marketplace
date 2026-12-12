@@ -19,6 +19,7 @@ function grid(category: string[] = []): ShowcaseGridData {
       source: [],
       technology: [],
       sprint: [],
+      period: [],
     },
     query: {
       q: "",
@@ -28,6 +29,7 @@ function grid(category: string[] = []): ShowcaseGridData {
       source: [],
       technology: [],
       sprint: [],
+      period: [],
       sort: "newest",
       page: 1,
     },

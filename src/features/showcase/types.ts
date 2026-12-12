@@ -20,17 +20,23 @@ export type ShowcaseProduct = {
  */
 export type ShowcaseLink = ProductDetailLink & { link_type: LinkType; label: string };
 
-/** Vitrin filtreleri (US-3.4.1). Sprint'in değerleri sözlük kodu değil, sprint kimliğidir. */
-export type FilterKey = "category" | "maturity" | "platform" | "source" | "technology" | "sprint";
+/**
+ * Vitrin filtreleri (US-3.4.1, US-6.4.1). Sprint'in değerleri sözlük kodu değil, sprint kimliğidir;
+ * dönemin değerleri dönem kimliğidir (`public_periods.id`, uuid).
+ */
+export type FilterKey =
+  "category" | "maturity" | "platform" | "source" | "technology" | "sprint" | "period";
 
 /** Sıralama seçenekleri (AC-3.4.1-01): En Yeni, Son Güncellenen, Ada Göre (A–Z). */
 export type SortKey = "newest" | "updated" | "name";
 
-export type FilterOption = { value: string; label: string };
+/** `count`: seçenekteki Yayında ürün sayısı; yalnızca dönem seçeneklerinde vardır (AC-6.4.1). */
+export type FilterOption = { value: string; label: string; count?: number };
 
 /**
  * Filtre seçenekleri; marketplace sözlük tablolarından, sözlükteki sırayla gelir. Sprint seçenekleri
- * `public_showcase_sprints` görünümünden, en yeni sprint önce gelir.
+ * `public_showcase_sprints` görünümünden, en yeni sprint önce gelir. Dönem seçenekleri
+ * `public_periods` görünümünden, en yeni dönem önce ve yalnızca Yayında ürünü olanlar gelir.
  */
 export type FilterOptions = Record<FilterKey, FilterOption[]>;
 

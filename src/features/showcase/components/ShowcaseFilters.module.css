@@ -120,6 +120,16 @@
   border-radius: var(--radius-full);
   background: var(--color-accent);
 }
+/*
+ * Seçenekteki ürün sayısı (dönem, AC-6.4.1): ikincil ve küçük, kategori kartındaki ürün sayısıyla
+ * aynı ölçü (DESIGN.md · Kategori paneli: `--text-caption`, ikincil).
+ */
+.count {
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+  font-weight: 500;
+}
+
 .chip:has(input:focus-visible) {
   outline: 2px solid var(--color-brand);
   outline-offset: 2px;

@@ -27,6 +27,7 @@ function categoryHref(category: string): string {
     source: [],
     technology: [],
     sprint: [],
+    period: [],
   });
 }
 

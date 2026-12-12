@@ -2,6 +2,7 @@ import "server-only";
 import { cache } from "react";
 import type { Database } from "@/lib/database.types";
 import { createClient } from "@/lib/supabase/server";
+import { listPeriods } from "@/shared/periods/queries";
 import type {
   ProductDetailImage,
   ProductDetailMember,
@@ -52,6 +53,7 @@ const NO_FILTER: ShowcaseQuery = {
   source: [],
   technology: [],
   sprint: [],
+  period: [],
   sort: DEFAULT_SORT,
   page: 1,
 };
@@ -68,6 +70,9 @@ const NO_FILTER: ShowcaseQuery = {
  *   yalnızca sonraki sayfanın varlığını gösterir ve listeye girmez.
  * - Sprint filtresinde yalnızca kaynağı Sprint case olan ürünler eşleşir (PO kararı 10 Ara); kural
  *   fonksiyondadır.
+ * - Dönem filtresi (`p_periods`, AC-6.4.1) aynı kurala uyar. "En Yeni" sıralaması önce dönemin
+ *   başlangıcına, sonra yayın tarihine göre yeniden eskiyedir; dönemi olmayan ürünler sonda kalır
+ *   (PO kararı 12 Ara). Kural fonksiyondadır (divizyon-veri#236).
  * Fonksiyon yalnızca vitrin görünümlerini okur; arşiv, taslak ve silinmiş ürün dönmez.
  * Filtre değerleri ve arama metni çağırana gelmeden doğrulanmıştır (filters.ts · parseShowcaseQuery).
  */
@@ -104,6 +109,7 @@ export async function fetchPublishedRows(query: ShowcaseQuery): Promise<Result<P
     p_technologies: query.technology,
     // Adresteki sprint kimlikleri metindir; fonksiyon bigint[] bekler.
     p_sprints: query.sprint.map(Number),
+    p_periods: query.period,
     p_sort: query.sort,
     p_limit: PAGE_SIZE + 1,
     p_offset: offset,
@@ -173,11 +179,16 @@ const DICTIONARY_KEYS = Object.keys(DICTIONARIES) as (keyof typeof DICTIONARIES)
  * Sprint seçenekleri sözlük değildir: `public_showcase_sprints` görünümü aktif ve geçmiş (başlamış)
  * sprintleri verir, `ortak.sprints`'i ziyaretçi okuyamaz. Sıra PO kararıdır (10 Ara): en yeni sprint
  * önce (`starts_on`), aynı gün başlayanlarda kimlik.
+ *
+ * Dönem seçenekleri (AC-6.4.1) `public_periods`'tan en yeni dönem önce gelir; yanında dönemdeki
+ * Yayında ürün sayısı durur, ürünü olmayan dönem gösterilmez. Sayı `public_products`'taki Yayında
+ * satırlardan hesaplanır (Tech Lead kararı: ayrı sayı kolonu yok; görünüm arşivliyi de döndürür,
+ * o yüzden durum süzülür).
  */
 export async function listShowcaseFilterOptions(): Promise<Result<FilterOptions>> {
   const supabase = await createClient();
   const db = supabase.schema("marketplace");
-  const [results, sprints] = await Promise.all([
+  const [results, sprints, periodProducts, periods] = await Promise.all([
     Promise.all(
       DICTIONARY_KEYS.map((key) =>
         db.from(DICTIONARIES[key]).select("code, label").order("position"),
@@ -188,13 +199,21 @@ export async function listShowcaseFilterOptions(): Promise<Result<FilterOptions>
       .select("id, name")
       .order("starts_on", { ascending: false })
       .order("id", { ascending: false }),
+    db
+      .from("public_products")
+      .select("period_id")
+      .eq("status", "published")
+      .not("period_id", "is", null),
+    listPeriods(supabase),
   ]);
 
-  const failed = [...results, sprints].find((r) => r.error);
+  const failed = [...results, sprints, periodProducts].find((r) => r.error);
   if (failed?.error) {
     console.error("[showcase] listShowcaseFilterOptions:", failed.error.message);
     return fail("Filtreler şu an yüklenemiyor.");
   }
+  // listPeriods hatayı kendisi loglar.
+  if (!periods.ok) return fail("Filtreler şu an yüklenemiyor.");
 
   const toOptions = (rows: { code: string; label: string }[] | null): FilterOption[] =>
     (rows ?? []).map((r) => ({ value: r.code, label: r.label }));
@@ -203,7 +222,15 @@ export async function listShowcaseFilterOptions(): Promise<Result<FilterOptions>
   const sprint = (sprints.data ?? []).flatMap((r) =>
     r.id === null || !r.name ? [] : [{ value: String(r.id), label: r.name }],
   );
-  return ok({ category, maturity, platform, source, technology, sprint });
+  const counts = new Map<string, number>();
+  for (const { period_id } of periodProducts.data ?? []) {
+    if (period_id) counts.set(period_id, (counts.get(period_id) ?? 0) + 1);
+  }
+  const period = periods.data.flatMap(({ id, name }) => {
+    const count = counts.get(id) ?? 0;
+    return count > 0 ? [{ value: id, label: name, count }] : [];
+  });
+  return ok({ category, maturity, platform, source, technology, sprint, period });
 }
 
 /**
