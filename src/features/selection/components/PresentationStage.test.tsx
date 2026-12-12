@@ -4,8 +4,17 @@ import type { StageData, StageProduct } from "../queries";
 import type { SelectionStatus } from "../types";
 import { IDLE_HIDE_MS, PresentationStage, RETRY_MS } from "./PresentationStage";
 
-const { save, push } = vi.hoisted(() => ({ save: vi.fn(), push: vi.fn() }));
-vi.mock("../presentation-actions", () => ({ save_presentation_state: save }));
+const { start, save, end, push } = vi.hoisted(() => ({
+  start: vi.fn(),
+  save: vi.fn(),
+  end: vi.fn(),
+  push: vi.fn(),
+}));
+vi.mock("../presentation-actions", () => ({
+  save_presentation_start: start,
+  save_presentation_state: save,
+  save_presentation_end: end,
+}));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
 
 const posted: unknown[] = [];
@@ -29,7 +38,12 @@ beforeAll(() => {
 
 beforeEach(() => {
   posted.length = 0;
-  save.mockReset().mockResolvedValue({ ok: true });
+  start.mockReset().mockResolvedValue({
+    ok: true,
+    snapshot: { version: "v1", started_at: "2026-12-14T09:55:00.000Z", state: {} },
+  });
+  save.mockReset().mockResolvedValue({ ok: true, version: "v2" });
+  end.mockReset().mockResolvedValue({ ok: true, version: "v3" });
   push.mockReset();
 });
 
@@ -92,7 +106,8 @@ describe("PresentationStage", () => {
     expect(screen.getByRole("heading", { name: "Demo Day" })).toBeInTheDocument();
     expect(screen.queryByText(/\/ 3/)).not.toBeInTheDocument();
     await act(async () => {});
-    expect(save).toHaveBeenCalledWith("s1", { phase: "opening", current_product_id: null });
+    expect(start).toHaveBeenCalledWith("s1", null);
+    expect(save).toHaveBeenCalledWith("s1", "v1", "opening", null);
   });
 
   it("sağ ok, Page Down ve boşluk ileri; sol ok ve Page Up geri götürür (AC-4.2.2-01)", () => {
@@ -173,21 +188,22 @@ describe("PresentationStage", () => {
 
   it("sunucu yazımı başarısızsa sahne değişir, son durum yeniden denenir", async () => {
     vi.useFakeTimers();
-    save.mockRejectedValueOnce(new Error("ağ yok")).mockResolvedValue({ ok: true });
+    save.mockRejectedValueOnce(new Error("ağ yok")).mockResolvedValue({ ok: true, version: "v2" });
     render(<PresentationStage data={data()} />);
     key("ArrowRight");
     key("ArrowRight");
     expect(visible("Ürün 2")).toBe(true);
     await act(async () => void (await vi.advanceTimersByTimeAsync(RETRY_MS)));
-    expect(save).toHaveBeenLastCalledWith("s1", { phase: "live", current_product_id: "p2" });
+    expect(save).toHaveBeenLastCalledWith("s1", "v1", "live", "p2");
   });
 
   it("Sunumu bitir bitişi yazar ve seçki detayına döner (AC-4.2.1-02)", async () => {
     render(<PresentationStage data={data()} />);
+    await act(async () => {});
     await act(
       async () => void fireEvent.click(screen.getByRole("button", { name: "Sunumu bitir" })),
     );
-    expect(save).toHaveBeenCalledWith("s1", { phase: "ended", current_product_id: null });
+    expect(end).toHaveBeenCalledWith("s1", "v2");
     expect(push).toHaveBeenCalledWith("/review");
   });
 
@@ -211,5 +227,70 @@ describe("PresentationStage", () => {
       within(slide).getByRole("img", { name: "Ürün 1 ürün sayfasının QR kodu" }),
     ).toBeInTheDocument();
     expect(within(slide).getByText("m.test/s/HK2M3N4P")).toBeInTheDocument();
+  });
+
+  it("sürüm değişmişse son durum güncel sürümle bir kez daha yazılır (koşullu yazım)", async () => {
+    save
+      .mockResolvedValueOnce({ ok: true, version: "v2" })
+      .mockResolvedValueOnce({
+        ok: false,
+        reason: "stale",
+        current: { version: "v9", state: { phase: "live" } },
+      })
+      .mockResolvedValue({ ok: true, version: "v10" });
+    render(<PresentationStage data={data()} />);
+    await act(async () => {});
+    await act(async () => void key("ArrowRight"));
+    await act(async () => {});
+    expect(save.mock.calls.slice(1)).toEqual([
+      ["s1", "v2", "live", "p1"],
+      ["s1", "v9", "live", "p1"],
+    ]);
+    await act(async () => void key("ArrowRight"));
+    expect(save).toHaveBeenLastCalledWith("s1", "v10", "live", "p2");
+  });
+
+  it("sunum başka yerde bitirildiyse (seçki kapatıldı) yazım durur, sahne bozulmaz", async () => {
+    save.mockResolvedValueOnce({ ok: true, version: "v2" }).mockResolvedValue({
+      ok: false,
+      reason: "stale",
+      current: { version: "v9", state: { phase: "ended" } },
+    });
+    render(<PresentationStage data={data()} />);
+    await act(async () => {});
+    await act(async () => void key("ArrowRight"));
+    await act(async () => void key("ArrowRight"));
+    expect(visible("Ürün 2")).toBe(true);
+    expect(save).toHaveBeenCalledTimes(2);
+  });
+
+  it("ürün ekip adı, olgunluk rozeti ve özetle gösterilir (AC-4.2.3-01)", () => {
+    const d = data();
+    d.deck[0] = { ...d.deck[0], team_name: "Squad 01", maturity: "Beta" };
+    render(<PresentationStage data={d} />);
+    key("ArrowRight");
+    const slide = screen.getByLabelText("Ürün 1", { selector: "section" });
+    expect(within(slide).getByRole("heading", { name: "Ürün 1" })).toBeInTheDocument();
+    expect(within(slide).getByText("Squad 01")).toBeInTheDocument();
+    expect(within(slide).getByText("Beta")).toBeInTheDocument();
+    expect(within(slide).getByText("Özet 1")).toBeInTheDocument();
+  });
+
+  it("kapak yoksa ya da yüklenemezse varsayılan görsel gösterilir (AC-4.2.3-04)", () => {
+    const d = data();
+    d.deck[0] = { ...d.deck[0], cover_url: "https://storage.test/kapak.webp" };
+    const { container } = render(<PresentationStage data={d} />);
+    const img = container.querySelector("img")!;
+    expect(img).toHaveAttribute("alt", "");
+    fireEvent.error(img);
+    expect(container.querySelector("img")).toBeNull();
+    expect(screen.getAllByTestId("stage-cover-placeholder")).toHaveLength(3);
+  });
+
+  it("etkinlik notu ne ekranda ne pencereler arası mesajda yer alır (AC-4.2.4-02)", () => {
+    render(<PresentationStage data={data()} />);
+    key("ArrowRight");
+    expect(JSON.stringify(posted)).not.toContain("note");
+    expect(JSON.stringify(data())).not.toContain("note");
   });
 });

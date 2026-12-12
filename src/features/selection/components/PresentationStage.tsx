@@ -15,10 +15,16 @@ import {
   step,
   type StepAction,
 } from "../presentation";
-import { save_presentation_state, type PresentationUpdate } from "../presentation-actions";
+import {
+  save_presentation_end,
+  save_presentation_start,
+  save_presentation_state,
+  type WritePhase,
+} from "../presentation-actions";
 import type { StageData } from "../queries";
 import type { PresentationState } from "../types";
 import styles from "./PresentationStage.module.css";
+import { StageCover } from "./StageCover";
 import { StageProductQr } from "./StageProductQr";
 
 /** Fare bu süre hareketsiz kalınca imleç ve butonlar gizlenir (AC-4.2.1-02, AC-4.2.2-01). */
@@ -38,30 +44,42 @@ function keyboard(): KeyboardLock | undefined {
   return (navigator as Navigator & { keyboard?: KeyboardLock }).keyboard;
 }
 
-function to_update(state: PresentationState): PresentationUpdate {
-  return {
-    phase: state.phase === "not_started" ? "opening" : state.phase,
-    current_product_id: state.current_product_id,
-  };
+/** Sunucuya yazılacak durum: aşama ve sahnedeki ürün. Sunulanlar listesi sunucuda biriktirilir. */
+type Desired = { phase: WritePhase; product_id: string | null };
+
+function to_desired(state: PresentationState): Desired {
+  if (state.phase === "live") return { phase: "live", product_id: state.current_product_id };
+  return { phase: state.phase === "closing" ? "closing" : "opening", product_id: null };
 }
 
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
 /**
- * Sahne ekranı (US-4.2.1, US-4.2.2). Doğruluk kaynağı sunucudaki sunum durumudur; her geçişte
- * önce ekran değişir, sonra aynı bilgisayardaki pencerelere BroadcastChannel ile, sunucuya server
- * action ile yazılır. Sunucu yazımı başarısız olursa yalnızca son durum yeniden gönderilir.
- * Tüm slaytlar baştan çizilir, görseller ve QR'lar önceden yüklüdür: geçiş ağ beklemez.
+ * Sahne ekranı (US-4.2.1, US-4.2.2, US-4.2.3). Doğruluk kaynağı veritabanındaki sunum kaydıdır; sahne
+ * tek yazardır. Her geçişte önce ekran değişir, sonra aynı bilgisayardaki pencerelere
+ * BroadcastChannel ile, sunucuya koşullu yazımla (kaydın sürümü) gider. Yazım başarısızsa yalnızca
+ * son durum yeniden gönderilir; sürüm değişmişse güncel sürümle bir kez daha denenir. Tüm slaytlar
+ * baştan çizilir, görseller ve QR'lar önceden yüklüdür: geçiş ağ beklemez.
  */
 export function PresentationStage({ data }: { data: StageData }) {
   const { selection, deck } = data;
   const router = useRouter();
-  const [state, set_state] = useState<PresentationState>(() =>
-    data.presentation.state.phase === "not_started" || data.presentation.state.phase === "ended"
-      ? start_presentation(selection, data.presentation.state.updated_at)
-      : data.presentation.state,
-  );
+  const [state, set_state] = useState<PresentationState>(() => {
+    const initial = data.presentation.state;
+    return initial.phase === "not_started" || initial.phase === "ended"
+      ? start_presentation(selection, initial.updated_at)
+      : initial;
+  });
   const state_ref = useRef(state);
   const channel = useRef<BroadcastChannel | null>(null);
-  const pending = useRef<PresentationUpdate | null>(null);
+  const version = useRef(data.presentation.version);
+  const started_at = useRef(data.presentation.started_at);
+  const pending = useRef<Desired | null>(null);
+  /** Sunum başlatıldı (ya da sürdürüldü); yazımlar bundan sonra gider. */
+  const ready = useRef(false);
+  /** Sunum başka yerde bitirildi ya da bu sahne bitirdi: yazım yok. */
+  const halted = useRef(false);
+  const stale_retry = useRef<Desired | null>(null);
   const sending = useRef(false);
   const alive = useRef(true);
   const list = useRef<HTMLDialogElement>(null);
@@ -69,27 +87,52 @@ export function PresentationStage({ data }: { data: StageData }) {
   const [active, set_active] = useState(true);
   const [fullscreen, set_fullscreen] = useState(false);
 
+  function show(next: PresentationState) {
+    state_ref.current = next;
+    set_state(next);
+    channel.current?.postMessage(next);
+  }
+
   async function flush() {
-    if (sending.current) return;
+    if (sending.current || !ready.current) return;
     sending.current = true;
-    while (pending.current && alive.current) {
-      const update = pending.current;
+    while (pending.current && alive.current && !halted.current) {
+      const want = pending.current;
+      let result;
       try {
-        const result = await save_presentation_state(selection.id, update);
-        if (!result.ok) console.error("[selection] sunum durumu reddedildi", update);
-        if (pending.current === update) pending.current = null;
+        result = await save_presentation_state(
+          selection.id,
+          version.current,
+          want.phase,
+          want.product_id,
+        );
       } catch {
-        await new Promise((resolve) => setTimeout(resolve, RETRY_MS));
+        await sleep(RETRY_MS);
+        continue;
+      }
+      if (pending.current === want) pending.current = null;
+      if (result.ok) {
+        version.current = result.version;
+      } else if (result.reason === "stale" && result.current?.state.phase !== "ended") {
+        // Sürüm değişmiş (başka pencere ya da cihaz): sahnenin son durumu güncel sürümle bir kez daha.
+        if (result.current && stale_retry.current !== want) {
+          stale_retry.current = want;
+          version.current = result.current.version;
+          pending.current ??= want;
+        } else console.error("[selection] sunum durumu yazılamadı (sürüm)", want);
+      } else if (result.reason === "stale") {
+        halted.current = true; // seçki kapatıldı ya da sunum başka yerde bitirildi
+      } else {
+        console.error("[selection] sunum durumu reddedildi", result.reason, want);
       }
     }
     sending.current = false;
   }
 
   function apply(next: PresentationState) {
-    state_ref.current = next;
-    set_state(next);
-    channel.current?.postMessage(next);
-    pending.current = to_update(next);
+    show(next);
+    if (halted.current) return;
+    pending.current = to_desired(next);
     void flush();
   }
 
@@ -98,14 +141,51 @@ export function PresentationStage({ data }: { data: StageData }) {
     if (next !== state_ref.current) apply(next);
   }
 
+  /**
+   * Sunumu başlatır ya da süren koşuyu sürdürür (mükerrer çağrı güvenli). Biten sunum ya da yayından
+   * sonra süren prova yeni koşu olarak açılır (`started_at` yenilenir). Yazımlar bundan sonra gider.
+   */
+  async function begin() {
+    let retried = false;
+    while (alive.current) {
+      let result;
+      try {
+        result = await save_presentation_start(selection.id, version.current);
+      } catch {
+        await sleep(RETRY_MS);
+        continue;
+      }
+      if (result.ok) {
+        // Sahnede görünen durum korunur; yeni koşuda da sıradaki yazım onu kayda geçirir.
+        version.current = result.snapshot.version;
+        started_at.current = result.snapshot.started_at;
+        ready.current = true;
+        await flush();
+        return;
+      }
+      if (result.reason === "stale" && result.current && !retried) {
+        retried = true;
+        version.current = result.current.version;
+        continue;
+      }
+      console.error("[selection] sunum başlatılamadı", result.reason);
+      return;
+    }
+  }
+
   async function finish() {
-    const ended = end_presentation(state_ref.current, new Date().toISOString());
-    state_ref.current = ended;
-    set_state(ended);
-    channel.current?.postMessage(ended);
-    // Sayfadan çıkmadan önce bitişi doğrudan yaz; sıradaki eski durum gönderilmez.
+    halted.current = true;
     pending.current = null;
-    await save_presentation_state(selection.id, to_update(ended)).catch(() => null);
+    show(end_presentation(state_ref.current, new Date().toISOString()));
+    // Sayfadan çıkmadan önce bitişi yaz; sürüm değiştiyse güncel sürümle bir kez daha.
+    try {
+      const result = await save_presentation_end(selection.id, version.current);
+      if (!result.ok && result.reason === "stale" && result.current) {
+        await save_presentation_end(selection.id, result.current.version);
+      }
+    } catch {
+      // Ağ yok: sunum kaydı açık kalır, sahne yine kapanır.
+    }
     if (document.fullscreenElement) await document.exitFullscreen().catch(() => {});
     router.push(SELECTION_DETAIL_PATH(selection.id));
   }
@@ -124,7 +204,7 @@ export function PresentationStage({ data }: { data: StageData }) {
     if (list.current?.open) list.current.close();
   }
 
-  // Sunucuya ilk durum (başlatma ya da kaldığı yerden devam) ve pencereler arası eşitleme.
+  // Sunumu başlatma (ya da kaldığı yerden sürdürme) ve pencereler arası eşitleme.
   useEffect(() => {
     alive.current = true;
     if (typeof BroadcastChannel !== "undefined") {
@@ -135,8 +215,8 @@ export function PresentationStage({ data }: { data: StageData }) {
       };
       channel.current = bc;
     }
-    pending.current = to_update(state_ref.current);
-    void flush();
+    pending.current = to_desired(state_ref.current);
+    void begin();
     return () => {
       alive.current = false;
       channel.current?.close();
@@ -219,15 +299,17 @@ export function PresentationStage({ data }: { data: StageData }) {
           hidden={slide.kind !== "product" || slide.index !== index}
           aria-label={product.name}
         >
-          {product.cover_url ? (
-            // İmzalı kısa ömürlü URL: next/image kullanılmaz. Ad başlıkta okunur, görsel süstür.
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={product.cover_url} alt="" loading="eager" className={styles.cover} />
-          ) : (
-            <div aria-hidden="true" className={styles.cover} />
-          )}
+          <StageCover key={product.cover_url} src={product.cover_url} name={product.name} />
           <div className={styles.text}>
             <h2 className={styles.title}>{product.name}</h2>
+            {product.team_name || product.maturity ? (
+              <p className={styles.meta}>
+                {product.team_name ? <span>{product.team_name}</span> : null}
+                {product.maturity ? (
+                  <span className={styles.maturity}>{product.maturity}</span>
+                ) : null}
+              </p>
+            ) : null}
             {product.summary ? <p className={styles.lead}>{product.summary}</p> : null}
             {product.link ? (
               <StageProductQr
