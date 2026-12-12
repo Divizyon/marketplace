@@ -2,15 +2,15 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 
+const { AllowlistEmailSender, LogEmailSender, ResendEmailSender, create_email_sender, mask_email } =
+  await import("./email");
 const {
-  AllowlistEmailSender,
-  LogEmailSender,
-  ResendEmailSender,
-  create_email_sender,
-  mask_email,
-} = await import("./email");
-const { get_email_config, is_production_email_env, normalize_app_url, parse_email_allowlist } =
-  await import("./email-config");
+  get_email_config,
+  is_production_email_env,
+  normalize_app_url,
+  normalize_notify_email,
+  parse_email_allowlist,
+} = await import("./email-config");
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -49,6 +49,13 @@ describe("email-config", () => {
     expect(normalize_app_url("")).toBeUndefined();
   });
 
+  it("REVIEW_NOTIFY_EMAIL kırpılır; boş ya da @ içermiyorsa undefined döner", () => {
+    expect(normalize_notify_email(" program@example.test ")).toBe("program@example.test");
+    expect(normalize_notify_email("gecersiz")).toBeUndefined();
+    expect(normalize_notify_email("  ")).toBeUndefined();
+    expect(normalize_notify_email(undefined)).toBeUndefined();
+  });
+
   it("get_email_config tüm env değerlerini okur", () => {
     const cfg = get_email_config({
       NODE_ENV: "production",
@@ -57,12 +64,14 @@ describe("email-config", () => {
       EMAIL_FROM: "Marketplace <no-reply@example.test>",
       EMAIL_ALLOWLIST: "test@example.test",
       APP_URL: "https://marketplace.divizyon.dev/",
+      REVIEW_NOTIFY_EMAIL: "program@example.test",
     } as unknown as NodeJS.ProcessEnv);
     expect(cfg.is_production).toBe(false);
     expect(cfg.resend_api_key).toBe("re_test_key");
     expect(cfg.from).toBe("Marketplace <no-reply@example.test>");
     expect(cfg.allowlist.has("test@example.test")).toBe(true);
     expect(cfg.app_url).toBe("https://marketplace.divizyon.dev");
+    expect(cfg.review_notify_email).toBe("program@example.test");
   });
 });
 
@@ -126,7 +135,11 @@ describe("LogEmailSender ve ResendEmailSender", () => {
     });
     const res = await sender.send({ to: "uye@example.test", subject: "Test", text: "Merhaba" });
     expect(res).toEqual({ status: "logged" });
-    expect(console.info).toHaveBeenCalledWith("[review] email_logged:", "u***@example.test", "Test");
+    expect(console.info).toHaveBeenCalledWith(
+      "[review] email_logged:",
+      "u***@example.test",
+      "Test",
+    );
   });
 
   it("ResendEmailSender başarılı gönderimde sent döner", async () => {

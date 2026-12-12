@@ -1,13 +1,25 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { EmailConfig } from "@/shared/email/email-config";
 
 vi.mock("server-only", () => ({}));
 
-const { buildSubmissionMessage, escapeSlackText, notifyReviewSubmission } =
-  await import("./submission-notify");
+const { notify_review_submission } = await import("./submission-notify");
 
-// Sentetik değerler; gerçek webhook adresi kullanılmaz.
-const WEBHOOK = "https://hooks.example.test/sentetik";
-const NOTICE = { productId: "00000000-0000-4000-8000-000000000001", productName: "Örnek <Ürün>" };
+// Sentetik değerler; gerçek adres kullanılmaz.
+const GROUP = "program@example.test";
+const EVENT = { product_id: "00000000-0000-4000-8000-000000000001", product_name: "Örnek Ürün" };
+
+function config(overrides: Partial<EmailConfig> = {}): EmailConfig {
+  return {
+    resend_api_key: "re_sentetik",
+    from: "Marketplace <no-reply@example.test>",
+    allowlist: new Set(),
+    app_url: "https://marketplace.example.test",
+    review_notify_email: GROUP,
+    is_production: true,
+    ...overrides,
+  };
+}
 
 let warn: ReturnType<typeof vi.spyOn>;
 let error: ReturnType<typeof vi.spyOn>;
@@ -19,45 +31,44 @@ afterEach(() => vi.restoreAllMocks());
 
 const logged = (spy: ReturnType<typeof vi.spyOn>) => JSON.stringify(spy.mock.calls);
 
-describe("buildSubmissionMessage", () => {
-  it("ürün adındaki Slack özel karakterlerini kaçırır", () => {
-    expect(escapeSlackText("a & <b>")).toBe("a &amp; &lt;b&gt;");
-    expect(buildSubmissionMessage(NOTICE).text).toBe(
-      "İncelemeye yeni ürün gönderildi: Örnek &lt;Ürün&gt;",
+describe("notify_review_submission", () => {
+  it("grup adresi yoksa göndermez, uyarı yazar", async () => {
+    const sender = { send: vi.fn() };
+    await notify_review_submission(EVENT, {
+      config: config({ review_notify_email: undefined }),
+      sender,
+    });
+    expect(sender.send).not.toHaveBeenCalled();
+    expect(logged(warn)).toContain("submission_notify_skipped");
+  });
+
+  it("grup adresine konu, metin ve inceleme bağlantısıyla gönderir", async () => {
+    const sender = { send: vi.fn().mockResolvedValue({ status: "sent" }) };
+    await notify_review_submission(EVENT, { config: config(), sender });
+    expect(sender.send).toHaveBeenCalledTimes(1);
+    const message = sender.send.mock.calls[0][0];
+    expect(message.to).toBe(GROUP);
+    expect(message.subject).toBe("İncelemeye yeni ürün gönderildi: Örnek Ürün");
+    expect(message.text).toContain(`https://marketplace.example.test/review/${EVENT.product_id}`);
+    expect(error).not.toHaveBeenCalled();
+  });
+
+  it("gönderim başarısızsa fırlatmaz; adresi maskeli kaydeder", async () => {
+    const sender = { send: vi.fn().mockResolvedValue({ status: "failed", error: "x" }) };
+    await expect(notify_review_submission(EVENT, { config: config(), sender })).resolves.toBe(
+      undefined,
     );
-  });
-});
-
-describe("notifyReviewSubmission", () => {
-  it("adres yoksa istek atmaz, uyarı yazar", async () => {
-    const send = vi.fn();
-    expect(await notifyReviewSubmission(NOTICE, undefined, send)).toBe("skipped");
-    expect(send).not.toHaveBeenCalled();
-    expect(logged(warn)).toContain("submission_notification_skipped");
+    expect(logged(error)).toContain("submission_notify_send_failed");
+    expect(logged(error)).toContain("p***@example.test");
+    expect(logged(error)).not.toContain(GROUP);
   });
 
-  it("JSON gövdeyi zaman aşımıyla gönderir", async () => {
-    const send = vi.fn().mockResolvedValue(new Response("ok", { status: 200 }));
-    expect(await notifyReviewSubmission(NOTICE, WEBHOOK, send)).toBe("sent");
-    const [url, init] = send.mock.calls[0];
-    expect(url).toBe(WEBHOOK);
-    expect(init.method).toBe("POST");
-    expect(JSON.parse(init.body)).toEqual(buildSubmissionMessage(NOTICE));
-    expect(init.signal).toBeInstanceOf(AbortSignal);
-  });
-
-  it("HTTP hatasını kaydeder, fırlatmaz; adresi kayda yazmaz", async () => {
-    const send = vi.fn().mockResolvedValue(new Response("no", { status: 500 }));
-    expect(await notifyReviewSubmission(NOTICE, WEBHOOK, send)).toBe("failed");
-    expect(logged(error)).toContain("submission_notification_failed");
-    expect(logged(error)).toContain("500");
-    expect(logged(error)).not.toContain(WEBHOOK);
-  });
-
-  it("ağ hatası ve zaman aşımı geçişi bozmaz", async () => {
-    const send = vi.fn().mockRejectedValue(new DOMException("timeout", "TimeoutError"));
-    expect(await notifyReviewSubmission(NOTICE, WEBHOOK, send)).toBe("failed");
-    expect(logged(error)).toContain("TimeoutError");
-    expect(logged(error)).not.toContain(WEBHOOK);
+  it("gönderici fırlatsa da geçişi bozmaz", async () => {
+    const sender = { send: vi.fn().mockRejectedValue(new Error("ağ hatası")) };
+    await expect(notify_review_submission(EVENT, { config: config(), sender })).resolves.toBe(
+      undefined,
+    );
+    expect(logged(error)).toContain("submission_notify_failed");
+    expect(logged(error)).not.toContain(GROUP);
   });
 });

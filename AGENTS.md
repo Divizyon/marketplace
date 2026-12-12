@@ -30,7 +30,6 @@ Bu konularda varsayım yapma, sor.
 - UI bileşen kütüphanesi ve çalışma anı doğrulama kütüphanesi
 - Platform ve kaynak listelerinin değerleri; partner ve teknoloji sözlüklerinin yönetim sorumluları
 - Profil görünürlük izni ve "Marketplace profili" (tanımlı değil)
-- Yeni Ürün Sahibi'ne giden bildirim ve Slack kanalı (ürün ekibine onay ve ret e-postası Resend ile gönderilir, `docs/kararlar.md` §4.8)
 - İşlem geçmişinin hangi ekranda ve kime gösterileceği
 - Sahipsiz görsel dosyalarının Storage'dan temizliği
 
@@ -159,7 +158,7 @@ src/
 - **Markdown açıklama** HTML'e güvenli alt kümeyle çevrilir: ham HTML ve betik çalıştırılmaz. **Gerekçeler** (geri çevirme, yayından kaldırma) düz metin olarak saklanır ve gösterilir.
 - **Bağlantı erişilebilirlik kontrolü** sunucudan dış adrese istek attığı için: yalnızca `https`, özel ve iç ağ adresleri (çözümlenen IP dahil) engellenir, yönlendirme sayısı sınırlıdır, zaman aşımı en fazla 10 saniye, yanıt gövdesi okunmaz ya da küçük bir boyutla sınırlanır. Kontrolün ne zaman çalıştığı ve hangi yanıtın başarılı sayıldığı `docs/kararlar.md` · B-15'tedir.
 - **Medya:** Supabase Storage, özel bucket, kısa ömürlü imzalı URL. İmzalı URL üretmeden önce önizlemede yetki, vitrinde ürün durumu (Yayında veya Arşivlendi) kontrol edilir. Sunucu dosyayı kabul etmeden önce boyutu ve içeriğin gerçekten görsel olduğunu doğrular. Yükleme route handler'a `XMLHttpRequest` ile, istek başına tek dosya yapılır (ilerleme çubuğu); server action ve imzalı yükleme URL'si kullanılmaz. Küçültme, EXIF temizliği ve kapak kırpma sunucuda `sharp` ile yapılır (`docs/kararlar.md` · B-14).
-- **Bildirimler** durum geçişi veritabanına başarıyla yazıldıktan sonra sunucudan gönderilir. Bildirim hatası geçişi geri almaz, hata kaydedilir. Slack webhook adresi yalnızca ortam değişkenindedir.
+- **Bildirimler** e-postayla (Resend, `shared/email`) ve durum geçişi veritabanına başarıyla yazıldıktan sonra sunucudan gönderilir. Bildirim hatası geçişi geri almaz, hata kaydedilir. Resend anahtarı ve alıcı adresleri yalnızca sunucu ortam değişkenindedir; adresler istemciye dönmez, loglarda maskelenir (`docs/kararlar.md` §4.8).
 - **Giriş:** Supabase Auth. Marketplace'in kendi giriş ekranı vardır.
 - **Arama** sunucuda PostgreSQL ile yapılır, Türkçe `İ/i`, `I/ı` eşleşmeleri korunur (`İstanbul / istanbul / ISTANBUL / ıstanbul` ile test et). Arama, filtre ve sıralama sayfa adresinde (URL) tutulur.
 
