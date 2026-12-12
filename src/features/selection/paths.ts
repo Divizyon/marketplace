@@ -11,6 +11,9 @@ export const SELECTION_DETAIL_PATH = (id: string) => "/review";
 /** Sunucu görünümü (T-074): ayrı pencere, review layout'unun Program Ekibi korumasında. */
 export const PRESENTER_PATH = (id: string) => `/review/selections/${id}/presenter`;
 
+/** Erişim istatistikleri CSV'si (T-078). */
+export const SELECTION_STATS_CSV_PATH = (id: string) => `/review/selections/${id}/stats.csv`;
+
 /** İzleyici sayfası. Seçkide slug yok (#220): adres seçki kimliğidir (uuid). */
 export const SELECTION_PAGE_PATH = (id: string) => `/selections/${id}`;
 
