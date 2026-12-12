@@ -45,6 +45,7 @@ import type {
   ProductDraftField,
   ProductFieldErrors,
   ProductFormOptions,
+  ProductPeriodView,
   SaveDraftState,
   SelectOption,
 } from "../types";
@@ -105,6 +106,8 @@ type ProductFormProps = {
   /** Taslakta yeni ya da mevcut ürünün id'si; revizyonda yayındaki ürünün id'si. */
   newProductId: string;
   hasLiveEligibleLink?: boolean;
+  /** Salt okunur "Dönem" alanı (T-092); verilmezse alan çizilmez. */
+  period?: ProductPeriodView;
 } & (
   | {
       mode?: "draft";
@@ -164,6 +167,7 @@ export function ProductForm({
   options,
   newProductId,
   hasLiveEligibleLink = false,
+  period,
   initial,
   draft_owner_id,
   mode = "draft",
@@ -645,6 +649,8 @@ export function ProductForm({
           />
         ) : null}
 
+        {period ? <PeriodField period={period} /> : null}
+
         <SelectField
           label={partnerRequired ? "Partner" : "Partner (isteğe bağlı)"}
           name="partner_id"
@@ -876,6 +882,50 @@ function SprintField({
       ) : null}
     </div>
   );
+}
+
+/**
+ * Dönem (T-092 · US-6.3.1 · AC-6.3.1-01/02): salt okunur; `name` yok, formla gönderilmez. Ekip
+ * dönemi seçemez: kayıtta oluşturulma tarihine denk gelen dönem atanır, sonra yalnızca Program
+ * Ekibi değiştirir (AC-6.3.1-03). Değer ve açıklama `periodText`'ten gelir.
+ */
+function PeriodField({ period }: { period: ProductPeriodView }) {
+  const { value, hint } = periodText(period);
+  return (
+    <div className={formStyles.field}>
+      <label htmlFor="period">Dönem</label>
+      <input id="period" type="text" value={value} readOnly aria-describedby="period-hint" />
+      <p id="period-hint" className={formStyles.help}>
+        {hint}
+      </p>
+    </div>
+  );
+}
+
+export const PERIOD_TEXT = {
+  unassigned: "Atanmadı",
+  newHint: "Dönem, ürün ilk kaydedildiğinde oluşturulma tarihine göre otomatik atanır.",
+  newNoCurrentHint:
+    "Bugüne denk gelen tanımlı dönem yok. Ürün dönemsiz kaydedilir; dönemini Program Ekibi atar.",
+  assignedHint: "Dönem oluşturulma tarihine göre atandı; yalnızca Program Ekibi değiştirebilir.",
+  unassignedHint:
+    "Oluşturulma tarihine denk gelen dönem yok. Dönemi Program Ekibi atar; ekip değiştiremez.",
+  error: "Dönem bilgisi şu an okunamadı.",
+} as const;
+
+function periodText(period: ProductPeriodView): { value: string; hint: string } {
+  switch (period.kind) {
+    case "new":
+      return period.current
+        ? { value: period.current, hint: PERIOD_TEXT.newHint }
+        : { value: PERIOD_TEXT.unassigned, hint: PERIOD_TEXT.newNoCurrentHint };
+    case "assigned":
+      return { value: period.name, hint: PERIOD_TEXT.assignedHint };
+    case "unassigned":
+      return { value: PERIOD_TEXT.unassigned, hint: PERIOD_TEXT.unassignedHint };
+    case "error":
+      return { value: "", hint: PERIOD_TEXT.error };
+  }
 }
 
 const SPRINT_EMPTY_OPTION = "Sprint seçin";

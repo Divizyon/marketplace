@@ -5,6 +5,7 @@ import { hasPermissionHint, isProductMember, requireProgramTeam } from "@/lib/au
 import { createClient } from "@/lib/supabase/server";
 import type { FormState } from "@/shared/result";
 import { OWN_TEAM_PRODUCT } from "./own_team";
+import { PERIOD_MESSAGES } from "./product_period/messages";
 import { parse_product_version, parse_unpublish_input, UNPUBLISH_REASON_ERROR } from "./schemas";
 
 const NO_ACCESS = "Ürün okunamadı ya da yayından kaldırma yetkiniz yok.";
@@ -174,6 +175,49 @@ export async function set_product_past_period(
   if (data !== true) {
     return { error: "Ürün veya işaret değişti. Sayfayı yenileyip tekrar deneyin." };
   }
+
+  revalidatePath(`/review/${product_id}`);
+  return { success: true };
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Ürünün dönemini değiştirir (T-092 · US-6.3.1 · AC-6.3.1-03): yalnızca Program Ekibi, her durumdaki
+ * ürüne incelemesiz. `period_id` boşsa dönem boşaltılır. Sözleşme: divizyon-veri
+ * `docs/marketplace/donem.md` · "Ürüne dönem atama" (`set_product_period`).
+ *  - koşul `products.updated_at`: eşzamanlı ikinci işlem `null` alır, hiçbir şey yazılmaz
+ *  - aynı değer yazılmaz, mevcut sürüm döner (mükerrer tıklama kayıt üretmez)
+ *  - silinmiş/olmayan dönem `23503` (`period_not_found`)
+ * Yazım `products.updated_at`'i ilerletir; vitrin ve ürün ekibi ekranı yeni dönemi okur.
+ */
+export async function set_product_period(
+  product_id: string,
+  expected_updated_at: string,
+  _state: FormState,
+  form_data: FormData,
+): Promise<FormState> {
+  await requireProgramTeam();
+  const raw = form_data.get("period_id");
+  if (typeof raw !== "string") return { error: PERIOD_MESSAGES.invalid };
+  const period_id = raw.trim() === "" ? null : raw.trim();
+  if (period_id !== null && !UUID.test(period_id)) return { error: PERIOD_MESSAGES.invalid };
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.schema("marketplace").rpc("set_product_period", {
+    p_product_id: product_id,
+    // Üretilen tipte `p_period_id` boş olamaz; SQL `null`'ı "dönemi boşalt" olarak kabul eder (donem.md).
+    p_period_id: period_id as string,
+    p_expected_updated_at: expected_updated_at,
+  });
+
+  if (error?.code === "42501") return { error: PERIOD_MESSAGES.no_access };
+  if (error?.code === "23503") return { error: PERIOD_MESSAGES.period_gone };
+  if (error) {
+    console.error("[review] dönem ataması:", error.message);
+    return { error: PERIOD_MESSAGES.failed };
+  }
+  if (data === null) return { error: PERIOD_MESSAGES.changed };
 
   revalidatePath(`/review/${product_id}`);
   return { success: true };
