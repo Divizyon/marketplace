@@ -4,7 +4,7 @@ import { useCallback, useRef, useState } from "react";
 import type { ImageActionResult } from "../image-actions";
 import type { ProductImageView } from "../image-types";
 import type { RevisionImageActionResult } from "../revision-image-actions";
-import type { ProductFormOptions } from "../types";
+import type { ProductFormOptions, ProductPeriodView } from "../types";
 import { uploadImage, type UploadHandle, type UploadRequest } from "../upload-client";
 import {
   ProductForm,
@@ -43,6 +43,7 @@ type ReorderGallery = (
 export function PublishedRevisionWorkspace({
   productId,
   options,
+  period,
   initial,
   revision,
   images,
@@ -51,6 +52,8 @@ export function PublishedRevisionWorkspace({
 }: {
   productId: string;
   options: ProductFormOptions;
+  /** Salt okunur "Dönem" alanı (T-092). */
+  period?: ProductPeriodView;
   initial: ProductFormInitial;
   revision: Omit<ProductFormRevision, "external" | "onSaved">;
   /** Önerilen liste (taslak varsa onun listesi, yoksa yayındaki), imzalı URL'lerle. */
@@ -124,6 +127,7 @@ export function PublishedRevisionWorkspace({
         mode="revision"
         options={options}
         newProductId={productId}
+        period={period}
         initial={initial}
         saveBlocked={uploading}
         revision={{ ...revision, external, onSaved: onFormSaved }}

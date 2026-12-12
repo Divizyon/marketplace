@@ -4,7 +4,7 @@ import { ErrorMessage } from "@/shared/ui/ErrorMessage";
 import layout from "@/shared/ui/layout.module.css";
 import { Notice } from "@/shared/ui/Notice";
 import { listRevisionImageViews } from "../image-queries";
-import { hasLiveEligibleLink, listProductFormOptions } from "../queries";
+import { getProductPeriod, hasLiveEligibleLink, listProductFormOptions } from "../queries";
 import {
   saveRevision,
   setPublishedMaturity,
@@ -33,11 +33,12 @@ import { WithdrawRevisionDialog } from "./WithdrawRevisionDialog";
  * sonra üretilir (ADR v8 §4.3 · önizlemede yetki). Vitrin onaya kadar yayındaki görselleri gösterir.
  */
 export async function PublishedProductEditor({ productId }: { productId: string }) {
-  const [published, open, options, links] = await Promise.all([
+  const [published, open, options, links, period] = await Promise.all([
     getPublishedRevisionValues(productId),
     getOpenRevision(productId),
     listProductFormOptions(),
     hasLiveEligibleLink(productId),
+    getProductPeriod(productId),
   ]);
   if (!published.ok) return <ErrorMessage message={published.error} />;
   if (published.data.kind === "not_found") notFound();
@@ -84,6 +85,7 @@ export async function PublishedProductEditor({ productId }: { productId: string 
         key={view === "pending" && revision ? `pending:${revision.id}` : "edit"}
         productId={productId}
         options={options.data}
+        period={period}
         initial={{
           values: toRevisionFormValues(product, revision),
           updatedAt: revision?.updated_at ?? "",

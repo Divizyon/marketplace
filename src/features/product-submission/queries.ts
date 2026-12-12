@@ -2,6 +2,7 @@ import "server-only";
 import type { Tables } from "@/lib/database.types";
 import type { ProductStatus } from "@/shared/product-status";
 import { createClient } from "@/lib/supabase/server";
+import { listPeriods } from "@/shared/periods/queries";
 import { listStartedSprints } from "@/shared/sprints/queries";
 import { signStorageKeys } from "@/shared/product-images/signed-urls";
 import { fail, ok, type Result } from "@/shared/result";
@@ -12,6 +13,7 @@ import { isRejectionStale } from "./status-bar";
 import type {
   MyProductsPage,
   ProductFormOptions,
+  ProductPeriodView,
   RejectionDecision,
   SelectOption,
   StatusBarData,
@@ -189,6 +191,42 @@ export async function hasLiveEligibleLink(productId: string): Promise<Result<boo
     return fail("Ürün bağlantıları şu an okunamadı.");
   }
   return ok(data.length > 0);
+}
+
+/**
+ * Formdaki salt okunur "Dönem" alanı (T-092 · US-6.3.1 · AC-6.3.1-01/02). `productId` yoksa yeni
+ * ürün: bugünü içeren "Güncel Dönem" gösterilir (atama kayıtta veritabanında yapılır). Varsa
+ * `products.period_id` (RLS: üye okur) ve adı `public_periods`'tan okunur. Silinmiş döneme bağlı
+ * ürün (yalnızca ürün de silinmişse olur) dönemsiz sayılır. Okuma hatası formu düşürmez: `error`.
+ */
+export async function getProductPeriod(productId: string | null): Promise<ProductPeriodView> {
+  const supabase = await createClient();
+  if (productId === null) {
+    const periods = await listPeriods(supabase);
+    if (!periods.ok) return { kind: "error" };
+    return { kind: "new", current: periods.data.find((p) => p.is_current)?.name ?? null };
+  }
+
+  const db = supabase.schema("marketplace");
+  const product = await db
+    .from("products")
+    .select("period_id")
+    .eq("id", productId)
+    .eq("is_deleted", false)
+    .maybeSingle();
+  if (product.error) {
+    console.error("[product-submission] getProductPeriod:", product.error.message);
+    return { kind: "error" };
+  }
+  const periodId = product.data?.period_id ?? null;
+  if (periodId === null) return { kind: "unassigned" };
+
+  const period = await db.from("public_periods").select("name").eq("id", periodId).maybeSingle();
+  if (period.error) {
+    console.error("[product-submission] getProductPeriod period:", period.error.message);
+    return { kind: "error" };
+  }
+  return period.data?.name ? { kind: "assigned", name: period.data.name } : { kind: "unassigned" };
 }
 
 const EDIT_COLUMNS =
