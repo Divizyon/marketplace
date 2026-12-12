@@ -19,9 +19,8 @@ import type { AccessChannel } from "./types";
 export type ShortLink = { code: string; url: string };
 
 /**
- * Seçkinin kısa bağlantısı (AC-4.1.5-02, -03; T-068 ile aynı). Kod yalnızca Yayında seçkide
- * `public_selections`'ta görünür; Taslak, Kapalı, Arşiv ya da bilinmeyen seçkide `null` döner.
- * Okunamazsa loglanır, `null`.
+ * Seçkinin kısa bağlantısı (AC-4.1.5-02, -03). Kod yalnızca Yayında seçkide `public_selections`'ta
+ * görünür; Taslak, Kapalı, Arşiv ya da bilinmeyen seçkide `null` döner. Okunamazsa loglanır, `null`.
  */
 export async function get_short_link_for_selection(
   selection_id: string,

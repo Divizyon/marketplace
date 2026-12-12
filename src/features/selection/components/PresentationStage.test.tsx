@@ -211,7 +211,7 @@ describe("PresentationStage", () => {
       async () => void fireEvent.click(screen.getByRole("button", { name: "Sunumu bitir" })),
     );
     expect(end).toHaveBeenCalledWith("s1", "v2");
-    expect(push).toHaveBeenCalledWith("/review");
+    expect(push).toHaveBeenCalledWith("/review/selections/s1");
   });
 
   it("kapanışta yayındaki seçkinin bağlantısı ve QR'ı, taslakta hiçbiri gösterilmez (AC-4.2.1-03)", () => {

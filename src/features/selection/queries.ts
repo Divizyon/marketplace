@@ -29,6 +29,7 @@ import {
   type SelectionDetailData,
   type SelectionListItem,
   type SelectionProductItem,
+  type SelectionShareLink,
 } from "./types";
 
 /**
@@ -63,11 +64,17 @@ export type StageData = {
 };
 
 /** QR `?via=qr` taşır (kanal sayımı); ekranda yazan bağlantı işaretsizdir (elle yazılır). */
-function stage_link(origin: string, code: string | null): StageLink | null {
-  if (!code) return null;
-  const url = `${origin}${SHORT_LINK_PATH(code)}`;
-  return { url, display: url.replace(/^https?:\/\//, ""), qr_svg: qr_svg(`${url}?via=qr`) };
+function stage_link(link: { url: string } | null): StageLink | null {
+  if (!link) return null;
+  return {
+    url: link.url,
+    display: link.url.replace(/^https?:\/\//, ""),
+    qr_svg: qr_svg(`${link.url}?via=qr`),
+  };
 }
+
+const product_link = (origin: string, code: string | undefined) =>
+  stage_link(code ? { url: `${origin}${SHORT_LINK_PATH(code)}` } : null);
 
 /** Sahne ve sunucu görünümünün ortak okuması: Elif'in seçki okumaları + sunum kaydı. */
 async function read_stage_base(selection_id: string) {
@@ -86,6 +93,25 @@ async function read_stage_base(selection_id: string) {
     is_public: !item.unpublished,
   }));
   return ok({ selection: detail.data, products, presentation: presentation.data });
+}
+
+/** QR'a kodlanan adres: `?via=qr` erişim sayacında QR kanalını ayırır (T-076). */
+export function qr_link_url(url: string): string {
+  return `${url}?via=qr`;
+}
+
+/**
+ * Detay ekranındaki paylaşım paneli (T-068 · AC-4.1.5-02). Yalnızca Program Ekibi. Kısa kod
+ * `public_selections`'tan okunduğu için seçki Yayında değilse `null` döner (AC-4.1.5-03); uygulama
+ * kod üretmez. Bağlantı sahnedekiyle aynı kalıpla hazırlanır (`stage_link`).
+ */
+export async function get_selection_share_link(
+  selection_id: string,
+): Promise<SelectionShareLink | null> {
+  await requireProgramTeam();
+  const link = await get_short_link_for_selection(selection_id);
+  const shown = stage_link(link);
+  return link && shown ? { code: link.code, ...shown } : null;
 }
 
 /**
@@ -122,11 +148,11 @@ export async function get_stage_data(selection_id: string): Promise<Result<Stage
       team_name: product.team_name,
       maturity: product.maturity ? MATURITY_LABELS[product.maturity] : null,
       cover_url: product.cover_url,
-      link: stage_link(origin, short_codes.get(product.id) ?? null),
+      link: product_link(origin, short_codes.get(product.id)),
     })),
     blocked_reason: start_blocked_reason(selection, products),
     presentation,
-    selection_link: stage_link(origin, selection_short_link?.code ?? null),
+    selection_link: stage_link(selection_short_link),
   });
 }
 

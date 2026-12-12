@@ -1,12 +1,7 @@
 /** Seçki adresleri tek yerde. İstemci bileşenleri de kullanır, sunucuya özel kod içermez. */
 
-/**
- * "Sunumu Bitir" sonrası dönülen seçki detayı.
- * shortcut: seçki detayı Elif'in T-066'sında; o merge olana kadar `/review`'a döner, sonra
- * `/review/selections/${id}` olacak.
- */
-// eslint-disable-next-line @typescript-eslint/no-unused-vars -- T-066 merge olunca adres id'yi kullanacak
-export const SELECTION_DETAIL_PATH = (id: string) => "/review";
+/** "Sunumu Bitir" sonrası dönülen seçki detayı (T-066). */
+export const SELECTION_DETAIL_PATH = (id: string) => `/review/selections/${id}`;
 
 /** Sahne ekranı (T-073): seçki detayındaki "Sunumu Başlat" buraya açar. */
 export const PRESENT_PATH = (id: string) => `/review/selections/${id}/present`;

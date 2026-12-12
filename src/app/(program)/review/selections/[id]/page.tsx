@@ -6,8 +6,11 @@ import { SelectionDetail } from "@/features/selection/components/SelectionDetail
 import { SelectionStats } from "@/features/selection/components/SelectionStats";
 import { StartPresentation } from "@/features/selection/components/StartPresentation";
 import { normalizeSelectionSearch } from "@/features/selection/list";
+import { COPY_SKIPPED_PARAM } from "@/features/selection/types";
+import { parseSkippedCount } from "@/features/selection/warnings";
 import {
   get_selection_detail,
+  get_selection_share_link,
   list_candidates,
   list_selection_items,
 } from "@/features/selection/queries";
@@ -30,6 +33,9 @@ type Props = {
  *
  * Seçki (`get_selection`), ürünleri (`list_selection_products`, `unpublished` işaretiyle) ve ürün
  * ekleme listesi (`list_selection_candidates`, adresteki `q` ile) sunucuda okunur; seçki yoksa 404.
+ * Yayında seçkide paylaşım bağlantısı ve QR'ı da okunur (T-068 · AC-4.1.5-02).
+ * Kopyalama (T-070): kopyanın id'si istek anında bir kez üretilir (T-064 kalıbı, çift kayıt engeli);
+ * kopyadan sonra gelinen adresteki `skipped` alınmayan ürün sayısıdır (AC-4.1.7-02).
  */
 export default function SelectionPage({ params, searchParams }: Props) {
   return (
@@ -45,14 +51,21 @@ async function Content({ params, searchParams }: Props) {
   await connection();
   const { id } = await params;
   if (!isUuid(id)) notFound();
-  const raw = (await searchParams).q;
+  const search = await searchParams;
+  const raw = search.q;
   const query = normalizeSelectionSearch(Array.isArray(raw) ? raw[0] : raw);
+  const rawSkipped = search[COPY_SKIPPED_PARAM];
+  const skippedCount = parseSkippedCount(Array.isArray(rawSkipped) ? rawSkipped[0] : rawSkipped);
 
   const selection = await get_selection_detail(id);
   if (!selection.ok) return <LoadFailed message={selection.error} />;
   if (!selection.data) notFound();
 
-  const [items, candidates] = await Promise.all([list_selection_items(id), list_candidates(query)]);
+  const [items, candidates, share] = await Promise.all([
+    list_selection_items(id),
+    list_candidates(query),
+    selection.data.status === "published" ? get_selection_share_link(id) : null,
+  ]);
   if (!items.ok) return <LoadFailed message={items.error} />;
   if (!candidates.ok) return <LoadFailed message={candidates.error} />;
 
@@ -62,6 +75,9 @@ async function Content({ params, searchParams }: Props) {
       items={items.data}
       candidates={candidates.data}
       query={query}
+      share={share}
+      copyId={crypto.randomUUID()}
+      skippedCount={skippedCount}
     />
   );
   // Sunum (T-073) ve erişim istatistikleri (T-078): ayrı blok, okunan seçki ve ürünlerden.
