@@ -28,6 +28,7 @@ async function ReviewPanel({ children }: { children: ReactNode }) {
         <Link href="/review">İnceleme kuyruğu</Link>
         <Link href="/review/published">Yayındaki ürünler</Link>
         <Link href="/review/missing-info">Eksik bilgiler</Link>
+        <Link href="/review/periods">Dönemler</Link>
       </nav>
       {children}
     </div>

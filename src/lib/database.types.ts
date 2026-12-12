@@ -153,6 +153,37 @@ export type Database = {
         }
         Relationships: []
       }
+      periods: {
+        Row: {
+          created_at: string
+          ends_on: string
+          id: string
+          is_deleted: boolean
+          name: string
+          starts_on: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          ends_on: string
+          id?: string
+          is_deleted?: boolean
+          name: string
+          starts_on: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          ends_on?: string
+          id?: string
+          is_deleted?: boolean
+          name?: string
+          starts_on?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       platforms: {
         Row: {
           code: string
@@ -589,6 +620,7 @@ export type Database = {
           maturity: string | null
           name: string | null
           partner_id: string | null
+          period_id: string | null
           platform: string | null
           published_at: string | null
           rejected_fields: string[] | null
@@ -615,6 +647,7 @@ export type Database = {
           maturity?: string | null
           name?: string | null
           partner_id?: string | null
+          period_id?: string | null
           platform?: string | null
           published_at?: string | null
           rejected_fields?: string[] | null
@@ -640,6 +673,7 @@ export type Database = {
           maturity?: string | null
           name?: string | null
           partner_id?: string | null
+          period_id?: string | null
           platform?: string | null
           published_at?: string | null
           rejected_fields?: string[] | null
@@ -676,6 +710,20 @@ export type Database = {
             columns: ["partner_id"]
             isOneToOne: false
             referencedRelation: "partners"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "products_period_id_fkey"
+            columns: ["period_id"]
+            isOneToOne: false
+            referencedRelation: "periods"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "products_period_id_fkey"
+            columns: ["period_id"]
+            isOneToOne: false
+            referencedRelation: "public_periods"
             referencedColumns: ["id"]
           },
           {
@@ -1182,6 +1230,31 @@ export type Database = {
           },
         ]
       }
+      public_periods: {
+        Row: {
+          ends_on: string | null
+          id: string | null
+          is_current: boolean | null
+          name: string | null
+          starts_on: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          ends_on?: string | null
+          id?: string | null
+          is_current?: never
+          name?: string | null
+          starts_on?: string | null
+        }
+        Update: {
+          ends_on?: string | null
+          id?: string | null
+          is_current?: never
+          name?: string | null
+          starts_on?: string | null
+        }
+        Relationships: []
+      }
       public_product_images: {
         Row: {
           kind: string | null
@@ -1366,6 +1439,7 @@ export type Database = {
           name: string | null
           name_sort_tr: string | null
           partner_id: string | null
+          period_id: string | null
           platform: string | null
           platforms: string[] | null
           published_at: string | null
@@ -1387,6 +1461,7 @@ export type Database = {
           name?: string | null
           name_sort_tr?: never
           partner_id?: string | null
+          period_id?: string | null
           platform?: string | null
           platforms?: never
           published_at?: string | null
@@ -1407,6 +1482,7 @@ export type Database = {
           name?: string | null
           name_sort_tr?: never
           partner_id?: string | null
+          period_id?: string | null
           platform?: string | null
           platforms?: never
           published_at?: string | null
@@ -1439,6 +1515,20 @@ export type Database = {
             columns: ["partner_id"]
             isOneToOne: false
             referencedRelation: "partners"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "products_period_id_fkey"
+            columns: ["period_id"]
+            isOneToOne: false
+            referencedRelation: "periods"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "products_period_id_fkey"
+            columns: ["period_id"]
+            isOneToOne: false
+            referencedRelation: "public_periods"
             referencedColumns: ["id"]
           },
           {
@@ -1612,6 +1702,11 @@ export type Database = {
         Args: { p_product_id: string }
         Returns: undefined
       }
+      assert_period_fields: {
+        Args: { p_ends_on: string; p_name: string; p_starts_on: string }
+        Returns: undefined
+      }
+      assert_period_permission: { Args: { p_action: string }; Returns: string }
       assert_publishable_product: {
         Args: { p_product_id: string }
         Returns: undefined
@@ -1679,6 +1774,10 @@ export type Database = {
           updated_at: string
         }[]
       }
+      create_period: {
+        Args: { p_ends_on: string; p_name: string; p_starts_on: string }
+        Returns: string
+      }
       create_selection: {
         Args: {
           p_description: string
@@ -1694,6 +1793,10 @@ export type Database = {
       delete_draft_product: {
         Args: { p_id: string; p_updated_at: string }
         Returns: string
+      }
+      delete_period: {
+        Args: { p_expected_updated_at: string; p_id: string }
+        Returns: boolean
       }
       end_selection_presentation: {
         Args: { p_selection_id: string; p_updated_at: string }
@@ -1792,6 +1895,18 @@ export type Database = {
           surname: string
         }[]
       }
+      list_periods: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          ends_on: string
+          id: string
+          is_current: boolean
+          name: string
+          product_count: number
+          starts_on: string
+          updated_at: string
+        }[]
+      }
       list_public_products: {
         Args: {
           p_categories?: string[]
@@ -1876,6 +1991,7 @@ export type Database = {
         Args: { p_changes: Json; p_product_id: string; p_require: boolean }
         Returns: Json
       }
+      period_name_key: { Args: { p_name: string }; Returns: string }
       product_review_return_status: {
         Args: {
           p_product_id: string
@@ -2089,6 +2205,16 @@ export type Database = {
           p_user_id: string
         }
         Returns: undefined
+      }
+      update_period: {
+        Args: {
+          p_ends_on: string
+          p_expected_updated_at: string
+          p_id: string
+          p_name: string
+          p_starts_on: string
+        }
+        Returns: string
       }
       update_selection: {
         Args: {
