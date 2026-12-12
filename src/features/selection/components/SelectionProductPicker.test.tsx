@@ -1,7 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import type { SelectionCandidate } from "../types";
+import { CANDIDATE_LIMIT_NOTICE, type SelectionCandidate } from "../types";
 import { SelectionProductPicker } from "./SelectionProductPicker";
 
 const CANDIDATES: SelectionCandidate[] = [
@@ -66,6 +66,31 @@ describe("SelectionProductPicker", () => {
       expect(onSearch).toHaveBeenCalledWith(query);
     },
   );
+
+  it("liste 20 ürüne ulaşınca adıyla arama uyarısı çıkar; daha azında çıkmaz (AC-4.1.2-01)", () => {
+    const twenty: SelectionCandidate[] = Array.from({ length: 20 }, (_, i) => ({
+      id: `p${i + 1}`,
+      name: `Sentetik Ürün ${i + 1}`,
+      team_name: null,
+      maturity: "beta",
+      cover_url: null,
+    }));
+    const { unmount } = render(
+      <SelectionProductPicker
+        candidates={twenty}
+        addedIds={new Set()}
+        onAdd={vi.fn()}
+        onSearch={vi.fn()}
+      />,
+    );
+    expect(
+      screen.getByText("İlk 20 ürün gösteriliyor; aradığın ürün yoksa adıyla ara."),
+    ).toBeInTheDocument();
+    unmount();
+
+    setup();
+    expect(screen.queryByText(CANDIDATE_LIMIT_NOTICE)).not.toBeInTheDocument();
+  });
 
   it("aramaya uyan ürün yoksa aranan adı ve sonraki adımı söyler (AC-4.1.2-02)", () => {
     setup({ candidates: [], query: "ıstanbul" });

@@ -5,9 +5,14 @@ import { normalizeText } from "@/shared/text";
 import { MATURITY_LABELS } from "@/shared/product-status";
 import { Button } from "@/shared/ui/Button";
 import { SearchIcon } from "@/shared/ui/icons";
+import { Notice } from "@/shared/ui/Notice";
 import badge from "@/shared/ui/badge.module.css";
 import form from "@/shared/ui/form.module.css";
-import type { SelectionCandidate } from "../types";
+import {
+  CANDIDATE_LIMIT_NOTICE,
+  SELECTION_CANDIDATE_LIMIT,
+  type SelectionCandidate,
+} from "../types";
 import { SelectionProductThumb } from "./SelectionProductThumb";
 import styles from "./SelectionProductPicker.module.css";
 
@@ -28,7 +33,10 @@ type Props = {
   searching?: boolean;
 };
 
-/** Seçkiye ürün ekleme listesi (T-065 · AC-4.1.2-01…03). */
+/**
+ * Seçkiye ürün ekleme listesi (T-065 · AC-4.1.2-01…03). Sunucu en fazla
+ * `SELECTION_CANDIDATE_LIMIT` ürün döndürür; liste o sayıya ulaşınca adıyla arama uyarısı çıkar.
+ */
 export function SelectionProductPicker({
   candidates,
   addedIds,
@@ -71,40 +79,45 @@ export function SelectionProductPicker({
           {query ? `“${query}” adında yayındaki ürün yok. Başka bir ad dene.` : "Yayında ürün yok."}
         </p>
       ) : (
-        <ul className={styles.list} aria-busy={searching || undefined}>
-          {candidates.map((product) => {
-            const added = addedIds.has(product.id);
-            return (
-              <li key={product.id} className={styles.row}>
-                <SelectionProductThumb name={product.name} coverUrl={product.cover_url} />
-                <div className={styles.text}>
-                  <span className={styles.name}>{product.name}</span>
-                  <span className={styles.team}>{product.team_name ?? "Ekip atanmamış"}</span>
-                </div>
-                {product.maturity ? (
-                  <span className={badge.badge}>{MATURITY_LABELS[product.maturity]}</span>
-                ) : null}
-                {added ? (
-                  <Button
-                    variant="secondary"
-                    disabled
-                    aria-label={`${product.name} seçkiye eklendi`}
-                  >
-                    Eklendi
-                  </Button>
-                ) : (
-                  <Button
-                    variant="secondary"
-                    aria-label={`${product.name} ürününü seçkiye ekle`}
-                    onClick={() => onAdd(product)}
-                  >
-                    Ekle
-                  </Button>
-                )}
-              </li>
-            );
-          })}
-        </ul>
+        <>
+          {candidates.length >= SELECTION_CANDIDATE_LIMIT ? (
+            <Notice tone="info" role="status" title={CANDIDATE_LIMIT_NOTICE} />
+          ) : null}
+          <ul className={styles.list} aria-busy={searching || undefined}>
+            {candidates.map((product) => {
+              const added = addedIds.has(product.id);
+              return (
+                <li key={product.id} className={styles.row}>
+                  <SelectionProductThumb name={product.name} coverUrl={product.cover_url} />
+                  <div className={styles.text}>
+                    <span className={styles.name}>{product.name}</span>
+                    <span className={styles.team}>{product.team_name ?? "Ekip atanmamış"}</span>
+                  </div>
+                  {product.maturity ? (
+                    <span className={badge.badge}>{MATURITY_LABELS[product.maturity]}</span>
+                  ) : null}
+                  {added ? (
+                    <Button
+                      variant="secondary"
+                      disabled
+                      aria-label={`${product.name} seçkiye eklendi`}
+                    >
+                      Eklendi
+                    </Button>
+                  ) : (
+                    <Button
+                      variant="secondary"
+                      aria-label={`${product.name} ürününü seçkiye ekle`}
+                      onClick={() => onAdd(product)}
+                    >
+                      Ekle
+                    </Button>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </>
       )}
     </section>
   );

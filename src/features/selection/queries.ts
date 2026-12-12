@@ -15,6 +15,7 @@ import {
   isSelectionStatus,
   SELECTION_HINT_MESSAGES,
   SELECTION_LOAD_FAILED,
+  SELECTION_CANDIDATE_LIMIT,
   SELECTION_NO_ACCESS,
   type PresentationState,
   type Selection,
@@ -258,9 +259,6 @@ export async function get_return_selection(
  * okuma önce Program Ekibi yetkisini lib/auth ile doğrular. Sözleşme: divizyon-veri ·
  * docs/marketplace/secki.md · Okuma. Kapaklar yetki kontrolünden sonra sunucuda imzalanır.
  */
-
-/** Ürün ekleme listesinde bir seferde gösterilen ürün sayısı (`list_selection_candidates` varsayılanı). */
-export const SELECTION_CANDIDATE_LIMIT = 20;
 
 /** Aynı başlık uyarısı için okunan en fazla seçki (`list_selections` `limit` üst sınırı). */
 const SAME_TITLE_SCAN_LIMIT = 100;
