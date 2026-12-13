@@ -30,6 +30,11 @@ export type CreatePastProductArgs = {
   p_team_id?: string | null;
 };
 
+export type UpdatePastProductArgs = CreatePastProductArgs & {
+  p_product_id: string;
+  p_expected_updated_at: string;
+};
+
 export type CreatedPastProductRow = {
   id: string;
   updated_at: string;
@@ -41,6 +46,10 @@ type DatabaseWithPastProducts = Omit<Database, "marketplace"> & {
       create_past_period_product: {
         Args: CreatePastProductArgs;
         Returns: CreatedPastProductRow[];
+      };
+      update_past_period_product: {
+        Args: UpdatePastProductArgs;
+        Returns: string | null;
       };
       publish_past_period_product: {
         Args: { p_product_id: string; p_expected_updated_at: string };
@@ -69,6 +78,14 @@ export async function createPastPeriodProductRpc(
   args: CreatePastProductArgs,
 ): Promise<{ data: CreatedPastProductRow[] | null; error: PostgrestError | null }> {
   const { data, error } = await marketplace(supabase).rpc("create_past_period_product", args);
+  return { data, error };
+}
+
+export async function updatePastPeriodProductRpc(
+  supabase: ServerClient,
+  args: UpdatePastProductArgs,
+): Promise<{ data: string | null; error: PostgrestError | null }> {
+  const { data, error } = await marketplace(supabase).rpc("update_past_period_product", args);
   return { data, error };
 }
 

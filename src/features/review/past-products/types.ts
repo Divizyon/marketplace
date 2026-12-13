@@ -1,4 +1,5 @@
 import type { PeriodOption } from "@/shared/periods/types";
+import type { ProductStatus } from "@/shared/product-status";
 import type { FormState } from "@/shared/result";
 import type { SprintOption } from "@/shared/sprints/types";
 
@@ -90,6 +91,16 @@ export type PastDraftRow = {
   published_at: string | null;
   updated_at: string;
   checklist: PastProductChecklistResult;
+};
+
+export type PastProductEditData = {
+  id: string;
+  status: ProductStatus;
+  updated_at: string;
+  unpublish_reason: string | null;
+  values: PastProductInput;
+  checklist: PastProductChecklistResult;
+  options: PastProductFormOptions;
 };
 
 export type PastProductFormState = {

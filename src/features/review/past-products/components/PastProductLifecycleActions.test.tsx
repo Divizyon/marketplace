@@ -1,0 +1,84 @@
+// @vitest-environment jsdom
+import { cleanup, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { evaluatePastProductPublishChecklist } from "../checklist";
+import { PastProductLifecycleActions } from "./PastProductLifecycleActions";
+
+vi.mock("../../actions", () => ({
+  unpublish_product: vi.fn(async () => ({ success: true })),
+  archive_product: vi.fn(async () => ({ success: true })),
+  unarchive_product: vi.fn(async () => ({ success: true })),
+}));
+vi.mock("../actions", () => ({
+  publishPastDraftAction: vi.fn(async () => ({ success: true })),
+}));
+
+afterEach(cleanup);
+
+const READY_CHECKLIST = evaluatePastProductPublishChecklist({
+  name: "Geçmiş Ürün",
+  summary: "Bu geçmiş dönem ürünü için yeterince uzun bir özet.",
+  description: "Kısa açıklama.",
+  category: "productivity",
+  platform: "web",
+  source: "independent",
+  slug: "gecmis-urun",
+  sprint_id: null,
+  period_id: "11111111-1111-4111-8111-111111111111",
+  team_id: "22222222-2222-4222-8222-222222222222",
+});
+
+describe("PastProductLifecycleActions (T-087)", () => {
+  it("yayındaki üründe Yayından Kaldır, Arşivle ve Hesapsız üyeleri yönet işlemlerini gösterir", () => {
+    render(
+      <PastProductLifecycleActions
+        product_id="p-1"
+        product_name="Geçmiş Ürün"
+        status="published"
+        updated_at="2026-12-13T10:00:00Z"
+        unpublish_reason={null}
+        checklist={READY_CHECKLIST}
+      />,
+    );
+
+    expect(screen.getByText("Yayında")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Yayından Kaldır" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Arşivle" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Hesapsız üyeleri yönet" })).toBeTruthy();
+  });
+
+  it("yayından kaldırılmış üründe gerekçeyi ve yeniden yayımlama düğmesini gösterir", () => {
+    render(
+      <PastProductLifecycleActions
+        product_id="p-1"
+        product_name="Geçmiş Ürün"
+        status="unpublished"
+        updated_at="2026-12-13T10:00:00Z"
+        unpublish_reason="Bağlantılar erişilemediği için geçici olarak kaldırıldı."
+        checklist={READY_CHECKLIST}
+      />,
+    );
+
+    expect(screen.getByText("Yayından Kaldırıldı")).toBeTruthy();
+    expect(
+      screen.getByText("Bağlantılar erişilemediği için geçici olarak kaldırıldı."),
+    ).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Yayımla" })).toBeTruthy();
+  });
+
+  it("arşivlenmiş üründe Yayına Al düğmesini gösterir", () => {
+    render(
+      <PastProductLifecycleActions
+        product_id="p-1"
+        product_name="Geçmiş Ürün"
+        status="archived"
+        updated_at="2026-12-13T10:00:00Z"
+        unpublish_reason={null}
+        checklist={READY_CHECKLIST}
+      />,
+    );
+
+    expect(screen.getByText("Arşivlendi")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Yayına Al" })).toBeTruthy();
+  });
+});

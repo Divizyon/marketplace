@@ -1,15 +1,24 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
 import { listPeriods } from "@/shared/periods/queries";
+import { PRODUCT_STATUS_LABELS, type ProductStatus } from "@/shared/product-status";
 import { fail, ok, type Result } from "@/shared/result";
 import { listStartedSprints } from "@/shared/sprints/queries";
 import { evaluatePastProductPublishChecklist } from "./checklist";
-import type { PastDraftRow, PastProductFormOptions } from "./types";
+import type { PastDraftRow, PastProductEditData, PastProductFormOptions, PastProductInput } from "./types";
 
 export const PAST_DRAFTS_LOAD_ERROR =
   "Geçmiş dönem taslakları şu an okunamadı. Sayfayı yenileyip tekrar dene.";
 export const PAST_FORM_OPTIONS_ERROR =
   "Form seçenekleri şu an yüklenemedi. Sayfayı yenileyip tekrar dene.";
+export const PAST_PRODUCT_NOT_FOUND = "Ürün bulunamadı.";
+
+function toProductStatus(value: string): ProductStatus {
+  return Object.hasOwn(PRODUCT_STATUS_LABELS, value) ? (value as ProductStatus) : "draft";
+}
+
+const EDIT_COLUMNS =
+  "id, name, summary, description, category, platform, source, slug, partner_id, support_email, maturity, video_url, sprint_id, period_id, team_id, status, unpublish_reason, updated_at, is_deleted" as const;
 
 const DRAFT_COLUMNS =
   "id, name, summary, description, category, platform, source, slug, sprint_id, period_id, team_id, published_at, updated_at" as const;
@@ -140,4 +149,56 @@ export async function listPastProductDrafts(): Promise<Result<PastDraftRow[]>> {
   });
 
   return ok(rows);
+}
+
+/** Program Ekibinin yönettiği ürünü düzenleme ve yaşam döngüsü işlemleri için okur (T-087). */
+export async function loadPastProductForEdit(
+  product_id: string,
+): Promise<Result<PastProductEditData>> {
+  const supabase = await createClient();
+  const mp = supabase.schema("marketplace");
+
+  const [product_res, tech_res, options_res] = await Promise.all([
+    mp.from("products").select(EDIT_COLUMNS).eq("id", product_id).maybeSingle(),
+    mp.from("product_technologies").select("technology_code").eq("product_id", product_id),
+    loadPastProductFormOptions(),
+  ]);
+
+  if (product_res.error || tech_res.error || !options_res.ok) {
+    console.error("[review/past-products] loadPastProductForEdit error");
+    return fail(PAST_FORM_OPTIONS_ERROR);
+  }
+
+  const p = product_res.data;
+  if (!p || p.is_deleted) {
+    return fail(PAST_PRODUCT_NOT_FOUND);
+  }
+
+  const values: PastProductInput = {
+    name: p.name ?? "",
+    summary: p.summary,
+    description: p.description,
+    category: p.category,
+    platform: p.platform,
+    source: p.source,
+    slug: p.slug,
+    partner_id: p.partner_id,
+    support_email: p.support_email,
+    maturity: p.maturity,
+    video_url: p.video_url,
+    technologies: (tech_res.data ?? []).map((t) => t.technology_code),
+    sprint_id: p.sprint_id,
+    period_id: p.period_id,
+    team_id: p.team_id,
+  };
+
+  return ok({
+    id: p.id,
+    status: toProductStatus(p.status),
+    updated_at: p.updated_at,
+    unpublish_reason: p.unpublish_reason,
+    values,
+    checklist: evaluatePastProductPublishChecklist(values),
+    options: options_res.data,
+  });
 }

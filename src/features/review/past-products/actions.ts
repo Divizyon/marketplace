@@ -10,6 +10,7 @@ import {
   deletePastPeriodDraftRpc,
   findSimilarProductsRpc,
   publishPastPeriodProductRpc,
+  updatePastPeriodProductRpc,
 } from "./rpc";
 import { parsePastProductForm } from "./schemas";
 import type { PastProductFieldErrors, PastProductFormState, SimilarProductMatch } from "./types";
@@ -123,6 +124,76 @@ export async function createPastProductAction(
 
   revalidatePastProducts();
   return { success: true, published: false, created_id: row.id };
+}
+
+/**
+ * Program Ekibinin yönettiği ürünü US-6.1.1 kurallarıyla incelemesiz ve anında düzenler
+ * (T-087 · AC-6.1.2-01). Yayındaki üründe zorunlu yayımlama alanları korunur; değişiklikler
+ * `update_past_period_product` içinde alan bazlı olarak geçmişe yazılır.
+ */
+export async function updatePastProductAction(
+  product_id: string,
+  expected_updated_at: string,
+  current_status: string,
+  _state: PastProductFormState,
+  form_data: FormData,
+): Promise<PastProductFormState> {
+  await requireProgramTeam();
+  const parsed = parsePastProductForm(form_data);
+  if (!parsed.ok) return { values: parsed.values, fieldErrors: parsed.fieldErrors };
+
+  if (current_status === "published") {
+    const checklist = evaluatePastProductPublishChecklist(parsed.data);
+    if (!checklist.ready) {
+      const fieldErrors: PastProductFieldErrors = {};
+      for (const item of checklist.missing) {
+        fieldErrors[item.field] = item.reason
+          ? `${item.label}: ${item.reason}`
+          : `${item.label} zorunludur.`;
+      }
+      return {
+        values: parsed.data,
+        fieldErrors,
+        error: "Yayındaki üründe zorunlu alanlar boş bırakılamaz.",
+      };
+    }
+  }
+
+  const supabase = await createClient();
+  const { data: new_ver, error } = await updatePastPeriodProductRpc(supabase, {
+    p_product_id: product_id,
+    p_expected_updated_at: expected_updated_at,
+    p_name: parsed.data.name,
+    p_summary: parsed.data.summary,
+    p_description: parsed.data.description,
+    p_category: parsed.data.category,
+    p_platform: parsed.data.platform,
+    p_source: parsed.data.source,
+    p_slug: parsed.data.slug,
+    p_partner_id: parsed.data.partner_id,
+    p_support_email: parsed.data.support_email,
+    p_maturity: parsed.data.maturity,
+    p_video_url: parsed.data.video_url,
+    p_technologies: parsed.data.technologies,
+    p_sprint_id: parsed.data.sprint_id,
+    p_period_id: parsed.data.period_id,
+    p_team_id: parsed.data.team_id,
+  });
+
+  if (error?.code === "42501") return { values: parsed.data, error: NO_PERMISSION_ERROR };
+  if (error?.code === "23505") {
+    return { values: parsed.data, fieldErrors: { slug: DUPLICATE_SLUG_ERROR } };
+  }
+  if (error) {
+    console.error("[review/past-products] update:", error.code, error.hint);
+    return { values: parsed.data, error: SAVE_ERROR };
+  }
+  if (!new_ver) return { values: parsed.data, error: STALE_ERROR };
+
+  revalidatePastProducts();
+  revalidatePath(`/review/past-products/${product_id}`);
+  if (parsed.data.slug) revalidatePath(`/showcase/${parsed.data.slug}`);
+  return { success: true, values: parsed.data };
 }
 
 /** Taslak listesindeki geçmiş dönem ürününü incelemesiz doğrudan yayımlar (T-086 · AC-6.1.1-04). */

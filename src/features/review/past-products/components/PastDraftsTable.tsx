@@ -54,6 +54,12 @@ export function PastDraftsTable({ drafts }: { drafts: PastDraftRow[] }) {
               <td>
                 <div className={styles.actions}>
                   <Link
+                    href={`/review/past-products/${draft.id}`}
+                    className={buttonClass({ variant: "secondary", compact: true })}
+                  >
+                    Düzenle
+                  </Link>
+                  <Link
                     href={`/review/past-products/${draft.id}/guests`}
                     className={buttonClass({ variant: "secondary", compact: true })}
                   >

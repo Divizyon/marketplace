@@ -14,6 +14,7 @@ import type {
   PastProductFormAction,
   PastProductFormOptions,
   PastProductFormState,
+  PastProductInput,
   SimilarProductMatch,
 } from "../types";
 import { PastProductChecklist } from "./PastProductChecklist";
@@ -30,28 +31,31 @@ export function PastProductForm({
   options,
   action,
   checkSimilar,
+  mode = "create",
+  initial,
 }: {
   options: PastProductFormOptions;
   action: PastProductFormAction;
   checkSimilar?: (name: string) => Promise<SimilarProductMatch[]>;
+  mode?: "create" | "edit";
+  initial?: PastProductInput;
 }) {
   const [state, submit, pending] = useActionState(action, INITIAL);
   const [similar, setSimilar] = useState<SimilarProductMatch[]>([]);
   const [, startSimilarCheck] = useTransition();
 
-  const [name, setName] = useState(state.values?.name ?? "");
-  const [summary, setSummary] = useState(state.values?.summary ?? "");
-  const [description, setDescription] = useState(state.values?.description ?? "");
-  const [category, setCategory] = useState(state.values?.category ?? "");
-  const [platform, setPlatform] = useState(state.values?.platform ?? "");
-  const [source, setSource] = useState(state.values?.source ?? "");
-  const [slug, setSlug] = useState(state.values?.slug ?? "");
-  const [sprintId, setSprintId] = useState(
-    state.values?.sprint_id ? String(state.values.sprint_id) : "",
-  );
-  const [periodId, setPeriodId] = useState(state.values?.period_id ?? "");
-  const [teamId, setTeamId] = useState(state.values?.team_id ?? "");
-  const [maturity, setMaturity] = useState(state.values?.maturity ?? "");
+  const seed = state.values ?? initial;
+  const [name, setName] = useState(seed?.name ?? "");
+  const [summary, setSummary] = useState(seed?.summary ?? "");
+  const [description, setDescription] = useState(seed?.description ?? "");
+  const [category, setCategory] = useState(seed?.category ?? "");
+  const [platform, setPlatform] = useState(seed?.platform ?? "");
+  const [source, setSource] = useState(seed?.source ?? "");
+  const [slug, setSlug] = useState(seed?.slug ?? "");
+  const [sprintId, setSprintId] = useState(seed?.sprint_id ? String(seed.sprint_id) : "");
+  const [periodId, setPeriodId] = useState(seed?.period_id ?? "");
+  const [teamId, setTeamId] = useState(seed?.team_id ?? "");
+  const [maturity, setMaturity] = useState(seed?.maturity ?? "");
 
   const selectedMaturity = options.maturity_levels.find((m) => m.code === maturity);
 
@@ -88,9 +92,11 @@ export function PastProductForm({
           tone="success"
           role="status"
           title={
-            state.published
-              ? "Geçmiş dönem ürünü incelemesiz yayımlandı."
-              : "Geçmiş dönem ürünü taslak olarak kaydedildi."
+            mode === "edit"
+              ? "Değişiklikler incelemesiz kaydedildi."
+              : state.published
+                ? "Geçmiş dönem ürünü incelemesiz yayımlandı."
+                : "Geçmiş dönem ürünü taslak olarak kaydedildi."
           }
         >
           <p>
@@ -324,7 +330,7 @@ export function PastProductForm({
             <select
               id="past-partner"
               name="partner_id"
-              defaultValue={state.values?.partner_id ?? ""}
+              defaultValue={seed?.partner_id ?? ""}
             >
               <option value="">Seçilmedi</option>
               {options.partners.map((partner) => (
@@ -342,7 +348,7 @@ export function PastProductForm({
             name="support_email"
             label="Destek e-postası (isteğe bağlı)"
             type="email"
-            defaultValue={state.values?.support_email ?? ""}
+            defaultValue={seed?.support_email ?? ""}
             error={state.fieldErrors?.support_email}
           />
           <TextField
@@ -350,7 +356,7 @@ export function PastProductForm({
             name="video_url"
             label="Tanıtım videosu (isteğe bağlı)"
             type="url"
-            defaultValue={state.values?.video_url ?? ""}
+            defaultValue={seed?.video_url ?? ""}
             error={state.fieldErrors?.video_url}
             help="Yalnızca https:// bağlantısı kabul edilir."
           />
@@ -366,7 +372,7 @@ export function PastProductForm({
                     type="checkbox"
                     name="technologies"
                     value={tech.code}
-                    defaultChecked={state.values?.technologies.includes(tech.code)}
+                    defaultChecked={seed?.technologies.includes(tech.code)}
                   />
                   <span>{tech.label}</span>
                 </label>
@@ -381,12 +387,32 @@ export function PastProductForm({
         {state.error ? <ErrorMessage message={state.error} /> : null}
 
         <div className={form.actions}>
-          <Button type="submit" name="intent" value="publish" variant="primary" disabled={pending}>
-            {pending ? "İşleniyor…" : "Kaydet ve yayımla"}
-          </Button>
-          <Button type="submit" name="intent" value="draft" variant="secondary" disabled={pending}>
-            Taslak olarak kaydet
-          </Button>
+          {mode === "edit" ? (
+            <Button type="submit" variant="primary" disabled={pending}>
+              {pending ? "Kaydediliyor…" : "Değişiklikleri kaydet"}
+            </Button>
+          ) : (
+            <>
+              <Button
+                type="submit"
+                name="intent"
+                value="publish"
+                variant="primary"
+                disabled={pending}
+              >
+                {pending ? "İşleniyor…" : "Kaydet ve yayımla"}
+              </Button>
+              <Button
+                type="submit"
+                name="intent"
+                value="draft"
+                variant="secondary"
+                disabled={pending}
+              >
+                Taslak olarak kaydet
+              </Button>
+            </>
+          )}
           <Link href="/review/past-products" className={buttonClass({ variant: "text" })}>
             Vazgeç
           </Link>

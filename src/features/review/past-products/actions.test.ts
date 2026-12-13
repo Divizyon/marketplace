@@ -5,6 +5,7 @@ vi.mock("server-only", () => ({}));
 const requireProgramTeam = vi.fn();
 const revalidatePath = vi.fn();
 const createPastPeriodProductRpc = vi.fn();
+const updatePastPeriodProductRpc = vi.fn();
 const publishPastPeriodProductRpc = vi.fn();
 const deletePastPeriodDraftRpc = vi.fn();
 const findSimilarProductsRpc = vi.fn();
@@ -18,6 +19,7 @@ vi.mock("@/lib/supabase/server", () => ({
 }));
 vi.mock("./rpc", () => ({
   createPastPeriodProductRpc: (...a: unknown[]) => createPastPeriodProductRpc(...a),
+  updatePastPeriodProductRpc: (...a: unknown[]) => updatePastPeriodProductRpc(...a),
   publishPastPeriodProductRpc: (...a: unknown[]) => publishPastPeriodProductRpc(...a),
   deletePastPeriodDraftRpc: (...a: unknown[]) => deletePastPeriodDraftRpc(...a),
   findSimilarProductsRpc: (...a: unknown[]) => findSimilarProductsRpc(...a),
@@ -28,6 +30,7 @@ import {
   createPastProductAction,
   deletePastDraftAction,
   publishPastDraftAction,
+  updatePastProductAction,
 } from "./actions";
 
 const PERIOD_ID = "11111111-1111-4111-8111-111111111111";
@@ -116,5 +119,35 @@ describe("past-products actions (T-086)", () => {
     const matches = await checkSimilarProductsAction("Geçmiş");
     expect(matches).toHaveLength(1);
     expect(matches[0]?.name).toBe("Geçmiş Uygulama");
+  });
+
+  it("yayındaki ürünü düzenlerken zorunlu alan eksikse RPC çağırmadan reddeder (T-087)", async () => {
+    const fd = new FormData();
+    fd.set("name", "Eksik Yayındaki Ürün");
+
+    const state = await updatePastProductAction(
+      "p-1",
+      "2026-12-13T10:00:00Z",
+      "published",
+      {},
+      fd,
+    );
+    expect(state.error).toContain("zorunlu alanlar");
+    expect(updatePastPeriodProductRpc).not.toHaveBeenCalled();
+  });
+
+  it("geçerli düzenlemede update_past_period_product çağırıp ilgili yolları yeniler (T-087)", async () => {
+    updatePastPeriodProductRpc.mockResolvedValue({ data: "2026-12-13T11:00:00Z", error: null });
+
+    const state = await updatePastProductAction(
+      "p-1",
+      "2026-12-13T10:00:00Z",
+      "published",
+      {},
+      fullForm("draft"),
+    );
+    expect(state.success).toBe(true);
+    expect(revalidatePath).toHaveBeenCalledWith("/review/past-products/p-1");
+    expect(revalidatePath).toHaveBeenCalledWith("/showcase/gecmis-urun");
   });
 });
