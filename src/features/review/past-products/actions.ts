@@ -20,12 +20,21 @@ import {
 } from "./scope";
 import type { PastProductFieldErrors, PastProductFormState, SimilarProductMatch } from "./types";
 
-const NO_PERMISSION_ERROR = "Geçmiş dönem ürünü oluşturma yetkisi gerekli.";
+const NO_PERMISSION_ERROR = "Bu işlem için Program Ekibi geçmiş dönem ürün yetkisi gerekli.";
 const SAVE_ERROR = "Geçmiş dönem ürünü kaydedilemedi. Birazdan tekrar dene.";
 const PUBLISH_ERROR = "Ürün yayımlanamadı. Eksik alanları kontrol edip tekrar dene.";
 const DELETE_ERROR = "Taslak silinemedi. Birazdan tekrar dene.";
 const STALE_ERROR = "Kayıt başka bir işlemle değişmiş. Sayfayı yenileyip tekrar dene.";
 const DUPLICATE_SLUG_ERROR = "Bu sayfa adresi başka bir üründe kullanılıyor.";
+const INVALID_FIELDS_ERROR = "Girilen alan değerleri geçersiz. Alanları kontrol edip tekrar dene.";
+const REQUIRED_PUBLISH_FIELDS_ERROR =
+  "Yayındaki veya arşivdeki geçmiş dönem ürününde zorunlu alanlar boş bırakılamaz.";
+
+function mapE6PermissionError(hint?: string | null): string {
+  if (hint === "past_period_product_required") return PAST_PERIOD_SCOPE_REQUIRED_ERROR;
+  if (hint === "program_managed_product_required") return E6_SCOPE_REQUIRED_ERROR;
+  return NO_PERMISSION_ERROR;
+}
 
 function revalidatePastProducts() {
   revalidatePath("/review/past-products");
@@ -94,7 +103,10 @@ export async function createPastProductAction(
   });
 
   if (create_error?.code === "42501") {
-    return { values: parsed.data, error: NO_PERMISSION_ERROR };
+    return { values: parsed.data, error: mapE6PermissionError(create_error.hint) };
+  }
+  if (create_error?.code === "22023") {
+    return { values: parsed.data, error: INVALID_FIELDS_ERROR };
   }
   if (create_error?.code === "23505") {
     return { values: parsed.data, fieldErrors: { slug: DUPLICATE_SLUG_ERROR } };
@@ -116,10 +128,16 @@ export async function createPastProductAction(
     if (publish_error || !published_at_ver) {
       console.error("[review/past-products] publish:", publish_error?.code, publish_error?.hint);
       revalidatePastProducts();
+      const publish_err_msg =
+        publish_error?.code === "42501"
+          ? mapE6PermissionError(publish_error.hint)
+          : publish_error?.code === "22023" && publish_error.hint === "missing_required_fields"
+            ? "Taslak oluşturuldu ancak yayımlamak için zorunlu alanlar eksik."
+            : "Taslak oluşturuldu ancak yayımlama tamamlanamadı. Taslak listesinden tekrar dene.";
       return {
         values: parsed.data,
         created_id: row.id,
-        error: "Taslak oluşturuldu ancak yayımlama tamamlanamadı. Taslak listesinden tekrar dene.",
+        error: publish_err_msg,
       };
     }
 
@@ -192,11 +210,16 @@ export async function updatePastProductAction(
     p_team_id: parsed.data.team_id,
   });
 
-  if (error?.code === "42501") return { values: parsed.data, error: NO_PERMISSION_ERROR };
+  if (error?.code === "42501") {
+    return { values: parsed.data, error: mapE6PermissionError(error.hint) };
+  }
   if (error?.code === "22023") {
     return {
       values: parsed.data,
-      error: "Yayındaki veya arşivdeki üründe zorunlu alanlar boş bırakılamaz.",
+      error:
+        error.hint === "missing_required_fields"
+          ? REQUIRED_PUBLISH_FIELDS_ERROR
+          : INVALID_FIELDS_ERROR,
     };
   }
   if (error?.code === "23505") {
@@ -230,8 +253,15 @@ export async function publishPastDraftAction(
     p_expected_updated_at: expected_updated_at,
   });
 
-  if (error?.code === "42501") return { error: NO_PERMISSION_ERROR };
-  if (error?.code === "22023") return { error: "Yayımlamak için zorunlu alanlar eksik." };
+  if (error?.code === "42501") return { error: mapE6PermissionError(error.hint) };
+  if (error?.code === "22023") {
+    return {
+      error:
+        error.hint === "missing_required_fields"
+          ? "Yayımlamak için zorunlu alanlar eksik."
+          : INVALID_FIELDS_ERROR,
+    };
+  }
   if (error) {
     console.error("[review/past-products] publish draft:", error.code, error.hint);
     return { error: PUBLISH_ERROR };
@@ -258,7 +288,7 @@ export async function deletePastDraftAction(
     p_expected_updated_at: expected_updated_at,
   });
 
-  if (error?.code === "42501") return { error: NO_PERMISSION_ERROR };
+  if (error?.code === "42501") return { error: mapE6PermissionError(error.hint) };
   if (error) {
     console.error("[review/past-products] delete draft:", error.code, error.hint);
     return { error: DELETE_ERROR };

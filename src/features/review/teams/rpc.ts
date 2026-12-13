@@ -72,10 +72,21 @@ function marketplace(supabase: ServerClient) {
 export async function listTeamPeriodLinks(
   supabase: ServerClient,
 ): Promise<{ data: TeamPeriodRow[] | null; error: PostgrestError | null }> {
-  const { data, error } = await marketplace(supabase)
-    .from("team_periods")
-    .select("team_id, period_id");
-  return { data, error };
+  const rows: TeamPeriodRow[] = [];
+  const page_size = 1000;
+
+  for (let from = 0; ; from += page_size) {
+    const { data, error } = await marketplace(supabase)
+      .from("team_periods")
+      .select("team_id, period_id")
+      .order("team_id", { ascending: true })
+      .order("period_id", { ascending: true })
+      .range(from, from + page_size - 1);
+
+    if (error) return { data: null, error };
+    rows.push(...(data ?? []));
+    if (!data || data.length < page_size) return { data: rows, error: null };
+  }
 }
 
 export async function createTeamRpc(

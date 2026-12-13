@@ -2,16 +2,25 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 
-const listTeamPeriodLinks = vi.fn();
 const listPeriods = vi.fn();
+const listTeamPeriodLinks = vi.fn();
 const teamsResult = vi.fn();
 const productsResult = vi.fn();
+
+function queryResult(table: string) {
+  const result = table === "teams" ? teamsResult : productsResult;
+  const query = {
+    order: () => query,
+    range: () => result(),
+  };
+  return query;
+}
 
 vi.mock("@/lib/supabase/server", () => ({
   createClient: vi.fn(async () => ({
     schema: () => ({
       from: (table: string) => ({
-        select: () => (table === "teams" ? teamsResult() : productsResult()),
+        select: () => queryResult(table),
       }),
     }),
   })),
@@ -22,7 +31,6 @@ vi.mock("@/shared/periods/queries", () => ({
 vi.mock("./rpc", () => ({
   listTeamPeriodLinks: (...a: unknown[]) => listTeamPeriodLinks(...a),
 }));
-
 import { listReviewTeams } from "./queries";
 
 describe("listReviewTeams (T-089)", () => {

@@ -1,4 +1,5 @@
 import "server-only";
+import type { PostgrestError } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 import { listPeriods } from "@/shared/periods/queries";
 import { PRODUCT_STATUS_LABELS, type ProductStatus } from "@/shared/product-status";
@@ -21,6 +22,22 @@ export const PAST_DRAFTS_LOAD_ERROR =
 export const PAST_FORM_OPTIONS_ERROR =
   "Form seçenekleri şu an yüklenemedi. Sayfayı yenileyip tekrar dene.";
 export const PAST_PRODUCT_NOT_FOUND = "Ürün bulunamadı.";
+const QUERY_PAGE_SIZE = 1000;
+
+async function fetchAllRows<T>(
+  fetchPage: (from: number, to: number) => PromiseLike<{
+    data: T[] | null;
+    error: PostgrestError | null;
+  }>,
+): Promise<{ data: T[]; error: PostgrestError | null }> {
+  const rows: T[] = [];
+  for (let from = 0; ; from += QUERY_PAGE_SIZE) {
+    const { data, error } = await fetchPage(from, from + QUERY_PAGE_SIZE - 1);
+    if (error) return { data: [], error };
+    rows.push(...(data ?? []));
+    if (!data || data.length < QUERY_PAGE_SIZE) return { data: rows, error: null };
+  }
+}
 
 function toProductStatus(value: string): ProductStatus {
   return Object.hasOwn(PRODUCT_STATUS_LABELS, value) ? (value as ProductStatus) : "draft";
@@ -102,8 +119,17 @@ export async function listPastProductDrafts(): Promise<Result<PastDraftRow[]>> {
   const mp = supabase.schema("marketplace");
 
   const [flags_res, teams_res, periods_res] = await Promise.all([
-    mp.from("product_past_periods").select("product_id").eq("is_past_period", true),
-    mp.from("teams").select("id, name, is_active"),
+    fetchAllRows((from, to) =>
+      mp
+        .from("product_past_periods")
+        .select("product_id")
+        .eq("is_past_period", true)
+        .order("product_id", { ascending: true })
+        .range(from, to),
+    ),
+    fetchAllRows((from, to) =>
+      mp.from("teams").select("id, name, is_active").order("id").range(from, to),
+    ),
     listPeriods(supabase),
   ]);
 
@@ -117,13 +143,17 @@ export async function listPastProductDrafts(): Promise<Result<PastDraftRow[]>> {
     return ok([]);
   }
 
-  const { data: products, error: products_error } = await mp
-    .from("products")
-    .select(DRAFT_COLUMNS)
-    .in("id", past_ids)
-    .eq("status", "draft")
-    .eq("is_deleted", false)
-    .order("updated_at", { ascending: false });
+  const { data: products, error: products_error } = await fetchAllRows((from, to) =>
+    mp
+      .from("products")
+      .select(DRAFT_COLUMNS)
+      .in("id", past_ids)
+      .eq("status", "draft")
+      .eq("is_deleted", false)
+      .order("updated_at", { ascending: false })
+      .order("id", { ascending: true })
+      .range(from, to),
+  );
 
   if (products_error) {
     console.error("[review/past-products] drafts:", products_error.code, products_error.message);
@@ -171,8 +201,17 @@ export async function listManagedProducts(): Promise<Result<ManagedProductRow[]>
   const mp = supabase.schema("marketplace");
 
   const [flags_res, teams_res, periods_res] = await Promise.all([
-    mp.from("product_past_periods").select("product_id").eq("is_past_period", true),
-    mp.from("teams").select("id, name, is_active"),
+    fetchAllRows((from, to) =>
+      mp
+        .from("product_past_periods")
+        .select("product_id")
+        .eq("is_past_period", true)
+        .order("product_id", { ascending: true })
+        .range(from, to),
+    ),
+    fetchAllRows((from, to) =>
+      mp.from("teams").select("id, name, is_active").order("id").range(from, to),
+    ),
     listPeriods(supabase),
   ]);
 
@@ -188,12 +227,16 @@ export async function listManagedProducts(): Promise<Result<ManagedProductRow[]>
   );
   const period_by_id = new Map(periods_res.data.map((p) => [p.id, p]));
 
-  const { data: products, error } = await mp
-    .from("products")
-    .select("id, name, status, period_id, team_id, updated_at")
-    .eq("is_deleted", false)
-    .neq("status", "draft")
-    .order("updated_at", { ascending: false });
+  const { data: products, error } = await fetchAllRows((from, to) =>
+    mp
+      .from("products")
+      .select("id, name, status, period_id, team_id, updated_at")
+      .eq("is_deleted", false)
+      .neq("status", "draft")
+      .order("updated_at", { ascending: false })
+      .order("id", { ascending: true })
+      .range(from, to),
+  );
 
   if (error) {
     console.error("[review/past-products] listManagedProducts:", error.code, error.message);
@@ -320,6 +363,7 @@ export async function loadPastProductForEdit(
     status: toProductStatus(p.status),
     updated_at: p.updated_at,
     unpublish_reason: p.unpublish_reason,
+    is_past_period: scope.is_past_period,
     team_is_active: linked_team ? linked_team.is_active : null,
     values,
     checklist: evaluatePastProductPublishChecklist(values),

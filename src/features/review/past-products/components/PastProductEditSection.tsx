@@ -60,6 +60,7 @@ export async function PastProductEditSection({ product_id }: { product_id: strin
         product_id={product.id}
         product_name={product.values.name || "(Adsız ürün)"}
         status={product.status}
+        is_past_period={product.is_past_period}
         updated_at={product.updated_at}
         unpublish_reason={product.unpublish_reason}
         checklist={product.checklist}

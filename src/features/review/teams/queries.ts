@@ -1,4 +1,5 @@
 import "server-only";
+import type { PostgrestError } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 import { listPeriods } from "@/shared/periods/queries";
 import { fail, ok, type Result } from "@/shared/result";
@@ -6,6 +7,22 @@ import { listTeamPeriodLinks } from "./rpc";
 import type { ReviewTeam, ReviewTeamsData, TeamPeriodItem } from "./types";
 
 export const REVIEW_TEAM_LIST_ERROR = "Ekipler şu an okunamadı. Sayfayı yenileyip tekrar dene.";
+const QUERY_PAGE_SIZE = 1000;
+
+async function fetchAllRows<T>(
+  fetchPage: (from: number, to: number) => PromiseLike<{
+    data: T[] | null;
+    error: PostgrestError | null;
+  }>,
+): Promise<{ data: T[]; error: PostgrestError | null }> {
+  const rows: T[] = [];
+  for (let from = 0; ; from += QUERY_PAGE_SIZE) {
+    const { data, error } = await fetchPage(from, from + QUERY_PAGE_SIZE - 1);
+    if (error) return { data: [], error };
+    rows.push(...(data ?? []));
+    if (!data || data.length < QUERY_PAGE_SIZE) return { data: rows, error: null };
+  }
+}
 
 /**
  * Program Ekibi ekip listesi (T-089 · US-6.2.2): ekipler, `marketplace.team_periods` dönem
@@ -14,13 +31,19 @@ export const REVIEW_TEAM_LIST_ERROR = "Ekipler şu an okunamadı. Sayfayı yenil
 export async function listReviewTeams(): Promise<Result<ReviewTeamsData>> {
   const supabase = await createClient();
 
+  const mp = supabase.schema("marketplace");
   const [teams_res, links_res, products_res, periods_res] = await Promise.all([
-    supabase
-      .schema("marketplace")
-      .from("teams")
-      .select("id, name, is_active, squad_id, updated_at"),
+    fetchAllRows((from, to) =>
+      mp
+        .from("teams")
+        .select("id, name, is_active, squad_id, updated_at")
+        .order("id")
+        .range(from, to),
+    ),
     listTeamPeriodLinks(supabase),
-    supabase.schema("marketplace").from("products").select("team_id, is_deleted"),
+    fetchAllRows((from, to) =>
+      mp.from("products").select("team_id, is_deleted").order("id").range(from, to),
+    ),
     listPeriods(supabase),
   ]);
 

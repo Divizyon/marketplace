@@ -23,6 +23,7 @@ export function PastProductLifecycleActions({
   product_id,
   product_name,
   status,
+  is_past_period,
   updated_at,
   unpublish_reason,
   checklist,
@@ -30,6 +31,7 @@ export function PastProductLifecycleActions({
   product_id: string;
   product_name: string;
   status: ProductStatus;
+  is_past_period: boolean;
   updated_at: string;
   unpublish_reason: string | null;
   checklist: PastProductChecklistResult;
@@ -84,7 +86,7 @@ export function PastProductLifecycleActions({
             />
           ) : null}
 
-          {status === "draft" || status === "unpublished" ? (
+          {is_past_period && (status === "draft" || status === "unpublished") ? (
             <PublishPastDraftButton
               ready={checklist.ready}
               missing_labels={checklist.missing.map((m) => m.label)}

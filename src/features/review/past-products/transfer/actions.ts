@@ -9,11 +9,24 @@ import { adminTransferProductOwnershipRpc, revertProductOwnershipTransferRpc } f
 import { parseTransferForm } from "./schemas";
 import type { TransferFormState } from "./types";
 
-const NO_PERMISSION_ERROR = "Bu işlem için Program Ekibi yazma yetkisi gerekli.";
+const NO_PERMISSION_ERROR = "Bu işlem için Program Ekibi geçmiş dönem ürün yetkisi gerekli.";
 const TRANSFER_ERROR = "Yönetim devredilemedi; mevcut yönetim korundu. Tekrar dene.";
 const REVERT_ERROR = "Devir geri alınamadı. Sayfayı yenileyip tekrar dene.";
 const STALE_ERROR = "Ürün başka bir işlemle değişmiş. Sayfayı yenileyip tekrar dene.";
 const INVALID_CANDIDATE_ERROR = "Devralacak kişi aktif çekirdek katılımcı olmalıdır.";
+const GUEST_NOT_FOUND_ERROR =
+  "Eşleştirilecek hesapsız üye bu üründe bulunamadı. Sayfayı yenileyip tekrar dene.";
+
+function mapTransferPermissionError(hint?: string | null): string {
+  if (hint === "program_managed_product_required") return E6_SCOPE_REQUIRED_ERROR;
+  return NO_PERMISSION_ERROR;
+}
+
+function mapTransferInvalidError(hint?: string | null): string {
+  if (hint === "invalid_transfer_candidate") return INVALID_CANDIDATE_ERROR;
+  if (hint === "guest_member_not_found") return GUEST_NOT_FOUND_ERROR;
+  return TRANSFER_ERROR;
+}
 
 function revalidateTransferPaths(product_id: string) {
   revalidatePath(`/review/past-products/${product_id}`);
@@ -52,8 +65,12 @@ export async function transferProductManagementAction(
     p_expected_updated_at: expected_updated_at,
   });
 
-  if (error?.code === "42501") return { values: parsed.data, error: NO_PERMISSION_ERROR };
-  if (error?.code === "22023") return { values: parsed.data, error: INVALID_CANDIDATE_ERROR };
+  if (error?.code === "42501") {
+    return { values: parsed.data, error: mapTransferPermissionError(error.hint) };
+  }
+  if (error?.code === "22023") {
+    return { values: parsed.data, error: mapTransferInvalidError(error.hint) };
+  }
   if (error) {
     console.error("[review/past-products/transfer] transfer failed:", error.code, error.hint);
     return { values: parsed.data, error: TRANSFER_ERROR };
@@ -72,7 +89,7 @@ export async function transferProductManagementAction(
 
 /**
  * Ürün yönetim devrini geri alır (T-091 · AC-6.2.4-03):
- * Yalnızca `is_owner` kaldırılır; kişi `product_members` kaydında kalır.
+ * Devralanın `is_owner` yetkisi kaldırılır, üyeliği korunur ve önceki sahip yeniden atanır.
  */
 export async function revertProductTransferAction(
   product_id: string,
@@ -88,7 +105,7 @@ export async function revertProductTransferAction(
     p_expected_updated_at: expected_updated_at,
   });
 
-  if (error?.code === "42501") return { error: NO_PERMISSION_ERROR };
+  if (error?.code === "42501") return { error: mapTransferPermissionError(error.hint) };
   if (error) {
     console.error("[review/past-products/transfer] revert failed:", error.code, error.hint);
     return { error: REVERT_ERROR };

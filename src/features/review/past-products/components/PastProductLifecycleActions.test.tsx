@@ -35,6 +35,7 @@ describe("PastProductLifecycleActions (T-087)", () => {
         product_id="p-1"
         product_name="Geçmiş Ürün"
         status="published"
+        is_past_period={true}
         updated_at="2026-12-13T10:00:00Z"
         unpublish_reason={null}
         checklist={READY_CHECKLIST}
@@ -53,6 +54,7 @@ describe("PastProductLifecycleActions (T-087)", () => {
         product_id="p-1"
         product_name="Geçmiş Ürün"
         status="unpublished"
+        is_past_period={true}
         updated_at="2026-12-13T10:00:00Z"
         unpublish_reason="Bağlantılar erişilemediği için geçici olarak kaldırıldı."
         checklist={READY_CHECKLIST}
@@ -72,6 +74,7 @@ describe("PastProductLifecycleActions (T-087)", () => {
         product_id="p-1"
         product_name="Geçmiş Ürün"
         status="archived"
+        is_past_period={true}
         updated_at="2026-12-13T10:00:00Z"
         unpublish_reason={null}
         checklist={READY_CHECKLIST}
@@ -80,5 +83,21 @@ describe("PastProductLifecycleActions (T-087)", () => {
 
     expect(screen.getByText("Arşivlendi")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Yayına Al" })).toBeTruthy();
+  });
+
+  it("geçmiş dönem olmayan pasif ekip ürününde çalışmayacak yeniden yayımlama düğmesini göstermez", () => {
+    render(
+      <PastProductLifecycleActions
+        product_id="p-1"
+        product_name="Pasif Ekip Ürünü"
+        status="unpublished"
+        is_past_period={false}
+        updated_at="2026-12-13T10:00:00Z"
+        unpublish_reason="Gerekçe"
+        checklist={READY_CHECKLIST}
+      />,
+    );
+
+    expect(screen.queryByRole("button", { name: "Yayımla" })).toBeNull();
   });
 });

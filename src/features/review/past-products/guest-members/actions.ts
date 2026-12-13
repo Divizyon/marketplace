@@ -15,11 +15,23 @@ import {
 import { normalizeGuestName, parseGuestMemberForm } from "./schemas";
 import type { GuestMemberFormState } from "./types";
 
-const NO_PERMISSION_ERROR = "Bu işlem için Program Ekibi yazma yetkisi gerekli.";
+const NO_PERMISSION_ERROR = "Bu işlem için Program Ekibi geçmiş dönem ürün yetkisi gerekli.";
 const SAVE_ERROR = "Hesapsız üye kaydedilemedi. Birazdan tekrar dene.";
+const GUEST_NOT_FOUND_ERROR = "Hesapsız üye kaydı bulunamadı. Sayfayı yenileyip tekrar dene.";
+const INVALID_GUEST_ERROR = "Hesapsız üye bilgileri geçersiz. Alanları kontrol edip tekrar dene.";
 const REMOVE_ERROR = "Hesapsız üye çıkarılamadı. Birazdan tekrar dene.";
 const REORDER_ERROR = "Sıralama güncellenemedi. Sayfayı yenileyip tekrar dene.";
 const VISIBILITY_ERROR = "Görünürlük izni güncellenemedi. Birazdan tekrar dene.";
+
+function mapGuestPermissionError(hint?: string | null): string {
+  if (hint === "program_managed_product_required") return E6_SCOPE_REQUIRED_ERROR;
+  return NO_PERMISSION_ERROR;
+}
+
+function mapGuestInvalidError(hint?: string | null): string {
+  if (hint === "guest_member_not_found") return GUEST_NOT_FOUND_ERROR;
+  return INVALID_GUEST_ERROR;
+}
 
 function revalidateGuestPaths(product_id: string) {
   revalidatePath(`/review/past-products/${product_id}/guests`);
@@ -60,8 +72,12 @@ export async function upsertGuestMemberAction(
     p_guest_id: parsed.data.guest_id,
   });
 
-  if (error?.code === "42501") return { values: parsed.data, error: NO_PERMISSION_ERROR };
-  if (error?.code === "22023") return { values: parsed.data, error: SAVE_ERROR };
+  if (error?.code === "42501") {
+    return { values: parsed.data, error: mapGuestPermissionError(error.hint) };
+  }
+  if (error?.code === "22023") {
+    return { values: parsed.data, error: mapGuestInvalidError(error.hint) };
+  }
   if (error || !data?.[0]) {
     console.error("[review/guest-members] upsert:", error?.code, error?.hint);
     return { values: parsed.data, error: SAVE_ERROR };
@@ -91,7 +107,7 @@ export async function removeGuestMemberAction(
     p_guest_id: guest_id,
   });
 
-  if (error?.code === "42501") return { error: NO_PERMISSION_ERROR };
+  if (error?.code === "42501") return { error: mapGuestPermissionError(error.hint) };
   if (error || data !== true) return { error: REMOVE_ERROR };
 
   revalidateGuestPaths(product_id);
@@ -113,7 +129,7 @@ export async function reorderGuestMembersAction(
     p_ordered_ids: ordered_ids,
   });
 
-  if (error?.code === "42501") return { error: NO_PERMISSION_ERROR };
+  if (error?.code === "42501") return { error: mapGuestPermissionError(error.hint) };
   if (error || data !== true) return { error: REORDER_ERROR };
 
   revalidateGuestPaths(product_id);
@@ -140,7 +156,7 @@ export async function setGuestMemberVisibilityAction(
     p_show_name: show_name,
   });
 
-  if (error?.code === "42501") return { error: NO_PERMISSION_ERROR };
+  if (error?.code === "42501") return { error: mapGuestPermissionError(error.hint) };
   if (error || data !== true) return { error: VISIBILITY_ERROR };
 
   revalidateGuestPaths(product_id);
