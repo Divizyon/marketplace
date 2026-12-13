@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { requireProgramTeam } from "@/lib/auth/permissions";
 import { createClient } from "@/lib/supabase/server";
 import type { FormState } from "@/shared/result";
+import { E6_SCOPE_REQUIRED_ERROR, checkProductE6Scope } from "../scope";
 import { adminTransferProductOwnershipRpc, revertProductOwnershipTransferRpc } from "./rpc";
 import { parseTransferForm } from "./schemas";
 import type { TransferFormState } from "./types";
@@ -39,6 +40,11 @@ export async function transferProductManagementAction(
   if (!parsed.ok) return { values: parsed.values, fieldErrors: parsed.fieldErrors };
 
   const supabase = await createClient();
+  const scope = await checkProductE6Scope(supabase, product_id);
+  if (!scope.ok || !scope.is_program_managed) {
+    return { values: parsed.data, error: E6_SCOPE_REQUIRED_ERROR };
+  }
+
   const { data: new_ver, error } = await adminTransferProductOwnershipRpc(supabase, {
     p_product_id: product_id,
     p_target_user_id: parsed.data.target_user_id,
@@ -74,6 +80,9 @@ export async function revertProductTransferAction(
 ): Promise<FormState> {
   await requireProgramTeam();
   const supabase = await createClient();
+  const scope = await checkProductE6Scope(supabase, product_id);
+  if (!scope.ok || !scope.is_program_managed) return { error: E6_SCOPE_REQUIRED_ERROR };
+
   const { data: new_ver, error } = await revertProductOwnershipTransferRpc(supabase, {
     p_product_id: product_id,
     p_expected_updated_at: expected_updated_at,

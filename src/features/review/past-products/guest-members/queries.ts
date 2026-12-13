@@ -1,6 +1,7 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
 import { fail, ok, type Result } from "@/shared/result";
+import { E6_SCOPE_REQUIRED_ERROR, checkProductE6Scope } from "../scope";
 import { listGuestMembersDb } from "./rpc";
 import type { GuestMemberRow, GuestMembersPageData, ProjectRoleOption } from "./types";
 
@@ -15,11 +16,19 @@ export async function loadGuestMembersPageData(
   const supabase = await createClient();
   const mp = supabase.schema("marketplace");
 
-  const [product_res, guests_res, roles_res] = await Promise.all([
+  const [scope, product_res, guests_res, roles_res] = await Promise.all([
+    checkProductE6Scope(supabase, product_id),
     mp.from("products").select("id, name, is_deleted").eq("id", product_id).maybeSingle(),
     listGuestMembersDb(supabase, product_id),
     mp.from("project_roles").select("code, label").order("position", { ascending: true }),
   ]);
+
+  if (!scope.ok) {
+    return fail(scope.reason === "not_found" ? GUEST_PRODUCT_NOT_FOUND : GUEST_MEMBERS_LOAD_ERROR);
+  }
+  if (!scope.is_program_managed) {
+    return fail(E6_SCOPE_REQUIRED_ERROR);
+  }
 
   if (product_res.error || guests_res.error || roles_res.error) {
     console.error("[review/past-products/guest-members] load error");

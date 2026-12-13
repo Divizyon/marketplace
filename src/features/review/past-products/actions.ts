@@ -13,6 +13,11 @@ import {
   updatePastPeriodProductRpc,
 } from "./rpc";
 import { parsePastProductForm } from "./schemas";
+import {
+  E6_SCOPE_REQUIRED_ERROR,
+  PAST_PERIOD_SCOPE_REQUIRED_ERROR,
+  checkProductE6Scope,
+} from "./scope";
 import type { PastProductFieldErrors, PastProductFormState, SimilarProductMatch } from "./types";
 
 const NO_PERMISSION_ERROR = "Geçmiş dönem ürünü oluşturma yetkisi gerekli.";
@@ -128,13 +133,12 @@ export async function createPastProductAction(
 
 /**
  * Program Ekibinin yönettiği ürünü US-6.1.1 kurallarıyla incelemesiz ve anında düzenler
- * (T-087 · AC-6.1.2-01). Yayındaki üründe zorunlu yayımlama alanları korunur; değişiklikler
- * `update_past_period_product` içinde alan bazlı olarak geçmişe yazılır.
+ * (T-087 · AC-6.1.2-01). Ürün durumu istemciden alınmaz, sunucuda veritabanından okunur;
+ * yayındaki veya arşivdeki üründe zorunlu yayımlama alanları boş bırakılamaz.
  */
 export async function updatePastProductAction(
   product_id: string,
   expected_updated_at: string,
-  current_status: string,
   _state: PastProductFormState,
   form_data: FormData,
 ): Promise<PastProductFormState> {
@@ -142,7 +146,16 @@ export async function updatePastProductAction(
   const parsed = parsePastProductForm(form_data);
   if (!parsed.ok) return { values: parsed.values, fieldErrors: parsed.fieldErrors };
 
-  if (current_status === "published") {
+  const supabase = await createClient();
+  const scope = await checkProductE6Scope(supabase, product_id);
+  if (!scope.ok) {
+    return { values: parsed.data, error: scope.reason === "not_found" ? STALE_ERROR : SAVE_ERROR };
+  }
+  if (!scope.is_program_managed) {
+    return { values: parsed.data, error: E6_SCOPE_REQUIRED_ERROR };
+  }
+
+  if (scope.is_past_period && (scope.status === "published" || scope.status === "archived")) {
     const checklist = evaluatePastProductPublishChecklist(parsed.data);
     if (!checklist.ready) {
       const fieldErrors: PastProductFieldErrors = {};
@@ -154,12 +167,11 @@ export async function updatePastProductAction(
       return {
         values: parsed.data,
         fieldErrors,
-        error: "Yayındaki üründe zorunlu alanlar boş bırakılamaz.",
+        error: "Yayındaki veya arşivdeki üründe zorunlu alanlar boş bırakılamaz.",
       };
     }
   }
 
-  const supabase = await createClient();
   const { data: new_ver, error } = await updatePastPeriodProductRpc(supabase, {
     p_product_id: product_id,
     p_expected_updated_at: expected_updated_at,
@@ -181,6 +193,12 @@ export async function updatePastProductAction(
   });
 
   if (error?.code === "42501") return { values: parsed.data, error: NO_PERMISSION_ERROR };
+  if (error?.code === "22023") {
+    return {
+      values: parsed.data,
+      error: "Yayındaki veya arşivdeki üründe zorunlu alanlar boş bırakılamaz.",
+    };
+  }
   if (error?.code === "23505") {
     return { values: parsed.data, fieldErrors: { slug: DUPLICATE_SLUG_ERROR } };
   }
@@ -203,6 +221,10 @@ export async function publishPastDraftAction(
 ): Promise<FormState> {
   await requireProgramTeam();
   const supabase = await createClient();
+  const scope = await checkProductE6Scope(supabase, product_id);
+  if (!scope.ok) return { error: scope.reason === "not_found" ? STALE_ERROR : PUBLISH_ERROR };
+  if (!scope.is_past_period) return { error: PAST_PERIOD_SCOPE_REQUIRED_ERROR };
+
   const { data, error } = await publishPastPeriodProductRpc(supabase, {
     p_product_id: product_id,
     p_expected_updated_at: expected_updated_at,
@@ -227,6 +249,10 @@ export async function deletePastDraftAction(
 ): Promise<FormState> {
   await requireProgramTeam();
   const supabase = await createClient();
+  const scope = await checkProductE6Scope(supabase, product_id);
+  if (!scope.ok) return { error: scope.reason === "not_found" ? STALE_ERROR : DELETE_ERROR };
+  if (!scope.is_past_period) return { error: PAST_PERIOD_SCOPE_REQUIRED_ERROR };
+
   const { data, error } = await deletePastPeriodDraftRpc(supabase, {
     p_product_id: product_id,
     p_expected_updated_at: expected_updated_at,

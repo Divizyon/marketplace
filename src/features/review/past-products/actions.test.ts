@@ -10,12 +10,20 @@ const publishPastPeriodProductRpc = vi.fn();
 const deletePastPeriodDraftRpc = vi.fn();
 const findSimilarProductsRpc = vi.fn();
 
+const checkProductE6Scope = vi.fn();
+
 vi.mock("next/cache", () => ({ revalidatePath: (...a: unknown[]) => revalidatePath(...a) }));
 vi.mock("@/lib/auth/permissions", () => ({
   requireProgramTeam: () => requireProgramTeam(),
 }));
 vi.mock("@/lib/supabase/server", () => ({
   createClient: vi.fn(async () => ({})),
+}));
+vi.mock("./scope", () => ({
+  E6_SCOPE_REQUIRED_ERROR:
+    "Bu işlem yalnızca geçmiş dönem veya pasif ekipli ürünlerde yapılabilir.",
+  PAST_PERIOD_SCOPE_REQUIRED_ERROR: "Bu işlem yalnızca geçmiş dönem ürünlerinde yapılabilir.",
+  checkProductE6Scope: (...a: unknown[]) => checkProductE6Scope(...a),
 }));
 vi.mock("./rpc", () => ({
   createPastPeriodProductRpc: (...a: unknown[]) => createPastPeriodProductRpc(...a),
@@ -55,6 +63,13 @@ describe("past-products actions (T-086)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     requireProgramTeam.mockResolvedValue(undefined);
+    checkProductE6Scope.mockResolvedValue({
+      ok: true,
+      status: "draft",
+      is_past_period: true,
+      is_passive_team: false,
+      is_program_managed: true,
+    });
   });
 
   it("taslak kaydında yalnızca adla create_past_period_product çağırır, yayımlamaz", async () => {
@@ -121,28 +136,92 @@ describe("past-products actions (T-086)", () => {
     expect(matches[0]?.name).toBe("Geçmiş Uygulama");
   });
 
-  it("yayındaki ürünü düzenlerken zorunlu alan eksikse RPC çağırmadan reddeder (T-087)", async () => {
+  it("yayındaki ürünü düzenlerken DB durumuna göre zorunlu alan eksikse RPC çağırmadan reddeder (T-087)", async () => {
+    checkProductE6Scope.mockResolvedValue({
+      ok: true,
+      status: "published",
+      is_past_period: true,
+      is_passive_team: false,
+      is_program_managed: true,
+    });
     const fd = new FormData();
     fd.set("name", "Eksik Yayındaki Ürün");
 
-    const state = await updatePastProductAction(
-      "p-1",
-      "2026-12-13T10:00:00Z",
-      "published",
-      {},
-      fd,
-    );
+    const state = await updatePastProductAction("p-1", "2026-12-13T10:00:00Z", {}, fd);
     expect(state.error).toContain("zorunlu alanlar");
     expect(updatePastPeriodProductRpc).not.toHaveBeenCalled();
   });
 
+  it("arşivdeki üründe de zorunlu alanların boşaltılmasını engeller (T-087)", async () => {
+    checkProductE6Scope.mockResolvedValue({
+      ok: true,
+      status: "archived",
+      is_past_period: true,
+      is_passive_team: false,
+      is_program_managed: true,
+    });
+    const fd = new FormData();
+    fd.set("name", "Eksik Arşivdeki Ürün");
+
+    const state = await updatePastProductAction("p-1", "2026-12-13T10:00:00Z", {}, fd);
+    expect(state.error).toContain("zorunlu alanlar");
+    expect(updatePastPeriodProductRpc).not.toHaveBeenCalled();
+  });
+
+  it("kapsam dışı normal aktif ekip ürününde düzenleme, yayımlama ve silmeyi reddeder", async () => {
+    checkProductE6Scope.mockResolvedValue({
+      ok: true,
+      status: "draft",
+      is_past_period: false,
+      is_passive_team: false,
+      is_program_managed: false,
+    });
+
+    const upd = await updatePastProductAction("p-norm", "2026-12-13T10:00:00Z", {}, fullForm("draft"));
+    expect(upd.error).toContain("geçmiş dönem veya pasif ekipli");
+    expect(updatePastPeriodProductRpc).not.toHaveBeenCalled();
+
+    const pub = await publishPastDraftAction("p-norm", "2026-12-13T10:00:00Z");
+    expect(pub.error).toContain("geçmiş dönem");
+    expect(publishPastPeriodProductRpc).not.toHaveBeenCalled();
+
+    const del = await deletePastDraftAction("p-norm", "2026-12-13T10:00:00Z");
+    expect(del.error).toContain("geçmiş dönem");
+    expect(deletePastPeriodDraftRpc).not.toHaveBeenCalled();
+  });
+
+  it("geçmiş dönem olmayan pasif ekipli ve dönemsiz ürün T-088 kapsamında düzenlenebilir", async () => {
+    checkProductE6Scope.mockResolvedValue({
+      ok: true,
+      status: "published",
+      is_past_period: false,
+      is_passive_team: true,
+      is_program_managed: true,
+    });
+    updatePastPeriodProductRpc.mockResolvedValue({ data: "2026-12-13T11:30:00Z", error: null });
+
+    const fd = new FormData();
+    fd.set("name", "Pasif Ekip Güncel Ürün");
+    fd.set("team_id", TEAM_ID);
+
+    const state = await updatePastProductAction("p-passive", "2026-12-13T10:00:00Z", {}, fd);
+    expect(state.success).toBe(true);
+    expect(updatePastPeriodProductRpc).toHaveBeenCalled();
+  });
+
   it("geçerli düzenlemede update_past_period_product çağırıp ilgili yolları yeniler (T-087)", async () => {
+    checkProductE6Scope.mockResolvedValue({
+      ok: true,
+      status: "published",
+      is_past_period: true,
+      is_passive_team: false,
+      is_program_managed: true,
+    });
     updatePastPeriodProductRpc.mockResolvedValue({ data: "2026-12-13T11:00:00Z", error: null });
 
     const state = await updatePastProductAction(
       "p-1",
       "2026-12-13T10:00:00Z",
-      "published",
       {},
       fullForm("draft"),
     );

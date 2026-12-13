@@ -6,6 +6,7 @@ import { fail, ok, type Result } from "@/shared/result";
 import { listStartedSprints } from "@/shared/sprints/queries";
 import { evaluatePastProductPublishChecklist } from "./checklist";
 import { buildProductHistorySummary } from "./history";
+import { E6_SCOPE_REQUIRED_ERROR, checkProductE6Scope } from "./scope";
 import type {
   ManagedProductRow,
   PastDraftRow,
@@ -267,12 +268,20 @@ export async function loadPastProductForEdit(
   const supabase = await createClient();
   const mp = supabase.schema("marketplace");
 
-  const [product_res, tech_res, options_res, history] = await Promise.all([
+  const [scope, product_res, tech_res, options_res, history] = await Promise.all([
+    checkProductE6Scope(supabase, product_id),
     mp.from("products").select(EDIT_COLUMNS).eq("id", product_id).maybeSingle(),
     mp.from("product_technologies").select("technology_code").eq("product_id", product_id),
     loadPastProductFormOptions(),
     loadProductChangeHistory(product_id),
   ]);
+
+  if (!scope.ok) {
+    return fail(scope.reason === "not_found" ? PAST_PRODUCT_NOT_FOUND : PAST_FORM_OPTIONS_ERROR);
+  }
+  if (!scope.is_program_managed) {
+    return fail(E6_SCOPE_REQUIRED_ERROR);
+  }
 
   if (product_res.error || tech_res.error || !options_res.ok) {
     console.error("[review/past-products] loadPastProductForEdit error");

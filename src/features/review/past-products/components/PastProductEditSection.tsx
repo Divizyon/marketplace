@@ -77,7 +77,7 @@ export async function PastProductEditSection({ product_id }: { product_id: strin
         mode="edit"
         initial={product.values}
         options={product.options}
-        action={updatePastProductAction.bind(null, product.id, product.updated_at, product.status)}
+        action={updatePastProductAction.bind(null, product.id, product.updated_at)}
         checkSimilar={checkSimilarProductsAction}
       />
 

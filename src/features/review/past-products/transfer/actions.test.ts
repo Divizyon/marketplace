@@ -7,12 +7,19 @@ const revalidatePath = vi.fn();
 const adminTransferProductOwnershipRpc = vi.fn();
 const revertProductOwnershipTransferRpc = vi.fn();
 
+const checkProductE6Scope = vi.fn();
+
 vi.mock("next/cache", () => ({ revalidatePath: (...a: unknown[]) => revalidatePath(...a) }));
 vi.mock("@/lib/auth/permissions", () => ({
   requireProgramTeam: () => requireProgramTeam(),
 }));
 vi.mock("@/lib/supabase/server", () => ({
   createClient: vi.fn(async () => ({})),
+}));
+vi.mock("../scope", () => ({
+  E6_SCOPE_REQUIRED_ERROR:
+    "Bu işlem yalnızca geçmiş dönem veya pasif ekipli ürünlerde yapılabilir.",
+  checkProductE6Scope: (...a: unknown[]) => checkProductE6Scope(...a),
 }));
 vi.mock("./rpc", () => ({
   adminTransferProductOwnershipRpc: (...a: unknown[]) => adminTransferProductOwnershipRpc(...a),
@@ -28,6 +35,13 @@ describe("transfer actions (T-091)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     requireProgramTeam.mockResolvedValue(undefined);
+    checkProductE6Scope.mockResolvedValue({
+      ok: true,
+      status: "published",
+      is_past_period: true,
+      is_passive_team: false,
+      is_program_managed: true,
+    });
   });
 
   it("geçerli devirde RPC çağırır, log yazar ve ilgili yolları yeniler", async () => {
@@ -89,5 +103,25 @@ describe("transfer actions (T-091)", () => {
       p_expected_updated_at: "2026-12-13T12:00:00Z",
     });
     infoSpy.mockRestore();
+  });
+
+  it("normal aktif ekip ürününde devir ve geri almayı reddeder", async () => {
+    checkProductE6Scope.mockResolvedValue({
+      ok: true,
+      status: "published",
+      is_past_period: false,
+      is_passive_team: false,
+      is_program_managed: false,
+    });
+
+    const fd = new FormData();
+    fd.set("target_user_id", USER_ID);
+    const tr = await transferProductManagementAction("p-norm", "2026-12-13T10:00:00Z", {}, fd);
+    expect(tr.error).toContain("geçmiş dönem veya pasif ekipli");
+    expect(adminTransferProductOwnershipRpc).not.toHaveBeenCalled();
+
+    const rev = await revertProductTransferAction("p-norm", "2026-12-13T10:00:00Z");
+    expect(rev.error).toContain("geçmiş dönem veya pasif ekipli");
+    expect(revertProductOwnershipTransferRpc).not.toHaveBeenCalled();
   });
 });

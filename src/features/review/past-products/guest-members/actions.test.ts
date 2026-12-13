@@ -10,12 +10,19 @@ const removeGuestMemberRpc = vi.fn();
 const reorderGuestMembersRpc = vi.fn();
 const setGuestMemberVisibilityRpc = vi.fn();
 
+const checkProductE6Scope = vi.fn();
+
 vi.mock("next/cache", () => ({ revalidatePath: (...a: unknown[]) => revalidatePath(...a) }));
 vi.mock("@/lib/auth/permissions", () => ({
   requireProgramTeam: () => requireProgramTeam(),
 }));
 vi.mock("@/lib/supabase/server", () => ({
   createClient: vi.fn(async () => ({})),
+}));
+vi.mock("../scope", () => ({
+  E6_SCOPE_REQUIRED_ERROR:
+    "Bu işlem yalnızca geçmiş dönem veya pasif ekipli ürünlerde yapılabilir.",
+  checkProductE6Scope: (...a: unknown[]) => checkProductE6Scope(...a),
 }));
 vi.mock("./rpc", () => ({
   listGuestMembersDb: (...a: unknown[]) => listGuestMembersDb(...a),
@@ -36,6 +43,13 @@ describe("guest-members actions (T-090)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     requireProgramTeam.mockResolvedValue(undefined);
+    checkProductE6Scope.mockResolvedValue({
+      ok: true,
+      status: "draft",
+      is_past_period: true,
+      is_passive_team: false,
+      is_program_managed: true,
+    });
   });
 
   it("aynı Türkçe adla hesapsız üye varsa kaydı engellemeden duplicate_warning döner", async () => {
@@ -64,5 +78,22 @@ describe("guest-members actions (T-090)", () => {
     expect(await removeGuestMemberAction("p-1", "g-1")).toEqual({ success: true });
     expect(await reorderGuestMembersAction("p-1", ["g-2", "g-1"])).toEqual({ success: true });
     expect(await setGuestMemberVisibilityAction("p-1", "g-1", true)).toEqual({ success: true });
+  });
+
+  it("normal aktif ekip ürününde hesapsız üye eklemeyi reddeder", async () => {
+    checkProductE6Scope.mockResolvedValue({
+      ok: true,
+      status: "published",
+      is_past_period: false,
+      is_passive_team: false,
+      is_program_managed: false,
+    });
+
+    const fd = new FormData();
+    fd.set("full_name", "Deniz Kaya");
+    const state = await upsertGuestMemberAction("p-norm", {}, fd);
+
+    expect(state.error).toContain("geçmiş dönem veya pasif ekipli");
+    expect(upsertGuestMemberRpc).not.toHaveBeenCalled();
   });
 });

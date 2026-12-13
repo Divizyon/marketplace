@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { requireProgramTeam } from "@/lib/auth/permissions";
 import { createClient } from "@/lib/supabase/server";
 import type { FormState } from "@/shared/result";
+import { E6_SCOPE_REQUIRED_ERROR, checkProductE6Scope } from "../scope";
 import {
   listGuestMembersDb,
   removeGuestMemberRpc,
@@ -40,6 +41,10 @@ export async function upsertGuestMemberAction(
   if (!parsed.ok) return { values: parsed.values, fieldErrors: parsed.fieldErrors };
 
   const supabase = await createClient();
+  const scope = await checkProductE6Scope(supabase, product_id);
+  if (!scope.ok || !scope.is_program_managed) {
+    return { values: parsed.data, error: E6_SCOPE_REQUIRED_ERROR };
+  }
 
   const existing_res = await listGuestMembersDb(supabase, product_id);
   const target_norm = normalizeGuestName(parsed.data.full_name);
@@ -78,6 +83,9 @@ export async function removeGuestMemberAction(
 ): Promise<FormState> {
   await requireProgramTeam();
   const supabase = await createClient();
+  const scope = await checkProductE6Scope(supabase, product_id);
+  if (!scope.ok || !scope.is_program_managed) return { error: E6_SCOPE_REQUIRED_ERROR };
+
   const { data, error } = await removeGuestMemberRpc(supabase, {
     p_product_id: product_id,
     p_guest_id: guest_id,
@@ -97,6 +105,9 @@ export async function reorderGuestMembersAction(
 ): Promise<FormState> {
   await requireProgramTeam();
   const supabase = await createClient();
+  const scope = await checkProductE6Scope(supabase, product_id);
+  if (!scope.ok || !scope.is_program_managed) return { error: E6_SCOPE_REQUIRED_ERROR };
+
   const { data, error } = await reorderGuestMembersRpc(supabase, {
     p_product_id: product_id,
     p_ordered_ids: ordered_ids,
@@ -120,6 +131,9 @@ export async function setGuestMemberVisibilityAction(
 ): Promise<FormState> {
   await requireProgramTeam();
   const supabase = await createClient();
+  const scope = await checkProductE6Scope(supabase, product_id);
+  if (!scope.ok || !scope.is_program_managed) return { error: E6_SCOPE_REQUIRED_ERROR };
+
   const { data, error } = await setGuestMemberVisibilityRpc(supabase, {
     p_product_id: product_id,
     p_guest_id: guest_id,
