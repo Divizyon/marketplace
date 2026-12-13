@@ -29,9 +29,8 @@ vi.mock("../queries", () => ({
   listProductsWithMissingInfo: (filter: unknown) => listProductsWithMissingInfo(filter),
 }));
 
-const fillProductMissingInfoAction = vi.fn<
-  (input: unknown) => Promise<FillMissingInfoActionResult>
->();
+const fillProductMissingInfoAction =
+  vi.fn<(input: unknown) => Promise<FillMissingInfoActionResult>>();
 vi.mock("../actions", () => ({
   fillProductMissingInfoAction: (input: unknown) => fillProductMissingInfoAction(input),
 }));
@@ -60,10 +59,13 @@ const PRODUCT_PASSIVE: MissingInfoProductRow = {
   team_is_active: false,
   sprint_id: null,
   sprint_label: null,
+  period_id: null,
+  period_name: null,
   maturity: null,
   updated_at: "2026-12-10T10:00:00Z",
   missing_team: false,
   missing_sprint: true,
+  missing_period: true,
   missing_maturity: true,
   can_assign_maturity: true,
 };
@@ -79,10 +81,13 @@ const PRODUCT_ACTIVE: MissingInfoProductRow = {
   team_is_active: null,
   sprint_id: null,
   sprint_label: null,
+  period_id: "00000000-0000-4000-8000-0000000000b1",
+  period_name: "2026 Güz",
   maturity: null,
   updated_at: "2026-12-10T09:00:00Z",
   missing_team: true,
   missing_sprint: false,
+  missing_period: false,
   missing_maturity: true,
   can_assign_maturity: false,
 };
@@ -90,11 +95,20 @@ const PRODUCT_ACTIVE: MissingInfoProductRow = {
 function makeData(overrides: Partial<MissingInfoListResult> = {}): MissingInfoListResult {
   return {
     items: [PRODUCT_PASSIVE, PRODUCT_ACTIVE],
-    counts: { total: 2, team: 1, sprint: 1, maturity: 2 },
+    counts: { total: 2, team: 1, sprint: 1, period: 1, maturity: 2 },
     filtered_count: 2,
     teams: [
       { id: "00000000-0000-4000-8000-000000000102", name: "Squad 03", is_active: true },
       { id: "00000000-0000-4000-8000-000000000101", name: "Eski Ekip", is_active: false },
+    ],
+    periods: [
+      {
+        id: "00000000-0000-4000-8000-0000000000b1",
+        name: "2026 Güz",
+        starts_on: "2026-09-01",
+        ends_on: "2026-12-31",
+        is_current: true,
+      },
     ],
     sprints: [
       {
@@ -148,7 +162,7 @@ describe("MissingInfoSection", () => {
 });
 
 describe("MissingInfoManager", () => {
-  it("tür filtresi, toplam sayı, ayrı sütunlar ve pasif ekip ayrımını gösterir (dönem sütunu yok)", () => {
+  it("tür filtresi, toplam sayı, ayrı sütunlar ve pasif ekip ayrımını gösterir (dönem sütunu dahil)", () => {
     render(<MissingInfoManager data={makeData()} activeField={null} />);
 
     expect(screen.getByText("Toplam 2 üründe eksik bilgi var.")).toBeInTheDocument();
@@ -170,7 +184,7 @@ describe("MissingInfoManager", () => {
     expect(screen.getByRole("columnheader", { name: "Ekip" })).toBeInTheDocument();
     expect(screen.getByRole("columnheader", { name: "Sprint" })).toBeInTheDocument();
     expect(screen.getByRole("columnheader", { name: "Olgunluk" })).toBeInTheDocument();
-    expect(screen.queryByRole("columnheader", { name: /Dönem/i })).not.toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: "Dönem" })).toBeInTheDocument();
 
     expect(screen.getByText("Eski Ekip")).toBeInTheDocument();
     expect(screen.getByText("Pasif")).toBeInTheDocument();
@@ -308,7 +322,7 @@ describe("MissingInfoManager", () => {
       <MissingInfoManager
         data={makeData({
           items: [PRODUCT_PASSIVE, secondFilledTeamProduct],
-          counts: { total: 2, team: 0, sprint: 2, maturity: 2 },
+          counts: { total: 2, team: 0, sprint: 2, period: 0, maturity: 2 },
           filtered_count: 2,
         })}
         activeField={null}
@@ -338,7 +352,13 @@ describe("MissingInfoManager", () => {
       <MissingInfoManager
         data={makeData({
           items: manyItems,
-          counts: { total: manyItems.length, team: manyItems.length, sprint: 0, maturity: 0 },
+          counts: {
+            total: manyItems.length,
+            team: manyItems.length,
+            sprint: 0,
+            period: 0,
+            maturity: 0,
+          },
           filtered_count: manyItems.length,
         })}
         activeField={null}
@@ -356,7 +376,7 @@ describe("MissingInfoManager", () => {
       <MissingInfoManager
         data={makeData({
           items: [],
-          counts: { total: 0, team: 0, sprint: 0, maturity: 0 },
+          counts: { total: 0, team: 0, sprint: 0, period: 0, maturity: 0 },
           filtered_count: 0,
         })}
         activeField={null}
@@ -369,7 +389,7 @@ describe("MissingInfoManager", () => {
       <MissingInfoManager
         data={makeData({
           items: [],
-          counts: { total: 1, team: 1, sprint: 0, maturity: 0 },
+          counts: { total: 1, team: 1, sprint: 0, period: 0, maturity: 0 },
           filtered_count: 0,
         })}
         activeField="sprint"
@@ -380,5 +400,25 @@ describe("MissingInfoManager", () => {
       "href",
       "/review/missing-info",
     );
+  });
+});
+
+describe("MissingInfoManager · dönem (T-092 · AC-6.3.1-02)", () => {
+  it("Dönem filtresi sayısıyla görünür ve dönemsiz ürüne bağlanır", () => {
+    render(<MissingInfoManager data={makeData()} activeField={null} />);
+    const link = screen.getByRole("link", { name: "Dönem (1)" });
+    expect(link).toHaveAttribute("href", "/review/missing-info?field=period");
+  });
+
+  it("Dönem sütununda eksik ürün 'Eksik' ve inceleme sayfasına 'Dönemi ata', dönemli ürün adıyla", () => {
+    render(<MissingInfoManager data={makeData()} activeField={null} />);
+    expect(screen.getByRole("columnheader", { name: "Dönem" })).toBeInTheDocument();
+
+    const assign = screen.getByRole("link", { name: "Pasif Ekip Ürünü için dönemi ata" });
+    expect(assign).toHaveAttribute("href", `/review/${PRODUCT_PASSIVE.id}`);
+    expect(screen.getByText("2026 Güz")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: "Aktif Ekip Ürünü için dönemi ata" }),
+    ).not.toBeInTheDocument();
   });
 });

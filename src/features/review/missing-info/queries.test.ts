@@ -1,16 +1,26 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { listProductsWithMissingInfo } from "./queries";
 
-const { createClient, requireProgramTeam, listStartedSprints } = vi.hoisted(() => ({
+const { createClient, requireProgramTeam, listStartedSprints, listPeriods } = vi.hoisted(() => ({
   createClient: vi.fn(),
   requireProgramTeam: vi.fn(),
   listStartedSprints: vi.fn(),
+  listPeriods: vi.fn(),
 }));
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/auth/permissions", () => ({ requireProgramTeam }));
 vi.mock("@/lib/supabase/server", () => ({ createClient }));
 vi.mock("@/shared/sprints/queries", () => ({ listStartedSprints }));
+vi.mock("@/shared/periods/queries", () => ({ listPeriods }));
+
+const PERIOD = {
+  id: "00000000-0000-4000-8000-0000000000b1",
+  name: "2026 Güz",
+  starts_on: "2026-09-01",
+  ends_on: "2026-12-31",
+  is_current: true,
+};
 
 const ACTIVE_TEAM = {
   id: "00000000-0000-4000-8000-0000000000a1",
@@ -54,6 +64,7 @@ const SAMPLE_PRODUCTS = [
     source: "sprint_case",
     team_id: ACTIVE_TEAM.id,
     sprint_id: null,
+    period_id: PERIOD.id,
     maturity: "beta",
     updated_at: "2026-12-10T10:00:00Z",
   },
@@ -65,6 +76,7 @@ const SAMPLE_PRODUCTS = [
     source: "project",
     team_id: PASSIVE_TEAM.id,
     sprint_id: null,
+    period_id: PERIOD.id,
     maturity: null,
     updated_at: "2026-12-09T10:00:00Z",
   },
@@ -76,6 +88,7 @@ const SAMPLE_PRODUCTS = [
     source: "project",
     team_id: null,
     sprint_id: null,
+    period_id: PERIOD.id,
     maturity: "demo",
     updated_at: "2026-12-08T10:00:00Z",
   },
@@ -87,6 +100,7 @@ const SAMPLE_PRODUCTS = [
     source: "project",
     team_id: ACTIVE_TEAM.id,
     sprint_id: null,
+    period_id: PERIOD.id,
     maturity: "live",
     updated_at: "2026-12-07T10:00:00Z",
   },
@@ -113,6 +127,7 @@ beforeEach(() => {
     ok: true,
     data: [{ id: 5, name: "Sprint 5", iteration_name: "Dönem 1", label: "Sprint 5" }],
   });
+  listPeriods.mockResolvedValue({ ok: true, data: [PERIOD] });
 });
 
 describe("listProductsWithMissingInfo", () => {
@@ -128,6 +143,7 @@ describe("listProductsWithMissingInfo", () => {
       total: 3,
       team: 1,
       sprint: 1,
+      period: 0,
       maturity: 1,
     });
     expect(result.data.filtered_count).toBe(3);
@@ -178,7 +194,7 @@ describe("listProductsWithMissingInfo", () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
 
-    expect(result.data.counts).toEqual({ total: 3, team: 1, sprint: 1, maturity: 1 });
+    expect(result.data.counts).toEqual({ total: 3, team: 1, sprint: 1, period: 0, maturity: 1 });
     expect(result.data.filtered_count).toBe(1);
     expect(result.data.items.map((item) => item.id)).toEqual([SAMPLE_PRODUCTS[0].id]);
   });
@@ -198,6 +214,69 @@ describe("listProductsWithMissingInfo", () => {
     await expect(listProductsWithMissingInfo()).resolves.toEqual({
       ok: false,
       error: "Eksik bilgili ürünler şu an yüklenemiyor.",
+    });
+  });
+
+  describe("dönem (T-092 · AC-6.3.1-02)", () => {
+    const NO_PERIOD = {
+      ...SAMPLE_PRODUCTS[3],
+      id: "00000000-0000-4000-8000-000000000005",
+      name: "Dönemsiz Ürün",
+      slug: "donemsiz-urun",
+      period_id: null,
+    };
+
+    it("dönemi boş ürünleri sorguya katar, listeye düşürür ve ayrı sayar", async () => {
+      productsQuery.order.mockResolvedValueOnce({
+        data: [...SAMPLE_PRODUCTS, NO_PERIOD],
+        error: null,
+      });
+      const result = await listProductsWithMissingInfo();
+
+      expect(productsQuery.select.mock.calls[0][0]).toContain("period_id");
+      expect(productsQuery.or.mock.calls[0][0]).toContain("period_id.is.null");
+      expect(result.ok).toBe(true);
+      if (!result.ok) return;
+      expect(result.data.counts).toEqual({ total: 4, team: 1, sprint: 1, period: 1, maturity: 1 });
+      expect(result.data.items.at(-1)).toMatchObject({
+        id: NO_PERIOD.id,
+        missing_period: true,
+        missing_team: false,
+        missing_sprint: false,
+        missing_maturity: false,
+        period_id: null,
+        period_name: null,
+      });
+      // Dönemi olan ürünlerde ad dönem listesinden gelir.
+      expect(result.data.items[0]).toMatchObject({
+        missing_period: false,
+        period_name: "2026 Güz",
+      });
+      expect(result.data.periods).toEqual([PERIOD]);
+    });
+
+    it("Dönem filtresi yalnız dönemsiz ürünleri döner, toplamı korur", async () => {
+      productsQuery.order.mockResolvedValueOnce({
+        data: [...SAMPLE_PRODUCTS, NO_PERIOD],
+        error: null,
+      });
+      const result = await listProductsWithMissingInfo({ field: "period" });
+
+      expect(result.ok).toBe(true);
+      if (!result.ok) return;
+      expect(result.data.filtered_count).toBe(1);
+      expect(result.data.items.map((item) => item.id)).toEqual([NO_PERIOD.id]);
+      expect(result.data.counts.total).toBe(4);
+    });
+
+    it("dönem listesi okunamazsa liste yine döner, dönem adı boş kalır", async () => {
+      listPeriods.mockResolvedValueOnce({ ok: false, error: "Dönem listesi şu an okunamadı." });
+      const result = await listProductsWithMissingInfo();
+
+      expect(result.ok).toBe(true);
+      if (!result.ok) return;
+      expect(result.data.periods).toEqual([]);
+      expect(result.data.items[0]).toMatchObject({ missing_period: false, period_name: null });
     });
   });
 });
