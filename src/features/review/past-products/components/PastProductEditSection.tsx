@@ -3,11 +3,13 @@ import { unstable_rethrow } from "next/navigation";
 import { PROGRAM_TEAM_REQUIRED, requireProgramTeam } from "@/lib/auth/permissions";
 import { buttonClass } from "@/shared/ui/Button";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
+import { Notice } from "@/shared/ui/Notice";
 import ui from "@/shared/ui/layout.module.css";
 import { checkSimilarProductsAction, updatePastProductAction } from "../actions";
 import { loadPastProductForEdit } from "../queries";
 import { PastProductForm } from "./PastProductForm";
 import { PastProductLifecycleActions } from "./PastProductLifecycleActions";
+import { ProductChangeHistory } from "./ProductChangeHistory";
 
 /** Program Ekibinin yönettiği ürünü düzenleme ve yaşam döngüsü bölümü (T-087 · US-6.1.2). */
 export async function PastProductEditSection({ product_id }: { product_id: string }) {
@@ -36,6 +38,15 @@ export async function PastProductEditSection({ product_id }: { product_id: strin
 
   return (
     <div className={ui.stack_loose}>
+      {product.team_is_active === false ? (
+        <Notice tone="info" title="Bu ürün pasif bir ekibe bağlı (Program Ekibi yönetimi)">
+          <p>
+            Mevcut ürün ekibi ve Ürün Sahibi kayıtları korunur; ekip pasif olduğu sürece eski üyeler
+            ürünü düzenleyemez. Ekip yeniden aktif yapıldığında yetkileri otomatik geri gelir.
+          </p>
+        </Notice>
+      ) : null}
+
       <PastProductLifecycleActions
         product_id={product.id}
         product_name={product.values.name || "(Adsız ürün)"}
@@ -53,6 +64,8 @@ export async function PastProductEditSection({ product_id }: { product_id: strin
         action={updatePastProductAction.bind(null, product.id, product.updated_at, product.status)}
         checkSimilar={checkSimilarProductsAction}
       />
+
+      <ProductChangeHistory history={product.history} />
     </div>
   );
 }

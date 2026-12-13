@@ -5,7 +5,15 @@ import { PRODUCT_STATUS_LABELS, type ProductStatus } from "@/shared/product-stat
 import { fail, ok, type Result } from "@/shared/result";
 import { listStartedSprints } from "@/shared/sprints/queries";
 import { evaluatePastProductPublishChecklist } from "./checklist";
-import type { PastDraftRow, PastProductEditData, PastProductFormOptions, PastProductInput } from "./types";
+import { buildProductHistorySummary } from "./history";
+import type {
+  ManagedProductRow,
+  PastDraftRow,
+  PastProductEditData,
+  PastProductFormOptions,
+  PastProductInput,
+  ProductHistorySummary,
+} from "./types";
 
 export const PAST_DRAFTS_LOAD_ERROR =
   "Geçmiş dönem taslakları şu an okunamadı. Sayfayı yenileyip tekrar dene.";
@@ -151,17 +159,119 @@ export async function listPastProductDrafts(): Promise<Result<PastDraftRow[]>> {
   return ok(rows);
 }
 
-/** Program Ekibinin yönettiği ürünü düzenleme ve yaşam döngüsü işlemleri için okur (T-087). */
+/**
+ * Program Ekibi "Yönettiğim Ürünler" listesi (T-088 · AC-6.2.1-01/02):
+ * Ekibi pasif (`teams.is_active = false`) veya geçmiş dönem işaretli (`is_past_period = true`)
+ * yayımlanmış / yayından kaldırılmış / arşivlenmiş silinmemiş ürünleri döndürür.
+ * (Taslaklar `listPastProductDrafts` ile ayrı listede kalır.)
+ */
+export async function listManagedProducts(): Promise<Result<ManagedProductRow[]>> {
+  const supabase = await createClient();
+  const mp = supabase.schema("marketplace");
+
+  const [flags_res, teams_res, periods_res] = await Promise.all([
+    mp.from("product_past_periods").select("product_id").eq("is_past_period", true),
+    mp.from("teams").select("id, name, is_active"),
+    listPeriods(supabase),
+  ]);
+
+  if (flags_res.error || teams_res.error || !periods_res.ok) {
+    console.error("[review/past-products] listManagedProducts metadata error");
+    return fail(PAST_DRAFTS_LOAD_ERROR);
+  }
+
+  const past_id_set = new Set((flags_res.data ?? []).map((r) => r.product_id));
+  const team_by_id = new Map((teams_res.data ?? []).map((t) => [t.id, t]));
+  const passive_team_ids = new Set(
+    (teams_res.data ?? []).filter((t) => !t.is_active).map((t) => t.id),
+  );
+  const period_by_id = new Map(periods_res.data.map((p) => [p.id, p]));
+
+  const { data: products, error } = await mp
+    .from("products")
+    .select("id, name, status, period_id, team_id, updated_at")
+    .eq("is_deleted", false)
+    .neq("status", "draft")
+    .order("updated_at", { ascending: false });
+
+  if (error) {
+    console.error("[review/past-products] listManagedProducts:", error.code, error.message);
+    return fail(PAST_DRAFTS_LOAD_ERROR);
+  }
+
+  const managed: ManagedProductRow[] = [];
+  for (const p of products ?? []) {
+    const is_past = past_id_set.has(p.id);
+    const is_passive_team = p.team_id !== null && passive_team_ids.has(p.team_id);
+    if (!is_past && !is_passive_team) continue;
+
+    const team = p.team_id ? team_by_id.get(p.team_id) : undefined;
+    const period = p.period_id ? period_by_id.get(p.period_id) : undefined;
+    managed.push({
+      id: p.id,
+      name: p.name ?? "(Adsız ürün)",
+      status: toProductStatus(p.status),
+      period_name: period?.name ?? null,
+      team_name: team?.name ?? null,
+      team_is_active: team ? team.is_active : null,
+      is_past_period: is_past,
+      updated_at: p.updated_at,
+    });
+  }
+
+  return ok(managed);
+}
+
+/** Salt okunur, alan bazlı ürün işlem geçmişi (T-088 · AC-6.2.1-03/04; yalnız Program Ekibi). */
+export async function loadProductChangeHistory(
+  product_id: string,
+): Promise<ProductHistorySummary> {
+  const supabase = await createClient();
+  const { data: logs, error } = await supabase
+    .schema("marketplace")
+    .from("activity_log")
+    .select("id, action, actor_id, details, created_at")
+    .eq("product_id", product_id)
+    .order("id", { ascending: false });
+
+  if (error || !logs || logs.length === 0) {
+    if (error) console.error("[review/past-products] activity_log:", error.code, error.message);
+    return { created_by: null, last_edited_by: null, entries: [] };
+  }
+
+  const actor_ids = [...new Set(logs.map((row) => row.actor_id))];
+  const actor_names = new Map<string, string>();
+
+  const { data: users, error: users_error } = await supabase
+    .schema("ortak")
+    .from("users")
+    .select("id, name, surname")
+    .in("id", actor_ids);
+
+  if (users_error) {
+    console.error("[review/past-products] ortak.users:", users_error.message);
+  } else {
+    for (const u of users ?? []) {
+      const full = `${u.name ?? ""} ${u.surname ?? ""}`.trim();
+      if (full) actor_names.set(u.id, full);
+    }
+  }
+
+  return buildProductHistorySummary(logs, actor_names);
+}
+
+/** Program Ekibinin yönettiği ürünü düzenleme ve yaşam döngüsü işlemleri için okur (T-087, T-088). */
 export async function loadPastProductForEdit(
   product_id: string,
 ): Promise<Result<PastProductEditData>> {
   const supabase = await createClient();
   const mp = supabase.schema("marketplace");
 
-  const [product_res, tech_res, options_res] = await Promise.all([
+  const [product_res, tech_res, options_res, history] = await Promise.all([
     mp.from("products").select(EDIT_COLUMNS).eq("id", product_id).maybeSingle(),
     mp.from("product_technologies").select("technology_code").eq("product_id", product_id),
     loadPastProductFormOptions(),
+    loadProductChangeHistory(product_id),
   ]);
 
   if (product_res.error || tech_res.error || !options_res.ok) {
@@ -192,13 +302,19 @@ export async function loadPastProductForEdit(
     team_id: p.team_id,
   };
 
+  const linked_team = p.team_id
+    ? options_res.data.teams.find((t) => t.id === p.team_id)
+    : undefined;
+
   return ok({
     id: p.id,
     status: toProductStatus(p.status),
     updated_at: p.updated_at,
     unpublish_reason: p.unpublish_reason,
+    team_is_active: linked_team ? linked_team.is_active : null,
     values,
     checklist: evaluatePastProductPublishChecklist(values),
     options: options_res.data,
+    history,
   });
 }

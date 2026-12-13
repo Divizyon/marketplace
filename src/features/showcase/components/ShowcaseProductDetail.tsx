@@ -4,6 +4,7 @@ import { Breadcrumb } from "@/shared/ui/Breadcrumb";
 import layout from "@/shared/ui/layout.module.css";
 import {
   getProductLabels,
+  getPublicProductTeamName,
   listPublicGallery,
   listPublicProductLinks,
   listPublicProductMembers,
@@ -42,18 +43,20 @@ export async function ShowcaseProductDetail({
   videoUrl,
   supportEmail,
 }: Props) {
-  const [gallery, labels, links, members, technologies, periods] = await Promise.all([
+  const [gallery, labels, links, members, technologies, periods, teamName] = await Promise.all([
     listPublicGallery(productId),
     getProductLabels(product.category || null, platforms, partnerId),
     listPublicProductLinks(productId),
     listPublicProductMembers(productId),
     listPublicProductTechnologies(productId),
     listProductPeriods([productId]),
+    getPublicProductTeamName(productId),
   ]);
 
   return (
     <div className={layout.stack}>
       <Breadcrumb items={[{ label: "Keşfet", href: "/" }, { label: product.name }]} />
+      {teamName ? <p className={`${layout.small} ${layout.muted}`}>Geliştiren ekip: {teamName}</p> : null}
       <ProductDetail
         product={{ ...product, category: labels.category ?? product.category }}
         descriptionContent={<MarkdownDescription source={product.description} />}

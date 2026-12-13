@@ -93,14 +93,50 @@ export type PastDraftRow = {
   checklist: PastProductChecklistResult;
 };
 
+export type ManagedProductRow = {
+  id: string;
+  name: string;
+  status: ProductStatus;
+  period_name: string | null;
+  team_name: string | null;
+  team_is_active: boolean | null;
+  is_past_period: boolean;
+  updated_at: string;
+};
+
+export type ProductFieldChange = {
+  field: string;
+  field_label: string;
+  from: string;
+  to: string;
+};
+
+export type ProductHistoryEntry = {
+  id: number;
+  action: string;
+  action_label: string;
+  actor_id: string;
+  actor_name: string | null;
+  created_at: string;
+  changes: ProductFieldChange[];
+};
+
+export type ProductHistorySummary = {
+  created_by: { actor_id: string; actor_name: string | null; at: string } | null;
+  last_edited_by: { actor_id: string; actor_name: string | null; at: string } | null;
+  entries: ProductHistoryEntry[];
+};
+
 export type PastProductEditData = {
   id: string;
   status: ProductStatus;
   updated_at: string;
   unpublish_reason: string | null;
+  team_is_active: boolean | null;
   values: PastProductInput;
   checklist: PastProductChecklistResult;
   options: PastProductFormOptions;
+  history: ProductHistorySummary;
 };
 
 export type PastProductFormState = {

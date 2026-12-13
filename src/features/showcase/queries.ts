@@ -576,3 +576,30 @@ export async function listPublicProductMembers(
     })),
   );
 }
+
+/**
+ * Vitrinde geliştiren ekip adı (T-088 · AC-6.2.1-02): yalnızca `public_products.team_name`
+ * görünüm kolonundan okunur; `marketplace.teams` tablosu `anon`'a açılmaz.
+ * Veri PR'ı uygulanmamış ortamlarda hata verirse vitrini kırmaz, `null` döner.
+ */
+export async function getPublicProductTeamName(productId: string): Promise<string | null> {
+  const supabase = await createClient();
+  const { data, error } = await (
+    supabase.schema("marketplace").from("public_products") as unknown as {
+      select: (columns: string) => {
+        eq: (column: string, value: string) => {
+          maybeSingle: () => Promise<{
+            data: { team_name?: string | null } | null;
+            error: { message: string } | null;
+          }>;
+        };
+      };
+    }
+  )
+    .select("team_name")
+    .eq("id", productId)
+    .maybeSingle();
+
+  if (error) return null;
+  return data?.team_name?.trim() || null;
+}
