@@ -7,6 +7,12 @@ import { Notice } from "@/shared/ui/Notice";
 import ui from "@/shared/ui/layout.module.css";
 import { checkSimilarProductsAction, updatePastProductAction } from "../actions";
 import { loadPastProductForEdit } from "../queries";
+import {
+  revertProductTransferAction,
+  transferProductManagementAction,
+} from "../transfer/actions";
+import { TransferManagementPanel } from "../transfer/components/TransferManagementPanel";
+import { loadTransferPanelData } from "../transfer/queries";
 import { PastProductForm } from "./PastProductForm";
 import { PastProductLifecycleActions } from "./PastProductLifecycleActions";
 import { ProductChangeHistory } from "./ProductChangeHistory";
@@ -20,7 +26,10 @@ export async function PastProductEditSection({ product_id }: { product_id: strin
     return <ErrorMessage message={PROGRAM_TEAM_REQUIRED} />;
   }
 
-  const result = await loadPastProductForEdit(product_id);
+  const [result, transfer_data] = await Promise.all([
+    loadPastProductForEdit(product_id),
+    loadTransferPanelData(product_id),
+  ]);
   if (!result.ok) {
     return (
       <div className={ui.stack}>
@@ -54,6 +63,13 @@ export async function PastProductEditSection({ product_id }: { product_id: strin
         updated_at={product.updated_at}
         unpublish_reason={product.unpublish_reason}
         checklist={product.checklist}
+      />
+
+      <TransferManagementPanel
+        product_name={product.values.name || "(Adsız ürün)"}
+        data={transfer_data}
+        transferAction={transferProductManagementAction.bind(null, product.id, product.updated_at)}
+        revertAction={revertProductTransferAction.bind(null, product.id, product.updated_at)}
       />
 
       <PastProductForm
