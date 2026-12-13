@@ -1,0 +1,173 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { requireProgramTeam } from "@/lib/auth/permissions";
+import { createClient } from "@/lib/supabase/server";
+import type { FormState } from "@/shared/result";
+import { evaluatePastProductPublishChecklist } from "./checklist";
+import {
+  createPastPeriodProductRpc,
+  deletePastPeriodDraftRpc,
+  findSimilarProductsRpc,
+  publishPastPeriodProductRpc,
+} from "./rpc";
+import { parsePastProductForm } from "./schemas";
+import type { PastProductFieldErrors, PastProductFormState, SimilarProductMatch } from "./types";
+
+const NO_PERMISSION_ERROR = "Geçmiş dönem ürünü oluşturma yetkisi gerekli.";
+const SAVE_ERROR = "Geçmiş dönem ürünü kaydedilemedi. Birazdan tekrar dene.";
+const PUBLISH_ERROR = "Ürün yayımlanamadı. Eksik alanları kontrol edip tekrar dene.";
+const DELETE_ERROR = "Taslak silinemedi. Birazdan tekrar dene.";
+const STALE_ERROR = "Kayıt başka bir işlemle değişmiş. Sayfayı yenileyip tekrar dene.";
+const DUPLICATE_SLUG_ERROR = "Bu sayfa adresi başka bir üründe kullanılıyor.";
+
+function revalidatePastProducts() {
+  revalidatePath("/review/past-products");
+  revalidatePath("/review/published");
+  revalidatePath("/");
+}
+
+/** Benzer adlı silinmemiş ürünleri arar (T-086 · AC-6.1.1-03; engellemez, bilgilendirici uyarı). */
+export async function checkSimilarProductsAction(name: string): Promise<SimilarProductMatch[]> {
+  await requireProgramTeam();
+  const trimmed = name.trim();
+  if (trimmed.length < 2) return [];
+
+  const supabase = await createClient();
+  const { data, error } = await findSimilarProductsRpc(supabase, { p_name: trimmed });
+  if (error || !data) return [];
+  return data;
+}
+
+/**
+ * Geçmiş dönem ürünü oluşturur; `intent === "publish"` ise zorunlu alan kontrol listesini geçip
+ * incelemesiz doğrudan yayımlar (T-086 · AC-6.1.1-01..05).
+ */
+export async function createPastProductAction(
+  _state: PastProductFormState,
+  form_data: FormData,
+): Promise<PastProductFormState> {
+  await requireProgramTeam();
+  const parsed = parsePastProductForm(form_data);
+  if (!parsed.ok) return { values: parsed.values, fieldErrors: parsed.fieldErrors };
+
+  if (parsed.intent === "publish") {
+    const checklist = evaluatePastProductPublishChecklist(parsed.data);
+    if (!checklist.ready) {
+      const fieldErrors: PastProductFieldErrors = {};
+      for (const item of checklist.missing) {
+        fieldErrors[item.field] = item.reason
+          ? `${item.label}: ${item.reason}`
+          : `${item.label} zorunludur.`;
+      }
+      return {
+        values: parsed.data,
+        fieldErrors,
+        error: "Yayımlamak için eksik alanları tamamla.",
+      };
+    }
+  }
+
+  const supabase = await createClient();
+  const { data: created, error: create_error } = await createPastPeriodProductRpc(supabase, {
+    p_name: parsed.data.name,
+    p_summary: parsed.data.summary,
+    p_description: parsed.data.description,
+    p_category: parsed.data.category,
+    p_platform: parsed.data.platform,
+    p_source: parsed.data.source,
+    p_slug: parsed.data.slug,
+    p_partner_id: parsed.data.partner_id,
+    p_support_email: parsed.data.support_email,
+    p_maturity: parsed.data.maturity,
+    p_video_url: parsed.data.video_url,
+    p_technologies: parsed.data.technologies,
+    p_sprint_id: parsed.data.sprint_id,
+    p_period_id: parsed.data.period_id,
+    p_team_id: parsed.data.team_id,
+  });
+
+  if (create_error?.code === "42501") {
+    return { values: parsed.data, error: NO_PERMISSION_ERROR };
+  }
+  if (create_error?.code === "23505") {
+    return { values: parsed.data, fieldErrors: { slug: DUPLICATE_SLUG_ERROR } };
+  }
+  if (create_error) {
+    console.error("[review/past-products] create:", create_error.code, create_error.hint);
+    return { values: parsed.data, error: SAVE_ERROR };
+  }
+
+  const row = created?.[0];
+  if (!row) return { values: parsed.data, error: SAVE_ERROR };
+
+  if (parsed.intent === "publish") {
+    const { data: published_at_ver, error: publish_error } = await publishPastPeriodProductRpc(
+      supabase,
+      { p_product_id: row.id, p_expected_updated_at: row.updated_at },
+    );
+
+    if (publish_error || !published_at_ver) {
+      console.error("[review/past-products] publish:", publish_error?.code, publish_error?.hint);
+      revalidatePastProducts();
+      return {
+        values: parsed.data,
+        created_id: row.id,
+        error: "Taslak oluşturuldu ancak yayımlama tamamlanamadı. Taslak listesinden tekrar dene.",
+      };
+    }
+
+    revalidatePastProducts();
+    return { success: true, published: true, created_id: row.id };
+  }
+
+  revalidatePastProducts();
+  return { success: true, published: false, created_id: row.id };
+}
+
+/** Taslak listesindeki geçmiş dönem ürününü incelemesiz doğrudan yayımlar (T-086 · AC-6.1.1-04). */
+export async function publishPastDraftAction(
+  product_id: string,
+  expected_updated_at: string,
+): Promise<FormState> {
+  await requireProgramTeam();
+  const supabase = await createClient();
+  const { data, error } = await publishPastPeriodProductRpc(supabase, {
+    p_product_id: product_id,
+    p_expected_updated_at: expected_updated_at,
+  });
+
+  if (error?.code === "42501") return { error: NO_PERMISSION_ERROR };
+  if (error?.code === "22023") return { error: "Yayımlamak için zorunlu alanlar eksik." };
+  if (error) {
+    console.error("[review/past-products] publish draft:", error.code, error.hint);
+    return { error: PUBLISH_ERROR };
+  }
+  if (!data) return { error: STALE_ERROR };
+
+  revalidatePastProducts();
+  return { success: true };
+}
+
+/** Yayımlanmamış geçmiş dönem taslağını yumuşak siler (T-086 · AC-6.1.1-06). */
+export async function deletePastDraftAction(
+  product_id: string,
+  expected_updated_at: string,
+): Promise<FormState> {
+  await requireProgramTeam();
+  const supabase = await createClient();
+  const { data, error } = await deletePastPeriodDraftRpc(supabase, {
+    p_product_id: product_id,
+    p_expected_updated_at: expected_updated_at,
+  });
+
+  if (error?.code === "42501") return { error: NO_PERMISSION_ERROR };
+  if (error) {
+    console.error("[review/past-products] delete draft:", error.code, error.hint);
+    return { error: DELETE_ERROR };
+  }
+  if (!data) return { error: STALE_ERROR };
+
+  revalidatePastProducts();
+  return { success: true };
+}
