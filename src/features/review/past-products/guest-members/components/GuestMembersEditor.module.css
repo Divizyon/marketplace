@@ -1,0 +1,22 @@
+/* Hesapsız ekip üyeleri tablosu (DESIGN.md · Tablo, Rozet, Buton: TeamTable ile aynı desen). */
+.name {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+@media (max-width: 680px) {
+  .actions {
+    justify-content: flex-start;
+  }
+}

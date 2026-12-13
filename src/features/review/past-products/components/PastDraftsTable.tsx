@@ -1,4 +1,6 @@
+import Link from "next/link";
 import badge from "@/shared/ui/badge.module.css";
+import { buttonClass } from "@/shared/ui/Button";
 import table from "@/shared/ui/table.module.css";
 import { deletePastDraftAction, publishPastDraftAction } from "../actions";
 import type { PastDraftRow } from "../types";
@@ -51,6 +53,12 @@ export function PastDraftsTable({ drafts }: { drafts: PastDraftRow[] }) {
               </td>
               <td>
                 <div className={styles.actions}>
+                  <Link
+                    href={`/review/past-products/${draft.id}/guests`}
+                    className={buttonClass({ variant: "secondary", compact: true })}
+                  >
+                    Hesapsız üyeler
+                  </Link>
                   <PublishPastDraftButton
                     ready={draft.checklist.ready}
                     missing_labels={draft.checklist.missing.map((m) => m.label)}

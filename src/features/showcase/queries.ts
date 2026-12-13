@@ -537,20 +537,30 @@ export async function listPublicProductLinks(productId: string): Promise<Result<
 }
 
 /**
- * Ürün ekibi (AC-3.2.1-03): yalnızca `public_product_members` görünümünden, üye başına proje rolü
- * etiketi (Veri #168). Görünüm Yayında ve Arşivlendi, silinmemiş ürünlerin üyelerini döndürür; üye
- * kimliği, Ürün Sahibi işareti, isim ve profil bilgisi taşımaz (ADR v8 §2). Profil görünürlüğü
- * tanımlanana kadar herkes "Ekip üyesi · rol" olarak gösterilir (PO kararı, 8–9 Ara): `name` her
- * zaman `null`. Rolü atanmamış üye yalnızca "Ekip üyesi" olur.
+ * Ürün ekibi (AC-3.2.1-03, T-090 · AC-6.2.3-03): yalnızca `public_product_members` görünümünden
+ * okunur. Hesaplı üyelerde ve adı gizli hesapsız üyelerde `display_name` `null` döner ("Ekip üyesi · rol");
+ * yalnız T-090 ad görünürlüğü izni açık hesapsız üyelerde `display_name` düz metin döner.
+ * `src/lib/database.types.ts` Tech Lead onayıyla güncellenene kadar `display_name` yerel tiplenmiştir.
  */
+type PublicMemberRow = { role_label: string | null; display_name?: string | null };
+
 export async function listPublicProductMembers(
   productId: string,
 ): Promise<Result<ProductDetailMember[]>> {
   const supabase = await createClient();
-  const { data, error } = await supabase
-    .schema("marketplace")
-    .from("public_product_members")
-    .select("role_label")
+  const { data, error } = await (
+    supabase.schema("marketplace").from("public_product_members") as unknown as {
+      select: (columns: string) => {
+        eq: (column: string, value: string) => {
+          order: (
+            column: string,
+            options: { nullsFirst: boolean },
+          ) => Promise<{ data: PublicMemberRow[] | null; error: { message: string } | null }>;
+        };
+      };
+    }
+  )
+    .select("role_label, display_name")
     .eq("product_id", productId)
     .order("role_label", { nullsFirst: false });
 
@@ -560,6 +570,9 @@ export async function listPublicProductMembers(
   }
 
   return ok(
-    data.map(({ role_label }) => ({ name: null, project_role_label: role_label?.trim() || null })),
+    (data ?? []).map(({ role_label, display_name }) => ({
+      name: display_name?.trim() || null,
+      project_role_label: role_label?.trim() || null,
+    })),
   );
 }
