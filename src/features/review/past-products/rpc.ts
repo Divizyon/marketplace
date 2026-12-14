@@ -1,6 +1,8 @@
 /**
  * T-086 geçmiş dönem ürünü veritabanı erişimi (`create_past_period_product`,
- * `publish_past_period_product`, `delete_past_period_draft`, `find_similar_products`).
+ * `publish_past_period_product`, `delete_past_period_draft`, `find_similar_products`) ve geçmiş dönem
+ * bayrağı (`list_past_period_product_ids`, `is_past_period_product`; `product_past_periods` tablosu
+ * `authenticated`'a kapalıdır, QA TS-F6.1-007/008).
  *
  * `src/lib/database.types.ts` yalnızca Tech Lead onayıyla, `D:\Divizyon\db\` altındaki şema
  * Markdown dosyalarına göre elle güncelleneceğinden (Supabase CLI kullanılmaz) bu task'ta
@@ -63,6 +65,14 @@ type DatabaseWithPastProducts = Omit<Database, "marketplace"> & {
         Args: { p_name: string; p_exclude_product_id?: string | null };
         Returns: SimilarProductMatch[];
       };
+      list_past_period_product_ids: {
+        Args: Record<PropertyKey, never>;
+        Returns: string[];
+      };
+      is_past_period_product: {
+        Args: { p_product_id: string };
+        Returns: boolean;
+      };
     };
   };
 };
@@ -110,5 +120,37 @@ export async function findSimilarProductsRpc(
   args: { p_name: string; p_exclude_product_id?: string | null },
 ): Promise<{ data: SimilarProductMatch[] | null; error: PostgrestError | null }> {
   const { data, error } = await marketplace(supabase).rpc("find_similar_products", args);
+  return { data, error };
+}
+
+const PAST_PERIOD_IDS_PAGE_SIZE = 1000;
+
+/**
+ * `is_past_period = true` ürün ID'leri. RPC `product_id` sırasıyla döner; PostgREST satır sınırını
+ * (1.000) aşmak için sayfalanır. Yetki yoksa `42501` / `past_product_create_required`.
+ */
+export async function listPastPeriodProductIdsRpc(
+  supabase: ServerClient,
+): Promise<{ data: string[] | null; error: PostgrestError | null }> {
+  const ids: string[] = [];
+
+  for (let from = 0; ; from += PAST_PERIOD_IDS_PAGE_SIZE) {
+    const { data, error } = await marketplace(supabase)
+      .rpc("list_past_period_product_ids")
+      .range(from, from + PAST_PERIOD_IDS_PAGE_SIZE - 1);
+
+    if (error) return { data: null, error };
+    ids.push(...(data ?? []));
+    if (!data || data.length < PAST_PERIOD_IDS_PAGE_SIZE) return { data: ids, error: null };
+  }
+}
+
+export async function isPastPeriodProductRpc(
+  supabase: ServerClient,
+  product_id: string,
+): Promise<{ data: boolean | null; error: PostgrestError | null }> {
+  const { data, error } = await marketplace(supabase).rpc("is_past_period_product", {
+    p_product_id: product_id,
+  });
   return { data, error };
 }

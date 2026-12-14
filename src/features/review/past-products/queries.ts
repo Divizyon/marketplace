@@ -7,6 +7,7 @@ import { fail, ok, type Result } from "@/shared/result";
 import { listStartedSprints } from "@/shared/sprints/queries";
 import { evaluatePastProductPublishChecklist } from "./checklist";
 import { buildProductHistorySummary } from "./history";
+import { listPastPeriodProductIdsRpc } from "./rpc";
 import { E6_SCOPE_REQUIRED_ERROR, checkProductE6Scope } from "./scope";
 import type {
   ManagedProductRow,
@@ -19,6 +20,8 @@ import type {
 
 export const PAST_DRAFTS_LOAD_ERROR =
   "Geçmiş dönem taslakları şu an okunamadı. Sayfayı yenileyip tekrar dene.";
+export const PAST_PRODUCTS_PERMISSION_ERROR =
+  "Bu listeyi görmek için Program Ekibi geçmiş dönem ürün yetkisi gerekli.";
 export const PAST_FORM_OPTIONS_ERROR =
   "Form seçenekleri şu an yüklenemedi. Sayfayı yenileyip tekrar dene.";
 export const PAST_PRODUCT_NOT_FOUND = "Ürün bulunamadı.";
@@ -40,6 +43,11 @@ async function fetchAllRows<T>(
     rows.push(...(data ?? []));
     if (!data || data.length < QUERY_PAGE_SIZE) return { data: rows, error: null };
   }
+}
+
+/** Geçmiş dönem bayrağı RPC hatası: `42501` yetki mesajı, diğerleri genel okuma hatası. */
+function pastPeriodFlagsError(error: PostgrestError | null): string {
+  return error?.code === "42501" ? PAST_PRODUCTS_PERMISSION_ERROR : PAST_DRAFTS_LOAD_ERROR;
 }
 
 function toProductStatus(value: string): ProductStatus {
@@ -115,33 +123,34 @@ export async function loadPastProductFormOptions(): Promise<Result<PastProductFo
 
 /**
  * Yayımlanmamış geçmiş dönem ürün taslakları (T-086 · AC-6.1.1-04/06).
- * `product_past_periods.is_past_period = true`, `status = 'draft'`, `is_deleted = false`.
+ * `list_past_period_product_ids` RPC'si (`is_past_period = true`), `status = 'draft'`, `is_deleted = false`.
  */
 export async function listPastProductDrafts(): Promise<Result<PastDraftRow[]>> {
   const supabase = await createClient();
   const mp = supabase.schema("marketplace");
 
   const [flags_res, teams_res, periods_res] = await Promise.all([
-    fetchAllRows((from, to) =>
-      mp
-        .from("product_past_periods")
-        .select("product_id")
-        .eq("is_past_period", true)
-        .order("product_id", { ascending: true })
-        .range(from, to),
-    ),
+    listPastPeriodProductIdsRpc(supabase),
     fetchAllRows((from, to) =>
       mp.from("teams").select("id, name, is_active").order("id").range(from, to),
     ),
     listPeriods(supabase),
   ]);
 
-  if (flags_res.error || teams_res.error || !periods_res.ok) {
+  if (flags_res.error) {
+    console.error(
+      "[review/past-products] drafts flags:",
+      flags_res.error.code,
+      flags_res.error.hint,
+    );
+    return fail(pastPeriodFlagsError(flags_res.error));
+  }
+  if (teams_res.error || !periods_res.ok) {
     console.error("[review/past-products] listPastProductDrafts metadata error");
     return fail(PAST_DRAFTS_LOAD_ERROR);
   }
 
-  const past_ids = (flags_res.data ?? []).map((row) => row.product_id);
+  const past_ids = flags_res.data ?? [];
   if (past_ids.length === 0) {
     return ok([]);
   }
@@ -204,26 +213,27 @@ export async function listManagedProducts(): Promise<Result<ManagedProductRow[]>
   const mp = supabase.schema("marketplace");
 
   const [flags_res, teams_res, periods_res] = await Promise.all([
-    fetchAllRows((from, to) =>
-      mp
-        .from("product_past_periods")
-        .select("product_id")
-        .eq("is_past_period", true)
-        .order("product_id", { ascending: true })
-        .range(from, to),
-    ),
+    listPastPeriodProductIdsRpc(supabase),
     fetchAllRows((from, to) =>
       mp.from("teams").select("id, name, is_active").order("id").range(from, to),
     ),
     listPeriods(supabase),
   ]);
 
-  if (flags_res.error || teams_res.error || !periods_res.ok) {
+  if (flags_res.error) {
+    console.error(
+      "[review/past-products] managed flags:",
+      flags_res.error.code,
+      flags_res.error.hint,
+    );
+    return fail(pastPeriodFlagsError(flags_res.error));
+  }
+  if (teams_res.error || !periods_res.ok) {
     console.error("[review/past-products] listManagedProducts metadata error");
     return fail(PAST_DRAFTS_LOAD_ERROR);
   }
 
-  const past_id_set = new Set((flags_res.data ?? []).map((r) => r.product_id));
+  const past_id_set = new Set(flags_res.data ?? []);
   const team_by_id = new Map((teams_res.data ?? []).map((t) => [t.id, t]));
   const passive_team_ids = new Set(
     (teams_res.data ?? []).filter((t) => !t.is_active).map((t) => t.id),
