@@ -157,12 +157,16 @@ export function progress(
   return slide.kind === "product" ? { current: slide.index + 1, total: deck.length } : null;
 }
 
-/** Kapanış ekranı: metin seçkiden oluşur; Taslak seçkide bağlantı ve QR gösterilmez (AC-4.2.1-03). */
+/**
+ * Kapanış ekranı: metin seçkiden oluşur; Taslak seçkide bağlantı ve QR gösterilmez, bu yüzden metin
+ * bağlantıya değil provanın bittiğine değinir (AC-4.2.1-03).
+ */
 export function closing_info(selection: SelectionInfo): { text: string; show_link: boolean } {
-  return {
-    text: `${selection.title} sunumunu izlediğin için teşekkürler. Ürünlere telefonundan seçki bağlantısıyla ulaşabilirsin.`,
-    show_link: selection.status === "published",
-  };
+  const show_link = selection.status === "published";
+  const ending = show_link
+    ? "Ürünlere telefonundan seçki bağlantısıyla ulaşabilirsin."
+    : "Prova sunumu sona erdi.";
+  return { text: `${selection.title} sunumunu izlediğin için teşekkürler. ${ending}`, show_link };
 }
 
 /** Sunucu görünümündeki prova uyarısı (AC-4.2.1-04). Sahnede gösterilmez; gösterim T-074'te. */
