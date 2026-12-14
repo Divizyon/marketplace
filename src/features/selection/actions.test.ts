@@ -49,7 +49,13 @@ const { isProgramTeam, requireProgramTeam, revalidatePath, redirect, rpc, schema
 
 vi.mock("server-only", () => ({}));
 vi.mock("next/cache", () => ({ revalidatePath }));
-vi.mock("next/navigation", () => ({ redirect }));
+vi.mock("next/navigation", () => ({
+  redirect,
+  // Gerçeği gibi: yalnızca Next'in yönlendirme hatasını yeniden fırlatır.
+  unstable_rethrow: (error: unknown) => {
+    if (error instanceof Error && error.message.startsWith("NEXT_REDIRECT")) throw error;
+  },
+}));
 vi.mock("@/lib/env", () => ({ env: {}, optionalServerEnv: () => ({}) }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({ schema }) }));
 vi.mock("./short-link", () => ({ get_short_link_for_selection }));
@@ -170,6 +176,57 @@ describe("createSelection", () => {
       error: SELECTION_SAVE_FAILED,
     });
     expect(redirect).not.toHaveBeenCalled();
+  });
+});
+
+describe("createSelection · aynı başlık sunucuda da aranır (AC-4.1.1-03 · TS-F4.1-005)", () => {
+  const OTHER_ID = "00000000-0000-4000-8000-0000000000bb";
+  const CREATED = { data: [{ id: SELECTION_ID, updated_at: NEW_VERSION }], error: null };
+
+  function mockRpc(list: { data: unknown; error: unknown }) {
+    rpc.mockImplementation(async (name: string) => (name === "list_selections" ? list : CREATED));
+  }
+
+  it("başka bir seçkide aynı başlık varsa kayıt yapılır ve yönlendirme `same_title=1` taşır", async () => {
+    mockRpc({ data: [{ id: OTHER_ID, title: "  DEMO GÜNÜ   SEÇKİSİ " }], error: null });
+
+    await expect(createSelection({}, formData(VALID))).rejects.toThrow(
+      `NEXT_REDIRECT:/review/selections/${SELECTION_ID}?same_title=1`,
+    );
+    const names = rpc.mock.calls.map(([name]) => name);
+    expect(names).toEqual(["list_selections", "create_selection"]);
+    expect(rpc).toHaveBeenCalledWith(
+      "list_selections",
+      expect.objectContaining({ p_q: VALID.title }),
+    );
+  });
+
+  it("aynı id ile tekrar gönderimde seçki kendisiyle eşleşmez", async () => {
+    mockRpc({ data: [{ id: SELECTION_ID, title: VALID.title }], error: null });
+    await expect(createSelection({}, formData(VALID))).rejects.toThrow(
+      `NEXT_REDIRECT:/review/selections/${SELECTION_ID}`,
+    );
+    expect(redirect).toHaveBeenCalledWith(`/review/selections/${SELECTION_ID}`);
+  });
+
+  it("yalnızca kısmi eşleşme varsa uyarı işareti eklenmez", async () => {
+    mockRpc({ data: [{ id: OTHER_ID, title: `${VALID.title} 2` }], error: null });
+    await expect(createSelection({}, formData(VALID))).rejects.toThrow();
+    expect(redirect).toHaveBeenCalledWith(`/review/selections/${SELECTION_ID}`);
+  });
+
+  it("kontrol okunamazsa kayıt engellenmez, yalnızca uyarı çıkmaz", async () => {
+    mockRpc({ data: null, error: { code: "XX000", message: "okunamadı" } });
+    await expect(createSelection({}, formData(VALID))).rejects.toThrow();
+    expect(rpc).toHaveBeenCalledWith("create_selection", expect.anything());
+    expect(redirect).toHaveBeenCalledWith(`/review/selections/${SELECTION_ID}`);
+  });
+
+  it("kontrol fırlatırsa da kayıt engellenmez", async () => {
+    requireProgramTeam.mockRejectedValueOnce(new Error("Yetki kontrolü yapılamadı"));
+    mockRpc({ data: [], error: null });
+    await expect(createSelection({}, formData(VALID))).rejects.toThrow();
+    expect(rpc).toHaveBeenCalledWith("create_selection", expect.anything());
   });
 });
 

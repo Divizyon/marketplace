@@ -6,8 +6,8 @@ import { SelectionDetail } from "@/features/selection/components/SelectionDetail
 import { SelectionStats } from "@/features/selection/components/SelectionStats";
 import { StartPresentation } from "@/features/selection/components/StartPresentation";
 import { normalizeSelectionSearch } from "@/features/selection/list";
-import { COPY_SKIPPED_PARAM } from "@/features/selection/types";
-import { parseSkippedCount } from "@/features/selection/warnings";
+import { COPY_SKIPPED_PARAM, SAME_TITLE_PARAM } from "@/features/selection/types";
+import { parseSameTitleFlag, parseSkippedCount } from "@/features/selection/warnings";
 import {
   get_selection_detail,
   get_selection_share_link,
@@ -36,6 +36,7 @@ type Props = {
  * Yayında seçkide paylaşım bağlantısı ve QR'ı da okunur (T-068 · AC-4.1.5-02).
  * Kopyalama (T-070): kopyanın id'si istek anında bir kez üretilir (T-064 kalıbı, çift kayıt engeli);
  * kopyadan sonra gelinen adresteki `skipped` alınmayan ürün sayısıdır (AC-4.1.7-02).
+ * Oluşturmadan sonra gelinen adresteki `same_title=1` aynı başlık uyarısıdır (T-064 · AC-4.1.1-03).
  */
 export default function SelectionPage({ params, searchParams }: Props) {
   return (
@@ -56,6 +57,7 @@ async function Content({ params, searchParams }: Props) {
   const query = normalizeSelectionSearch(Array.isArray(raw) ? raw[0] : raw);
   const rawSkipped = search[COPY_SKIPPED_PARAM];
   const skippedCount = parseSkippedCount(Array.isArray(rawSkipped) ? rawSkipped[0] : rawSkipped);
+  const sameTitle = parseSameTitleFlag(search[SAME_TITLE_PARAM]);
 
   const selection = await get_selection_detail(id);
   if (!selection.ok) return <LoadFailed message={selection.error} />;
@@ -78,6 +80,7 @@ async function Content({ params, searchParams }: Props) {
       share={share}
       copyId={crypto.randomUUID()}
       skippedCount={skippedCount}
+      sameTitle={sameTitle}
     />
   );
   // Sunum (T-073) ve erişim istatistikleri (T-078): ayrı blok, okunan seçki ve ürünlerden.

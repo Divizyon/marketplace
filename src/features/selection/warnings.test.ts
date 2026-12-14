@@ -4,10 +4,21 @@ import { copyTitle } from "./types";
 import {
   hasSameTitle,
   isPastEventDate,
+  parseSameTitleFlag,
   parseSkippedCount,
   skippedProductsText,
   todayInIstanbul,
 } from "./warnings";
+
+describe("parseSameTitleFlag (AC-4.1.1-03 · TS-F4.1-005)", () => {
+  it('yalnızca "1" uyarı gösterir; dizide ilk değer okunur', () => {
+    expect(parseSameTitleFlag("1")).toBe(true);
+    expect(parseSameTitleFlag(["1", "0"])).toBe(true);
+    expect(parseSameTitleFlag(undefined)).toBe(false);
+    expect(parseSameTitleFlag("true")).toBe(false);
+    expect(parseSameTitleFlag("0")).toBe(false);
+  });
+});
 
 // 15 Ocak 2027, 22:30 UTC = 16 Ocak 2027, 01:30 İstanbul.
 const NOW = new Date("2027-01-15T22:30:00Z");

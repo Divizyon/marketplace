@@ -14,7 +14,7 @@ import {
   type SelectionProductItem,
   type SelectionShareLink,
 } from "../types";
-import { skippedProductsText } from "../warnings";
+import { SAME_TITLE_SAVED_WARNING, skippedProductsText } from "../warnings";
 import { SelectionCopyDialog } from "./SelectionCopyDialog";
 import { SelectionEditForm } from "./SelectionEditForm";
 import { SelectionProductsEditor } from "./SelectionProductsEditor";
@@ -35,6 +35,8 @@ type Props = {
   copyId: string;
   /** Bu seçki kopya olarak yeni açıldıysa kaynakta alınmayan ürün sayısı (`?skipped=N`, AC-4.1.7-02). */
   skippedCount?: number;
+  /** Seçki yeni oluşturuldu ve başka bir seçkiyle aynı başlığı taşıyor (`?same_title=1`, AC-4.1.1-03). */
+  sameTitle?: boolean;
 };
 
 export const ARCHIVED_LOCK_MESSAGE = "Bu seçki arşivde. Arşivdeki seçki düzenlenemez.";
@@ -63,6 +65,7 @@ export function SelectionDetail({
   share = null,
   copyId,
   skippedCount = 0,
+  sameTitle = false,
 }: Props) {
   const router = useRouter();
   const pathname = usePathname();
@@ -91,6 +94,8 @@ export function SelectionDetail({
           </li>
         </ul>
       </header>
+
+      {sameTitle ? <Notice tone="info" role="status" title={SAME_TITLE_SAVED_WARNING} /> : null}
 
       {skippedCount > 0 ? (
         <Notice tone="info" role="status" title={skippedProductsText(skippedCount, true)} />

@@ -480,10 +480,13 @@ export async function list_selection_page(
 }
 
 /**
- * Başlıkta kısmi eşleşen seçkilerin başlıkları, Arşiv dahil (AC-4.1.1-03 · aynı başlık uyarısı).
- * Tam eşleşme uygulamada `hasSameTitle` ile aranır; en fazla 100 seçki okunur.
+ * Başlıkta kısmi eşleşen seçkilerin id ve başlıkları, Arşiv dahil (AC-4.1.1-03 · aynı başlık uyarısı).
+ * Tam eşleşme uygulamada `hasSameTitle` ile aranır; en fazla 100 seçki okunur. id, oluşturmada aynı
+ * id ile tekrar gönderilen seçkinin kendisiyle eşleşmemesi için döner.
  */
-export async function find_selection_titles(title: string): Promise<Result<string[]>> {
+export async function find_selection_titles(
+  title: string,
+): Promise<Result<{ id: string; title: string }[]>> {
   await requireProgramTeam();
   const q = title.trim();
   if (!q) return ok([]);
@@ -495,5 +498,5 @@ export async function find_selection_titles(title: string): Promise<Result<strin
     p_offset: 0,
   });
   if (error) return read_failure("list_selections", error);
-  return ok((data ?? []).map((row) => row.title));
+  return ok((data ?? []).map(({ id, title }) => ({ id, title })));
 }
