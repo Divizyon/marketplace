@@ -882,10 +882,14 @@ describe("listPublicProductLinks", () => {
   });
 });
 
-describe("listPublicProductMembers (AC-3.2.1-03)", () => {
-  it("yalnızca public_product_members görünümünden rol etiketini okur, isim göstermez", async () => {
+describe("listPublicProductMembers (AC-3.2.1-03, T-090 · AC-6.2.3-03)", () => {
+  it("public_product_members görünümünden rol ve yalnız izinli display_name bilgisini okur", async () => {
     query.order.mockResolvedValueOnce({
-      data: [{ role_label: "Frontend" }, { role_label: " Backend " }, { role_label: null }],
+      data: [
+        { role_label: "Frontend", display_name: null },
+        { role_label: " Backend ", display_name: " Deniz Kaya " },
+        { role_label: null, display_name: null },
+      ],
       error: null,
     });
 
@@ -893,13 +897,13 @@ describe("listPublicProductMembers (AC-3.2.1-03)", () => {
       ok: true,
       data: [
         { name: null, project_role_label: "Frontend" },
-        { name: null, project_role_label: "Backend" },
+        { name: "Deniz Kaya", project_role_label: "Backend" },
         { name: null, project_role_label: null },
       ],
     });
     expect(schema).toHaveBeenCalledWith("marketplace");
     expect(from).toHaveBeenCalledExactlyOnceWith("public_product_members");
-    expect(query.select).toHaveBeenCalledExactlyOnceWith("role_label");
+    expect(query.select).toHaveBeenCalledExactlyOnceWith("role_label, display_name");
     expect(query.eq).toHaveBeenCalledExactlyOnceWith("product_id", PRODUCT_ID);
   });
 
