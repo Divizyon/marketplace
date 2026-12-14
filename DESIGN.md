@@ -313,7 +313,7 @@ grid-template-columns: repeat(3, minmax(0, 1fr));   1. kart: grid-column: span 2
 ```
 
 - Öne çıkanlar ve kalan ürünler **tek bir ızgara** gibi akar; boş hücre kalmaz.
-- Kartlarda yalnızca görsel ve ürün adı vardır; rozet, özet ve meta gizlenir.
+- Kartlarda yalnızca görsel ve ürün adı vardır; rozet, özet ve meta gizlenir. **İstisna:** ürünün dönemi varsa dönem rozeti görünür kalır (AC-6.3.3-01, PO kararı 13 Ara 2026); tek satırdır, sığmayan ad "…" ile kısalır.
 - Küçük kart: görsel 100px, ad 15px/600 (en fazla 2 satır). Büyük kart: görsel kalan alanı doldurur, ad 22px.
 - Filtre ya da arama uygulandığında da aynı düzen geçerlidir (ilk sonuç büyük kart).
 
