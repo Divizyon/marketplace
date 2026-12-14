@@ -55,6 +55,10 @@ export const CANDIDATE_LIMIT_NOTICE = `İlk ${SELECTION_CANDIDATE_LIMIT} ürün 
 /** Beklenmeyen veritabanı hatası; ayrıntı sunucu loguna yazılır. */
 export const SELECTION_SAVE_FAILED = "İşlem şu an yapılamadı. Bilgilerin korunuyor; tekrar dene.";
 
+/** Bağlantı yokken ya da istek ağda düşünce (TS-F4.1-008 · AC-4.1.1-05); form ekranda kalır. */
+export const SELECTION_NETWORK_ERROR =
+  "Seçki kaydedilemedi. Bağlantını kontrol edip tekrar dene; bilgilerin korunuyor.";
+
 export const SELECTION_NO_ACCESS =
   "Bu işlem için yetkin yok. Oturumun kapanmış olabilir; yeniden giriş yapıp tekrar dene.";
 
@@ -339,3 +343,9 @@ export function copyTitle(title: string): string {
 
 /** Yönlendirme adresinde atlanan ürün sayısı (`?skipped=N`); detay ekranı bildirimi buradan okur. */
 export const COPY_SKIPPED_PARAM = "skipped";
+
+/**
+ * Oluşturma sonrası yönlendirme adresinde aynı başlık işareti (`?same_title=1`, AC-4.1.1-03): ekrandaki
+ * kontrol kayıttan önce bitmese de uyarı düzenleme ekranında gösterilir.
+ */
+export const SAME_TITLE_PARAM = "same_title";

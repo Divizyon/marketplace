@@ -1,7 +1,11 @@
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { CreateSelectionState } from "../types";
+import {
+  SELECTION_NETWORK_ERROR,
+  SELECTION_SAVE_FAILED,
+  type CreateSelectionState,
+} from "../types";
 import { PAST_EVENT_DATE_WARNING, SAME_TITLE_WARNING } from "../warnings";
 import { SelectionCreateForm } from "./SelectionCreateForm";
 
@@ -36,6 +40,87 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers();
+  setOnline(true);
+});
+
+function setOnline(value: boolean) {
+  Object.defineProperty(window.navigator, "onLine", { value, configurable: true });
+}
+
+async function fillValid(ui: ReturnType<typeof setup>) {
+  await ui.user.type(ui.title(), "Demo Günü");
+  await ui.user.type(ui.description(), "Açıklama");
+  await ui.user.type(ui.date(), "2999-01-01");
+}
+
+function expectValuesKept(ui: ReturnType<typeof setup>) {
+  expect(ui.title()).toHaveValue("Demo Günü");
+  expect(ui.description()).toHaveValue("Açıklama");
+  expect(ui.date()).toHaveValue("2999-01-01");
+}
+
+describe("SelectionCreateForm · bağlantı yokken (AC-4.1.1-05 · TS-F4.1-008)", () => {
+  it("çevrimdışıyken istek gönderilmez; hata formun üstünde görünür, girilenler korunur", async () => {
+    const ui = setup();
+    await fillValid(ui);
+    setOnline(false);
+    await ui.user.click(ui.submit());
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(SELECTION_NETWORK_ERROR);
+    expect(createSelection).not.toHaveBeenCalled();
+    expectValuesKept(ui);
+    expect(ui.submit()).toBeEnabled();
+  });
+
+  it("istek ağda düşerse hata sayfası açılmaz, form ekranda kalır; tekrar denemede aynı id gider", async () => {
+    createSelection.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    const ui = setup();
+    await fillValid(ui);
+    await ui.user.click(ui.submit());
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(SELECTION_NETWORK_ERROR);
+    expectValuesKept(ui);
+
+    await ui.user.click(ui.submit());
+    await waitFor(() => expect(createSelection).toHaveBeenCalledTimes(2));
+    const ids = createSelection.mock.calls.map(([, fd]) => fd.get("id"));
+    expect(ids).toEqual([SELECTION_ID, SELECTION_ID]);
+  });
+
+  it("beklenmeyen hata da formda genel mesaj olarak gösterilir", async () => {
+    createSelection.mockRejectedValueOnce(new Error("beklenmeyen"));
+    const ui = setup();
+    await fillValid(ui);
+    await ui.user.click(ui.submit());
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(SELECTION_SAVE_FAILED);
+    expectValuesKept(ui);
+  });
+});
+
+describe("SelectionCreateForm · aynı başlık kontrolü (AC-4.1.1-03 · TS-F4.1-005)", () => {
+  it("başlık alanından çıkmadan, yazmaya ara verince kontrol edilir ve uyarı görünür", async () => {
+    checkSameSelectionTitle.mockResolvedValue(true);
+    const ui = setup();
+    await ui.user.type(ui.title(), "QA Seçki Aynı Başlık");
+
+    expect(await screen.findByText(SAME_TITLE_WARNING)).toBeInTheDocument();
+    expect(ui.title()).toHaveFocus();
+    expect(checkSameSelectionTitle).toHaveBeenCalledExactlyOnceWith("QA Seçki Aynı Başlık");
+  });
+
+  it("kontrol hata verirse uyarı çıkmaz ve alandan çıkınca yeniden sorulur", async () => {
+    checkSameSelectionTitle.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    checkSameSelectionTitle.mockResolvedValueOnce(true);
+    const ui = setup();
+    await ui.user.type(ui.title(), "Demo Günü");
+    await waitFor(() => expect(checkSameSelectionTitle).toHaveBeenCalledTimes(1));
+    expect(screen.queryByText(SAME_TITLE_WARNING)).not.toBeInTheDocument();
+
+    await ui.user.click(ui.description());
+    expect(await screen.findByText(SAME_TITLE_WARNING)).toBeInTheDocument();
+    expect(checkSameSelectionTitle).toHaveBeenCalledTimes(2);
+  });
 });
 
 describe("SelectionCreateForm", () => {

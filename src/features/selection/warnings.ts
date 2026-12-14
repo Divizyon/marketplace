@@ -11,6 +11,15 @@ export const PAST_EVENT_DATE_WARNING =
 export const SAME_TITLE_WARNING =
   "Bu başlıkla bir seçki zaten var. Yine de seçkiyi oluşturabilirsin.";
 
+/** Kayıttan sonra düzenleme ekranında (`?same_title=1`): seçki oluşturuldu, uyarı kaçırılmaz. */
+export const SAME_TITLE_SAVED_WARNING =
+  "Bu başlıkla başka bir seçki de var. Seçki yine de oluşturuldu; istersen başlığı değiştirebilirsin.";
+
+/** Adresteki `?same_title=` değeri yalnızca "1" ise uyarı gösterilir. */
+export function parseSameTitleFlag(raw: string | string[] | undefined): boolean {
+  return (Array.isArray(raw) ? raw[0] : raw) === "1";
+}
+
 /**
  * Vitrinden kalkmış ürün sayısı uyarısı (T-066 · AC-4.1.3-06). Seçki detayı ve seçki listesi
  * (T-067 · AC-4.1.4-01) aynı metni kullanır.

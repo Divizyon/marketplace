@@ -1,17 +1,22 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useState, type FormEvent } from "react";
+import { unstable_rethrow } from "next/navigation";
+import { useActionState, useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { Button, buttonClass } from "@/shared/ui/Button";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
 import { Notice } from "@/shared/ui/Notice";
 import { TextField } from "@/shared/ui/TextField";
 import form from "@/shared/ui/form.module.css";
 import { checkSameSelectionTitle, createSelection } from "../actions";
+import { is_network_error } from "../network";
 import { validateSelection } from "../schemas";
 import {
   INITIAL_CREATE_SELECTION_STATE,
   SELECTION_LIMITS,
+  SELECTION_NETWORK_ERROR,
+  SELECTION_SAVE_FAILED,
+  type CreateSelectionState,
   type SelectionField,
   type SelectionFieldErrors,
   type SelectionFormValues,
@@ -23,9 +28,31 @@ import styles from "./SelectionCreateForm.module.css";
 const EMPTY_VALUES: SelectionFormValues = { title: "", description: "", event_date: "" };
 const FIELD_ORDER: readonly SelectionField[] = ["title", "description", "event_date"];
 
+/** Yazmaya ara verildikten sonra aynı başlık kontrolünün çalıştığı süre (ms). */
+export const TITLE_CHECK_DELAY_MS = 500;
+
 function fieldErrorsOf(values: SelectionFormValues): SelectionFieldErrors {
   const result = validateSelection(values);
   return result.ok ? {} : result.fieldErrors;
+}
+
+/**
+ * Oluşturma action'ını istemcide güvenle çağırır (TS-F4.1-008 · AC-4.1.1-05), karar ve revizyon
+ * kaydındaki yöntemle: çevrimdışıysa istek gönderilmez; ağ hatası ya da beklenmeyen hata formun
+ * üstünde mesaj olarak döner, hata sayfası açılmaz ve alanlar (bileşen durumunda) korunur.
+ * Sunucunun `redirect`'i istemcide bu promise'i reddeder; `unstable_rethrow` onu Next'e bırakır.
+ */
+async function createSelectionSafely(
+  prev: CreateSelectionState,
+  formData: FormData,
+): Promise<CreateSelectionState> {
+  if (!navigator.onLine) return { error: SELECTION_NETWORK_ERROR };
+  try {
+    return await createSelection(prev, formData);
+  } catch (error) {
+    unstable_rethrow(error);
+    return { error: is_network_error(error) ? SELECTION_NETWORK_ERROR : SELECTION_SAVE_FAILED };
+  }
 }
 
 /**
@@ -34,13 +61,15 @@ function fieldErrorsOf(values: SelectionFormValues): SelectionFieldErrors {
  * - İlk gönderim denemesinden sonra hatalar yazdıkça güncellenir; hatalı alanlar vurgulanır ve ilk
  *   hatalı alana odaklanılır (AC-4.1.1-04). Tarayıcı doğrulaması yerine aynı kural kullanılır (noValidate).
  * - Geçmiş tarih ve aynı başlık yalnızca uyarıdır, gönderimi engellemez (AC-4.1.1-03). Aynı başlık her
- *   tuşta değil, başlık alanından çıkınca sunucuda kontrol edilir; başlık değişince uyarı kalkar.
+ *   tuşta değil, yazmaya ara verince ya da başlık alanından çıkınca sunucuda kontrol edilir; başlık
+ *   değişince uyarı kalkar. Kontrol kayıttan önce bitmezse uyarı düzenleme ekranında gösterilir
+ *   (createSelection · `?same_title=1`).
  * - Gönderim sürerken düğme kilitlenir; seçki id'si sayfada bir kez üretilir, tekrar basış aynı id'yi
- *   gönderir (çift kayıt engeli · AC-4.1.1-05).
+ *   gönderir (çift kayıt engeli · AC-4.1.1-05). Bağlantı yokken form ekranda kalır (createSelectionSafely).
  */
 export function SelectionCreateForm({ selectionId }: { selectionId: string }) {
   const [state, formAction, pending] = useActionState(
-    createSelection,
+    createSelectionSafely,
     INITIAL_CREATE_SELECTION_STATE,
   );
   const [values, setValues] = useState<SelectionFormValues>(EMPTY_VALUES);
@@ -56,12 +85,23 @@ export function SelectionCreateForm({ selectionId }: { selectionId: string }) {
   const pastDate = isPastEventDate(values.event_date);
   const sameTitle = titleCheck?.same === true && titleCheck.title === values.title;
 
-  async function checkTitle() {
-    const title = values.title;
-    if (title.trim().length < SELECTION_LIMITS.title_min || titleCheck?.title === title) return;
-    const same = await checkSameSelectionTitle(title).catch(() => false);
-    setTitleCheck({ title, same });
-  }
+  // Aynı başlık için ikinci kez sorulmaz; kontrol hata verirse sonraki denemede yeniden sorulur.
+  const requestedTitle = useRef<string | null>(null);
+  const checkTitle = useCallback(async (title: string) => {
+    if (title.trim().length < SELECTION_LIMITS.title_min || requestedTitle.current === title)
+      return;
+    requestedTitle.current = title;
+    try {
+      setTitleCheck({ title, same: await checkSameSelectionTitle(title) });
+    } catch {
+      requestedTitle.current = null;
+    }
+  }, []);
+
+  useEffect(() => {
+    const timer = setTimeout(() => void checkTitle(values.title), TITLE_CHECK_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [values.title, checkTitle]);
 
   function update(field: SelectionField, value: string) {
     setValues((current) => ({ ...current, [field]: value }));
@@ -83,7 +123,7 @@ export function SelectionCreateForm({ selectionId }: { selectionId: string }) {
     <form action={formAction} onSubmit={handleSubmit} noValidate className={form.form}>
       {state.error ? <ErrorMessage message={state.error} /> : null}
       <input type="hidden" name="id" value={selectionId} readOnly />
-      <div className={styles.title_group} onBlur={checkTitle}>
+      <div className={styles.title_group} onBlur={() => void checkTitle(values.title)}>
         <SelectionCountedField
           label="Başlık"
           name="title"

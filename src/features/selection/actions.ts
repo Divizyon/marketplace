@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
+import { redirect, unstable_rethrow } from "next/navigation";
 import { isProgramTeam, PROGRAM_TEAM_REQUIRED } from "@/lib/auth/permissions";
 import { createClient } from "@/lib/supabase/server";
 import { qr_png } from "@/shared/qr/qr";
@@ -18,6 +18,7 @@ import {
 import {
   COPY_SKIPPED_PARAM,
   INVALID_FORM_ERROR,
+  SAME_TITLE_PARAM,
   SELECTION_ARCHIVE_REQUIRES_CLOSE,
   SELECTION_NOT_FOUND,
   SELECTION_SAVE_FAILED,
@@ -44,6 +45,11 @@ async function marketplace() {
  * sunucuda alan doğrulaması → `create_selection`. Her hata dönüşünde girilen değerler geri gönderilir
  * (AC-4.1.1-05). `p_id` formdaki seçki id'sidir; aynı id ile tekrar çağrı mevcut seçkiyi döner (çift
  * kayıt engeli). Başarıda seçkinin düzenleme ekranına yönlendirilir.
+ *
+ * Aynı başlık (AC-4.1.1-03 · TS-F4.1-005) kayıttan önce sunucuda da aranır: başka bir seçkide aynı
+ * başlık varsa yönlendirme `?same_title=1` taşır, uyarı düzenleme ekranında gösterilir. Ekrandaki kontrol
+ * kayıt ve yönlendirmeden önce bitmese de uyarı kaçmaz. Kayıt engellenmez; kontrol hata verirse kayıt
+ * yine yapılır, yalnızca uyarı çıkmaz.
  */
 export async function createSelection(
   _prev: CreateSelectionState,
@@ -61,6 +67,7 @@ export async function createSelection(
   if (!validation.ok) return { values, fieldErrors: validation.fieldErrors };
 
   const { title, description, event_date } = validation.data;
+  const sameTitle = await sameTitleExists(title, id);
   const { data, error } = await (
     await marketplace()
   ).rpc("create_selection", {
@@ -76,7 +83,26 @@ export async function createSelection(
   if (!created) return { values, error: SELECTION_SAVE_FAILED };
 
   revalidatePath("/review/selections");
-  redirect(selectionPath(created.id));
+  redirect(`${selectionPath(created.id)}${sameTitle ? `?${SAME_TITLE_PARAM}=1` : ""}`);
+}
+
+/**
+ * Başka bir seçkide aynı başlık var mı? `exceptId` kendisi sayılmaz (aynı id ile tekrar gönderim).
+ * Uyarı kaydı engellemediği için okuma hatası `false` sayılır ve sunucu loguna yazılır.
+ */
+async function sameTitleExists(title: string, exceptId?: string): Promise<boolean> {
+  try {
+    const found = await find_selection_titles(title);
+    if (!found.ok) return false;
+    const others = found.data
+      .filter((row) => exceptId === undefined || row.id !== exceptId)
+      .map((row) => row.title);
+    return hasSameTitle(title, others);
+  } catch (error) {
+    unstable_rethrow(error);
+    console.error("[selection] aynı başlık kontrolü:", error);
+    return false;
+  }
 }
 
 /**
@@ -175,8 +201,7 @@ export async function updateSelection(
  */
 export async function checkSameSelectionTitle(title: string): Promise<boolean> {
   if (!(await isProgramTeam())) return false;
-  const titles = await find_selection_titles(title);
-  return titles.ok ? hasSameTitle(title, titles.data) : false;
+  return sameTitleExists(title);
 }
 
 type Marketplace = Awaited<ReturnType<typeof marketplace>>;
