@@ -1,13 +1,15 @@
 import type { Maturity, ProductStatus } from "@/shared/product-status";
+import type { PeriodOption } from "@/shared/periods/types";
 import type { SprintOption } from "@/shared/sprints/types";
 
-export const MISSING_FIELD_KINDS = ["team", "sprint", "maturity"] as const;
+export const MISSING_FIELD_KINDS = ["team", "sprint", "period", "maturity"] as const;
 
 export type MissingFieldKind = (typeof MISSING_FIELD_KINDS)[number];
 
 export const MISSING_FIELD_LABELS: Record<MissingFieldKind, string> = {
   team: "Ekip",
   sprint: "Sprint",
+  period: "Dönem",
   maturity: "Olgunluk",
 };
 
@@ -46,10 +48,16 @@ export type MissingInfoProductRow = {
   team_is_active: boolean | null;
   sprint_id: number | null;
   sprint_label: string | null;
+  /** Ürünün dönemi (T-092 · US-6.3.1); dönemsizse `null`. */
+  period_id: string | null;
+  /** Dönemin adı; dönem listesi okunamadıysa ya da dönem silinmişse `null`. */
+  period_name: string | null;
   maturity: Maturity | null;
   updated_at: string;
   missing_team: boolean;
   missing_sprint: boolean;
+  /** Dönem boş (AC-6.3.1-02): oluşturulma tarihine denk gelen dönem yoktu ya da boşaltıldı. */
+  missing_period: boolean;
   missing_maturity: boolean;
   can_assign_maturity: boolean;
 };
@@ -63,6 +71,7 @@ export type MissingInfoCounts = {
   total: number;
   team: number;
   sprint: number;
+  period: number;
   maturity: number;
 };
 
@@ -74,6 +83,8 @@ export type MissingInfoListResult = {
   teams: TeamOption[];
   /** Başlamış sprintler. */
   sprints: SprintOption[];
+  /** Silinmemiş dönemler (`shared/periods`); okunamazsa boş, dönem adları "—" görünür. */
+  periods: PeriodOption[];
   /** `marketplace.maturity_levels` kayıtları (`description` dahil). */
   maturity_levels: MaturityOption[];
 };

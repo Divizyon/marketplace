@@ -41,7 +41,7 @@ describe("parseMissingInfoFilter", () => {
     expect(parseMissingInfoFilter({ field: "team" })).toEqual({ field: "team" });
     expect(parseMissingInfoFilter({ field: " SPRINT " })).toEqual({ field: "sprint" });
     expect(parseMissingInfoFilter({ field: "maturity" })).toEqual({ field: "maturity" });
-    expect(parseMissingInfoFilter({ field: "period" })).toEqual({ field: null });
+    expect(parseMissingInfoFilter({ field: "period" })).toEqual({ field: "period" });
     expect(parseMissingInfoFilter({})).toEqual({ field: null });
     expect(parseMissingInfoFilter(null)).toEqual({ field: null });
   });

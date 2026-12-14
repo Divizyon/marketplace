@@ -245,6 +245,7 @@ export function MissingInfoManager({ data, activeField }: MissingInfoManagerProp
                   <th scope="col">Ürün adı</th>
                   <th scope="col">Ekip</th>
                   <th scope="col">Sprint</th>
+                  <th scope="col">Dönem</th>
                   <th scope="col">Olgunluk</th>
                   <th scope="col">İşlem</th>
                 </tr>
@@ -283,6 +284,23 @@ export function MissingInfoManager({ data, activeField }: MissingInfoManagerProp
                           <span className={`${badge.badge} ${badge.danger}`}>Eksik</span>
                         ) : (
                           (item.sprint_label ?? "—")
+                        )}
+                      </td>
+                      <td>
+                        {/* Dönem tek ürün için inceleme sayfasındaki dönem formundan atanır (T-092). */}
+                        {item.missing_period ? (
+                          <div className={styles.cell_stack}>
+                            <span className={`${badge.badge} ${badge.danger}`}>Eksik</span>
+                            <Link
+                              href={`/review/${item.id}`}
+                              aria-label={`${productName} için dönemi ata`}
+                              className={ui.small}
+                            >
+                              Dönemi ata
+                            </Link>
+                          </div>
+                        ) : (
+                          (item.period_name ?? "—")
                         )}
                       </td>
                       <td>
