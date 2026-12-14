@@ -36,9 +36,7 @@ describe("parsePastProductForm (T-086)", () => {
   });
 
   it("http video bağlantısını reddeder, yalnızca https kabul eder", () => {
-    const bad = parsePastProductForm(
-      makeForm({ name: "Ürün", video_url: "http://example.com/v" }),
-    );
+    const bad = parsePastProductForm(makeForm({ name: "Ürün", video_url: "http://example.com/v" }));
     expect(bad.ok).toBe(false);
     if (!bad.ok) expect(bad.fieldErrors.video_url).toBeTruthy();
 

@@ -27,10 +27,7 @@ export async function TeamsSection() {
     <div className={ui.stack_loose}>
       <section className={ui.stack} aria-labelledby="new-team-title">
         <h2 id="new-team-title">Yeni ekip</h2>
-        <CreateTeamForm
-          periods={result.ok ? result.data.periods : []}
-          action={createTeamAction}
-        />
+        <CreateTeamForm periods={result.ok ? result.data.periods : []} action={createTeamAction} />
       </section>
 
       <section className={ui.stack} aria-labelledby="teams-title">

@@ -18,7 +18,10 @@ function readOptionalText(form_data: FormData, key: string): string | null {
   return trimmed.length > 0 ? trimmed : null;
 }
 
-function readOptionalUuid(form_data: FormData, key: string): { value: string | null; invalid: boolean } {
+function readOptionalUuid(
+  form_data: FormData,
+  key: string,
+): { value: string | null; invalid: boolean } {
   const value = readOptionalText(form_data, key);
   if (!value) return { value: null, invalid: false };
   if (!UUID_PATTERN.test(value)) return { value: null, invalid: true };

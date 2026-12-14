@@ -25,9 +25,7 @@ const OPTIONS: PastProductFormOptions = {
       is_current: false,
     },
   ],
-  teams: [
-    { id: "22222222-2222-4222-8222-222222222222", name: "İzmir Takımı", is_active: false },
-  ],
+  teams: [{ id: "22222222-2222-4222-8222-222222222222", name: "İzmir Takımı", is_active: false }],
   sprints: [
     {
       id: 1,
@@ -42,12 +40,7 @@ const OPTIONS: PastProductFormOptions = {
 
 describe("PastProductForm (T-086)", () => {
   it("yayımlama kontrol listesini, dönem/pasif ekip seçeneklerini ve yalnız sprint_case iken sprint alanını gösterir", () => {
-    render(
-      <PastProductForm
-        options={OPTIONS}
-        action={vi.fn(async () => ({ success: true }))}
-      />,
-    );
+    render(<PastProductForm options={OPTIONS} action={vi.fn(async () => ({ success: true }))} />);
 
     expect(screen.getByText("Yayımlama kontrol listesi")).toBeTruthy();
     expect(screen.getByText("İzmir Takımı (Pasif)")).toBeTruthy();

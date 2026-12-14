@@ -10,11 +10,7 @@ import badge from "@/shared/ui/badge.module.css";
 import form from "@/shared/ui/form.module.css";
 import ui from "@/shared/ui/layout.module.css";
 import table from "@/shared/ui/table.module.css";
-import {
-  GUEST_NAME_MAX_LENGTH,
-  formatGuestShowcasePreview,
-  normalizeGuestName,
-} from "../schemas";
+import { GUEST_NAME_MAX_LENGTH, formatGuestShowcasePreview, normalizeGuestName } from "../schemas";
 import type {
   GuestMemberFormAction,
   GuestMemberFormState,
@@ -126,11 +122,7 @@ export function GuestMembersEditor({
           />
 
           {hasDuplicateName ? (
-            <Notice
-              tone="info"
-              role="status"
-              title="Aynı adla kayıtlı bir hesapsız üye zaten var"
-            >
+            <Notice tone="info" role="status" title="Aynı adla kayıtlı bir hesapsız üye zaten var">
               <p>Kayıt engellenmez; aynı kişiyi ikinci kez eklemediğinizden emin olun.</p>
             </Notice>
           ) : null}

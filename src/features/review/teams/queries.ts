@@ -10,7 +10,10 @@ export const REVIEW_TEAM_LIST_ERROR = "Ekipler şu an okunamadı. Sayfayı yenil
 const QUERY_PAGE_SIZE = 1000;
 
 async function fetchAllRows<T>(
-  fetchPage: (from: number, to: number) => PromiseLike<{
+  fetchPage: (
+    from: number,
+    to: number,
+  ) => PromiseLike<{
     data: T[] | null;
     error: PostgrestError | null;
   }>,

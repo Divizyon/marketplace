@@ -58,7 +58,15 @@ describe("guest-members actions (T-090)", () => {
       error: null,
     });
     upsertGuestMemberRpc.mockResolvedValue({
-      data: [{ id: "g-2", full_name: "irem yılmaz", project_role: null, position: 1, show_name_in_showcase: false }],
+      data: [
+        {
+          id: "g-2",
+          full_name: "irem yılmaz",
+          project_role: null,
+          position: 1,
+          show_name_in_showcase: false,
+        },
+      ],
       error: null,
     });
 

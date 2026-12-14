@@ -61,10 +61,7 @@ export async function adminTransferProductOwnershipRpc(
     p_expected_updated_at: string;
   },
 ): Promise<{ data: string | null; error: PostgrestError | null }> {
-  const { data, error } = await marketplace(supabase).rpc(
-    "admin_transfer_product_ownership",
-    args,
-  );
+  const { data, error } = await marketplace(supabase).rpc("admin_transfer_product_ownership", args);
   return { data, error };
 }
 

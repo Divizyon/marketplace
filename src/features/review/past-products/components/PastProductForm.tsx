@@ -126,7 +126,10 @@ export function PastProductForm({
         <SimilarProductWarning matches={similar} />
 
         <div className={form.pair}>
-          <div className={form.field} data-invalid={state.fieldErrors?.period_id ? "true" : undefined}>
+          <div
+            className={form.field}
+            data-invalid={state.fieldErrors?.period_id ? "true" : undefined}
+          >
             <label htmlFor="past-period">Dönem</label>
             <select
               id="past-period"
@@ -145,11 +148,16 @@ export function PastProductForm({
             {state.fieldErrors?.period_id ? (
               <p className={form.error}>{state.fieldErrors.period_id}</p>
             ) : (
-              <p className={form.help}>Ürünün geliştirildiği dönem (yayın tarihinden bağımsızdır).</p>
+              <p className={form.help}>
+                Ürünün geliştirildiği dönem (yayın tarihinden bağımsızdır).
+              </p>
             )}
           </div>
 
-          <div className={form.field} data-invalid={state.fieldErrors?.team_id ? "true" : undefined}>
+          <div
+            className={form.field}
+            data-invalid={state.fieldErrors?.team_id ? "true" : undefined}
+          >
             <label htmlFor="past-team">Ekip</label>
             <select
               id="past-team"
@@ -182,7 +190,10 @@ export function PastProductForm({
           help={`Yayımlamak için ${PRODUCT_TEXT_LIMITS.summary.min}–${PRODUCT_TEXT_LIMITS.summary.max} karakter.`}
         />
 
-        <div className={form.field} data-invalid={state.fieldErrors?.description ? "true" : undefined}>
+        <div
+          className={form.field}
+          data-invalid={state.fieldErrors?.description ? "true" : undefined}
+        >
           <label htmlFor="past-description">Açıklama</label>
           <textarea
             id="past-description"
@@ -204,7 +215,10 @@ export function PastProductForm({
         </div>
 
         <div className={form.pair}>
-          <div className={form.field} data-invalid={state.fieldErrors?.category ? "true" : undefined}>
+          <div
+            className={form.field}
+            data-invalid={state.fieldErrors?.category ? "true" : undefined}
+          >
             <label htmlFor="past-category">Kategori</label>
             <select
               id="past-category"
@@ -225,7 +239,10 @@ export function PastProductForm({
             ) : null}
           </div>
 
-          <div className={form.field} data-invalid={state.fieldErrors?.platform ? "true" : undefined}>
+          <div
+            className={form.field}
+            data-invalid={state.fieldErrors?.platform ? "true" : undefined}
+          >
             <label htmlFor="past-platform">Platform</label>
             <select
               id="past-platform"
@@ -282,7 +299,10 @@ export function PastProductForm({
         </div>
 
         {source === "sprint_case" ? (
-          <div className={form.field} data-invalid={state.fieldErrors?.sprint_id ? "true" : undefined}>
+          <div
+            className={form.field}
+            data-invalid={state.fieldErrors?.sprint_id ? "true" : undefined}
+          >
             <label htmlFor="past-sprint">Sprint</label>
             <select
               id="past-sprint"
@@ -327,11 +347,7 @@ export function PastProductForm({
 
           <div className={form.field}>
             <label htmlFor="past-partner">Partner (isteğe bağlı)</label>
-            <select
-              id="past-partner"
-              name="partner_id"
-              defaultValue={seed?.partner_id ?? ""}
-            >
+            <select id="past-partner" name="partner_id" defaultValue={seed?.partner_id ?? ""}>
               <option value="">Seçilmedi</option>
               {options.partners.map((partner) => (
                 <option key={partner.id} value={partner.id}>

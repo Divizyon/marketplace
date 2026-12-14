@@ -7,10 +7,7 @@ import { Notice } from "@/shared/ui/Notice";
 import ui from "@/shared/ui/layout.module.css";
 import { checkSimilarProductsAction, updatePastProductAction } from "../actions";
 import { loadPastProductForEdit } from "../queries";
-import {
-  revertProductTransferAction,
-  transferProductManagementAction,
-} from "../transfer/actions";
+import { revertProductTransferAction, transferProductManagementAction } from "../transfer/actions";
 import { TransferManagementPanel } from "../transfer/components/TransferManagementPanel";
 import { loadTransferPanelData } from "../transfer/queries";
 import { PastProductForm } from "./PastProductForm";

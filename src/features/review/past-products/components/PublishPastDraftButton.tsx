@@ -20,9 +20,7 @@ export function PublishPastDraftButton({
   const [state, submit, pending] = useActionState(action, INITIAL_FORM_STATE);
 
   if (!ready) {
-    return (
-      <span className={`${ui.small} ${ui.muted}`}>Eksik: {missing_labels.join(", ")}</span>
-    );
+    return <span className={`${ui.small} ${ui.muted}`}>Eksik: {missing_labels.join(", ")}</span>;
   }
 
   return (

@@ -1,9 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  formatGuestShowcasePreview,
-  normalizeGuestName,
-  parseGuestMemberForm,
-} from "./schemas";
+import { formatGuestShowcasePreview, normalizeGuestName, parseGuestMemberForm } from "./schemas";
 
 describe("guest-members schemas (T-090)", () => {
   it("ad-soyad ve isteğe bağlı rolü doğrular, 100 karakter üstünü reddeder", () => {

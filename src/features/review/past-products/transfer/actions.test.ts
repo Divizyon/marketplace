@@ -55,12 +55,7 @@ describe("transfer actions (T-091)", () => {
     fd.set("target_user_id", USER_ID);
     fd.set("matched_guest_member_id", GUEST_ID);
 
-    const state = await transferProductManagementAction(
-      "p-1",
-      "2026-12-13T10:00:00Z",
-      {},
-      fd,
-    );
+    const state = await transferProductManagementAction("p-1", "2026-12-13T10:00:00Z", {}, fd);
 
     expect(state).toEqual({ success: true });
     expect(adminTransferProductOwnershipRpc).toHaveBeenCalledWith(expect.anything(), {

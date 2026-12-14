@@ -551,7 +551,10 @@ export async function listPublicProductMembers(
   const { data, error } = await (
     supabase.schema("marketplace").from("public_product_members") as unknown as {
       select: (columns: string) => {
-        eq: (column: string, value: string) => {
+        eq: (
+          column: string,
+          value: string,
+        ) => {
           order: (
             column: string,
             options: { nullsFirst: boolean },
@@ -587,7 +590,10 @@ export async function getPublicProductTeamName(productId: string): Promise<strin
   const { data, error } = await (
     supabase.schema("marketplace").from("public_products") as unknown as {
       select: (columns: string) => {
-        eq: (column: string, value: string) => {
+        eq: (
+          column: string,
+          value: string,
+        ) => {
           maybeSingle: () => Promise<{
             data: { team_name?: string | null } | null;
             error: { message: string } | null;

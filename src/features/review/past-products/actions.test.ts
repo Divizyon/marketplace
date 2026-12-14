@@ -177,7 +177,12 @@ describe("past-products actions (T-086)", () => {
       is_program_managed: false,
     });
 
-    const upd = await updatePastProductAction("p-norm", "2026-12-13T10:00:00Z", {}, fullForm("draft"));
+    const upd = await updatePastProductAction(
+      "p-norm",
+      "2026-12-13T10:00:00Z",
+      {},
+      fullForm("draft"),
+    );
     expect(upd.error).toContain("geçmiş dönem veya pasif ekipli");
     expect(updatePastPeriodProductRpc).not.toHaveBeenCalled();
 

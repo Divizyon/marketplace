@@ -1,8 +1,4 @@
-import type {
-  ProductFieldChange,
-  ProductHistoryEntry,
-  ProductHistorySummary,
-} from "./types";
+import type { ProductFieldChange, ProductHistoryEntry, ProductHistorySummary } from "./types";
 
 const FIELD_LABELS: Record<string, string> = {
   name: "Ad",

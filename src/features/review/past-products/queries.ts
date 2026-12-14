@@ -25,7 +25,10 @@ export const PAST_PRODUCT_NOT_FOUND = "Ürün bulunamadı.";
 const QUERY_PAGE_SIZE = 1000;
 
 async function fetchAllRows<T>(
-  fetchPage: (from: number, to: number) => PromiseLike<{
+  fetchPage: (
+    from: number,
+    to: number,
+  ) => PromiseLike<{
     data: T[] | null;
     error: PostgrestError | null;
   }>,
@@ -267,9 +270,7 @@ export async function listManagedProducts(): Promise<Result<ManagedProductRow[]>
 }
 
 /** Salt okunur, alan bazlı ürün işlem geçmişi (T-088 · AC-6.2.1-03/04; yalnız Program Ekibi). */
-export async function loadProductChangeHistory(
-  product_id: string,
-): Promise<ProductHistorySummary> {
+export async function loadProductChangeHistory(product_id: string): Promise<ProductHistorySummary> {
   const supabase = await createClient();
   const { data: logs, error } = await supabase
     .schema("marketplace")

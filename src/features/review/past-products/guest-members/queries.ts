@@ -44,7 +44,9 @@ export async function loadGuestMembersPageData(
 
   const members: GuestMemberRow[] = (guests_res.data ?? []).map((row) => ({
     ...row,
-    project_role_label: row.project_role ? (role_label_by_code.get(row.project_role) ?? null) : null,
+    project_role_label: row.project_role
+      ? (role_label_by_code.get(row.project_role) ?? null)
+      : null,
   }));
 
   return ok({

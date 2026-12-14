@@ -56,7 +56,9 @@ export async function ShowcaseProductDetail({
   return (
     <div className={layout.stack}>
       <Breadcrumb items={[{ label: "Keşfet", href: "/" }, { label: product.name }]} />
-      {teamName ? <p className={`${layout.small} ${layout.muted}`}>Geliştiren ekip: {teamName}</p> : null}
+      {teamName ? (
+        <p className={`${layout.small} ${layout.muted}`}>Geliştiren ekip: {teamName}</p>
+      ) : null}
       <ProductDetail
         product={{ ...product, category: labels.category ?? product.category }}
         descriptionContent={<MarkdownDescription source={product.description} />}

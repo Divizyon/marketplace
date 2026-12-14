@@ -25,7 +25,11 @@ describe("normalizeTeamName", () => {
 describe("parseTeamForm", () => {
   it("geçerli ekip adı, durum ve çoklu dönem seçimini tekilleştirerek döner", () => {
     const res = parseTeamForm(
-      makeForm({ name: "  Squad 03  ", is_active: "true", period_ids: [PERIOD_A, PERIOD_B, PERIOD_A] }),
+      makeForm({
+        name: "  Squad 03  ",
+        is_active: "true",
+        period_ids: [PERIOD_A, PERIOD_B, PERIOD_A],
+      }),
     );
     expect(res).toEqual({
       ok: true,

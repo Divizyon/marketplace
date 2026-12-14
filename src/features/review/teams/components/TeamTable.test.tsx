@@ -13,8 +13,20 @@ vi.mock("../actions", () => ({
 afterEach(cleanup);
 
 const PERIODS: PeriodOption[] = [
-  { id: "p-1", name: "2024 Güz", starts_on: "2024-09-01", ends_on: "2024-12-31", is_current: false },
-  { id: "p-2", name: "2025 Bahar", starts_on: "2025-02-01", ends_on: "2025-06-30", is_current: true },
+  {
+    id: "p-1",
+    name: "2024 Güz",
+    starts_on: "2024-09-01",
+    ends_on: "2024-12-31",
+    is_current: false,
+  },
+  {
+    id: "p-2",
+    name: "2025 Bahar",
+    starts_on: "2025-02-01",
+    ends_on: "2025-06-30",
+    is_current: true,
+  },
 ];
 
 const TEAMS: ReviewTeam[] = [

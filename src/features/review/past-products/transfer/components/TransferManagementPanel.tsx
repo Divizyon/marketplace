@@ -72,11 +72,7 @@ export function TransferManagementPanel({
         </p>
 
         {transferState.success ? (
-          <Notice
-            tone="success"
-            role="status"
-            title="Ürün yönetimi devredildi."
-          >
+          <Notice tone="success" role="status" title="Ürün yönetimi devredildi.">
             <p>
               Devralan kişi Ürün Sahibi olarak atandı ve ürün “Ürünlerim” listesinde görünecektir.
             </p>
@@ -84,13 +80,10 @@ export function TransferManagementPanel({
         ) : null}
 
         {revertState.success ? (
-          <Notice
-            tone="success"
-            role="status"
-            title="Yönetim devri geri alındı."
-          >
+          <Notice tone="success" role="status" title="Yönetim devri geri alındı.">
             <p>
-              Yalnızca Ürün Sahibi yetkisi kaldırıldı; kişi ürün ekibi üyeliğinde kalmaya devam eder.
+              Yalnızca Ürün Sahibi yetkisi kaldırıldı; kişi ürün ekibi üyeliğinde kalmaya devam
+              eder.
             </p>
           </Notice>
         ) : null}
@@ -143,7 +136,9 @@ export function TransferManagementPanel({
             {transferState.fieldErrors?.target_user_id ? (
               <p className={form.error}>{transferState.fieldErrors.target_user_id}</p>
             ) : (
-              <p className={form.help}>Yalnızca Çekirdek listedeki aktif katılımcılar listelenir.</p>
+              <p className={form.help}>
+                Yalnızca Çekirdek listedeki aktif katılımcılar listelenir.
+              </p>
             )}
           </div>
 

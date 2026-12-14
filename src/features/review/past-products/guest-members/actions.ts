@@ -61,8 +61,7 @@ export async function upsertGuestMemberAction(
   const existing_res = await listGuestMembersDb(supabase, product_id);
   const target_norm = normalizeGuestName(parsed.data.full_name);
   const duplicate = (existing_res.data ?? []).find(
-    (row) =>
-      row.id !== parsed.data.guest_id && normalizeGuestName(row.full_name) === target_norm,
+    (row) => row.id !== parsed.data.guest_id && normalizeGuestName(row.full_name) === target_norm,
   );
 
   const { data, error } = await upsertGuestMemberRpc(supabase, {

@@ -38,9 +38,7 @@ export function TeamTable({ teams, periods }: { teams: ReviewTeam[]; periods: Pe
                   {team.is_active ? "Aktif" : "Pasif"}
                 </span>
               </td>
-              <td>
-                {team.periods.length > 0 ? team.periods.map((p) => p.name).join(", ") : "—"}
-              </td>
+              <td>{team.periods.length > 0 ? team.periods.map((p) => p.name).join(", ") : "—"}</td>
               <td>{team.product_count}</td>
               <td>
                 <div className={styles.actions}>
