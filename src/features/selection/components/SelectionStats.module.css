@@ -19,3 +19,28 @@
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+/* Sıralanabilir başlık (AC-4.3.3-01): başlık metninin görünümünde buton, sağında yön oku. */
+.sort {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.sort:hover,
+th[aria-sort] .sort {
+  color: var(--color-text);
+}
+.arrow {
+  flex: none;
+}
+.arrow[data-state="off"] {
+  visibility: hidden;
+}
+.arrow[data-state="asc"] {
+  transform: rotate(180deg);
+}

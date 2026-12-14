@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 import type { AccessStatsRow } from "../stats";
 
@@ -63,4 +63,31 @@ it("okuma hatasında hata kutusu", async () => {
   stats.mockResolvedValue({ ok: false, error: "Seçki bilgileri şu anda okunamıyor." });
   render(await SelectionStats({ selection_id: "s1" }));
   expect(screen.getByRole("alert")).toHaveTextContent("Seçki bilgileri şu anda okunamıyor.");
+});
+
+it("başlığa tıklayınca o sütuna göre sıralar; aria-sort etkin sütunu ve yönü gösterir (AC-4.3.3-01)", async () => {
+  const qr = (id: string, name: string, total: number, qr_count: number) => ({
+    ...row(id, name, total),
+    qr: qr_count,
+  });
+  await show([row(null, "Seçki sayfası", 4), qr("p1", "Ürün 1", 9, 1), qr("p2", "Ürün 2", 3, 3)]);
+  const names = () =>
+    screen
+      .getAllByRole("row")
+      .slice(1)
+      .map((r) => within(r).getByRole("rowheader").textContent);
+  const header = (name: string) => screen.getByRole("columnheader", { name });
+
+  expect(header("Toplam")).toHaveAttribute("aria-sort", "descending");
+  expect(header("QR")).not.toHaveAttribute("aria-sort");
+  expect(names()).toEqual(["Seçki sayfası", "Ürün 1", "Ürün 2"]);
+
+  fireEvent.click(screen.getByRole("button", { name: "QR" }));
+  expect(header("QR")).toHaveAttribute("aria-sort", "descending");
+  expect(header("Toplam")).not.toHaveAttribute("aria-sort");
+  expect(names()).toEqual(["Seçki sayfası", "Ürün 2", "Ürün 1"]);
+
+  fireEvent.click(screen.getByRole("button", { name: "QR" }));
+  expect(header("QR")).toHaveAttribute("aria-sort", "ascending");
+  expect(names()).toEqual(["Seçki sayfası", "Ürün 1", "Ürün 2"]);
 });
