@@ -4,6 +4,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { MAX_BULK_ASSIGN_PRODUCTS } from "../schemas";
 import {
   MATURITY_REQUIRES_PASSIVE_TEAM,
+  PERIOD_NOT_FOUND_ERROR,
   type FillMissingInfoActionResult,
   type MissingInfoListResult,
   type MissingInfoProductRow,
@@ -239,6 +240,7 @@ describe("MissingInfoManager", () => {
       team_id: null,
       sprint_id: null,
       maturity: "demo",
+      period_id: null,
     });
     expect(await screen.findByRole("status")).toHaveTextContent("1 ürün güncellendi.");
     expect(routerRefresh).toHaveBeenCalledOnce();
@@ -288,6 +290,7 @@ describe("MissingInfoManager", () => {
       team_id: null,
       sprint_id: 4,
       maturity: null,
+      period_id: null,
     });
 
     const status = await screen.findByRole("status");
@@ -416,9 +419,141 @@ describe("MissingInfoManager · dönem (T-092 · AC-6.3.1-02)", () => {
 
     const assign = screen.getByRole("link", { name: "Pasif Ekip Ürünü için dönemi ata" });
     expect(assign).toHaveAttribute("href", `/review/${PRODUCT_PASSIVE.id}`);
-    expect(screen.getByText("2026 Güz")).toBeInTheDocument();
+    // Dönem adı pencerelerdeki dönem seçeneğinde de geçer; tablo hücresiyle sınırlanır.
+    expect(screen.getByRole("cell", { name: "2026 Güz" })).toBeInTheDocument();
     expect(
       screen.queryByRole("link", { name: "Aktif Ekip Ürünü için dönemi ata" }),
     ).not.toBeInTheDocument();
+  });
+});
+
+describe("MissingInfoManager · dönem ataması (T-085 · AC-5.2.3-01)", () => {
+  const UPDATED_SUMMARY: FillMissingInfoActionResult = {
+    ok: true,
+    data: {
+      results: [
+        {
+          product_id: PRODUCT_PASSIVE.id,
+          result: "updated",
+          message: "Eksik bilgi güncellendi.",
+          updated_at: "2026-12-11T09:00:00Z",
+        },
+      ],
+      updated_count: 1,
+      unchanged_count: 0,
+      skipped_count: 0,
+    },
+  };
+
+  it("dönemsiz üründe tekli atamada dönem listesi listPeriods'tan gelir ve period_id gönderilir", async () => {
+    const user = userEvent.setup();
+    fillProductMissingInfoAction.mockResolvedValue(UPDATED_SUMMARY);
+    render(<MissingInfoManager data={makeData()} activeField={null} />);
+
+    await user.click(screen.getByRole("button", { name: "Pasif Ekip Ürünü için eksik bilgi ata" }));
+    const dialog = screen.getByRole("dialog", { name: "Eksik bilgi ata" });
+    const periodSelect = within(dialog).getByLabelText("Dönem");
+
+    expect(periodSelect).toBeEnabled();
+    expect(within(periodSelect).getByRole("option", { name: "2026 Güz" })).toBeInTheDocument();
+    await user.selectOptions(periodSelect, "00000000-0000-4000-8000-0000000000b1");
+    await user.click(within(dialog).getByRole("button", { name: "Kaydet" }));
+
+    expect(fillProductMissingInfoAction).toHaveBeenCalledWith({
+      product_ids: [PRODUCT_PASSIVE.id],
+      team_id: null,
+      sprint_id: null,
+      maturity: null,
+      period_id: "00000000-0000-4000-8000-0000000000b1",
+    });
+    expect(await screen.findByRole("status")).toHaveTextContent("1 ürün güncellendi.");
+  });
+
+  it("dönemi dolu üründe tekli atamada dönem pasif olur ve değiştirilemez notu yazar", async () => {
+    const user = userEvent.setup();
+    render(<MissingInfoManager data={makeData()} activeField={null} />);
+
+    await user.click(screen.getByRole("button", { name: "Aktif Ekip Ürünü için eksik bilgi ata" }));
+    const dialog = screen.getByRole("dialog", { name: "Eksik bilgi ata" });
+
+    expect(within(dialog).getByLabelText("Dönem")).toBeDisabled();
+    expect(dialog).toHaveTextContent("Dönem bir kez atanır, buradan değiştirilemez.");
+  });
+
+  it("toplu atamada dönem seçilebilir, dönemi dolu ürün sayısı notla yazılır", async () => {
+    const user = userEvent.setup();
+    fillProductMissingInfoAction.mockResolvedValue(UPDATED_SUMMARY);
+    render(<MissingInfoManager data={makeData()} activeField={null} />);
+
+    await user.click(screen.getByLabelText("Tümünü seç"));
+    await user.click(screen.getByRole("button", { name: "Seçilenlere ata" }));
+    const dialog = screen.getByRole("dialog", { name: "Toplu eksik bilgi ata" });
+    const periodSelect = within(dialog).getByLabelText("Dönem");
+
+    expect(periodSelect).toBeEnabled();
+    expect(dialog).toHaveTextContent("Dönemi dolu 1 ürün atlanacak.");
+    await user.selectOptions(periodSelect, "00000000-0000-4000-8000-0000000000b1");
+    await user.click(within(dialog).getByRole("button", { name: "Kaydet" }));
+
+    expect(fillProductMissingInfoAction).toHaveBeenCalledWith({
+      product_ids: [PRODUCT_PASSIVE.id, PRODUCT_ACTIVE.id],
+      team_id: null,
+      sprint_id: null,
+      maturity: null,
+      period_id: "00000000-0000-4000-8000-0000000000b1",
+    });
+  });
+
+  it("toplu atamada seçilenlerin tamamının dönemi doluysa dönem pasif olur", async () => {
+    const user = userEvent.setup();
+    const secondPeriodProduct: MissingInfoProductRow = {
+      ...PRODUCT_ACTIVE,
+      id: "00000000-0000-4000-8000-000000000004",
+      name: "İkinci Dönemli Ürün",
+      slug: "ikinci-donemli-urun",
+    };
+    render(
+      <MissingInfoManager
+        data={makeData({
+          items: [PRODUCT_ACTIVE, secondPeriodProduct],
+          counts: { total: 2, team: 2, sprint: 0, period: 0, maturity: 2 },
+          filtered_count: 2,
+        })}
+        activeField={null}
+      />,
+    );
+
+    await user.click(screen.getByLabelText("Tümünü seç"));
+    await user.click(screen.getByRole("button", { name: "Seçilenlere ata" }));
+    const dialog = screen.getByRole("dialog", { name: "Toplu eksik bilgi ata" });
+
+    expect(within(dialog).getByLabelText("Dönem")).toBeDisabled();
+    expect(dialog).toHaveTextContent("Dönem bir kez atanır, buradan değiştirilemez.");
+  });
+
+  it("silinmiş dönem (23503) hatasında pencere açık kalır ve anlaşılır mesaj gösterir", async () => {
+    const user = userEvent.setup();
+    fillProductMissingInfoAction.mockResolvedValue({ ok: false, error: PERIOD_NOT_FOUND_ERROR });
+    render(<MissingInfoManager data={makeData()} activeField={null} />);
+
+    await user.click(screen.getByRole("button", { name: "Pasif Ekip Ürünü için eksik bilgi ata" }));
+    const dialog = screen.getByRole("dialog", { name: "Eksik bilgi ata" });
+    await user.selectOptions(
+      within(dialog).getByLabelText("Dönem"),
+      "00000000-0000-4000-8000-0000000000b1",
+    );
+    await user.click(within(dialog).getByRole("button", { name: "Kaydet" }));
+
+    expect(await within(dialog).findByText(PERIOD_NOT_FOUND_ERROR)).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "Eksik bilgi ata" })).toBeInTheDocument();
+    expect(routerRefresh).not.toHaveBeenCalled();
+  });
+
+  it("satırdaki 'Dönemi ata' bağlantısı korunur", () => {
+    render(<MissingInfoManager data={makeData()} activeField={null} />);
+    expect(screen.getByRole("link", { name: "Pasif Ekip Ürünü için dönemi ata" })).toHaveAttribute(
+      "href",
+      `/review/${PRODUCT_PASSIVE.id}`,
+    );
   });
 });

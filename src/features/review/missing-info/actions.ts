@@ -4,9 +4,12 @@ import type { PostgrestError } from "@supabase/supabase-js";
 import { revalidatePath } from "next/cache";
 import { requireProgramTeam } from "@/lib/auth/permissions";
 import { createClient } from "@/lib/supabase/server";
+import { fillProductMissingInfoRpc } from "./rpc";
 import { parseFillMissingInfoInput } from "./schemas";
 import {
+  AT_LEAST_ONE_FIELD_ERROR,
   formatFillMissingInfoResultMessage,
+  PERIOD_NOT_FOUND_ERROR,
   isFillMissingInfoResultCode,
   type FillMissingInfoActionResult,
   type FillMissingInfoItemResult,
@@ -19,12 +22,15 @@ const GENERIC_ERROR = "Eksik bilgiler şu an kaydedilemiyor. Lütfen tekrar dene
 function mapRpcError(error: PostgrestError): string {
   if (error.code === "42501") return NO_PERMISSION_ERROR;
   if (error.code === "23514") return SPRINT_ERROR;
+  // products_guard_period: silinmiş ya da olmayan dönem (hint = period_not_found). Çağrı durur, hiçbir şey yazılmaz.
+  if (error.code === "23503") return PERIOD_NOT_FOUND_ERROR;
 
   if (error.code === "22023") {
     const message = error.message.toLowerCase();
+    // "en az bir alan gerekli: ekip, sprint, …" metni "ekip" de içerdiği için önce bakılır.
+    if (message.includes("alan")) return AT_LEAST_ONE_FIELD_ERROR;
     if (message.includes("ekip")) return "Seçilen ekip bulunamadı.";
     if (message.includes("olgunluk")) return "Seçilen olgunluk seviyesi geçersiz.";
-    if (message.includes("alan")) return "En az bir alan seçilmelidir: ekip, sprint veya olgunluk.";
     if (message.includes("ürün listesi")) {
       return "Tek seferde 1 ile 200 arasında ürün güncellenebilir.";
     }
@@ -49,8 +55,9 @@ function revalidateUpdatedProducts(productIds: string[]) {
 
 /**
  * Tekli veya toplu eksik bilgi atama (T-085):
- * `marketplace.fill_product_missing_info(uuid[], uuid, bigint, text)` RPC'sini çağırır.
- * Ekip bir kez atanır, mevcut ekip değiştirilmez (ekibi dolu ürünlerde ekip atlanır).
+ * `marketplace.fill_product_missing_info(uuid[], uuid, bigint, text, uuid)` RPC'sini çağırır.
+ * Ekip ve dönem bir kez atanır, mevcut değer değiştirilmez (dolu ürünlerde o alan atlanır).
+ * Silinmiş ya da olmayan dönem `23503` ile bütün çağrıyı durdurur.
  * İncelemeye gitmez; 6 ürün bazlı sonuç kodunu (`updated`, `unchanged`, `not_found`,
  * `sprint_not_applicable`, `maturity_not_allowed`, `live_link_required`) Türkçe mesajlara çevirir.
  */
@@ -69,13 +76,13 @@ export async function fillProductMissingInfoAction(
   }
 
   const supabase = await createClient();
-  const marketplace = supabase.schema("marketplace");
 
-  const { data, error } = await marketplace.rpc("fill_product_missing_info", {
+  const { data, error } = await fillProductMissingInfoRpc(supabase, {
     p_product_ids: parsed.data.product_ids,
     ...(parsed.data.team_id !== null ? { p_team_id: parsed.data.team_id } : {}),
     ...(parsed.data.sprint_id !== null ? { p_sprint_id: parsed.data.sprint_id } : {}),
     ...(parsed.data.maturity !== null ? { p_maturity: parsed.data.maturity } : {}),
+    ...(parsed.data.period_id !== null ? { p_period_id: parsed.data.period_id } : {}),
   });
 
   if (error) {

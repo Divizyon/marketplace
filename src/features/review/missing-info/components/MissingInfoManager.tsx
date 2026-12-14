@@ -220,6 +220,7 @@ export function MissingInfoManager({ data, activeField }: MissingInfoManagerProp
               products={selectedProducts}
               teams={data.teams}
               sprints={data.sprints}
+              periods={data.periods}
               maturityLevels={data.maturity_levels}
               triggerLabel="Seçilenlere ata"
               triggerVariant="secondary"
@@ -287,7 +288,8 @@ export function MissingInfoManager({ data, activeField }: MissingInfoManagerProp
                         )}
                       </td>
                       <td>
-                        {/* Dönem tek ürün için inceleme sayfasındaki dönem formundan atanır (T-092). */}
+                        {/* Dönem "Ata" penceresinden (tekli/toplu, T-085) ya da inceleme sayfasındaki dönem
+                            formundan (T-092) atanır; bağlantı ikincisine gider. */}
                         {item.missing_period ? (
                           <div className={styles.cell_stack}>
                             <span className={`${badge.badge} ${badge.danger}`}>Eksik</span>
@@ -325,6 +327,7 @@ export function MissingInfoManager({ data, activeField }: MissingInfoManagerProp
                           products={[item]}
                           teams={data.teams}
                           sprints={data.sprints}
+                          periods={data.periods}
                           maturityLevels={data.maturity_levels}
                           triggerLabel="Ata"
                           triggerVariant="text"

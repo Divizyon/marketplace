@@ -1,6 +1,7 @@
 "use client";
 
 import { type FormEvent, useEffect, useId, useMemo, useRef, useState } from "react";
+import type { PeriodOption } from "@/shared/periods/types";
 import type { Maturity } from "@/shared/product-status";
 import type { SprintOption } from "@/shared/sprints/types";
 import { Button, buttonClass, type ButtonVariant } from "@/shared/ui/Button";
@@ -12,6 +13,7 @@ import ui from "@/shared/ui/layout.module.css";
 import { useDisclosure } from "@/shared/ui/useDisclosure";
 import { fillProductMissingInfoAction } from "../actions";
 import {
+  AT_LEAST_ONE_FIELD_ERROR,
   MATURITY_REQUIRES_PASSIVE_TEAM,
   type FillMissingInfoFieldErrors,
   type FillMissingInfoSummary,
@@ -26,6 +28,8 @@ type AssignMissingInfoDialogProps = {
   products: MissingInfoProductRow[];
   teams: TeamOption[];
   sprints: SprintOption[];
+  /** Silinmemiş dönemler (`shared/periods` · `listPeriods`). */
+  periods: PeriodOption[];
   maturityLevels: MaturityOption[];
   triggerLabel: string;
   triggerVariant: ButtonVariant;
@@ -38,6 +42,8 @@ type AssignMissingInfoDialogProps = {
  * Tekli veya toplu eksik bilgi atama penceresi (T-085, DESIGN.md · Pencere).
  * `dialog.module.css` + `useDisclosure` kalıbını kullanır.
  * Ekip bir kez atanır: tüm hedef ürünlerin ekibi doluysa Ekip alanı pasif olur.
+ * Dönem de aynı kuralla (AC-5.2.3-01): tüm hedef ürünlerin dönemi doluysa Dönem alanı pasif olur;
+ * toplu atamada dönemi dolu ürünler sunucuda atlanır.
  * Olgunluk alanı yalnızca hedef ürünlerin tamamı `can_assign_maturity` ise etkindir.
  */
 export function AssignMissingInfoDialog({
@@ -45,6 +51,7 @@ export function AssignMissingInfoDialog({
   products,
   teams,
   sprints,
+  periods,
   maturityLevels,
   triggerLabel,
   triggerVariant,
@@ -61,12 +68,16 @@ export function AssignMissingInfoDialog({
   const teamErrorId = useId();
   const sprintIdField = useId();
   const sprintErrorId = useId();
+  const periodIdField = useId();
+  const periodHelpId = useId();
+  const periodErrorId = useId();
   const maturityIdField = useId();
   const maturityHelpId = useId();
   const maturityErrorId = useId();
 
   const [teamId, setTeamId] = useState("");
   const [sprintId, setSprintId] = useState("");
+  const [periodId, setPeriodId] = useState("");
   const [maturity, setMaturity] = useState<Maturity | "">("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -81,6 +92,13 @@ export function AssignMissingInfoDialog({
   );
   const allTeamsFilled = products.length > 0 && filledTeamCount === products.length;
   const teamAllowed = products.length > 0 && !allTeamsFilled;
+
+  const filledPeriodCount = useMemo(
+    () => products.filter((product) => product.period_id !== null).length,
+    [products],
+  );
+  const allPeriodsFilled = products.length > 0 && filledPeriodCount === products.length;
+  const periodAllowed = products.length > 0 && !allPeriodsFilled;
 
   const maturityAllowed =
     products.length > 0 && products.every((product) => product.can_assign_maturity);
@@ -104,6 +122,7 @@ export function AssignMissingInfoDialog({
   function resetForm() {
     setTeamId("");
     setSprintId("");
+    setPeriodId("");
     setMaturity("");
     setError(null);
     setFieldErrors({});
@@ -119,9 +138,10 @@ export function AssignMissingInfoDialog({
     if (pending || products.length === 0) return;
 
     const effectiveTeamId = teamAllowed && teamId ? teamId : null;
+    const effectivePeriodId = periodAllowed && periodId ? periodId : null;
     const effectiveMaturity = maturityAllowed && maturity ? maturity : null;
-    if (!effectiveTeamId && !sprintId && !effectiveMaturity) {
-      setError("En az bir alan seçmelisin: ekip, sprint veya olgunluk.");
+    if (!effectiveTeamId && !sprintId && !effectivePeriodId && !effectiveMaturity) {
+      setError(AT_LEAST_ONE_FIELD_ERROR);
       return;
     }
 
@@ -135,6 +155,7 @@ export function AssignMissingInfoDialog({
         team_id: effectiveTeamId,
         sprint_id: sprintId ? Number(sprintId) : null,
         maturity: effectiveMaturity,
+        period_id: effectivePeriodId,
       });
 
       if (!result.ok) {
@@ -154,7 +175,10 @@ export function AssignMissingInfoDialog({
 
   const singleProductName = products[0]?.name?.trim() || "İsimsiz ürün";
   const hasSelection = Boolean(
-    (teamAllowed && teamId) || sprintId || (maturityAllowed && maturity),
+    (teamAllowed && teamId) ||
+    sprintId ||
+    (periodAllowed && periodId) ||
+    (maturityAllowed && maturity),
   );
   const submitDisabled = pending || products.length === 0 || !hasSelection;
 
@@ -166,6 +190,17 @@ export function AssignMissingInfoDialog({
 
   const teamDescribedBy =
     [teamHelpText ? teamHelpId : null, fieldErrors.team_id ? teamErrorId : null]
+      .filter(Boolean)
+      .join(" ") || undefined;
+
+  const periodHelpText = allPeriodsFilled
+    ? "Dönem bir kez atanır, buradan değiştirilemez."
+    : mode === "bulk" && filledPeriodCount > 0
+      ? `Dönemi dolu ${filledPeriodCount} ürün atlanacak.`
+      : null;
+
+  const periodDescribedBy =
+    [periodHelpText ? periodHelpId : null, fieldErrors.period_id ? periodErrorId : null]
       .filter(Boolean)
       .join(" ") || undefined;
 
@@ -285,6 +320,36 @@ export function AssignMissingInfoDialog({
               <small className={form.error} id={sprintErrorId} role="alert">
                 <WarningIcon size={16} />
                 {fieldErrors.sprint_id}
+              </small>
+            ) : null}
+          </div>
+
+          <div className={form.field}>
+            <label htmlFor={periodIdField}>Dönem</label>
+            <select
+              id={periodIdField}
+              value={periodAllowed ? periodId : ""}
+              disabled={!periodAllowed || pending}
+              onChange={(event) => setPeriodId(event.target.value)}
+              aria-invalid={Boolean(fieldErrors.period_id)}
+              aria-describedby={periodDescribedBy}
+            >
+              <option value="">Değiştirme</option>
+              {periods.map((period) => (
+                <option key={period.id} value={period.id}>
+                  {period.name}
+                </option>
+              ))}
+            </select>
+            {periodHelpText ? (
+              <small className={form.help} id={periodHelpId}>
+                {periodHelpText}
+              </small>
+            ) : null}
+            {fieldErrors.period_id ? (
+              <small className={form.error} id={periodErrorId} role="alert">
+                <WarningIcon size={16} />
+                {fieldErrors.period_id}
               </small>
             ) : null}
           </div>

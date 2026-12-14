@@ -29,6 +29,14 @@ export type MaturityOption = {
 export const MATURITY_REQUIRES_PASSIVE_TEAM =
   "Olgunluk yalnızca pasif ekipli ürünlere atanabilir.";
 
+/** "En az bir alan" uyarısı (form, sunucu doğrulaması ve RPC `22023` aynı metni kullanır). */
+export const AT_LEAST_ONE_FIELD_ERROR =
+  "En az bir alan seçilmelidir: ekip, sprint, dönem veya olgunluk.";
+
+/** RPC `23503` (`period_not_found`): seçilen dönem silinmiş ya da yok. */
+export const PERIOD_NOT_FOUND_ERROR =
+  "Seçilen dönem bulunamadı ya da silinmiş. Sayfayı yenileyip başka bir dönem seç.";
+
 /**
  * Atanabilir olgunluk kuralı (T-085): Program Ekibi yalnızca pasif ekipli (`is_active === false`)
  * ürünlere olgunluk atayabilir. Hem sunucu sorgusu hem ekran düğmesi bu tek fonksiyonu kullanır.
@@ -133,7 +141,7 @@ export type FillMissingInfoSummary = {
 };
 
 export type FillMissingInfoFieldErrors = Partial<
-  Record<"product_ids" | "team_id" | "sprint_id" | "maturity", string>
+  Record<"product_ids" | "team_id" | "sprint_id" | "maturity" | "period_id", string>
 >;
 
 export type FillMissingInfoActionResult =

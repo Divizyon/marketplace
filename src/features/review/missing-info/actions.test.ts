@@ -1,8 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fillProductMissingInfoAction } from "./actions";
 import {
+  AT_LEAST_ONE_FIELD_ERROR,
   FILL_MISSING_INFO_RESULT_CODES,
   formatFillMissingInfoResultMessage,
+  PERIOD_NOT_FOUND_ERROR,
 } from "./types";
 
 const { createClient, requireProgramTeam, revalidatePath } = vi.hoisted(() => ({
@@ -19,6 +21,7 @@ vi.mock("next/cache", () => ({ revalidatePath }));
 const PRODUCT_1 = "00000000-0000-4000-8000-000000000001";
 const PRODUCT_2 = "00000000-0000-4000-8000-000000000002";
 const TEAM_ID = "00000000-0000-4000-8000-0000000000aa";
+const PERIOD_ID = "00000000-0000-4000-8000-0000000000b1";
 const UPDATED_AT = "2026-12-11T08:00:00.123456+00:00";
 
 const rpc = vi.fn();
@@ -133,11 +136,67 @@ describe("fillProductMissingInfoAction", () => {
       product_ids: [PRODUCT_1],
     });
 
-    expect(result).toEqual({
-      ok: false,
-      error: "En az bir alan seçilmelidir: ekip, sprint veya olgunluk.",
-    });
+    expect(result).toEqual({ ok: false, error: AT_LEAST_ONE_FIELD_ERROR });
     expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("toplu dönem atamasında p_period_id gönderir, boş alanları göndermez (AC-5.2.3-01)", async () => {
+    rpc.mockResolvedValueOnce({
+      data: [
+        { product_id: PRODUCT_1, result: "updated", updated_at: UPDATED_AT },
+        { product_id: PRODUCT_2, result: "unchanged", updated_at: UPDATED_AT },
+      ],
+      error: null,
+    });
+
+    const result = await fillProductMissingInfoAction({
+      product_ids: [PRODUCT_1, PRODUCT_2],
+      team_id: null,
+      sprint_id: null,
+      maturity: null,
+      period_id: PERIOD_ID,
+    });
+
+    expect(rpc).toHaveBeenCalledExactlyOnceWith("fill_product_missing_info", {
+      p_product_ids: [PRODUCT_1, PRODUCT_2],
+      p_period_id: PERIOD_ID,
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.data.updated_count).toBe(1);
+    expect(result.data.unchanged_count).toBe(1);
+    expect(revalidatePath).toHaveBeenCalledWith(`/review/${PRODUCT_1}`);
+    expect(revalidatePath).not.toHaveBeenCalledWith(`/review/${PRODUCT_2}`);
+  });
+
+  it("23503 (silinmiş ya da olmayan dönem) anlaşılır mesaja çevrilir, rotalar yenilenmez", async () => {
+    rpc.mockResolvedValueOnce({
+      data: null,
+      error: {
+        code: "23503",
+        message: "dönem bulunamadı ya da silinmiş",
+        hint: "period_not_found",
+      },
+    });
+
+    expect(
+      await fillProductMissingInfoAction({ product_ids: [PRODUCT_1], period_id: PERIOD_ID }),
+    ).toEqual({ ok: false, error: PERIOD_NOT_FOUND_ERROR });
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
+
+  it("22023 'en az bir alan' mesajı ekip hatasıyla karışmaz", async () => {
+    rpc.mockResolvedValueOnce({
+      data: null,
+      error: {
+        code: "22023",
+        message: "en az bir alan gerekli: ekip, sprint, olgunluk ya da dönem",
+      },
+    });
+
+    expect(
+      await fillProductMissingInfoAction({ product_ids: [PRODUCT_1], team_id: TEAM_ID }),
+    ).toEqual({ ok: false, error: AT_LEAST_ONE_FIELD_ERROR });
   });
 
   it("ortak RPC hata kodlarını (42501, 23514, 22023) anlaşılır Türkçe mesajlara çevirir", async () => {
