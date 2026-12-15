@@ -10,6 +10,7 @@ import {
   type SourceOption,
 } from "../types";
 import { SAME_TITLE_SAVED_WARNING } from "../warnings";
+import { CollectionEmbedPermission } from "./CollectionEmbedPermission";
 import { CollectionForm } from "./CollectionForm";
 import { CollectionProductList } from "./CollectionProductList";
 import { CollectionProductsEditor } from "./CollectionProductsEditor";
@@ -75,6 +76,11 @@ export function CollectionDetailView({
       ) : (
         <AutomaticProducts kind={collection.kind} contents={contents} />
       )}
+
+      <CollectionEmbedPermission
+        collection_id={collection.id}
+        initial_allow_embed={collection.allow_embed}
+      />
     </>
   );
 }

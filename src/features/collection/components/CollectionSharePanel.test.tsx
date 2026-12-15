@@ -1,0 +1,115 @@
+import { fireEvent, render, screen } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const actions = vi.hoisted(() => ({
+  get_collection_qr_png: vi.fn(),
+  set_collection_embed: vi.fn(),
+}));
+vi.mock("../actions", () => ({ set_collection_embed: actions.set_collection_embed }));
+vi.mock("../share-actions", () => ({ get_collection_qr_png: actions.get_collection_qr_png }));
+
+import { COLLECTION_QR_UNAVAILABLE } from "../types";
+import { CollectionEmbedPermission } from "./CollectionEmbedPermission";
+import { CollectionSharePanel, LINK_COPIED, LINK_COPY_FAILED } from "./CollectionSharePanel";
+
+const PAGE = "https://ornek.test/collections/saglik";
+const EMBED = "https://ornek.test/embed/collections/saglik";
+const write = vi.fn();
+const button = (name: string) => screen.getByRole("button", { name });
+
+function show(embed_url: string | null = EMBED) {
+  render(
+    <CollectionSharePanel
+      slug="saglik"
+      title="Sağlık"
+      share={{ page_url: PAGE, qr_svg: "<svg></svg>", embed_url }}
+    />,
+  );
+  fireEvent.click(button("Paylaş"));
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  write.mockResolvedValue(undefined);
+  Object.defineProperty(navigator, "clipboard", {
+    configurable: true,
+    value: { writeText: write },
+  });
+});
+
+describe("CollectionSharePanel (US-8.2.3)", () => {
+  it("Paylaş butonu paneli açıp kapatır", () => {
+    show();
+    expect(button("Paylaş")).toHaveAttribute("aria-expanded", "true");
+    expect(button("Bağlantıyı kopyala")).toBeVisible();
+    fireEvent.click(button("Paylaş"));
+    expect(button("Paylaş")).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("button", { name: "Bağlantıyı kopyala" })).not.toBeInTheDocument();
+  });
+
+  it("bağlantıyı kopyalar ve sonucu bildirir", async () => {
+    show();
+    fireEvent.click(button("Bağlantıyı kopyala"));
+    expect(await screen.findByText(LINK_COPIED)).toBeInTheDocument();
+    expect(write).toHaveBeenCalledWith(PAGE);
+  });
+
+  it("kopyalanamazsa ne yapılacağını söyler", async () => {
+    write.mockRejectedValue(new Error("izin yok"));
+    show();
+    fireEvent.click(button("Bağlantıyı kopyala"));
+    expect(await screen.findByText(LINK_COPY_FAILED)).toBeInTheDocument();
+  });
+
+  it("gömme izni kapalıysa Göm bölümü yoktur", () => {
+    show(null);
+    expect(screen.queryByText("Göm")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Gömme kodu")).not.toBeInTheDocument();
+  });
+
+  it("seçilen temanın kodunu kopyalar", async () => {
+    show();
+    expect(screen.getByLabelText<HTMLTextAreaElement>("Gömme kodu").value).toContain("theme=light");
+    fireEvent.click(button("Koyu"));
+    expect(button("Koyu")).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(button("Gömme kodunu kopyala"));
+    await screen.findByText("Gömme kodu kopyalandı.");
+    expect(write).toHaveBeenCalledWith(expect.stringContaining(`${EMBED}?theme=dark`));
+  });
+
+  it("PNG üretilemezse mesaj gösterir", async () => {
+    actions.get_collection_qr_png.mockRejectedValue(new Error("ağ"));
+    show();
+    fireEvent.click(button("QR indir (PNG)"));
+    expect(await screen.findByText(COLLECTION_QR_UNAVAILABLE)).toBeInTheDocument();
+  });
+});
+
+describe("CollectionEmbedPermission", () => {
+  const box = () => screen.getByRole("checkbox", { name: /gömülmesine izin ver/ });
+
+  it("kapalı başlar; açılınca kaydeder ve sayfayı yeniler", async () => {
+    actions.set_collection_embed.mockResolvedValue({ ok: true, allow_embed: true });
+    const reload = vi.fn();
+    render(
+      <CollectionEmbedPermission collection_id="k" initial_allow_embed={false} reload={reload} />,
+    );
+    expect(box()).not.toBeChecked();
+    fireEvent.click(box());
+    await vi.waitFor(() => expect(reload).toHaveBeenCalledOnce());
+    expect(actions.set_collection_embed).toHaveBeenCalledWith("k", true);
+    expect(box()).toBeChecked();
+  });
+
+  it("kaydedilemezse kutu eski hâlinde kalır", async () => {
+    actions.set_collection_embed.mockResolvedValue({ ok: false, error: "Olmadı." });
+    const reload = vi.fn();
+    render(
+      <CollectionEmbedPermission collection_id="k" initial_allow_embed={false} reload={reload} />,
+    );
+    fireEvent.click(box());
+    expect(await screen.findByText("Olmadı.")).toBeInTheDocument();
+    expect(box()).not.toBeChecked();
+    expect(reload).not.toHaveBeenCalled();
+  });
+});

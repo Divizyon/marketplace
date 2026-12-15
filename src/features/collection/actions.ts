@@ -25,6 +25,7 @@ import {
 } from "./schemas";
 import { collection_slug } from "./slug";
 import {
+  COLLECTION_EMBED_FAILED,
   COLLECTION_INVALID_FORM,
   COLLECTION_NO_ACCESS,
   COLLECTION_NOT_THEME,
@@ -35,6 +36,7 @@ import {
   COLLECTION_SEARCH_MAX,
   COLLECTION_STALE_ERROR,
   type CollectionDetail,
+  type CollectionEmbedResult,
   type CollectionFormState,
   type CollectionInput,
   type CollectionProduct,
@@ -295,4 +297,36 @@ export async function move_collection_product(
     }
     return null;
   });
+}
+
+/**
+ * Gömme iznini açar ya da kapatır (T-131 · US-8.2.3). Yalnızca bu kolon yazılır ve istenen değer
+ * açıkça gelir; mükerrer tıklama sonucu değiştirmez. Kapatılınca gömmeler sonraki açılışta
+ * bilgilendirme gösterir.
+ */
+export async function set_collection_embed(
+  collection_id: string,
+  allow_embed: boolean,
+): Promise<CollectionEmbedResult> {
+  if (!(await isProgramTeam())) return { ok: false, error: PROGRAM_TEAM_REQUIRED };
+  if (!is_uuid(collection_id) || typeof allow_embed !== "boolean") {
+    return { ok: false, error: COLLECTION_INVALID_FORM };
+  }
+  const { data, error } = await (
+    await marketplace()
+  )
+    .from("collections")
+    .update({ allow_embed })
+    .eq("id", collection_id)
+    .select("allow_embed, updated_at")
+    .maybeSingle();
+  if (error) {
+    return {
+      ok: false,
+      error: error_message("collections.allow_embed", error, COLLECTION_EMBED_FAILED),
+    };
+  }
+  if (!data) return { ok: false, error: COLLECTION_STALE_ERROR };
+  revalidatePath(COLLECTION_PATH(collection_id));
+  return { ok: true, allow_embed: data.allow_embed, updated_at: data.updated_at };
 }

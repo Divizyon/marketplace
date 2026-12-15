@@ -83,7 +83,9 @@ export async function get_collection(id: string): Promise<Result<CollectionDetai
   const { data, error } = await supabase
     .schema("marketplace")
     .from("collections")
-    .select("id, slug, title, description, kind, status, sprint_id, period_id, updated_at")
+    .select(
+      "id, slug, title, description, kind, status, sprint_id, period_id, allow_embed, updated_at",
+    )
     .eq("id", id)
     .maybeSingle();
   if (error) return read_failure("collections", error);
