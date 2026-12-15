@@ -666,7 +666,7 @@ describe("sayfa sunucudan farklı bir build'den: ör. deploy öncesi internetsiz
     expect(start).toHaveBeenCalledTimes(1);
     expect(sessionStorage.getItem(FLAG)).toBe("1");
     expect(last_status().warnings).toContain(
-      "Sayfa güncel değil; geçişler kaydedilmiyor. Sayfayı yenileyin.",
+      "Sayfa güncel değil; geçişler kaydedilmiyor. Sayfayı yenile.",
     );
   });
 

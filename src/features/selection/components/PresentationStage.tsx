@@ -336,7 +336,7 @@ export function PresentationStage({ data }: { data: StageData }) {
     outdated.current = true;
     publish();
     if (reload_once(selection.id)) window.location.reload();
-    else warn("Sayfa güncel değil; geçişler kaydedilmiyor. Sayfayı yenileyin.");
+    else warn("Sayfa güncel değil; geçişler kaydedilmiyor. Sayfayı yenile.");
     return true;
   }
 
