@@ -206,8 +206,16 @@ describe("closing_info ve rehearsal_warning (AC-4.2.1-03/04)", () => {
     expect(closing_info(selection("draft")).show_link).toBe(false);
   });
 
-  it("kapanış metni seçki başlığından oluşur", () => {
-    expect(closing_info(selection("published")).text).toContain("Demo Day");
+  it("yayındaki seçkinin kapanış metni bağlantıya yönlendirir", () => {
+    expect(closing_info(selection("published")).text).toBe(
+      "Demo Day sunumunu izlediğin için teşekkürler. Ürünlere telefonundan seçki bağlantısıyla ulaşabilirsin.",
+    );
+  });
+
+  it("taslak seçkide bağlantı olmadığı için kapanış metni provanın bittiğini söyler", () => {
+    expect(closing_info(selection("draft")).text).toBe(
+      "Demo Day sunumunu izlediğin için teşekkürler. Prova sunumu sona erdi.",
+    );
   });
 
   it("prova sunumunda sunucu uyarısı üretilir", () => {
