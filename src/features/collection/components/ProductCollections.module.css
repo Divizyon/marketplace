@@ -1,0 +1,20 @@
+/* Koleksiyon etiketi: rozet görünümünde bağlantı (ürün kartındaki kategori etiketi gibi). */
+.item {
+  min-width: 0;
+  max-width: 100%;
+}
+.tag {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-decoration: none;
+  text-overflow: ellipsis;
+}
+.tag:hover {
+  background: var(--color-tint-solid);
+  box-shadow: inset 0 0 0 1px var(--color-accent);
+  color: var(--color-text);
+}
+.related {
+  margin-top: var(--space-4);
+}

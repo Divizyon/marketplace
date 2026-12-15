@@ -1,7 +1,11 @@
 import { Suspense } from "react";
+import { HomeCollections } from "@/features/collection/components/HomeCollections";
+import { load_home_collections } from "@/features/collection/discovery-queries";
 import { ProductGrid } from "@/features/showcase/components/ProductGrid";
 import layout from "@/shared/ui/layout.module.css";
 import styles from "./page.module.css";
+
+type Props = { searchParams: Promise<{ [key: string]: string | string[] | undefined }> };
 
 /**
  * SAYFA KALIBI: app/ incedir — yalnızca route, layout, metadata (AGENTS.md · Klasör yapısı).
@@ -9,11 +13,7 @@ import styles from "./page.module.css";
  * Build sırasında veri çekilmez: ProductGrid istek anında çalışır (AGENTS.md · Mimari ve güvenlik).
  * Filtre ve sıralama adresten okunur; searchParams Promise olarak Suspense içine iletilir (B-06).
  */
-export default function ShowcasePage({
-  searchParams,
-}: {
-  searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
-}) {
+export default function ShowcasePage({ searchParams }: Props) {
   return (
     <div className={layout.stack_loose}>
       {/* Hero yalnızca masaüstünde; mobilde sayfa doğrudan ürünlerle açılır (DESIGN.md · Kırılma noktası). */}
@@ -41,8 +41,16 @@ export default function ShowcasePage({
           </div>
         }
       >
-        <ProductGrid searchParams={searchParams} />
+        <ShowcaseContent searchParams={searchParams} />
       </Suspense>
     </div>
   );
+}
+
+/** Koleksiyonlar (T-130) ürün listesiyle aynı anda okunur; ikisi birlikte görünür. */
+function ShowcaseContent({ searchParams }: Props) {
+  const collections = load_home_collections();
+  // Liste hata verip koleksiyonları hiç beklemezse reddi sahipsiz kalmasın (grid-actions kalıbı).
+  collections.catch(() => undefined);
+  return <ProductGrid searchParams={searchParams} intro={<HomeCollections data={collections} />} />;
 }

@@ -1,0 +1,41 @@
+/* Koleksiyondan en fazla 4 ürün: masaüstünde tek satır, mobilde ikişer. */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.grid > li {
+  min-width: 0;
+}
+
+@media (max-width: 680px) {
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-2);
+  }
+  /* Mobil kart: yalnızca görsel ve ad (DESIGN.md · Ürün ızgarası: mobil). */
+  .grid [data-card] {
+    border-radius: var(--radius-mobile-card);
+  }
+  .grid [data-card-meta] {
+    display: none;
+  }
+  .grid [data-card-body] {
+    padding: 10px;
+  }
+  .grid [data-card-media] {
+    height: 100px;
+  }
+  .grid [data-card-name] {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    font-size: var(--text-body);
+    font-weight: 600;
+  }
+}
