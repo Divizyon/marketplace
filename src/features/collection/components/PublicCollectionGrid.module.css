@@ -1,0 +1,44 @@
+/* Koleksiyon ızgarası (DESIGN.md · Koleksiyon ızgarası). */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: var(--space-6) var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+/* Kart satırdaki boşluğu doldurur; rozet ve not altında kalır. */
+.item > [data-card] {
+  flex: 1 0 auto;
+  height: auto;
+}
+.note {
+  font-size: var(--text-small);
+  line-height: 1.5;
+  color: var(--color-text-muted);
+  overflow-wrap: anywhere;
+}
+.note > strong {
+  font-weight: 600;
+  color: var(--color-text);
+}
+.pages {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+}
+
+/* Mobilde tek sütun: küratör notu üç sütunlu ızgarada okunmaz. */
+@media (max-width: 680px) {
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

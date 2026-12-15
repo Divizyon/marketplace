@@ -317,6 +317,12 @@ grid-template-columns: repeat(3, minmax(0, 1fr));   1. kart: grid-column: span 2
 - Küçük kart: görsel 100px, ad 15px/600 (en fazla 2 satır). Büyük kart: görsel kalan alanı doldurur, ad 22px.
 - Filtre ya da arama uygulandığında da aynı düzen geçerlidir (ilk sonuç büyük kart).
 
+### Koleksiyon ızgarası
+
+- Masaüstü: vitrinle aynı kart ve sütunlar (`repeat(auto-fill, minmax(230px, 1fr))`), satırlar arası `--space-6`.
+- Ürün kartı değişmez. "Arşiv" rozeti (normal) ve "Küratörün notu" (`--text-small`, ikincil; etiketi 600, `--color-text`) kartın altındadır.
+- Mobil: tek sütun, tam kart; küratör notu üç sütunlu ızgarada okunmaz. **PO onayı bekliyor** (T-129).
+
 ---
 
 ## 6. Köşe, kenarlık, gölge, hareket
