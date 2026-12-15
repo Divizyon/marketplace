@@ -8,6 +8,7 @@ import { fail, ok, type Result } from "@/shared/result";
 import { listStartedSprints } from "@/shared/sprints/queries";
 import type { PositionedProduct } from "./ordering";
 import { is_uuid } from "./schemas";
+import { is_rule_sort, type SmartContents, type SmartRule } from "./smart-rules";
 import {
   COLLECTION_CANDIDATE_LIMIT,
   COLLECTION_LOAD_FAILED,
@@ -106,7 +107,7 @@ export async function list_positions(collection_id: string): Promise<Result<Posi
 /**
  * Koleksiyondaki ürünler, koleksiyon sırasıyla (AC-8.1.1-02, -03). Üyelik sorgu anında hesaplanır:
  * sonradan yayımlanan ürün kendiliğinden girer, yayından kaldırılan düşer (`public_products` yalnız
- * Yayında ve Arşivlendi döner). Akıllı koleksiyonun kuralı T-126'dadır; burada boş döner.
+ * Yayında ve Arşivlendi döner). Akıllı koleksiyonda sabitler başta gelir (`list_smart_contents`).
  */
 export async function list_collection_items(
   collection: Pick<CollectionDetail, "id" | "kind" | "sprint_id" | "period_id">,
@@ -128,6 +129,12 @@ export async function list_collection_items(
     });
   }
 
+  if (collection.kind === "smart") {
+    const smart = await list_smart_contents(collection.id);
+    if (!smart.ok) return smart;
+    return ok({ items: smart.data.items, hidden_count: smart.data.hidden_pin_ids.length });
+  }
+
   const query = supabase.schema("marketplace").from("public_products").select(PRODUCT_COLUMNS);
   const filtered =
     collection.kind === "sprint" && collection.sprint_id !== null
@@ -144,13 +151,143 @@ export async function list_collection_items(
   ]);
   if (products.error) return read_failure("public_products", products.error);
   if (!periods.ok) return periods;
-  const starts = new Map(periods.data.map((period) => [period.id, period.starts_on]));
+  const rows = newest_period_first(products.data, periods.data);
+  return ok({ items: await to_products(supabase, rows), hidden_count: 0 });
+}
+
+/** Dönemin başlangıcı yeniden eskiye, dönemsizler sonda; aynı dönemde gelen sıra korunur. */
+function newest_period_first(
+  rows: readonly ProductRow[],
+  periods: readonly { id: string; starts_on: string }[],
+): ProductRow[] {
+  const starts = new Map(periods.map((period) => [period.id, period.starts_on]));
   const start_of = (row: ProductRow) => (row.period_id ? (starts.get(row.period_id) ?? "") : "");
-  const rows = [...products.data].sort((a, b) => {
+  return [...rows].sort((a, b) => {
     const [x, y] = [start_of(a), start_of(b)];
     return x === y ? 0 : x < y ? 1 : -1;
   });
-  return ok({ items: await to_products(supabase, rows), hidden_count: 0 });
+}
+
+/** Akıllı koleksiyonun kayıtlı kuralı; henüz tanımlanmadıysa `null`. */
+export async function get_rule(collection_id: string): Promise<Result<SmartRule | null>> {
+  await requireProgramTeam();
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .schema("marketplace")
+    .from("collection_rules")
+    .select("category, platform, maturity, technology, source, sprint_id, period_id, sort_by")
+    .eq("collection_id", collection_id)
+    .maybeSingle();
+  if (error) return read_failure("collection_rules", error);
+  if (!data) return ok(null);
+  const { sort_by } = data;
+  return is_rule_sort(sort_by) ? ok({ ...data, sort_by }) : fail(COLLECTION_LOAD_FAILED);
+}
+
+export type CollectionMark = {
+  product_id: string;
+  is_pinned: boolean;
+  is_excluded: boolean;
+  position: number | null;
+};
+
+/** Akıllı koleksiyonun sabit, hariç ve notlu satırları. */
+export async function list_collection_marks(
+  collection_id: string,
+): Promise<Result<CollectionMark[]>> {
+  await requireProgramTeam();
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .schema("marketplace")
+    .from("collection_products")
+    .select("product_id, is_pinned, is_excluded, position")
+    .eq("collection_id", collection_id)
+    .order("position");
+  return error ? read_failure("collection_products", error) : ok(data);
+}
+
+/**
+ * Kurala uyan ürünler, kuralın sırasıyla. Koşullar ve sıra ziyaretçinin gördüğü görünümle aynıdır
+ * (divizyon-veri · `collection_members`); o görünüm oturumlu kullanıcıya kapalı olduğu için burada
+ * yeniden yazılır. Biri değişirse öbürü de değişmelidir.
+ */
+export async function find_rule_matches(
+  supabase: Supabase,
+  rule: SmartRule,
+): Promise<Result<ProductRow[]>> {
+  const db = supabase.schema("marketplace");
+  let query = db.from("public_products").select(PRODUCT_COLUMNS);
+  if (rule.category !== null) query = query.eq("category", rule.category);
+  if (rule.maturity !== null) query = query.eq("maturity", rule.maturity);
+  if (rule.source !== null) query = query.eq("source", rule.source);
+  if (rule.sprint_id !== null) query = query.eq("sprint_id", rule.sprint_id);
+  if (rule.period_id !== null) query = query.eq("period_id", rule.period_id);
+  if (rule.platform !== null) query = query.contains("platforms", [rule.platform]);
+  if (rule.sort_by === "newest") {
+    query = query.order("published_at", { ascending: false, nullsFirst: false });
+  } else if (rule.sort_by === "updated") {
+    query = query.order("updated_at", { ascending: false, nullsFirst: false });
+  } else {
+    query = query.order("name_sort_tr"); // Türkçe sıralama kuralı kolonun kendisindedir.
+  }
+
+  const [products, tagged, periods] = await Promise.all([
+    query.order("id"),
+    rule.technology === null
+      ? null
+      : db
+          .from("public_product_technologies")
+          .select("product_id")
+          .eq("technology_code", rule.technology),
+    rule.sort_by === "newest" ? listPeriods(supabase) : ok([]),
+  ]);
+  if (products.error) return read_failure("public_products", products.error);
+  if (tagged?.error) return read_failure("public_product_technologies", tagged.error);
+  if (!periods.ok) return periods;
+
+  const with_technology = tagged ? new Set(tagged.data.map((row) => row.product_id)) : null;
+  const rows = products.data.filter((row) => !with_technology || with_technology.has(row.id));
+  return ok(rule.sort_by === "newest" ? newest_period_first(rows, periods.data) : rows);
+}
+
+/**
+ * Akıllı koleksiyonun ürünleri: sabitler (kurala uymasa da), ardından hariç tutulanlar dışında
+ * kurala uyanlar. Okuma anında hesaplanır; kurala uyan ürün kendiliğinden girer, uymayan çıkar.
+ */
+export async function list_smart_contents(collection_id: string): Promise<Result<SmartContents>> {
+  await requireProgramTeam();
+  const supabase = await createClient();
+  const [rule, marks] = await Promise.all([
+    get_rule(collection_id),
+    list_collection_marks(collection_id),
+  ]);
+  if (!rule.ok) return rule;
+  if (!marks.ok) return marks;
+
+  const ids_of = (rows: readonly CollectionMark[]) => rows.map((row) => row.product_id);
+  const pin_ids = ids_of(marks.data.filter((row) => row.is_pinned));
+  const excluded_ids = ids_of(marks.data.filter((row) => row.is_excluded));
+  const [matches, pinned, excluded] = await Promise.all([
+    rule.data ? find_rule_matches(supabase, rule.data) : ok([]),
+    read_products(supabase, pin_ids),
+    read_products(supabase, excluded_ids),
+  ]);
+  if (!matches.ok) return matches;
+  if (!pinned.ok) return pinned;
+  if (!excluded.ok) return excluded;
+
+  const marked = new Set<string | null>([...pin_ids, ...excluded_ids]);
+  const automatic = await to_products(
+    supabase,
+    matches.data.filter((row) => !marked.has(row.id)),
+  );
+  const pinned_ids = pinned.data.map((product) => product.id);
+  return ok({
+    items: [...pinned.data, ...automatic],
+    pinned_ids,
+    hidden_pin_ids: pin_ids.filter((id) => !pinned_ids.includes(id)),
+    excluded: excluded.data,
+  });
 }
 
 /**
@@ -204,7 +341,7 @@ export async function source_exists(
   return periods.ok ? ok(periods.data.some((p) => p.id === source.period_id)) : periods;
 }
 
-type ProductRow = {
+export type ProductRow = {
   id: string | null;
   name: string | null;
   team_name: string | null;
@@ -236,7 +373,7 @@ async function read_products(
   );
 }
 
-async function to_products(
+export async function to_products(
   supabase: Supabase,
   rows: readonly ProductRow[],
 ): Promise<CollectionProduct[]> {

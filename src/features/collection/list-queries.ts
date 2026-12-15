@@ -3,7 +3,13 @@ import { requireProgramTeam } from "@/lib/auth/permissions";
 import { createClient } from "@/lib/supabase/server";
 import { ok, type Result } from "@/shared/result";
 import type { CollectionListFilter } from "./list";
-import { read_failure, to_codes } from "./queries";
+import {
+  find_rule_matches,
+  get_rule,
+  list_collection_marks,
+  read_failure,
+  to_codes,
+} from "./queries";
 import type { CollectionKind, CollectionListItem } from "./types";
 
 /**
@@ -60,14 +66,18 @@ export async function list_collections(
     const codes = to_codes(row);
     return codes ? [{ ...row, ...codes }] : [];
   });
-  const [count_products, views, activity] = await Promise.all([
+  const [count_products, smart_counts, views, activity] = await Promise.all([
     read_product_counter(supabase),
+    Promise.all(rows.map((row) => (row.kind === "smart" ? count_smart(supabase, row.id) : null))),
     read_views(supabase),
     Promise.all(rows.map((row) => read_last_activity(supabase, row.id))),
   ]);
   const items = rows.map(({ sprint_id, period_id, updated_at, ...row }, index) => ({
     ...row,
-    product_count: count_products({ id: row.id, kind: row.kind, sprint_id, period_id }),
+    product_count:
+      row.kind === "smart"
+        ? smart_counts[index]
+        : count_products({ id: row.id, kind: row.kind, sprint_id, period_id }),
     view_count: views && (views.get(row.id) ?? 0),
     last_activity_at: latest(updated_at, activity[index]),
   }));
@@ -83,7 +93,7 @@ type Source = {
 
 /**
  * Koleksiyon başına vitrinde görünen ürün sayısı (arşivlenen dahil), düzenleme ekranındaki listeyle
- * aynı kuralla. Akıllı türün kuralı T-126'dadır; sayısı şimdilik `null`.
+ * aynı kuralla. Akıllı türü `count_smart` sayar.
  */
 async function read_product_counter(supabase: Supabase): Promise<(c: Source) => number | null> {
   const db = supabase.schema("marketplace");
@@ -109,6 +119,28 @@ async function read_product_counter(supabase: Supabase): Promise<(c: Source) => 
       members?.filter((m) => m.collection_id === id && visible.has(m.product_id)).length ?? null
     );
   };
+}
+
+/**
+ * Akıllı koleksiyonun ürün sayısı; `list_smart_contents` ile aynı kural: vitrinde görünen sabitler +
+ * işaretsiz eşleşmeler. Kapaklar okunmaz.
+ */
+async function count_smart(supabase: Supabase, id: string): Promise<number | null> {
+  const [rule, marks] = await Promise.all([get_rule(id), list_collection_marks(id)]);
+  if (!rule.ok || !marks.ok) return null;
+  const pin_ids = marks.data.filter((mark) => mark.is_pinned).map((mark) => mark.product_id);
+  const [matches, pins] = await Promise.all([
+    rule.data ? find_rule_matches(supabase, rule.data) : ok([]),
+    pin_ids.length > 0
+      ? supabase.schema("marketplace").from("public_products").select("id").in("id", pin_ids)
+      : { data: [], error: null },
+  ]);
+  if (pins.error) console.error("[collection] smart pins:", pins.error.code, pins.error.message);
+  if (!matches.ok || pins.error) return null;
+  const marked = new Set<string | null>(
+    marks.data.filter((mark) => mark.is_pinned || mark.is_excluded).map((mark) => mark.product_id),
+  );
+  return pins.data.length + matches.data.filter((row) => !marked.has(row.id)).length;
 }
 
 /** Koleksiyon başına bütün günlerin ve kanalların (sayfa, QR, gömme) görüntülenme toplamı. */

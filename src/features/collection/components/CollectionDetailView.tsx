@@ -2,6 +2,7 @@ import { istanbulToday } from "@/shared/sprints/types";
 import badge from "@/shared/ui/badge.module.css";
 import { Notice } from "@/shared/ui/Notice";
 import ui from "@/shared/ui/layout.module.css";
+import type { RuleOptions, RuleValues, SmartContents } from "../smart-rules";
 import {
   COLLECTION_KIND_LABELS,
   COLLECTION_STATUS_LABELS,
@@ -17,11 +18,14 @@ import { CollectionProductList } from "./CollectionProductList";
 import { CollectionProductsEditor } from "./CollectionProductsEditor";
 import { CollectionStatusActions } from "./CollectionStatusActions";
 import { CollectionVersionProvider } from "./CollectionVersion";
+import { SmartProductsEditor } from "./SmartProductsEditor";
 
 type Props = {
   collection: CollectionDetail;
   contents: CollectionContents;
-  /** Eklenebilir ürünler; yalnız Tema'da dolu. */
+  /** Yalnız Akıllı'da (T-126): kayıtlı kural, filtre seçenekleri ve sabit/hariç bilgisiyle ürünler. */
+  smart?: { rule: RuleValues | null; options: RuleOptions; contents: SmartContents };
+  /** Eklenebilir ürünler; yalnız Tema ve Akıllı'da dolu. */
   candidates: readonly CollectionProduct[];
   sprints: readonly SourceOption[];
   periods: readonly SourceOption[];
@@ -31,11 +35,13 @@ type Props = {
 
 /**
  * Koleksiyon düzenleme ekranı (T-125 · US-8.1.1). Tema'da ürünler elle yönetilir; Sprint ve
- * Dönem'de liste salt okunurdur ve okuma anında hesaplanır (AC-8.1.1-02). Akıllı'nın kuralı T-126'da.
+ * Dönem'de liste salt okunurdur ve okuma anında hesaplanır (AC-8.1.1-02). Akıllı'da ürünleri kural
+ * belirler (T-126 · US-8.1.2).
  */
 export function CollectionDetailView({
   collection,
   contents,
+  smart,
   candidates,
   sprints,
   periods,
@@ -54,7 +60,7 @@ export function CollectionDetailView({
         {same_title ? <Notice tone="info" role="status" title={SAME_TITLE_SAVED_WARNING} /> : null}
         <CollectionStatusActions
           collection={collection}
-          product_count={contents.items.length}
+          product_count={(smart?.contents ?? contents).items.length}
           today={today}
         />
       </header>
@@ -83,6 +89,16 @@ export function CollectionDetailView({
           initial_contents={contents}
           candidates={candidates}
         />
+      ) : collection.kind === "smart" ? (
+        smart ? (
+          <SmartProductsEditor
+            collection_id={collection.id}
+            initial_rule={smart.rule}
+            options={smart.options}
+            initial_contents={smart.contents}
+            candidates={candidates}
+          />
+        ) : null
       ) : (
         <AutomaticProducts kind={collection.kind} contents={contents} />
       )}
@@ -94,20 +110,9 @@ function AutomaticProducts({
   kind,
   contents,
 }: {
-  kind: "sprint" | "period" | "smart";
+  kind: "sprint" | "period";
   contents: CollectionContents;
 }) {
-  if (kind === "smart") {
-    return (
-      <section className={ui.stack} aria-labelledby="collection-products-title">
-        <h2 id="collection-products-title">Ürünler</h2>
-        <Notice
-          tone="info"
-          title="Akıllı koleksiyonun kuralı henüz buradan tanımlanamıyor. Koleksiyon taslak olarak duruyor."
-        />
-      </section>
-    );
-  }
   return (
     <section className={ui.stack} aria-labelledby="collection-products-title">
       <h2 id="collection-products-title">Ürünler ({contents.items.length})</h2>

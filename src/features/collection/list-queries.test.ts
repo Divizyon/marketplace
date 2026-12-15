@@ -9,6 +9,9 @@ const { db, requireProgramTeam } = vi.hoisted(() => ({
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/auth/permissions", () => ({ requireProgramTeam }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => db.current }));
+vi.mock("@/shared/periods/queries", () => ({
+  listPeriods: async () => ({ ok: true, data: [] }),
+}));
 
 import { list_collections } from "./list-queries";
 import { COLLECTION_LOAD_FAILED, COLLECTION_NO_ACCESS } from "./types";
@@ -61,7 +64,7 @@ describe("list_collections (AC-8.1.4-04)", () => {
     expect(all.filters).toEqual([["order", "id"]]);
   });
 
-  it("türüne göre vitrinde görünen ürünleri sayar; akıllı tür bilinmez", async () => {
+  it("türüne göre vitrinde görünen ürünleri sayar; kuralı olmayan akıllı koleksiyon boştur", async () => {
     fake.reply("collections.select", {
       data: [
         row("t", "theme"),
@@ -84,7 +87,43 @@ describe("list_collections (AC-8.1.4-04)", () => {
       ],
     });
     const counts = (await items()).map((item) => [item.id, item.product_count]);
-    expect(Object.fromEntries(counts)).toEqual({ t: 1, s: 2, p: 1, a: null });
+    expect(Object.fromEntries(counts)).toEqual({ t: 1, s: 2, p: 1, a: 0 });
+  });
+
+  it("akıllı koleksiyonda sabitleri ve işaretsiz eşleşmeleri sayar; okunamazsa sayı yoktur", async () => {
+    fake.reply("collections.select", { data: [row("a", "smart")] });
+    fake.reply("collection_rules.select", {
+      data: [
+        {
+          category: "saglik",
+          technology: null,
+          platform: null,
+          maturity: null,
+          source: null,
+          sprint_id: null,
+          period_id: null,
+          sort_by: "name",
+        },
+      ],
+    });
+    const mark = { is_pinned: false, is_excluded: false, position: null };
+    fake.reply("collection_products.select", {
+      data: [
+        { ...mark, product_id: "sabit", is_pinned: true, position: 1 },
+        { ...mark, product_id: "haric", is_excluded: true },
+      ],
+    });
+    // Sırayla: sayaç, kurala uyanlar, görünen sabitler.
+    fake.reply(
+      "public_products.select",
+      { data: [] },
+      { data: [{ id: "sabit" }, { id: "haric" }, { id: "x" }, { id: "y" }] },
+      { data: [{ id: "sabit" }] },
+    );
+    expect(await items()).toMatchObject([{ product_count: 3 }]);
+
+    fake.reply("collection_rules.select", { error: { code: "500" } });
+    expect(await items()).toMatchObject([{ product_count: null }]);
   });
 
   it("görüntülenmeyi bütün günler ve kanallardan, 1000 satırı aşsa da toplar", async () => {

@@ -12,6 +12,7 @@ const actions = vi.hoisted(() => ({
 }));
 vi.mock("../actions", () => actions);
 vi.mock("../status-actions", () => ({}));
+vi.mock("../smart-actions", () => ({ preview_rule: vi.fn() }));
 
 import type { CollectionDetail, CollectionProduct } from "../types";
 import { SAME_TITLE_SAVED_WARNING } from "../warnings";
@@ -157,10 +158,21 @@ describe("diğer türler", () => {
     expect(screen.getByRole("combobox")).toHaveDisplayValue("Sprint 4");
   });
 
-  it("Akıllı'da kuralın henüz tanımlanamadığı yazar", () => {
-    show({ collection: { ...COLLECTION, kind: "smart" } });
-    expect(screen.getByText(/kuralı henüz buradan tanımlanamıyor/)).toBeInTheDocument();
-    expect(screen.queryByRole("searchbox")).not.toBeInTheDocument();
+  it("Akıllı'da kural formu ve ürünler gösterilir", () => {
+    const none = { category: [], platform: [], maturity: [], technology: [], source: [] };
+    show({
+      collection: { ...COLLECTION, kind: "smart" },
+      contents: { items: [], hidden_count: 0 },
+      smart: {
+        rule: null,
+        options: { ...none, sprint_id: [], period_id: [] },
+        contents: { items: [A], pinned_ids: [], hidden_pin_ids: [], excluded: [] },
+      },
+    });
+    expect(screen.getByRole("form", { name: "Koleksiyon kuralı" })).toBeInTheDocument();
+    expect(order()).toEqual(["Ürün A"]);
+    // Yayımlama düğmesi Akıllı'nın kendi ürünlerine bakar (T-126 + T-128).
+    expect(button("Yayımla")).toBeEnabled();
   });
 });
 
