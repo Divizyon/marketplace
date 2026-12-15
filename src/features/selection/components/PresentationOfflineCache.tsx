@@ -1,9 +1,23 @@
 "use client";
 
 import { useEffect } from "react";
-import { forget_offline_pages, OFFLINE_MAX_AGE_MS, prune_offline } from "../stage-cache";
+import {
+  clear_offline_pages,
+  forget_offline_pages,
+  OFFLINE_MAX_AGE_MS,
+  prune_offline,
+} from "../stage-cache";
 
 const SW_PATH = "/sw.js";
+
+/**
+ * Supabase oturum çerezi: `sb-<proje>-auth-token`, büyükse `.0`, `.1` parçaları (@supabase/ssr
+ * varsayılanı, `httpOnly: false`; lib/supabase özel ad vermiyor). Yetki kontrolü değildir: yalnızca
+ * çıkış yapılmış cihazda kopyanın kalmaması için. `signOut` çerezi siler ama `/login`'e ayrı istek
+ * gitmez (redirect eylem yanıtında gelir), SW o yüzden çıkışı göremez.
+ */
+const SESSION_COOKIE = /(?:^|;\s*)sb-[^=;]+-auth-token(?:\.\d+)?=[^;]/;
+const SIGNED_OUT_RELOAD = "presentation-signed-out-reload";
 
 /**
  * Kapatma anahtarı: `NEXT_PUBLIC_PRESENTATION_OFFLINE="off"`. Build'e gömülür; değer değişince
@@ -17,7 +31,8 @@ type Props = { selection_id: string; viewer_id: string; published: boolean };
  * İnternetsiz yenileme (T-107 · AC-4.2.5-02). Ekranda bir şey çizmez. Her açılışta başka kullanıcının
  * ve süresi geçmiş kayıtları siler. Yalnızca yayındaki seçkide SW'yi kaydeder ve bu sayfayla
  * yüklenen /_next/static dosyalarını SW'ye yazdırır; yayında değilse sayfa kopyalarını siler.
- * Anahtar kapalıysa SW'yi kaldırır ve tüm sunum kayıtlarını siler (kurulu cihazlar dahil).
+ * Oturum çerezi yoksa her şeyi siler. Anahtar kapalıysa SW'yi ve sayfa kopyalarını kaldırır
+ * (kurulu cihazlar dahil).
  */
 export function PresentationOfflineCache({ selection_id, viewer_id, published }: Props) {
   useEffect(() => {
@@ -28,10 +43,19 @@ export function PresentationOfflineCache({ selection_id, viewer_id, published }:
 
 async function sync(selection_id: string, viewer_id: string, published: boolean) {
   const sw = "serviceWorker" in navigator ? navigator.serviceWorker : null;
+  if (!SESSION_COOKIE.test(document.cookie)) {
+    // Oturum yok (çıkış yapılmış): sayfa önbellekten gelmiştir. Her şey silinir; sekme başına bir kez
+    // yenilenir ki ekrandaki kopya kalmasın (ağ yoksa tarayıcının hata sayfası, varsa /login).
+    await prune_offline(null);
+    if (reload_once()) window.location.reload();
+    return;
+  }
+  forget_reload();
   if (!offline_enabled()) {
     const registrations = sw ? await sw.getRegistrations() : [];
     await Promise.all(registrations.filter(is_ours).map((r) => r.unregister()));
-    await prune_offline(null);
+    // Sayfa kopyaları gider; açık kullanıcının yerel kaydı ve kapakları (T-075) kalır.
+    await Promise.all([clear_offline_pages(), prune_offline(viewer_id, selection_id)]);
     return;
   }
   await prune_offline(viewer_id, selection_id);
@@ -53,6 +77,24 @@ async function sync(selection_id: string, viewer_id: string, published: boolean)
     viewer: viewer_id,
     urls: [location.pathname, ...assets],
   });
+}
+
+function reload_once(): boolean {
+  try {
+    if (sessionStorage.getItem(SIGNED_OUT_RELOAD)) return false;
+    sessionStorage.setItem(SIGNED_OUT_RELOAD, "1");
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function forget_reload() {
+  try {
+    sessionStorage.removeItem(SIGNED_OUT_RELOAD);
+  } catch {
+    // Depolama kapalı: koruma da yok.
+  }
 }
 
 const is_ours = (registration: ServiceWorkerRegistration) =>

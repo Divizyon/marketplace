@@ -35,8 +35,16 @@ function registration(script: string) {
   };
 }
 
+const SESSION = "sb-proje-auth-token";
+const set_cookie = (name: string, value = "base64-eyJ4IjoxfQ") =>
+  (document.cookie = `${name}=${value}; path=/`);
+const drop_cookie = (name: string) =>
+  (document.cookie = `${name}=; path=/; expires=Thu, 01 Jan 1970 00:00:00 GMT`);
+
 beforeEach(() => {
   localStorage.clear();
+  sessionStorage.clear();
+  set_cookie(SESSION);
   window.history.replaceState(null, "", `/review/selections/${ID}/present`);
   names = new Set();
   pages = new Map();
@@ -63,6 +71,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  for (const name of [SESSION, `${SESSION}.0`, `${SESSION}.1`]) drop_cookie(name);
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
   vi.restoreAllMocks();
@@ -136,16 +145,16 @@ describe("yayında olmayan seçki (taslak, kapalı, arşiv)", () => {
 });
 
 describe("kapatma anahtarı (NEXT_PUBLIC_PRESENTATION_OFFLINE)", () => {
-  it('"off" iken SW kaydedilmez, kurulu SW kaldırılır, tüm sunum kayıtları silinir', async () => {
+  it('"off" iken SW kaydedilmez, kurulu SW ve sayfa kopyaları kaldırılır; açık kaydın T-075 verisi kalır', async () => {
     vi.stubEnv("NEXT_PUBLIC_PRESENTATION_OFFLINE", "off");
     const ours = registration("/sw.js");
     const foreign = registration("/baska-sw.js");
     sw.getRegistrations.mockResolvedValue([ours, foreign]);
     save_local(A, ID, LOCAL);
     save_local(B, ID, LOCAL);
-    localStorage.setItem("baska-ozellik", "kalir");
     for (const name of [
       `presentation:${A}:${ID}`,
+      `presentation:${B}:${ID}`,
       `presentation-sw:v1:user:${A}`,
       "presentation-sw:v1:static",
       "baska-onbellek",
@@ -157,15 +166,62 @@ describe("kapatma anahtarı (NEXT_PUBLIC_PRESENTATION_OFFLINE)", () => {
     expect(post).not.toHaveBeenCalled();
     expect(ours.unregister).toHaveBeenCalled();
     expect(foreign.unregister).not.toHaveBeenCalled();
-    expect(localStorage.getItem(`presentation:${A}:${ID}`)).toBeNull();
+    expect(localStorage.getItem(`presentation:${A}:${ID}`)).not.toBeNull();
     expect(localStorage.getItem(`presentation:${B}:${ID}`)).toBeNull();
-    expect(localStorage.getItem("baska-ozellik")).toBe("kalir");
-    expect([...names]).toEqual(["baska-onbellek"]);
+    expect([...names].sort()).toEqual([`presentation:${A}:${ID}`, "baska-onbellek"].sort());
   });
 
   it.each([undefined, "on"])("değer %s iken açık: SW kaydedilir", async (value) => {
     if (value) vi.stubEnv("NEXT_PUBLIC_PRESENTATION_OFFLINE", value);
     await mount();
     expect(sw.register).toHaveBeenCalled();
+  });
+});
+
+describe("oturum çerezi yoksa (çıkış yapılmış cihaz)", () => {
+  function seed() {
+    save_local(A, ID, LOCAL);
+    save_local(B, ID, LOCAL);
+    localStorage.setItem("baska-ozellik", "kalir");
+    for (const name of [
+      `presentation:${A}:${ID}`,
+      `presentation-sw:v1:user:${A}`,
+      "presentation-sw:v1:static",
+      "baska-onbellek",
+    ]) {
+      names.add(name);
+    }
+  }
+
+  it("tüm sunum kayıtları, kapaklar ve sayfa kopyaları silinir; SW kaydedilmez; sekme bir kez yenilenir", async () => {
+    drop_cookie(SESSION);
+    seed();
+    await mount();
+    expect(sw.register).not.toHaveBeenCalled();
+    expect(post).not.toHaveBeenCalled();
+    expect(localStorage.getItem(`presentation:${A}:${ID}`)).toBeNull();
+    expect(localStorage.getItem(`presentation:${B}:${ID}`)).toBeNull();
+    expect(localStorage.getItem("baska-ozellik")).toBe("kalir");
+    expect([...names]).toEqual(["baska-onbellek"]);
+    expect(sessionStorage.getItem("presentation-signed-out-reload")).toBe("1");
+  });
+
+  it("parçalı çerez (.0) oturum sayılır; oturum varken yenileme koruması sıfırlanır", async () => {
+    drop_cookie(SESSION);
+    set_cookie(`${SESSION}.0`);
+    sessionStorage.setItem("presentation-signed-out-reload", "1");
+    await mount();
+    expect(sw.register).toHaveBeenCalled();
+    expect(sessionStorage.getItem("presentation-signed-out-reload")).toBeNull();
+  });
+
+  it("başka adlı ya da boş çerez oturum sayılmaz", async () => {
+    drop_cookie(SESSION);
+    set_cookie("sb-proje-auth-token-code-verifier-x", "1");
+    set_cookie("baska", "sb-proje-auth-token=1");
+    await mount();
+    expect(sw.register).not.toHaveBeenCalled();
+    drop_cookie("sb-proje-auth-token-code-verifier-x");
+    drop_cookie("baska");
   });
 });

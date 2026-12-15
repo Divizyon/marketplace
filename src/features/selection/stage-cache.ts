@@ -69,15 +69,17 @@ export function save_local(
  * Yenilemede hangi durumdan devam edilir. Sürüm kaydın `updated_at`'idir: yerel kayıt sayfadaki
  * sürümden eski değilse yerel durum ve bekleyen yazım kazanır. İnternetsiz yenilemede sayfa
  * önbellekten, açılıştaki eski sürümle gelir; yerel kayıt o sürümden yenidir (T-107). İnternet varken
- * sayfa günceldir: başka pencere ya da cihaz yazdıysa yerel kayıt eskidir, DB kazanır. Null ya da
- * ayrıştırılamayan sürümde DB kazanır; birebir aynı sürüm ise aynı kayda dayanır.
+ * sayfa günceldir: başka pencere ya da cihaz yazdıysa yerel kayıt eskidir, DB kazanır. Önce birebir
+ * eşitliğe bakılır (ikisi de null dahil); sonra null ya da ayrıştırılamayan sürümde DB kazanır.
  */
 export function resume_from(
   local: LocalPresentation | null,
   db_version: string | null,
 ): LocalPresentation | null {
-  if (!local?.version || !db_version) return null;
+  if (!local) return null;
+  // İkisi de null: sunum kaydı henüz hiç yazılmadı (ilk koşu), yerel ilerleme korunur.
   if (local.version === db_version) return local;
+  if (!local.version || !db_version) return null;
   return micros(local.version) >= micros(db_version) ? local : null; // NaN: DB kazanır
 }
 
@@ -163,6 +165,14 @@ export async function prune_offline(
     return selection_id !== open_selection_id && !fresh.has(selection_id);
   });
   await Promise.all(stale.map((name) => caches.delete(name).catch(() => false)));
+}
+
+/** Tüm SW sayfa kopyaları ve hash'li dosyalar (kapatma anahtarı); yerel kayıt ve kapaklar kalır. */
+export async function clear_offline_pages(): Promise<void> {
+  if (typeof caches === "undefined") return;
+  const names = await caches.keys().catch(() => [] as string[]);
+  const pages = names.filter((name) => name.startsWith(SW_PREFIX));
+  await Promise.all(pages.map((name) => caches.delete(name).catch(() => false)));
 }
 
 /** Seçki yayında değilse iki sunum sayfasının kopyası silinir (yalnız yayındaki seçki saklanır). */

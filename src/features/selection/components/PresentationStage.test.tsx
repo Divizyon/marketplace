@@ -51,6 +51,8 @@ beforeAll(() => {
     this.removeAttribute("open");
   };
   vi.stubGlobal("BroadcastChannel", FakeChannel);
+  // Giriş yapılmış oturum: çerez yoksa kayıt bileşeni tüm yerel kayıtları siler (T-107).
+  document.cookie = "sb-test-auth-token=base64-x; path=/";
 });
 
 beforeEach(() => {

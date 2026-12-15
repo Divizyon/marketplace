@@ -93,11 +93,14 @@ describe("yerel sunum kaydı (AC-4.2.5-02)", () => {
       expect(resume_from(at("2026-12-14T10:05:00.1234+00:00"), DB)).toBeNull();
     });
 
-    it("null sürüm: DB kazanır", () => {
+    it("yalnız biri null: DB kazanır", () => {
       expect(resume_from(at(null), DB)).toBeNull();
       expect(resume_from(at(DB), null)).toBeNull();
-      expect(resume_from(at(null), null)).toBeNull();
       expect(resume_from(null, DB)).toBeNull();
+    });
+
+    it("ikisi de null (ilk koşu, sunum kaydı hiç yazılmadı): yerel kazanır", () => {
+      expect(resume_from(at(null), null)).toEqual(at(null));
     });
 
     it("ayrıştırılamayan sürüm: DB kazanır", () => {
