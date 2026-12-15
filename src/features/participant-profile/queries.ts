@@ -4,10 +4,16 @@ import { createClient } from "@/lib/supabase/server";
 import { fail, ok, type Result } from "@/shared/result";
 import { buildProfilePreview, DEFAULT_PROFILE_SETTINGS } from "./preview";
 import { listFeaturedProducts, listHiddenProductIds, readProfileSettings } from "./rpc";
-import type { ProfileVisibilityData } from "./types";
+import { PRODUCT_STATUS_LABELS, type ProductStatus } from "@/shared/product-status";
+import { PROFILE_SECTIONS, type ProfileSection } from "./schemas";
+import type { MemberProduct, ProfileSettingsData } from "./types";
 
 export const PROFILE_SETTINGS_ERROR =
   "Profil ayarların şu an okunamadı. Sayfayı yenileyip tekrar dene.";
+
+function isProductStatus(value: string): value is ProductStatus {
+  return Object.hasOwn(PRODUCT_STATUS_LABELS, value);
+}
 
 /** Hatalı kaynakları loglar; en az biri hatalıysa `true`. */
 function hasError(errors: Record<string, PostgrestError | null>): boolean {
@@ -21,13 +27,12 @@ function hasError(errors: Record<string, PostgrestError | null>): boolean {
 }
 
 /**
- * Profil görünürlüğü ayarı ve ziyaretçi önizlemesi (T-109 · AC-7.2.1-01/02). Bütün okumalar
- * kullanıcının oturumuyla yapılır; profil tablolarını RLS yalnız sahibine açar.
+ * Profil ayarları ekranının verisi: görünürlük ve ziyaretçi önizlemesi (T-109 · AC-7.2.1-01/02),
+ * bölüm ve ürün bazında gizlilik (T-110 · AC-7.2.2-01/02). Bütün okumalar kullanıcının oturumuyla
+ * yapılır; profil tablolarını RLS yalnız sahibine açar.
  * `user_id` çağıranın `requireUser()` ile doğruladığı oturum kullanıcısıdır.
  */
-export async function getProfileVisibility(
-  user_id: string,
-): Promise<Result<ProfileVisibilityData>> {
+export async function getProfileSettings(user_id: string): Promise<Result<ProfileSettingsData>> {
   const supabase = await createClient();
   const mp = supabase.schema("marketplace");
 
@@ -63,16 +68,26 @@ export async function getProfileVisibility(
     ...new Set(memberships.map((m) => m.project_role).filter((c): c is string => Boolean(c))),
   ];
 
-  const [products_res, roles_res] = await Promise.all([
+  const [products_res, roles_res, member_products_res] = await Promise.all([
     product_ids.length
       ? mp.from("public_products").select("id, name, status").in("id", product_ids)
       : Promise.resolve({ data: [], error: null }),
     role_codes.length
       ? mp.from("project_roles").select("code, label").in("code", role_codes)
       : Promise.resolve({ data: [], error: null }),
+    // "Bu üründe adım görünmesin" listesi: silinmemiş bütün üyelikler, taslaklar dahil (AC-7.2.2-02).
+    product_ids.length
+      ? mp.from("products").select("id, name, status").in("id", product_ids).eq("is_deleted", false)
+      : Promise.resolve({ data: [], error: null }),
   ]);
 
-  if (hasError({ public_products: products_res.error, project_roles: roles_res.error })) {
+  if (
+    hasError({
+      public_products: products_res.error,
+      project_roles: roles_res.error,
+      products: member_products_res.error,
+    })
+  ) {
     return fail(PROFILE_SETTINGS_ERROR);
   }
 
@@ -92,5 +107,21 @@ export async function getProfileVisibility(
     role_labels: new Map((roles_res.data ?? []).map((r) => [r.code, r.label])),
   });
 
-  return ok({ is_public: settings.is_public, preview });
+  const hidden = new Set(hidden_res.data);
+  const products: MemberProduct[] = (member_products_res.data ?? [])
+    .flatMap((p) =>
+      isProductStatus(p.status)
+        ? [{ product_id: p.id, name: p.name, status: p.status, hidden: hidden.has(p.id) }]
+        : [],
+    )
+    .sort((a, b) => (a.name ?? "").localeCompare(b.name ?? "", "tr-TR"));
+
+  const sections = Object.fromEntries(
+    PROFILE_SECTIONS.map((section) => [section, settings[section]]),
+  ) as Record<ProfileSection, boolean>;
+
+  return ok({
+    visibility: { is_public: settings.is_public, preview },
+    privacy: { sections, products },
+  });
 }

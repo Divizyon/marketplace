@@ -1,5 +1,5 @@
 /**
- * T-109 profil görünürlüğü veritabanı erişimi (`marketplace.profiles`,
+ * T-109/T-110 profil görünürlüğü ve gizlilik veritabanı erişimi (`marketplace.profiles`,
  * `profile_hidden_products`, `profile_featured_products`; divizyon-veri #255).
  *
  * #255 dev'e uygulanana kadar `npm run db:types` bu tabloları üretemez; yerel tip genişletmesi
@@ -13,7 +13,7 @@ import "server-only";
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/database.types";
 import type { createClient } from "@/lib/supabase/server";
-import type { ProfileSettings } from "./types";
+import type { ProfileSettings, ProfileSettingsPatch } from "./types";
 
 type ProfileRow = ProfileSettings & {
   user_id: string;
@@ -80,7 +80,7 @@ export async function readProfileSettings(
   return { data: (data as ProfileSettings | null) ?? null, error };
 }
 
-/** Kullanıcının "Bu üründe adım görünmesin" işaretli ürünleri (T-110'da yazılır). */
+/** Kullanıcının "Bu üründe adım görünmesin" işaretli ürünleri (T-110). */
 export async function listHiddenProductIds(
   supabase: ServerClient,
   user_id: string,
@@ -104,26 +104,57 @@ export async function listFeaturedProducts(
   return { data: data ?? [], error };
 }
 
-/** `is_public`'i günceller; satır yoksa boş dizi döner. İzin kaydını tetikleyici yazar. */
-export async function updateProfileVisibility(
+/**
+ * Profil ayarlarından verilenleri günceller (`is_public` ya da bir `show_*` bölümü); satır yoksa boş
+ * dizi döner. İzin kaydını tetikleyici yazar; yalnız değişen kolon kaydedilir.
+ */
+export async function updateProfileSettings(
   supabase: ServerClient,
   user_id: string,
-  is_public: boolean,
-): Promise<DbResult<{ is_public: boolean }[]>> {
+  patch: ProfileSettingsPatch,
+): Promise<DbResult<{ user_id: string }[]>> {
   const { data, error } = await marketplace(supabase)
     .from("profiles")
-    .update({ is_public })
+    .update(patch)
     .eq("user_id", user_id)
-    .select("is_public");
+    .select("user_id");
   return { data: data ?? [], error };
 }
 
-/** Profil satırını varsayılanlarla ve verilen `is_public` ile oluşturur. */
-export async function insertProfileVisibility(
+/** Profil satırını varsayılanlarla ve verilen ayarlarla oluşturur. */
+export async function insertProfileSettings(
   supabase: ServerClient,
   user_id: string,
-  is_public: boolean,
+  patch: ProfileSettingsPatch,
 ): Promise<{ error: PostgrestError | null }> {
-  const { error } = await marketplace(supabase).from("profiles").insert({ user_id, is_public });
+  const { error } = await marketplace(supabase)
+    .from("profiles")
+    .insert({ user_id, ...patch });
+  return { error };
+}
+
+/** "Bu üründe adım görünmesin" işaretler. Üyelik bileşik yabancı anahtarla zorunlu (23503). */
+export async function insertHiddenProduct(
+  supabase: ServerClient,
+  user_id: string,
+  product_id: string,
+): Promise<{ error: PostgrestError | null }> {
+  const { error } = await marketplace(supabase)
+    .from("profile_hidden_products")
+    .insert({ user_id, product_id });
+  return { error };
+}
+
+/** "Bu üründe adım görünmesin" işaretini kaldırır; satır yoksa sessizce hiçbir şey yapmaz. */
+export async function deleteHiddenProduct(
+  supabase: ServerClient,
+  user_id: string,
+  product_id: string,
+): Promise<{ error: PostgrestError | null }> {
+  const { error } = await marketplace(supabase)
+    .from("profile_hidden_products")
+    .delete()
+    .eq("user_id", user_id)
+    .eq("product_id", product_id);
   return { error };
 }

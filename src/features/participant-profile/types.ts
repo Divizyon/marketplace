@@ -1,4 +1,6 @@
 import type { FormState } from "@/shared/result";
+import type { ProductStatus } from "@/shared/product-status";
+import type { ProfileSection } from "./schemas";
 
 /**
  * `marketplace.profiles` satırının bu task'ta okunan kısmı (divizyon-veri #255, T-108).
@@ -64,3 +66,42 @@ export type SetProfileVisibilityAction = (
   state: ProfileVisibilityState,
   form_data: FormData,
 ) => Promise<ProfileVisibilityState>;
+
+/** Bir kayıtta değiştirilebilen profil ayarları: görünürlük ya da tek bir bölüm (T-109, T-110). */
+export type ProfileSettingsPatch = Partial<Pick<ProfileSettings, "is_public" | ProfileSection>>;
+
+/** Profil ayarlarında üyesi olunan ürün (T-110 · AC-7.2.2-02). `name` taslakta boş olabilir. */
+export type MemberProduct = {
+  product_id: string;
+  name: string | null;
+  status: ProductStatus;
+  hidden: boolean;
+};
+
+/** Bölüm ve ürün bazında gizlilik ayarları (T-110 · AC-7.2.2-01/02). */
+export type ProfilePrivacyData = {
+  sections: Record<ProfileSection, boolean>;
+  products: MemberProduct[];
+};
+
+/** Profil ayarları ekranının bütün verisi. */
+export type ProfileSettingsData = {
+  visibility: ProfileVisibilityData;
+  privacy: ProfilePrivacyData;
+};
+
+/** `section`/`visible`: istenen değer; başarıda kaydedilen, hatada kaydedilemeyen değerdir. */
+export type ProfileSectionState = FormState & { section?: ProfileSection; visible?: boolean };
+
+export type SetProfileSectionAction = (
+  state: ProfileSectionState,
+  form_data: FormData,
+) => Promise<ProfileSectionState>;
+
+/** `product_id`/`hidden`: istenen değer; başarıda kaydedilen, hatada kaydedilemeyen değerdir. */
+export type ProductHiddenState = FormState & { product_id?: string; hidden?: boolean };
+
+export type SetProductHiddenAction = (
+  state: ProductHiddenState,
+  form_data: FormData,
+) => Promise<ProductHiddenState>;
