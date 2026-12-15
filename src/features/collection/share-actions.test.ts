@@ -3,12 +3,15 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ok } from "@/shared/result";
 import { fake_db } from "./__fixtures__/db";
 
-const { db, isProgramTeam, get_shared_collection, qr_png } = vi.hoisted(() => ({
-  db: { current: null as unknown },
-  isProgramTeam: vi.fn(),
-  get_shared_collection: vi.fn(),
-  qr_png: vi.fn(),
-}));
+const { db, isProgramTeam, get_shared_collection, qr_png, share_card_response } = vi.hoisted(
+  () => ({
+    db: { current: null as unknown },
+    isProgramTeam: vi.fn(),
+    get_shared_collection: vi.fn(),
+    qr_png: vi.fn(),
+    share_card_response: vi.fn(),
+  }),
+);
 vi.mock("server-only", () => ({}));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("next/headers", () => ({ headers: async () => new Headers({ host: "ornek.test" }) }));
@@ -20,10 +23,15 @@ vi.mock("@/lib/auth/permissions", () => ({
 vi.mock("@/shared/qr/qr", () => ({ qr_png, qr_svg: vi.fn() }));
 vi.mock("./queries", () => ({}));
 vi.mock("./shared-collection", () => ({ get_shared_collection }));
+vi.mock("./share-card", () => ({ share_card_response }));
 
 import { set_collection_embed } from "./actions";
-import { get_collection_qr_png } from "./share-actions";
-import { COLLECTION_QR_UNAVAILABLE, COLLECTION_STALE_ERROR } from "./types";
+import { get_collection_qr_png, get_collection_share_card } from "./share-actions";
+import {
+  COLLECTION_CARD_UNAVAILABLE,
+  COLLECTION_QR_UNAVAILABLE,
+  COLLECTION_STALE_ERROR,
+} from "./types";
 
 const ID = "00000000-0000-4000-8000-0000000000aa";
 const fake = fake_db();
@@ -76,5 +84,24 @@ describe("get_collection_qr_png", () => {
       ok: false,
       error: COLLECTION_QR_UNAVAILABLE,
     });
+  });
+});
+
+describe("get_collection_share_card (AC-8.2.3-01)", () => {
+  it("giriş istemez; kartı PNG olarak döner", async () => {
+    isProgramTeam.mockResolvedValue(false);
+    share_card_response.mockResolvedValue(new Response("png"));
+    expect(await get_collection_share_card("saglik")).toEqual({ ok: true, png_base64: "cG5n" });
+    expect(share_card_response).toHaveBeenCalledWith("saglik");
+  });
+
+  it("kapalı koleksiyonda ya da okuma hatasında kart vermez", async () => {
+    for (const status of [404, 503]) {
+      share_card_response.mockResolvedValue(new Response(null, { status }));
+      expect(await get_collection_share_card("saglik")).toEqual({
+        ok: false,
+        error: COLLECTION_CARD_UNAVAILABLE,
+      });
+    }
   });
 });

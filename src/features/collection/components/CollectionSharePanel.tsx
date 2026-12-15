@@ -5,10 +5,14 @@ import { Button } from "@/shared/ui/Button";
 import { Notice } from "@/shared/ui/Notice";
 import form from "@/shared/ui/form.module.css";
 import segmented from "@/shared/ui/segmented.module.css";
-import { get_collection_qr_png } from "../share-actions";
+import { get_collection_qr_png, get_collection_share_card } from "../share-actions";
 import { EMBED_THEME_LABELS, EMBED_THEMES, embed_code, type EmbedTheme } from "../embed-code";
 import type { CollectionShareData } from "../share";
-import { COLLECTION_QR_UNAVAILABLE } from "../types";
+import {
+  COLLECTION_CARD_UNAVAILABLE,
+  COLLECTION_QR_UNAVAILABLE,
+  type CollectionPngResult,
+} from "../types";
 import styles from "./CollectionSharePanel.module.css";
 
 type Props = { slug: string; title: string; share: CollectionShareData };
@@ -54,27 +58,31 @@ export function CollectionSharePanel({ slug, title, share }: Props) {
   const panel_id = useId();
   const [message, setMessage] = useState<Message | null>(null);
   const [downloading, startDownload] = useTransition();
-  const filename = `koleksiyon-${slug}-qr`;
+  const filename = `koleksiyon-${slug}`;
 
-  function download_png() {
+  function download_png(
+    load: (slug: string) => Promise<CollectionPngResult>,
+    name: string,
+    failed: string,
+  ) {
     setMessage(null);
     startDownload(async () => {
       try {
-        const result = await get_collection_qr_png(slug);
+        const result = await load(slug);
         if (result.ok) {
-          download(base64_to_blob(result.png_base64, "image/png"), `${filename}.png`);
+          download(base64_to_blob(result.png_base64, "image/png"), name);
         } else {
           setMessage({ tone: "error", text: result.error });
         }
       } catch {
-        setMessage({ tone: "error", text: COLLECTION_QR_UNAVAILABLE });
+        setMessage({ tone: "error", text: failed });
       }
     });
   }
 
   function download_svg() {
     setMessage(null);
-    download(new Blob([share.qr_svg], { type: "image/svg+xml" }), `${filename}.svg`);
+    download(new Blob([share.qr_svg], { type: "image/svg+xml" }), `${filename}-qr.svg`);
   }
 
   return (
@@ -113,8 +121,31 @@ export function CollectionSharePanel({ slug, title, share }: Props) {
               <Button variant="secondary" onClick={download_svg}>
                 QR indir (SVG)
               </Button>
-              <Button variant="secondary" onClick={download_png} disabled={downloading}>
+              <Button
+                variant="secondary"
+                disabled={downloading}
+                onClick={() =>
+                  download_png(
+                    get_collection_qr_png,
+                    `${filename}-qr.png`,
+                    COLLECTION_QR_UNAVAILABLE,
+                  )
+                }
+              >
                 QR indir (PNG)
+              </Button>
+              <Button
+                variant="secondary"
+                disabled={downloading}
+                onClick={() =>
+                  download_png(
+                    get_collection_share_card,
+                    `${filename}-kart.png`,
+                    COLLECTION_CARD_UNAVAILABLE,
+                  )
+                }
+              >
+                Paylaşım kartını indir
               </Button>
             </div>
             <CopyNotice message={message} />

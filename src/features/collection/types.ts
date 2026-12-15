@@ -127,9 +127,11 @@ export type CollectionProductResult =
 export type CollectionEmbedResult =
   { ok: true; allow_embed: boolean; updated_at: string } | { ok: false; error: string };
 
-export type CollectionQrPngResult = { ok: true; png_base64: string } | { ok: false; error: string };
+export type CollectionPngResult = { ok: true; png_base64: string } | { ok: false; error: string };
 
 export const COLLECTION_EMBED_FAILED = "Gömme izni kaydedilemedi. Tekrar dene.";
+export const COLLECTION_CARD_UNAVAILABLE =
+  "Paylaşım kartı şu an indirilemiyor. Sayfayı yenileyip tekrar dene.";
 export const COLLECTION_QR_UNAVAILABLE =
   "QR kodu şu an indirilemiyor. Sayfayı yenileyip tekrar dene.";
 

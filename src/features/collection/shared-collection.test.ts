@@ -93,6 +93,14 @@ describe("list_shared_products", () => {
     ]);
   });
 
+  it("published_only arşivi sorguda eler; varsayılan elemez", async () => {
+    const filter = ["public_collection_products", "eq", "product_status", "published"];
+    await list_shared_products("k", 6);
+    expect(calls).not.toContainEqual(filter);
+    await list_shared_products("k", 6, { published_only: true });
+    expect(calls).toContainEqual(filter);
+  });
+
   it("kapağı küçültüp gömer; okunamayan kapak null, imzalı adres loga yazılmaz", async () => {
     const result = await list_shared_products("k", 6);
     if (!result.ok) throw new Error(result.error);

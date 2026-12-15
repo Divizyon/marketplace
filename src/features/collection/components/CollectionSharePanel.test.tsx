@@ -3,12 +3,16 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const actions = vi.hoisted(() => ({
   get_collection_qr_png: vi.fn(),
+  get_collection_share_card: vi.fn(),
   set_collection_embed: vi.fn(),
 }));
 vi.mock("../actions", () => ({ set_collection_embed: actions.set_collection_embed }));
-vi.mock("../share-actions", () => ({ get_collection_qr_png: actions.get_collection_qr_png }));
+vi.mock("../share-actions", () => ({
+  get_collection_qr_png: actions.get_collection_qr_png,
+  get_collection_share_card: actions.get_collection_share_card,
+}));
 
-import { COLLECTION_QR_UNAVAILABLE } from "../types";
+import { COLLECTION_CARD_UNAVAILABLE, COLLECTION_QR_UNAVAILABLE } from "../types";
 import { CollectionEmbedPermission } from "./CollectionEmbedPermission";
 import { CollectionSharePanel, LINK_COPIED, LINK_COPY_FAILED } from "./CollectionSharePanel";
 
@@ -82,6 +86,35 @@ describe("CollectionSharePanel (US-8.2.3)", () => {
     show();
     fireEvent.click(button("QR indir (PNG)"));
     expect(await screen.findByText(COLLECTION_QR_UNAVAILABLE)).toBeInTheDocument();
+  });
+
+  it("paylaşım kartını PNG olarak indirir", async () => {
+    actions.get_collection_share_card.mockResolvedValue({ ok: true, png_base64: "cG5n" });
+    const create = vi.fn<(blob: Blob) => string>(() => "blob:kart");
+    vi.stubGlobal("URL", Object.assign(URL, { createObjectURL: create, revokeObjectURL: vi.fn() }));
+    const names: string[] = [];
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (
+      this: HTMLAnchorElement,
+    ) {
+      names.push(this.download);
+    });
+    show();
+    fireEvent.click(button("Paylaşım kartını indir"));
+    await vi.waitFor(() => expect(names).toEqual(["koleksiyon-saglik-kart.png"]));
+    expect(actions.get_collection_share_card).toHaveBeenCalledWith("saglik");
+    expect(create.mock.calls[0]?.[0].type).toBe("image/png");
+    click.mockRestore();
+    vi.unstubAllGlobals();
+  });
+
+  it("paylaşım kartı üretilemezse mesaj gösterir", async () => {
+    actions.get_collection_share_card.mockResolvedValue({
+      ok: false,
+      error: COLLECTION_CARD_UNAVAILABLE,
+    });
+    show();
+    fireEvent.click(button("Paylaşım kartını indir"));
+    expect(await screen.findByText(COLLECTION_CARD_UNAVAILABLE)).toBeInTheDocument();
   });
 });
 

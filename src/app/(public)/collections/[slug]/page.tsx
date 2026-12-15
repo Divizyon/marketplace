@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { CollectionShare } from "@/features/collection/components/CollectionShare";
 import { PublicCollectionView } from "@/features/collection/components/PublicCollectionView";
 import {
   get_public_collection,
@@ -41,5 +42,14 @@ async function CollectionContent({ params, searchParams }: PageProps) {
   if (!collection.data) notFound();
   const page = await get_public_collection_page(collection.data.id, await searchParams);
   if (!page.ok) return <ErrorMessage message={page.error} />;
-  return <PublicCollectionView collection={collection.data} page={page.data} />;
+  const { title, allow_embed } = collection.data;
+  return (
+    <PublicCollectionView
+      collection={collection.data}
+      page={page.data}
+      share={
+        <CollectionShare slug={collection.data.slug} title={title} allow_embed={allow_embed} />
+      }
+    />
+  );
 }

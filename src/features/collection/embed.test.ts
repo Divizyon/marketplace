@@ -34,17 +34,16 @@ beforeEach(() => {
 });
 
 describe("embed_response (US-8.2.3)", () => {
-  it("ilk 6 ürünü ister; kart sayaçlı adresi yeni sekmede açar", async () => {
+  it("yayındaki ilk 6 ürünü ister; kart sayaçlı adresi yeni sekmede açar", async () => {
     const response = await embed_response(SLUG, null);
     const body = await response.text();
     expect(response.status).toBe(200);
-    expect(shared.list_shared_products).toHaveBeenCalledWith(ID, 6);
+    expect(shared.list_shared_products).toHaveBeenCalledWith(ID, 6, { published_only: true });
     expect(body).toContain(
       `href="/embed/collections/${SLUG}/go/${PRODUCT}" target="_blank" rel="noopener"`,
     );
     expect(body).toContain("Örnek Ürün");
     expect(body).toContain(`href="/collections/${SLUG}"`);
-    expect(body).toContain("(9 ürün)");
   });
 
   it("açık ve koyu tema", async () => {
@@ -91,6 +90,7 @@ describe("embed_response (US-8.2.3)", () => {
       const body = await response.text();
       expect(response.status).toBe(404);
       expect(response.headers.get("Content-Security-Policy")).toContain("frame-ancestors *");
+      expect(EMBED_CLOSED_TITLE).toBe("Koleksiyon artık yayında değil");
       expect(body).toContain(EMBED_CLOSED_TITLE);
       expect(body).not.toContain("Sağlık");
     }

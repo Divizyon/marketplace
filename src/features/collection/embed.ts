@@ -33,7 +33,7 @@ export async function embed_response(slug: string, raw_theme: string | null): Pr
   if (!collection.data?.allow_embed) return html(embed_notice(EMBED_CLOSED_TITLE, theme), 404);
 
   const [contents] = await Promise.all([
-    list_shared_products(collection.data.id, EMBED_PRODUCT_LIMIT),
+    list_shared_products(collection.data.id, EMBED_PRODUCT_LIMIT, { published_only: true }),
     record_embed_access(collection.data.id),
   ]);
   if (!contents.ok) return html(embed_notice(EMBED_FAILED_TITLE, theme), 503);

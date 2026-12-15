@@ -41,7 +41,7 @@ ul{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16
 const NEW_TAB = 'target="_blank" rel="noopener"';
 const NEW_TAB_LABEL = '<span class="hidden"> (yeni sekmede açılır)</span>';
 
-export const EMBED_CLOSED_TITLE = "Bu koleksiyon şu an gösterilmiyor.";
+export const EMBED_CLOSED_TITLE = "Koleksiyon artık yayında değil";
 export const EMBED_FAILED_TITLE = "Koleksiyon şu an yüklenemedi.";
 
 function document_html(title: string, theme: EmbedTheme, body: string): string {
@@ -71,7 +71,7 @@ function card_html(slug: string, product: SharedProduct): string {
 
 export function embed_page(
   collection: Pick<SharedCollection, "slug" | "title">,
-  contents: { total: number; products: readonly SharedProduct[] },
+  contents: { products: readonly SharedProduct[] },
   theme: EmbedTheme,
 ): string {
   const href = escape_html(PUBLIC_COLLECTION_PATH(collection.slug));
@@ -83,8 +83,8 @@ export function embed_page(
     collection.title,
     theme,
     `<main><h1>${escape_html(collection.title)}</h1>${list}` +
-      `<p class="more"><a href="${href}" ${NEW_TAB}>Koleksiyonu Divizyon Marketplace'te gör ` +
-      `(${contents.total} ürün)${NEW_TAB_LABEL}</a></p></main>`,
+      `<p class="more"><a href="${href}" ${NEW_TAB}>Koleksiyonu Divizyon Marketplace'te gör` +
+      `${NEW_TAB_LABEL}</a></p></main>`,
   );
 }
 

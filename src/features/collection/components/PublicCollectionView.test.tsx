@@ -57,6 +57,15 @@ function show(page: Partial<PublicCollectionPage> = {}, collection = COLLECTION)
 beforeEach(() => push.mockReset());
 
 describe("koleksiyon sayfası (US-8.2.1)", () => {
+  it("Paylaş başlık alanında çizilir (T-131)", () => {
+    render(
+      <PublicCollectionView collection={COLLECTION} page={PAGE} share={<button>Paylaş</button>} />,
+    );
+    expect(screen.getByRole("heading", { level: 1 }).closest("header")).toContainElement(
+      screen.getByRole("button", { name: "Paylaş" }),
+    );
+  });
+
   it("başlık, açıklama, ürün sayısı ve hikâyeyi gösterir; ham HTML çizilmez", () => {
     const { container } = show();
     expect(screen.getByRole("heading", { level: 1, name: "Yapay zekâ" })).toBeInTheDocument();

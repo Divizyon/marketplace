@@ -63,19 +63,23 @@ export async function get_shared_collection(
   });
 }
 
-/** Koleksiyon sırasıyla ilk `limit` ürün ve koleksiyondaki toplam ürün sayısı. */
+/**
+ * Koleksiyon sırasıyla ilk `limit` ürün ve toplam sayı. `published_only` arşivlenen ürünleri sınır
+ * uygulanmadan önce eler: gömme yalnızca yayındaki ürünleri gösterir (AC-8.2.3-03).
+ */
 export async function list_shared_products(
   collection_id: string,
   limit: number,
+  { published_only = false }: { published_only?: boolean } = {},
 ): Promise<Result<{ total: number; products: SharedProduct[] }>> {
   const supabase = await createClient();
-  const members = await supabase
+  let query = supabase
     .schema("marketplace")
     .from("public_collection_products")
     .select("product_id", { count: "exact" })
-    .eq("collection_id", collection_id)
-    .order("position")
-    .limit(limit);
+    .eq("collection_id", collection_id);
+  if (published_only) query = query.eq("product_status", "published");
+  const members = await query.order("position").limit(limit);
   if (members.error) return read_failure("public_collection_products", members.error);
   const ids = members.data.flatMap((row) => row.product_id ?? []);
   if (ids.length === 0) return ok({ total: 0, products: [] });
