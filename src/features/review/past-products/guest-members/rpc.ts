@@ -42,7 +42,13 @@ type DatabaseWithGuestMembers = Omit<Database, "marketplace"> & {
         Relationships: [];
       };
     };
-    Functions: Database["marketplace"]["Functions"] & {
+    Functions: Omit<
+      Database["marketplace"]["Functions"],
+      | "upsert_guest_member"
+      | "remove_guest_member"
+      | "reorder_guest_members"
+      | "set_guest_member_visibility"
+    > & {
       upsert_guest_member: {
         Args: {
           p_product_id: string;

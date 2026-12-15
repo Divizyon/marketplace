@@ -14,7 +14,12 @@ import type { TransferCandidate } from "./types";
 
 type DatabaseWithTransfer = Omit<Database, "marketplace"> & {
   marketplace: Omit<Database["marketplace"], "Functions"> & {
-    Functions: Database["marketplace"]["Functions"] & {
+    Functions: Omit<
+      Database["marketplace"]["Functions"],
+      | "list_transfer_candidates"
+      | "admin_transfer_product_ownership"
+      | "revert_product_ownership_transfer"
+    > & {
       list_transfer_candidates: {
         Args: Record<string, never>;
         Returns: TransferCandidate[];

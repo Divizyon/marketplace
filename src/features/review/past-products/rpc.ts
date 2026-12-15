@@ -44,7 +44,16 @@ export type CreatedPastProductRow = {
 
 type DatabaseWithPastProducts = Omit<Database, "marketplace"> & {
   marketplace: Omit<Database["marketplace"], "Functions"> & {
-    Functions: Database["marketplace"]["Functions"] & {
+    Functions: Omit<
+      Database["marketplace"]["Functions"],
+      | "create_past_period_product"
+      | "update_past_period_product"
+      | "publish_past_period_product"
+      | "delete_past_period_draft"
+      | "find_similar_products"
+      | "list_past_period_product_ids"
+      | "is_past_period_product"
+    > & {
       create_past_period_product: {
         Args: CreatePastProductArgs;
         Returns: CreatedPastProductRow[];
