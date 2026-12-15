@@ -61,7 +61,8 @@ export function ProductCard({
   categoryHref?: string;
   /**
    * Dönem etiketi (AC-6.3.3-01). `href` verilirse etiket o dönemle filtreleyen bağlantı olur
-   * (kategori etiketi kalıbı). Rozet satırındadır: mobil ızgarada rozetler gizlenir (DESIGN.md).
+   * (kategori etiketi kalıbı). Rozet satırındadır ve `data-card-period` taşır: mobil ızgarada
+   * diğer rozetler gizlenir, dönem rozeti görünür kalır (DESIGN.md · Ürün ızgarası: mobil).
    */
   period?: ProductCardPeriod | null;
 }) {
@@ -114,11 +115,15 @@ export function ProductCard({
                   href={period.href}
                   className={`${badge.badge} ${styles.tag}`}
                   aria-label={`${period.name} dönemindeki ürünleri listele`}
+                  title={period.name}
+                  data-card-period=""
                 >
                   {period.name}
                 </Link>
               ) : (
-                <span className={badge.badge}>{period.name}</span>
+                <span className={badge.badge} title={period.name} data-card-period="">
+                  {period.name}
+                </span>
               )
             ) : null}
           </p>
