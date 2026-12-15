@@ -6,6 +6,9 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // Statik dosyalar ve görseller hariç tüm isteklerde çalışır.
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)"],
+  // Statik dosyalar, görseller ve Service Worker betiği hariç tüm isteklerde çalışır (sw.js
+  // yönlendirilirse tarayıcının güncelleme kontrolü sessizce başarısız olur).
+  matcher: [
+    "/((?!_next/static|_next/image|favicon.ico|sw\\.js$|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
+  ],
 };

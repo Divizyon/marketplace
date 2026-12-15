@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { UnrecognizedActionError } from "next/dist/client/components/unrecognized-action-error";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { StageData, StageProduct } from "../queries";
 import type { StageStatus } from "../stage-sync";
@@ -24,7 +25,14 @@ vi.mock("../presentation-actions", () => ({
   save_presentation_end: end,
   get_public_status: public_status,
 }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
+vi.mock("next/navigation", async () => ({
+  useRouter: () => ({ push }),
+  unstable_isUnrecognizedActionError: (
+    await vi.importActual<typeof import("next/dist/client/components/unrecognized-action-error")>(
+      "next/dist/client/components/unrecognized-action-error",
+    )
+  ).unstable_isUnrecognizedActionError,
+}));
 
 const posted: unknown[] = [];
 class FakeChannel {
@@ -104,6 +112,7 @@ function data(status: SelectionStatus = "published"): StageData {
       },
     },
     selection_link: status === "published" ? LINK : null,
+    viewer_id: "u1",
   };
 }
 
@@ -358,8 +367,9 @@ describe("Sunum koruması (US-4.2.5)", () => {
     const d = data();
     d.presentation = { ...d.presentation, version: "v7" };
     localStorage.setItem(
-      "presentation:s1",
+      "presentation:u1:s1",
       JSON.stringify({
+        saved_at: Date.now(),
         state: { ...d.presentation.state, phase: "live", current_product_id: "p2" },
         version: "v7",
         pending: { phase: "live", product_id: "p2" },
@@ -370,6 +380,46 @@ describe("Sunum koruması (US-4.2.5)", () => {
     await act(async () => {});
     expect(visible("Ürün 2")).toBe(true);
     expect(save).toHaveBeenCalledWith("s1", "v7", "live", "p2");
+  });
+
+  it("internetsiz yenilemede sayfa kopyası eski sürümle gelir; daha yeni yerel kayıt kazanır (T-107)", async () => {
+    const d = data();
+    d.presentation = { ...d.presentation, version: "2026-12-14T10:00:00.000+00:00" };
+    localStorage.setItem(
+      "presentation:u1:s1",
+      JSON.stringify({
+        saved_at: Date.now(),
+        state: { ...d.presentation.state, phase: "live", current_product_id: "p3" },
+        version: "2026-12-14T10:05:00.000+00:00",
+        pending: { phase: "live", product_id: "p3" },
+      }),
+    );
+    start.mockResolvedValue({
+      ok: true,
+      snapshot: { version: "2026-12-14T10:05:00.000+00:00", started_at: null, state: {} },
+    });
+    render(<PresentationStage data={d} />);
+    await act(async () => {});
+    expect(visible("Ürün 3")).toBe(true);
+    expect(save).toHaveBeenCalledWith("s1", "2026-12-14T10:05:00.000+00:00", "live", "p3");
+  });
+
+  it("başka kullanıcının yerel kaydı okunmaz ve silinir (T-107)", async () => {
+    const d = data();
+    d.presentation = { ...d.presentation, version: "v7" };
+    localStorage.setItem(
+      "presentation:u2:s1",
+      JSON.stringify({
+        saved_at: Date.now(),
+        state: { ...d.presentation.state, phase: "live", current_product_id: "p2" },
+        version: "v7",
+        pending: null,
+      }),
+    );
+    render(<PresentationStage data={d} />);
+    await act(async () => {});
+    expect(visible("Ürün 2")).toBe(false);
+    expect(localStorage.getItem("presentation:u2:s1")).toBeNull();
   });
 
   it("çevrimdışı bitirilen sunum yeniden açılınca bekleyen bitiş yazılır, açılış ekranıyla yeni koşu başlar", async () => {
@@ -395,7 +445,7 @@ describe("Sunum koruması (US-4.2.5)", () => {
     await act(async () => {});
     expect(visible("Açılış")).toBe(true);
     expect(end).toHaveBeenCalledWith("s1", "v2");
-    expect(JSON.parse(localStorage.getItem("presentation:s1")!).state.phase).toBe("opening");
+    expect(JSON.parse(localStorage.getItem("presentation:u1:s1")!).state.phase).toBe("opening");
   });
 
   /** Yerel kayıt bitmiş, DB canlı (bitiş hiç gitmedi): açılışta önce bitiş yazılır. */
@@ -407,8 +457,9 @@ describe("Sunum koruması (US-4.2.5)", () => {
       state: { ...d.presentation.state, phase: "live", current_product_id: "p2" },
     };
     localStorage.setItem(
-      "presentation:s1",
+      "presentation:u1:s1",
       JSON.stringify({
+        saved_at: Date.now(),
         state: { ...d.presentation.state, phase: "ended", current_product_id: null },
         version: "v7",
         pending: null,
@@ -485,8 +536,9 @@ describe("Sunum koruması (US-4.2.5)", () => {
       state: { ...d.presentation.state, phase: "live", current_product_id: "p3" },
     };
     localStorage.setItem(
-      "presentation:s1",
+      "presentation:u1:s1",
       JSON.stringify({
+        saved_at: Date.now(),
         state: { ...d.presentation.state, phase: "ended", current_product_id: null },
         version: "v7",
         pending: null,
@@ -506,8 +558,9 @@ describe("Sunum koruması (US-4.2.5)", () => {
       state: { ...d.presentation.state, phase: "live", current_product_id: "p3" },
     };
     localStorage.setItem(
-      "presentation:s1",
+      "presentation:u1:s1",
       JSON.stringify({
+        saved_at: Date.now(),
         state: { ...d.presentation.state, current_product_id: "p1" },
         version: "v7",
         pending: null,
@@ -572,5 +625,87 @@ describe("Sunum koruması (US-4.2.5)", () => {
     key("ArrowLeft");
     key("ArrowRight");
     expect(visible("Ürün 3")).toBe(true);
+  });
+});
+
+describe("sayfa sunucudan farklı bir build'den: ör. deploy öncesi internetsiz kopya (T-107)", () => {
+  const unrecognized = () => new UnrecognizedActionError('Server Action "x" was not found');
+  const FLAG = "presentation-reload:s1";
+  const stored = () => JSON.parse(localStorage.getItem("presentation:u1:s1")!);
+  const tick = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
+
+  beforeEach(() => sessionStorage.clear());
+  afterEach(() => vi.restoreAllMocks());
+
+  async function stale_write() {
+    vi.useFakeTimers();
+    render(<PresentationStage data={data()} />);
+    await tick(0);
+    save.mockClear().mockRejectedValue(unrecognized());
+    key("ArrowRight");
+    await tick(RETRY_MS * 3);
+  }
+
+  it("eylem tanınmazsa tekrar denenmez, geçişler yerelde birikir, sayfa bir kez yenilenir", async () => {
+    await stale_write();
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(sessionStorage.getItem(FLAG)).toBe("1");
+    key("ArrowRight");
+    await tick(RETRY_MS * 3);
+    expect(save).toHaveBeenCalledTimes(1);
+    const { state, pending } = stored();
+    expect(pending).toEqual({ phase: "live", product_id: state.current_product_id });
+  });
+
+  it("yenilemeden sonra da eski sayfa gelirse yeniden yenilenmez, sunucu görünümü uyarılır (döngü yok)", async () => {
+    sessionStorage.setItem(FLAG, "1");
+    vi.useFakeTimers();
+    start.mockRejectedValue(unrecognized());
+    render(<PresentationStage data={data()} />);
+    await tick(RETRY_MS * 3);
+    expect(start).toHaveBeenCalledTimes(1);
+    expect(sessionStorage.getItem(FLAG)).toBe("1");
+    expect(last_status().warnings).toContain(
+      "Sayfa güncel değil; geçişler kaydedilmiyor. Sayfayı yenileyin.",
+    );
+  });
+
+  it("yenilemeden sonra güncel sayfa yerel kaydı geri yükler, bekleyen yazımı yazar, korumayı kaldırır", async () => {
+    sessionStorage.setItem(FLAG, "1");
+    const d = data();
+    d.presentation = { ...d.presentation, version: "v1" };
+    localStorage.setItem(
+      "presentation:u1:s1",
+      JSON.stringify({
+        saved_at: Date.now(),
+        state: { ...d.presentation.state, phase: "live", current_product_id: "p2" },
+        version: "v1",
+        pending: { phase: "live", product_id: "p2" },
+      }),
+    );
+    render(<PresentationStage data={d} />);
+    await act(async () => {});
+    expect(visible("Ürün 2")).toBe(true);
+    expect(save).toHaveBeenCalledWith("s1", "v1", "live", "p2");
+    expect(sessionStorage.getItem(FLAG)).toBeNull();
+  });
+
+  it("Sunumu bitir eylemi tanınmazsa sayfa yenilenmez, seçki detayına dönülür", async () => {
+    render(<PresentationStage data={data()} />);
+    await act(async () => {});
+    end.mockRejectedValue(unrecognized());
+    await act(
+      async () => void fireEvent.click(screen.getByRole("button", { name: "Sunumu bitir" })),
+    );
+    expect(sessionStorage.getItem(FLAG)).toBeNull();
+    expect(push).toHaveBeenCalledWith("/review/selections/s1");
+    expect(stored().state.phase).toBe("ended");
+  });
+
+  it("internet yokken aynı hata gelse de yenilenmez, olağan tekrar sürer", async () => {
+    vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    await stale_write();
+    expect(save.mock.calls.length).toBeGreaterThan(1);
+    expect(sessionStorage.getItem(FLAG)).toBeNull();
   });
 });

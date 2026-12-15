@@ -20,6 +20,7 @@ import {
   type StageStatus,
 } from "../stage-sync";
 import type { PresentationState } from "../types";
+import { PresentationOfflineCache } from "./PresentationOfflineCache";
 import styles from "./PresenterView.module.css";
 
 /** Sahne bu sürede cevap vermezse "Sahne penceresi açık değil" gösterilir. */
@@ -116,6 +117,11 @@ export function PresenterView({ data }: { data: PresenterData }) {
 
   return (
     <div className={`${layout.stack_loose} ${styles.presenter}`}>
+      <PresentationOfflineCache
+        selection_id={selection.id}
+        viewer_id={data.viewer_id}
+        published={selection.status === "published"}
+      />
       <header className={styles.header}>
         <h1 className={styles.title}>{selection.title}</h1>
         <dl className={styles.facts}>

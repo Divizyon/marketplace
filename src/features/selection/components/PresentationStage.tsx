@@ -1,6 +1,6 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { unstable_isUnrecognizedActionError, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { formatDate } from "@/shared/format";
 import { Button } from "@/shared/ui/Button";
@@ -31,6 +31,7 @@ import {
   type StageStatus,
 } from "../stage-sync";
 import type { PresentationState } from "../types";
+import { PresentationOfflineCache } from "./PresentationOfflineCache";
 import styles from "./PresentationStage.module.css";
 import { StageCover } from "./StageCover";
 import { StageProductQr } from "./StageProductQr";
@@ -53,6 +54,27 @@ type KeyboardLock = { lock(codes: string[]): Promise<void>; unlock(): void };
 
 function keyboard(): KeyboardLock | undefined {
   return (navigator as Navigator & { keyboard?: KeyboardLock }).keyboard;
+}
+
+/** Yeni build'e geçmek için yenileme sekme başına bir kez: döngü olmaz (sessionStorage). */
+const reload_key = (selection_id: string) => `presentation-reload:${selection_id}`;
+
+function reload_once(selection_id: string): boolean {
+  try {
+    if (sessionStorage.getItem(reload_key(selection_id))) return false;
+    sessionStorage.setItem(reload_key(selection_id), "1");
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function forget_reload(selection_id: string) {
+  try {
+    sessionStorage.removeItem(reload_key(selection_id));
+  } catch {
+    // Depolama kapalı: koruma da yok.
+  }
 }
 
 function to_desired(state: PresentationState): Desired {
@@ -99,6 +121,8 @@ export function PresentationStage({ data }: { data: StageData }) {
   const halted = useRef(false);
   /** Bu sahnede bitirildi ama bitiş ağ yüzünden yazılamadı: ağ gelince yazılır. */
   const end_unsent = useRef(false);
+  /** Sayfa sunucudan farklı bir build'den: yazımlar durur, geçişler yerelde birikir (T-107). */
+  const outdated = useRef(false);
   const stale_retry = useRef<Desired | null>(null);
   const sending = useRef(false);
   const alive = useRef(true);
@@ -120,7 +144,7 @@ export function PresentationStage({ data }: { data: StageData }) {
       status: status.current,
     };
     channel.current?.postMessage(message);
-    save_local(selection.id, {
+    save_local(data.viewer_id, selection.id, {
       state: state_ref.current,
       version: version.current,
       pending: pending.current,
@@ -146,7 +170,7 @@ export function PresentationStage({ data }: { data: StageData }) {
   async function flush() {
     if (sending.current || !ready.current) return;
     sending.current = true;
-    while (pending.current && alive.current && !halted.current) {
+    while (pending.current && alive.current && !halted.current && !outdated.current) {
       const want = pending.current;
       let result;
       try {
@@ -156,7 +180,8 @@ export function PresentationStage({ data }: { data: StageData }) {
           want.phase,
           want.product_id,
         );
-      } catch {
+      } catch (error) {
+        if (stale_build(error)) break;
         if (status.current.online) set_status({ online: false });
         await sleep(RETRY_MS);
         continue;
@@ -255,7 +280,8 @@ export function PresentationStage({ data }: { data: StageData }) {
       let result;
       try {
         result = await save_presentation_start(selection.id, version.current);
-      } catch {
+      } catch (error) {
+        if (stale_build(error)) return;
         if (status.current.online) set_status({ online: false });
         await sleep(RETRY_MS);
         continue;
@@ -263,6 +289,7 @@ export function PresentationStage({ data }: { data: StageData }) {
       if (result.ok) {
         // Sahnede görünen durum korunur; yeni koşuda da sıradaki yazım onu kayda geçirir.
         version.current = result.snapshot.version;
+        forget_reload(selection.id);
         set_status({ online: true, started_at: result.snapshot.started_at });
         ready.current = true;
         await flush();
@@ -293,9 +320,24 @@ export function PresentationStage({ data }: { data: StageData }) {
       end_unsent.current = false;
       return !result.ok && result.reason === "rejected" ? "rejected" : "done";
     } catch {
+      // Farklı build'de de yenilenmez: "Sunumu bitir" sayfadan çıkar; bitiş açılışta yeniden yazılır.
       end_unsent.current = true;
       return "failed";
     }
+  }
+
+  /**
+   * Sayfa sunucudakinden farklı bir build'den (ör. deploy'dan önce alınmış internetsiz kopya):
+   * eylem kimliği tanınmaz, tekrar denemek boşunadır. Yazımlar durur, bekleyen yazım localStorage'da
+   * kalır; sayfa bir kez yenilenir ve güncel sayfa yerel kaydı `resume_from` ile geri yükler.
+   */
+  function stale_build(error: unknown): boolean {
+    if (!unstable_isUnrecognizedActionError(error) || !navigator.onLine) return false;
+    outdated.current = true;
+    publish();
+    if (reload_once(selection.id)) window.location.reload();
+    else warn("Sayfa güncel değil; geçişler kaydedilmiyor. Sayfayı yenileyin.");
+    return true;
   }
 
   async function finish() {
@@ -349,7 +391,7 @@ export function PresentationStage({ data }: { data: StageData }) {
     const closed = () => channel.current?.postMessage({ type: "closed" } satisfies StageMessage);
     window.addEventListener("pagehide", closed);
     // Yenilemede ya da yeniden açılışta: yerel kayıt DB sürümüne dayanıyorsa kaldığı yerden.
-    const local = resume_from(load_local(selection.id), data.presentation.version);
+    const local = resume_from(load_local(data.viewer_id, selection.id), data.presentation.version);
     // Yerel kayıt bitmişse bitiş DB'ye hiç gitmemiştir: geri yüklenmez, yeni koşu açılışla başlar.
     const end_first = local?.state.phase === "ended";
     const restored = end_first
@@ -391,6 +433,7 @@ export function PresentationStage({ data }: { data: StageData }) {
     let cancelled = false;
     let urls: (string | null)[] = [];
     void preload_covers(
+      data.viewer_id,
       selection.id,
       deck.map((p) => ({ product_id: p.product_id, url: p.cover_url })),
     ).then((map) => {
@@ -466,6 +509,11 @@ export function PresentationStage({ data }: { data: StageData }) {
 
   return (
     <div className={`${styles.stage} ${active ? "" : styles.idle}`} data-testid="stage">
+      <PresentationOfflineCache
+        selection_id={selection.id}
+        viewer_id={data.viewer_id}
+        published={selection.status === "published"}
+      />
       <section className={styles.slide} hidden={slide.kind !== "opening"} aria-label="Açılış">
         <h1 className={styles.title}>{selection.title}</h1>
         <p className={styles.lead}>{formatDate(selection.event_date)}</p>

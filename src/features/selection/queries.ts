@@ -1,6 +1,7 @@
 import "server-only";
 import { connection } from "next/server";
 import { requireProgramTeam } from "@/lib/auth/permissions";
+import { getSessionUser } from "@/lib/auth/session";
 import type { Json } from "@/lib/database.types";
 import { createClient } from "@/lib/supabase/server";
 import { signStorageKeys } from "@/shared/product-images/signed-urls";
@@ -61,6 +62,8 @@ export type StageData = {
   presentation: PresentationSnapshot;
   /** Kapanış ekranındaki seçki bağlantısı; yalnızca Yayında seçkide (AC-4.2.1-03). */
   selection_link: StageLink | null;
+  /** Giriş yapan kullanıcı: tarayıcıdaki kayıtlar ona bağlanır (T-107). */
+  viewer_id: string;
 };
 
 /** QR `?via=qr` taşır (kanal sayımı); ekranda yazan bağlantı işaretsizdir (elle yazılır). */
@@ -76,13 +79,15 @@ function stage_link(link: { url: string } | null): StageLink | null {
 const product_link = (origin: string, code: string | undefined) =>
   stage_link(code ? { url: `${origin}${SHORT_LINK_PATH(code)}` } : null);
 
-/** Sahne ve sunucu görünümünün ortak okuması: Elif'in seçki okumaları + sunum kaydı. */
+/** Sahne ve sunucu görünümünün ortak okuması: Elif'in seçki okumaları + sunum kaydı + kullanıcı. */
 async function read_stage_base(selection_id: string) {
-  const [detail, items, presentation] = await Promise.all([
+  const [detail, items, presentation, viewer] = await Promise.all([
     get_selection_detail(selection_id),
     list_selection_items(selection_id),
     createClient().then((db) => read_stage_presentation(db, selection_id)),
+    getSessionUser(),
   ]);
+  if (!viewer) return fail(READ_ERROR); // requireProgramTeam'den sonra oturum yoksa okunamaz say
   if (!detail.ok) return detail;
   if (!items.ok) return items;
   if (!presentation.ok) return presentation;
@@ -92,7 +97,12 @@ async function read_stage_base(selection_id: string) {
     product_id: item.product.id,
     is_public: !item.unpublished,
   }));
-  return ok({ selection: detail.data, products, presentation: presentation.data });
+  return ok({
+    selection: detail.data,
+    products,
+    presentation: presentation.data,
+    viewer_id: viewer.id,
+  });
 }
 
 /** QR'a kodlanan adres: `?via=qr` erişim sayacında QR kanalını ayırır (T-076). */
@@ -124,7 +134,7 @@ export async function get_stage_data(selection_id: string): Promise<Result<Stage
   const base = await read_stage_base(selection_id);
   if (!base.ok || !base.data) return base as Result<null>;
 
-  const { selection, products, presentation } = base.data;
+  const { selection, products, presentation, viewer_id } = base.data;
   const deck = build_deck(products);
   const [extras, selection_short_link, origin] = await Promise.all([
     createClient().then((db) =>
@@ -153,6 +163,7 @@ export async function get_stage_data(selection_id: string): Promise<Result<Stage
     blocked_reason: start_blocked_reason(selection, products),
     presentation,
     selection_link: stage_link(selection_short_link),
+    viewer_id,
   });
 }
 
@@ -160,12 +171,14 @@ export async function get_stage_data(selection_id: string): Promise<Result<Stage
 export type PresenterProduct = { product_id: string; name: string; note: string | null };
 
 export type PresenterData = {
-  selection: Pick<SelectionDetailData, "id" | "title">;
+  selection: Pick<SelectionDetailData, "id" | "title" | "status">;
   /** Sahnedeki sırayla aynı: vitrindeki ürünler, sunum sırasıyla. */
   deck: PresenterProduct[];
   /** Yayında olmadığı için sunuma alınmayan ürünlerin adları (AC-4.2.5-04). */
   excluded: string[];
   presentation: PresentationSnapshot;
+  /** Giriş yapan kullanıcı: tarayıcıdaki kayıtlar ona bağlanır (T-107). */
+  viewer_id: string;
 };
 
 /** Sunucu görünümü verisi (T-074). Yalnızca Program Ekibi. Notlar `list_selection_items`'tan. */
@@ -176,9 +189,9 @@ export async function get_presenter_data(
   if (!UUID_PATTERN.test(selection_id)) return ok(null);
   const base = await read_stage_base(selection_id);
   if (!base.ok || !base.data) return base as Result<null>;
-  const { selection, products, presentation } = base.data;
+  const { selection, products, presentation, viewer_id } = base.data;
   return ok({
-    selection: { id: selection.id, title: selection.title },
+    selection: { id: selection.id, title: selection.title, status: selection.status },
     deck: build_deck(products).map((p) => ({
       product_id: p.product_id,
       name: p.product.name,
@@ -186,6 +199,7 @@ export async function get_presenter_data(
     })),
     excluded: products.filter((p) => !p.is_public).map((p) => p.product.name),
     presentation,
+    viewer_id,
   });
 }
 
