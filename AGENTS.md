@@ -14,7 +14,7 @@ Marketplace ADR v8 repoda tutulmaz; ekibin Drive'ında **Marketplace Sprinti / 0
 
 - **Next.js 16, App Router.** Ayrı bir backend YOKTUR: yetki, ürün işlemleri, bağlantı kontrolü ve bildirimler Next.js sunucu kodundadır, zamanlanmış işler Supabase Edge Function'dadır.
 - **TypeScript**, **npm**, **Node 26 LTS** (`.nvmrc`).
-- **Supabase**, dört squad'ın ortak `dev` ve `demo` projeleri: Postgres, Auth, Storage. Erişim `@supabase/ssr` ile yapılır, ORM yoktur.
+- **Supabase**, dört squad'ın ortak tek projesi: Postgres, Auth, Storage. Erişim `@supabase/ssr` ile yapılır, ORM yoktur.
 - **Test:** Vitest + React Testing Library (unit), Playwright (e2e, S4'te CI'da çalışmaz).
 - **Lint/format:** ESLint (`eslint-config-next`) + Prettier.
 - **Görsel işleme:** `sharp`, yalnızca sunucuda (küçültme, EXIF temizliği, kapak kırpma; `docs/kararlar.md` · B-14).
@@ -193,7 +193,7 @@ Arayüz, stil, bileşen, renk, tipografi veya boşluk ile ilgili herhangi bir i�
 
 ### Git ve PR
 
-- Dal modeli `dev` / `main`'dir (`docs/kararlar.md` · D-01). Dalını `dev`'den aç, PR'ı `dev`'e aç. `dev` varsayılan dal ve entegrasyon dalıdır; her push'ta Vercel önizlemesi alır (sabit adres `marketplace-git-dev-divizyons-projects.vercel.app`). QA bu adreste sentetik veri kullanır. Önizleme ve demo geçici olarak aynı Supabase projesini kullanır. Ayrı ortam hedefi ADR v8 belgesinde kayıtlıdır. `main` demodur (Vercel production, `marketplace.divizyon.dev`). `main`'e yalnızca `dev` → `main` yayın PR'ı (`Yayın: YYYY-AA-GG`) gider; onu DevOps veya QA açar, Tech Lead merge eder. Ara dal ve `prod` dalı yoktur.
+- Dal modeli `dev` / `main`'dir (`docs/kararlar.md` · D-01). Dalını `dev`'den aç, PR'ı `dev`'e aç. `dev` varsayılan dal ve entegrasyon dalıdır; her push'ta Vercel önizlemesi alır (sabit adres `marketplace-git-dev-divizyons-projects.vercel.app`). QA bu adreste sentetik veri kullanır. Önizleme ve demo aynı Supabase projesini kullanır; ayrı ortam planlanmıyor. `main` demodur (Vercel production, `marketplace.divizyon.dev`). `main`'e yalnızca `dev` → `main` yayın PR'ı (`Yayın: YYYY-AA-GG`) gider; onu DevOps veya QA açar, Tech Lead merge eder. Ara dal ve `prod` dalı yoktur.
 - Acil düzeltme: `hotfix/CU-<clickup-id>-<kisa-ad>`, yine `dev`'den açılır ve `dev`'e gider. `main`'e doğrudan hotfix yok.
 - Dal adı: `feature/CU-<clickup-id>-<kisa-ad>`. Bu desenlerin dışında dal açılamaz (CI `pr-dal` denetler).
 - PR başlığı: `CU-<clickup-id>: Türkçe kısa açıklama`. CI bu formatı denetler, squash merge'de commit mesajı olur. Commit mesajları Türkçedir; dal içindekiler serbesttir.
@@ -216,7 +216,7 @@ Aşağıdakileri yapma. Görev bunlardan birini gerektiriyorsa dur ve kullanıc�
 **Teknoloji**
 - Pages Router kullanma. Ayrı API servisi veya backend oluşturma.
 - yarn veya pnpm kullanma.
-- Supabase CLI komutlarını çalıştırma. Yerelde Supabase çalıştırma. Lokal ve önizlemeyi hiçbir zaman `demo` projesine bağlama.
+- Supabase CLI komutlarını çalıştırma. Yerelde Supabase çalıştırma. Migration'ı kendin uygulama: Tech Lead `divizyon-veri` reposundaki `scripts/ci/dev-yayin.sh` ile uygular.
 
 **Güvenlik ve veri**
 - Kendi oturum, rol, ürün ekibi veya Ürün Sahibi kontrolünü yazma; `lib/auth`'u kullan.
