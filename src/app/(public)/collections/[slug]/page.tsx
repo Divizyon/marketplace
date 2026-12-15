@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { visit_channel } from "@/features/collection/access-channel";
 import { CollectionVisitTracker } from "@/features/collection/components/CollectionVisitTracker";
+import { CollectionShare } from "@/features/collection/components/CollectionShare";
 import { PublicCollectionView } from "@/features/collection/components/PublicCollectionView";
 import {
   get_public_collection,
@@ -44,13 +45,20 @@ async function CollectionContent({ params, searchParams }: PageProps) {
   const query = await searchParams;
   const page = await get_public_collection_page(collection.data.id, query);
   if (!page.ok) return <ErrorMessage message={page.error} />;
+  const { title, allow_embed } = collection.data;
   return (
     <CollectionVisitTracker
       collection_id={collection.data.id}
       channel={visit_channel(query.via)}
       products={page.data.products}
     >
-      <PublicCollectionView collection={collection.data} page={page.data} />
+      <PublicCollectionView
+        collection={collection.data}
+        page={page.data}
+        share={
+          <CollectionShare slug={collection.data.slug} title={title} allow_embed={allow_embed} />
+        }
+      />
     </CollectionVisitTracker>
   );
 }

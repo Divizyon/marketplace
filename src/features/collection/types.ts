@@ -129,6 +129,8 @@ export type CollectionDetail = CollectionPublication & {
   first_published_at: string | null;
   /** Koşullu yazmanın sürümü. */
   updated_at: string;
+  /** Gömme izni; varsayılan kapalı (T-131 · US-8.2.3). */
+  allow_embed: boolean;
 };
 
 /** Koleksiyondaki ya da eklenebilir ürün. Yalnızca vitrinde görünen ürünler döner. */
@@ -155,6 +157,18 @@ export type CollectionContents = {
 export type CollectionProductResult =
   | { ok: true; contents: CollectionContents }
   | { ok: false; error: string; contents?: CollectionContents };
+
+/** Gömme izninin yazımı; kayıttaki son değer ve koleksiyonun yeni sürümü döner. */
+export type CollectionEmbedResult =
+  { ok: true; allow_embed: boolean; updated_at: string } | { ok: false; error: string };
+
+export type CollectionPngResult = { ok: true; png_base64: string } | { ok: false; error: string };
+
+export const COLLECTION_EMBED_FAILED = "Gömme izni kaydedilemedi. Tekrar dene.";
+export const COLLECTION_CARD_UNAVAILABLE =
+  "Paylaşım kartı şu an indirilemiyor. Sayfayı yenileyip tekrar dene.";
+export const COLLECTION_QR_UNAVAILABLE =
+  "QR kodu şu an indirilemiyor. Sayfayı yenileyip tekrar dene.";
 
 export const COLLECTION_NO_ACCESS = "Bu işlem için Program Ekibi yetkisi gerekiyor.";
 export const COLLECTION_INVALID_FORM = "Form bilgisi geçersiz. Sayfayı yenileyip tekrar dene.";

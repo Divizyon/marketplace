@@ -8,3 +8,11 @@ export const PUBLIC_COLLECTION_PATH = (slug: string) => `/collections/${encodeUR
 
 /** Oluşturmadan sonra düzenleme ekranında aynı başlık uyarısı (`?same_title=1` · AC-8.1.1-04). */
 export const SAME_TITLE_PARAM = "same_title";
+
+/** Gömme görünümü (T-131 · US-8.2.3): başka sitelerin çerçevesinde açılan, betiksiz sayfa. */
+export const COLLECTION_EMBED_PATH = (slug: string) =>
+  `/embed/collections/${encodeURIComponent(slug)}`;
+
+/** Gömmedeki ürün kartı: ürün açılışını sayar, vitrindeki ürün sayfasına yönlendirir. */
+export const COLLECTION_EMBED_GO_PATH = (slug: string, product_id: string) =>
+  `${COLLECTION_EMBED_PATH(slug)}/go/${encodeURIComponent(product_id)}`;

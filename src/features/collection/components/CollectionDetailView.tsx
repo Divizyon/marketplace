@@ -13,6 +13,7 @@ import {
 } from "../types";
 import { SAME_TITLE_SAVED_WARNING } from "../warnings";
 import { CollectionAutomaticProducts } from "./CollectionAutomaticProducts";
+import { CollectionEmbedPermission } from "./CollectionEmbedPermission";
 import { CollectionForm } from "./CollectionForm";
 import { CollectionPublicationBadges } from "./CollectionList";
 import { CollectionProductsEditor } from "./CollectionProductsEditor";
@@ -107,6 +108,12 @@ export function CollectionDetailView({
           contents={contents}
         />
       )}
+
+      <CollectionEmbedPermission
+        collection_id={collection.id}
+        updated_at={collection.updated_at}
+        initial_allow_embed={collection.allow_embed}
+      />
     </CollectionVersionProvider>
   );
 }

@@ -26,6 +26,7 @@ import {
 } from "./schemas";
 import { collection_slug } from "./slug";
 import {
+  COLLECTION_EMBED_FAILED,
   COLLECTION_INVALID_FORM,
   COLLECTION_NO_ACCESS,
   COLLECTION_NOT_THEME,
@@ -39,6 +40,7 @@ import {
   CURATOR_NOTE_FAILED,
   CURATOR_NOTE_NOT_MEMBER,
   type CollectionDetail,
+  type CollectionEmbedResult,
   type CollectionFormState,
   type CollectionInput,
   type CollectionProduct,
@@ -372,4 +374,43 @@ async function write_curator_note(
   if (!inserted.error) return null;
   if (inserted.error.code === UNIQUE_VIOLATION) return CURATOR_NOTE_CHANGED;
   return error_message("curator_note.insert", inserted.error, CURATOR_NOTE_FAILED);
+}
+
+/**
+ * Gömme iznini açar ya da kapatır (T-131 · US-8.2.3). Yalnızca bu kolon, ekranın bildiği sürüme
+ * (`updated_at`) koşullu yazılır; istenen değer açıkça gelir. Kapatılınca gömmeler sonraki açılışta
+ * bilgilendirme gösterir.
+ */
+export async function set_collection_embed(
+  collection_id: string,
+  version: string,
+  allow_embed: boolean,
+): Promise<CollectionEmbedResult> {
+  if (!(await isProgramTeam())) return { ok: false, error: PROGRAM_TEAM_REQUIRED };
+  if (
+    !is_uuid(collection_id) ||
+    typeof version !== "string" ||
+    !is_timestamp(version) ||
+    typeof allow_embed !== "boolean"
+  ) {
+    return { ok: false, error: COLLECTION_INVALID_FORM };
+  }
+  const { data, error } = await (
+    await marketplace()
+  )
+    .from("collections")
+    .update({ allow_embed })
+    .eq("id", collection_id)
+    .eq("updated_at", version)
+    .select("allow_embed, updated_at")
+    .maybeSingle();
+  if (error) {
+    return {
+      ok: false,
+      error: error_message("collections.allow_embed", error, COLLECTION_EMBED_FAILED),
+    };
+  }
+  if (!data) return { ok: false, error: COLLECTION_STALE_ERROR };
+  revalidatePath(COLLECTION_PATH(collection_id));
+  return { ok: true, allow_embed: data.allow_embed, updated_at: data.updated_at };
 }

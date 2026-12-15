@@ -10,6 +10,7 @@ const actions = vi.hoisted(() => ({
   check_same_title: vi.fn(),
   create_collection: vi.fn(),
   update_collection: vi.fn(),
+  set_collection_embed: vi.fn(),
 }));
 vi.mock("../actions", () => actions);
 vi.mock("../status-actions", () => ({}));
@@ -34,6 +35,7 @@ const COLLECTION: CollectionDetail = {
   ends_on: null,
   is_featured: false,
   first_published_at: null,
+  allow_embed: false,
   updated_at: "2026-12-15T22:30:00+00:00",
 };
 

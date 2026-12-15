@@ -68,7 +68,7 @@ export async function get_collection(id: string): Promise<Result<CollectionDetai
     .schema("marketplace")
     .from("collections")
     .select(
-      "id, slug, title, description, story_markdown, kind, status, sprint_id, period_id, starts_on, ends_on, is_featured, first_published_at, updated_at",
+      "id, slug, title, description, story_markdown, kind, status, sprint_id, period_id, starts_on, ends_on, is_featured, allow_embed, first_published_at, updated_at",
     )
     .eq("id", id)
     .maybeSingle();

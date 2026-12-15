@@ -32,6 +32,7 @@ const DRAFT: CollectionDetail = {
   starts_on: null,
   ends_on: null,
   is_featured: false,
+  allow_embed: false,
   first_published_at: null,
   updated_at: "v1",
 };
