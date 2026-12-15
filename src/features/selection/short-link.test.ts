@@ -77,7 +77,21 @@ describe("follow_short_link (AC-4.3.1-02)", () => {
     expect(recorded()).toEqual([]);
   });
 
-  it("vitrinden kalkmış ürünün kodu 'Sayfa bulunamadı'ya gider, sayılmaz (AC-4.3.1-04 kısmi)", async () => {
+  it("Yayındaki seçkide vitrinden kalkmış ürünün kodu seçkiye dönüşlü 'Sayfa bulunamadı'ya gider, sayılmaz (AC-4.3.1-04)", async () => {
+    resolves({
+      kind: "product",
+      available: false,
+      selection_id: SELECTION_ID,
+      product_slug: null,
+    });
+    expect(await follow_short_link("HK2M3N7S", "qr")).toBe(
+      `/selections/unavailable?kind=product&selection=${SELECTION_ID}`,
+    );
+    expect(recorded()).toEqual([]);
+    expect(fake.called("public_products")).toHaveLength(0);
+  });
+
+  it("kapalı seçkideki ürünün kodu seçkisiz 'Sayfa bulunamadı'ya gider, sayılmaz", async () => {
     resolves({ kind: "product", available: false, selection_id: null, product_slug: null });
     expect(await follow_short_link("HK2M3N7S", null)).toBe("/selections/unavailable?kind=product");
     expect(recorded()).toEqual([]);

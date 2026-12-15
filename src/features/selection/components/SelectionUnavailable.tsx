@@ -5,7 +5,7 @@ import styles from "./LiveSelection.module.css";
 const MESSAGES = {
   unavailable: "Bu seçki şu anda erişime kapalı",
   not_found: "Seçki bulunamadı",
-  /** Vitrinden kalkmış ürünün kısa kodu (AC-4.3.1-04); seçkiye dönüş bilinmiyor. */
+  /** Vitrinden kalkmış ürünün kısa kodu, seçki Yayında değilken; Yayındaysa SelectionProductNotFound. */
   product: "Sayfa bulunamadı",
 } as const;
 

@@ -42,8 +42,8 @@ export async function get_short_link_for_selection(
 }
 
 /**
- * `resolve_selection_short_code` dönüşü. `available` false ise (kapalı seçki ya da vitrinden kalkmış
- * ürün) `selection_id` ve `product_slug` null'dır.
+ * `resolve_selection_short_code` dönüşü. `available` false ise `product_slug` null'dır;
+ * `selection_id` yalnızca seçki Yayında ama ürün vitrinden kalkmışsa doludur (T-097).
  */
 export type ShortCodeResolution = {
   kind: "selection" | "product";
@@ -107,8 +107,9 @@ export function access_channel(via: string | null): AccessChannel {
  * `/s/<kod>` açılınca gidilecek adres (AC-4.3.1-02). Sayım yalnızca açık kodda yapılır.
  * - Seçki kodu → `/selections/<id>`; seçki ziyareti sayılır (ürünsüz).
  * - Ürün kodu → `/showcase/<slug>?selection=<id>`; ürün id'si vitrinden slug ile bulunur.
- * - Kapalı seçki ya da vitrinden kalkmış ürün → erişime kapalı ekranı (ürün kodunda "Sayfa
- *   bulunamadı"); çözümleyici bu kodlarda seçki kimliği döndürmez.
+ * - Yayındaki seçkide vitrinden kalkmış ürün → "Sayfa bulunamadı", seçkiye dönüşle (AC-4.3.1-04).
+ * - Kapalı seçki → erişime kapalı ekranı (ürün kodunda seçkiye dönüşsüz "Sayfa bulunamadı");
+ *   çözümleyici bu kodlarda seçki kimliği döndürmez.
  * - Bilinmeyen ya da biçimsiz kod → `/selections/<kod>`: kimlik biçiminde olmadığı için "Seçki bulunamadı".
  * Küçük harf ve baştaki/sondaki boşluk önemsizdir.
  */
@@ -120,11 +121,12 @@ export async function follow_short_link(raw_code: string, via: string | null): P
   const db = await createClient();
   const target = await resolve_short_code(db, code);
   if (!target) return not_found;
-  if (!target.available || !target.selection_id) {
-    return target.kind === "product"
-      ? `${SELECTION_UNAVAILABLE_PATH}?kind=product`
-      : SELECTION_UNAVAILABLE_PATH;
+  if (target.kind === "product" && !target.available) {
+    // Seçki Yayındaysa çözümleyici kimliğini yine döndürür (T-097, divizyon-veri #256).
+    const back = target.selection_id ? `&selection=${target.selection_id}` : "";
+    return `${SELECTION_UNAVAILABLE_PATH}?kind=product${back}`;
   }
+  if (!target.available || !target.selection_id) return SELECTION_UNAVAILABLE_PATH;
 
   const channel = access_channel(via);
   if (target.kind === "selection" || !target.product_slug) {
