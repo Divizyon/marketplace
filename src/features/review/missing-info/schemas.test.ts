@@ -14,6 +14,7 @@ import {
 const PRODUCT_1 = "00000000-0000-4000-8000-000000000001";
 const PRODUCT_2 = "00000000-0000-4000-8000-000000000002";
 const TEAM_ID = "00000000-0000-4000-8000-0000000000aa";
+const PERIOD_ID = "00000000-0000-4000-8000-0000000000b1";
 
 describe("canAssignMaturity", () => {
   it("yalnızca pasif ekip (is_active: false) için true döner", () => {
@@ -63,7 +64,34 @@ describe("parseFillMissingInfoInput", () => {
         team_id: TEAM_ID,
         sprint_id: 12,
         maturity: "beta",
+        period_id: null,
       },
+    });
+  });
+
+  it("yalnız dönem verilen girdiyi kabul eder (AC-5.2.3-01)", () => {
+    expect(
+      parseFillMissingInfoInput({
+        product_ids: [PRODUCT_1, PRODUCT_2],
+        period_id: ` ${PERIOD_ID} `,
+      }),
+    ).toEqual({
+      ok: true,
+      data: {
+        product_ids: [PRODUCT_1, PRODUCT_2],
+        team_id: null,
+        sprint_id: null,
+        maturity: null,
+        period_id: PERIOD_ID,
+      },
+    });
+  });
+
+  it("geçersiz dönem seçimini reddeder", () => {
+    expect(parseFillMissingInfoInput({ product_ids: [PRODUCT_1], period_id: "2026" })).toEqual({
+      ok: false,
+      error: "Dönem seçimi geçersiz.",
+      fieldErrors: { period_id: "Dönem seçimi geçersiz." },
     });
   });
 
@@ -74,10 +102,11 @@ describe("parseFillMissingInfoInput", () => {
         team_id: "",
         sprint_id: null,
         maturity: undefined,
+        period_id: "",
       }),
     ).toEqual({
       ok: false,
-      error: "En az bir alan seçilmelidir: ekip, sprint veya olgunluk.",
+      error: "En az bir alan seçilmelidir: ekip, sprint, dönem veya olgunluk.",
     });
   });
 

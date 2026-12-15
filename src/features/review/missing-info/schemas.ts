@@ -1,6 +1,7 @@
 import { MATURITY_LABELS, type Maturity } from "@/shared/product-status";
 import {
   MISSING_FIELD_KINDS,
+  AT_LEAST_ONE_FIELD_ERROR,
   type FillMissingInfoFieldErrors,
   type MissingFieldKind,
   type MissingInfoFilter,
@@ -15,6 +16,8 @@ export type FillMissingInfoInput = {
   team_id: string | null;
   sprint_id: number | null;
   maturity: Maturity | null;
+  /** Dönem (AC-5.2.3-01). Dönemi dolu ürünlerde sunucu atlar (ekip kalıbı). */
+  period_id: string | null;
 };
 
 export type ParseFillMissingInfoResult =
@@ -86,7 +89,7 @@ function parseOptionalMaturity(
 
 /**
  * Tekli veya toplu eksik bilgi atama girdisini doğrular (`fill_product_missing_info` ile uyumlu).
- * 1–200 benzersiz ürün UUID'si ve en az bir alan (`team_id`, `sprint_id`, `maturity`) gerekir.
+ * 1–200 benzersiz ürün UUID'si ve en az bir alan (`team_id`, `sprint_id`, `period_id`, `maturity`) gerekir.
  */
 export function parseFillMissingInfoInput(raw: unknown): ParseFillMissingInfoResult {
   if (!raw || typeof raw !== "object") {
@@ -133,12 +136,16 @@ export function parseFillMissingInfoInput(raw: unknown): ParseFillMissingInfoRes
   const maturity = parseOptionalMaturity(record.maturity);
   if (!maturity.ok) fieldErrors.maturity = maturity.error;
 
+  const period = parseOptionalUuid(record.period_id, "Dönem seçimi");
+  if (!period.ok) fieldErrors.period_id = period.error;
+
   if (Object.keys(fieldErrors).length > 0) {
     const firstError =
       fieldErrors.product_ids ??
       fieldErrors.team_id ??
       fieldErrors.sprint_id ??
       fieldErrors.maturity ??
+      fieldErrors.period_id ??
       "Girdi geçersiz.";
     return { ok: false, error: firstError, fieldErrors };
   }
@@ -146,12 +153,10 @@ export function parseFillMissingInfoInput(raw: unknown): ParseFillMissingInfoRes
   const team_id = team.ok ? team.value : null;
   const sprint_id = sprint.ok ? sprint.value : null;
   const maturityValue = maturity.ok ? maturity.value : null;
+  const period_id = period.ok ? period.value : null;
 
-  if (team_id === null && sprint_id === null && maturityValue === null) {
-    return {
-      ok: false,
-      error: "En az bir alan seçilmelidir: ekip, sprint veya olgunluk.",
-    };
+  if (team_id === null && sprint_id === null && maturityValue === null && period_id === null) {
+    return { ok: false, error: AT_LEAST_ONE_FIELD_ERROR };
   }
 
   return {
@@ -161,6 +166,7 @@ export function parseFillMissingInfoInput(raw: unknown): ParseFillMissingInfoRes
       team_id,
       sprint_id,
       maturity: maturityValue,
+      period_id,
     },
   };
 }
