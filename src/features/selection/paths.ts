@@ -21,7 +21,7 @@ export const SHORT_LINK_PATH = (code: string) => `/s/${code}`;
 export const SELECTION_GO_PATH = (selection_id: string, product_id: string) =>
   `/selections/${selection_id}/go/${product_id}`;
 
-/** Kapalı ya da vitrinden kalkmış kodun açıldığı ekran (çözümleyici bu kodlarda kimlik döndürmez). */
+/** Kapalı seçkinin ya da vitrinden kalkmış ürünün kodunun açıldığı ekran (T-097: seçkiye dönüş). */
 export const SELECTION_UNAVAILABLE_PATH = "/selections/unavailable";
 
 /** Seçkinin canlı durumu (izleyici yoklaması). */
