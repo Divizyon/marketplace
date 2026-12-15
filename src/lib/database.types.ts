@@ -93,6 +93,396 @@ export type Database = {
         }
         Relationships: []
       }
+      collection_activity_log: {
+        Row: {
+          action: string
+          actor_id: string | null
+          collection_id: string
+          created_at: string
+          entity: string
+          id: number
+          new_status: string | null
+          previous_status: string | null
+          product_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          actor_id?: string | null
+          collection_id: string
+          created_at?: string
+          entity: string
+          id?: never
+          new_status?: string | null
+          previous_status?: string | null
+          product_id?: string | null
+        }
+        Update: {
+          action?: string
+          actor_id?: string | null
+          collection_id?: string
+          created_at?: string
+          entity?: string
+          id?: never
+          new_status?: string | null
+          previous_status?: string | null
+          product_id?: string | null
+        }
+        Relationships: []
+      }
+      collection_daily_stats: {
+        Row: {
+          channel: string
+          collection_id: string
+          day: string
+          views: number
+        }
+        ComputedFields: never
+        Insert: {
+          channel: string
+          collection_id: string
+          day: string
+          views: number
+        }
+        Update: {
+          channel?: string
+          collection_id?: string
+          day?: string
+          views?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "collection_daily_stats_collection_id_fkey"
+            columns: ["collection_id"]
+            isOneToOne: false
+            referencedRelation: "collections"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "collection_daily_stats_collection_id_fkey"
+            columns: ["collection_id"]
+            isOneToOne: false
+            referencedRelation: "public_collections"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      collection_product_daily_stats: {
+        Row: {
+          clicks: number
+          collection_id: string
+          day: string
+          product_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          clicks: number
+          collection_id: string
+          day: string
+          product_id: string
+        }
+        Update: {
+          clicks?: number
+          collection_id?: string
+          day?: string
+          product_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "collection_product_daily_stats_collection_id_fkey"
+            columns: ["collection_id"]
+            isOneToOne: false
+            referencedRelation: "collections"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "collection_product_daily_stats_collection_id_fkey"
+            columns: ["collection_id"]
+            isOneToOne: false
+            referencedRelation: "public_collections"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "collection_product_daily_stats_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "pizle_marketplace_v1"
+            referencedColumns: ["product_id"]
+          },
+          {
+            foreignKeyName: "collection_product_daily_stats_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "collection_product_daily_stats_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "public_products"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      collection_products: {
+        Row: {
+          collection_id: string
+          curator_note: string | null
+          is_excluded: boolean
+          is_pinned: boolean
+          position: number | null
+          product_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          collection_id: string
+          curator_note?: string | null
+          is_excluded?: boolean
+          is_pinned?: boolean
+          position?: number | null
+          product_id: string
+        }
+        Update: {
+          collection_id?: string
+          curator_note?: string | null
+          is_excluded?: boolean
+          is_pinned?: boolean
+          position?: number | null
+          product_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "collection_products_collection_id_fkey"
+            columns: ["collection_id"]
+            isOneToOne: false
+            referencedRelation: "collections"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "collection_products_collection_id_fkey"
+            columns: ["collection_id"]
+            isOneToOne: false
+            referencedRelation: "public_collections"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "collection_products_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "pizle_marketplace_v1"
+            referencedColumns: ["product_id"]
+          },
+          {
+            foreignKeyName: "collection_products_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "collection_products_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "public_products"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      collection_rules: {
+        Row: {
+          category: string | null
+          collection_id: string
+          maturity: string | null
+          period_id: string | null
+          platform: string | null
+          sort_by: string
+          source: string | null
+          sprint_id: number | null
+          technology: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          category?: string | null
+          collection_id: string
+          maturity?: string | null
+          period_id?: string | null
+          platform?: string | null
+          sort_by?: string
+          source?: string | null
+          sprint_id?: number | null
+          technology?: string | null
+        }
+        Update: {
+          category?: string | null
+          collection_id?: string
+          maturity?: string | null
+          period_id?: string | null
+          platform?: string | null
+          sort_by?: string
+          source?: string | null
+          sprint_id?: number | null
+          technology?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "collection_rules_category_fkey"
+            columns: ["category"]
+            isOneToOne: false
+            referencedRelation: "categories"
+            referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "collection_rules_collection_id_fkey"
+            columns: ["collection_id"]
+            isOneToOne: true
+            referencedRelation: "collections"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "collection_rules_collection_id_fkey"
+            columns: ["collection_id"]
+            isOneToOne: true
+            referencedRelation: "public_collections"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "collection_rules_maturity_fkey"
+            columns: ["maturity"]
+            isOneToOne: false
+            referencedRelation: "maturity_levels"
+            referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "collection_rules_period_id_fkey"
+            columns: ["period_id"]
+            isOneToOne: false
+            referencedRelation: "periods"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "collection_rules_period_id_fkey"
+            columns: ["period_id"]
+            isOneToOne: false
+            referencedRelation: "public_periods"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "collection_rules_platform_fkey"
+            columns: ["platform"]
+            isOneToOne: false
+            referencedRelation: "platforms"
+            referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "collection_rules_source_fkey"
+            columns: ["source"]
+            isOneToOne: false
+            referencedRelation: "sources"
+            referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "collection_rules_sprint_id_fkey"
+            columns: ["sprint_id"]
+            isOneToOne: false
+            referencedRelation: "public_showcase_sprints"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "collection_rules_technology_fkey"
+            columns: ["technology"]
+            isOneToOne: false
+            referencedRelation: "technologies"
+            referencedColumns: ["code"]
+          },
+        ]
+      }
+      collections: {
+        Row: {
+          allow_embed: boolean
+          color_theme: string | null
+          cover_path: string | null
+          created_at: string
+          description: string | null
+          ends_on: string | null
+          first_published_at: string | null
+          id: string
+          is_featured: boolean
+          kind: string
+          period_id: string | null
+          slug: string
+          sprint_id: number | null
+          starts_on: string | null
+          status: string
+          story_markdown: string | null
+          title: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          allow_embed?: boolean
+          color_theme?: string | null
+          cover_path?: string | null
+          created_at?: string
+          description?: string | null
+          ends_on?: string | null
+          first_published_at?: string | null
+          id?: string
+          is_featured?: boolean
+          kind: string
+          period_id?: string | null
+          slug?: string
+          sprint_id?: number | null
+          starts_on?: string | null
+          status?: string
+          story_markdown?: string | null
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          allow_embed?: boolean
+          color_theme?: string | null
+          cover_path?: string | null
+          created_at?: string
+          description?: string | null
+          ends_on?: string | null
+          first_published_at?: string | null
+          id?: string
+          is_featured?: boolean
+          kind?: string
+          period_id?: string | null
+          slug?: string
+          sprint_id?: number | null
+          starts_on?: string | null
+          status?: string
+          story_markdown?: string | null
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "collections_period_id_fkey"
+            columns: ["period_id"]
+            isOneToOne: false
+            referencedRelation: "periods"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "collections_period_id_fkey"
+            columns: ["period_id"]
+            isOneToOne: false
+            referencedRelation: "public_periods"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "collections_sprint_id_fkey"
+            columns: ["sprint_id"]
+            isOneToOne: false
+            referencedRelation: "public_showcase_sprints"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       link_types: {
         Row: {
           code: string
@@ -202,6 +592,78 @@ export type Database = {
           position?: number
         }
         Relationships: []
+      }
+      product_guest_members: {
+        Row: {
+          created_at: string
+          full_name: string
+          id: string
+          matched_user_id: string | null
+          name_visibility_granted_at: string | null
+          name_visibility_granted_by: string | null
+          position: number
+          product_id: string
+          project_role: string | null
+          show_name_in_showcase: boolean
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          full_name: string
+          id?: string
+          matched_user_id?: string | null
+          name_visibility_granted_at?: string | null
+          name_visibility_granted_by?: string | null
+          position?: number
+          product_id: string
+          project_role?: string | null
+          show_name_in_showcase?: boolean
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          full_name?: string
+          id?: string
+          matched_user_id?: string | null
+          name_visibility_granted_at?: string | null
+          name_visibility_granted_by?: string | null
+          position?: number
+          product_id?: string
+          project_role?: string | null
+          show_name_in_showcase?: boolean
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "product_guest_members_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "pizle_marketplace_v1"
+            referencedColumns: ["product_id"]
+          },
+          {
+            foreignKeyName: "product_guest_members_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "product_guest_members_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "public_products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "product_guest_members_project_role_fkey"
+            columns: ["project_role"]
+            isOneToOne: false
+            referencedRelation: "project_roles"
+            referencedColumns: ["code"]
+          },
+        ]
       }
       product_images: {
         Row: {
@@ -1081,6 +1543,44 @@ export type Database = {
         }
         Relationships: []
       }
+      team_periods: {
+        Row: {
+          period_id: string
+          team_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          period_id: string
+          team_id: string
+        }
+        Update: {
+          period_id?: string
+          team_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "team_periods_period_id_fkey"
+            columns: ["period_id"]
+            isOneToOne: false
+            referencedRelation: "periods"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "team_periods_period_id_fkey"
+            columns: ["period_id"]
+            isOneToOne: false
+            referencedRelation: "public_periods"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "team_periods_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "teams"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       teams: {
         Row: {
           created_at: string
@@ -1130,6 +1630,17 @@ export type Database = {
       }
     }
     Views: {
+      collection_members: {
+        Row: {
+          collection_id: string | null
+          curator_note: string | null
+          position: number | null
+          product_id: string | null
+          product_status: string | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
       pizle_marketplace_maturity_history_v1: {
         Row: {
           changed_at: string | null
@@ -1230,6 +1741,63 @@ export type Database = {
           },
         ]
       }
+      public_collection_products: {
+        Row: {
+          collection_id: string | null
+          curator_note: string | null
+          position: number | null
+          product_id: string | null
+          product_status: string | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
+      public_collections: {
+        Row: {
+          allow_embed: boolean | null
+          color_theme: string | null
+          cover_path: string | null
+          description: string | null
+          ends_on: string | null
+          id: string | null
+          is_featured: boolean | null
+          kind: string | null
+          slug: string | null
+          starts_on: string | null
+          story_markdown: string | null
+          title: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          allow_embed?: boolean | null
+          color_theme?: string | null
+          cover_path?: string | null
+          description?: string | null
+          ends_on?: string | null
+          id?: string | null
+          is_featured?: boolean | null
+          kind?: string | null
+          slug?: string | null
+          starts_on?: string | null
+          story_markdown?: string | null
+          title?: string | null
+        }
+        Update: {
+          allow_embed?: boolean | null
+          color_theme?: string | null
+          cover_path?: string | null
+          description?: string | null
+          ends_on?: string | null
+          id?: string | null
+          is_featured?: boolean | null
+          kind?: string | null
+          slug?: string | null
+          starts_on?: string | null
+          story_markdown?: string | null
+          title?: string | null
+        }
+        Relationships: []
+      }
       public_periods: {
         Row: {
           ends_on: string | null
@@ -1328,33 +1896,12 @@ export type Database = {
       }
       public_product_members: {
         Row: {
+          display_name: string | null
           product_id: string | null
           role_label: string | null
         }
         ComputedFields: never
-        Relationships: [
-          {
-            foreignKeyName: "product_members_product_id_fkey"
-            columns: ["product_id"]
-            isOneToOne: false
-            referencedRelation: "pizle_marketplace_v1"
-            referencedColumns: ["product_id"]
-          },
-          {
-            foreignKeyName: "product_members_product_id_fkey"
-            columns: ["product_id"]
-            isOneToOne: false
-            referencedRelation: "products"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "product_members_product_id_fkey"
-            columns: ["product_id"]
-            isOneToOne: false
-            referencedRelation: "public_products"
-            referencedColumns: ["id"]
-          },
-        ]
+        Relationships: []
       }
       public_product_platforms: {
         Row: {
@@ -1449,52 +1996,11 @@ export type Database = {
           status: string | null
           summary: string | null
           support_email: string | null
+          team_name: string | null
           updated_at: string | null
           video_url: string | null
         }
         ComputedFields: never
-        Insert: {
-          category?: string | null
-          description?: string | null
-          id?: string | null
-          maturity?: string | null
-          name?: string | null
-          name_sort_tr?: never
-          partner_id?: string | null
-          period_id?: string | null
-          platform?: string | null
-          platforms?: never
-          published_at?: string | null
-          slug?: string | null
-          source?: string | null
-          sprint_id?: number | null
-          status?: string | null
-          summary?: string | null
-          support_email?: string | null
-          updated_at?: string | null
-          video_url?: string | null
-        }
-        Update: {
-          category?: string | null
-          description?: string | null
-          id?: string | null
-          maturity?: string | null
-          name?: string | null
-          name_sort_tr?: never
-          partner_id?: string | null
-          period_id?: string | null
-          platform?: string | null
-          platforms?: never
-          published_at?: string | null
-          slug?: string | null
-          source?: string | null
-          sprint_id?: number | null
-          status?: string | null
-          summary?: string | null
-          support_email?: string | null
-          updated_at?: string | null
-          video_url?: string | null
-        }
         Relationships: [
           {
             foreignKeyName: "products_category_fkey"
@@ -1669,6 +2175,15 @@ export type Database = {
         }
         Returns: string
       }
+      admin_transfer_product_ownership: {
+        Args: {
+          p_expected_updated_at?: string
+          p_matched_guest_member_id?: string
+          p_product_id: string
+          p_target_user_id: string
+        }
+        Returns: string
+      }
       apply_product_revision: {
         Args: { p_revision_id: string }
         Returns: undefined
@@ -1774,6 +2289,29 @@ export type Database = {
           updated_at: string
         }[]
       }
+      create_past_period_product: {
+        Args: {
+          p_category?: string
+          p_description?: string
+          p_maturity?: string
+          p_name: string
+          p_partner_id?: string
+          p_period_id?: string
+          p_platform?: string
+          p_slug?: string
+          p_source?: string
+          p_sprint_id?: number
+          p_summary?: string
+          p_support_email?: string
+          p_team_id?: string
+          p_technologies?: string[]
+          p_video_url?: string
+        }
+        Returns: {
+          id: string
+          updated_at: string
+        }[]
+      }
       create_period: {
         Args: { p_ends_on: string; p_name: string; p_starts_on: string }
         Returns: string
@@ -1790,14 +2328,28 @@ export type Database = {
           updated_at: string
         }[]
       }
+      create_team: {
+        Args: { p_is_active?: boolean; p_name: string; p_period_ids?: string[] }
+        Returns: {
+          already_exists: boolean
+          id: string
+          is_active: boolean
+          name: string
+        }[]
+      }
       delete_draft_product: {
         Args: { p_id: string; p_updated_at: string }
+        Returns: string
+      }
+      delete_past_period_draft: {
+        Args: { p_expected_updated_at: string; p_product_id: string }
         Returns: string
       }
       delete_period: {
         Args: { p_expected_updated_at: string; p_id: string }
         Returns: boolean
       }
+      delete_team: { Args: { p_team_id: string }; Returns: boolean }
       end_selection_presentation: {
         Args: { p_selection_id: string; p_updated_at: string }
         Returns: string
@@ -1805,6 +2357,7 @@ export type Database = {
       fill_product_missing_info: {
         Args: {
           p_maturity?: string
+          p_period_id?: string
           p_product_ids: string[]
           p_sprint_id?: number
           p_team_id?: string
@@ -1813,6 +2366,15 @@ export type Database = {
           product_id: string
           result: string
           updated_at: string
+        }[]
+      }
+      find_similar_products: {
+        Args: { p_exclude_product_id?: string; p_name: string }
+        Returns: {
+          id: string
+          name: string
+          slug: string
+          status: string
         }[]
       }
       generate_selection_short_code: {
@@ -1884,8 +2446,20 @@ export type Database = {
       }
       image_path_product_id: { Args: { p_name: string }; Returns: string }
       is_core_participant: { Args: { p_user_id: string }; Returns: boolean }
+      is_past_period_product: {
+        Args: { p_product_id: string }
+        Returns: boolean
+      }
       is_product_member: { Args: { p_product_id: string }; Returns: boolean }
       is_product_public: { Args: { p_product_id: string }; Returns: boolean }
+      is_product_team_passive: {
+        Args: { p_product_id: string }
+        Returns: boolean
+      }
+      is_program_managed_product: {
+        Args: { p_product_id: string }
+        Returns: boolean
+      }
       leave_product: { Args: { p_product_id: string }; Returns: undefined }
       list_active_participants: {
         Args: Record<PropertyKey, never>
@@ -1894,6 +2468,10 @@ export type Database = {
           name: string
           surname: string
         }[]
+      }
+      list_past_period_product_ids: {
+        Args: Record<PropertyKey, never>
+        Returns: string[]
       }
       list_periods: {
         Args: Record<PropertyKey, never>
@@ -1976,6 +2554,14 @@ export type Database = {
           updated_at: string
         }[]
       }
+      list_transfer_candidates: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          id: string
+          name: string
+          surname: string
+        }[]
+      }
       lock_editable_product_content: {
         Args: { p_product_id: string }
         Returns: boolean
@@ -1992,6 +2578,7 @@ export type Database = {
         Args: { p_changes: Json; p_product_id: string; p_require: boolean }
         Returns: Json
       }
+      normalize_team_name: { Args: { p_name: string }; Returns: string }
       period_for_date: { Args: { p_date: string }; Returns: string }
       period_name_key: { Args: { p_name: string }; Returns: string }
       product_review_return_status: {
@@ -2000,6 +2587,10 @@ export type Database = {
           p_published_at: string
           p_submitted_at: string
         }
+        Returns: string
+      }
+      publish_past_period_product: {
+        Args: { p_expected_updated_at: string; p_product_id: string }
         Returns: string
       }
       publish_product: {
@@ -2013,6 +2604,14 @@ export type Database = {
       publish_selection: {
         Args: { p_id: string; p_updated_at: string }
         Returns: string
+      }
+      record_collection_access: {
+        Args: {
+          p_channel?: string
+          p_collection_id: string
+          p_product_id?: string
+        }
+        Returns: boolean
       }
       record_link_check: {
         Args: {
@@ -2049,6 +2648,10 @@ export type Database = {
         }
         Returns: string
       }
+      remove_guest_member: {
+        Args: { p_guest_id: string; p_product_id: string }
+        Returns: boolean
+      }
       remove_product_member: {
         Args: { p_product_id: string; p_user_id: string }
         Returns: undefined
@@ -2060,6 +2663,10 @@ export type Database = {
           p_updated_at: string
         }
         Returns: string
+      }
+      reorder_guest_members: {
+        Args: { p_ordered_ids: string[]; p_product_id: string }
+        Returns: boolean
       }
       reorder_product_images: {
         Args: { p_ordered_ids: string[]; p_product_id: string }
@@ -2081,6 +2688,10 @@ export type Database = {
           product_slug: string
           selection_id: string
         }[]
+      }
+      revert_product_ownership_transfer: {
+        Args: { p_expected_updated_at: string; p_product_id: string }
+        Returns: string
       }
       revision_fields: { Args: Record<PropertyKey, never>; Returns: string[] }
       save_product_links: {
@@ -2104,6 +2715,10 @@ export type Database = {
         }[]
       }
       search_normalize: { Args: { p_text: string }; Returns: string }
+      set_guest_member_visibility: {
+        Args: { p_guest_id: string; p_product_id: string; p_show_name: boolean }
+        Returns: boolean
+      }
       set_product_maturity: {
         Args: { p_maturity: string; p_product_id: string; p_updated_at: string }
         Returns: string
@@ -2216,6 +2831,28 @@ export type Database = {
         }
         Returns: undefined
       }
+      update_past_period_product: {
+        Args: {
+          p_category?: string
+          p_description?: string
+          p_expected_updated_at: string
+          p_maturity?: string
+          p_name: string
+          p_partner_id?: string
+          p_period_id?: string
+          p_platform?: string
+          p_product_id: string
+          p_slug?: string
+          p_source?: string
+          p_sprint_id?: number
+          p_summary?: string
+          p_support_email?: string
+          p_team_id?: string
+          p_technologies?: string[]
+          p_video_url?: string
+        }
+        Returns: string
+      }
       update_period: {
         Args: {
           p_ends_on: string
@@ -2235,6 +2872,36 @@ export type Database = {
           p_updated_at: string
         }
         Returns: string
+      }
+      update_team: {
+        Args: {
+          p_is_active: boolean
+          p_name: string
+          p_period_ids?: string[]
+          p_team_id: string
+        }
+        Returns: {
+          conflict_team_id: string
+          conflict_team_name: string
+          id: string
+          is_active: boolean
+          name: string
+        }[]
+      }
+      upsert_guest_member: {
+        Args: {
+          p_full_name: string
+          p_guest_id?: string
+          p_product_id: string
+          p_project_role?: string
+        }
+        Returns: {
+          full_name: string
+          id: string
+          position: number
+          project_role: string
+          show_name_in_showcase: boolean
+        }[]
       }
       withdraw_product_revision: {
         Args: { p_revision_id: string }
@@ -2628,6 +3295,12 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      can_delete_avatar: { Args: { p_name: string }; Returns: boolean }
+      can_upload_avatar: { Args: { p_name: string }; Returns: boolean }
+      current_user_is_active: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       has_permission: {
         Args: { p_action: string; p_app: string; p_resource: string }
         Returns: boolean
