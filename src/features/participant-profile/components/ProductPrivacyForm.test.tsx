@@ -76,7 +76,7 @@ describe("ProductPrivacyForm (T-110)", () => {
     expect(action.mock.calls[0][1].get("hidden")).toBe("false");
   });
 
-  it("hata olursa mesaj gösterilir ve seçim geri döner", async () => {
+  it("hata ürün adıyla, o ürünün satırında gösterilir ve seçim geri döner", async () => {
     const action = vi.fn<SetProductHiddenAction>(async () => ({
       error: "Ürün ayarı kaydedilemedi. Birazdan tekrar dene.",
       product_id: PRODUCTS[0].product_id,
@@ -86,10 +86,12 @@ describe("ProductPrivacyForm (T-110)", () => {
 
     await userEvent.click(checkbox("Örnek Ürün"));
 
-    expect(
-      await screen.findByText("Ürün ayarı kaydedilemedi. Birazdan tekrar dene."),
-    ).toBeInTheDocument();
+    const message = "Örnek Ürün: Ürün ayarı kaydedilemedi. Birazdan tekrar dene.";
+    expect(await screen.findByRole("alert")).toHaveTextContent(message);
     expect(checkbox("Örnek Ürün")).not.toBeChecked();
+    expect(checkbox("Örnek Ürün")).toHaveAttribute("aria-invalid", "true");
+    expect(checkbox("Örnek Ürün")).toHaveAccessibleDescription(message);
+    expect(checkbox("Adsız taslak")).not.toHaveAttribute("aria-invalid");
   });
 
   it("ürün yoksa boş durum metni gösterilir", () => {
@@ -97,5 +99,22 @@ describe("ProductPrivacyForm (T-110)", () => {
 
     expect(screen.getByText(NO_PRODUCTS_TEXT)).toBeInTheDocument();
     expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+  });
+
+  it("kayıt sürerken odak kaybolmaz, ikinci seçim gönderilmez", async () => {
+    let resolve: (state: Awaited<ReturnType<SetProductHiddenAction>>) => void = () => {};
+    const action = vi.fn<SetProductHiddenAction>(() => new Promise((r) => (resolve = r)));
+    render(<ProductPrivacyForm products={PRODUCTS} action={action} />);
+
+    await userEvent.click(checkbox("Örnek Ürün"));
+    await waitFor(() => expect(checkbox("Örnek Ürün")).toHaveAttribute("aria-disabled", "true"));
+    expect(checkbox("Örnek Ürün")).not.toBeDisabled();
+    expect(checkbox("Örnek Ürün")).toHaveFocus();
+
+    await userEvent.click(checkbox("Adsız taslak"));
+    expect(action).toHaveBeenCalledTimes(1);
+
+    resolve({ success: true, product_id: PRODUCTS[0].product_id, hidden: true });
+    await waitFor(() => expect(checkbox("Örnek Ürün")).toHaveAttribute("aria-disabled", "false"));
   });
 });

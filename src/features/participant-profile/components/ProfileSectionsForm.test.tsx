@@ -116,4 +116,25 @@ describe("ProfileSectionsForm (T-110)", () => {
       "true",
     );
   });
+
+  it("kayıt sürerken odak kaybolmaz, ikinci seçim gönderilmez", async () => {
+    let resolve: (state: Awaited<ReturnType<SetProfileSectionAction>>) => void = () => {};
+    const action = vi.fn<SetProfileSectionAction>(() => new Promise((r) => (resolve = r)));
+    render(<ProfileSectionsForm sections={ALL_VISIBLE} action={action} />);
+
+    const hide = within(group("Fotoğraf")).getByRole("radio", { name: "Gizle" });
+    await userEvent.click(hide);
+    await waitFor(() => expect(hide).toHaveAttribute("aria-disabled", "true"));
+    expect(hide).not.toBeDisabled();
+    expect(hide).toHaveFocus();
+
+    await userEvent.click(
+      within(group("Yetkinlik rozetleri")).getByRole("radio", { name: "Gizle" }),
+    );
+    await userEvent.keyboard("{ArrowLeft}");
+    expect(action).toHaveBeenCalledTimes(1);
+
+    resolve({ success: true, section: "show_photo", visible: false });
+    await waitFor(() => expect(hide).toHaveAttribute("aria-disabled", "false"));
+  });
 });

@@ -124,4 +124,45 @@ describe("ProfileVisibilityForm (T-109)", () => {
     expect(dialog).toHaveAttribute("open");
     expect(dialog).toContainElement(screen.getByRole("alert"));
   });
+
+  it("kayıt sürerken odak kaybolmaz, ikinci tıklama gönderilmez", async () => {
+    let resolve: (state: Awaited<ReturnType<SetProfileVisibilityAction>>) => void = () => {};
+    const { action, user } = setup(true, () => new Promise((r) => (resolve = r)));
+    const checkbox = screen.getByRole("checkbox", { name: "Profilim herkese açık olsun" });
+
+    await user.click(checkbox);
+    await waitFor(() => expect(checkbox).toHaveAttribute("aria-disabled", "true"));
+    expect(checkbox).not.toBeDisabled();
+    expect(checkbox).toHaveFocus();
+
+    await user.click(checkbox);
+    expect(action).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("dialog", { hidden: true })).not.toHaveAttribute("open");
+
+    resolve({ success: true, is_public: false });
+    await waitFor(() => expect(checkbox).toHaveAttribute("aria-disabled", "false"));
+  });
+
+  it("onay penceresinde kayıt sürerken butonlar odaklanabilir kalır, Vazgeç kapatmaz", async () => {
+    let resolve: (state: Awaited<ReturnType<SetProfileVisibilityAction>>) => void = () => {};
+    const { action, user } = setup(false, () => new Promise((r) => (resolve = r)));
+    await user.click(screen.getByRole("checkbox", { name: "Profilim herkese açık olsun" }));
+    const confirm = screen.getByRole("button", { name: "Profilimi herkese aç" });
+
+    await user.click(confirm);
+    const saving = await screen.findByRole("button", { name: "Kaydediliyor…" });
+    expect(saving).toHaveAttribute("aria-disabled", "true");
+    expect(saving).not.toBeDisabled();
+    expect(saving).toHaveFocus();
+
+    await user.click(saving);
+    await user.click(screen.getByRole("button", { name: "Vazgeç" }));
+    expect(action).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("dialog", { name: "Profilini herkese aç" })).toHaveAttribute("open");
+
+    resolve({ success: true, is_public: true });
+    await waitFor(() =>
+      expect(screen.getByRole("dialog", { hidden: true })).not.toHaveAttribute("open"),
+    );
+  });
 });

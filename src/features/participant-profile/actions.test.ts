@@ -123,6 +123,72 @@ describe("setProfileVisibilityAction (T-109)", () => {
   });
 });
 
+describe("profil kaydının hata dalları (T-109/T-110 ortak)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    requireUser.mockResolvedValue({ id: USER_ID });
+  });
+
+  it("23505 sonrası yeniden deneme satır bulamazsa (no_row) genel hata döner", async () => {
+    updateProfileSettings.mockResolvedValue({ data: [], error: null });
+    insertProfileSettings.mockResolvedValue({ error: { code: "23505" } });
+
+    const state = await setProfileVisibilityAction({}, fd("true"));
+
+    expect(updateProfileSettings).toHaveBeenCalledTimes(2);
+    expect(state).toEqual({
+      error: "Profil görünürlüğü kaydedilemedi. Birazdan tekrar dene.",
+      is_public: true,
+    });
+    expect(console.error).toHaveBeenCalledWith(
+      "[participant-profile] profiles",
+      "update (retry)",
+      "no_row",
+    );
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
+
+  it("yeniden deneme güncellemesi hata verirse genel hata döner", async () => {
+    updateProfileSettings
+      .mockResolvedValueOnce({ data: [], error: null })
+      .mockResolvedValueOnce({ data: [], error: { code: "XX000" } });
+    insertProfileSettings.mockResolvedValue({ error: { code: "23505" } });
+
+    const state = await setProfileSectionAction({}, section_fd("show_photo", "false"));
+
+    expect(state.error).toBe("Bölüm ayarı kaydedilemedi. Birazdan tekrar dene.");
+  });
+
+  it("eklemede RLS reddi (42501) yetki hatası olarak döner", async () => {
+    updateProfileSettings.mockResolvedValue({ data: [], error: null });
+    insertProfileSettings.mockResolvedValue({ error: { code: "42501" } });
+
+    const state = await setProfileSectionAction({}, section_fd("show_badges", "false"));
+
+    expect(state).toEqual({
+      error: "Bu ayarı yalnızca profil sahibi değiştirebilir.",
+      section: "show_badges",
+      visible: false,
+    });
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
+
+  it("bölüm kaydında veritabanı hatası genel hata döner", async () => {
+    updateProfileSettings.mockResolvedValue({ data: [], error: { code: "XX000" } });
+
+    const state = await setProfileSectionAction({}, section_fd("show_timeline", "true"));
+
+    expect(state).toEqual({
+      error: "Bölüm ayarı kaydedilemedi. Birazdan tekrar dene.",
+      section: "show_timeline",
+      visible: true,
+    });
+    expect(insertProfileSettings).not.toHaveBeenCalled();
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
+});
+
 function section_fd(section: string, visible: string): FormData {
   const form_data = new FormData();
   form_data.set("section", section);
@@ -269,7 +335,43 @@ describe("setProductHiddenAction (T-110)", () => {
     expect(deleteHiddenProduct).not.toHaveBeenCalled();
   });
 
-  it("istemciden gelen user_id yok sayılır, product_members'a dokunulmaz (AC-7.2.2-03)", async () => {
+  it("eklemede RLS reddi (42501) yetki hatası olarak döner", async () => {
+    insertHiddenProduct.mockResolvedValue({ error: { code: "42501" } });
+
+    const state = await setProductHiddenAction({}, product_fd(PRODUCT_ID, "true"));
+
+    expect(state).toEqual({
+      error: "Bu ayarı yalnızca profil sahibi değiştirebilir.",
+      product_id: PRODUCT_ID,
+      hidden: true,
+    });
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
+
+  it("eklemede veritabanı hatası genel hata döner", async () => {
+    insertHiddenProduct.mockResolvedValue({ error: { code: "XX000" } });
+
+    const state = await setProductHiddenAction({}, product_fd(PRODUCT_ID, "true"));
+
+    expect(state.error).toBe("Ürün ayarı kaydedilemedi. Birazdan tekrar dene.");
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["42501", "Bu ayarı yalnızca profil sahibi değiştirebilir."],
+    ["XX000", "Ürün ayarı kaydedilemedi. Birazdan tekrar dene."],
+  ])("silmede %s hatası kullanıcıya doğru mesajla döner", async (code, message) => {
+    deleteHiddenProduct.mockResolvedValue({ error: { code } });
+
+    const state = await setProductHiddenAction({}, product_fd(PRODUCT_ID, "false"));
+
+    expect(state).toEqual({ error: message, product_id: PRODUCT_ID, hidden: false });
+    expect(isProductMember).not.toHaveBeenCalled();
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
+
+  // product_members'a yazılmadığını rpc.test.ts kanıtlar; burada yalnız kimin satırının yazıldığı.
+  it("istemciden gelen user_id yok sayılır, oturum kullanıcısının satırı silinir", async () => {
     deleteHiddenProduct.mockResolvedValue({ error: null });
     const form_data = product_fd(PRODUCT_ID, "false");
     form_data.set("user_id", "00000000-0000-4000-8000-000000000999");

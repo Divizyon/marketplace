@@ -31,7 +31,8 @@ const INITIAL_STATE: ProfileVisibilityState = {};
  * - Açmak: kutu hemen işaretlenmez; önce önizleme ve bilgilendirme penceresi açılır, onayla kaydedilir.
  * - Kapatmak: onay istemez, hemen kaydedilir.
  * Seçeneğin gerçek değeri sunucudan gelir (`data.is_public`); kayıt sürerken iyimser değer gösterilir,
- * hata olursa eski değere döner.
+ * hata olursa eski değere döner. Kayıt sürerken kontroller `disabled` değil `aria-disabled` olur:
+ * klavye odağı kaybolmaz, ikinci gönderim olay işleyicisinde engellenir.
  */
 export function ProfileVisibilityForm({
   data,
@@ -52,6 +53,7 @@ export function ProfileVisibilityForm({
   }, [state]);
 
   function save(next: boolean) {
+    if (pending) return;
     const form_data = new FormData();
     form_data.set("is_public", String(next));
     startTransition(() => {
@@ -61,6 +63,7 @@ export function ProfileVisibilityForm({
   }
 
   function onChange(event: ChangeEvent<HTMLInputElement>) {
+    if (pending) return;
     if (event.target.checked) {
       dialog.current?.showModal();
       return;
@@ -81,7 +84,7 @@ export function ProfileVisibilityForm({
             type="checkbox"
             name="is_public"
             checked={is_public}
-            disabled={pending}
+            aria-disabled={pending}
             aria-describedby={help_id}
             onChange={onChange}
           />
@@ -118,10 +121,16 @@ export function ProfileVisibilityForm({
           <ProfilePreview profile={data.preview.profile} products={data.preview.products} />
           {open_error ? <ErrorMessage message={open_error} /> : null}
           <div className={form.actions}>
-            <Button variant="primary" disabled={pending} onClick={() => save(true)}>
+            <Button variant="primary" aria-disabled={pending} onClick={() => save(true)}>
               {pending ? "Kaydediliyor…" : "Profilimi herkese aç"}
             </Button>
-            <Button variant="text" disabled={pending} onClick={() => dialog.current?.close()}>
+            <Button
+              variant="text"
+              aria-disabled={pending}
+              onClick={() => {
+                if (!pending) dialog.current?.close();
+              }}
+            >
               Vazgeç
             </Button>
           </div>

@@ -31,7 +31,8 @@ type Sections = Record<ProfileSection, boolean>;
 /**
  * Bölüm bazında Göster/Gizle (T-110 · AC-7.2.2-01/04). Her bölüm Göster | Gizle segment kontrolüdür
  * (radyo grubu: oklar, Home/End). Seçim anında kaydedilir; kayıt sürerken iyimser değer gösterilir,
- * hata olursa sunucudaki değere döner.
+ * hata olursa sunucudaki değere döner. Kayıt sürerken seçenekler `disabled` değil `aria-disabled`
+ * olur: klavye odağı kaybolmaz, ikinci gönderim `save` içinde engellenir.
  */
 export function ProfileSectionsForm({
   sections,
@@ -69,6 +70,7 @@ export function ProfileSectionsForm({
       next = !current[section];
     else return;
     event.preventDefault();
+    if (pending) return;
     save(section, next);
     event.currentTarget
       .querySelectorAll<HTMLButtonElement>('[role="radio"]')
@@ -93,7 +95,6 @@ export function ProfileSectionsForm({
               role="radiogroup"
               aria-labelledby={label_id}
               aria-describedby={help ? help_id : undefined}
-              aria-disabled={pending || undefined}
               className={segmented.segmented}
               onKeyDown={(event) => onKeyDown(section, event)}
             >
@@ -106,7 +107,7 @@ export function ProfileSectionsForm({
                     role="radio"
                     aria-checked={checked}
                     tabIndex={checked ? 0 : -1}
-                    disabled={pending}
+                    aria-disabled={pending}
                     className={segmented.option}
                     onClick={() => save(section, option.visible)}
                   >
