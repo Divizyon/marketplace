@@ -68,7 +68,7 @@ export async function get_collection(id: string): Promise<Result<CollectionDetai
     .schema("marketplace")
     .from("collections")
     .select(
-      "id, slug, title, description, kind, status, sprint_id, period_id, starts_on, ends_on, is_featured, first_published_at, updated_at",
+      "id, slug, title, description, story_markdown, kind, status, sprint_id, period_id, starts_on, ends_on, is_featured, first_published_at, updated_at",
     )
     .eq("id", id)
     .maybeSingle();
@@ -123,8 +123,10 @@ export async function list_collection_items(
       positions.data.map((row) => row.product_id),
     );
     if (!items.ok) return items;
+    const noted = await with_curator_notes(supabase, collection.id, items.data);
+    if (!noted.ok) return noted;
     return ok({
-      items: items.data,
+      items: noted.data,
       hidden_count: positions.data.length - items.data.length,
     });
   }
@@ -152,7 +154,12 @@ export async function list_collection_items(
   if (products.error) return read_failure("public_products", products.error);
   if (!periods.ok) return periods;
   const rows = newest_period_first(products.data, periods.data);
-  return ok({ items: await to_products(supabase, rows), hidden_count: 0 });
+  const noted = await with_curator_notes(
+    supabase,
+    collection.id,
+    await to_products(supabase, rows),
+  );
+  return noted.ok ? ok({ items: noted.data, hidden_count: 0 }) : noted;
 }
 
 /** Dönemin başlangıcı yeniden eskiye, dönemsizler sonda; aynı dönemde gelen sıra korunur. */
@@ -281,13 +288,36 @@ export async function list_smart_contents(collection_id: string): Promise<Result
     supabase,
     matches.data.filter((row) => !marked.has(row.id)),
   );
+  const items = await with_curator_notes(supabase, collection_id, [...pinned.data, ...automatic]);
+  if (!items.ok) return items;
   const pinned_ids = pinned.data.map((product) => product.id);
   return ok({
-    items: [...pinned.data, ...automatic],
+    items: items.data,
     pinned_ids,
     hidden_pin_ids: pin_ids.filter((id) => !pinned_ids.includes(id)),
     excluded: excluded.data,
   });
+}
+
+/**
+ * Ürünlere bu koleksiyondaki küratör notunu ekler (AC-8.1.3-03). Her türde not `collection_products`
+ * satırındadır; Sprint ve Dönem'de satır yalnız not için açılır. Okunamayan not boş gösterilmez:
+ * kullanıcı notu yok sanıp yenisini yazmasın.
+ */
+async function with_curator_notes(
+  supabase: Supabase,
+  collection_id: string,
+  items: readonly CollectionProduct[],
+): Promise<Result<CollectionProduct[]>> {
+  if (items.length === 0) return ok([]);
+  const { data, error } = await supabase
+    .schema("marketplace")
+    .from("collection_products")
+    .select("product_id, curator_note")
+    .eq("collection_id", collection_id);
+  if (error) return read_failure("collection_products.curator_note", error);
+  const notes = new Map(data.map((row) => [row.product_id, row.curator_note]));
+  return ok(items.map((item) => ({ ...item, curator_note: notes.get(item.id) ?? null })));
 }
 
 /**
@@ -395,6 +425,7 @@ export async function to_products(
         : null,
     cover_url: covers.get(row.id) ?? null,
     archived: row.status === "archived",
+    curator_note: null,
   }));
 }
 

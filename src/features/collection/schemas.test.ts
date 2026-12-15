@@ -1,10 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { clamp_to_limit, count_chars, is_timestamp, is_uuid, validate_collection } from "./schemas";
+import {
+  clamp_to_limit,
+  count_chars,
+  is_timestamp,
+  is_uuid,
+  validate_collection,
+  validate_curator_note,
+} from "./schemas";
 
 const PERIOD = "00000000-0000-4000-8000-0000000000b1";
 const VALID = {
   title: "Sağlık ürünleri",
   description: "",
+  story_markdown: "",
   kind: "theme",
   sprint_id: "",
   period_id: "",
@@ -19,7 +27,14 @@ describe("validate_collection (AC-8.1.1-01)", () => {
   it("geçerli alanları kırpar; boş açıklama null olur", () => {
     expect(validate_collection({ ...VALID, title: "  Sağlık  ", description: "   " })).toEqual({
       ok: true,
-      data: { title: "Sağlık", description: null, kind: "theme", sprint_id: null, period_id: null },
+      data: {
+        title: "Sağlık",
+        description: null,
+        story_markdown: null,
+        kind: "theme",
+        sprint_id: null,
+        period_id: null,
+      },
     });
   });
 
@@ -73,5 +88,19 @@ describe("yardımcılar", () => {
     expect(clamp_to_limit("abcdef", 3)).toBe("abc");
     expect(clamp_to_limit("abc ", 3)).toBe("abc ");
     expect(count_chars(" ab ")).toBe(2);
+  });
+});
+
+describe("hikâye ve küratör notu sınırları (AC-8.1.3-01, -02)", () => {
+  it("hikâye 1.500, not 160 karakteri aşamaz; sınırın kendisi kabul edilir", () => {
+    expect(errors_of({ story_markdown: "a".repeat(1500) })).toEqual({});
+    expect(errors_of({ story_markdown: "a".repeat(1501) })).toHaveProperty("story_markdown");
+    expect(validate_curator_note("🚀".repeat(160)).ok).toBe(true);
+    expect(validate_curator_note("a".repeat(161)).ok).toBe(false);
+  });
+
+  it("not kırpılır, boş not null olur", () => {
+    expect(validate_curator_note("  Not ")).toEqual({ ok: true, note: "Not" });
+    expect(validate_curator_note(" \n ")).toEqual({ ok: true, note: null });
   });
 });

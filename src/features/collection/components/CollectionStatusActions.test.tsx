@@ -24,6 +24,7 @@ const DRAFT: CollectionDetail = {
   slug: "saglik",
   title: "Sağlık",
   description: null,
+  story_markdown: null,
   kind: "theme",
   status: "draft",
   sprint_id: null,

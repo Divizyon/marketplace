@@ -11,6 +11,7 @@ import {
 } from "../actions";
 import { is_network_error } from "../network";
 import { move_item } from "../ordering";
+import { save_note } from "../save_note";
 import {
   COLLECTION_NETWORK_ERROR,
   COLLECTION_PRODUCT_FAILED,
@@ -56,6 +57,24 @@ export function CollectionProductsEditor({ collection_id, initial_contents, cand
     });
   }
 
+  /** Not kaydı sürerken sıra ve ürün işlemleri beklemez; dönen sonuçtan yalnız notlar alınır. */
+  async function handle_save_note(product: CollectionProduct, note: string) {
+    const result = await save_note(collection_id, product, note);
+    const stored = result.contents?.items.find((item) => item.id === product.id);
+    if (stored) {
+      setContents((current) => ({
+        ...current,
+        items: current.items.map((item) =>
+          item.id === stored.id ? { ...item, curator_note: stored.curator_note } : item,
+        ),
+      }));
+    } else if (result.contents) {
+      setContents(result.contents);
+      if (!result.ok) setError(result.error);
+    }
+    return result.ok ? null : result.error;
+  }
+
   function handle_move(from: number, to: number) {
     const next = move_item(items, from, to);
     const before = next[to + 1]?.id ?? null;
@@ -82,6 +101,7 @@ export function CollectionProductsEditor({ collection_id, initial_contents, cand
                 () => remove_collection_product(collection_id, product.id),
               ),
           }}
+          onSaveNote={handle_save_note}
         />
       </section>
       <CollectionProductPicker

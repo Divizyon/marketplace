@@ -33,6 +33,7 @@ import {
   move_collection_product,
   remove_collection_product,
   search_candidates,
+  set_curator_note,
   update_collection,
 } from "./actions";
 import {
@@ -42,6 +43,9 @@ import {
   COLLECTION_PRODUCTS_CHANGED,
   COLLECTION_SAVE_FAILED,
   COLLECTION_STALE_ERROR,
+  CURATOR_NOTE_CHANGED,
+  CURATOR_NOTE_FAILED,
+  CURATOR_NOTE_NOT_MEMBER,
 } from "./types";
 
 const KEY = "1a2b3c4d-0000-4000-8000-000000000000";
@@ -49,7 +53,14 @@ const ID = "00000000-0000-4000-8000-0000000000aa";
 const PERIOD = "00000000-0000-4000-8000-0000000000b1";
 const [P1, P2, P3] = ["1", "2", "3"].map((n) => `00000000-0000-4000-8000-00000000000${n}`);
 const VERSION = "2026-12-15T09:05:00.654321+00:00";
-const VALUES = { title: "Sağlık", description: "", kind: "theme", sprint_id: "", period_id: "" };
+const VALUES = {
+  title: "Sağlık",
+  description: "",
+  story_markdown: "",
+  kind: "theme",
+  sprint_id: "",
+  period_id: "",
+};
 const CONTENTS = { items: [], hidden_count: 0 };
 
 function form(values: Partial<typeof VALUES> = {}, extra: Record<string, string> = {}) {
@@ -95,6 +106,7 @@ describe("yetki (AC-8.1.1-01)", () => {
     expect((await add_collection_product(ID, P3)).ok).toBe(false);
     expect((await remove_collection_product(ID, P1)).ok).toBe(false);
     expect((await move_collection_product(ID, P1, null)).ok).toBe(false);
+    expect((await set_curator_note(ID, P1, "Not", null)).ok).toBe(false);
     expect((await search_candidates("a")).ok).toBe(false);
     expect(await check_same_title("Sağlık", null)).toBe(false);
     expect(fake.calls).toHaveLength(0);
@@ -111,6 +123,7 @@ describe("create_collection", () => {
     expect(fake.calls[0].payload).toEqual({
       title: "Sağlık",
       description: null,
+      story_markdown: null,
       kind: "theme",
       sprint_id: null,
       period_id: null,
@@ -176,6 +189,7 @@ describe("update_collection", () => {
     expect(call.payload).toEqual({
       title: "Yeni ad",
       description: null,
+      story_markdown: null,
       sprint_id: null,
       period_id: null,
     });
@@ -278,5 +292,116 @@ describe("yardımcı action'lar", () => {
   it("search_candidates metni sınırlar", async () => {
     await search_candidates(`  ${"a".repeat(150)}`);
     expect(queries.list_candidates).toHaveBeenCalledWith("a".repeat(100));
+  });
+});
+
+describe("hikâye (AC-8.1.3-01)", () => {
+  it("formla birlikte kırpılıp kaydedilir", async () => {
+    fake.reply("collections.update", { data: { updated_at: "yeni" } });
+    await update_collection({}, edit({ story_markdown: "  # Neden?\r\n**Bir arada**  " }));
+    expect(fake.calls_to("collections.update")[0].payload).toMatchObject({
+      story_markdown: "# Neden?\n**Bir arada**",
+    });
+  });
+
+  it("1.500 karakteri aşarsa kaydedilmez", async () => {
+    const state = await update_collection({}, edit({ story_markdown: "a".repeat(1501) }));
+    expect(state.fieldErrors).toHaveProperty("story_markdown");
+    expect(fake.calls).toHaveLength(0);
+  });
+});
+
+describe("set_curator_note (AC-8.1.3-02, -03)", () => {
+  const with_note = (curator_note: string | null) =>
+    queries.list_collection_items.mockResolvedValue({
+      ok: true,
+      data: { items: [{ id: P1, curator_note }], hidden_count: 0 },
+    });
+  const sprint = () =>
+    queries.get_collection.mockResolvedValue(stored({ kind: "sprint", sprint_id: 4 }));
+
+  it("yalnız bu koleksiyonun satırına, beklenen nota koşullu yazar", async () => {
+    with_note("Eski");
+    fake.reply("collection_products.update", { data: [{ product_id: P1 }] });
+    expect((await set_curator_note(ID, P1, " Yeni ", "Eski")).ok).toBe(true);
+    expect(fake.calls).toHaveLength(1);
+    expect(fake.calls[0]).toMatchObject({
+      target: "collection_products.update",
+      payload: { curator_note: "Yeni" },
+      filters: [
+        ["eq", "collection_id", ID],
+        ["eq", "product_id", P1],
+        ["eq", "curator_note", "Eski"],
+      ],
+    });
+  });
+
+  it("boş metin notu siler", async () => {
+    with_note("Eski");
+    fake.reply("collection_products.update", { data: [{ product_id: P1 }] });
+    expect((await set_curator_note(ID, P1, "  ", "Eski")).ok).toBe(true);
+    expect(fake.calls[0].payload).toEqual({ curator_note: null });
+  });
+
+  it("Sprint'te satır yoksa sıra vermeden açar", async () => {
+    sprint();
+    with_note(null);
+    expect((await set_curator_note(ID, P1, "Not", null)).ok).toBe(true);
+    expect(fake.calls[0].filters).toContainEqual(["is", "curator_note", null]);
+    expect(fake.calls_to("collection_products.insert")[0].payload).toEqual({
+      collection_id: ID,
+      product_id: P1,
+      curator_note: "Not",
+    });
+  });
+
+  it("Sprint'te satır o sırada açıldıysa üstüne yazmaz", async () => {
+    sprint();
+    with_note(null);
+    fake.reply("collection_products.insert", { error: { code: "23505" } });
+    expect(await set_curator_note(ID, P1, "Not", null)).toMatchObject({
+      ok: false,
+      error: CURATOR_NOTE_CHANGED,
+    });
+  });
+
+  it("Tema'da satır o sırada silindiyse yeniden açmaz", async () => {
+    with_note(null);
+    expect(await set_curator_note(ID, P1, "Not", null)).toMatchObject({
+      error: CURATOR_NOTE_CHANGED,
+    });
+    expect(fake.calls_to("collection_products.insert")).toHaveLength(0);
+  });
+
+  it("not değişmişse ya da ürün koleksiyonda değilse yazmaz, güncel listeyi döner", async () => {
+    with_note("Başkasının notu");
+    expect(await set_curator_note(ID, P1, "Benim", "Eski")).toMatchObject({
+      ok: false,
+      error: CURATOR_NOTE_CHANGED,
+      contents: { items: [{ curator_note: "Başkasının notu" }] },
+    });
+    expect(await set_curator_note(ID, P3, "Not", null)).toMatchObject({
+      error: CURATOR_NOTE_NOT_MEMBER,
+    });
+    expect(fake.calls).toHaveLength(0);
+  });
+
+  it("aynı not ikinci kez gelirse yeniden yazılmaz", async () => {
+    with_note("Not");
+    expect((await set_curator_note(ID, P1, "Not", null)).ok).toBe(true);
+    expect(fake.calls).toHaveLength(0);
+  });
+
+  it("160 karakteri aşan not ve biçimsiz kimlik reddedilir; veritabanı hatası açıklanır", async () => {
+    with_note(null);
+    expect((await set_curator_note(ID, P1, "a".repeat(161), null)).ok).toBe(false);
+    expect(await set_curator_note("x", P1, "Not", null)).toMatchObject({
+      error: COLLECTION_INVALID_FORM,
+    });
+    expect(fake.calls).toHaveLength(0);
+    fake.reply("collection_products.update", { error: { code: "XX000" } });
+    expect(await set_curator_note(ID, P1, "Not", null)).toMatchObject({
+      error: CURATOR_NOTE_FAILED,
+    });
   });
 });

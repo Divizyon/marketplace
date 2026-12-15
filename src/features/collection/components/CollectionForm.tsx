@@ -31,12 +31,14 @@ import {
 import { useUnsavedChangesGuard } from "../useUnsavedChangesGuard";
 import { SAME_TITLE_WARNING } from "../warnings";
 import { CollectionCountedField } from "./CollectionCountedField";
+import { CollectionStoryField } from "./CollectionStoryField";
 import styles from "./CollectionForm.module.css";
 import { useCollectionVersion } from "./CollectionVersion";
 
 const EMPTY_VALUES: CollectionFormValues = {
   title: "",
   description: "",
+  story_markdown: "",
   kind: "",
   sprint_id: "",
   period_id: "",
@@ -44,6 +46,7 @@ const EMPTY_VALUES: CollectionFormValues = {
 const FIELD_ORDER: readonly CollectionField[] = [
   "title",
   "description",
+  "story_markdown",
   "kind",
   "sprint_id",
   "period_id",
@@ -218,6 +221,11 @@ export function CollectionForm(props: Props) {
         max={COLLECTION_LIMITS.description_max}
         multiline
         error={errors.description}
+      />
+      <CollectionStoryField
+        value={values.story_markdown}
+        onValueChange={(value) => update("story_markdown", value)}
+        error={errors.story_markdown}
       />
 
       {editing ? null : (

@@ -20,7 +20,14 @@ const OPTIONS = {
   sprints: [{ value: "4", label: "Sprint 4" }],
   periods: [{ value: PERIOD, label: "2026 Güz" }],
 };
-const INITIAL = { title: "Sağlık", description: "", kind: "theme", sprint_id: "", period_id: "" };
+const INITIAL = {
+  title: "Sağlık",
+  description: "",
+  story_markdown: "",
+  kind: "theme",
+  sprint_id: "",
+  period_id: "",
+};
 
 const render_create = () => render(<CollectionForm mode="create" form_key={KEY} {...OPTIONS} />);
 const render_edit = (initial = INITIAL) =>
@@ -193,5 +200,33 @@ describe("CollectionForm · düzenleme", () => {
   it("kayıtlı sprint listede yoksa seçim boş görünmez", () => {
     render_edit({ ...INITIAL, kind: "sprint", sprint_id: "2" });
     expect(screen.getByRole("combobox")).toHaveDisplayValue(/artık listede yok/);
+  });
+});
+
+describe("CollectionForm · hikâye (AC-8.1.3-01)", () => {
+  const story = () => screen.getByRole<HTMLTextAreaElement>("textbox", { name: /^Hikâye/ });
+
+  it("sınırı yazar, fazlasını keser ve formla gönderir", async () => {
+    actions.update_collection.mockResolvedValue({});
+    render_edit();
+    fireEvent.change(story(), { target: { value: "a".repeat(1600) } });
+    expect(screen.getByText("1500/1500")).toBeInTheDocument();
+    await act(async () => click("Kaydet"));
+    expect(sent(actions.update_collection).story_markdown).toHaveLength(1500);
+  });
+
+  it("önizleme Markdown'ı gösterir, HTML ve betiği göstermez, metni korur", () => {
+    const source =
+      "# Neden?\n\n**Kalın**\n\n<script>alert(1)</script>\n\n[x](javascript:alert(1)) [site](https://example.com)";
+    render_edit({ ...INITIAL, story_markdown: source });
+    click("Önizle");
+    const preview = screen.getByTestId("story-preview");
+    expect(preview.querySelector("strong")).toHaveTextContent("Kalın");
+    expect(preview.querySelector("script")).toBeNull();
+    expect([...preview.querySelectorAll("a")].map((a) => a.getAttribute("href"))).toEqual([
+      "https://example.com",
+    ]);
+    click("Düzenlemeye dön");
+    expect(story()).toHaveValue(source);
   });
 });

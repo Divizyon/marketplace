@@ -6,6 +6,7 @@ import { Button } from "@/shared/ui/Button";
 import { ChevronDownIcon } from "@/shared/ui/icons";
 import badge from "@/shared/ui/badge.module.css";
 import type { CollectionProduct } from "../types";
+import { CollectionNoteEditor } from "./CollectionNoteEditor";
 import { CollectionProductThumb } from "./CollectionProductThumb";
 import styles from "./CollectionProductList.module.css";
 
@@ -22,6 +23,8 @@ type Props = {
     onMove: (from: number, to: number) => void;
     onRemove: (product: CollectionProduct) => void;
   };
+  /** Küratör notunu kaydeder (AC-8.1.3-02); hata metni ya da `null` döner. */
+  onSaveNote: (product: CollectionProduct, note: string) => Promise<string | null>;
 };
 
 /**
@@ -30,7 +33,7 @@ type Props = {
  * aynı ürünün butonunda kalır ve yeni sıra ekran okuyucuya duyurulur.
  * features/selection'daki listenin kardeşidir; feature'lar arası import yasak.
  */
-export function CollectionProductList({ items, empty_text, editing }: Props) {
+export function CollectionProductList({ items, empty_text, editing, onSaveNote }: Props) {
   const [drag_index, setDragIndex] = useState<number | null>(null);
   const [drop_index, setDropIndex] = useState<number | null>(null);
   const [announcement, setAnnouncement] = useState("");
@@ -161,6 +164,7 @@ export function CollectionProductList({ items, empty_text, editing }: Props) {
                 </div>
               ) : null}
             </div>
+            <CollectionNoteEditor product={item} busy={busy} onSave={onSaveNote} />
           </li>
         ))}
       </ol>

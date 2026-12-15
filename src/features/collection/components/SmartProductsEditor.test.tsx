@@ -10,7 +10,8 @@ const smart = vi.hoisted(() => ({
   include_product: vi.fn(),
 }));
 vi.mock("../smart-actions", () => smart);
-vi.mock("../actions", () => ({ search_candidates: vi.fn() }));
+const { set_curator_note } = vi.hoisted(() => ({ set_curator_note: vi.fn() }));
+vi.mock("../actions", () => ({ search_candidates: vi.fn(), set_curator_note }));
 
 import { EMPTY_RULE, RULE_EMPTY_ERROR, type SmartContents } from "../smart-rules";
 import type { CollectionProduct } from "../types";
@@ -25,6 +26,7 @@ const product = (id: string): CollectionProduct => ({
   maturity: null,
   cover_url: null,
   archived: false,
+  curator_note: null,
 });
 const [A, B, C, D] = ["A", "B", "C", "D"].map(product);
 const OPTIONS = {
@@ -189,5 +191,40 @@ describe("sabit ve hariç ürünler (AC-8.1.2-04)", () => {
     await act(async () => fireEvent.click(button("Ürün B ürününü hariç tut")));
     expect(screen.getByText("Olmadı.")).toBeInTheDocument();
     expect(button("Ürün B ürününü hariç tut")).toBeEnabled();
+  });
+});
+
+describe("küratör notu (AC-8.1.3-02)", () => {
+  const write_note = async (text: string) => {
+    fireEvent.click(button("Ürün B için küratör notu ekle"));
+    fireEvent.change(screen.getByRole("textbox", { name: /Küratörün notu/ }), {
+      target: { value: text },
+    });
+    await act(async () => fireEvent.click(button("Ürün B küratör notunu kaydet")));
+  };
+  const rows = () => within(screen.getByRole("list", { name: "Koleksiyondaki ürünler" }));
+
+  it("akıllı koleksiyonun ürününe de yazılır; sabitler yerinde kalır", async () => {
+    set_curator_note.mockResolvedValue({
+      ok: true,
+      contents: { items: [A, { ...B, curator_note: "Sentetik not" }], hidden_count: 0 },
+    });
+    show();
+    await write_note("Sentetik not");
+    expect(set_curator_note).toHaveBeenCalledWith(ID, "B", "Sentetik not", null);
+    expect(rows().getByText("Sentetik not")).toBeInTheDocument();
+    expect(rows().getByText("Sabit")).toBeInTheDocument();
+  });
+
+  it("ürün bu sırada düştüyse satır kalkar, hata liste üstünde görünür", async () => {
+    set_curator_note.mockResolvedValue({
+      ok: false,
+      error: "Ürün artık yok.",
+      contents: { items: [A], hidden_count: 0 },
+    });
+    show();
+    await write_note("Not");
+    expect(screen.getByText("Ürün artık yok.")).toBeInTheDocument();
+    expect(rows().queryByText("Ürün B")).not.toBeInTheDocument();
   });
 });

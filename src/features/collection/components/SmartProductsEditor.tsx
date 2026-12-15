@@ -8,6 +8,7 @@ import { Notice } from "@/shared/ui/Notice";
 import badge from "@/shared/ui/badge.module.css";
 import ui from "@/shared/ui/layout.module.css";
 import { is_network_error } from "../network";
+import { save_note } from "../save_note";
 import { exclude_product, include_product, pin_product, unpin_product } from "../smart-actions";
 import {
   MAX_PINS,
@@ -21,6 +22,7 @@ import {
   COLLECTION_PRODUCT_FAILED,
   type CollectionProduct,
 } from "../types";
+import { CollectionNoteEditor } from "./CollectionNoteEditor";
 import styles from "./CollectionProductList.module.css";
 import { CollectionProductPicker } from "./CollectionProductPicker";
 import { CollectionProductThumb } from "./CollectionProductThumb";
@@ -75,6 +77,25 @@ export function SmartProductsEditor({
   const pin = (product: CollectionProduct) =>
     change(pin_product, product.id, `${product.name} sabitlendi.`);
 
+  /** Küratör notu (T-127). Dönen sonuçtan yalnız bu ürünün notu alınır; ürün düştüyse satırı kalkar. */
+  async function handle_save_note(product: CollectionProduct, note: string) {
+    setError(null);
+    const result = await save_note(collection_id, product, note);
+    if (result.contents) {
+      const stored = result.contents.items.find((item) => item.id === product.id);
+      setContents((current) => ({
+        ...current,
+        items: current.items.flatMap((item) => {
+          if (item.id !== product.id) return [item];
+          return stored ? [{ ...item, curator_note: stored.curator_note }] : [];
+        }),
+      }));
+      // Satırla birlikte hatası da kaybolur; liste üstünde gösterilir.
+      if (!stored && !result.ok) setError(result.error);
+    }
+    return result.ok ? null : result.error;
+  }
+
   return (
     <div className={ui.stack_loose}>
       <SmartRuleForm
@@ -118,7 +139,15 @@ export function SmartProductsEditor({
             {items.map((product, index) => {
               const pinned = pinned_ids.includes(product.id);
               return (
-                <ProductRow key={product.id} product={product} position={index + 1} pinned={pinned}>
+                <ProductRow
+                  key={product.id}
+                  product={product}
+                  position={index + 1}
+                  pinned={pinned}
+                  note={
+                    <CollectionNoteEditor product={product} busy={busy} onSave={handle_save_note} />
+                  }
+                >
                   {pinned ? (
                     <Button
                       variant="text"
@@ -203,11 +232,13 @@ function ProductRow({
   product,
   position,
   pinned = false,
+  note,
   children,
 }: {
   product: CollectionProduct;
   position?: number;
   pinned?: boolean;
+  note?: ReactNode;
   children: ReactNode;
 }) {
   return (
@@ -232,6 +263,7 @@ function ProductRow({
         </ul>
         <div className={styles.actions}>{children}</div>
       </div>
+      {note}
     </li>
   );
 }

@@ -130,7 +130,10 @@ describe("list_collection_items (AC-8.1.1-02, -03)", () => {
       "sprint_id",
       4,
     ]);
-    expect(fake.calls_to("collection_products.select")).toHaveLength(0);
+    // Satırlar yalnız küratör notu için okunur; üyelik ve sıra onlardan gelmez.
+    expect(fake.calls_to("collection_products.select").map((call) => call.payload)).toEqual([
+      "product_id, curator_note",
+    ]);
   });
 
   it("Dönem: ürünler dönemden okunur", async () => {
@@ -237,6 +240,22 @@ describe("list_smart_contents (AC-8.1.2-03, -04)", () => {
     expect(first[1]).toBe(column);
   });
 
+  it("küratör notu akıllı koleksiyonda da gelir; okunamazsa boş gösterilmez (AC-8.1.3-03)", async () => {
+    fake.reply("collection_rules.select", { data: { ...RULE, technology: null } });
+    fake.reply("public_products.select", { data: [product("a"), product("b")] });
+    const note = { data: [{ ...mark("a", {}), curator_note: "Sentetik not" }] };
+    fake.reply("collection_products.select", note);
+    const result = await list_smart_contents(ID);
+    if (!result.ok) throw new Error(result.error);
+    expect(result.data.items.map((p) => [p.id, p.curator_note])).toEqual([
+      ["a", "Sentetik not"],
+      ["b", null],
+    ]);
+
+    fake.reply("collection_products.select", { data: [] }, { error: { code: "XX000" } });
+    expect(await list_smart_contents(ID)).toEqual({ ok: false, error: COLLECTION_LOAD_FAILED });
+  });
+
   it("kural okunamazsa hata döner", async () => {
     fake.reply("collection_rules.select", { error: { code: "XX000" } });
     expect(await list_smart_contents(ID)).toEqual({ ok: false, error: COLLECTION_LOAD_FAILED });
@@ -297,5 +316,33 @@ describe("seçenekler", () => {
     });
     listPeriods.mockResolvedValue({ ok: false, error: "Dönemler okunamadı." });
     expect(await list_source_options()).toEqual({ ok: false, error: "Dönemler okunamadı." });
+  });
+});
+
+describe("küratör notu (AC-8.1.3-03)", () => {
+  const SPRINT = { id: ID, kind: "sprint", sprint_id: 4, period_id: null } as const;
+
+  it("yalnız bu koleksiyonun notunu ürüne ekler", async () => {
+    fake.reply("public_products.select", { data: [product("a"), product("b")] });
+    fake.reply("collection_products.select", {
+      data: [{ product_id: "a", curator_note: "Neden burada?" }],
+    });
+    const result = await list_collection_items(SPRINT);
+    expect(result.ok && result.data.items.map((item) => item.curator_note)).toEqual([
+      "Neden burada?",
+      null,
+    ]);
+    expect(fake.calls_to("collection_products.select")[0].filters).toEqual([
+      ["eq", "collection_id", ID],
+    ]);
+  });
+
+  it("not okunamazsa boş not göstermek yerine hata döner", async () => {
+    fake.reply("public_products.select", { data: [product("a")] });
+    fake.reply("collection_products.select", { error: { code: "XX000" } });
+    expect(await list_collection_items(SPRINT)).toEqual({
+      ok: false,
+      error: COLLECTION_LOAD_FAILED,
+    });
   });
 });
