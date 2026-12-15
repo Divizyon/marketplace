@@ -3,5 +3,8 @@ export const COLLECTIONS_PATH = "/review/collections";
 export const NEW_COLLECTION_PATH = `${COLLECTIONS_PATH}/new`;
 export const COLLECTION_PATH = (id: string) => `${COLLECTIONS_PATH}/${id}`;
 
+/** Ziyaretçi sayfası (T-129). `slug` kalıcıdır; başlık değişse de adres değişmez. */
+export const PUBLIC_COLLECTION_PATH = (slug: string) => `/collections/${encodeURIComponent(slug)}`;
+
 /** Oluşturmadan sonra düzenleme ekranında aynı başlık uyarısı (`?same_title=1` · AC-8.1.1-04). */
 export const SAME_TITLE_PARAM = "same_title";
