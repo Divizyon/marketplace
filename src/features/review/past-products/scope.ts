@@ -1,5 +1,6 @@
 import "server-only";
 import type { createClient } from "@/lib/supabase/server";
+import { isPastPeriodProductRpc } from "./rpc";
 
 type ServerClient = Awaited<ReturnType<typeof createClient>>;
 
@@ -20,7 +21,7 @@ export type ProductE6Scope =
 
 /**
  * Hedef ürünün E6 yönetim kapsamını sunucuda doğrular:
- * - `is_past_period`: `product_past_periods.is_past_period = true`
+ * - `is_past_period`: `is_past_period_product` RPC'si (`product_past_periods` `authenticated`'a kapalıdır)
  * - `is_passive_team`: bağlı ekibin `teams.is_active = false`
  * - `is_program_managed`: `is_past_period || is_passive_team`
  */
@@ -31,11 +32,7 @@ export async function checkProductE6Scope(
   const mp = supabase.schema("marketplace");
   const [product_res, flag_res] = await Promise.all([
     mp.from("products").select("status, is_deleted, team_id").eq("id", product_id).maybeSingle(),
-    mp
-      .from("product_past_periods")
-      .select("is_past_period")
-      .eq("product_id", product_id)
-      .maybeSingle(),
+    isPastPeriodProductRpc(supabase, product_id),
   ]);
 
   if (product_res.error || flag_res.error) {
@@ -56,7 +53,7 @@ export async function checkProductE6Scope(
     is_passive_team = team_res.data ? !team_res.data.is_active : false;
   }
 
-  const is_past_period = flag_res.data?.is_past_period === true;
+  const is_past_period = flag_res.data === true;
   return {
     ok: true,
     status: product_res.data.status,
