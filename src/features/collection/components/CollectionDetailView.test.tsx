@@ -1,0 +1,190 @@
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const actions = vi.hoisted(() => ({
+  add_collection_product: vi.fn(),
+  remove_collection_product: vi.fn(),
+  move_collection_product: vi.fn(),
+  search_candidates: vi.fn(),
+  check_same_title: vi.fn(),
+  create_collection: vi.fn(),
+  update_collection: vi.fn(),
+}));
+vi.mock("../actions", () => actions);
+
+import type { CollectionDetail, CollectionProduct } from "../types";
+import { SAME_TITLE_SAVED_WARNING } from "../warnings";
+import { CollectionDetailView } from "./CollectionDetailView";
+import { CollectionList } from "./CollectionList";
+
+const ID = "00000000-0000-4000-8000-0000000000aa";
+const COLLECTION: CollectionDetail = {
+  id: ID,
+  slug: "saglik-1a2b3c4d",
+  title: "Sağlık",
+  description: null,
+  kind: "theme",
+  status: "draft",
+  sprint_id: null,
+  period_id: null,
+  updated_at: "2026-12-15T22:30:00+00:00",
+};
+
+function product(id: string, archived = false): CollectionProduct {
+  return { id, name: `Ürün ${id}`, team_name: null, maturity: "beta", cover_url: null, archived };
+}
+const [A, B, C, D] = [product("A"), product("B", true), product("C"), product("D")];
+
+type Props = Partial<Parameters<typeof CollectionDetailView>[0]>;
+function show(props: Props = {}) {
+  return render(
+    <CollectionDetailView
+      collection={COLLECTION}
+      contents={{ items: [A, B, C], hidden_count: 0 }}
+      candidates={[A, D]}
+      sprints={[{ value: "4", label: "Sprint 4" }]}
+      periods={[]}
+      same_title={false}
+      {...props}
+    />,
+  );
+}
+const list = () => screen.getByRole("list", { name: "Koleksiyondaki ürünler" });
+const order = () =>
+  within(list())
+    .getAllByText(/^Ürün /)
+    .map((node) => node.textContent);
+const button = (name: string) => screen.getByRole("button", { name });
+const reply = (...items: CollectionProduct[]) => ({
+  ok: true,
+  contents: { items, hidden_count: 0 },
+});
+
+beforeEach(() => vi.resetAllMocks());
+
+describe("Tema ürünleri (AC-8.1.1-02)", () => {
+  it("butonla taşır, odağı üründe tutar ve yeni sırayı duyurur", async () => {
+    actions.move_collection_product.mockResolvedValue(reply(A, C, B));
+    show();
+    fireEvent.click(button("Ürün C ürününü yukarı taşı"));
+    expect(order()).toEqual(["Ürün A", "Ürün C", "Ürün B"]);
+    expect(actions.move_collection_product).toHaveBeenCalledWith(ID, "C", "B");
+    expect(screen.getByText("Ürün C 2. sıraya taşındı.")).toBeInTheDocument();
+    await waitFor(() => expect(button("Ürün C ürününü yukarı taşı")).toHaveFocus());
+  });
+
+  it("sürükleyip bırakınca sona taşır", async () => {
+    actions.move_collection_product.mockResolvedValue(reply(B, C, A));
+    show();
+    const rows = within(list())
+      .getAllByRole("listitem")
+      .filter((row) => row.parentElement === list());
+    fireEvent.dragStart(screen.getByTestId("drag-handle-A"));
+    fireEvent.dragOver(rows[2]);
+    await act(async () => fireEvent.drop(rows[2]));
+    expect(actions.move_collection_product).toHaveBeenCalledWith(ID, "A", null);
+    expect(order()).toEqual(["Ürün B", "Ürün C", "Ürün A"]);
+  });
+
+  it("işlem sürerken ikinci işlem başlatılmaz", async () => {
+    let finish: (value: unknown) => void = () => {};
+    actions.remove_collection_product.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    show();
+    fireEvent.click(button("Ürün A ürününü koleksiyondan çıkar"));
+    expect(button("Ürün C ürününü koleksiyondan çıkar")).toBeDisabled();
+    expect(button("Ürün D ürününü koleksiyona ekle")).toBeDisabled();
+    await act(async () => finish(reply(B, C)));
+    expect(order()).toEqual(["Ürün B", "Ürün C"]);
+    expect(button("Ürün C ürününü koleksiyondan çıkar")).toBeEnabled();
+  });
+
+  it("ürün ekler; ekli ürün yeniden eklenemez", async () => {
+    actions.add_collection_product.mockResolvedValue(reply(A, B, C, D));
+    show();
+    expect(button("Ürün A koleksiyona eklendi")).toBeDisabled();
+    await act(async () => fireEvent.click(button("Ürün D ürününü koleksiyona ekle")));
+    expect(actions.add_collection_product).toHaveBeenCalledWith(ID, "D");
+    expect(order()).toHaveLength(4);
+  });
+
+  it("hatada mesaj gösterir ve önceki ya da sunucudaki listeye döner", async () => {
+    actions.remove_collection_product.mockResolvedValueOnce({ ok: false, error: "Olmadı." });
+    show();
+    await act(async () => fireEvent.click(button("Ürün A ürününü koleksiyondan çıkar")));
+    expect(screen.getByText("Olmadı.")).toBeInTheDocument();
+    expect(order()).toHaveLength(3);
+
+    actions.remove_collection_product.mockResolvedValueOnce({
+      ok: false,
+      error: "Değişti.",
+      contents: { items: [C], hidden_count: 0 },
+    });
+    await act(async () => fireEvent.click(button("Ürün A ürününü koleksiyondan çıkar")));
+    expect(order()).toEqual(["Ürün C"]);
+  });
+
+  it("arar; sonuç yoksa ve okuma başarısızsa söyler", async () => {
+    show();
+    const search = async (value: string) => {
+      fireEvent.change(screen.getByRole("searchbox"), { target: { value } });
+      await act(async () => fireEvent.click(button("Ara")));
+    };
+    actions.search_candidates.mockResolvedValueOnce({ ok: true, data: [] });
+    await search(" yok ");
+    expect(actions.search_candidates).toHaveBeenCalledWith("yok");
+    expect(screen.getByText(/“yok” aramasına uyan/)).toBeInTheDocument();
+    actions.search_candidates.mockResolvedValueOnce({ ok: false, error: "Okunamadı." });
+    await search("a");
+    expect(screen.getByText("Okunamadı.")).toBeInTheDocument();
+  });
+
+  it("arşivlenen ürün rozetle kalır, yayından kalkan sayıyla bildirilir (AC-8.1.1-03)", () => {
+    show({ contents: { items: [A, B], hidden_count: 2 } });
+    expect(within(list()).getAllByText("Arşiv")).toHaveLength(1);
+    expect(screen.getByText(/2 ürün yayında olmadığı için/)).toBeInTheDocument();
+  });
+});
+
+describe("diğer türler", () => {
+  it("Sprint'te liste salt okunurdur", () => {
+    show({ collection: { ...COLLECTION, kind: "sprint", sprint_id: 4 } });
+    expect(order()).toHaveLength(3);
+    expect(screen.queryByRole("button", { name: /taşı|çıkar|Ara/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("combobox")).toHaveDisplayValue("Sprint 4");
+  });
+
+  it("Akıllı'da kuralın henüz tanımlanamadığı yazar", () => {
+    show({ collection: { ...COLLECTION, kind: "smart" } });
+    expect(screen.getByText(/kuralı henüz buradan tanımlanamıyor/)).toBeInTheDocument();
+    expect(screen.queryByRole("searchbox")).not.toBeInTheDocument();
+  });
+});
+
+describe("başlık ve liste", () => {
+  it("oluşturma sonrası aynı başlık uyarısı gösterilir", () => {
+    show({ same_title: true });
+    expect(screen.getByText(SAME_TITLE_SAVED_WARNING)).toBeInTheDocument();
+  });
+
+  it("sunum, sahne ya da sunucu notu içermez (AC-8.1.1-05)", () => {
+    const { container } = show();
+    expect(container.textContent).not.toMatch(/sunum|sahne|sunucu notu/i);
+  });
+
+  it("listede tür, durum ve İstanbul saatine göre tarih yazar", () => {
+    render(<CollectionList items={[COLLECTION]} />);
+    const row = screen.getAllByRole("row")[1];
+    expect(within(row).getByRole("link", { name: "Sağlık" })).toHaveAttribute(
+      "href",
+      `/review/collections/${ID}`,
+    );
+    expect(row).toHaveTextContent("Tema");
+    expect(row).toHaveTextContent("Taslak");
+    expect(row).toHaveTextContent("16");
+  });
+
+  it("koleksiyon yoksa boş durum yazar", () => {
+    render(<CollectionList items={[]} />);
+    expect(screen.getByText(/Henüz koleksiyon yok/)).toBeInTheDocument();
+  });
+});

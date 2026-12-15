@@ -1,0 +1,282 @@
+// @vitest-environment node
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { fake_db } from "./__fixtures__/db";
+
+const { db, isProgramTeam, redirect, queries } = vi.hoisted(() => ({
+  db: { current: null as unknown },
+  isProgramTeam: vi.fn(),
+  redirect: vi.fn((path: string) => {
+    throw new Error(`NEXT_REDIRECT:${path}`);
+  }),
+  queries: {
+    get_collection: vi.fn(),
+    list_candidates: vi.fn(),
+    list_collection_items: vi.fn(),
+    list_collection_titles: vi.fn(),
+    list_positions: vi.fn(),
+    source_exists: vi.fn(),
+  },
+}));
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+vi.mock("next/navigation", () => ({ redirect }));
+vi.mock("@/lib/supabase/server", () => ({ createClient: async () => db.current }));
+vi.mock("@/lib/auth/permissions", () => ({
+  isProgramTeam,
+  PROGRAM_TEAM_REQUIRED: "Bu sayfa yalnızca Program Ekibine açıktır.",
+}));
+vi.mock("./queries", () => queries);
+
+import {
+  add_collection_product,
+  check_same_title,
+  create_collection,
+  move_collection_product,
+  remove_collection_product,
+  search_candidates,
+  update_collection,
+} from "./actions";
+import {
+  COLLECTION_INVALID_FORM,
+  COLLECTION_NOT_THEME,
+  COLLECTION_PRODUCT_NOT_PUBLISHED,
+  COLLECTION_PRODUCTS_CHANGED,
+  COLLECTION_SAVE_FAILED,
+  COLLECTION_STALE_ERROR,
+} from "./types";
+
+const KEY = "1a2b3c4d-0000-4000-8000-000000000000";
+const ID = "00000000-0000-4000-8000-0000000000aa";
+const PERIOD = "00000000-0000-4000-8000-0000000000b1";
+const [P1, P2, P3] = ["1", "2", "3"].map((n) => `00000000-0000-4000-8000-00000000000${n}`);
+const VERSION = "2026-12-15T09:05:00.654321+00:00";
+const VALUES = { title: "Sağlık", description: "", kind: "theme", sprint_id: "", period_id: "" };
+const CONTENTS = { items: [], hidden_count: 0 };
+
+function form(values: Partial<typeof VALUES> = {}, extra: Record<string, string> = {}) {
+  const fd = new FormData();
+  for (const [name, value] of Object.entries({ key: KEY, ...VALUES, ...values, ...extra })) {
+    fd.set(name, value);
+  }
+  return fd;
+}
+const edit = (values: Partial<typeof VALUES> = {}) =>
+  form(values, { key: ID, updated_at: VERSION });
+
+function stored(extra: Record<string, unknown> = {}) {
+  return { ok: true, data: { id: ID, kind: "theme", sprint_id: null, period_id: null, ...extra } };
+}
+
+const fake = fake_db();
+beforeEach(() => {
+  vi.clearAllMocks();
+  fake.reset();
+  db.current = fake.client;
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  isProgramTeam.mockResolvedValue(true);
+  queries.get_collection.mockResolvedValue(stored());
+  queries.list_candidates.mockResolvedValue({ ok: true, data: [] });
+  queries.list_collection_items.mockResolvedValue({ ok: true, data: CONTENTS });
+  queries.list_collection_titles.mockResolvedValue({ ok: true, data: [] });
+  queries.list_positions.mockResolvedValue({
+    ok: true,
+    data: [
+      { product_id: P1, position: 1024 },
+      { product_id: P2, position: 2048 },
+    ],
+  });
+  queries.source_exists.mockResolvedValue({ ok: true, data: true });
+});
+
+describe("yetki (AC-8.1.1-01)", () => {
+  it("Program Ekibi değilse hiçbir işlem veritabanına gitmez", async () => {
+    isProgramTeam.mockResolvedValue(false);
+    expect((await create_collection({}, form())).error).toContain("Program Ekibi");
+    expect((await update_collection({}, edit())).error).toContain("Program Ekibi");
+    expect((await add_collection_product(ID, P3)).ok).toBe(false);
+    expect((await remove_collection_product(ID, P1)).ok).toBe(false);
+    expect((await move_collection_product(ID, P1, null)).ok).toBe(false);
+    expect((await search_candidates("a")).ok).toBe(false);
+    expect(await check_same_title("Sağlık", null)).toBe(false);
+    expect(fake.calls).toHaveLength(0);
+    expect(queries.list_candidates).not.toHaveBeenCalled();
+  });
+});
+
+describe("create_collection", () => {
+  it("kaydeder ve düzenleme ekranına gider; durum gönderilmez (Taslak veritabanı varsayılanı)", async () => {
+    fake.reply("collections.insert", { data: { id: ID } });
+    await expect(create_collection({}, form())).rejects.toThrow(
+      `NEXT_REDIRECT:/review/collections/${ID}`,
+    );
+    expect(fake.calls[0].payload).toEqual({
+      title: "Sağlık",
+      description: null,
+      kind: "theme",
+      sprint_id: null,
+      period_id: null,
+      slug: "saglik-1a2b3c4d",
+    });
+  });
+
+  it("geçersiz alanda kaydetmez, girilenleri geri verir (AC-8.1.1-04)", async () => {
+    const state = await create_collection({}, form({ title: "ab" }));
+    expect(state.fieldErrors).toHaveProperty("title");
+    expect(state.values?.title).toBe("ab");
+    expect(fake.calls).toHaveLength(0);
+  });
+
+  it("listede olmayan sprint ya da dönem reddedilir", async () => {
+    queries.source_exists.mockResolvedValue({ ok: true, data: false });
+    const sprint = await create_collection({}, form({ kind: "sprint", sprint_id: "99" }));
+    expect(sprint.fieldErrors).toHaveProperty("sprint_id");
+    const period = await create_collection({}, form({ kind: "period", period_id: PERIOD }));
+    expect(period.fieldErrors).toHaveProperty("period_id");
+    expect(fake.calls).toHaveLength(0);
+  });
+
+  it("aynı başlık kaydı engellemez, uyarı adresle taşınır (AC-8.1.1-04)", async () => {
+    fake.reply("collections.insert", { data: { id: ID } });
+    queries.list_collection_titles.mockResolvedValue({
+      ok: true,
+      data: [
+        { id: ID, title: "Sağlık" },
+        { id: P1, title: "SAĞLIK" },
+      ],
+    });
+    await expect(create_collection({}, form())).rejects.toThrow("?same_title=1");
+  });
+
+  it("aynı formun ikinci gönderimi yeni kayıt açmaz, ilkine gider", async () => {
+    fake.reply("collections.insert", { error: { code: "23505" } });
+    fake.reply("collections.select", { data: [{ id: ID }] });
+    await expect(create_collection({}, form())).rejects.toThrow(ID);
+    expect(fake.calls_to("collections.select")[0].filters).toEqual([
+      ["eq", "slug", "saglik-1a2b3c4d"],
+    ]);
+  });
+
+  it("veritabanı hatasında değerler korunur, anahtar biçimi denetlenir", async () => {
+    fake.reply("collections.insert", { error: { code: "XX000" } });
+    expect(await create_collection({}, form())).toEqual({
+      values: VALUES,
+      error: COLLECTION_SAVE_FAILED,
+    });
+    expect((await create_collection({}, form({}, { key: "x" }))).error).toBe(
+      COLLECTION_INVALID_FORM,
+    );
+  });
+});
+
+describe("update_collection", () => {
+  it("ekranın bildiği sürüme koşullu günceller, yeni sürümü döner", async () => {
+    fake.reply("collections.update", { data: { updated_at: "yeni" } });
+    const state = await update_collection({}, edit({ title: "Yeni ad" }));
+    expect(state).toMatchObject({ success: true, updated_at: "yeni" });
+    const [call] = fake.calls_to("collections.update");
+    expect(call.payload).toEqual({
+      title: "Yeni ad",
+      description: null,
+      sprint_id: null,
+      period_id: null,
+    });
+    expect(call.filters).toEqual([
+      ["eq", "id", ID],
+      ["eq", "updated_at", VERSION],
+    ]);
+  });
+
+  it("araya kayıt girdiyse üstüne yazmaz", async () => {
+    fake.reply("collections.update", { data: null });
+    expect(await update_collection({}, edit())).toMatchObject({
+      stale: true,
+      error: COLLECTION_STALE_ERROR,
+    });
+  });
+
+  it("tür formdan değil kayıttan alınır", async () => {
+    queries.get_collection.mockResolvedValue(stored({ kind: "sprint", sprint_id: 4 }));
+    fake.reply("collections.update", { data: { updated_at: "yeni" } });
+    await update_collection({}, edit({ kind: "theme", sprint_id: "4" }));
+    expect(fake.calls_to("collections.update")[0].payload).toMatchObject({ sprint_id: 4 });
+    // Değişmeyen sprint yeniden aranmaz.
+    expect(queries.source_exists).not.toHaveBeenCalled();
+  });
+
+  it("değişen sprint listede yoksa reddedilir", async () => {
+    queries.get_collection.mockResolvedValue(stored({ kind: "sprint", sprint_id: 4 }));
+    queries.source_exists.mockResolvedValue({ ok: true, data: false });
+    const state = await update_collection({}, edit({ sprint_id: "5" }));
+    expect(state.fieldErrors).toHaveProperty("sprint_id");
+    expect(fake.calls).toHaveLength(0);
+  });
+});
+
+describe("Tema ürünleri (AC-8.1.1-02)", () => {
+  it("ürünü sona ekler ve güncel listeyi döner", async () => {
+    expect(await add_collection_product(ID, P3)).toEqual({ ok: true, contents: CONTENTS });
+    expect(fake.calls[0].payload).toEqual({
+      collection_id: ID,
+      product_id: P3,
+      position: 3072,
+    });
+  });
+
+  it("zaten ekli ürün yeniden yazılmaz", async () => {
+    expect((await add_collection_product(ID, P1)).ok).toBe(true);
+    expect(fake.calls).toHaveLength(0);
+  });
+
+  it.each([
+    ["23514", COLLECTION_PRODUCT_NOT_PUBLISHED],
+    ["23505", COLLECTION_PRODUCTS_CHANGED],
+  ])("ekleme hatası %s açıklanır, güncel liste yine döner", async (code, error) => {
+    fake.reply("collection_products.insert", { error: { code } });
+    expect(await add_collection_product(ID, P3)).toEqual({ ok: false, error, contents: CONTENTS });
+  });
+
+  it("yalnız istenen ürünü çıkarır", async () => {
+    expect((await remove_collection_product(ID, P1)).ok).toBe(true);
+    expect(fake.calls[0]).toMatchObject({
+      target: "collection_products.delete",
+      filters: [
+        ["eq", "collection_id", ID],
+        ["eq", "product_id", P1],
+      ],
+    });
+  });
+
+  it("taşımayı yazar; satır bu sırada silindiyse bildirir", async () => {
+    fake.reply("collection_products.update", { data: [{ product_id: P2 }] });
+    expect((await move_collection_product(ID, P2, P1)).ok).toBe(true);
+    expect(fake.calls[0].payload).toEqual({ position: 512 });
+
+    fake.reply("collection_products.update", { data: [] });
+    expect(await move_collection_product(ID, P2, P1)).toMatchObject({
+      ok: false,
+      error: COLLECTION_PRODUCTS_CHANGED,
+    });
+  });
+
+  it("Tema olmayan koleksiyonda ve biçimsiz kimlikte değişiklik yapmaz", async () => {
+    expect(await add_collection_product("x", P1)).toMatchObject({ error: COLLECTION_INVALID_FORM });
+    queries.get_collection.mockResolvedValue(stored({ kind: "sprint", sprint_id: 4 }));
+    expect(await add_collection_product(ID, P3)).toMatchObject({ error: COLLECTION_NOT_THEME });
+    expect(fake.calls).toHaveLength(0);
+  });
+});
+
+describe("yardımcı action'lar", () => {
+  it("check_same_title düzenlenen koleksiyonun kendisini saymaz", async () => {
+    queries.list_collection_titles.mockResolvedValue({
+      ok: true,
+      data: [{ id: ID, title: "Sağlık" }],
+    });
+    expect(await check_same_title("sağlık", null)).toBe(true);
+    expect(await check_same_title("sağlık", ID)).toBe(false);
+  });
+
+  it("search_candidates metni sınırlar", async () => {
+    await search_candidates(`  ${"a".repeat(150)}`);
+    expect(queries.list_candidates).toHaveBeenCalledWith("a".repeat(100));
+  });
+});
