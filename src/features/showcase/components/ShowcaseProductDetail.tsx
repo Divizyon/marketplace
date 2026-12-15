@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { MarkdownDescription } from "@/shared/product-detail/MarkdownDescription";
 import { ProductDetail, type ProductDetailData } from "@/shared/product-detail/ProductDetail";
 import { Breadcrumb } from "@/shared/ui/Breadcrumb";
@@ -21,6 +22,9 @@ type Props = {
   /** Tek tip YouTube/Loom adresi (`toLookup`); yoksa `null`. */
   videoUrl: string | null;
   supportEmail: string | null;
+  /** Ürün başlığının üstündeki etiketler ve sayfa sonundaki öneriler (koleksiyonlar, T-130). */
+  tags?: ReactNode;
+  related?: ReactNode;
 };
 
 /**
@@ -42,6 +46,8 @@ export async function ShowcaseProductDetail({
   partnerId,
   videoUrl,
   supportEmail,
+  tags,
+  related,
 }: Props) {
   const [gallery, labels, links, members, technologies, periods, teamName] = await Promise.all([
     listPublicGallery(productId),
@@ -59,6 +65,7 @@ export async function ShowcaseProductDetail({
       {teamName ? (
         <p className={`${layout.small} ${layout.muted}`}>Geliştiren ekip: {teamName}</p>
       ) : null}
+      {tags}
       <ProductDetail
         product={{ ...product, category: labels.category ?? product.category }}
         descriptionContent={<MarkdownDescription source={product.description} />}
@@ -79,6 +86,7 @@ export async function ShowcaseProductDetail({
       {technologies.ok ? null : (
         <p className={`${layout.muted} ${layout.small}`}>{technologies.error}</p>
       )}
+      {related}
     </div>
   );
 }

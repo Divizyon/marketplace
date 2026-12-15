@@ -2,6 +2,10 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import {
+  ProductCollectionTags,
+  RelatedCollectionProducts,
+} from "@/features/collection/components/ProductCollections";
+import {
   SelectionProductNotFound,
   SelectionReturnLink,
 } from "@/features/selection/components/SelectionReturnLink";
@@ -68,6 +72,16 @@ async function ProductContent({ params, searchParams }: PageProps) {
             partnerId={result.data.partnerId}
             videoUrl={result.data.videoUrl}
             supportEmail={result.data.supportEmail}
+            tags={
+              <Suspense fallback={null}>
+                <ProductCollectionTags product_id={result.data.productId} />
+              </Suspense>
+            }
+            related={
+              <Suspense fallback={null}>
+                <RelatedCollectionProducts product_id={result.data.productId} />
+              </Suspense>
+            }
           />
         </>
       );
