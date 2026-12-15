@@ -83,7 +83,9 @@ export async function get_collection(id: string): Promise<Result<CollectionDetai
   const { data, error } = await supabase
     .schema("marketplace")
     .from("collections")
-    .select("id, slug, title, description, kind, status, sprint_id, period_id, updated_at")
+    .select(
+      "id, slug, title, description, story_markdown, kind, status, sprint_id, period_id, updated_at",
+    )
     .eq("id", id)
     .maybeSingle();
   if (error) return read_failure("collections", error);
@@ -137,8 +139,10 @@ export async function list_collection_items(
       positions.data.map((row) => row.product_id),
     );
     if (!items.ok) return items;
+    const noted = await with_curator_notes(supabase, collection.id, items.data);
+    if (!noted.ok) return noted;
     return ok({
-      items: items.data,
+      items: noted.data,
       hidden_count: positions.data.length - items.data.length,
     });
   }
@@ -165,7 +169,33 @@ export async function list_collection_items(
     const [x, y] = [start_of(a), start_of(b)];
     return x === y ? 0 : x < y ? 1 : -1;
   });
-  return ok({ items: await to_products(supabase, rows), hidden_count: 0 });
+  const noted = await with_curator_notes(
+    supabase,
+    collection.id,
+    await to_products(supabase, rows),
+  );
+  return noted.ok ? ok({ items: noted.data, hidden_count: 0 }) : noted;
+}
+
+/**
+ * Ürünlere bu koleksiyondaki küratör notunu ekler (AC-8.1.3-03). Her türde not `collection_products`
+ * satırındadır; Sprint ve Dönem'de satır yalnız not için açılır. Okunamayan not boş gösterilmez:
+ * kullanıcı notu yok sanıp yenisini yazmasın.
+ */
+async function with_curator_notes(
+  supabase: Supabase,
+  collection_id: string,
+  items: readonly CollectionProduct[],
+): Promise<Result<CollectionProduct[]>> {
+  if (items.length === 0) return ok([]);
+  const { data, error } = await supabase
+    .schema("marketplace")
+    .from("collection_products")
+    .select("product_id, curator_note")
+    .eq("collection_id", collection_id);
+  if (error) return read_failure("collection_products.curator_note", error);
+  const notes = new Map(data.map((row) => [row.product_id, row.curator_note]));
+  return ok(items.map((item) => ({ ...item, curator_note: notes.get(item.id) ?? null })));
 }
 
 /**
@@ -273,6 +303,7 @@ async function to_products(
         : null,
     cover_url: covers.get(row.id) ?? null,
     archived: row.status === "archived",
+    curator_note: null,
   }));
 }
 

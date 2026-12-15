@@ -10,8 +10,8 @@ import {
   type SourceOption,
 } from "../types";
 import { SAME_TITLE_SAVED_WARNING } from "../warnings";
+import { CollectionAutomaticProducts } from "./CollectionAutomaticProducts";
 import { CollectionForm } from "./CollectionForm";
-import { CollectionProductList } from "./CollectionProductList";
 import { CollectionProductsEditor } from "./CollectionProductsEditor";
 
 type Props = {
@@ -28,6 +28,7 @@ type Props = {
 /**
  * Koleksiyon düzenleme ekranı (T-125 · US-8.1.1). Tema'da ürünler elle yönetilir; Sprint ve
  * Dönem'de liste salt okunurdur ve okuma anında hesaplanır (AC-8.1.1-02). Akıllı'nın kuralı T-126'da.
+ * Hikâye formda, küratör notu ürün satırındadır (T-127 · US-8.1.3).
  */
 export function CollectionDetailView({
   collection,
@@ -57,6 +58,7 @@ export function CollectionDetailView({
           initial_values={{
             title: collection.title,
             description: collection.description ?? "",
+            story_markdown: collection.story_markdown ?? "",
             kind: collection.kind,
             sprint_id: collection.sprint_id?.toString() ?? "",
             period_id: collection.period_id ?? "",
@@ -73,16 +75,22 @@ export function CollectionDetailView({
           candidates={candidates}
         />
       ) : (
-        <AutomaticProducts kind={collection.kind} contents={contents} />
+        <AutomaticProducts
+          collection_id={collection.id}
+          kind={collection.kind}
+          contents={contents}
+        />
       )}
     </>
   );
 }
 
 function AutomaticProducts({
+  collection_id,
   kind,
   contents,
 }: {
+  collection_id: string;
   kind: "sprint" | "period" | "smart";
   contents: CollectionContents;
 }) {
@@ -103,7 +111,8 @@ function AutomaticProducts({
       <p className={ui.muted}>
         Ürünler kendiliğinden belirlenir; sonradan yayımlananlar da eklenir.
       </p>
-      <CollectionProductList
+      <CollectionAutomaticProducts
+        collection_id={collection_id}
         items={contents.items}
         empty_text={
           kind === "sprint" ? "Bu sprintte yayında ürün yok." : "Bu dönemde yayında ürün yok."

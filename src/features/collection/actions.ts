@@ -22,6 +22,7 @@ import {
   is_uuid,
   read_collection_form,
   validate_collection,
+  validate_curator_note,
 } from "./schemas";
 import { collection_slug } from "./slug";
 import {
@@ -34,6 +35,9 @@ import {
   COLLECTION_SAVE_FAILED,
   COLLECTION_SEARCH_MAX,
   COLLECTION_STALE_ERROR,
+  CURATOR_NOTE_CHANGED,
+  CURATOR_NOTE_FAILED,
+  CURATOR_NOTE_NOT_MEMBER,
   type CollectionDetail,
   type CollectionFormState,
   type CollectionInput,
@@ -124,7 +128,7 @@ export async function update_collection(
   const values = { ...sent, kind: current.data.kind };
   const validation = validate_collection(values);
   if (!validation.ok) return { values, fieldErrors: validation.fieldErrors };
-  const { title, description, sprint_id, period_id } = validation.data;
+  const { title, description, story_markdown, sprint_id, period_id } = validation.data;
   // Değişmeyen kaynak yeniden aranmaz: sonradan silinen dönem, başlığın düzeltilmesini engellemesin.
   if (sprint_id !== current.data.sprint_id || period_id !== current.data.period_id) {
     const refused = await check_source(validation.data);
@@ -135,7 +139,7 @@ export async function update_collection(
     await marketplace()
   )
     .from("collections")
-    .update({ title, description, sprint_id, period_id })
+    .update({ title, description, story_markdown, sprint_id, period_id })
     .eq("id", key)
     .eq("updated_at", updated_at)
     .select("updated_at")
@@ -295,4 +299,77 @@ export async function move_collection_product(
     }
     return null;
   });
+}
+
+/**
+ * Ürünün bu koleksiyondaki küratör notunu yazar; boş metin notu siler (AC-8.1.3-02, -03). Not her
+ * türde yazılabilir, inceleme gerektirmez; işlem kaydını veritabanı tetikleyicisi tutar (AC-8.1.3-04).
+ *
+ * `expected`: ekranın bildiği kayıtlı not. Araya başka not girdiyse üstüne yazılmaz. Sprint, Dönem ve
+ * Akıllı'da ürünün satırı olmayabilir; ilk notta açılır. `upsert` kullanılmaz: kimlik kolonlarında
+ * güncelleme izni yoktur.
+ */
+export async function set_curator_note(
+  collection_id: string,
+  product_id: string,
+  note: string,
+  expected: string | null,
+): Promise<CollectionProductResult> {
+  if (!(await isProgramTeam())) return { ok: false, error: PROGRAM_TEAM_REQUIRED };
+  if (
+    !is_uuid(collection_id) ||
+    !is_uuid(product_id) ||
+    typeof note !== "string" ||
+    (expected !== null && typeof expected !== "string")
+  ) {
+    return { ok: false, error: COLLECTION_INVALID_FORM };
+  }
+  const validation = validate_curator_note(note);
+  if (!validation.ok) return { ok: false, error: validation.error };
+
+  const collection = await get_collection(collection_id);
+  if (!collection.ok) return { ok: false, error: collection.error };
+  if (!collection.data) return { ok: false, error: COLLECTION_STALE_ERROR };
+  const contents = await list_collection_items(collection.data);
+  if (!contents.ok) return { ok: false, error: contents.error };
+  const product = contents.data.items.find((item) => item.id === product_id);
+  if (!product) return { ok: false, error: CURATOR_NOTE_NOT_MEMBER, contents: contents.data };
+  // Mükerrer gönderim: istenen not zaten kayıtlı, yeni işlem kaydı açılmaz.
+  if (product.curator_note === validation.note) return { ok: true, contents: contents.data };
+  if (product.curator_note !== expected) {
+    return { ok: false, error: CURATOR_NOTE_CHANGED, contents: contents.data };
+  }
+
+  return finish_product_change(
+    collection.data,
+    await write_curator_note(collection.data, product_id, validation.note, expected),
+  );
+}
+
+async function write_curator_note(
+  collection: CollectionDetail,
+  product_id: string,
+  curator_note: string | null,
+  expected: string | null,
+): Promise<string | null> {
+  const db = await marketplace();
+  const update = db
+    .from("collection_products")
+    .update({ curator_note })
+    .eq("collection_id", collection.id)
+    .eq("product_id", product_id);
+  const { data, error } = await (
+    expected === null ? update.is("curator_note", null) : update.eq("curator_note", expected)
+  ).select("product_id");
+  if (error) return error_message("curator_note.update", error, CURATOR_NOTE_FAILED);
+  if (data.length > 0) return null;
+  // Tema'da satırın olmaması ürünün bu sırada çıkarıldığını gösterir.
+  if (expected !== null || collection.kind === "theme") return CURATOR_NOTE_CHANGED;
+
+  const inserted = await db
+    .from("collection_products")
+    .insert({ collection_id: collection.id, product_id, curator_note });
+  if (!inserted.error) return null;
+  if (inserted.error.code === UNIQUE_VIOLATION) return CURATOR_NOTE_CHANGED;
+  return error_message("curator_note.insert", inserted.error, CURATOR_NOTE_FAILED);
 }

@@ -39,8 +39,17 @@ export function is_collection_status(value: string): value is CollectionStatus {
   return Object.hasOwn(COLLECTION_STATUS_LABELS, value);
 }
 
-/** Alan sınırları (AC-8.1.1-01). Veritabanı bunları denetlemez; sunucu doğrulaması tek engeldir. */
-export const COLLECTION_LIMITS = { title_min: 3, title_max: 80, description_max: 200 } as const;
+/**
+ * Alan sınırları (AC-8.1.1-01, AC-8.1.3-01, -02). Başlık ve açıklamayı veritabanı denetlemez; sunucu
+ * doğrulaması tek engeldir. Hikâye ve küratör notunun üst sınırı veritabanında da vardır.
+ */
+export const COLLECTION_LIMITS = {
+  title_min: 3,
+  title_max: 80,
+  description_max: 200,
+  story_max: 1500,
+  curator_note_max: 160,
+} as const;
 
 /** Ürün arama listesinde bir seferde gösterilen en fazla ürün ve arama metni sınırı. */
 export const COLLECTION_CANDIDATE_LIMIT = 20;
@@ -49,6 +58,8 @@ export const COLLECTION_SEARCH_MAX = 100;
 export type CollectionFormValues = {
   title: string;
   description: string;
+  /** Hikâye, Markdown (T-127). */
+  story_markdown: string;
   /** Seçilmediyse boş; oluşturduktan sonra değişmez. */
   kind: string;
   /** `ortak.sprints` kimliği; yalnız `sprint` türünde. */
@@ -66,6 +77,7 @@ export type SourceOption = { value: string; label: string };
 export type CollectionInput = {
   title: string;
   description: string | null;
+  story_markdown: string | null;
   kind: CollectionKind;
   sprint_id: number | null;
   period_id: string | null;
@@ -94,6 +106,7 @@ export type CollectionListItem = {
 export type CollectionDetail = CollectionListItem & {
   slug: string;
   description: string | null;
+  story_markdown: string | null;
   sprint_id: number | null;
   period_id: string | null;
 };
@@ -107,6 +120,8 @@ export type CollectionProduct = {
   cover_url: string | null;
   /** Arşivlenen ürün "Arşiv" rozetiyle kalır (AC-8.1.1-03). */
   archived: boolean;
+  /** Yalnız bu koleksiyondaki not (AC-8.1.3-03); eklenebilir ürün listesinde `null`. */
+  curator_note: string | null;
 };
 
 export type CollectionContents = {
@@ -136,5 +151,9 @@ export const COLLECTION_PRODUCTS_CHANGED =
   "Ürün listesi bu sırada değişti. Güncel listeyi kontrol edip tekrar dene.";
 export const COLLECTION_PRODUCT_NOT_PUBLISHED =
   "Bu ürün artık yayında değil. Yalnız yayındaki ürünü ekleyebilirsin.";
+export const CURATOR_NOTE_LABEL = "Küratörün notu";
+export const CURATOR_NOTE_FAILED = "Not kaydedilemedi. Tekrar dene.";
+export const CURATOR_NOTE_CHANGED = "Not bu sırada değişti, seninki kaydedilmedi.";
+export const CURATOR_NOTE_NOT_MEMBER = "Bu ürün artık koleksiyonda değil. Not kaydedilmedi.";
 export const COLLECTION_NOT_THEME =
   "Bu koleksiyonun ürünleri kendiliğinden belirlenir; elle değiştirilemez.";

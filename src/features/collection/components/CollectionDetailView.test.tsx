@@ -6,6 +6,7 @@ const actions = vi.hoisted(() => ({
   remove_collection_product: vi.fn(),
   move_collection_product: vi.fn(),
   search_candidates: vi.fn(),
+  set_curator_note: vi.fn(),
   check_same_title: vi.fn(),
   create_collection: vi.fn(),
   update_collection: vi.fn(),
@@ -23,6 +24,7 @@ const COLLECTION: CollectionDetail = {
   slug: "saglik-1a2b3c4d",
   title: "Sağlık",
   description: null,
+  story_markdown: null,
   kind: "theme",
   status: "draft",
   sprint_id: null,
@@ -31,7 +33,15 @@ const COLLECTION: CollectionDetail = {
 };
 
 function product(id: string, archived = false): CollectionProduct {
-  return { id, name: `Ürün ${id}`, team_name: null, maturity: "beta", cover_url: null, archived };
+  return {
+    id,
+    name: `Ürün ${id}`,
+    team_name: null,
+    maturity: "beta",
+    cover_url: null,
+    archived,
+    curator_note: null,
+  };
 }
 const [A, B, C, D] = [product("A"), product("B", true), product("C"), product("D")];
 
@@ -60,7 +70,11 @@ const reply = (...items: CollectionProduct[]) => ({
   contents: { items, hidden_count: 0 },
 });
 
-beforeEach(() => vi.resetAllMocks());
+beforeEach(() => {
+  vi.resetAllMocks();
+  // jsdom onay penceresi açamaz; önceki testin geçmiş girdisi popstate üretebilir.
+  vi.spyOn(window, "confirm").mockReturnValue(true);
+});
 
 describe("Tema ürünleri (AC-8.1.1-02)", () => {
   it("butonla taşır, odağı üründe tutar ve yeni sırayı duyurur", async () => {
@@ -186,5 +200,85 @@ describe("başlık ve liste", () => {
   it("koleksiyon yoksa boş durum yazar", () => {
     render(<CollectionList items={[]} />);
     expect(screen.getByText(/Henüz koleksiyon yok/)).toBeInTheDocument();
+  });
+});
+
+describe("küratör notu (AC-8.1.3-02, -03)", () => {
+  const noted = (curator_note: string | null) => ({ ...A, curator_note });
+  const field = () => screen.getByRole<HTMLTextAreaElement>("textbox", { name: /^Küratörün notu/ });
+  const write = (value: string) => fireEvent.change(field(), { target: { value } });
+  const save = () => act(async () => fireEvent.click(button("Ürün A küratör notunu kaydet")));
+
+  it("not ekler; sınır 160 karakter, odak alana ve geri butona geçer", async () => {
+    actions.set_curator_note.mockResolvedValue(reply(noted("Yeni"), B, C));
+    show();
+    fireEvent.click(button("Ürün A için küratör notu ekle"));
+    expect(field()).toHaveFocus();
+    write("a".repeat(200));
+    expect(screen.getByText("160/160")).toBeInTheDocument();
+    write("Yeni");
+    await save();
+    expect(actions.set_curator_note).toHaveBeenCalledWith(ID, "A", "Yeni", null);
+    expect(within(list()).getByText("Küratörün notu")).toBeInTheDocument();
+    expect(within(list()).getByText("Yeni")).toBeInTheDocument();
+    expect(button("Ürün A için küratör notunu düzenle")).toHaveFocus();
+  });
+
+  it("not değişmişse yazılan metin durur, güncel not gösterilir; ikinci kayıt ona koşulludur", async () => {
+    actions.set_curator_note.mockResolvedValueOnce({
+      ...reply(noted("Başkası")),
+      ok: false,
+      error: "Not değişti.",
+    });
+    show({ contents: { items: [noted("Eski")], hidden_count: 0 } });
+    fireEvent.click(button("Ürün A için küratör notunu düzenle"));
+    write("Benim");
+    await save();
+    expect(screen.getByText("Not değişti.")).toBeInTheDocument();
+    expect(screen.getByText(/Kayıtlı not: “Başkası”/)).toBeInTheDocument();
+    expect(field()).toHaveValue("Benim");
+
+    actions.set_curator_note.mockResolvedValueOnce(reply(noted("Benim")));
+    await save();
+    expect(actions.set_curator_note).toHaveBeenLastCalledWith(ID, "A", "Benim", "Başkası");
+    expect(within(list()).getByText("Benim")).toBeInTheDocument();
+  });
+
+  it("bağlantı koparsa metin durur", async () => {
+    actions.set_curator_note.mockRejectedValue(new TypeError("Failed to fetch"));
+    show();
+    fireEvent.click(button("Ürün A için küratör notu ekle"));
+    write("Yeni");
+    await save();
+    expect(screen.getByText(/Bağlantı yok/)).toBeInTheDocument();
+    expect(field()).toHaveValue("Yeni");
+  });
+
+  it("Sprint'te de yazılır; ürün listeden düştüyse hata listenin üstünde kalır", async () => {
+    actions.set_curator_note.mockResolvedValue({ ...reply(B), ok: false, error: "Artık yok." });
+    show({ collection: { ...COLLECTION, kind: "sprint", sprint_id: 4 } });
+    fireEvent.click(button("Ürün A için küratör notu ekle"));
+    write("Yeni");
+    await save();
+    expect(screen.getAllByText("Artık yok.").length).toBeGreaterThan(0);
+  });
+
+  it("form ve not birlikte değiştiyse çıkışta tek uyarı çıkar, biri bitince koruma kalkmaz", () => {
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    show();
+    const link = document.createElement("a");
+    link.href = "/baska";
+    document.body.append(link);
+    fireEvent.change(screen.getByRole("textbox", { name: /^Başlık/ }), {
+      target: { value: "Başka" },
+    });
+    fireEvent.click(button("Ürün A için küratör notu ekle"));
+    write("Yeni");
+    fireEvent.click(link);
+    expect(confirm).toHaveBeenCalledTimes(1);
+    fireEvent.change(field(), { target: { value: "" } });
+    fireEvent.click(link);
+    expect(confirm).toHaveBeenCalledTimes(2);
+    link.remove();
   });
 });

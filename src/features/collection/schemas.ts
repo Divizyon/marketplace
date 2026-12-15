@@ -56,6 +56,7 @@ export function read_collection_form(form_data: FormData): {
     values: {
       title: read_string(form_data, "title"),
       description: read_string(form_data, "description"),
+      story_markdown: read_string(form_data, "story_markdown"),
       kind: read_string(form_data, "kind").trim(),
       sprint_id: read_string(form_data, "sprint_id").trim(),
       period_id: read_string(form_data, "period_id").trim(),
@@ -72,6 +73,17 @@ function title_error(title: string): string | undefined {
   return undefined;
 }
 
+/** Küratör notu düz metindir; boş not `null` olur ve kayıtlı notu siler (AC-8.1.3-02). */
+export function validate_curator_note(
+  value: string,
+): { ok: true; note: string | null } | { ok: false; error: string } {
+  const { curator_note_max } = COLLECTION_LIMITS;
+  const count = count_chars(value);
+  return count > curator_note_max
+    ? { ok: false, error: `Not en fazla ${curator_note_max} karakter olabilir, şu an ${count}.` }
+    : { ok: true, note: normalizeText(value) || null };
+}
+
 export type CollectionValidation =
   { ok: true; data: CollectionInput } | { ok: false; fieldErrors: CollectionFieldErrors };
 
@@ -81,10 +93,15 @@ export function validate_collection(values: CollectionFormValues): CollectionVal
   const title = title_error(values.title);
   if (title) fieldErrors.title = title;
 
-  const { description_max } = COLLECTION_LIMITS;
+  const { description_max, story_max } = COLLECTION_LIMITS;
   const description_count = count_chars(values.description);
   if (description_count > description_max) {
     fieldErrors.description = `Kısa açıklama en fazla ${description_max} karakter olabilir, şu an ${description_count}.`;
+  }
+
+  const story_count = count_chars(values.story_markdown);
+  if (story_count > story_max) {
+    fieldErrors.story_markdown = `Hikâye en fazla ${story_max} karakter olabilir, şu an ${story_count}.`;
   }
 
   const { kind } = values;
@@ -102,6 +119,7 @@ export function validate_collection(values: CollectionFormValues): CollectionVal
     data: {
       title: normalizeText(values.title),
       description: normalizeText(values.description) || null,
+      story_markdown: normalizeText(values.story_markdown) || null,
       kind,
       sprint_id: kind === "sprint" ? sprint_id : null,
       period_id: kind === "period" ? period_id : null,
