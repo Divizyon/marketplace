@@ -32,6 +32,7 @@ import { useUnsavedChangesGuard } from "../useUnsavedChangesGuard";
 import { SAME_TITLE_WARNING } from "../warnings";
 import { CollectionCountedField } from "./CollectionCountedField";
 import styles from "./CollectionForm.module.css";
+import { useCollectionVersion } from "./CollectionVersion";
 
 const EMPTY_VALUES: CollectionFormValues = {
   title: "",
@@ -115,18 +116,21 @@ export function CollectionForm(props: Props) {
   );
   const [values, setValues] = useState(initial_values);
   const [saved, setSaved] = useState(initial_values);
-  const [version, setVersion] = useState(editing ? props.updated_at : "");
+  const [version, set_version] = useCollectionVersion(editing ? props.updated_at : "");
   const [attempted, setAttempted] = useState(false);
   const [edited_since_submit, setEditedSinceSubmit] = useState(false);
   const [reloading, setReloading] = useState(false);
   const [seen_state, setSeenState] = useState(state);
 
-  // Yeni kayıt sonucu: kayıtlı değerler ve sürüm ilerler (render sırasında, bir kez).
+  // Yeni kayıt sonucu: kayıtlı değerler ilerler (render sırasında, bir kez).
   if (seen_state !== state) {
     setSeenState(state);
     if (state.success && state.values) setSaved(state.values);
-    if (state.updated_at) setVersion(state.updated_at);
   }
+  // Sürüm ekranın ortak sürümüdür (CollectionVersion); üst bileşen render sırasında güncellenemez.
+  useEffect(() => {
+    if (state.updated_at) set_version(state.updated_at);
+  }, [state, set_version]);
 
   const dirty = !same_values(values, saved);
   useUnsavedChangesGuard(dirty && !reloading);

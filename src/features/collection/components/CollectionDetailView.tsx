@@ -1,3 +1,4 @@
+import { istanbulToday } from "@/shared/sprints/types";
 import badge from "@/shared/ui/badge.module.css";
 import { Notice } from "@/shared/ui/Notice";
 import ui from "@/shared/ui/layout.module.css";
@@ -11,8 +12,11 @@ import {
 } from "../types";
 import { SAME_TITLE_SAVED_WARNING } from "../warnings";
 import { CollectionForm } from "./CollectionForm";
+import { CollectionPublicationBadges } from "./CollectionList";
 import { CollectionProductList } from "./CollectionProductList";
 import { CollectionProductsEditor } from "./CollectionProductsEditor";
+import { CollectionStatusActions } from "./CollectionStatusActions";
+import { CollectionVersionProvider } from "./CollectionVersion";
 
 type Props = {
   collection: CollectionDetail;
@@ -37,15 +41,22 @@ export function CollectionDetailView({
   periods,
   same_title,
 }: Props) {
+  const today = istanbulToday();
   return (
-    <>
+    <CollectionVersionProvider updated_at={collection.updated_at}>
       <header className={ui.stack}>
         <h1>{collection.title}</h1>
         <ul className={badge.badges}>
           <li className={badge.badge}>Tür: {COLLECTION_KIND_LABELS[collection.kind]}</li>
           <li className={badge.badge}>Durum: {COLLECTION_STATUS_LABELS[collection.status]}</li>
+          <CollectionPublicationBadges collection={collection} today={today} />
         </ul>
         {same_title ? <Notice tone="info" role="status" title={SAME_TITLE_SAVED_WARNING} /> : null}
+        <CollectionStatusActions
+          collection={collection}
+          product_count={contents.items.length}
+          today={today}
+        />
       </header>
 
       <section className={ui.stack} aria-labelledby="collection-info-title">
@@ -75,7 +86,7 @@ export function CollectionDetailView({
       ) : (
         <AutomaticProducts kind={collection.kind} contents={contents} />
       )}
-    </>
+    </CollectionVersionProvider>
   );
 }
 

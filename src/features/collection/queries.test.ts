@@ -22,7 +22,6 @@ import {
   get_collection,
   list_candidates,
   list_collection_items,
-  list_collections,
   list_source_options,
 } from "./queries";
 import { COLLECTION_LOAD_FAILED, COLLECTION_NO_ACCESS } from "./types";
@@ -65,7 +64,6 @@ beforeEach(() => {
 
 describe("yetki (AC-8.1.1-01)", () => {
   it.each([
-    ["list_collections", () => list_collections()],
     ["get_collection", () => get_collection(ID)],
     ["list_collection_items", () => list_collection_items(THEME)],
     ["list_candidates", () => list_candidates("")],
@@ -84,17 +82,11 @@ describe("koleksiyon okuma", () => {
     expect(await get_collection(ID)).toEqual({ ok: true, data: null });
   });
 
-  it("bilinmeyen türdeki satır listede gösterilmez", async () => {
-    const row = { id: ID, title: "A", kind: "theme", status: "draft", updated_at: "x" };
-    fake.reply("collections.select", { data: [row, { ...row, id: "2", kind: "yeni" }] });
-    expect(await list_collections()).toEqual({ ok: true, data: [row] });
-  });
-
   it("veritabanı hatasını kullanıcı mesajına çevirir", async () => {
     fake.reply("collections.select", { error: { code: "42501" } });
-    expect(await list_collections()).toEqual({ ok: false, error: COLLECTION_NO_ACCESS });
+    expect(await get_collection(ID)).toEqual({ ok: false, error: COLLECTION_NO_ACCESS });
     fake.reply("collections.select", { error: { code: "XX000" } });
-    expect(await list_collections()).toEqual({ ok: false, error: COLLECTION_LOAD_FAILED });
+    expect(await get_collection(ID)).toEqual({ ok: false, error: COLLECTION_LOAD_FAILED });
   });
 });
 

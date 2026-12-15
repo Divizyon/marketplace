@@ -1,20 +1,44 @@
 import Link from "next/link";
 import { formatDate } from "@/shared/format";
+import { istanbulToday } from "@/shared/sprints/types";
 import badge from "@/shared/ui/badge.module.css";
+import { buttonClass } from "@/shared/ui/Button";
 import ui from "@/shared/ui/layout.module.css";
 import table from "@/shared/ui/table.module.css";
-import { COLLECTION_PATH } from "../paths";
+import { COLLECTION_PATH, COLLECTIONS_PATH } from "../paths";
+import { collection_phase, schedule_text } from "../schedule";
 import {
   COLLECTION_KIND_LABELS,
   COLLECTION_STATUS_LABELS,
   type CollectionListItem,
+  type CollectionPublication,
 } from "../types";
 
-/** Koleksiyonlara giriş listesi (T-125). Filtreler, ürün ve görüntülenme sayısı T-128'de. */
-export function CollectionList({ items }: { items: readonly CollectionListItem[] }) {
+type Props = {
+  items: readonly CollectionListItem[];
+  /** Durum ya da tür seçili mi (boş sonuç mesajını belirler). */
+  filtered: boolean;
+};
+
+const format_count = (count: number | null) => count?.toLocaleString("tr-TR") ?? "—";
+
+/** Koleksiyon yönetim listesi (AC-8.1.4-04). Sıra sunucudan gelir: son işlem gören önce. */
+export function CollectionList({ items, filtered }: Props) {
   if (items.length === 0) {
-    return <p className={ui.muted}>Henüz koleksiyon yok. İlk koleksiyonunu oluştur.</p>;
+    return filtered ? (
+      <div className={ui.row} role="status">
+        <p className={ui.muted}>
+          Bu filtrelere uyan koleksiyon yok. Filtreleri temizleyip tekrar dene.
+        </p>
+        <Link href={COLLECTIONS_PATH} className={buttonClass({ variant: "text" })}>
+          Filtreleri temizle
+        </Link>
+      </div>
+    ) : (
+      <p className={ui.muted}>Henüz koleksiyon yok. İlk koleksiyonunu oluştur.</p>
+    );
   }
+  const today = istanbulToday();
   return (
     <div className={table.wrap}>
       <table className={table.table}>
@@ -24,6 +48,8 @@ export function CollectionList({ items }: { items: readonly CollectionListItem[]
             <th scope="col">Başlık</th>
             <th scope="col">Tür</th>
             <th scope="col">Durum</th>
+            <th scope="col">Ürün sayısı</th>
+            <th scope="col">Görüntülenme</th>
             <th scope="col">Son güncellenme</th>
           </tr>
         </thead>
@@ -35,13 +61,40 @@ export function CollectionList({ items }: { items: readonly CollectionListItem[]
               </td>
               <td>{COLLECTION_KIND_LABELS[item.kind]}</td>
               <td>
-                <span className={badge.badge}>{COLLECTION_STATUS_LABELS[item.status]}</span>
+                <ul className={badge.badges}>
+                  <li className={badge.badge}>{COLLECTION_STATUS_LABELS[item.status]}</li>
+                  <CollectionPublicationBadges collection={item} today={today} />
+                </ul>
               </td>
-              <td>{formatDate(item.updated_at)}</td>
+              <td>{format_count(item.product_count)}</td>
+              <td>{format_count(item.view_count)}</td>
+              <td>{formatDate(item.last_activity_at)}</td>
             </tr>
           ))}
         </tbody>
       </table>
     </div>
+  );
+}
+
+/** Rozet listesinin tarih ve "Öne çıkan" satırları; liste ve düzenleme ekranı kullanır. */
+export function CollectionPublicationBadges({
+  collection,
+  today,
+}: {
+  collection: CollectionPublication;
+  today: string;
+}) {
+  const schedule = schedule_text(collection, today);
+  const expired = collection_phase(collection, today) === "expired";
+  return (
+    <>
+      {schedule ? (
+        <li className={expired ? `${badge.badge} ${badge.danger}` : badge.badge}>{schedule}</li>
+      ) : null}
+      {collection.is_featured ? (
+        <li className={`${badge.badge} ${badge.accent}`}>Öne çıkan</li>
+      ) : null}
+    </>
   );
 }

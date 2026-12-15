@@ -82,20 +82,40 @@ export type CollectionFormState = {
 };
 export const INITIAL_COLLECTION_FORM_STATE: CollectionFormState = {};
 
-/** Yönetim listesinin satırı. Filtre ve sayılar T-128'de. */
-export type CollectionListItem = {
+/** Koleksiyonun durumu, yayın tarihleri ve öne çıkan işareti (T-128 · US-8.1.4). */
+export type CollectionPublication = {
+  status: CollectionStatus;
+  /** Ziyaretçiye açıldığı ve son açık olduğu gün, `YYYY-MM-DD` (Europe/Istanbul); ikisi de dahil. */
+  starts_on: string | null;
+  ends_on: string | null;
+  is_featured: boolean;
+};
+
+/** Yönetim listesinin satırı (AC-8.1.4-04). */
+export type CollectionListItem = CollectionPublication & {
   id: string;
   title: string;
   kind: CollectionKind;
-  status: CollectionStatus;
-  updated_at: string;
+  /** Vitrinde görünen ürün sayısı; hesaplanamadıysa `null`. */
+  product_count: number | null;
+  /** Bütün kanallardaki görüntülenme toplamı; okunamadıysa `null`. */
+  view_count: number | null;
+  /** Ürün işlemleri dahil son değişiklik; `updated_at` ürün işlemlerinde ilerlemez. */
+  last_activity_at: string;
 };
 
-export type CollectionDetail = CollectionListItem & {
+export type CollectionDetail = CollectionPublication & {
+  id: string;
+  title: string;
+  kind: CollectionKind;
   slug: string;
   description: string | null;
   sprint_id: number | null;
   period_id: string | null;
+  /** Boşsa hiç yayımlanmamıştır; yalnız böyle taslak silinebilir (AC-8.1.4-03). */
+  first_published_at: string | null;
+  /** Koşullu yazmanın sürümü. */
+  updated_at: string;
 };
 
 /** Koleksiyondaki ya da eklenebilir ürün. Yalnızca vitrinde görünen ürünler döner. */
@@ -138,3 +158,18 @@ export const COLLECTION_PRODUCT_NOT_PUBLISHED =
   "Bu ürün artık yayında değil. Yalnız yayındaki ürünü ekleyebilirsin.";
 export const COLLECTION_NOT_THEME =
   "Bu koleksiyonun ürünleri kendiliğinden belirlenir; elle değiştirilemez.";
+
+/** Yayın penceresindeki tarihler, girildiği gibi; boş metin "tarih yok" demektir. */
+export type CollectionSchedule = { starts_on: string; ends_on: string };
+export type CollectionScheduleErrors = Partial<Record<keyof CollectionSchedule, string>>;
+
+/** Durum, tarih ve öne çıkarma işlemlerinin sonucu (T-128). */
+export type CollectionStatusResult =
+  | { ok: true; updated_at: string }
+  | { ok: false; error?: string; stale?: boolean; field_errors?: CollectionScheduleErrors };
+
+export const COLLECTION_NO_PRODUCTS = "Yayımlamak için en az bir ürün gerekir.";
+export const COLLECTION_NOT_LIVE = "Yalnız ziyaretçiye açık koleksiyon öne çıkarılabilir.";
+export const COLLECTION_FEATURED_CHANGED =
+  "Öne çıkan koleksiyon bu sırada değişti. Sayfayı yenileyip tekrar dene.";
+export const COLLECTION_STATUS_FAILED = "İşlem tamamlanamadı. Tekrar dene.";

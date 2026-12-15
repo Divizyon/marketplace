@@ -17,7 +17,6 @@ import {
   type CollectionContents,
   type CollectionDetail,
   type CollectionKind,
-  type CollectionListItem,
   type CollectionProduct,
   type CollectionStatus,
   type SourceOption,
@@ -37,14 +36,17 @@ const IN_CHUNK = 100;
 
 const PRODUCT_COLUMNS = "id, name, team_name, maturity, status, published_at, period_id" as const;
 
-function read_failure(scope: string, error: { code?: string; message?: string }): Result<never> {
+export function read_failure(
+  scope: string,
+  error: { code?: string; message?: string },
+): Result<never> {
   if (error.code === "42501") return fail(COLLECTION_NO_ACCESS);
   console.error(`[collection] ${scope}:`, error.code, error.message);
   return fail(COLLECTION_LOAD_FAILED);
 }
 
 /** kind ve status check kısıtlı kolonlar, üretilen tipte string (docs/kararlar.md · B-16). */
-function to_codes(row: {
+export function to_codes(row: {
   id: string;
   kind: string;
   status: string;
@@ -56,25 +58,6 @@ function to_codes(row: {
   return null;
 }
 
-/** Bütün koleksiyonlar, son güncellenen önce. */
-export async function list_collections(): Promise<Result<CollectionListItem[]>> {
-  await requireProgramTeam();
-  const supabase = await createClient();
-  const { data, error } = await supabase
-    .schema("marketplace")
-    .from("collections")
-    .select("id, title, kind, status, updated_at")
-    .order("updated_at", { ascending: false })
-    .order("id");
-  if (error) return read_failure("collections", error);
-  return ok(
-    data.flatMap((row) => {
-      const codes = to_codes(row);
-      return codes ? [{ ...row, ...codes }] : [];
-    }),
-  );
-}
-
 /** Koleksiyon yoksa `null` (sayfa 404 verir). `updated_at` koşullu kayıtta aynen geri gider. */
 export async function get_collection(id: string): Promise<Result<CollectionDetail | null>> {
   await requireProgramTeam();
@@ -83,7 +66,9 @@ export async function get_collection(id: string): Promise<Result<CollectionDetai
   const { data, error } = await supabase
     .schema("marketplace")
     .from("collections")
-    .select("id, slug, title, description, kind, status, sprint_id, period_id, updated_at")
+    .select(
+      "id, slug, title, description, kind, status, sprint_id, period_id, starts_on, ends_on, is_featured, first_published_at, updated_at",
+    )
     .eq("id", id)
     .maybeSingle();
   if (error) return read_failure("collections", error);

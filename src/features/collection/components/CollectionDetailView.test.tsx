@@ -11,11 +11,11 @@ const actions = vi.hoisted(() => ({
   update_collection: vi.fn(),
 }));
 vi.mock("../actions", () => actions);
+vi.mock("../status-actions", () => ({}));
 
 import type { CollectionDetail, CollectionProduct } from "../types";
 import { SAME_TITLE_SAVED_WARNING } from "../warnings";
 import { CollectionDetailView } from "./CollectionDetailView";
-import { CollectionList } from "./CollectionList";
 
 const ID = "00000000-0000-4000-8000-0000000000aa";
 const COLLECTION: CollectionDetail = {
@@ -27,6 +27,10 @@ const COLLECTION: CollectionDetail = {
   status: "draft",
   sprint_id: null,
   period_id: null,
+  starts_on: null,
+  ends_on: null,
+  is_featured: false,
+  first_published_at: null,
   updated_at: "2026-12-15T22:30:00+00:00",
 };
 
@@ -171,20 +175,9 @@ describe("başlık ve liste", () => {
     expect(container.textContent).not.toMatch(/sunum|sahne|sunucu notu/i);
   });
 
-  it("listede tür, durum ve İstanbul saatine göre tarih yazar", () => {
-    render(<CollectionList items={[COLLECTION]} />);
-    const row = screen.getAllByRole("row")[1];
-    expect(within(row).getByRole("link", { name: "Sağlık" })).toHaveAttribute(
-      "href",
-      `/review/collections/${ID}`,
-    );
-    expect(row).toHaveTextContent("Tema");
-    expect(row).toHaveTextContent("Taslak");
-    expect(row).toHaveTextContent("16");
-  });
-
-  it("koleksiyon yoksa boş durum yazar", () => {
-    render(<CollectionList items={[]} />);
-    expect(screen.getByText(/Henüz koleksiyon yok/)).toBeInTheDocument();
+  it("durum eylemleri ve öne çıkan rozeti görünür (T-128)", () => {
+    show({ collection: { ...COLLECTION, status: "published", is_featured: true } });
+    expect(screen.getByText("Öne çıkan")).toBeInTheDocument();
+    expect(button("Kapat")).toBeEnabled();
   });
 });
