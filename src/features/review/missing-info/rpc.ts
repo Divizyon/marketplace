@@ -1,8 +1,8 @@
 /**
  * `marketplace.fill_product_missing_info` RPC erişimi (T-085 · CU-z8r3feb5en).
  *
- * Veri PR'ı (divizyon-veri `20261215140000_marketplace_donem_toplu_atama`) imzaya `p_period_id uuid default null`
- * ekledi. `src/lib/database.types.ts` yalnızca Tech Lead onayıyla, `D:\Divizyon\db\` altındaki şema Markdown
+ * Veri PR'ı (divizyon-veri `20261215160000_marketplace_donem_toplu_atama`) imzaya `p_period_id uuid default null`
+ * ekledi. `src/lib/database.types.ts` yalnızca Tech Lead onayıyla, şema Markdown
  * dosyalarına göre elle güncelleneceğinden (Supabase CLI kullanılmaz) bu task'ta değiştirilmez; yerel tip
  * genişletmesi bu dosyada tutulur. Üretilen tipe girince bu dosya kaldırılır.
  */
