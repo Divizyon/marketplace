@@ -23,8 +23,10 @@ import {
   list_candidates,
   list_collection_items,
   list_collections,
+  list_smart_contents,
   list_source_options,
 } from "./queries";
+import { list_rule_options, read_rule_preview } from "./smart-queries";
 import { COLLECTION_LOAD_FAILED, COLLECTION_NO_ACCESS } from "./types";
 
 const ID = "00000000-0000-4000-8000-0000000000aa";
@@ -70,6 +72,8 @@ describe("yetki (AC-8.1.1-01)", () => {
     ["list_collection_items", () => list_collection_items(THEME)],
     ["list_candidates", () => list_candidates("")],
     ["list_source_options", () => list_source_options()],
+    ["list_smart_contents", () => list_smart_contents(ID)],
+    ["list_rule_options", () => list_rule_options()],
   ])("%s: yetkisizse veri okunmaz", async (_name, read) => {
     requireProgramTeam.mockRejectedValue(new Error("yetki yok"));
     await expect(read()).rejects.toThrow("yetki yok");
@@ -144,12 +148,12 @@ describe("list_collection_items (AC-8.1.1-02, -03)", () => {
     expect(fake.calls[0].filters).toContainEqual(["eq", "period_id", NEW_PERIOD]);
   });
 
-  it("Akıllı: kural T-126'ya kadar yok, sorgu yapılmaz", async () => {
+  it("Akıllı: kural yoksa ürün sorgulanmaz", async () => {
     expect(await list_collection_items({ ...THEME, kind: "smart" })).toEqual({
       ok: true,
       data: { items: [], hidden_count: 0 },
     });
-    expect(fake.calls).toHaveLength(0);
+    expect(fake.calls_to("public_products.select")).toHaveLength(0);
   });
 
   it("kapaklar okunamazsa liste yine açılır", async () => {
@@ -160,6 +164,123 @@ describe("list_collection_items (AC-8.1.1-02, -03)", () => {
       ok: true,
       data: { items: [{ id: "a", cover_url: null }] },
     });
+  });
+});
+
+describe("list_smart_contents (AC-8.1.2-03, -04)", () => {
+  const RULE = {
+    category: "web",
+    platform: "ios",
+    maturity: null,
+    technology: "react",
+    source: null,
+    sprint_id: null,
+    period_id: null,
+    sort_by: "newest",
+  };
+  const mark = (product_id: string, extra: Record<string, unknown>) => ({
+    product_id,
+    is_pinned: false,
+    is_excluded: false,
+    position: null,
+    ...extra,
+  });
+
+  it("filtreleri VE ile uygular; sabitler başta, hariç tutulan dışarıda", async () => {
+    fake.reply("collection_rules.select", { data: RULE });
+    fake.reply("collection_products.select", {
+      data: [
+        mark("pin", { is_pinned: true, position: 1 }),
+        mark("gone", { is_pinned: true, position: 2 }),
+        mark("x", { is_excluded: true }),
+      ],
+    });
+    fake.reply("public_product_technologies.select", {
+      data: ["a", "b", "x"].map((product_id) => ({ product_id })),
+    });
+    fake.reply(
+      "public_products.select",
+      {
+        data: [
+          product("a", { period_id: OLD_PERIOD }),
+          product("no_tech", { period_id: NEW_PERIOD }),
+          product("b", { period_id: NEW_PERIOD }),
+          product("x"),
+        ],
+      },
+      { data: [product("pin")] },
+      { data: [product("x")] },
+    );
+    const result = await list_smart_contents(ID);
+    if (!result.ok) throw new Error(result.error);
+    expect(result.data.items.map((p) => p.id)).toEqual(["pin", "b", "a"]);
+    expect(result.data.pinned_ids).toEqual(["pin"]);
+    expect(result.data.hidden_pin_ids).toEqual(["gone"]);
+    expect(result.data.excluded.map((p) => p.id)).toEqual(["x"]);
+
+    const { filters } = fake.calls_to("public_products.select")[0];
+    expect(filters.filter(([name]) => name !== "order")).toEqual([
+      ["eq", "category", "web"],
+      ["contains", "platforms", ["ios"]],
+    ]);
+    expect(fake.calls_to("public_product_technologies.select")[0].filters).toEqual([
+      ["eq", "technology_code", "react"],
+    ]);
+  });
+
+  it.each([
+    ["updated", "updated_at"],
+    ["name", "name_sort_tr"],
+  ])("sıralama %s: veritabanının sırası korunur", async (sort_by, column) => {
+    fake.reply("collection_rules.select", { data: { ...RULE, technology: null, sort_by } });
+    fake.reply("public_products.select", {
+      data: [product("a", { period_id: OLD_PERIOD }), product("b", { period_id: NEW_PERIOD })],
+    });
+    const result = await list_smart_contents(ID);
+    if (!result.ok) throw new Error(result.error);
+    expect(result.data.items.map((p) => p.id)).toEqual(["a", "b"]);
+    const [first] = fake
+      .calls_to("public_products.select")[0]
+      .filters.filter(([name]) => name === "order");
+    expect(first[1]).toBe(column);
+  });
+
+  it("kural okunamazsa hata döner", async () => {
+    fake.reply("collection_rules.select", { error: { code: "XX000" } });
+    expect(await list_smart_contents(ID)).toEqual({ ok: false, error: COLLECTION_LOAD_FAILED });
+  });
+});
+
+describe("kural önizlemesi ve seçenekleri (AC-8.1.2-01, -02)", () => {
+  it("sayı bütün eşleşenler, liste ilk 6 üründür", async () => {
+    fake.reply("public_products.select", { data: [..."abcdefgh"].map((id) => product(id)) });
+    const result = await read_rule_preview({
+      category: "web",
+      platform: null,
+      maturity: null,
+      technology: null,
+      source: null,
+      sprint_id: null,
+      period_id: null,
+      sort_by: "name",
+    });
+    if (!result.ok) throw new Error(result.error);
+    expect(result.data.total).toBe(8);
+    expect(result.data.items.map((p) => p.id)).toEqual([..."abcdef"]);
+  });
+
+  it("sözlükler, sprint ve dönem seçeneğe çevrilir; hata aktarılır", async () => {
+    fake.reply("categories.select", { data: [{ code: "web", label: "Web" }] });
+    expect(await list_rule_options()).toMatchObject({
+      ok: true,
+      data: {
+        category: [{ value: "web", label: "Web" }],
+        technology: [],
+        sprint_id: [{ value: "4", label: "Sprint 4" }],
+      },
+    });
+    fake.reply("sources.select", { error: { code: "XX000" } });
+    expect(await list_rule_options()).toEqual({ ok: false, error: COLLECTION_LOAD_FAILED });
   });
 });
 

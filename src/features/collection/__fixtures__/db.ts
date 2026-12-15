@@ -32,7 +32,7 @@ export function fake_db() {
         return Promise.resolve(answer(call.target, single)).then(resolve, reject);
       },
     };
-    for (const name of ["eq", "in", "order", "select"]) {
+    for (const name of ["eq", "in", "is", "contains", "order", "select"]) {
       chain[name] = (...args: unknown[]) => {
         if (name !== "select") call.filters.push([name, ...args]);
         return chain;
