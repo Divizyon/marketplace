@@ -56,6 +56,7 @@ const collection = (id: string) => ({
   slug: `${id}-slug`,
   title: `${id} başlık`,
   description: " ",
+  color_theme: null,
 });
 const product = (id: string) => ({
   id,

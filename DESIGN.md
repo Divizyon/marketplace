@@ -323,6 +323,12 @@ grid-template-columns: repeat(3, minmax(0, 1fr));   1. kart: grid-column: span 2
 - Ürün kartı değişmez. "Arşiv" rozeti (normal) ve "Küratörün notu" (`--text-small`, ikincil; etiketi 600, `--color-text`) kartın altındadır.
 - Mobil: tek sütun, tam kart; küratör notu üç sütunlu ızgarada okunmaz. **PO onayı bekliyor** (T-129).
 
+### Koleksiyon renk teması
+
+- Seçenekler [§2](#2-tema-açık-koyu-sistem)'deki iki temadır: **Açık** (`light`) ve **Koyu** (`dark`). Seçilmezse koleksiyon ziyaretçinin kendi temasıyla görünür.
+- Uygulandığı yerler: koleksiyon kartı, öne çıkan koleksiyonun kapak ve metin alanı, koleksiyon sayfasının giriş bölümü (başlık, açıklama, ürün sayısı, hikâye). Sayfanın kalanı ziyaretçinin temasında kalır.
+- Yalnızca renk tokenları değişir (`CollectionTheme.module.css`, değerler `globals.css` ile aynı). Giriş bölümü tema seçildiğinde `--color-bg` zeminli, 1px kenarlıklı, `--radius` köşeli bir alan olur.
+
 ---
 
 ## 6. Köşe, kenarlık, gölge, hareket

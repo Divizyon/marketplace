@@ -27,6 +27,7 @@ const COLLECTION: CollectionDetail = {
   title: "Sağlık",
   description: null,
   story_markdown: null,
+  color_theme: null,
   kind: "theme",
   status: "draft",
   sprint_id: null,

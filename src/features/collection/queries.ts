@@ -6,6 +6,7 @@ import { signStorageKeys } from "@/shared/product-images/signed-urls";
 import { MATURITY_LABELS, type Maturity } from "@/shared/product-status";
 import { fail, ok, type Result } from "@/shared/result";
 import { listStartedSprints } from "@/shared/sprints/queries";
+import { read_color_theme } from "./color-theme";
 import type { PositionedProduct } from "./ordering";
 import { is_uuid } from "./schemas";
 import { is_rule_sort, type SmartContents, type SmartRule } from "./smart-rules";
@@ -68,14 +69,16 @@ export async function get_collection(id: string): Promise<Result<CollectionDetai
     .schema("marketplace")
     .from("collections")
     .select(
-      "id, slug, title, description, story_markdown, kind, status, sprint_id, period_id, starts_on, ends_on, is_featured, allow_embed, first_published_at, updated_at",
+      "id, slug, title, description, story_markdown, color_theme, kind, status, sprint_id, period_id, starts_on, ends_on, is_featured, allow_embed, first_published_at, updated_at",
     )
     .eq("id", id)
     .maybeSingle();
   if (error) return read_failure("collections", error);
   if (!data) return ok(null);
   const codes = to_codes(data);
-  return codes ? ok({ ...data, ...codes }) : fail(COLLECTION_LOAD_FAILED);
+  return codes
+    ? ok({ ...data, ...codes, color_theme: read_color_theme(data.color_theme) })
+    : fail(COLLECTION_LOAD_FAILED);
 }
 
 /** Aynı başlık uyarısı için bütün koleksiyonların başlıkları (AC-8.1.1-04). */

@@ -11,6 +11,7 @@ vi.mock("../public-queries", () => ({ list_other_collections }));
 import { EMPTY_COLLECTION_QUERY } from "../public-filters";
 import type { PublicCollection, PublicCollectionPage } from "../public-types";
 import { OtherCollections } from "./CollectionNotFound";
+import theme from "./CollectionTheme.module.css";
 import { PublicCollectionView } from "./PublicCollectionView";
 
 const COLLECTION: PublicCollection = {
@@ -19,6 +20,7 @@ const COLLECTION: PublicCollection = {
   title: "Yapay zekâ",
   description: "Yapay zekâ kullanan ürünler",
   story_markdown: "**Nasıl** başladı\n\n<script>alert(1)</script>",
+  color_theme: null,
   kind: "theme",
   allow_embed: false,
 };
@@ -57,6 +59,15 @@ function show(page: Partial<PublicCollectionPage> = {}, collection = COLLECTION)
 beforeEach(() => push.mockReset());
 
 describe("koleksiyon sayfası (US-8.2.1)", () => {
+  it("renk teması yalnız giriş bölümüne uygulanır; seçilmediyse uygulanmaz (AC-8.2.1-01)", () => {
+    const { container, unmount } = show({}, { ...COLLECTION, color_theme: "dark" });
+    const surface = container.querySelector(`.${theme.dark}`);
+    expect(surface).toContainElement(screen.getByRole("heading", { name: "Hikâye" }));
+    expect(surface).not.toContainElement(screen.getByRole("heading", { name: "Ürünler" }));
+    unmount();
+    expect(show().container.querySelector(`.${theme.dark}, .${theme.surface}`)).toBeNull();
+  });
+
   it("Paylaş başlık alanında çizilir (T-131)", () => {
     render(
       <PublicCollectionView collection={COLLECTION} page={PAGE} share={<button>Paylaş</button>} />,

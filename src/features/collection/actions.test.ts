@@ -57,6 +57,7 @@ const VALUES = {
   title: "Sağlık",
   description: "",
   story_markdown: "",
+  color_theme: "",
   kind: "theme",
   sprint_id: "",
   period_id: "",
@@ -124,6 +125,7 @@ describe("create_collection", () => {
       title: "Sağlık",
       description: null,
       story_markdown: null,
+      color_theme: null,
       kind: "theme",
       sprint_id: null,
       period_id: null,
@@ -190,6 +192,7 @@ describe("update_collection", () => {
       title: "Yeni ad",
       description: null,
       story_markdown: null,
+      color_theme: null,
       sprint_id: null,
       period_id: null,
     });
@@ -403,5 +406,19 @@ describe("set_curator_note (AC-8.1.3-02, -03)", () => {
     expect(await set_curator_note(ID, P1, "Not", null)).toMatchObject({
       error: CURATOR_NOTE_FAILED,
     });
+  });
+});
+
+describe("renk teması (AC-8.1.1-01)", () => {
+  it("seçilen tema kaydedilir", async () => {
+    fake.reply("collections.update", { data: { updated_at: "yeni" } });
+    await update_collection({}, edit({ color_theme: "dark" }));
+    expect(fake.calls_to("collections.update")[0].payload).toMatchObject({ color_theme: "dark" });
+  });
+
+  it("listede olmayan tema kaydedilmez", async () => {
+    const state = await update_collection({}, edit({ color_theme: "mor" }));
+    expect(state.fieldErrors).toHaveProperty("color_theme");
+    expect(fake.calls).toHaveLength(0);
   });
 });

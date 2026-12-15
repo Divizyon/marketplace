@@ -130,7 +130,7 @@ export async function update_collection(
   const values = { ...sent, kind: current.data.kind };
   const validation = validate_collection(values);
   if (!validation.ok) return { values, fieldErrors: validation.fieldErrors };
-  const { title, description, story_markdown, sprint_id, period_id } = validation.data;
+  const { title, description, story_markdown, color_theme, sprint_id, period_id } = validation.data;
   // Değişmeyen kaynak yeniden aranmaz: sonradan silinen dönem, başlığın düzeltilmesini engellemesin.
   if (sprint_id !== current.data.sprint_id || period_id !== current.data.period_id) {
     const refused = await check_source(validation.data);
@@ -141,7 +141,7 @@ export async function update_collection(
     await marketplace()
   )
     .from("collections")
-    .update({ title, description, story_markdown, sprint_id, period_id })
+    .update({ title, description, story_markdown, color_theme, sprint_id, period_id })
     .eq("id", key)
     .eq("updated_at", updated_at)
     .select("updated_at")

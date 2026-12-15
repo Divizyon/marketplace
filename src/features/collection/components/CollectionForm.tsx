@@ -9,6 +9,7 @@ import { WarningIcon } from "@/shared/ui/icons";
 import { Notice } from "@/shared/ui/Notice";
 import form from "@/shared/ui/form.module.css";
 import { check_same_title, create_collection, update_collection } from "../actions";
+import { COLLECTION_COLOR_THEMES, COLOR_THEME_LABELS } from "../color-theme";
 import { is_network_error } from "../network";
 import { COLLECTIONS_PATH } from "../paths";
 import { validate_collection } from "../schemas";
@@ -39,6 +40,7 @@ const EMPTY_VALUES: CollectionFormValues = {
   title: "",
   description: "",
   story_markdown: "",
+  color_theme: "",
   kind: "",
   sprint_id: "",
   period_id: "",
@@ -47,6 +49,7 @@ const FIELD_ORDER: readonly CollectionField[] = [
   "title",
   "description",
   "story_markdown",
+  "color_theme",
   "kind",
   "sprint_id",
   "period_id",
@@ -227,6 +230,32 @@ export function CollectionForm(props: Props) {
         onValueChange={(value) => update("story_markdown", value)}
         error={errors.story_markdown}
       />
+
+      <fieldset
+        className={form.field}
+        role="radiogroup"
+        aria-invalid={errors.color_theme ? true : undefined}
+        aria-describedby={errors.color_theme ? "color-theme-error" : "color-theme-help"}
+      >
+        <legend>Renk teması</legend>
+        {(["", ...COLLECTION_COLOR_THEMES] as const).map((theme) => (
+          <label key={theme} className={form.check}>
+            <input
+              type="radio"
+              name="color_theme"
+              value={theme}
+              checked={values.color_theme === theme}
+              onChange={() => update("color_theme", theme)}
+            />
+            {COLOR_THEME_LABELS[theme]}
+          </label>
+        ))}
+        <p id="color-theme-help" className={form.help}>
+          Açık ya da Koyu seçersen koleksiyonun kartı ve sayfasının giriş bölümü herkese bu temayla
+          görünür.
+        </p>
+        <FieldError id="color-theme-error" message={errors.color_theme} />
+      </fieldset>
 
       {editing ? null : (
         <fieldset

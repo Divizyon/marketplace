@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const actions = vi.hoisted(() => ({
@@ -24,6 +24,7 @@ const INITIAL = {
   title: "Sağlık",
   description: "",
   story_markdown: "",
+  color_theme: "",
   kind: "theme",
   sprint_id: "",
   period_id: "",
@@ -70,7 +71,9 @@ describe("CollectionForm · oluşturma (AC-8.1.1-01)", () => {
 
   it("dört türü sunar; sprint ve dönem alanı yalnız kendi türünde çıkar", () => {
     render_create();
-    expect(screen.getAllByRole("radio")).toHaveLength(4);
+    expect(
+      within(screen.getByRole("radiogroup", { name: /^Tür/ })).getAllByRole("radio"),
+    ).toHaveLength(4);
     expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("radio", { name: "Sprint" }));
     expect(screen.getByRole("combobox", { name: /Sprint/ })).toBeInTheDocument();
@@ -143,7 +146,7 @@ describe("CollectionForm · aynı başlık (AC-8.1.1-04)", () => {
 describe("CollectionForm · düzenleme", () => {
   it("tür seçimi yoktur; değişiklik yokken kaydet kapalıdır", () => {
     render_edit();
-    expect(screen.queryByRole("radio")).not.toBeInTheDocument();
+    expect(screen.queryByRole("radiogroup", { name: /^Tür/ })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Kaydet" })).toBeDisabled();
   });
 
@@ -200,6 +203,28 @@ describe("CollectionForm · düzenleme", () => {
   it("kayıtlı sprint listede yoksa seçim boş görünmez", () => {
     render_edit({ ...INITIAL, kind: "sprint", sprint_id: "2" });
     expect(screen.getByRole("combobox")).toHaveDisplayValue(/artık listede yok/);
+  });
+});
+
+describe("CollectionForm · renk teması (AC-8.1.1-01)", () => {
+  const theme = (name: string) => screen.getByRole("radio", { name });
+
+  it("seçilmezse boş gider; seçilen tema formla gönderilir", async () => {
+    actions.update_collection.mockResolvedValue({});
+    render_edit();
+    expect(theme("Ziyaretçinin teması")).toBeChecked();
+    fireEvent.click(theme("Koyu"));
+    expect(theme("Koyu")).toBeChecked();
+    await act(async () => click("Kaydet"));
+    expect(sent(actions.update_collection).color_theme).toBe("dark");
+  });
+
+  it("kayıtlı tema seçili gelir; Vazgeç geri alır", () => {
+    render_edit({ ...INITIAL, color_theme: "light" });
+    expect(theme("Açık")).toBeChecked();
+    fireEvent.click(theme("Ziyaretçinin teması"));
+    click("Vazgeç");
+    expect(theme("Açık")).toBeChecked();
   });
 });
 

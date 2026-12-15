@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { signStorageKeys } from "@/shared/product-images/signed-urls";
 import { MATURITY_LABELS, type Maturity } from "@/shared/product-status";
 import { fail, ok, type Result } from "@/shared/result";
+import { read_color_theme } from "./color-theme";
 import { parse_collection_query, parse_search, type RawParams } from "./public-filters";
 import {
   COLLECTION_FILTER_KEYS,
@@ -45,7 +46,7 @@ export const get_public_collection = cache(
     const { data, error } = await supabase
       .schema("marketplace")
       .from("public_collections")
-      .select("id, slug, title, description, story_markdown, kind, allow_embed")
+      .select("id, slug, title, description, story_markdown, color_theme, kind, allow_embed")
       .eq("slug", slug)
       .maybeSingle();
     if (error) return read_failure("public_collections", error);
@@ -57,6 +58,7 @@ export const get_public_collection = cache(
       title: data.title,
       description: data.description,
       story_markdown: data.story_markdown,
+      color_theme: read_color_theme(data.color_theme),
       kind: data.kind,
       allow_embed: data.allow_embed === true,
     });

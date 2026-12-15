@@ -1,5 +1,6 @@
 import type { ProductCardPlatform } from "@/shared/product-card/ProductCard";
 import type { Maturity } from "@/shared/product-status";
+import type { CollectionColorTheme } from "./color-theme";
 
 /** Ziyaretçiye açık koleksiyon (`public_collections`): yalnız yayında ve tarih aralığında olan. */
 export type PublicCollection = {
@@ -9,6 +10,8 @@ export type PublicCollection = {
   description: string | null;
   /** Güvenli Markdown alt kümesiyle gösterilir (`MarkdownDescription`). */
   story_markdown: string | null;
+  /** `null`: ziyaretçinin kendi teması. */
+  color_theme: CollectionColorTheme | null;
   kind: string;
   allow_embed: boolean;
 };

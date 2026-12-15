@@ -11,6 +11,7 @@ import type {
 import { PUBLIC_COLLECTION_PATH } from "../paths";
 import { CollectionCard, CollectionCover } from "./CollectionCard";
 import { CollectionProductCards } from "./CollectionProductCards";
+import theme from "./CollectionTheme.module.css";
 import styles from "./HomeCollections.module.css";
 
 /**
@@ -31,7 +32,11 @@ export async function HomeCollections({ data }: { data: Promise<HomeCollectionsD
 export function FeaturedCollection({ collection }: { collection: FeaturedCollectionData }) {
   return (
     <section aria-labelledby="featured-collection-title" className={styles.featured}>
-      <div className={styles.intro}>
+      <div
+        className={
+          collection.color_theme ? `${styles.intro} ${theme[collection.color_theme]}` : styles.intro
+        }
+      >
         <CollectionCover title={collection.title} large />
         <div className={styles.text}>
           <span className={`${badge.badge} ${badge.accent}`}>Öne çıkan</span>

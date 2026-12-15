@@ -2,10 +2,11 @@
  * Koleksiyon (T-125 · US-8.1.1). Kaynak: `divizyon-veri` `docs/marketplace/koleksiyon.md` (#256).
  *
  * Koleksiyon ürünlerin kalıcı bir vitrin gruplamasıdır; seçkiden (E4) ayrıdır, sunum ve sunucu notu
- * içermez (AC-8.1.1-05). Adlar veritabanındakiyle aynıdır. Kapak (`cover_path`) ve renk teması
- * (`color_theme`) henüz formda yok: kapak için Storage kuralı, renk için sabit liste bekleniyor.
+ * içermez (AC-8.1.1-05). Adlar veritabanındakiyle aynıdır. Kapak (`cover_path`) henüz formda
+ * yok: Storage kuralı bekleniyor.
  */
 import type { Maturity } from "@/shared/product-status";
+import type { CollectionColorTheme } from "./color-theme";
 
 export const COLLECTION_KINDS = ["theme", "sprint", "period", "smart"] as const;
 export type CollectionKind = (typeof COLLECTION_KINDS)[number];
@@ -60,6 +61,8 @@ export type CollectionFormValues = {
   description: string;
   /** Hikâye, Markdown (T-127). */
   story_markdown: string;
+  /** `light`, `dark` ya da boş (ziyaretçinin teması). */
+  color_theme: string;
   /** Seçilmediyse boş; oluşturduktan sonra değişmez. */
   kind: string;
   /** `ortak.sprints` kimliği; yalnız `sprint` türünde. */
@@ -78,6 +81,7 @@ export type CollectionInput = {
   title: string;
   description: string | null;
   story_markdown: string | null;
+  color_theme: CollectionColorTheme | null;
   kind: CollectionKind;
   sprint_id: number | null;
   period_id: string | null;
@@ -123,6 +127,7 @@ export type CollectionDetail = CollectionPublication & {
   slug: string;
   description: string | null;
   story_markdown: string | null;
+  color_theme: CollectionColorTheme | null;
   sprint_id: number | null;
   period_id: string | null;
   /** Boşsa hiç yayımlanmamıştır; yalnız böyle taslak silinebilir (AC-8.1.4-03). */

@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { CountedCollection } from "../discovery-queries";
 import { PUBLIC_COLLECTION_PATH } from "../paths";
 import styles from "./CollectionCard.module.css";
+import theme from "./CollectionTheme.module.css";
 
 /**
  * Koleksiyon kapağı: ürün kartındaki yer tutucu (desen ve ilk harf). Gerçek kapak henüz çizilmez:
@@ -25,7 +26,12 @@ export function CollectionCard({
   heading: "h2" | "h3";
 }) {
   return (
-    <Link href={PUBLIC_COLLECTION_PATH(collection.slug)} className={styles.card}>
+    <Link
+      href={PUBLIC_COLLECTION_PATH(collection.slug)}
+      className={
+        collection.color_theme ? `${styles.card} ${theme[collection.color_theme]}` : styles.card
+      }
+    >
       <CollectionCover title={collection.title} />
       <div className={styles.body}>
         <Heading className={styles.title}>{collection.title}</Heading>

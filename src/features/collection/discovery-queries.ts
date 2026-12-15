@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { signStorageKeys } from "@/shared/product-images/signed-urls";
 import type { Maturity } from "@/shared/product-status";
 import { fail, ok, type Result } from "@/shared/result";
+import { read_color_theme, type CollectionColorTheme } from "./color-theme";
 
 /**
  * Koleksiyonları keşfetme okumaları (T-130 · US-8.2.2). Ziyaretçi yalnızca herkese açık görünümleri
@@ -26,13 +27,15 @@ export const DISCOVERY_PAGE_SIZE = 24;
 /** Öne çıkan koleksiyonun ilk ürünleri (AC-8.2.2-01) ve ürün detayındaki öneriler (AC-8.2.2-03). */
 export const PRODUCT_LIMIT = 4;
 
-const COLLECTION_COLUMNS = "id, slug, title, description" as const;
+const COLLECTION_COLUMNS = "id, slug, title, description, color_theme" as const;
 
 export type DiscoveryCollection = {
   id: string;
   slug: string;
   title: string;
   description: string | null;
+  /** `null`: ziyaretçinin kendi teması. */
+  color_theme: CollectionColorTheme | null;
 };
 
 /** `product_count` okunamazsa `null`: kart sayısız çizilir. */
@@ -63,8 +66,18 @@ function log(scope: string, error: { message: string }) {
 function to_collections(
   rows: readonly { [K in keyof DiscoveryCollection]: string | null }[],
 ): DiscoveryCollection[] {
-  return rows.flatMap(({ id, slug, title, description }) =>
-    id && slug && title ? [{ id, slug, title, description: description?.trim() || null }] : [],
+  return rows.flatMap(({ id, slug, title, description, color_theme }) =>
+    id && slug && title
+      ? [
+          {
+            id,
+            slug,
+            title,
+            description: description?.trim() || null,
+            color_theme: read_color_theme(color_theme),
+          },
+        ]
+      : [],
   );
 }
 

@@ -1,6 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { CountedCollection, DiscoveryProduct } from "../discovery-queries";
+import theme from "./CollectionTheme.module.css";
 import { DiscoveryList } from "./DiscoveryList";
 import { HomeCollections } from "./HomeCollections";
 import { ProductCollectionTags, RelatedCollectionProducts } from "./ProductCollections";
@@ -17,6 +18,7 @@ const collection: CountedCollection = {
   slug: "iklim-1a2b3c4d",
   title: "iklim ürünleri",
   description: "Sentetik kısa açıklama.",
+  color_theme: null,
   product_count: 5,
 };
 const product: DiscoveryProduct = {
@@ -47,6 +49,18 @@ describe("HomeCollections", () => {
       "href",
       "/showcase/ornek-urun",
     );
+  });
+
+  it("seçilen renk teması karta ve öne çıkan alana uygulanır; seçilmediyse uygulanmaz", async () => {
+    const dark = { ...collection, color_theme: "dark" as const };
+    const data = {
+      featured: { ...dark, products: [] },
+      strip: [dark, { ...collection, id: "c2" }],
+    };
+    const { container } = render(await HomeCollections({ data: Promise.resolve(data) }));
+    const cards = screen.getAllByRole("link", { name: /^iklim ürünleri/ });
+    expect(cards.map((card) => card.classList.contains(theme.dark))).toEqual([true, false]);
+    expect(container.querySelectorAll(`.${theme.dark}`)).toHaveLength(2);
   });
 
   it("öne çıkan ve koleksiyon yoksa hiçbir alan çizmez (AC-8.2.2-01)", async () => {

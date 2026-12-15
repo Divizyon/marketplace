@@ -68,11 +68,18 @@ const ids = (page: PublicCollectionPage) => page.products.map(({ id }) => id);
 describe("get_public_collection", () => {
   it("yalnız herkese açık görünümden, adresle okur", async () => {
     fake.reply("public_collections.select", {
-      data: { id: ID, slug: "ai", title: "AI", kind: "theme", allow_embed: null },
+      data: {
+        id: ID,
+        slug: "ai",
+        title: "AI",
+        kind: "theme",
+        color_theme: "dark",
+        allow_embed: null,
+      },
     });
     expect(await get_public_collection("ai")).toMatchObject({
       ok: true,
-      data: { id: ID, title: "AI", allow_embed: false },
+      data: { id: ID, title: "AI", color_theme: "dark", allow_embed: false },
     });
     expect(fake.calls.map(({ target }) => target)).toEqual(["public_collections.select"]);
     expect(fake.calls[0].filters).toContainEqual(["eq", "slug", "ai"]);
