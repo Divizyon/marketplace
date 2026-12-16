@@ -7,7 +7,11 @@ import SelectionPage from "./page";
 const { createClient, rpc, maybeSingle, requireUser, notFound } = vi.hoisted(() => {
   const rpc = vi.fn();
   const maybeSingle = vi.fn();
-  const from = vi.fn(() => ({ select: () => ({ eq: () => ({ maybeSingle }) }) }));
+  // İşlem geçmişi (T-068 · AC-4.1.5-05) `.order().limit()` ile okunur; varsayılan boş liste.
+  const activity = vi.fn(async () => ({ data: [], error: null }));
+  const from = vi.fn(() => ({
+    select: () => ({ eq: () => ({ maybeSingle, order: () => ({ limit: activity }) }) }),
+  }));
   const createClient = vi.fn(async () => ({ schema: () => ({ rpc, from }) }));
   const requireUser = vi.fn();
   const notFound = vi.fn(() => {
@@ -257,6 +261,10 @@ describe("Seçki detayında sunum ve istatistik (T-073, T-078)", () => {
     expect(html).toContain("Erişim istatistikleri");
     expect(html).toContain(`/review/selections/${SELECTION_ID}/stats.csv`);
     expect(html.indexOf("Erişim istatistikleri")).toBeGreaterThan(html.indexOf("Ankara Atlası"));
+    // İşlem geçmişi bölümü (T-068 · AC-4.1.5-05); kayıt yoksa boş durum metni.
+    expect(html).toContain("İşlem geçmişi");
+    expect(html).toContain("Bu seçkide henüz işlem kaydı yok.");
+    expect(html).toContain('id="selection-activity"');
     expect(rpc).toHaveBeenCalledWith("get_selection_access_stats", {
       p_selection_id: SELECTION_ID,
     });

@@ -6,7 +6,6 @@ import type { ViewerProduct, ViewerView } from "../queries";
 import styles from "./LiveSelection.module.css";
 
 type Props = {
-  selection: { title: string; event_date: string };
   view: ViewerView;
   reconnecting: boolean;
 };
@@ -29,13 +28,13 @@ function ProductLink({ product, primary }: { product: ViewerProduct; primary?: b
 }
 
 /** İzleyici sayfası (US-4.3.2): başlık, tarih, "Şu an sahnede" ve sunum sırasıyla liste. */
-export function LiveSelectionView({ selection, view, reconnecting }: Props) {
+export function LiveSelectionView({ view, reconnecting }: Props) {
   const current = view.current_product;
   return (
     <div className={layout.stack_loose}>
       <header className={layout.stack_tight}>
-        <h1>{selection.title}</h1>
-        <p className={layout.muted}>{formatDate(selection.event_date)}</p>
+        <h1>{view.title}</h1>
+        <p className={layout.muted}>{formatDate(view.event_date)}</p>
       </header>
 
       {reconnecting ? (
