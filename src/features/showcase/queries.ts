@@ -10,6 +10,7 @@ import type {
 import { signStorageKeys } from "@/shared/product-images/signed-urls";
 import { checkHttpsUrl, LINK_TYPES, type LinkType } from "@/shared/product-rules/links";
 import { fail, ok, type Result } from "@/shared/result";
+import { type SprintRow, withSprintLabels } from "@/shared/sprints/types";
 import type { Maturity } from "@/shared/product-status";
 import { DEFAULT_SORT } from "./filters";
 import { toLookup, type ProductLookup, type PublicProductRow } from "./lookup";
@@ -578,6 +579,57 @@ export async function listPublicProductMembers(
       project_role_label: role_label?.trim() || null,
     })),
   );
+}
+
+/**
+ * Detaydaki sprint satırı (AC-3.1.1-02; PO notu, 16 Ara): yalnız kaynağı `sprint_case` olan üründe
+ * gösterilir (PO kararı, 8 Ara). Kaynak ve sprint kimliği `public_products`'tan, sprint adı
+ * `public_showcase_sprints`'ten okunur; ziyaretçi `ortak.sprints`'i okuyamaz. Etiket form, kuyruk ve
+ * önizlemeyle aynı kuralla (`shared/sprints` · `withSprintLabels`) başlamış sprintlerin tamamı üzerinden
+ * üretilir. Görünümde iterasyon adı olmadığı için aynı adlı sprintlerde yalnız ad görünür.
+ * Okunamazsa ya da sprint listede yoksa `null` döner, satır çizilmez; hata loglanır.
+ */
+export async function getPublicSprintName(productId: string): Promise<string | null> {
+  const supabase = await createClient();
+  const db = supabase.schema("marketplace");
+  const { data: product, error } = await db
+    .from("public_products")
+    .select("source, sprint_id")
+    .eq("id", productId)
+    .maybeSingle();
+
+  if (error) {
+    console.error("[showcase] getPublicSprintName product:", error.message);
+    return null;
+  }
+  const sprintId = product?.sprint_id ?? null;
+  if (product?.source !== "sprint_case" || sprintId === null) return null;
+
+  const sprints = await db
+    .from("public_showcase_sprints")
+    .select("id, name, starts_on, ends_on")
+    .order("starts_on", { ascending: false })
+    .order("id", { ascending: false });
+
+  if (sprints.error) {
+    console.error("[showcase] getPublicSprintName sprints:", sprints.error.message);
+    return null;
+  }
+  // Görünüm sütunları tipte boş olabilir görünür; kimliği ya da adı olmayan satır etiket olamaz.
+  const rows: SprintRow[] = (sprints.data ?? []).flatMap((row) =>
+    row.id === null || !row.name?.trim()
+      ? []
+      : [
+          {
+            id: row.id,
+            name: row.name.trim(),
+            iteration_name: null,
+            starts_on: row.starts_on ?? "",
+            ends_on: row.ends_on ?? "",
+          },
+        ],
+  );
+  return withSprintLabels(rows).find((sprint) => sprint.id === sprintId)?.label ?? null;
 }
 
 /**

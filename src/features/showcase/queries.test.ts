@@ -3,6 +3,7 @@ import {
   getProductLabels,
   getPublicCoverImage,
   getPublicProductBySlug,
+  getPublicSprintName,
   listPublicCoverUrls,
   listPublicGallery,
   listPublicProductLinks,
@@ -914,5 +915,70 @@ describe("listPublicProductMembers (AC-3.2.1-03, T-090 · AC-6.2.3-03)", () => {
       ok: false,
       error: "Ürün ekibi şu an yüklenemiyor.",
     });
+  });
+});
+
+describe("getPublicSprintName (AC-3.1.1-02)", () => {
+  const SPRINTS = [
+    { id: 3, name: "Sprint 2", starts_on: "2026-12-14", ends_on: "2026-12-20" },
+    { id: 2, name: " Sprint 1 ", starts_on: "2026-12-07", ends_on: "2026-12-13" },
+    { id: null, name: "Kimliksiz", starts_on: null, ends_on: null },
+  ];
+
+  it("kaynağı Sprint case olan üründe sprint adını görünümden okur", async () => {
+    maybeSingle.mockResolvedValueOnce({
+      data: { source: "sprint_case", sprint_id: 2 },
+      error: null,
+    });
+    query.order.mockReturnValueOnce(query).mockResolvedValueOnce({ data: SPRINTS, error: null });
+
+    await expect(getPublicSprintName(PRODUCT_ID)).resolves.toBe("Sprint 1");
+    expect(from).toHaveBeenNthCalledWith(1, "public_products");
+    expect(query.select).toHaveBeenNthCalledWith(1, "source, sprint_id");
+    expect(query.eq).toHaveBeenCalledExactlyOnceWith("id", PRODUCT_ID);
+    expect(from).toHaveBeenNthCalledWith(2, "public_showcase_sprints");
+    expect(query.order).toHaveBeenNthCalledWith(1, "starts_on", { ascending: false });
+    expect(query.order).toHaveBeenNthCalledWith(2, "id", { ascending: false });
+  });
+
+  it.each([
+    ["kaynak Sprint case değil", { source: "independent", sprint_id: 2 }],
+    ["sprint seçilmemiş", { source: "sprint_case", sprint_id: null }],
+    ["ürün bulunamadı", null],
+  ])("%s: sprint listesini okumadan null döner", async (_, data) => {
+    maybeSingle.mockResolvedValueOnce({ data, error: null });
+
+    await expect(getPublicSprintName(PRODUCT_ID)).resolves.toBeNull();
+    expect(from).toHaveBeenCalledExactlyOnceWith("public_products");
+  });
+
+  it("sprint başlamış listede yoksa null döner", async () => {
+    maybeSingle.mockResolvedValueOnce({
+      data: { source: "sprint_case", sprint_id: 9 },
+      error: null,
+    });
+    query.order.mockReturnValueOnce(query).mockResolvedValueOnce({ data: SPRINTS, error: null });
+
+    await expect(getPublicSprintName(PRODUCT_ID)).resolves.toBeNull();
+  });
+
+  it("okuma hatasında satırı gizler ve hatayı loglar", async () => {
+    maybeSingle.mockResolvedValueOnce({
+      data: { source: "sprint_case", sprint_id: 2 },
+      error: null,
+    });
+    query.order
+      .mockReturnValueOnce(query)
+      .mockResolvedValueOnce({ data: null, error: { message: "permission denied" } });
+
+    await expect(getPublicSprintName(PRODUCT_ID)).resolves.toBeNull();
+    expect(console.error).toHaveBeenCalledWith(
+      "[showcase] getPublicSprintName sprints:",
+      "permission denied",
+    );
+
+    maybeSingle.mockResolvedValueOnce({ data: null, error: { message: "boom" } });
+    await expect(getPublicSprintName(PRODUCT_ID)).resolves.toBeNull();
+    expect(console.error).toHaveBeenCalledWith("[showcase] getPublicSprintName product:", "boom");
   });
 });

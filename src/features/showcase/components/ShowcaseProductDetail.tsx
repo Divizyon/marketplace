@@ -6,6 +6,7 @@ import layout from "@/shared/ui/layout.module.css";
 import {
   getProductLabels,
   getPublicProductTeamName,
+  getPublicSprintName,
   listPublicGallery,
   listPublicProductLinks,
   listPublicProductMembers,
@@ -32,7 +33,8 @@ type Props = {
  * partner, bağlantılar, tanıtım videosu, ekip, destek e-postası) verir. Ürün durumu çağıranda (`toLookup`)
  * kontrol edilmiştir: yalnızca Yayında ve Arşivlendi. Video da yalnızca bu durumlarda görünür
  * (AC-3.2.1-02). Olmayan bilgi prop olarak verilmez, bölümü çizilmez (AC-3.2.1-04).
- * Sprint satırı ürün kaydında sprint alanı olana kadar gösterilmez (PO kararı, 8 Ara).
+ * Sprint satırı yalnız kaynağı Sprint case olan üründe, sprint adıyla gösterilir (PO kararı 8 Ara, PO notu
+ * 16 Ara; `getPublicSprintName`).
  * Kategori okunur adıyla (sözlükte yoksa koduyla), teknoloji etiketleri sözlük sırasıyla
  * gösterilir (AC-3.1.1-02, TS-F3.1-004).
  * Dönem ürün adının altında "Dönem: <ad>" olarak, o dönemle filtreleyen bağlantıyla gösterilir;
@@ -49,15 +51,17 @@ export async function ShowcaseProductDetail({
   tags,
   related,
 }: Props) {
-  const [gallery, labels, links, members, technologies, periods, teamName] = await Promise.all([
-    listPublicGallery(productId),
-    getProductLabels(product.category || null, platforms, partnerId),
-    listPublicProductLinks(productId),
-    listPublicProductMembers(productId),
-    listPublicProductTechnologies(productId),
-    listProductPeriods([productId]),
-    getPublicProductTeamName(productId),
-  ]);
+  const [gallery, labels, links, members, technologies, periods, teamName, sprintName] =
+    await Promise.all([
+      listPublicGallery(productId),
+      getProductLabels(product.category || null, platforms, partnerId),
+      listPublicProductLinks(productId),
+      listPublicProductMembers(productId),
+      listPublicProductTechnologies(productId),
+      listProductPeriods([productId]),
+      getPublicProductTeamName(productId),
+      getPublicSprintName(productId),
+    ]);
 
   return (
     <div className={layout.stack}>
@@ -76,6 +80,7 @@ export async function ShowcaseProductDetail({
         support_email={supportEmail}
         platform_labels={labels.platforms}
         partner_name={labels.partner}
+        sprint_name={sprintName}
         technology_labels={technologies.ok ? technologies.data : undefined}
         period={periods.ok ? periods.data.get(productId) : undefined}
         actions={<CopyLinkButton />}
