@@ -539,11 +539,26 @@ export async function listPublicProductLinks(productId: string): Promise<Result<
 
 /**
  * Ürün ekibi (AC-3.2.1-03, T-090 · AC-6.2.3-03): yalnızca `public_product_members` görünümünden
- * okunur. Hesaplı üyelerde ve adı gizli hesapsız üyelerde `display_name` `null` döner ("Ekip üyesi · rol");
- * yalnız T-090 ad görünürlüğü izni açık hesapsız üyelerde `display_name` düz metin döner.
- * `src/lib/database.types.ts` Tech Lead onayıyla güncellenene kadar `display_name` yerel tiplenmiştir.
+ * okunur. Profil gizliliğini görünüm uygular (Veri · profil-gizlilik.md, #155): `profile_user_id`, `name`
+ * ve `surname` yalnız profili açık ve o üründe adını gizlememiş üyede dolu gelir; diğer hesaplı üyeler
+ * "Ekip üyesi · rol" olarak kalır. Hesapsız üyede ad yalnız T-090 izni açıksa `display_name`'den gelir.
  */
-type PublicMemberRow = { role_label: string | null; display_name?: string | null };
+type PublicMemberRow = {
+  role_label: string | null;
+  display_name?: string | null;
+  profile_user_id?: string | null;
+  name?: string | null;
+  surname?: string | null;
+};
+
+/** Profili açık üyenin ad-soyadı, yoksa hesapsız üyenin izinli adı; ikisi de yoksa `null`. */
+function memberName({ name, surname, display_name }: PublicMemberRow): string | null {
+  const fullName = [name, surname]
+    .map((part) => part?.trim())
+    .filter(Boolean)
+    .join(" ");
+  return fullName || display_name?.trim() || null;
+}
 
 export async function listPublicProductMembers(
   productId: string,
@@ -564,7 +579,7 @@ export async function listPublicProductMembers(
       };
     }
   )
-    .select("role_label, display_name")
+    .select("role_label, display_name, profile_user_id, name, surname")
     .eq("product_id", productId)
     .order("role_label", { nullsFirst: false });
 
@@ -574,9 +589,10 @@ export async function listPublicProductMembers(
   }
 
   return ok(
-    (data ?? []).map(({ role_label, display_name }) => ({
-      name: display_name?.trim() || null,
-      project_role_label: role_label?.trim() || null,
+    (data ?? []).map((row) => ({
+      ...(row.profile_user_id ? { user_id: row.profile_user_id } : {}),
+      name: memberName(row),
+      project_role_label: row.role_label?.trim() || null,
     })),
   );
 }
