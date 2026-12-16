@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { TeamPageView } from "@/features/showcase/team/components/TeamPageView";
 import { get_public_team } from "@/features/showcase/team/queries";
+import { TeamEditLink } from "@/features/team-identity/components/TeamEditLink";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
 import { LoadingBlock } from "@/shared/ui/LoadingBlock";
 
@@ -36,5 +37,15 @@ async function TeamContent({ params, searchParams }: PageProps) {
   if (!team.ok) return <ErrorMessage message={team.error} />;
   // Açık ürünü olmayan ekibin sayfası yoktur (AC-7.3.1-04).
   if (!team.data) notFound();
-  return <TeamPageView team={team.data} params={await searchParams} />;
+  return (
+    <TeamPageView
+      team={team.data}
+      params={await searchParams}
+      actions={
+        <Suspense fallback={null}>
+          <TeamEditLink team_id={team.data.id} />
+        </Suspense>
+      }
+    />
+  );
 }
