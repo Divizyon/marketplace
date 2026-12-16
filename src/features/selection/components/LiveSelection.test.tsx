@@ -1,10 +1,9 @@
 import { act, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { formatDate } from "@/shared/format";
 import type { ViewerProduct, ViewerView } from "../queries";
 import { FETCH_TIMEOUT_MS, LiveSelection, MAX_BACKOFF_MS, POLL_INTERVAL_MS } from "./LiveSelection";
 import { LiveSelectionView } from "./LiveSelectionView";
-
-const SELECTION = { title: "Demo Day", event_date: "2026-12-14" };
 
 const product = (n: number): ViewerProduct => ({
   product_id: `p${n}`,
@@ -15,12 +14,16 @@ const product = (n: number): ViewerProduct => ({
 });
 
 const NOT_STARTED: ViewerView = {
+  title: "Demo Day",
+  event_date: "2026-12-14",
   phase: "not_started",
   current_product: null,
   products: [],
   remaining_count: 3,
 };
 const LIVE: ViewerView = {
+  title: "Demo Day",
+  event_date: "2026-12-14",
   phase: "live",
   current_product: product(2),
   products: [product(1), product(2)],
@@ -29,7 +32,7 @@ const LIVE: ViewerView = {
 
 describe("LiveSelectionView", () => {
   it("sunum başlamadan ürün listelenmez, sahnede sunum yok yazar (AC-4.3.2-02/03)", () => {
-    render(<LiveSelectionView selection={SELECTION} view={NOT_STARTED} reconnecting={false} />);
+    render(<LiveSelectionView view={NOT_STARTED} reconnecting={false} />);
     expect(screen.getByRole("heading", { name: "Demo Day" })).toBeInTheDocument();
     expect(screen.getByText("Şu anda sahnede sunum yok")).toBeInTheDocument();
     expect(screen.queryByRole("listitem")).not.toBeInTheDocument();
@@ -37,7 +40,7 @@ describe("LiveSelectionView", () => {
   });
 
   it("sahnedeki ürünü ad, ekip ve ürün sayfası bağlantısıyla; sunulanları ve kalan sayısını gösterir", () => {
-    render(<LiveSelectionView selection={SELECTION} view={LIVE} reconnecting={false} />);
+    render(<LiveSelectionView view={LIVE} reconnecting={false} />);
     const stage = screen.getByRole("region", { name: "Şu an sahnede" });
     expect(stage).toHaveTextContent("Ürün 2");
     expect(stage).toHaveTextContent("Squad 02");
@@ -50,7 +53,7 @@ describe("LiveSelectionView", () => {
   });
 
   it("bağlantı koptuğunda uyarı gösterir (AC-4.3.2-04)", () => {
-    render(<LiveSelectionView selection={SELECTION} view={LIVE} reconnecting />);
+    render(<LiveSelectionView view={LIVE} reconnecting />);
     expect(screen.getByRole("status")).toHaveTextContent("Bağlantı yeniden kuruluyor");
   });
 });
@@ -71,13 +74,7 @@ describe("LiveSelection yoklaması", () => {
 
   const tick = () => act(async () => void (await vi.advanceTimersByTimeAsync(POLL_INTERVAL_MS)));
   const setup = () =>
-    render(
-      <LiveSelection
-        selection_id="s1"
-        selection={SELECTION}
-        initial={{ version: '"v1"', view: NOT_STARTED }}
-      />,
-    );
+    render(<LiveSelection selection_id="s1" initial={{ version: '"v1"', view: NOT_STARTED }} />);
 
   it("2 sn'de bir sürümle sorar; 304'te ekran değişmez, yeni durumda sayfa yenilenmeden güncellenir", async () => {
     fetch_mock
@@ -103,6 +100,26 @@ describe("LiveSelection yoklaması", () => {
     expect(fetch_mock.mock.calls.at(-1)?.[1]).toMatchObject({
       headers: { "If-None-Match": '"v2"' },
     });
+  });
+
+  it("Yayında seçkide düzenlenen başlık ve tarih sayfa yenilenmeden yansır (AC-4.1.3-04)", async () => {
+    const edited: ViewerView = {
+      ...NOT_STARTED,
+      title: "Demo Day · Final",
+      event_date: "2026-12-20",
+    };
+    fetch_mock
+      .mockResolvedValueOnce(
+        Response.json({ kind: "found", view: edited }, { headers: { ETag: '"v2"' } }),
+      )
+      .mockResolvedValue(new Response(null, { status: 304 }));
+    setup();
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Demo Day");
+
+    await tick();
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Demo Day · Final");
+    expect(screen.queryByText(formatDate("2026-12-14"))).not.toBeInTheDocument();
+    expect(screen.getByText(formatDate("2026-12-20"))).toBeInTheDocument();
   });
 
   it("bağlantı koparsa uyarı gösterir, gelince güncel duruma eşitlenir", async () => {

@@ -1,0 +1,9 @@
+/* İşlem geçmişi (T-068): tablo DESIGN.md · Tablo; başlık erişim istatistikleriyle aynı ölçüde. */
+.title {
+  margin: 0;
+  font-size: var(--text-h2);
+}
+.date {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}

@@ -29,7 +29,6 @@ async function Content({ params }: Params) {
   return (
     <LiveSelection
       selection_id={id}
-      selection={{ title: viewer.title, event_date: viewer.event_date }}
       initial={{ version: viewer.version, view: await to_viewer_view(viewer) }}
     />
   );
