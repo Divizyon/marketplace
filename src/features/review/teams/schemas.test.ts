@@ -15,10 +15,20 @@ function makeForm(fields: { name?: string; is_active?: string; period_ids?: stri
 }
 
 describe("normalizeTeamName", () => {
-  it("Türkçe İ/i ve I/ı büyük/küçük harf farkı gözetmeden aynı anahtarı üretir", () => {
-    expect(normalizeTeamName("İzmir Takımı")).toBe("izmir takımı");
-    expect(normalizeTeamName("IZMIR TAKIMI")).toBe("ızmır takımı");
+  it("büyük/küçük harf ve Türkçe karakter farkı gözetmeden aynı anahtarı üretir", () => {
+    expect(normalizeTeamName("İzmir Takımı")).toBe("izmir takimi");
+    expect(normalizeTeamName("IZMIR TAKIMI")).toBe("izmir takimi");
     expect(normalizeTeamName("  İSTANBUL  ")).toBe(normalizeTeamName("istanbul"));
+  });
+
+  it("QA Geçmiş Ekip varyasyonları ile Işık/isik için aynı anahtarı üretir (AC-6.2.2-01)", () => {
+    const key = normalizeTeamName("QA Geçmiş Ekip");
+    expect(key).toBe("qa gecmis ekip");
+    expect(normalizeTeamName("qa gecmis ekip")).toBe(key);
+    expect(normalizeTeamName("QA GEÇMİŞ EKİP")).toBe(key);
+    expect(normalizeTeamName("  qa geçmiş ekip  ")).toBe(key);
+    expect(normalizeTeamName("Işık")).toBe("isik");
+    expect(normalizeTeamName("isik")).toBe("isik");
   });
 });
 
