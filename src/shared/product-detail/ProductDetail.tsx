@@ -41,13 +41,17 @@ export type ProductDetailLink = { link_type: string; title: string; url: string;
 
 /**
  * Ürün ekibi üyesi. Ürün Sahibi işareti bilinçli olarak YOKTUR: ziyaretçiye Ürün Sahibi bilgisi
- * dönmez (ADR v8 §2). Adı olmayan üye "Ekip üyesi" olarak gösterilir. Vitrin üye kimliği almaz
- * (`public_product_members` yalnızca rol etiketi döner, T-028); `user_id` bu yüzden isteğe bağlıdır.
+ * dönmez (ADR v8 §2). Adı olmayan üye "Ekip üyesi" olarak gösterilir. Vitrinde kimlik yalnız profili
+ * açık üyede gelir (`public_product_members.profile_user_id`); `user_id` bu yüzden isteğe bağlıdır.
+ *
+ * `profile_href` verilirse ad, katılımcının herkese açık profiline giden bağlantı olur
+ * (AC-3.2.1-03). Yalnız profili açık ve adı görünen üyede verilir; çağıran karar verir. Önizleme vermez.
  */
 export type ProductDetailMember = {
   user_id?: string;
   name: string | null;
   project_role_label: string | null;
+  profile_href?: string;
 };
 
 /**
@@ -344,7 +348,16 @@ export function ProductDetail({
                         {member.name ? initials(member.name) : null}
                       </span>
                       <span className={styles.member_text}>
-                        <span className={styles.member_name}>{name}</span>
+                        {member.name && member.profile_href ? (
+                          <Link
+                            href={member.profile_href}
+                            className={`${styles.member_name} ${styles.member_link}`}
+                          >
+                            {name}
+                          </Link>
+                        ) : (
+                          <span className={styles.member_name}>{name}</span>
+                        )}
                         {member.project_role_label ? (
                           <span className={styles.member_role}>{member.project_role_label}</span>
                         ) : null}

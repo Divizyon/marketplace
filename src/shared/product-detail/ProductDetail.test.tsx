@@ -136,6 +136,32 @@ describe("ProductDetail", () => {
     expect(screen.getByText("Frontend")).toBeInTheDocument();
   });
 
+  it("profil bağlantısı verilen üyenin adını profile bağlar, verilmeyende düz metin bırakır (AC-3.2.1-03)", () => {
+    render(
+      <ProductDetail
+        product={base}
+        members={[
+          {
+            user_id: "u1",
+            name: "Deneme Kişi",
+            project_role_label: "Tasarım",
+            profile_href: "/participants/u1",
+          },
+          { user_id: "u2", name: "Örnek Üye", project_role_label: "Backend" },
+          { name: null, project_role_label: "Frontend", profile_href: "/participants/u3" },
+        ]}
+      />,
+    );
+    expect(screen.getByRole("link", { name: "Deneme Kişi" })).toHaveAttribute(
+      "href",
+      "/participants/u1",
+    );
+    expect(screen.queryByRole("link", { name: "Örnek Üye" })).not.toBeInTheDocument();
+    expect(screen.getByText("Örnek Üye")).toBeInTheDocument();
+    // Adı olmayan üye bağlantıya dönüşmez: "Ekip üyesi" kimseyi işaret etmez.
+    expect(screen.queryByRole("link", { name: "Ekip üyesi" })).not.toBeInTheDocument();
+  });
+
   it("platform ve partner verilince satırlarını gösterir, verilmezse çizmez", () => {
     const { rerender } = render(
       <ProductDetail product={base} platform_label="Web" partner_name="Örnek Partner" />,
