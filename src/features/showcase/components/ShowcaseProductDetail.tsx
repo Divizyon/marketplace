@@ -42,8 +42,8 @@ type Props = {
  * Dönem ürün adının altında "Dönem: <ad>" olarak, o dönemle filtreleyen bağlantıyla gösterilir;
  * dönemsiz üründe ya da dönem okunamazsa satır çizilmez (US-6.3.3, AC-6.3.3-01/02).
  * Geliştiren ekibin adı ekip sayfasına bağlanır (T-118 · AC-7.3.1-04).
- * Ekip rol etiketiyle gösterilir; profili açık üyede ad-soyadı da gelir, kapalı olan "Ekip üyesi · rol"
- * kalır (AC-3.2.1-03, profil gizliliği #155).
+ * Ekip rol etiketiyle gösterilir; profili açık üyede ad-soyadı profil bağlantısıyla gelir, kapalı olan
+ * "Ekip üyesi · rol" kalır (AC-3.2.1-03, profil gizliliği #155).
  */
 export async function ShowcaseProductDetail({
   productId,

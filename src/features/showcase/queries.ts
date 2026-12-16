@@ -8,6 +8,7 @@ import type {
   ProductDetailMember,
 } from "@/shared/product-detail/ProductDetail";
 import { signStorageKeys } from "@/shared/product-images/signed-urls";
+import { participantProfilePath } from "@/shared/participant-profile/paths";
 import { checkHttpsUrl, LINK_TYPES, type LinkType } from "@/shared/product-rules/links";
 import { fail, ok, type Result } from "@/shared/result";
 import { team_schema } from "@/shared/team/database";
@@ -633,7 +634,8 @@ export async function listPublicProductLinks(productId: string): Promise<Result<
  * Ürün ekibi (AC-3.2.1-03, T-090 · AC-6.2.3-03): yalnızca `public_product_members` görünümünden
  * okunur. Profil gizliliğini görünüm uygular (Veri · profil-gizlilik.md, #155): `profile_user_id`, `name`
  * ve `surname` yalnız profili açık ve o üründe adını gizlememiş üyede dolu gelir; diğer hesaplı üyeler
- * "Ekip üyesi · rol" olarak kalır. Hesapsız üyede ad yalnız T-090 izni açıksa `display_name`'den gelir.
+ * "Ekip üyesi · rol" olarak kalır. Profili açık üyenin adı profil sayfasına bağlanır (`profile_href`).
+ * Hesapsız üyede ad yalnız T-090 izni açıksa `display_name`'den gelir, bağlantısı yoktur.
  */
 type PublicMemberRow = {
   role_label: string | null;
@@ -682,7 +684,12 @@ export async function listPublicProductMembers(
 
   return ok(
     (data ?? []).map((row) => ({
-      ...(row.profile_user_id ? { user_id: row.profile_user_id } : {}),
+      ...(row.profile_user_id
+        ? {
+            user_id: row.profile_user_id,
+            profile_href: participantProfilePath(row.profile_user_id),
+          }
+        : {}),
       name: memberName(row),
       project_role_label: row.role_label?.trim() || null,
     })),
