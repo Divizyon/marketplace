@@ -1,12 +1,17 @@
-/* Kırpma alanı: 16:9 kutu; görselin dışında kalan yer soluk dolgu. */
+/* Kırpma alanı: istenen oranda kutu; görselin dışında kalan yer soluk dolgu. */
 .cropper {
   position: relative;
   width: 100%;
-  aspect-ratio: 16 / 9;
+  aspect-ratio: var(--crop-aspect);
   overflow: hidden;
   background: var(--color-fill);
   border: 1px solid var(--color-border);
   border-radius: var(--radius);
+}
+/* Kare alan (logo): form genişliğinde ekranı kaplamasın. */
+.square {
+  composes: cropper;
+  max-width: 320px;
 }
 /* Yakınlaştırma: etiket üstte, kaydırıcı altta (form alanı kutusu kaydırıcıya uygulanmaz). */
 .zoom {

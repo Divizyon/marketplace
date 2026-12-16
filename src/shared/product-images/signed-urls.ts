@@ -23,19 +23,22 @@ export const SIGNED_URL_TTL_SECONDS = 5 * 60;
  *   - inceleme önizlemesi: `requireProgramTeam`
  *   - vitrin: ürün Yayında ya da Arşivlendi (`public_products` / `public_product_images`)
  *
+ * `bucket`: varsayılan ürün görselleri; ekip görselleri kendi bucket'ını verir (T-118).
+ *
  * Dönüş: her anahtar için imzalı URL; üretilemeyen anahtar `null` (görsel kayıtlı ama
  * gösterilemez). Toplu hata da hata fırlatmaz, bütün anahtarlar `null` döner ve loglanır.
  */
 export async function signStorageKeys(
   supabase: SupabaseClient,
   keys: readonly string[],
+  bucket: string = IMAGE_BUCKET,
 ): Promise<Map<string, string | null>> {
   const unique = [...new Set(keys)];
   const result = new Map<string, string | null>(unique.map((key) => [key, null]));
   if (unique.length === 0) return result;
 
   const { data, error } = await supabase.storage
-    .from(IMAGE_BUCKET)
+    .from(bucket)
     .createSignedUrls(unique, SIGNED_URL_TTL_SECONDS);
   if (error) console.error("[shared/product-images] createSignedUrls:", error.message);
   for (const item of data ?? []) {
