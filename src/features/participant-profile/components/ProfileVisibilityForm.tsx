@@ -96,11 +96,13 @@ export function ProfileVisibilityForm({
             : "Kapalıyken profil sayfan açılmaz, ürün sayfalarında adın yerine “Ekip üyesi · rol” yazar."}
         </p>
         <p role="status" className={form.help}>
-          {state.success && !pending
-            ? state.is_public
-              ? "Profilin artık herkese açık."
-              : "Profilin artık yalnızca sana görünür."
-            : null}
+          {pending
+            ? "Kaydediliyor…"
+            : state.success
+              ? state.is_public
+                ? "Profilin artık herkese açık."
+                : "Profilin artık yalnızca sana görünür."
+              : null}
         </p>
       </div>
       {inline_error ? <ErrorMessage message={inline_error} /> : null}

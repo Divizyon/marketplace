@@ -125,13 +125,14 @@ describe("ProfileVisibilityForm (T-109)", () => {
     expect(dialog).toContainElement(screen.getByRole("alert"));
   });
 
-  it("kayıt sürerken odak kaybolmaz, ikinci tıklama gönderilmez", async () => {
+  it("kayıt sürerken 'Kaydediliyor…' görünür, odak kaybolmaz, ikinci tıklama gönderilmez", async () => {
     let resolve: (state: Awaited<ReturnType<SetProfileVisibilityAction>>) => void = () => {};
     const { action, user } = setup(true, () => new Promise((r) => (resolve = r)));
     const checkbox = screen.getByRole("checkbox", { name: "Profilim herkese açık olsun" });
 
     await user.click(checkbox);
     await waitFor(() => expect(checkbox).toHaveAttribute("aria-disabled", "true"));
+    expect(screen.getByRole("status")).toHaveTextContent("Kaydediliyor…");
     expect(checkbox).not.toBeDisabled();
     expect(checkbox).toHaveFocus();
 

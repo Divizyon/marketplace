@@ -101,13 +101,14 @@ describe("ProductPrivacyForm (T-110)", () => {
     expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
   });
 
-  it("kayıt sürerken odak kaybolmaz, ikinci seçim gönderilmez", async () => {
+  it("kayıt sürerken 'Kaydediliyor…' görünür, odak kaybolmaz, ikinci seçim gönderilmez", async () => {
     let resolve: (state: Awaited<ReturnType<SetProductHiddenAction>>) => void = () => {};
     const action = vi.fn<SetProductHiddenAction>(() => new Promise((r) => (resolve = r)));
     render(<ProductPrivacyForm products={PRODUCTS} action={action} />);
 
     await userEvent.click(checkbox("Örnek Ürün"));
     await waitFor(() => expect(checkbox("Örnek Ürün")).toHaveAttribute("aria-disabled", "true"));
+    expect(screen.getByRole("status")).toHaveTextContent("Kaydediliyor…");
     expect(checkbox("Örnek Ürün")).not.toBeDisabled();
     expect(checkbox("Örnek Ürün")).toHaveFocus();
 

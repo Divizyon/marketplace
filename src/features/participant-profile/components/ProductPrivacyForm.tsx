@@ -107,11 +107,13 @@ export function ProductPrivacyForm({
         </ul>
       )}
       <p role="status" className={form.help}>
-        {saved
-          ? state.hidden
-            ? `Kaydedildi: ${displayName(saved)} ürününde adın gizli.`
-            : `Kaydedildi: ${displayName(saved)} ürününde adın gizli değil.`
-          : null}
+        {pending
+          ? "Kaydediliyor…"
+          : saved
+            ? state.hidden
+              ? `Kaydedildi: ${displayName(saved)} ürününde adın gizli.`
+              : `Kaydedildi: ${displayName(saved)} ürününde adın gizli değil.`
+            : null}
       </p>
       {state.error && !failed ? <ErrorMessage message={state.error} /> : null}
     </div>
