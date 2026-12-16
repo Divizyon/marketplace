@@ -10,11 +10,13 @@
  */
 import "server-only";
 import type { PostgrestError } from "@supabase/supabase-js";
+import type { Database } from "@/lib/database.types";
 import type { createClient } from "@/lib/supabase/server";
 import type { ProfileSettings, ProfileSettingsPatch } from "./types";
 
 type ServerClient = Awaited<ReturnType<typeof createClient>>;
 type DbResult<T> = { data: T; error: PostgrestError | null };
+type ProfileInsert = Database["marketplace"]["Tables"]["profiles"]["Insert"];
 
 const SETTINGS_COLUMNS =
   "is_public, headline, bio, show_photo, show_periods, show_badges, show_collaborators, show_timeline, accepts_contact_requests";
@@ -77,7 +79,12 @@ export async function updateProfileSettings(
   return { data: data ?? [], error };
 }
 
-/** Profil satırını varsayılanlarla ve verilen ayarlarla oluşturur. */
+/**
+ * Profil satırını varsayılanlarla ve verilen ayarlarla oluşturur. `short_code` gönderilmez:
+ * `profiles_assign_short_code` trigger'ı atar, sahibinin bu kolona insert izni yoktur
+ * (divizyon-veri 20261216203100). Üretilen tip default'u kaldırılan kolonu zorunlu gösterdiği için
+ * yük `ProfileInsert` olarak işaretlenir.
+ */
 export async function insertProfileSettings(
   supabase: ServerClient,
   user_id: string,
@@ -85,7 +92,7 @@ export async function insertProfileSettings(
 ): Promise<{ error: PostgrestError | null }> {
   const { error } = await marketplace(supabase)
     .from("profiles")
-    .insert({ user_id, ...patch });
+    .insert({ user_id, ...patch } as ProfileInsert);
   return { error };
 }
 

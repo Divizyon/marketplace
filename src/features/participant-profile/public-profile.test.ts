@@ -62,6 +62,7 @@ function input(overrides: Partial<PublicProfilePageInput> = {}): PublicProfilePa
       { id: "p3", name: "2025", starts_on: "2025-01-01", ends_on: "2025-12-31" },
     ],
     covers: new Map([["a", "https://example.invalid/a.webp"]]),
+    timeline_rows: [],
     ...overrides,
   };
 }
@@ -129,5 +130,46 @@ describe("buildPublicProfilePage (T-111 · AC-7.1.1)", () => {
   it("ürünü olmayan profil boş listeler döndürür", () => {
     const page = buildPublicProfilePage(input({ memberships: [], products: [] }));
     expect(page).toMatchObject({ featured: [], products: [], archived: [], periods: [] });
+  });
+});
+
+describe("buildPublicProfilePage · zaman çizelgesi (T-112 · AC-7.1.2)", () => {
+  const timeline_row = {
+    kind: "first_published",
+    occurred_at: "2026-10-01T00:00:00Z",
+    is_estimated: false,
+    previous_maturity: null,
+    new_maturity: null,
+    previous_project_role: null,
+    previous_role_label: null,
+    project_role: null,
+    role_label: null,
+    period_name: "2026 Güz",
+    period_starts_on: "2026-09-01",
+    period_ends_on: "2026-12-31",
+  };
+
+  it("show_timeline kapalıysa çizelge yoktur (null)", () => {
+    const page = buildPublicProfilePage(
+      input({
+        profile: { ...PROFILE, show_timeline: false },
+        timeline_rows: [{ ...timeline_row, product_id: "a" }],
+      }),
+    );
+    expect(page.timeline).toBeNull();
+  });
+
+  it("çizelge profilde listelenen ürünlerden, güncel rol ve arşiv bilgisiyle kurulur", () => {
+    const page = buildPublicProfilePage(
+      input({
+        timeline_rows: [
+          { ...timeline_row, product_id: "c" },
+          { ...timeline_row, product_id: "listede-yok" },
+        ],
+      }),
+    );
+    const nodes = page.timeline?.flatMap((g) => g.nodes) ?? [];
+    expect(nodes.map((n) => n.product_id)).toEqual(["c"]);
+    expect(nodes[0]).toMatchObject({ name: "Ürün c", role_label: "Frontend", archived: true });
   });
 });

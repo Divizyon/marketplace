@@ -19,6 +19,8 @@ const PROFILE_COLUMNS =
   "user_id, name, surname, headline, bio, show_periods, show_badges, show_collaborators, show_timeline, accepts_contact_requests" as const;
 const PRODUCT_COLUMNS =
   "id, slug, name, summary, category, maturity, platform, platforms, period_id, published_at" as const;
+const TIMELINE_COLUMNS =
+  "product_id, kind, occurred_at, is_estimated, previous_maturity, new_maturity, previous_project_role, previous_role_label, project_role, role_label, period_name, period_starts_on, period_ends_on" as const;
 
 function logError(source: string, message: string): void {
   console.error(`[participant-profile] ${source}:`, message);
@@ -66,7 +68,8 @@ export const getPublicProfile = cache(
 
 /**
  * Profil sayfasının bütün verisi (T-111 · AC-7.1.1-01..03): profil, ürünler (rolüyle), öne çıkanlar
- * ve dönemler. Ürünler `public_profile_products`'tan (gizlenen ürün dönmez), kart alanları
+ * ve dönemler; `show_timeline` açıksa katkı zaman çizelgesi (T-112 · AC-7.1.2, `public_profile_timeline`;
+ * gizlilik süzgeci görünümdedir). Ürünler `public_profile_products`'tan (gizlenen ürün dönmez), kart alanları
  * `public_products`'tan, kapaklar `public_product_images`'tan imzalanır (vitrin kuralı: yalnızca
  * Yayında ve Arşivlendi ürün). Okuma hatası `fail`, kapalı ya da olmayan profil `null` döner.
  */
@@ -101,11 +104,12 @@ export const getPublicProfilePage = cache(
           platform_options: [],
           periods: [],
           covers: new Map(),
+          timeline_rows: profile.show_timeline ? [] : null,
         }),
       );
     }
 
-    const [products_res, categories_res, platforms_res, covers_res, periods_res] =
+    const [products_res, categories_res, platforms_res, covers_res, periods_res, timeline_res] =
       await Promise.all([
         db.from("public_products").select(PRODUCT_COLUMNS).in("id", product_ids),
         db.from("categories").select("code, label"),
@@ -116,6 +120,13 @@ export const getPublicProfilePage = cache(
           .eq("kind", "cover")
           .in("product_id", product_ids),
         profile.show_periods ? listPeriods(supabase) : Promise.resolve(ok([])),
+        profile.show_timeline
+          ? db
+              .from("public_profile_timeline")
+              .select(TIMELINE_COLUMNS)
+              .eq("user_id", profile.user_id)
+              .in("product_id", product_ids)
+          : Promise.resolve({ data: null, error: null }),
       ]);
 
     const failed = [
@@ -123,6 +134,7 @@ export const getPublicProfilePage = cache(
       ["categories", categories_res.error],
       ["platforms", platforms_res.error],
       ["public_product_images", covers_res.error],
+      ["public_profile_timeline", timeline_res.error],
     ] as const;
     let has_error = false;
     for (const [source, error] of failed) {
@@ -156,6 +168,7 @@ export const getPublicProfilePage = cache(
         ),
         periods: periods_res.data,
         covers,
+        timeline_rows: profile.show_timeline ? (timeline_res.data ?? []) : null,
       }),
     );
   },

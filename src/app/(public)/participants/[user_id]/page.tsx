@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { parseProfileTab } from "@/features/participant-profile/components/ProfileTabs";
 import { PublicProfile } from "@/features/participant-profile/components/PublicProfile";
 import {
   getPublicProfile,
@@ -10,6 +11,10 @@ import { ErrorMessage } from "@/shared/ui/ErrorMessage";
 import { LoadingBlock } from "@/shared/ui/LoadingBlock";
 
 type Params = { params: Promise<{ user_id: string }> };
+type Props = Params & {
+  /** Seçili sekme (T-112): `?tab=journey` "Yolculuk", diğer her değer "Profil". */
+  searchParams: Promise<{ tab?: string | string[] }>;
+};
 
 /**
  * Paylaşım önizlemesi (AC-7.1.1-04): ad ve başlık; görsel aynı klasördeki `opengraph-image.tsx`.
@@ -31,18 +36,18 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
  * Herkese açık katılımcı profili (T-111). Oturum gerekmez; veri istek anında okunur. Kapalı profil
  * (AC-7.2.1-03), pasif hesap ve olmayan kimlik ortak 404 sayfasını açar; neden ayırt edilmez.
  */
-export default function ParticipantProfilePage({ params }: Params) {
+export default function ParticipantProfilePage({ params, searchParams }: Props) {
   return (
     <Suspense fallback={<LoadingBlock />}>
-      <ProfileContent params={params} />
+      <ProfileContent params={params} searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function ProfileContent({ params }: Params) {
-  const { user_id } = await params;
+async function ProfileContent({ params, searchParams }: Props) {
+  const [{ user_id }, { tab }] = await Promise.all([params, searchParams]);
   const result = await getPublicProfilePage(user_id);
   if (!result.ok) return <ErrorMessage message={result.error} />;
   if (!result.data) notFound();
-  return <PublicProfile page={result.data} />;
+  return <PublicProfile page={result.data} tab={parseProfileTab(tab)} />;
 }

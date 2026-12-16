@@ -40,6 +40,29 @@ const PAGE: PublicProfilePage = {
   products: [card("a")],
   archived: [card("z", { archived: true, role_label: "Backend" })],
   periods: [{ id: "p1", name: "2026 Bahar", starts_on: "2026-02-01", ends_on: "2026-06-30" }],
+  timeline: null,
+};
+
+const TIMELINE_PAGE: PublicProfilePage = {
+  ...PAGE,
+  timeline: [
+    {
+      key: "2026-02-01|2026 Bahar",
+      period: { name: "2026 Bahar", starts_on: "2026-02-01", ends_on: "2026-06-30" },
+      nodes: [
+        {
+          product_id: "a",
+          slug: "urun-a",
+          name: "Ürün a",
+          role_label: "Frontend",
+          archived: false,
+          first_published_at: "2026-03-01T09:00:00Z",
+          maturity_steps: [],
+          role_changes: [],
+        },
+      ],
+    },
+  ],
 };
 
 describe("PublicProfile (T-111 · AC-7.1.1)", () => {
@@ -83,5 +106,38 @@ describe("PublicProfile (T-111 · AC-7.1.1)", () => {
   it("e-posta ya da telefon göstermez (AC-7.1.1-05)", () => {
     const { container } = render(<PublicProfile page={PAGE} />);
     expect(container.textContent).not.toMatch(/@|\+90|e-posta|telefon/i);
+  });
+});
+
+describe("PublicProfile · sekmeler (T-112)", () => {
+  it("show_timeline kapalıysa (timeline null) sekme çubuğu yok, ?tab=journey de profili açar", () => {
+    render(<PublicProfile page={PAGE} tab="journey" />);
+    expect(screen.queryByRole("navigation", { name: "Profil bölümleri" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Yolculuk" })).not.toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Ürünler" })).toBeInTheDocument();
+  });
+
+  it("varsayılan sekme Profil; Yolculuk bağlantısı ?tab=journey adresine gider", () => {
+    render(<PublicProfile page={TIMELINE_PAGE} />);
+    const nav = screen.getByRole("navigation", { name: "Profil bölümleri" });
+    expect(within(nav).getByRole("link", { name: "Profil" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    expect(within(nav).getByRole("link", { name: "Yolculuk" })).toHaveAttribute(
+      "href",
+      "/participants/00000000-0000-4000-8000-000000000001?tab=journey",
+    );
+    expect(screen.getByRole("region", { name: "Ürünler" })).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Yolculuk" })).not.toBeInTheDocument();
+  });
+
+  it("Yolculuk sekmesinde çizelge görünür, profil bölümleri görünmez", () => {
+    render(<PublicProfile page={TIMELINE_PAGE} tab="journey" />);
+    expect(screen.getByRole("link", { name: "Yolculuk" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("region", { name: "Yolculuk" })).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Ürünler" })).not.toBeInTheDocument();
+    // Ad ve başlık iki sekmede de görünür.
+    expect(screen.getByRole("heading", { level: 1, name: "Ayşe Yılmaz" })).toBeInTheDocument();
   });
 });

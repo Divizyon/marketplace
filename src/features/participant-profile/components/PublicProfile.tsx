@@ -6,6 +6,8 @@ import { Breadcrumb } from "@/shared/ui/Breadcrumb";
 import layout from "@/shared/ui/layout.module.css";
 import { avatarMix, initials } from "../avatar";
 import type { ProfileProductCard, PublicProfilePage } from "../public-profile";
+import { ContributionTimeline } from "./ContributionTimeline";
+import { type ProfileTab, ProfileTabs } from "./ProfileTabs";
 import styles from "./PublicProfile.module.css";
 
 export const NO_PRODUCTS_TEXT = "Henüz vitrinde ürünü yok.";
@@ -15,11 +17,20 @@ export const NO_PRODUCTS_TEXT = "Henüz vitrinde ürünü yok.";
  * breadcrumb → başlık bloğu (avatar + ad + başlık) → kısa tanıtım → bölümler.
  * Fotoğraf şimdilik baş harflerle gösterilir (ayarlar önizlemesiyle aynı): `avatars` bucket'ı
  * ziyaretçiye kapalı, Tech Lead'e soruldu. E-posta ve telefon hiç gösterilmez (AC-7.1.1-05).
+ *
+ * T-112: `show_timeline` açıksa başlık ve tanıtımın altında "Profil" ve "Yolculuk" sekmeleri vardır;
+ * kapalıysa sekme çubuğu çizilmez ve yalnızca profil bölümleri görünür.
  */
-export function PublicProfile({ page }: { page: PublicProfilePage }) {
-  const { profile, featured, products, archived, periods } = page;
+export function PublicProfile({
+  page,
+  tab = "profile",
+}: {
+  page: PublicProfilePage;
+  tab?: ProfileTab;
+}) {
+  const { profile, timeline } = page;
   const full_name = `${profile.name} ${profile.surname}`.trim();
-  const has_products = featured.length + products.length + archived.length > 0;
+  const active: ProfileTab = timeline && tab === "journey" ? "journey" : "profile";
 
   return (
     <article className={layout.stack_loose}>
@@ -41,6 +52,27 @@ export function PublicProfile({ page }: { page: PublicProfilePage }) {
 
       {profile.bio ? <p className={styles.bio}>{profile.bio}</p> : null}
 
+      {timeline ? <ProfileTabs user_id={profile.user_id} active={active} /> : null}
+
+      {active === "journey" && timeline ? (
+        <section aria-labelledby="profile-journey-title" className={layout.stack}>
+          <h2 id="profile-journey-title">Yolculuk</h2>
+          <ContributionTimeline groups={timeline} />
+        </section>
+      ) : (
+        <ProfileSections page={page} />
+      )}
+    </article>
+  );
+}
+
+/** "Profil" sekmesi: T-111 bölümleri (dönemler, öne çıkan, ürünler). */
+function ProfileSections({ page }: { page: PublicProfilePage }) {
+  const { featured, products, archived, periods } = page;
+  const has_products = featured.length + products.length + archived.length > 0;
+
+  return (
+    <div className={layout.stack_loose}>
       {periods.length > 0 ? (
         <section aria-labelledby="profile-periods-title" className={layout.stack_tight}>
           <h2 id="profile-periods-title">Dönemler</h2>
@@ -74,9 +106,9 @@ export function PublicProfile({ page }: { page: PublicProfilePage }) {
         )}
       </section>
 
-      {/* T-112: zaman çizelgesi (show_timeline), T-113: "Birlikte çalıştıkları" (show_collaborators),
-          T-115: iletişim isteği (accepts_contact_requests) bu bölümlerden sonra gelir. */}
-    </article>
+      {/* T-113: "Birlikte çalıştıkları" (show_collaborators), T-115: iletişim isteği
+          (accepts_contact_requests) bu bölümlerden sonra gelir. */}
+    </div>
   );
 }
 

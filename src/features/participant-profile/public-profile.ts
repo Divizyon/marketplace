@@ -1,5 +1,6 @@
 import type { ProductCardData, ProductCardPlatform } from "@/shared/product-card/ProductCard";
 import { MATURITY_LABELS, type Maturity } from "@/shared/product-status";
+import { buildTimeline, type TimelineGroup, type TimelineRow } from "./timeline";
 
 /** En fazla öne çıkan ürün sayısı (AC-7.1.1; veritabanında `position` 1–3). */
 export const FEATURED_MAX = 3;
@@ -45,6 +46,8 @@ export type PublicProfilePage = {
   archived: ProfileProductCard[];
   /** Ürünlerin dönemleri, en yeni önce; `show_periods` kapalıysa boş. */
   periods: ProfilePeriod[];
+  /** Katkı zaman çizelgesi (T-112); `show_timeline` kapalıysa `null` ve "Yolculuk" sekmesi yok. */
+  timeline: TimelineGroup[] | null;
 };
 
 /** `marketplace.public_profile_products` satırı (görünüm kolonları tiplerde `null` olabilir). */
@@ -79,6 +82,8 @@ export type PublicProfilePageInput = {
   /** Dönemler, en yeni önce (`listPeriods`). `show_periods` kapalıysa boş verilebilir. */
   periods: readonly ProfilePeriod[];
   covers: ReadonlyMap<string, string | null>;
+  /** `public_profile_timeline` satırları; `show_timeline` kapalıysa okunmaz (`null`). */
+  timeline_rows: readonly TimelineRow[] | null;
 };
 
 type Entry = { item: ProfileProductCard; published_at: string; position: number | null };
@@ -100,6 +105,7 @@ function byNewest(a: Entry, b: Entry): number {
  * - Öne çıkanlar yalnızca Yayında ürünlerden, `featured_position` sırasıyla; aynı ürün listede
  *   ikinci kez görünmez. Arşivlendi ürün sabitlenmiş olsa da listenin sonunda kalır.
  * - `show_periods` kapalıysa kartlarda ve "Dönemler" bölümünde dönem gösterilmez.
+ * - Zaman çizelgesi (T-112) yalnızca profilde listelenen ürünlerden kurulur.
  */
 export function buildPublicProfilePage(input: PublicProfilePageInput): PublicProfilePage {
   const { profile } = input;
@@ -151,6 +157,7 @@ export function buildPublicProfilePage(input: PublicProfilePageInput): PublicPro
     .sort((a, b) => (a.position ?? 0) - (b.position ?? 0))
     .slice(0, FEATURED_MAX);
   const featured_ids = new Set(featured.map((e) => e.item.product_id));
+  const listed = [...published, ...archived].map((e) => e.item);
 
   return {
     profile,
@@ -161,5 +168,18 @@ export function buildPublicProfilePage(input: PublicProfilePageInput): PublicPro
       .map((e) => e.item),
     archived: archived.sort(byNewest).map((e) => e.item),
     periods: profile.show_periods ? input.periods.filter((p) => used_period_ids.has(p.id)) : [],
+    timeline:
+      profile.show_timeline && input.timeline_rows
+        ? buildTimeline(
+            input.timeline_rows,
+            listed.map((item) => ({
+              product_id: item.product_id,
+              slug: item.slug,
+              name: item.card.name,
+              role_label: item.role_label,
+              archived: item.archived,
+            })),
+          )
+        : null,
   };
 }

@@ -354,6 +354,13 @@ export type Database = {
             referencedColumns: ["code"]
           },
           {
+            foreignKeyName: "collection_rules_maturity_fkey"
+            columns: ["maturity"]
+            isOneToOne: false
+            referencedRelation: "public_team_maturity"
+            referencedColumns: ["maturity"]
+          },
+          {
             foreignKeyName: "collection_rules_period_id_fkey"
             columns: ["period_id"]
             isOneToOne: false
@@ -366,6 +373,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "public_periods"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "collection_rules_period_id_fkey"
+            columns: ["period_id"]
+            isOneToOne: false
+            referencedRelation: "public_team_periods"
+            referencedColumns: ["period_id"]
           },
           {
             foreignKeyName: "collection_rules_platform_fkey"
@@ -387,6 +401,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "public_showcase_sprints"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "collection_rules_technology_fkey"
+            columns: ["technology"]
+            isOneToOne: false
+            referencedRelation: "public_team_technologies"
+            referencedColumns: ["technology_code"]
           },
           {
             foreignKeyName: "collection_rules_technology_fkey"
@@ -473,6 +494,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "public_periods"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "collections_period_id_fkey"
+            columns: ["period_id"]
+            isOneToOne: false
+            referencedRelation: "public_team_periods"
+            referencedColumns: ["period_id"]
           },
           {
             foreignKeyName: "collections_sprint_id_fkey"
@@ -1136,6 +1164,13 @@ export type Database = {
             foreignKeyName: "product_technologies_technology_code_fkey"
             columns: ["technology_code"]
             isOneToOne: false
+            referencedRelation: "public_team_technologies"
+            referencedColumns: ["technology_code"]
+          },
+          {
+            foreignKeyName: "product_technologies_technology_code_fkey"
+            columns: ["technology_code"]
+            isOneToOne: false
             referencedRelation: "technologies"
             referencedColumns: ["code"]
           },
@@ -1237,6 +1272,13 @@ export type Database = {
             referencedColumns: ["code"]
           },
           {
+            foreignKeyName: "products_maturity_fkey"
+            columns: ["maturity"]
+            isOneToOne: false
+            referencedRelation: "public_team_maturity"
+            referencedColumns: ["maturity"]
+          },
+          {
             foreignKeyName: "products_partner_id_fkey"
             columns: ["partner_id"]
             isOneToOne: false
@@ -1258,6 +1300,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "products_period_id_fkey"
+            columns: ["period_id"]
+            isOneToOne: false
+            referencedRelation: "public_team_periods"
+            referencedColumns: ["period_id"]
+          },
+          {
             foreignKeyName: "products_platform_fkey"
             columns: ["platform"]
             isOneToOne: false
@@ -1276,6 +1325,41 @@ export type Database = {
             columns: ["sprint_id"]
             isOneToOne: false
             referencedRelation: "public_showcase_sprints"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "products_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "public_team_maturity"
+            referencedColumns: ["team_id"]
+          },
+          {
+            foreignKeyName: "products_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "public_team_members"
+            referencedColumns: ["team_id"]
+          },
+          {
+            foreignKeyName: "products_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "public_team_periods"
+            referencedColumns: ["team_id"]
+          },
+          {
+            foreignKeyName: "products_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "public_team_technologies"
+            referencedColumns: ["team_id"]
+          },
+          {
+            foreignKeyName: "products_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "public_teams"
             referencedColumns: ["id"]
           },
           {
@@ -1378,6 +1462,13 @@ export type Database = {
             referencedRelation: "public_profile_products"
             referencedColumns: ["product_id", "user_id"]
           },
+          {
+            foreignKeyName: "profile_featured_products_member_fkey"
+            columns: ["product_id", "user_id"]
+            isOneToOne: false
+            referencedRelation: "public_profile_timeline"
+            referencedColumns: ["product_id", "user_id"]
+          },
         ]
       }
       profile_hidden_products: {
@@ -1412,6 +1503,13 @@ export type Database = {
             referencedRelation: "public_profile_products"
             referencedColumns: ["product_id", "user_id"]
           },
+          {
+            foreignKeyName: "profile_hidden_products_member_fkey"
+            columns: ["product_id", "user_id"]
+            isOneToOne: false
+            referencedRelation: "public_profile_timeline"
+            referencedColumns: ["product_id", "user_id"]
+          },
         ]
       }
       profiles: {
@@ -1421,6 +1519,7 @@ export type Database = {
           created_at: string
           headline: string | null
           is_public: boolean
+          short_code: string
           show_badges: boolean
           show_collaborators: boolean
           show_periods: boolean
@@ -1436,6 +1535,7 @@ export type Database = {
           created_at?: string
           headline?: string | null
           is_public?: boolean
+          short_code: string
           show_badges?: boolean
           show_collaborators?: boolean
           show_periods?: boolean
@@ -1450,6 +1550,7 @@ export type Database = {
           created_at?: string
           headline?: string | null
           is_public?: boolean
+          short_code?: string
           show_badges?: boolean
           show_collaborators?: boolean
           show_periods?: boolean
@@ -1785,6 +1886,77 @@ export type Database = {
         }
         Relationships: []
       }
+      team_activity_log: {
+        Row: {
+          action: string
+          actor_id: string
+          created_at: string
+          details: Json | null
+          id: number
+          team_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          actor_id: string
+          created_at?: string
+          details?: Json | null
+          id?: never
+          team_id: string
+        }
+        Update: {
+          action?: string
+          actor_id?: string
+          created_at?: string
+          details?: Json | null
+          id?: never
+          team_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "team_activity_log_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "public_team_maturity"
+            referencedColumns: ["team_id"]
+          },
+          {
+            foreignKeyName: "team_activity_log_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "public_team_members"
+            referencedColumns: ["team_id"]
+          },
+          {
+            foreignKeyName: "team_activity_log_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "public_team_periods"
+            referencedColumns: ["team_id"]
+          },
+          {
+            foreignKeyName: "team_activity_log_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "public_team_technologies"
+            referencedColumns: ["team_id"]
+          },
+          {
+            foreignKeyName: "team_activity_log_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "public_teams"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "team_activity_log_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "teams"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       team_periods: {
         Row: {
           period_id: string
@@ -1815,6 +1987,48 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "team_periods_period_id_fkey"
+            columns: ["period_id"]
+            isOneToOne: false
+            referencedRelation: "public_team_periods"
+            referencedColumns: ["period_id"]
+          },
+          {
+            foreignKeyName: "team_periods_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "public_team_maturity"
+            referencedColumns: ["team_id"]
+          },
+          {
+            foreignKeyName: "team_periods_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "public_team_members"
+            referencedColumns: ["team_id"]
+          },
+          {
+            foreignKeyName: "team_periods_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "public_team_periods"
+            referencedColumns: ["team_id"]
+          },
+          {
+            foreignKeyName: "team_periods_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "public_team_technologies"
+            referencedColumns: ["team_id"]
+          },
+          {
+            foreignKeyName: "team_periods_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "public_teams"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "team_periods_team_id_fkey"
             columns: ["team_id"]
             isOneToOne: false
@@ -1825,28 +2039,40 @@ export type Database = {
       }
       teams: {
         Row: {
+          cover_path: string | null
           created_at: string
           id: string
           is_active: boolean
+          logo_path: string | null
           name: string
+          slug: string
           squad_id: number | null
+          story: string | null
           updated_at: string
         }
         ComputedFields: never
         Insert: {
+          cover_path?: string | null
           created_at?: string
           id?: string
           is_active?: boolean
+          logo_path?: string | null
           name: string
+          slug: string
           squad_id?: number | null
+          story?: string | null
           updated_at?: string
         }
         Update: {
+          cover_path?: string | null
           created_at?: string
           id?: string
           is_active?: boolean
+          logo_path?: string | null
           name?: string
+          slug?: string
           squad_id?: number | null
+          story?: string | null
           updated_at?: string
         }
         Relationships: []
@@ -1966,6 +2192,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "maturity_levels"
             referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "products_maturity_fkey"
+            columns: ["maturity"]
+            isOneToOne: false
+            referencedRelation: "public_team_maturity"
+            referencedColumns: ["maturity"]
           },
           {
             foreignKeyName: "products_source_fkey"
@@ -2218,6 +2451,13 @@ export type Database = {
             foreignKeyName: "product_technologies_technology_code_fkey"
             columns: ["technology_code"]
             isOneToOne: false
+            referencedRelation: "public_team_technologies"
+            referencedColumns: ["technology_code"]
+          },
+          {
+            foreignKeyName: "product_technologies_technology_code_fkey"
+            columns: ["technology_code"]
+            isOneToOne: false
             referencedRelation: "technologies"
             referencedColumns: ["code"]
           },
@@ -2243,6 +2483,7 @@ export type Database = {
           summary: string | null
           support_email: string | null
           team_name: string | null
+          team_slug: string | null
           updated_at: string | null
           video_url: string | null
         }
@@ -2261,6 +2502,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "maturity_levels"
             referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "products_maturity_fkey"
+            columns: ["maturity"]
+            isOneToOne: false
+            referencedRelation: "public_team_maturity"
+            referencedColumns: ["maturity"]
           },
           {
             foreignKeyName: "products_partner_id_fkey"
@@ -2282,6 +2530,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "public_periods"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "products_period_id_fkey"
+            columns: ["period_id"]
+            isOneToOne: false
+            referencedRelation: "public_team_periods"
+            referencedColumns: ["period_id"]
           },
           {
             foreignKeyName: "products_platform_fkey"
@@ -2372,6 +2627,48 @@ export type Database = {
           },
         ]
       }
+      public_profile_timeline: {
+        Row: {
+          is_estimated: boolean | null
+          kind: string | null
+          new_maturity: string | null
+          occurred_at: string | null
+          period_ends_on: string | null
+          period_name: string | null
+          period_starts_on: string | null
+          previous_maturity: string | null
+          previous_project_role: string | null
+          previous_role_label: string | null
+          product_id: string | null
+          project_role: string | null
+          role_label: string | null
+          user_id: string | null
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "product_members_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "pizle_marketplace_v1"
+            referencedColumns: ["product_id"]
+          },
+          {
+            foreignKeyName: "product_members_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "product_members_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "public_products"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       public_profiles: {
         Row: {
           accepts_contact_requests: boolean | null
@@ -2379,6 +2676,7 @@ export type Database = {
           bio: string | null
           headline: string | null
           name: string | null
+          short_code: string | null
           show_badges: boolean | null
           show_collaborators: boolean | null
           show_periods: boolean | null
@@ -2485,6 +2783,71 @@ export type Database = {
         }
         Relationships: []
       }
+      public_team_maturity: {
+        Row: {
+          label: string | null
+          maturity: string | null
+          position: number | null
+          product_count: number | null
+          team_id: string | null
+          team_slug: string | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
+      public_team_members: {
+        Row: {
+          avatar_url: string | null
+          display_name: string | null
+          name: string | null
+          profile_user_id: string | null
+          surname: string | null
+          team_id: string | null
+          team_slug: string | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
+      public_team_periods: {
+        Row: {
+          ends_on: string | null
+          member_count: number | null
+          period_id: string | null
+          period_name: string | null
+          product_count: number | null
+          starts_on: string | null
+          team_id: string | null
+          team_slug: string | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
+      public_team_technologies: {
+        Row: {
+          label: string | null
+          position: number | null
+          product_count: number | null
+          team_id: string | null
+          team_slug: string | null
+          technology_code: string | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
+      public_teams: {
+        Row: {
+          cover_path: string | null
+          id: string | null
+          is_active: boolean | null
+          logo_path: string | null
+          name: string | null
+          product_count: number | null
+          slug: string | null
+          story: string | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
     }
     Functions: {
       active_program_start: { Args: { p_date: string }; Returns: string }
@@ -2530,6 +2893,10 @@ export type Database = {
         Args: { p_product_id: string; p_updated_at: string }
         Returns: string
       }
+      archive_program_managed_product: {
+        Args: { p_product_id: string; p_reason: string; p_updated_at: string }
+        Returns: string
+      }
       archive_selection: {
         Args: { p_id: string; p_updated_at: string }
         Returns: string
@@ -2569,9 +2936,23 @@ export type Database = {
         Returns: undefined
       }
       can_create_product: { Args: Record<PropertyKey, never>; Returns: boolean }
+      can_delete_collection_cover: {
+        Args: { p_name: string }
+        Returns: boolean
+      }
       can_delete_product_image: { Args: { p_name: string }; Returns: boolean }
+      can_delete_team_image: { Args: { p_name: string }; Returns: boolean }
+      can_edit_team_identity: { Args: { p_team_id: string }; Returns: boolean }
+      can_read_collection_cover: { Args: { p_name: string }; Returns: boolean }
       can_read_product_image: { Args: { p_name: string }; Returns: boolean }
+      can_read_public_avatar: { Args: { p_name: string }; Returns: boolean }
+      can_read_team_image: { Args: { p_name: string }; Returns: boolean }
+      can_upload_collection_cover: {
+        Args: { p_name: string }
+        Returns: boolean
+      }
       can_upload_product_image: { Args: { p_name: string }; Returns: boolean }
+      can_upload_team_image: { Args: { p_name: string }; Returns: boolean }
       check_link_list: { Args: { p_links: Json }; Returns: undefined }
       check_revision_changes: { Args: { p_changes: Json }; Returns: undefined }
       check_revision_images: {
@@ -2579,6 +2960,10 @@ export type Database = {
         Returns: undefined
       }
       check_video_url: { Args: { p_video_url: string }; Returns: undefined }
+      close_expired_collections: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       close_selection: {
         Args: { p_id: string; p_updated_at: string }
         Returns: string
@@ -2707,9 +3092,24 @@ export type Database = {
           status: string
         }[]
       }
+      generate_profile_short_code: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
       generate_selection_short_code: {
         Args: Record<PropertyKey, never>
         Returns: string
+      }
+      get_collection_access_stats: {
+        Args: { p_collection_id: string; p_days?: number }
+        Returns: {
+          embed: number
+          name: string
+          opens: number
+          page: number
+          product_id: string
+          qr: number
+        }[]
       }
       get_ownership_transfer_recipient: {
         Args: { p_product_id: string }
@@ -2732,6 +3132,14 @@ export type Database = {
         Returns: {
           is_marked: boolean
           published_before_program: boolean
+        }[]
+      }
+      get_public_collection_summary: {
+        Args: { p_collection_id: string }
+        Returns: {
+          facet: string
+          label: string
+          product_count: number
         }[]
       }
       get_selection: {
@@ -2775,6 +3183,7 @@ export type Database = {
         }[]
       }
       image_path_product_id: { Args: { p_name: string }; Returns: string }
+      is_collection_cover_path: { Args: { p_name: string }; Returns: boolean }
       is_core_participant: { Args: { p_user_id: string }; Returns: boolean }
       is_past_period_product: {
         Args: { p_product_id: string }
@@ -2790,6 +3199,7 @@ export type Database = {
         Args: { p_product_id: string }
         Returns: boolean
       }
+      is_team_member: { Args: { p_team_id: string }; Returns: boolean }
       leave_product: { Args: { p_product_id: string }; Returns: undefined }
       list_active_participants: {
         Args: Record<PropertyKey, never>
@@ -2904,6 +3314,7 @@ export type Database = {
         Args: { p_id: string; p_statuses: string[]; p_updated_at: string }
         Returns: boolean
       }
+      next_team_slug: { Args: { p_name: string }; Returns: string }
       normalize_revision_sprint: {
         Args: { p_changes: Json; p_product_id: string; p_require: boolean }
         Returns: Json
@@ -2993,6 +3404,10 @@ export type Database = {
           p_updated_at: string
         }
         Returns: string
+      }
+      remove_team_identity_content: {
+        Args: { p_fields: string[]; p_reason?: string; p_team_id: string }
+        Returns: boolean
       }
       reorder_guest_members: {
         Args: { p_ordered_ids: string[]; p_product_id: string }
@@ -3108,6 +3523,12 @@ export type Database = {
         Args: { p_revision_id: string; p_updated_at: string }
         Returns: string
       }
+      team_image_path_team_id: { Args: { p_name: string }; Returns: string }
+      team_image_uploaded: {
+        Args: { p_name: string; p_team_id: string }
+        Returns: boolean
+      }
+      team_slug_base: { Args: { p_name: string }; Returns: string }
       touch_selection: {
         Args: { p_id: string; p_user: string }
         Returns: string
@@ -3226,6 +3647,16 @@ export type Database = {
           is_active: boolean
           name: string
         }[]
+      }
+      update_team_identity: {
+        Args: {
+          p_cover_path: string
+          p_expected_updated_at: string
+          p_logo_path: string
+          p_story: string
+          p_team_id: string
+        }
+        Returns: string
       }
       upsert_guest_member: {
         Args: {
