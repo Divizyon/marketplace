@@ -151,6 +151,12 @@
   overflow-wrap: anywhere;
 }
 
+/* Profili açık üyenin adı profile gider (DESIGN.md · Bağlantı: --color-brand, altı çizili). */
+.member_link {
+  color: var(--color-brand);
+  text-decoration: underline;
+}
+
 .member_role {
   font-size: var(--text-caption);
   color: var(--color-text-muted);
