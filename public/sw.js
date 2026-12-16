@@ -9,8 +9,6 @@ const params = new URL(self.location.href).searchParams;
 const VERSION = params.get("v") || "dev";
 // Kopya ömrü stage-cache.ts'teki OFFLINE_MAX_AGE_MS'den kayıt adresiyle gelir; yoksa kopya servis edilmez.
 const MAX_AGE_MS = Number(params.get("ttl")) || 0;
-// Ağ yanıt vermezse (Wi-Fi bağlı, internet yok: fetch hata vermez, takılır) geçerli kopyaya düşme süresi.
-const NETWORK_TIMEOUT_MS = 10_000;
 const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 // Saklanan sayfalar. "/presenter saklanmasın" kararında yalnızca bu satır değişir.
 const CACHED_PAGE = new RegExp(`^/review/selections/(${UUID})/(present|presenter)$`, "i");
@@ -59,29 +57,19 @@ self.addEventListener("message", (event) => {
   event.waitUntil(warm(String(viewer), urls));
 });
 
-/** Önce ağ. Kopya yalnızca ağ hata verirse ya da geçerli kopya varken 10 sn yanıt gelmezse. */
-function page(event) {
+/** Önce ağ (PO kararı, 15 Ara). Kopya yalnızca ağ isteği hata verirse; yavaş yanıt beklenir. */
+async function page(event) {
   const url = event.request.url;
-  const network = fetch(event.request).then(async (response) => {
-    await settle(url, response);
-    return response;
-  });
-  event.waitUntil(network.catch(() => undefined));
-  return network_or_copy(url, network);
-}
-
-async function network_or_copy(url, network) {
-  const copy = await find_copy(url);
-  if (!copy) return network;
-  let timer;
-  const timeout = new Promise((resolve) => (timer = setTimeout(resolve, NETWORK_TIMEOUT_MS, copy)));
+  let response;
   try {
-    return await Promise.race([network, timeout]);
-  } catch {
-    return copy;
-  } finally {
-    clearTimeout(timer);
+    response = await fetch(event.request);
+  } catch (error) {
+    const copy = await find_copy(url);
+    if (copy) return copy;
+    throw error;
   }
+  await settle(url, response);
+  return response;
 }
 
 /** Ağdan gelen yanıta göre temizlik: yönlendirme (→ /login) her şeyi, 401/403/404 o kopyayı siler. */

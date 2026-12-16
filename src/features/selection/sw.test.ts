@@ -266,21 +266,9 @@ describe("ağ yokken kopya (8 saat, tek kullanıcı)", () => {
   });
 });
 
-describe("ağ yanıt vermezse (Wi-Fi bağlı, internet yok)", () => {
-  it("geçerli kopya varsa 10 sn sonra kopya gelir", async () => {
+describe("yavaş yanıt veren sunucu", () => {
+  it("geçerli kopya varken bile kopyaya geçilmez: yanıt gelene kadar ağ beklenir", async () => {
     await warm();
-    vi.useFakeTimers();
-    network.mockImplementation(() => new Promise<Response>(() => {}));
-    const { responded } = fire(PRESENT, { navigate: true });
-    let settled = false;
-    void responded!.then(() => (settled = true));
-    await vi.advanceTimersByTimeAsync(9_999);
-    expect(settled).toBe(false);
-    await vi.advanceTimersByTimeAsync(1);
-    expect(await text(await responded)).toBe("kopya");
-  });
-
-  it("kopya yoksa zaman aşımı yok: ağ beklenir", async () => {
     vi.useFakeTimers();
     let answer: (r: Response) => void = () => {};
     network.mockImplementation(() => new Promise<Response>((resolve) => (answer = resolve)));
