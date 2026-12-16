@@ -1,0 +1,275 @@
+import "server-only";
+import { cache } from "react";
+import { createClient } from "@/lib/supabase/server";
+import { signStorageKeys } from "@/shared/product-images/signed-urls";
+import type { Maturity } from "@/shared/product-status";
+import { fail, ok, type Result } from "@/shared/result";
+import { read_color_theme, type CollectionColorTheme } from "./color-theme";
+
+/**
+ * Koleksiyonları keşfetme okumaları (T-130 · US-8.2.2). Ziyaretçi yalnızca herkese açık görünümleri
+ * okur: `public_collections` ve `public_collection_products` yayın durumunu ve tarih aralığını
+ * kendileri denetler; taslak, kapalı ve süresi dolmuş koleksiyon dönmez.
+ *
+ * Vitrin ana sayfası ve ürün detayı koleksiyonlar okunamasa da çalışır: bu okumalar hatayı loglar ve
+ * boş döner, alan çizilmez. Yalnızca "Tümünü gör" sayfası hatayı gösterir.
+ *
+ * Arşivlenen ürün keşiften çıkar: ilk ürünlerde ve önerilerde yer almaz, ürün sayısına dahildir
+ * (koleksiyon sayfasında "Arşiv" rozetiyle durur).
+ */
+
+type Supabase = Awaited<ReturnType<typeof createClient>>;
+
+/** Ana sayfa şeridindeki en fazla kart (AC-8.2.2-02); kalanı "Tümünü gör"dedir. */
+export const STRIP_LIMIT = 12;
+/** "Tümünü gör" sayfasında sayfa başına koleksiyon. */
+export const DISCOVERY_PAGE_SIZE = 24;
+/** Öne çıkan koleksiyonun ilk ürünleri (AC-8.2.2-01) ve ürün detayındaki öneriler (AC-8.2.2-03). */
+export const PRODUCT_LIMIT = 4;
+
+const COLLECTION_COLUMNS = "id, slug, title, description, color_theme" as const;
+
+export type DiscoveryCollection = {
+  id: string;
+  slug: string;
+  title: string;
+  description: string | null;
+  /** `null`: ziyaretçinin kendi teması. */
+  color_theme: CollectionColorTheme | null;
+};
+
+/** `product_count` okunamazsa `null`: kart sayısız çizilir. */
+export type CountedCollection = DiscoveryCollection & { product_count: number | null };
+
+export type DiscoveryProduct = {
+  id: string;
+  slug: string;
+  name: string;
+  summary: string;
+  category: string;
+  maturity: Maturity | null;
+  coverUrl: string | null;
+};
+
+export type FeaturedCollectionData = DiscoveryCollection & { products: DiscoveryProduct[] };
+
+export type HomeCollectionsData = {
+  featured: FeaturedCollectionData | null;
+  strip: CountedCollection[];
+};
+
+function log(scope: string, error: { message: string }) {
+  console.error(`[collection] ${scope}:`, error.message);
+}
+
+/** Görünüm kolonları tipte boş olabilir görünür; kimliği, adresi ya da başlığı olmayan atlanır. */
+function to_collections(
+  rows: readonly { [K in keyof DiscoveryCollection]: string | null }[],
+): DiscoveryCollection[] {
+  return rows.flatMap(({ id, slug, title, description, color_theme }) =>
+    id && slug && title
+      ? [
+          {
+            id,
+            slug,
+            title,
+            description: description?.trim() || null,
+            color_theme: read_color_theme(color_theme),
+          },
+        ]
+      : [],
+  );
+}
+
+/** Sayı veritabanında sayılır: satır okumak PostgREST'in satır sınırında eksik kalırdı. */
+async function with_counts(
+  supabase: Supabase,
+  collections: readonly DiscoveryCollection[],
+): Promise<CountedCollection[]> {
+  return Promise.all(
+    collections.map(async (collection) => {
+      const { count, error } = await supabase
+        .schema("marketplace")
+        .from("public_collection_products")
+        .select("product_id", { count: "exact", head: true })
+        .eq("collection_id", collection.id);
+      if (error) log("ürün sayısı", error);
+      return { ...collection, product_count: error ? null : count };
+    }),
+  );
+}
+
+/** Koleksiyonun sırasıyla ilk Yayında ürünleri; `exclude` ürün detayındaki ürünün kendisidir. */
+async function list_first_products(
+  supabase: Supabase,
+  collection_id: string,
+  exclude?: string,
+): Promise<DiscoveryProduct[]> {
+  const db = supabase.schema("marketplace");
+  let members_query = db
+    .from("public_collection_products")
+    .select("product_id")
+    .eq("collection_id", collection_id)
+    .eq("product_status", "published");
+  if (exclude) members_query = members_query.neq("product_id", exclude);
+  const members = await members_query.order("position").limit(PRODUCT_LIMIT);
+  if (members.error) {
+    log("koleksiyon ürünleri", members.error);
+    return [];
+  }
+  const ids = members.data.flatMap(({ product_id }) => (product_id ? [product_id] : []));
+  if (ids.length === 0) return [];
+
+  const [products, covers] = await Promise.all([
+    db
+      .from("public_products")
+      .select("id, slug, name, summary, category, maturity")
+      .eq("status", "published")
+      .in("id", ids),
+    db
+      .from("public_product_images")
+      .select("product_id, storage_key")
+      .eq("kind", "cover")
+      .in("product_id", ids),
+  ]);
+  if (products.error) {
+    log("ürün bilgileri", products.error);
+    return [];
+  }
+  // Kapak okunamazsa kart yer tutucuyla çizilir.
+  if (covers.error) log("ürün kapakları", covers.error);
+
+  const keys = new Map(
+    (covers.data ?? []).flatMap(({ product_id, storage_key }) =>
+      product_id && storage_key ? [[product_id, storage_key] as const] : [],
+    ),
+  );
+  const urls = await signStorageKeys(supabase, [...keys.values()]);
+  const by_id = new Map(products.data.map((row) => [row.id, row]));
+  return ids.flatMap((id) => {
+    const row = by_id.get(id);
+    if (!row?.slug) return [];
+    return [
+      {
+        id,
+        slug: row.slug,
+        name: row.name ?? "",
+        summary: row.summary ?? "",
+        category: row.category ?? "",
+        // Değer kümesini tablodaki kısıt garanti eder; tipte string gelir (docs/kararlar.md · B-16).
+        maturity: row.maturity as Maturity | null,
+        coverUrl: urls.get(keys.get(id) ?? "") ?? null,
+      },
+    ];
+  });
+}
+
+async function load_featured(supabase: Supabase): Promise<FeaturedCollectionData | null> {
+  // Veritabanında en fazla bir öne çıkan vardır (`collections_one_featured_idx`).
+  const { data, error } = await supabase
+    .schema("marketplace")
+    .from("public_collections")
+    .select(COLLECTION_COLUMNS)
+    .eq("is_featured", true)
+    .limit(1);
+  if (error) {
+    log("öne çıkan", error);
+    return null;
+  }
+  const [collection] = to_collections(data);
+  if (!collection) return null;
+  return { ...collection, products: await list_first_products(supabase, collection.id) };
+}
+
+async function load_strip(supabase: Supabase): Promise<CountedCollection[]> {
+  const { data, error } = await supabase
+    .schema("marketplace")
+    .from("public_collections")
+    .select(COLLECTION_COLUMNS)
+    .order("title")
+    .order("id")
+    .limit(STRIP_LIMIT);
+  if (error) {
+    log("şerit", error);
+    return [];
+  }
+  return with_counts(supabase, to_collections(data));
+}
+
+/** Vitrin ana sayfasının koleksiyon alanları (AC-8.2.2-01, -02). */
+export async function load_home_collections(): Promise<HomeCollectionsData> {
+  const supabase = await createClient();
+  const [featured, strip] = await Promise.all([load_featured(supabase), load_strip(supabase)]);
+  return { featured, strip };
+}
+
+/** "Tümünü gör" (AC-8.2.2-02): yayındaki bütün koleksiyonlar, başlık sırasıyla sayfalı. */
+export async function list_discovery_page(
+  page: number,
+): Promise<Result<{ items: CountedCollection[]; has_next: boolean }>> {
+  const supabase = await createClient();
+  const from = (page - 1) * DISCOVERY_PAGE_SIZE;
+  // Bir fazla satır yalnızca sonraki sayfanın varlığını gösterir.
+  const { data, error } = await supabase
+    .schema("marketplace")
+    .from("public_collections")
+    .select(COLLECTION_COLUMNS)
+    .order("title")
+    .order("id")
+    .range(from, from + DISCOVERY_PAGE_SIZE);
+  if (error) {
+    log("liste", error);
+    return fail("Koleksiyonlar şu an yüklenemiyor.");
+  }
+  return ok({
+    items: await with_counts(supabase, to_collections(data.slice(0, DISCOVERY_PAGE_SIZE))),
+    has_next: data.length > DISCOVERY_PAGE_SIZE,
+  });
+}
+
+/**
+ * Ürünün yayındaki koleksiyonları (AC-8.2.2-03): önce öne çıkan, sonra başlık sırası. Etiketler ve
+ * öneri bölümü aynı istekte bu okumayı paylaşır (`cache`).
+ */
+export const list_product_collections = cache(
+  async (product_id: string): Promise<DiscoveryCollection[]> => {
+    const db = (await createClient()).schema("marketplace");
+    const members = await db
+      .from("public_collection_products")
+      .select("collection_id")
+      .eq("product_id", product_id);
+    if (members.error) {
+      log("ürünün koleksiyonları", members.error);
+      return [];
+    }
+    const ids = members.data.flatMap(({ collection_id }) => (collection_id ? [collection_id] : []));
+    if (ids.length === 0) return [];
+
+    const { data, error } = await db
+      .from("public_collections")
+      .select(COLLECTION_COLUMNS)
+      .in("id", ids)
+      .order("is_featured", { ascending: false })
+      .order("title")
+      .order("id");
+    if (error) {
+      log("ürünün koleksiyonları", error);
+      return [];
+    }
+    return to_collections(data);
+  },
+);
+
+/** "Bu koleksiyondaki diğer ürünler" (AC-8.2.2-03): başka Yayında ürünü olan ilk koleksiyondan. */
+export async function load_related_products(
+  product_id: string,
+): Promise<{ collection: DiscoveryCollection; products: DiscoveryProduct[] } | null> {
+  const collections = await list_product_collections(product_id);
+  if (collections.length === 0) return null;
+  const supabase = await createClient();
+  for (const collection of collections) {
+    const products = await list_first_products(supabase, collection.id, product_id);
+    if (products.length > 0) return { collection, products };
+  }
+  return null;
+}
