@@ -909,6 +909,7 @@ describe("listPublicProductMembers (AC-3.2.1-03, T-090 · AC-6.2.3-03)", () => {
         { name: null, project_role_label: null },
         {
           user_id: "00000000-0000-4000-8000-0000000000aa",
+          profile_href: "/participants/00000000-0000-4000-8000-0000000000aa",
           name: "Ada Yılmaz",
           project_role_label: "Tasarım",
         },
