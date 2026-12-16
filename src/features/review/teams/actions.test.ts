@@ -39,12 +39,16 @@ describe("teams actions (T-089)", () => {
 
   it("aynı Türkçe adla ekip varsa mevcut ekibi existing_team ile döner", async () => {
     createTeamRpc.mockResolvedValue({
-      data: [{ id: "t-1", name: "İzmir Takımı", is_active: false, already_exists: true }],
+      data: [{ id: "t-1", name: "QA Geçmiş Ekip", is_active: false, already_exists: true }],
       error: null,
     });
 
-    const state = await createTeamAction({}, formData("izmir takımı", "false", [PERIOD_A]));
-    expect(state.existing_team).toEqual({ id: "t-1", name: "İzmir Takımı", is_active: false });
+    const state = await createTeamAction({}, formData("qa gecmis ekip", "false", [PERIOD_A]));
+    expect(state.existing_team).toEqual({
+      id: "t-1",
+      name: "QA Geçmiş Ekip",
+      is_active: false,
+    });
     expect(state.success).toBeUndefined();
     expect(revalidatePath).not.toHaveBeenCalled();
   });

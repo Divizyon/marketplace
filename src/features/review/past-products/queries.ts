@@ -322,10 +322,16 @@ export async function loadPastProductForEdit(
   const supabase = await createClient();
   const mp = supabase.schema("marketplace");
 
-  const [scope, product_res, tech_res, options_res, history] = await Promise.all([
+  const [scope, product_res, tech_res, revision_res, options_res, history] = await Promise.all([
     checkProductE6Scope(supabase, product_id),
     mp.from("products").select(EDIT_COLUMNS).eq("id", product_id).maybeSingle(),
     mp.from("product_technologies").select("technology_code").eq("product_id", product_id),
+    mp
+      .from("product_revisions")
+      .select("id")
+      .eq("product_id", product_id)
+      .eq("status", "pending")
+      .limit(1),
     loadPastProductFormOptions(),
     loadProductChangeHistory(product_id),
   ]);
@@ -369,11 +375,19 @@ export async function loadPastProductForEdit(
     ? options_res.data.teams.find((t) => t.id === p.team_id)
     : undefined;
 
+  if (revision_res.error) {
+    console.error(
+      "[review/past-products] loadPastProductForEdit pending revision:",
+      revision_res.error.message,
+    );
+  }
+
   return ok({
     id: p.id,
     status: toProductStatus(p.status),
     updated_at: p.updated_at,
     unpublish_reason: p.unpublish_reason,
+    has_pending_revision: (revision_res.data?.length ?? 0) > 0,
     is_past_period: scope.is_past_period,
     team_is_active: linked_team ? linked_team.is_active : null,
     values,

@@ -53,6 +53,7 @@ type DatabaseWithPastProducts = Omit<Database, "marketplace"> & {
       | "find_similar_products"
       | "list_past_period_product_ids"
       | "is_past_period_product"
+      | "archive_program_managed_product"
     > & {
       create_past_period_product: {
         Args: CreatePastProductArgs;
@@ -81,6 +82,10 @@ type DatabaseWithPastProducts = Omit<Database, "marketplace"> & {
       is_past_period_product: {
         Args: { p_product_id: string };
         Returns: boolean;
+      };
+      archive_program_managed_product: {
+        Args: { p_product_id: string; p_updated_at: string; p_reason: string };
+        Returns: string | null;
       };
     };
   };
@@ -161,5 +166,13 @@ export async function isPastPeriodProductRpc(
   const { data, error } = await marketplace(supabase).rpc("is_past_period_product", {
     p_product_id: product_id,
   });
+  return { data, error };
+}
+
+export async function archiveProgramManagedProductRpc(
+  supabase: ServerClient,
+  args: { p_product_id: string; p_updated_at: string; p_reason: string },
+): Promise<{ data: string | null; error: PostgrestError | null }> {
+  const { data, error } = await marketplace(supabase).rpc("archive_program_managed_product", args);
   return { data, error };
 }
