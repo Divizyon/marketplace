@@ -153,4 +153,28 @@ describe("PublishedProducts", () => {
       "Yirmi karakterden uzun arşivleme gerekçesi",
     );
   });
+
+  it("listManagedProducts hata verince Arşivle pasif kalır ve uyarı gösterir, Yayından Kaldır çalışır (T-087)", async () => {
+    list_published_products.mockResolvedValue({ ok: true, data: [PRODUCT] });
+    listManagedProducts.mockResolvedValue({
+      ok: false,
+      error: "Yönetilen ürünler okunamadı.",
+    });
+
+    const user = userEvent.setup();
+    render(await PublishedProducts());
+
+    expect(
+      screen.getByText("Ürün kapsamı okunamadı, sayfayı yenileyip tekrar dene."),
+    ).toBeInTheDocument();
+
+    const archiveButton = screen.getByRole("button", { name: "Arşivle" });
+    expect(archiveButton).toBeDisabled();
+    expect(screen.queryByRole("dialog", { name: "Ürünü arşivle" })).toBeNull();
+
+    const unpublishButton = screen.getByRole("button", { name: "Yayından Kaldır" });
+    expect(unpublishButton).toBeEnabled();
+    await user.click(unpublishButton);
+    expect(screen.getByRole("dialog", { name: "Ürünü yayından kaldır" })).toBeInTheDocument();
+  });
 });

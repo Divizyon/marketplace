@@ -133,6 +133,7 @@ export type PastProductEditData = {
   status: ProductStatus;
   updated_at: string;
   unpublish_reason: string | null;
+  has_pending_revision: boolean;
   is_past_period: boolean;
   team_is_active: boolean | null;
   values: PastProductInput;

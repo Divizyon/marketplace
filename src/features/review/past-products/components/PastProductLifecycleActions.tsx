@@ -26,6 +26,7 @@ export function PastProductLifecycleActions({
   is_past_period,
   updated_at,
   unpublish_reason,
+  has_pending_revision = false,
   checklist,
 }: {
   product_id: string;
@@ -34,6 +35,7 @@ export function PastProductLifecycleActions({
   is_past_period: boolean;
   updated_at: string;
   unpublish_reason: string | null;
+  has_pending_revision?: boolean;
   checklist: PastProductChecklistResult;
 }) {
   return (
@@ -72,6 +74,7 @@ export function PastProductLifecycleActions({
                 mode="archive"
                 product_name={product_name}
                 status={status}
+                has_pending_revision={has_pending_revision}
                 action={archiveManagedProductAction.bind(null, product_id, updated_at)}
               />
             </>

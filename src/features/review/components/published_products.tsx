@@ -3,6 +3,7 @@ import { connection } from "next/server";
 import { formatDate } from "@/shared/format";
 import { MATURITY_LABELS, type Maturity } from "@/shared/product-status";
 import badge from "@/shared/ui/badge.module.css";
+import { Button } from "@/shared/ui/Button";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
 import ui from "@/shared/ui/layout.module.css";
 import { archive_product, unpublish_product } from "../actions";
@@ -67,6 +68,8 @@ export function ProductSummary({
   );
 }
 
+const ARCHIVE_SCOPE_ERROR = "Ürün kapsamı okunamadı, sayfayı yenileyip tekrar dene.";
+
 export async function PublishedProducts() {
   await connection();
   const [result, managed_result] = await Promise.all([
@@ -76,9 +79,10 @@ export async function PublishedProducts() {
   if (!result.ok) return <ErrorMessage message={result.error} />;
   if (result.data.length === 0) return <p className={ui.muted}>Yayında ürün yok.</p>;
 
-  const managed_ids = new Set(managed_result.ok ? managed_result.data.map((m) => m.id) : []);
+  const scope_known = managed_result.ok;
+  const managed_ids = new Set(scope_known ? managed_result.data.map((m) => m.id) : []);
 
-  return (
+  const list = (
     <ul className={styles.list}>
       {result.data.map((product) => {
         const product_name = product_display_name(product);
@@ -102,7 +106,11 @@ export async function PublishedProducts() {
                 action={unpublish_product.bind(null, product.id, product.updated_at)}
                 disabled_reason_id={reason_id}
               />
-              {is_program_managed ? (
+              {!scope_known ? (
+                <Button variant="secondary" disabled title={ARCHIVE_SCOPE_ERROR}>
+                  Arşivle
+                </Button>
+              ) : is_program_managed ? (
                 <UnpublishProductDialog
                   mode="archive"
                   product_name={product_name}
@@ -128,4 +136,15 @@ export async function PublishedProducts() {
       })}
     </ul>
   );
+
+  if (!scope_known) {
+    return (
+      <div className={ui.stack}>
+        <ErrorMessage message={ARCHIVE_SCOPE_ERROR} />
+        {list}
+      </div>
+    );
+  }
+
+  return list;
 }

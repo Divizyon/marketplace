@@ -98,6 +98,30 @@ describe("PastProductLifecycleActions (T-087)", () => {
     );
   });
 
+  it("bekleyen revizyon varsa arşivleme penceresinde Taslak notunu gösterir (T-087)", async () => {
+    const user = userEvent.setup();
+    render(
+      <PastProductLifecycleActions
+        product_id="p-1"
+        product_name="Geçmiş Ürün"
+        status="published"
+        is_past_period={true}
+        updated_at="2026-12-13T10:00:00Z"
+        unpublish_reason={null}
+        has_pending_revision={true}
+        checklist={READY_CHECKLIST}
+      />,
+    );
+
+    await user.click(screen.getByRole("button", { name: "Arşivle" }));
+    const dialog = screen.getByRole("dialog", { name: "Ürünü arşivle" });
+    expect(
+      within(dialog).getByText(
+        "Bu ürünün bekleyen güncellemesi incelemeden çekilip Taslak olarak korunacak.",
+      ),
+    ).toBeTruthy();
+  });
+
   it("yayından kaldırılmış üründe gerekçeyi ve yeniden yayımlama düğmesini gösterir", () => {
     render(
       <PastProductLifecycleActions
