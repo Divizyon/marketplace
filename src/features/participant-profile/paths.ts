@@ -2,9 +2,8 @@
 export const PROFILE_SETTINGS_PATH = "/profile/settings";
 
 /**
- * Herkese açık katılımcı profili (T-111 · AC-7.1.1). Adres `user_id` ile oluşur; ayrı kullanıcı adı
- * (slug) açık konudur. Kısa bağlantı `/p/<kod>` T-116'dadır.
+ * Herkese açık katılımcı profilinin adresi tek yerde, `shared/participant-profile/paths.ts`'te
+ * tanımlıdır (T-028, Tech Lead onayı 16 Ara); bu feature içindeki importlar bozulmasın diye buradan
+ * da verilir.
  */
-export function participantProfilePath(user_id: string): string {
-  return `/participants/${user_id}`;
-}
+export { participantProfilePath } from "@/shared/participant-profile/paths";
