@@ -1,6 +1,6 @@
 /**
- * Koleksiyon istatistikleri (T-132 · US-8.2.4): zaman aralığı ve CSV. Saf kod; okuma burada değildir.
- * Toplamlar veritabanında alınır (1000 satır sınırı), okuma fonksiyonunun migration'ı bekleniyor.
+ * Koleksiyon istatistikleri (T-132 · US-8.2.4): zaman aralığı ve CSV. Saf kod.
+ * Okuma `stats-queries.ts`'tedir.
  */
 export const STATS_RANGES = [
   { value: "7", days: 7, label: "7 gün" },

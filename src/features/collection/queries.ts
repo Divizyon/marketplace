@@ -261,6 +261,35 @@ export async function find_rule_matches(
 }
 
 /**
+ * Yayım koşulu ve uyarı için kurala uyan ürün sayısı (AC-8.1.2-02, PO kararı 16 Ara 2026). Hariç
+ * tutulan ürün sayılmaz; sabitlenen ürün yalnız kurala da uyuyorsa sayılır.
+ */
+export function count_matches(
+  matches: readonly { id: string | null }[],
+  marks: readonly CollectionMark[],
+): number {
+  const excluded = new Set<string | null>(
+    marks.filter((mark) => mark.is_excluded).map((mark) => mark.product_id),
+  );
+  return matches.filter((row) => !excluded.has(row.id)).length;
+}
+
+/** Kayıtlı kurala şu an uyan ürün sayısı; kural henüz yoksa 0. */
+export async function count_rule_matches(collection_id: string): Promise<Result<number>> {
+  await requireProgramTeam();
+  const supabase = await createClient();
+  const [rule, marks] = await Promise.all([
+    get_rule(collection_id),
+    list_collection_marks(collection_id),
+  ]);
+  if (!rule.ok) return rule;
+  if (!marks.ok) return marks;
+  if (!rule.data) return ok(0);
+  const matches = await find_rule_matches(supabase, rule.data);
+  return matches.ok ? ok(count_matches(matches.data, marks.data)) : matches;
+}
+
+/**
  * Akıllı koleksiyonun ürünleri: sabitler (kurala uymasa da), ardından hariç tutulanlar dışında
  * kurala uyanlar. Okuma anında hesaplanır; kurala uyan ürün kendiliğinden girer, uymayan çıkar.
  */
@@ -299,6 +328,7 @@ export async function list_smart_contents(collection_id: string): Promise<Result
     pinned_ids,
     hidden_pin_ids: pin_ids.filter((id) => !pinned_ids.includes(id)),
     excluded: excluded.data,
+    match_count: count_matches(matches.data, marks.data),
   });
 }
 

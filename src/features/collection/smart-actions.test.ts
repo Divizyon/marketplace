@@ -39,7 +39,7 @@ import { COLLECTION_INVALID_FORM, COLLECTION_PRODUCTS_CHANGED } from "./types";
 
 const ID = "00000000-0000-4000-8000-0000000000aa";
 const [P1, P2, P3, P4] = ["1", "2", "3", "4"].map((n) => `00000000-0000-4000-8000-00000000000${n}`);
-const CONTENTS = { items: [], pinned_ids: [], hidden_pin_ids: [], excluded: [] };
+const CONTENTS = { items: [], pinned_ids: [], hidden_pin_ids: [], excluded: [], match_count: 0 };
 const WEB = { ...EMPTY_RULE, category: "web" };
 const pin = (product_id: string, position: number) => ({
   product_id,

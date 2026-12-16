@@ -120,10 +120,10 @@ describe("list_collections (AC-8.1.4-04)", () => {
       { data: [{ id: "sabit" }, { id: "haric" }, { id: "x" }, { id: "y" }] },
       { data: [{ id: "sabit" }] },
     );
-    expect(await items()).toMatchObject([{ product_count: 3 }]);
+    expect(await items()).toMatchObject([{ product_count: 3, rule_match_count: 3 }]);
 
     fake.reply("collection_rules.select", { error: { code: "500" } });
-    expect(await items()).toMatchObject([{ product_count: null }]);
+    expect(await items()).toMatchObject([{ product_count: null, rule_match_count: null }]);
   });
 
   it("görüntülenmeyi bütün günler ve kanallardan, 1000 satırı aşsa da toplar", async () => {

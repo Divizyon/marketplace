@@ -16,7 +16,10 @@ export const metadata: Metadata = { title: "Koleksiyonlar", robots: { index: fal
 
 type Props = { searchParams: Promise<{ [key: string]: string | string[] | undefined }> };
 
-/** Koleksiyonlar (T-125, T-128 · AC-8.1.4-04). Filtreler adresten okunur. Program Ekibi kontrolü review/layout.tsx'te ve sorguda. */
+/**
+ * Koleksiyonlar (T-125, T-128 · AC-8.1.4-04). Filtreler adresten okunur. Program Ekibi kontrolü
+ * review/layout.tsx'te, yönetim sorgularında (`requireProgramTeam`) ve veritabanında (RLS).
+ */
 export default function CollectionsPage({ searchParams }: Props) {
   return (
     <section className={ui.stack_loose}>

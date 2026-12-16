@@ -2569,8 +2569,17 @@ export type Database = {
         Returns: undefined
       }
       can_create_product: { Args: Record<PropertyKey, never>; Returns: boolean }
+      can_delete_collection_cover: {
+        Args: { p_name: string }
+        Returns: boolean
+      }
       can_delete_product_image: { Args: { p_name: string }; Returns: boolean }
+      can_read_collection_cover: { Args: { p_name: string }; Returns: boolean }
       can_read_product_image: { Args: { p_name: string }; Returns: boolean }
+      can_upload_collection_cover: {
+        Args: { p_name: string }
+        Returns: boolean
+      }
       can_upload_product_image: { Args: { p_name: string }; Returns: boolean }
       check_link_list: { Args: { p_links: Json }; Returns: undefined }
       check_revision_changes: { Args: { p_changes: Json }; Returns: undefined }
@@ -2579,6 +2588,10 @@ export type Database = {
         Returns: undefined
       }
       check_video_url: { Args: { p_video_url: string }; Returns: undefined }
+      close_expired_collections: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       close_selection: {
         Args: { p_id: string; p_updated_at: string }
         Returns: string
@@ -2711,6 +2724,17 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: string
       }
+      get_collection_access_stats: {
+        Args: { p_collection_id: string; p_days?: number }
+        Returns: {
+          embed: number
+          name: string
+          opens: number
+          page: number
+          product_id: string
+          qr: number
+        }[]
+      }
       get_ownership_transfer_recipient: {
         Args: { p_product_id: string }
         Returns: {
@@ -2732,6 +2756,14 @@ export type Database = {
         Returns: {
           is_marked: boolean
           published_before_program: boolean
+        }[]
+      }
+      get_public_collection_summary: {
+        Args: { p_collection_id: string }
+        Returns: {
+          facet: string
+          label: string
+          product_count: number
         }[]
       }
       get_selection: {
@@ -2775,6 +2807,7 @@ export type Database = {
         }[]
       }
       image_path_product_id: { Args: { p_name: string }; Returns: string }
+      is_collection_cover_path: { Args: { p_name: string }; Returns: boolean }
       is_core_participant: { Args: { p_user_id: string }; Returns: boolean }
       is_past_period_product: {
         Args: { p_product_id: string }

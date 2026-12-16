@@ -43,12 +43,13 @@ const LIVE: CollectionDetail = { ...DRAFT, status: "published", first_published_
 function Version() {
   return <output>{useCollectionVersion("yok")[0]}</output>;
 }
-const show = (collection: CollectionDetail, product_count = 1) =>
+const show = (collection: CollectionDetail, product_count = 1, rule_match_count?: number) =>
   render(
     <CollectionVersionProvider updated_at={collection.updated_at}>
       <CollectionStatusActions
         collection={collection}
         product_count={product_count}
+        rule_match_count={rule_match_count}
         today={TODAY}
       />
       <Version />
@@ -164,6 +165,26 @@ describe("sonuçlar", () => {
   });
 });
 
+describe("akıllı koleksiyonda kurala uyan ürün (AC-8.1.2-02)", () => {
+  const WARNING = "Kurala uyan ürün kalmadı";
+
+  it("yalnız sabitlenen ürünle yayımlanamaz, nedeni yazar", () => {
+    show({ ...DRAFT, kind: "smart" }, 2, 0);
+    expect(screen.getByRole("button", { name: "Yayımla" })).toBeDisabled();
+    expect(screen.getByText(/Sabitlenen ürünler tek başına yetmez/)).toBeInTheDocument();
+    expect(screen.queryByText(WARNING)).not.toBeInTheDocument();
+  });
+
+  it("yayındayken 0'a düşerse uyarır, koleksiyon yayında kalır", () => {
+    const { unmount } = show({ ...LIVE, kind: "smart" }, 2, 0);
+    expect(screen.getByText(WARNING)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Kapat" })).toBeEnabled();
+    unmount();
+    show({ ...LIVE, kind: "smart" }, 2, 1);
+    expect(screen.queryByText(WARNING)).not.toBeInTheDocument();
+  });
+});
+
 describe("yönetim listesi (AC-8.1.4-04)", () => {
   const ITEM: CollectionListItem = {
     id: ID,
@@ -174,6 +195,7 @@ describe("yönetim listesi (AC-8.1.4-04)", () => {
     ends_on: null,
     is_featured: true,
     product_count: 3,
+    rule_match_count: null,
     view_count: 1234,
     last_activity_at: "2026-12-15T22:30:00+00:00",
   };
@@ -199,6 +221,16 @@ describe("yönetim listesi (AC-8.1.4-04)", () => {
       "16 Ara 2026",
     ]);
     expect(cells(second)[3]).toBe("—");
+  });
+
+  it("kurala uyan ürünü kalmayan yayındaki koleksiyonu işaretler; taslağı işaretlemez", () => {
+    const empty = { ...ITEM, kind: "smart" as const, rule_match_count: 0 };
+    render(
+      <CollectionList items={[empty, { ...empty, id: "2", status: "draft" }]} filtered={false} />,
+    );
+    const [, live, draft] = screen.getAllByRole("row");
+    expect(live).toHaveTextContent("Kurala uyan ürün kalmadı");
+    expect(draft).not.toHaveTextContent("Kurala uyan ürün kalmadı");
   });
 
   it("boş liste ile sonuçsuz filtre ayrı mesaj verir", () => {

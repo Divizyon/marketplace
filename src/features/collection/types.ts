@@ -114,6 +114,8 @@ export type CollectionListItem = CollectionPublication & {
   kind: CollectionKind;
   /** Vitrinde görünen ürün sayısı; hesaplanamadıysa `null`. */
   product_count: number | null;
+  /** Kurala uyan ürün sayısı; Akıllı değilse ya da hesaplanamadıysa `null`. */
+  rule_match_count: number | null;
   /** Bütün kanallardaki görüntülenme toplamı; okunamadıysa `null`. */
   view_count: number | null;
   /** Ürün işlemleri dahil son değişiklik; `updated_at` ürün işlemlerinde ilerlemez. */
@@ -207,6 +209,10 @@ export type CollectionStatusResult =
   | { ok: false; error?: string; stale?: boolean; field_errors?: CollectionScheduleErrors };
 
 export const COLLECTION_NO_PRODUCTS = "Yayımlamak için en az bir ürün gerekir.";
+/** Akıllı koleksiyonun yayım koşulu ve yayındayken uyarısı (AC-8.1.2-02, PO kararı 16 Ara 2026). */
+export const COLLECTION_NO_RULE_MATCH =
+  "Yayımlamak için kurala uyan en az bir ürün gerekir. Sabitlenen ürünler tek başına yetmez.";
+export const COLLECTION_RULE_EMPTY = "Kurala uyan ürün kalmadı";
 export const COLLECTION_NOT_LIVE = "Yalnız ziyaretçiye açık koleksiyon öne çıkarılabilir.";
 export const COLLECTION_FEATURED_CHANGED =
   "Öne çıkan koleksiyon bu sırada değişti. Sayfayı yenileyip tekrar dene.";
