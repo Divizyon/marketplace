@@ -7,6 +7,8 @@ const insertProfileSettings = vi.fn();
 const insertHiddenProduct = vi.fn();
 const deleteHiddenProduct = vi.fn();
 const isProductMember = vi.fn();
+const replaceFeaturedProducts = vi.fn();
+const listEligibleFeaturedProductIds = vi.fn();
 
 vi.mock("next/cache", () => ({ revalidatePath: (...a: unknown[]) => revalidatePath(...a) }));
 vi.mock("@/lib/auth/session", () => ({ requireUser: (...a: unknown[]) => requireUser(...a) }));
@@ -19,9 +21,12 @@ vi.mock("./rpc", () => ({
   insertProfileSettings: (...a: unknown[]) => insertProfileSettings(...a),
   insertHiddenProduct: (...a: unknown[]) => insertHiddenProduct(...a),
   deleteHiddenProduct: (...a: unknown[]) => deleteHiddenProduct(...a),
+  replaceFeaturedProducts: (...a: unknown[]) => replaceFeaturedProducts(...a),
+  listEligibleFeaturedProductIds: (...a: unknown[]) => listEligibleFeaturedProductIds(...a),
 }));
 
 import {
+  setFeaturedProductsAction,
   setProductHiddenAction,
   setProfileSectionAction,
   setProfileVisibilityAction,
@@ -379,5 +384,70 @@ describe("setProductHiddenAction (T-110)", () => {
     await setProductHiddenAction({}, form_data);
 
     expect(deleteHiddenProduct).toHaveBeenCalledWith({}, USER_ID, PRODUCT_ID);
+  });
+});
+
+describe("setFeaturedProductsAction (T-111 · AC-7.1.1-03)", () => {
+  const A = "00000000-0000-4000-8000-0000000000a1";
+  const B = "00000000-0000-4000-8000-0000000000a2";
+
+  function featured(values: Record<string, string>): FormData {
+    const form_data = new FormData();
+    for (const [k, v] of Object.entries(values)) form_data.set(k, v);
+    return form_data;
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    requireUser.mockResolvedValue({ id: USER_ID });
+    listEligibleFeaturedProductIds.mockResolvedValue({ data: [A, B], error: null });
+    replaceFeaturedProducts.mockResolvedValue({ error: null });
+  });
+
+  it("seçimi sırasıyla kaydeder ve ayarlar ile profil sayfasını yeniler", async () => {
+    const state = await setFeaturedProductsAction({}, featured({ featured_1: B, featured_2: A }));
+
+    expect(requireUser).toHaveBeenCalledWith("/profile/settings");
+    expect(listEligibleFeaturedProductIds).toHaveBeenCalledWith({}, USER_ID, [B, A]);
+    expect(replaceFeaturedProducts).toHaveBeenCalledWith({}, USER_ID, [B, A]);
+    expect(state).toEqual({ success: true, product_ids: [B, A] });
+    expect(revalidatePath).toHaveBeenCalledWith("/profile/settings");
+    expect(revalidatePath).toHaveBeenCalledWith(`/participants/${USER_ID}`);
+  });
+
+  it("boş seçim öne çıkanları kaldırır; uygunluk sorgusu yapılmaz", async () => {
+    const state = await setFeaturedProductsAction({}, featured({}));
+    expect(listEligibleFeaturedProductIds).not.toHaveBeenCalled();
+    expect(replaceFeaturedProducts).toHaveBeenCalledWith({}, USER_ID, []);
+    expect(state.success).toBe(true);
+  });
+
+  it("öne çıkarılamayan ürün (üye değil, Yayında değil ya da gizli) kaydedilmez", async () => {
+    listEligibleFeaturedProductIds.mockResolvedValue({ data: [A], error: null });
+    const state = await setFeaturedProductsAction({}, featured({ featured_1: A, featured_2: B }));
+    expect(replaceFeaturedProducts).not.toHaveBeenCalled();
+    expect(state.error).toMatch(/öne çıkarılamıyor/);
+  });
+
+  it("geçersiz giriş kaydedilmez", async () => {
+    const state = await setFeaturedProductsAction({}, featured({ featured_1: A, featured_2: A }));
+    expect(listEligibleFeaturedProductIds).not.toHaveBeenCalled();
+    expect(replaceFeaturedProducts).not.toHaveBeenCalled();
+    expect(state.error).toBeTruthy();
+  });
+
+  it("RLS reddi (42501) sahiplik hatası olarak döner", async () => {
+    replaceFeaturedProducts.mockResolvedValue({ error: { code: "42501" } });
+    const state = await setFeaturedProductsAction({}, featured({ featured_1: A }));
+    expect(state.error).toMatch(/profil sahibi/);
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
+
+  it("okuma hatasında genel hata döner", async () => {
+    listEligibleFeaturedProductIds.mockResolvedValue({ data: [], error: { code: "XX000" } });
+    const state = await setFeaturedProductsAction({}, featured({ featured_1: A }));
+    expect(replaceFeaturedProducts).not.toHaveBeenCalled();
+    expect(state.error).toMatch(/kaydedilemedi/);
   });
 });

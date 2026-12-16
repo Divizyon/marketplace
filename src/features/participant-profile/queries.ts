@@ -6,6 +6,7 @@ import { buildProfilePreview, DEFAULT_PROFILE_SETTINGS } from "./preview";
 import { listFeaturedProducts, listHiddenProductIds, readProfileSettings } from "./rpc";
 import { PRODUCT_STATUS_LABELS, type ProductStatus } from "@/shared/product-status";
 import { PROFILE_SECTIONS, type ProfileSection } from "./schemas";
+import { buildFeaturedProducts } from "./featured";
 import type { MemberProduct, ProfileSettingsData } from "./types";
 
 export const PROFILE_SETTINGS_ERROR =
@@ -121,7 +122,9 @@ export async function getProfileSettings(user_id: string): Promise<Result<Profil
   ) as Record<ProfileSection, boolean>;
 
   return ok({
+    user_id,
     visibility: { is_public: settings.is_public, preview },
     privacy: { sections, products },
+    featured: buildFeaturedProducts(public_products, hidden, featured_res.data),
   });
 }

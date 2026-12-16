@@ -1,13 +1,17 @@
+import Link from "next/link";
 import { requireUser } from "@/lib/auth/session";
+import { buttonClass } from "@/shared/ui/Button";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
 import layout from "@/shared/ui/layout.module.css";
 import {
+  setFeaturedProductsAction,
   setProductHiddenAction,
   setProfileSectionAction,
   setProfileVisibilityAction,
 } from "../actions";
-import { PROFILE_SETTINGS_PATH } from "../paths";
+import { participantProfilePath, PROFILE_SETTINGS_PATH } from "../paths";
 import { getProfileSettings } from "../queries";
+import { FeaturedProductsForm } from "./FeaturedProductsForm";
 import { ProductPrivacyForm } from "./ProductPrivacyForm";
 import { ProfileSectionsForm } from "./ProfileSectionsForm";
 import { ProfileVisibilityForm } from "./ProfileVisibilityForm";
@@ -20,13 +24,23 @@ export async function ProfileVisibilitySection() {
   const user = await requireUser(PROFILE_SETTINGS_PATH);
   const result = await getProfileSettings(user.id);
   if (!result.ok) return <ErrorMessage message={result.error} />;
-  const { visibility, privacy } = result.data;
+  const { visibility, privacy, featured } = result.data;
 
   return (
     <div className={layout.stack_loose}>
       <section aria-labelledby="profile-visibility-title" className={layout.stack}>
         <h2 id="profile-visibility-title">Görünürlük</h2>
         <ProfileVisibilityForm data={visibility} action={setProfileVisibilityAction} />
+        {visibility.is_public ? (
+          <div>
+            <Link
+              href={participantProfilePath(user.id)}
+              className={buttonClass({ variant: "secondary" })}
+            >
+              Profilimi gör
+            </Link>
+          </div>
+        ) : null}
       </section>
 
       <section aria-labelledby="profile-sections-title" className={layout.stack}>
@@ -43,6 +57,11 @@ export async function ProfileVisibilitySection() {
       <section aria-labelledby="profile-products-title" className={layout.stack}>
         <h2 id="profile-products-title">Ürünlerde adın</h2>
         <ProductPrivacyForm products={privacy.products} action={setProductHiddenAction} />
+      </section>
+
+      <section aria-labelledby="profile-featured-title" className={layout.stack}>
+        <h2 id="profile-featured-title">Öne çıkan ürünler</h2>
+        <FeaturedProductsForm data={featured} action={setFeaturedProductsAction} />
       </section>
     </div>
   );

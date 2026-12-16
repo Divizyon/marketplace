@@ -4,15 +4,23 @@ import { revalidatePath } from "next/cache";
 import { isProductMember } from "@/lib/auth/permissions";
 import { requireUser } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
-import { PROFILE_SETTINGS_PATH } from "./paths";
+import { participantProfilePath, PROFILE_SETTINGS_PATH } from "./paths";
 import {
   deleteHiddenProduct,
   insertHiddenProduct,
   insertProfileSettings,
+  listEligibleFeaturedProductIds,
+  replaceFeaturedProducts,
   updateProfileSettings,
 } from "./rpc";
-import { parseProductHidden, parseProfileSection, parseProfileVisibility } from "./schemas";
+import {
+  parseFeaturedProducts,
+  parseProductHidden,
+  parseProfileSection,
+  parseProfileVisibility,
+} from "./schemas";
 import type {
+  FeaturedProductsState,
   ProductHiddenState,
   ProfileSectionState,
   ProfileSettingsPatch,
@@ -25,6 +33,9 @@ const PRODUCT_SAVE_ERROR = "Ürün ayarı kaydedilemedi. Birazdan tekrar dene.";
 const INVALID_INPUT_ERROR = "Geçersiz seçim. Sayfayı yenileyip tekrar dene.";
 const NO_PERMISSION_ERROR = "Bu ayarı yalnızca profil sahibi değiştirebilir.";
 const NOT_MEMBER_ERROR = "Bu ürünün ekibinde değilsin. Sayfayı yenileyip tekrar dene.";
+const FEATURED_SAVE_ERROR = "Öne çıkan ürünler kaydedilemedi. Birazdan tekrar dene.";
+const FEATURED_NOT_ELIGIBLE_ERROR =
+  "Seçtiğin ürünlerden biri artık öne çıkarılamıyor. Sayfayı yenileyip tekrar dene.";
 
 /**
  * "Profilim herkese açık olsun" seçeneğini kaydeder (T-109 · AC-7.2.1-01/04).
@@ -130,6 +141,47 @@ export async function setProductHiddenAction(
 
   revalidatePath(PROFILE_SETTINGS_PATH);
   return { success: true, product_id, hidden };
+}
+
+/**
+ * Öne çıkan ürünleri kaydeder (T-111 · AC-7.1.1-03): en fazla 3, verilen sırayla.
+ *
+ * - Oturum `requireUser` ile doğrulanır; satırlar her zaman oturum kullanıcısınındır (istemciden
+ *   `user_id` alınmaz). RLS yalnız sahibine, bileşik yabancı anahtar yalnız üyesi olunan ürüne izin verir.
+ * - Kaydetmeden önce her ürünün kullanıcının üyesi olduğu, Yayında ve adı gizlenmemiş bir ürün olduğu
+ *   sunucuda doğrulanır; ekran atlansa da başka ürün sabitlenemez.
+ * - Aynı seçimin yeniden gönderilmesi aynı sonucu verir; mükerrer satır oluşmaz (birincil anahtar).
+ */
+export async function setFeaturedProductsAction(
+  _state: FeaturedProductsState,
+  form_data: FormData,
+): Promise<FeaturedProductsState> {
+  const user = await requireUser(PROFILE_SETTINGS_PATH);
+  const parsed = parseFeaturedProducts(form_data);
+  if (!parsed.ok) return { error: INVALID_INPUT_ERROR };
+  const { product_ids } = parsed;
+
+  const supabase = await createClient();
+  if (product_ids.length > 0) {
+    const eligible = await listEligibleFeaturedProductIds(supabase, user.id, product_ids);
+    if (eligible.error) {
+      console.error("[participant-profile] eligible featured products", eligible.error.code);
+      return { error: FEATURED_SAVE_ERROR };
+    }
+    const allowed = new Set(eligible.data);
+    if (product_ids.some((id) => !allowed.has(id))) return { error: FEATURED_NOT_ELIGIBLE_ERROR };
+  }
+
+  const { error } = await replaceFeaturedProducts(supabase, user.id, product_ids);
+  if (error) {
+    console.error("[participant-profile] profile_featured_products", error.code);
+    if (error.code === "23503") return { error: FEATURED_NOT_ELIGIBLE_ERROR };
+    return { error: error.code === "42501" ? NO_PERMISSION_ERROR : FEATURED_SAVE_ERROR };
+  }
+
+  revalidatePath(PROFILE_SETTINGS_PATH);
+  revalidatePath(participantProfilePath(user.id));
+  return { success: true, product_ids };
 }
 
 type ServerClient = Awaited<ReturnType<typeof createClient>>;

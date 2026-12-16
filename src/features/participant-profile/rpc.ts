@@ -114,3 +114,61 @@ export async function deleteHiddenProduct(
     .eq("product_id", product_id);
   return { error };
 }
+
+/**
+ * Öne çıkan ürünleri verilen sırayla yeniden yazar (T-111). Sıra değişikliğinde `(user_id, position)`
+ * benzersizliği ayrı isteklerde ertelenemediği için önce kullanıcının bütün satırları silinir, sonra
+ * yeni liste tek `insert` ile eklenir. İkinci adım hata verirse seçim boş kalır; çağıran hatayı
+ * gösterir, kullanıcı tekrar kaydeder. RLS yalnız sahibine, bileşik yabancı anahtar yalnız üyesi
+ * olunan ürüne izin verir.
+ */
+export async function replaceFeaturedProducts(
+  supabase: ServerClient,
+  user_id: string,
+  product_ids: readonly string[],
+): Promise<{ error: PostgrestError | null }> {
+  const removed = await marketplace(supabase)
+    .from("profile_featured_products")
+    .delete()
+    .eq("user_id", user_id);
+  if (removed.error || product_ids.length === 0) return { error: removed.error };
+
+  const { error } = await marketplace(supabase)
+    .from("profile_featured_products")
+    .insert(product_ids.map((product_id, index) => ({ user_id, product_id, position: index + 1 })));
+  return { error };
+}
+
+/**
+ * Verilen ürünlerden öne çıkarılabilenler (T-111): kullanıcının üyesi olduğu, Yayında ve adını
+ * gizlemediği ürünler. Okumalardan biri hata verirse `error` dolu döner.
+ */
+export async function listEligibleFeaturedProductIds(
+  supabase: ServerClient,
+  user_id: string,
+  product_ids: readonly string[],
+): Promise<DbResult<string[]>> {
+  const db = marketplace(supabase);
+  const [members, published, hidden] = await Promise.all([
+    db
+      .from("product_members")
+      .select("product_id")
+      .eq("user_id", user_id)
+      .in("product_id", product_ids),
+    db.from("public_products").select("id").eq("status", "published").in("id", product_ids),
+    db
+      .from("profile_hidden_products")
+      .select("product_id")
+      .eq("user_id", user_id)
+      .in("product_id", product_ids),
+  ]);
+  const error = members.error ?? published.error ?? hidden.error;
+  if (error) return { data: [], error };
+
+  const member_ids = new Set((members.data ?? []).map((m) => m.product_id));
+  const hidden_ids = new Set((hidden.data ?? []).map((h) => h.product_id));
+  const data = (published.data ?? []).flatMap(({ id }) =>
+    id && member_ids.has(id) && !hidden_ids.has(id) ? [id] : [],
+  );
+  return { data, error: null };
+}

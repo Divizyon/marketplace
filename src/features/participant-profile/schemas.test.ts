@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  parseFeaturedProducts,
   parseProductHidden,
   parseProfileSection,
   parseProfileVisibility,
@@ -74,5 +75,36 @@ describe("parseProductHidden (T-110)", () => {
     [{ product_id: `${id}'; drop`, hidden: "true" }],
   ])("geçersiz gönderim reddedilir (%o)", (entries) => {
     expect(parseProductHidden(form(entries))).toEqual({ ok: false });
+  });
+});
+
+describe("parseFeaturedProducts (T-111 · AC-7.1.1-03)", () => {
+  const a = "00000000-0000-4000-8000-0000000000A1";
+  const b = "00000000-0000-4000-8000-0000000000a2";
+
+  it("boş alanları atlar, sırayı korur, küçük harfe çevirir", () => {
+    expect(parseFeaturedProducts(form({ featured_1: "", featured_2: a, featured_3: b }))).toEqual({
+      ok: true,
+      product_ids: [a.toLowerCase(), b],
+    });
+  });
+
+  it("hiç seçim yoksa boş liste (öne çıkanlar kaldırılır)", () => {
+    expect(parseFeaturedProducts(form({}))).toEqual({ ok: true, product_ids: [] });
+  });
+
+  it("aynı ürün iki sırada seçilemez", () => {
+    expect(parseFeaturedProducts(form({ featured_1: a, featured_2: a.toLowerCase() }))).toEqual({
+      ok: false,
+    });
+  });
+
+  it("UUID olmayan değer reddedilir", () => {
+    expect(parseFeaturedProducts(form({ featured_1: "urun-1" }))).toEqual({ ok: false });
+  });
+
+  it("dördüncü alan okunmaz (en fazla 3)", () => {
+    const parsed = parseFeaturedProducts(form({ featured_1: a, featured_4: b }));
+    expect(parsed).toEqual({ ok: true, product_ids: [a.toLowerCase()] });
   });
 });
