@@ -5,7 +5,9 @@ import type { ArchivedProduct } from "../types";
 const { list_archived_products } = vi.hoisted(() => ({ list_archived_products: vi.fn() }));
 vi.mock("next/server", () => ({ connection: async () => {} }));
 vi.mock("../queries", () => ({ list_archived_products }));
+vi.mock("../past-products/queries", () => ({ listManagedProducts: vi.fn() }));
 vi.mock("../actions", () => ({ unarchive_product: vi.fn() }));
+vi.mock("../past-products/actions", () => ({ archiveManagedProductAction: vi.fn() }));
 
 const { ArchivedProducts } = await import("./archived_products");
 

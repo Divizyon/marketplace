@@ -1,13 +1,35 @@
-import { render, screen } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { formatDate } from "@/shared/format";
 import { formatDateTime } from "../republish/format";
 import type { PublishedProduct } from "../types";
 
-const { list_published_products } = vi.hoisted(() => ({ list_published_products: vi.fn() }));
+const {
+  list_published_products,
+  listManagedProducts,
+  archive_product,
+  archiveManagedProductAction,
+} = vi.hoisted(() => ({
+  list_published_products: vi.fn(),
+  listManagedProducts: vi.fn(),
+  archive_product: vi.fn(async () => ({ success: true })),
+  archiveManagedProductAction: vi.fn(async () => ({ success: true })),
+}));
 vi.mock("next/server", () => ({ connection: async () => {} }));
 vi.mock("../queries", () => ({ list_published_products }));
-vi.mock("../actions", () => ({ archive_product: vi.fn(), unpublish_product: vi.fn() }));
+vi.mock("../past-products/queries", () => ({ listManagedProducts }));
+vi.mock("../actions", () => ({ archive_product, unpublish_product: vi.fn() }));
+vi.mock("../past-products/actions", () => ({ archiveManagedProductAction }));
+
+beforeAll(() => {
+  HTMLDialogElement.prototype.showModal = function () {
+    this.setAttribute("open", "");
+  };
+  HTMLDialogElement.prototype.close = function () {
+    this.removeAttribute("open");
+  };
+});
 
 const { PublishedProducts } = await import("./published_products");
 
@@ -23,7 +45,10 @@ const PRODUCT: PublishedProduct = {
   last_published_at: "2026-12-08T12:30:00+00:00",
 };
 
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => {
+  vi.clearAllMocks();
+  listManagedProducts.mockResolvedValue({ ok: true, data: [] });
+});
 
 describe("PublishedProducts", () => {
   it("ilk yayın tarihini ve güncel yayın tarih-saatini ayrı gösterir (AC-2.5.3-02)", async () => {
@@ -76,5 +101,56 @@ describe("PublishedProducts", () => {
       expect(button).toHaveAttribute("title", OWN);
       expect(button).toHaveAttribute("aria-describedby", note.id);
     }
+  });
+
+  it("E6 kapsamındaki üründe Arşivle gerekçe ister, normal üründe gerekçesiz kalır (T-087)", async () => {
+    const MANAGED_ID = "00000000-0000-4000-8000-000000000099";
+    list_published_products.mockResolvedValue({
+      ok: true,
+      data: [
+        PRODUCT,
+        {
+          ...PRODUCT,
+          id: MANAGED_ID,
+          name: "Geçmiş Dönem Ürünü",
+          slug: "gecmis-donem-urunu",
+        },
+      ],
+    });
+    listManagedProducts.mockResolvedValue({
+      ok: true,
+      data: [{ id: MANAGED_ID }],
+    });
+
+    const user = userEvent.setup();
+    render(await PublishedProducts());
+
+    const archiveButtons = screen.getAllByRole("button", { name: "Arşivle" });
+    expect(archiveButtons).toHaveLength(2);
+
+    // Normal ürün: gerekçesiz arşivleme penceresi
+    await user.click(archiveButtons[0]!);
+    const normalDialog = screen.getByRole("dialog", { name: "Ürünü arşivle" });
+    expect(within(normalDialog).queryByRole("textbox", { name: "Gerekçe" })).toBeNull();
+    await user.click(within(normalDialog).getByRole("button", { name: "Arşivle" }));
+    expect(archive_product).toHaveBeenCalledWith(PRODUCT.id, PRODUCT.updated_at, {}, undefined);
+
+    // E6 kapsamındaki ürün: en az 20 karakter gerekçeli arşivleme penceresi
+    const remainingArchiveButtons = screen.getAllByRole("button", { name: "Arşivle" });
+    await user.click(remainingArchiveButtons[0]!);
+    const managedDialog = screen.getByRole("dialog", { name: "Ürünü arşivle" });
+    const reasonBox = within(managedDialog).getByRole("textbox", { name: "Gerekçe" });
+    const confirmButton = within(managedDialog).getByRole("button", { name: "Arşivle" });
+    expect(confirmButton).toBeDisabled();
+
+    await user.type(reasonBox, "Yirmi karakterden uzun arşivleme gerekçesi");
+    expect(confirmButton).toBeEnabled();
+    await user.click(confirmButton);
+    expect(archiveManagedProductAction).toHaveBeenCalledWith(
+      MANAGED_ID,
+      PRODUCT.updated_at,
+      {},
+      "Yirmi karakterden uzun arşivleme gerekçesi",
+    );
   });
 });

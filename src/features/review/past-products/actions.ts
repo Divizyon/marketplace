@@ -1,11 +1,14 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireProgramTeam } from "@/lib/auth/permissions";
+import { hasPermissionHint, isProductMember, requireProgramTeam } from "@/lib/auth/permissions";
 import { createClient } from "@/lib/supabase/server";
 import type { FormState } from "@/shared/result";
+import { OWN_TEAM_PRODUCT } from "../own_team";
+import { parse_unpublish_input, UNPUBLISH_REASON_ERROR } from "../schemas";
 import { evaluatePastProductPublishChecklist } from "./checklist";
 import {
+  archiveProgramManagedProductRpc,
   createPastPeriodProductRpc,
   deletePastPeriodDraftRpc,
   findSimilarProductsRpc,
@@ -24,6 +27,7 @@ const NO_PERMISSION_ERROR = "Bu işlem için Program Ekibi geçmiş dönem ürü
 const SAVE_ERROR = "Geçmiş dönem ürünü kaydedilemedi. Birazdan tekrar dene.";
 const PUBLISH_ERROR = "Ürün yayımlanamadı. Eksik alanları kontrol edip tekrar dene.";
 const DELETE_ERROR = "Taslak silinemedi. Birazdan tekrar dene.";
+const ARCHIVE_ERROR = "Ürün şu an arşivlenemiyor. Birazdan tekrar dene.";
 const STALE_ERROR = "Kayıt başka bir işlemle değişmiş. Sayfayı yenileyip tekrar dene.";
 const DUPLICATE_SLUG_ERROR = "Bu sayfa adresi başka bir üründe kullanılıyor.";
 const INVALID_FIELDS_ERROR = "Girilen alan değerleri geçersiz. Alanları kontrol edip tekrar dene.";
@@ -296,5 +300,65 @@ export async function deletePastDraftAction(
   if (!data) return { error: STALE_ERROR };
 
   revalidatePastProducts();
+  return { success: true };
+}
+
+function revalidateManagedArchive(product_id: string) {
+  revalidatePastProducts();
+  revalidatePath(`/review/past-products/${product_id}`);
+  revalidatePath("/showcase/[slug]", "page");
+  revalidatePath(`/products/${product_id}`);
+}
+
+/**
+ * Program Ekibinin yönettiği ürünü (geçmiş dönem veya pasif ekip) en az 20 karakter gerekçeyle
+ * arşivler (T-087 · AC-6.1.2-02 · QA TS-F6.1-010).
+ */
+export async function archiveManagedProductAction(
+  product_id: string,
+  updated_at: string,
+  _state: FormState,
+  reason: string,
+): Promise<FormState> {
+  await requireProgramTeam();
+
+  const input = parse_unpublish_input(product_id, updated_at, reason);
+  if (!input.ok) return input.state;
+
+  if (await isProductMember(input.data.product_id)) {
+    revalidateManagedArchive(input.data.product_id);
+    return { error: OWN_TEAM_PRODUCT };
+  }
+
+  const supabase = await createClient();
+  const scope = await checkProductE6Scope(supabase, input.data.product_id);
+  if (!scope.ok) {
+    return { error: scope.reason === "not_found" ? STALE_ERROR : ARCHIVE_ERROR };
+  }
+  if (!scope.is_program_managed) {
+    return { error: E6_SCOPE_REQUIRED_ERROR };
+  }
+
+  const { data, error } = await archiveProgramManagedProductRpc(supabase, {
+    p_product_id: input.data.product_id,
+    p_updated_at: input.data.updated_at,
+    p_reason: input.data.reason,
+  });
+
+  if (error) {
+    if (error.code === "22023") return { fieldErrors: { reason: UNPUBLISH_REASON_ERROR } };
+    if (hasPermissionHint(error, "own_team_product")) {
+      revalidateManagedArchive(input.data.product_id);
+      return { error: OWN_TEAM_PRODUCT };
+    }
+    if (error.code === "42501") return { error: mapE6PermissionError(error.hint) };
+
+    console.error("[review/past-products] archive:", error.code, error.hint);
+    return { error: ARCHIVE_ERROR };
+  }
+
+  if (data === null) return { error: STALE_ERROR };
+
+  revalidateManagedArchive(input.data.product_id);
   return { success: true };
 }

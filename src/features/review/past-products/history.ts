@@ -99,6 +99,14 @@ function parseFieldChanges(action: string, details: unknown): ProductFieldChange
   return [];
 }
 
+function parseArchiveReason(action: string, details: unknown): string | null {
+  if (action !== "archived" || !details || typeof details !== "object") return null;
+  const raw = (details as Record<string, unknown>).reason;
+  if (typeof raw !== "string") return null;
+  const trimmed = raw.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
 /**
  * `activity_log` satırlarını en yeni üstte sıralı işlem geçmişi özetine dönüştürür
  * (T-088 · AC-6.2.1-03/04). Salt okunurdur; ekleyen ve son düzenleyen bilgisini çıkarır.
@@ -117,6 +125,7 @@ export function buildProductHistorySummary(
     actor_name: actor_names.get(row.actor_id) ?? null,
     created_at: row.created_at,
     changes: parseFieldChanges(row.action, row.details),
+    reason: parseArchiveReason(row.action, row.details),
   }));
 
   const created_entry = [...entries].reverse().find((e) => e.action === "created") ?? null;

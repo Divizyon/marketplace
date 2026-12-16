@@ -119,6 +119,7 @@ export type ProductHistoryEntry = {
   actor_name: string | null;
   created_at: string;
   changes: ProductFieldChange[];
+  reason?: string | null;
 };
 
 export type ProductHistorySummary = {

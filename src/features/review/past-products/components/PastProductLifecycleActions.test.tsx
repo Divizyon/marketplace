@@ -1,8 +1,15 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { cleanup, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { evaluatePastProductPublishChecklist } from "../checklist";
 import { PastProductLifecycleActions } from "./PastProductLifecycleActions";
+
+const { archiveManagedProductAction } = vi.hoisted(() => ({
+  archiveManagedProductAction: vi.fn<typeof import("../actions").archiveManagedProductAction>(
+    async () => ({ success: true }),
+  ),
+}));
 
 vi.mock("../../actions", () => ({
   unpublish_product: vi.fn(async () => ({ success: true })),
@@ -11,8 +18,19 @@ vi.mock("../../actions", () => ({
 }));
 vi.mock("../actions", () => ({
   publishPastDraftAction: vi.fn(async () => ({ success: true })),
+  archiveManagedProductAction,
 }));
 
+beforeAll(() => {
+  HTMLDialogElement.prototype.showModal = function () {
+    this.setAttribute("open", "");
+  };
+  HTMLDialogElement.prototype.close = function () {
+    this.removeAttribute("open");
+  };
+});
+
+beforeEach(() => vi.clearAllMocks());
 afterEach(cleanup);
 
 const READY_CHECKLIST = evaluatePastProductPublishChecklist({
@@ -46,6 +64,38 @@ describe("PastProductLifecycleActions (T-087)", () => {
     expect(screen.getByRole("button", { name: "Yayından Kaldır" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Arşivle" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Hesapsız üyeleri yönet" })).toBeTruthy();
+  });
+
+  it("yayındaki üründe Arşivle en az 20 karakter gerekçe ister ve archiveManagedProductAction çağırır", async () => {
+    const user = userEvent.setup();
+    render(
+      <PastProductLifecycleActions
+        product_id="p-1"
+        product_name="Geçmiş Ürün"
+        status="published"
+        is_past_period={true}
+        updated_at="2026-12-13T10:00:00Z"
+        unpublish_reason={null}
+        checklist={READY_CHECKLIST}
+      />,
+    );
+
+    await user.click(screen.getByRole("button", { name: "Arşivle" }));
+    const dialog = screen.getByRole("dialog", { name: "Ürünü arşivle" });
+    const reason = within(dialog).getByRole("textbox", { name: "Gerekçe" });
+    const confirm = within(dialog).getByRole("button", { name: "Arşivle" });
+    expect(confirm).toBeDisabled();
+
+    await user.type(reason, "Yirmi karakterden uzun arşivleme gerekçesi");
+    expect(confirm).toBeEnabled();
+    await user.click(confirm);
+
+    expect(archiveManagedProductAction).toHaveBeenCalledWith(
+      "p-1",
+      "2026-12-13T10:00:00Z",
+      {},
+      "Yirmi karakterden uzun arşivleme gerekçesi",
+    );
   });
 
   it("yayından kaldırılmış üründe gerekçeyi ve yeniden yayımlama düğmesini gösterir", () => {
