@@ -16,7 +16,12 @@ const SW_PATH = "/sw.js";
  * çıkış yapılmış cihazda kopyanın kalmaması için. `signOut` çerezi siler ama `/login`'e ayrı istek
  * gitmez (redirect eylem yanıtında gelir), SW o yüzden çıkışı göremez.
  */
-const SESSION_COOKIE = /(?:^|;\s*)sb-[^=;]+-auth-token(?:\.\d+)?=[^;]/;
+const SESSION_COOKIE = /^sb-.+-auth-token(\.\d+)?$/;
+const has_session = () =>
+  document.cookie.split(";").some((pair) => {
+    const [name, ...value] = pair.trim().split("=");
+    return SESSION_COOKIE.test(name) && value.join("=") !== "";
+  });
 const SIGNED_OUT_RELOAD = "presentation-signed-out-reload";
 
 /**
@@ -43,7 +48,7 @@ export function PresentationOfflineCache({ selection_id, viewer_id, published }:
 
 async function sync(selection_id: string, viewer_id: string, published: boolean) {
   const sw = "serviceWorker" in navigator ? navigator.serviceWorker : null;
-  if (!SESSION_COOKIE.test(document.cookie)) {
+  if (!has_session()) {
     // Oturum yok (çıkış yapılmış): sayfa önbellekten gelmiştir. Her şey silinir; sekme başına bir kez
     // yenilenir ki ekrandaki kopya kalmasın (ağ yoksa tarayıcının hata sayfası, varsa /login).
     await prune_offline(null);

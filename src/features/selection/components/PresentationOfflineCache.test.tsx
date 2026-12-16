@@ -206,22 +206,25 @@ describe("oturum çerezi yoksa (çıkış yapılmış cihaz)", () => {
     expect(sessionStorage.getItem("presentation-signed-out-reload")).toBe("1");
   });
 
-  it("parçalı çerez (.0) oturum sayılır; oturum varken yenileme koruması sıfırlanır", async () => {
-    drop_cookie(SESSION);
-    set_cookie(`${SESSION}.0`);
-    sessionStorage.setItem("presentation-signed-out-reload", "1");
-    await mount();
-    expect(sw.register).toHaveBeenCalled();
-    expect(sessionStorage.getItem("presentation-signed-out-reload")).toBeNull();
-  });
+  it.each([".0", ".1"])(
+    "parçalı çerez (%s) oturum sayılır; oturum varken yenileme koruması sıfırlanır",
+    async (part) => {
+      drop_cookie(SESSION);
+      set_cookie(`${SESSION}${part}`);
+      sessionStorage.setItem("presentation-signed-out-reload", "1");
+      await mount();
+      expect(sw.register).toHaveBeenCalled();
+      expect(sessionStorage.getItem("presentation-signed-out-reload")).toBeNull();
+    },
+  );
 
-  it("başka adlı ya da boş çerez oturum sayılmaz", async () => {
+  it("yalnız -auth-token-code-verifier ya da değerinde oturum adı geçen çerez oturum sayılmaz", async () => {
     drop_cookie(SESSION);
-    set_cookie("sb-proje-auth-token-code-verifier-x", "1");
+    set_cookie("sb-proje-auth-token-code-verifier", "1");
     set_cookie("baska", "sb-proje-auth-token=1");
     await mount();
     expect(sw.register).not.toHaveBeenCalled();
-    drop_cookie("sb-proje-auth-token-code-verifier-x");
+    drop_cookie("sb-proje-auth-token-code-verifier");
     drop_cookie("baska");
   });
 });
