@@ -29,6 +29,9 @@ export function ProfileMenu({ email, showProgramPanel }: Props) {
           <Link href="/products" className={styles.link} onClick={() => close()}>
             Ürünlerim
           </Link>
+          <Link href="/profile/settings" className={styles.link} onClick={() => close()}>
+            Profil ayarları
+          </Link>
           {showProgramPanel ? (
             <Link href="/review" className={styles.link} onClick={() => close()}>
               İnceleme paneli
