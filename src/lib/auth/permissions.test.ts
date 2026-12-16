@@ -1,18 +1,25 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  can_edit_team_identity,
   canViewProgramPanel,
   isProductOwner,
   isProgramTeam,
   PROGRAM_TEAM_REQUIRED,
+  require_team_identity_editor,
   requireProductMember,
   requireProductOwner,
   requireProgramTeam,
+  TEAM_IDENTITY_EDITOR_REQUIRED,
 } from "./permissions";
 
 vi.mock("server-only", () => ({}));
 
 const requireUser = vi.fn();
-vi.mock("./session", () => ({ requireUser: () => requireUser() }));
+const getSessionUser = vi.fn();
+vi.mock("./session", () => ({
+  requireUser: () => requireUser(),
+  getSessionUser: () => getSessionUser(),
+}));
 
 const rpc = vi.fn();
 const maybeSingle = vi.fn();
@@ -30,6 +37,7 @@ beforeEach(() => {
   query.select.mockReturnValue(query);
   query.eq.mockReturnValue(query);
   requireUser.mockResolvedValue({ id: "user-1" });
+  getSessionUser.mockResolvedValue({ id: "user-1" });
 });
 
 describe("requireProgramTeam", () => {
@@ -183,5 +191,41 @@ describe("isProductOwner", () => {
     await expect(isProductOwner(PRODUCT_ID)).rejects.toThrow(
       "Sahiplik kontrolü yapılamadı: bağlantı yok",
     );
+  });
+});
+
+describe("can_edit_team_identity, require_team_identity_editor (AC-7.3.2-01)", () => {
+  const TEAM_ID = "00000000-0000-4000-8000-000000000009";
+
+  it("ziyaretçide false döner, veritabanına gidilmez", async () => {
+    getSessionUser.mockResolvedValue(null);
+    await expect(can_edit_team_identity(TEAM_ID)).resolves.toBe(false);
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("kararı veritabanı fonksiyonundan alır", async () => {
+    rpc.mockResolvedValue({ data: true, error: null });
+    await expect(can_edit_team_identity(TEAM_ID)).resolves.toBe(true);
+    expect(schema).toHaveBeenCalledWith("marketplace");
+    expect(rpc).toHaveBeenCalledWith("can_edit_team_identity", { p_team_id: TEAM_ID });
+    await expect(require_team_identity_editor(TEAM_ID)).resolves.toBeUndefined();
+  });
+
+  it("yetkisizse require_team_identity_editor fırlatır", async () => {
+    rpc.mockResolvedValue({ data: false, error: null });
+    await expect(require_team_identity_editor(TEAM_ID)).rejects.toThrow(
+      TEAM_IDENTITY_EDITOR_REQUIRED,
+    );
+  });
+
+  it("sorgu hatası yetki reddi gibi görünmez", async () => {
+    rpc.mockResolvedValue({ data: null, error: { message: "bağlantı yok" } });
+    await expect(can_edit_team_identity(TEAM_ID)).rejects.toThrow("Yetki kontrolü yapılamadı");
+  });
+
+  it("oturumsuz kayıtta giriş ekranına yönlendirir", async () => {
+    requireUser.mockRejectedValue(new Error("NEXT_REDIRECT"));
+    await expect(require_team_identity_editor(TEAM_ID)).rejects.toThrow("NEXT_REDIRECT");
+    expect(rpc).not.toHaveBeenCalled();
   });
 });

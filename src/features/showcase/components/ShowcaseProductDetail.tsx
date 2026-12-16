@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { ReactNode } from "react";
 import { MarkdownDescription } from "@/shared/product-detail/MarkdownDescription";
 import { ProductDetail, type ProductDetailData } from "@/shared/product-detail/ProductDetail";
@@ -5,13 +6,14 @@ import { Breadcrumb } from "@/shared/ui/Breadcrumb";
 import layout from "@/shared/ui/layout.module.css";
 import {
   getProductLabels,
-  getPublicProductTeamName,
+  getPublicProductTeam,
   listPublicGallery,
   listPublicProductLinks,
   listPublicProductMembers,
   listPublicProductTechnologies,
 } from "../queries";
 import { listProductPeriods } from "../periods";
+import { team_href } from "../team/links";
 import { CopyLinkButton } from "./CopyLinkButton";
 
 type Props = {
@@ -37,6 +39,7 @@ type Props = {
  * gösterilir (AC-3.1.1-02, TS-F3.1-004).
  * Dönem ürün adının altında "Dönem: <ad>" olarak, o dönemle filtreleyen bağlantıyla gösterilir;
  * dönemsiz üründe ya da dönem okunamazsa satır çizilmez (US-6.3.3, AC-6.3.3-01/02).
+ * Geliştiren ekibin adı ekip sayfasına bağlanır (T-118 · AC-7.3.1-04).
  * Ekip yalnızca rol etiketiyle gösterilir: "Ekip üyesi · rol" (AC-3.2.1-03, PO kararı 8–9 Ara).
  */
 export async function ShowcaseProductDetail({
@@ -49,21 +52,24 @@ export async function ShowcaseProductDetail({
   tags,
   related,
 }: Props) {
-  const [gallery, labels, links, members, technologies, periods, teamName] = await Promise.all([
+  const [gallery, labels, links, members, technologies, periods, team] = await Promise.all([
     listPublicGallery(productId),
     getProductLabels(product.category || null, platforms, partnerId),
     listPublicProductLinks(productId),
     listPublicProductMembers(productId),
     listPublicProductTechnologies(productId),
     listProductPeriods([productId]),
-    getPublicProductTeamName(productId),
+    getPublicProductTeam(productId),
   ]);
 
   return (
     <div className={layout.stack}>
       <Breadcrumb items={[{ label: "Keşfet", href: "/" }, { label: product.name }]} />
-      {teamName ? (
-        <p className={`${layout.small} ${layout.muted}`}>Geliştiren ekip: {teamName}</p>
+      {team ? (
+        <p className={`${layout.small} ${layout.muted}`}>
+          Geliştiren ekip:{" "}
+          {team.slug ? <Link href={team_href(team.slug)}>{team.name}</Link> : team.name}
+        </p>
       ) : null}
       {tags}
       <ProductDetail
