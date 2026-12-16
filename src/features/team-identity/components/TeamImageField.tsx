@@ -51,7 +51,7 @@ export function TeamImageField({
   kind: TeamImageKind;
   value: TeamImage | null;
   on_change: (image: TeamImage | null) => void;
-  /** Yükleme sürerken form kaydetmeyi kilitler. */
+  /** Seçilen görsel yüklenene ya da vazgeçilene kadar form kaydetmeyi kilitler. */
   on_busy_change: (busy: boolean) => void;
   send: SendTeamImage;
 }) {
@@ -76,6 +76,8 @@ export function TeamImageField({
     if (draft_url.current) URL.revokeObjectURL(draft_url.current);
     draft_url.current = null;
     set_draft(null);
+    set_error(null);
+    on_busy_change(false);
   }
 
   function choose(event: ChangeEvent<HTMLInputElement>) {
@@ -89,13 +91,13 @@ export function TeamImageField({
     const url = URL.createObjectURL(file);
     draft_url.current = url;
     set_draft({ file, url, area: null, size: null });
+    on_busy_change(true);
   }
 
   async function upload() {
     if (!draft?.area) return;
     set_error(null);
     set_progress(0);
-    on_busy_change(true);
     const handle = send({
       team_id,
       kind,
@@ -107,7 +109,6 @@ export function TeamImageField({
     const result = await handle.promise;
     request.current = null;
     set_progress(null);
-    on_busy_change(false);
     if (!result.ok) {
       // Seçim durur: kullanıcı aynı dosyayla tekrar dener.
       set_error(result.error);

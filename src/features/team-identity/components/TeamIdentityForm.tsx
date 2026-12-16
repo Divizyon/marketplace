@@ -41,7 +41,7 @@ export function TeamIdentityForm({
     count > STORY_MAX
       ? `Hikâye en fazla ${STORY_MAX} karakter olabilir.`
       : state.fieldErrors?.story;
-  const uploading = busy.logo || busy.cover;
+  const image_pending = busy.logo || busy.cover;
 
   function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -93,14 +93,16 @@ export function TeamIdentityForm({
       </div>
 
       <p className={form.help}>
-        Yüklediğiniz görseller ve metin, Kaydet&apos;e bastığınızda ekip sayfasına yansır.
+        {image_pending
+          ? "Kaydetmeden önce seçtiğiniz görseli kullanın ya da vazgeçin."
+          : "Yüklediğiniz görseller ve metin, Kaydet'e bastığınızda ekip sayfasına yansır."}
       </p>
       {state.error ? <ErrorMessage message={state.error} /> : null}
       {state.success && !pending ? (
         <Notice tone="success" role="status" title="Ekip sayfası güncellendi." />
       ) : null}
       <div className={form.actions}>
-        <Button type="submit" disabled={pending || uploading || count > STORY_MAX}>
+        <Button type="submit" disabled={pending || image_pending || count > STORY_MAX}>
           {pending ? "Kaydediliyor…" : "Kaydet"}
         </Button>
         {public_href ? (

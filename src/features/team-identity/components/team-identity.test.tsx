@@ -75,6 +75,21 @@ describe("TeamIdentityForm (US-7.3.2)", () => {
   });
 });
 
+describe("görsel seçimi (AC-7.3.2-02)", () => {
+  it("yüklenmemiş seçim varken kaydetmeyi kilitler; vazgeçince açılır", () => {
+    URL.createObjectURL = vi.fn(() => "blob:sentetik");
+    URL.revokeObjectURL = vi.fn();
+    render(<TeamIdentityForm team={team} action={vi.fn<Action>()} public_href={null} />);
+    fireEvent.change(screen.getByLabelText("Kapak görseli: dosya seç"), {
+      target: { files: [new File(["x"], "a.png", { type: "image/png" })] },
+    });
+    expect(screen.getByRole("button", { name: "Kaydet" })).toBeDisabled();
+    expect(screen.getByText(/seçtiğiniz görseli kullanın/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Vazgeç" }));
+    expect(screen.getByRole("button", { name: "Kaydet" })).toBeEnabled();
+  });
+});
+
 describe("RemoveContentDialog (AC-7.3.2-04)", () => {
   it("yalnız dolu alanları sunar, seçimi ve gerekçeyi gönderir, başarıda kapanır", async () => {
     const action = vi.fn<(state: unknown, form_data: FormData) => Promise<{ success: boolean }>>(

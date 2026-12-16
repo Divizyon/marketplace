@@ -46,7 +46,7 @@ export function TeamTable({ teams, periods }: { teams: ReviewTeam[]; periods: Pe
                 <div className={styles.actions}>
                   <Link
                     href={`/products/teams/${team.id}`}
-                    aria-label={`${team.name}: ekip sayfası içeriği`}
+                    aria-label={`Sayfa içeriği: ${team.name}`}
                     className={buttonClass({ variant: "secondary", compact: true })}
                   >
                     Sayfa içeriği
