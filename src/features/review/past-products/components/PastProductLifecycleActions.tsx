@@ -5,10 +5,10 @@ import { Notice } from "@/shared/ui/Notice";
 import badge from "@/shared/ui/badge.module.css";
 import ui from "@/shared/ui/layout.module.css";
 import panel from "@/shared/ui/panel.module.css";
-import { archive_product, unarchive_product, unpublish_product } from "../../actions";
+import { unarchive_product, unpublish_product } from "../../actions";
 import { ArchiveProductDialog } from "../../components/archive_product_dialog";
 import { UnpublishProductDialog } from "../../components/unpublish_product_dialog";
-import { publishPastDraftAction } from "../actions";
+import { archiveManagedProductAction, publishPastDraftAction } from "../actions";
 import type { PastProductChecklistResult } from "../types";
 import { PublishPastDraftButton } from "./PublishPastDraftButton";
 
@@ -26,6 +26,7 @@ export function PastProductLifecycleActions({
   is_past_period,
   updated_at,
   unpublish_reason,
+  has_pending_revision = false,
   checklist,
 }: {
   product_id: string;
@@ -34,6 +35,7 @@ export function PastProductLifecycleActions({
   is_past_period: boolean;
   updated_at: string;
   unpublish_reason: string | null;
+  has_pending_revision?: boolean;
   checklist: PastProductChecklistResult;
 }) {
   return (
@@ -68,11 +70,12 @@ export function PastProductLifecycleActions({
                 status={status}
                 action={unpublish_product.bind(null, product_id, updated_at)}
               />
-              <ArchiveProductDialog
+              <UnpublishProductDialog
                 mode="archive"
                 product_name={product_name}
                 status={status}
-                action={archive_product.bind(null, product_id, updated_at)}
+                has_pending_revision={has_pending_revision}
+                action={archiveManagedProductAction.bind(null, product_id, updated_at)}
               />
             </>
           ) : null}

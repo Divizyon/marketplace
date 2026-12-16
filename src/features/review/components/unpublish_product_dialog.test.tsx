@@ -143,3 +143,60 @@ describe("UnpublishProductDialog · kendi ekibi (PO 10 Ara)", () => {
     expect(action).not.toHaveBeenCalled();
   });
 });
+
+describe('UnpublishProductDialog · mode="archive" (T-087 · TS-F6.1-010)', () => {
+  it("arşiv modunda Arşivle düğmesi, en az 20 karakter gerekçe, bekleyen revizyon notu ve onayla gönderim çalışır", async () => {
+    const action = vi.fn<UnpublishProductAction>(async () => ({ success: true }));
+    render(
+      <UnpublishProductDialog
+        mode="archive"
+        product_name="Geçmiş Ürün"
+        status="published"
+        has_pending_revision={true}
+        action={action}
+      />,
+    );
+    const user = userEvent.setup();
+    const trigger = screen.getByRole("button", { name: "Arşivle" });
+    await user.click(trigger);
+
+    const dialog = screen.getByRole("dialog", { name: "Ürünü arşivle" });
+    expect(dialog).toHaveTextContent("Geçmiş Ürün");
+    expect(dialog).toHaveTextContent("Arşiv");
+    expect(dialog).toHaveTextContent(/bekleyen güncellemesi/);
+
+    const reason = within(dialog).getByRole("textbox", { name: "Gerekçe" });
+    const confirm = within(dialog).getByRole("button", { name: "Arşivle" });
+    expect(confirm).toBeDisabled();
+
+    await user.type(reason, "1234567890123456789");
+    expect(confirm).toBeDisabled();
+
+    await user.type(reason, "0");
+    expect(confirm).toBeEnabled();
+    await user.click(confirm);
+    expect(action).toHaveBeenCalledExactlyOnceWith({}, REASON);
+  });
+
+  it("arşiv modunda kendi ekibi düğmesini aria-disabled yapar ve pencereyi açmaz", async () => {
+    const action = vi.fn<UnpublishProductAction>();
+    render(
+      <>
+        <UnpublishProductDialog
+          mode="archive"
+          product_name="Geçmiş Ürün"
+          status="published"
+          action={action}
+          disabled_reason_id="own-team-archive-note"
+        />
+        <p id="own-team-archive-note">Kendi ekibinizin ürünü için karar veremezsiniz</p>
+      </>,
+    );
+    const user = userEvent.setup();
+    const button = screen.getByRole("button", { name: "Arşivle" });
+    expect(button).toHaveAttribute("aria-disabled", "true");
+    await user.click(button);
+    expect(screen.queryByRole("dialog", { hidden: true })).toBeNull();
+    expect(action).not.toHaveBeenCalled();
+  });
+});

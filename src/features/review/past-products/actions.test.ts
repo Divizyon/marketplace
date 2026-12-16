@@ -3,18 +3,23 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 
 const requireProgramTeam = vi.fn();
+const isProductMember = vi.fn();
 const revalidatePath = vi.fn();
 const createPastPeriodProductRpc = vi.fn();
 const updatePastPeriodProductRpc = vi.fn();
 const publishPastPeriodProductRpc = vi.fn();
 const deletePastPeriodDraftRpc = vi.fn();
 const findSimilarProductsRpc = vi.fn();
+const archiveProgramManagedProductRpc = vi.fn();
 
 const checkProductE6Scope = vi.fn();
 
 vi.mock("next/cache", () => ({ revalidatePath: (...a: unknown[]) => revalidatePath(...a) }));
 vi.mock("@/lib/auth/permissions", () => ({
   requireProgramTeam: () => requireProgramTeam(),
+  isProductMember: (...a: unknown[]) => isProductMember(...a),
+  hasPermissionHint: (err: { code?: string; hint?: string | null } | null, hint: string) =>
+    err?.code === "42501" && err?.hint === hint,
 }));
 vi.mock("@/lib/supabase/server", () => ({
   createClient: vi.fn(async () => ({})),
@@ -31,9 +36,11 @@ vi.mock("./rpc", () => ({
   publishPastPeriodProductRpc: (...a: unknown[]) => publishPastPeriodProductRpc(...a),
   deletePastPeriodDraftRpc: (...a: unknown[]) => deletePastPeriodDraftRpc(...a),
   findSimilarProductsRpc: (...a: unknown[]) => findSimilarProductsRpc(...a),
+  archiveProgramManagedProductRpc: (...a: unknown[]) => archiveProgramManagedProductRpc(...a),
 }));
 
 import {
+  archiveManagedProductAction,
   checkSimilarProductsAction,
   createPastProductAction,
   deletePastDraftAction,
@@ -63,6 +70,7 @@ describe("past-products actions (T-086)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     requireProgramTeam.mockResolvedValue(undefined);
+    isProductMember.mockResolvedValue(false);
     checkProductE6Scope.mockResolvedValue({
       ok: true,
       status: "draft",
@@ -233,5 +241,111 @@ describe("past-products actions (T-086)", () => {
     expect(state.success).toBe(true);
     expect(revalidatePath).toHaveBeenCalledWith("/review/past-products/p-1");
     expect(revalidatePath).toHaveBeenCalledWith("/showcase/gecmis-urun");
+  });
+});
+
+describe("archiveManagedProductAction (T-087 · TS-F6.1-010)", () => {
+  const PRODUCT_ID = "33333333-3333-4333-8333-333333333333";
+  const UPDATED_AT = "2026-12-13T10:00:00.123456+00:00";
+  const VALID_REASON = "  Yirmi karakterden uzun geçerli arşivleme gerekçesi  ";
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    requireProgramTeam.mockResolvedValue(undefined);
+    isProductMember.mockResolvedValue(false);
+    checkProductE6Scope.mockResolvedValue({
+      ok: true,
+      status: "published",
+      is_past_period: true,
+      is_passive_team: false,
+      is_program_managed: true,
+    });
+  });
+
+  it("19 karakter gerekçeyi RPC çağırmadan gerekçe alan hatasıyla reddeder", async () => {
+    const state = await archiveManagedProductAction(
+      PRODUCT_ID,
+      UPDATED_AT,
+      {},
+      " 1234567890123456789 ",
+    );
+    expect(state).toEqual({ fieldErrors: { reason: "Gerekçe en az 20 karakter olmalı." } });
+    expect(archiveProgramManagedProductRpc).not.toHaveBeenCalled();
+  });
+
+  it("kendi ekibinin ürününde RPC çağırmadan reddeder", async () => {
+    isProductMember.mockResolvedValue(true);
+    const state = await archiveManagedProductAction(PRODUCT_ID, UPDATED_AT, {}, VALID_REASON);
+    expect(state.error).toContain("Kendi ekibinizin ürünü");
+    expect(archiveProgramManagedProductRpc).not.toHaveBeenCalled();
+  });
+
+  it("E6 kapsamı dışındaki normal üründe RPC çağırmadan reddeder", async () => {
+    checkProductE6Scope.mockResolvedValue({
+      ok: true,
+      status: "published",
+      is_past_period: false,
+      is_passive_team: false,
+      is_program_managed: false,
+    });
+    const state = await archiveManagedProductAction(PRODUCT_ID, UPDATED_AT, {}, VALID_REASON);
+    expect(state.error).toContain("geçmiş dönem veya pasif ekipli");
+    expect(archiveProgramManagedProductRpc).not.toHaveBeenCalled();
+  });
+
+  it("RPC 22023 hatasını gerekçe alanında, 42501 hatasını hint'e göre gösterir", async () => {
+    archiveProgramManagedProductRpc.mockResolvedValueOnce({
+      data: null,
+      error: { code: "22023", hint: "archive_reason_too_short" },
+    });
+    expect(await archiveManagedProductAction(PRODUCT_ID, UPDATED_AT, {}, VALID_REASON)).toEqual({
+      fieldErrors: { reason: "Gerekçe en az 20 karakter olmalı." },
+    });
+
+    archiveProgramManagedProductRpc.mockResolvedValueOnce({
+      data: null,
+      error: { code: "42501", hint: "program_managed_product_required" },
+    });
+    expect(
+      (await archiveManagedProductAction(PRODUCT_ID, UPDATED_AT, {}, VALID_REASON)).error,
+    ).toContain("geçmiş dönem veya pasif ekipli");
+
+    archiveProgramManagedProductRpc.mockResolvedValueOnce({
+      data: null,
+      error: { code: "42501", hint: "past_product_permission_required" },
+    });
+    expect(
+      (await archiveManagedProductAction(PRODUCT_ID, UPDATED_AT, {}, VALID_REASON)).error,
+    ).toContain("yetkisi gerekli");
+
+    archiveProgramManagedProductRpc.mockResolvedValueOnce({
+      data: null,
+      error: { code: "42501", hint: "own_team_product" },
+    });
+    expect(
+      (await archiveManagedProductAction(PRODUCT_ID, UPDATED_AT, {}, VALID_REASON)).error,
+    ).toContain("Kendi ekibinizin ürünü");
+  });
+
+  it("RPC null dönerse kayıt değişmiş mesajı verir", async () => {
+    archiveProgramManagedProductRpc.mockResolvedValue({ data: null, error: null });
+    const state = await archiveManagedProductAction(PRODUCT_ID, UPDATED_AT, {}, VALID_REASON);
+    expect(state.error).toContain("değişmiş");
+  });
+
+  it("geçerli çağrıda kırpılmış gerekçeyle RPC çağırır ve yolları yeniler", async () => {
+    archiveProgramManagedProductRpc.mockResolvedValue({
+      data: "2026-12-13T11:00:00Z",
+      error: null,
+    });
+    const state = await archiveManagedProductAction(PRODUCT_ID, UPDATED_AT, {}, VALID_REASON);
+    expect(state).toEqual({ success: true });
+    expect(archiveProgramManagedProductRpc).toHaveBeenCalledWith(expect.anything(), {
+      p_product_id: PRODUCT_ID,
+      p_updated_at: UPDATED_AT,
+      p_reason: VALID_REASON.trim(),
+    });
+    expect(revalidatePath).toHaveBeenCalledWith("/review/published");
+    expect(revalidatePath).toHaveBeenCalledWith(`/review/past-products/${PRODUCT_ID}`);
   });
 });
