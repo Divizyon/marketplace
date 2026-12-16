@@ -32,4 +32,28 @@ describe("ProductChangeHistory (T-088)", () => {
     expect(screen.getByText(/Eski Ad → Yeni Ad/)).toBeTruthy();
     expect(screen.queryByRole("button")).toBeNull();
   });
+
+  it("arşivleme satırında reason varsa düz metin olarak gösterir (T-087)", () => {
+    const historyWithArchiveReason: ProductHistorySummary = {
+      ...HISTORY,
+      entries: [
+        {
+          id: 30,
+          action: "archived",
+          action_label: "Arşivlendi",
+          actor_id: "u-2",
+          actor_name: "Yankı Kılıç",
+          created_at: "2026-12-15T12:00:00Z",
+          changes: [],
+          reason: "<b>Proje sona erdi</b> bu yüzden arşivlendi.",
+        },
+        ...HISTORY.entries,
+      ],
+    };
+
+    render(<ProductChangeHistory history={historyWithArchiveReason} />);
+
+    expect(screen.getByText(/<b>Proje sona erdi<\/b> bu yüzden arşivlendi\./)).toBeTruthy();
+    expect(document.querySelector("b")).toBeNull();
+  });
 });

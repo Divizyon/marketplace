@@ -51,6 +51,11 @@ export function ProductChangeHistory({ history }: { history: ProductHistorySumma
                   <span>{entry.actor_name ?? entry.actor_id}</span> ·{" "}
                   <span className={ui.muted}>{formatHistoryDateTime(entry.created_at)}</span>
                 </p>
+                {entry.action === "archived" && entry.reason ? (
+                  <p className={ui.small}>
+                    <strong>Gerekçe:</strong> {entry.reason}
+                  </p>
+                ) : null}
                 {entry.changes.length > 0 ? (
                   <ul>
                     {entry.changes.map((change) => (

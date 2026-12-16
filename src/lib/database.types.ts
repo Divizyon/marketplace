@@ -483,6 +483,75 @@ export type Database = {
           },
         ]
       }
+      contact_attempts: {
+        Row: {
+          created_at: string
+          id: number
+          recipient_id: string
+          sender_email: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: never
+          recipient_id: string
+          sender_email: string
+        }
+        Update: {
+          created_at?: string
+          id?: never
+          recipient_id?: string
+          sender_email?: string
+        }
+        Relationships: []
+      }
+      contact_blocks: {
+        Row: {
+          blocked_email: string
+          created_at: string
+          recipient_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          blocked_email: string
+          created_at?: string
+          recipient_id: string
+        }
+        Update: {
+          blocked_email?: string
+          created_at?: string
+          recipient_id?: string
+        }
+        Relationships: []
+      }
+      contact_requests: {
+        Row: {
+          created_at: string
+          id: string
+          message: string
+          recipient_id: string
+          sender_email: string
+          sender_name: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          message: string
+          recipient_id: string
+          sender_email: string
+          sender_name: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          message?: string
+          recipient_id?: string
+          sender_email?: string
+          sender_name?: string
+        }
+        Relationships: []
+      }
       link_types: {
         Row: {
           code: string
@@ -1218,6 +1287,179 @@ export type Database = {
           },
         ]
       }
+      profile_consent_log: {
+        Row: {
+          actor_id: string | null
+          created_at: string
+          id: number
+          new_value: boolean
+          old_value: boolean | null
+          product_id: string | null
+          setting: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor_id?: string | null
+          created_at?: string
+          id?: never
+          new_value: boolean
+          old_value?: boolean | null
+          product_id?: string | null
+          setting: string
+          user_id: string
+        }
+        Update: {
+          actor_id?: string | null
+          created_at?: string
+          id?: never
+          new_value?: boolean
+          old_value?: boolean | null
+          product_id?: string | null
+          setting?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "profile_consent_log_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "pizle_marketplace_v1"
+            referencedColumns: ["product_id"]
+          },
+          {
+            foreignKeyName: "profile_consent_log_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "profile_consent_log_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "public_products"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      profile_featured_products: {
+        Row: {
+          created_at: string
+          position: number
+          product_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          position: number
+          product_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          position?: number
+          product_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "profile_featured_products_member_fkey"
+            columns: ["product_id", "user_id"]
+            isOneToOne: false
+            referencedRelation: "product_members"
+            referencedColumns: ["product_id", "user_id"]
+          },
+          {
+            foreignKeyName: "profile_featured_products_member_fkey"
+            columns: ["product_id", "user_id"]
+            isOneToOne: false
+            referencedRelation: "public_profile_products"
+            referencedColumns: ["product_id", "user_id"]
+          },
+        ]
+      }
+      profile_hidden_products: {
+        Row: {
+          created_at: string
+          product_id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          product_id: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          product_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "profile_hidden_products_member_fkey"
+            columns: ["product_id", "user_id"]
+            isOneToOne: false
+            referencedRelation: "product_members"
+            referencedColumns: ["product_id", "user_id"]
+          },
+          {
+            foreignKeyName: "profile_hidden_products_member_fkey"
+            columns: ["product_id", "user_id"]
+            isOneToOne: false
+            referencedRelation: "public_profile_products"
+            referencedColumns: ["product_id", "user_id"]
+          },
+        ]
+      }
+      profiles: {
+        Row: {
+          accepts_contact_requests: boolean
+          bio: string | null
+          created_at: string
+          headline: string | null
+          is_public: boolean
+          show_badges: boolean
+          show_collaborators: boolean
+          show_periods: boolean
+          show_photo: boolean
+          show_timeline: boolean
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          accepts_contact_requests?: boolean
+          bio?: string | null
+          created_at?: string
+          headline?: string | null
+          is_public?: boolean
+          show_badges?: boolean
+          show_collaborators?: boolean
+          show_periods?: boolean
+          show_photo?: boolean
+          show_timeline?: boolean
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          accepts_contact_requests?: boolean
+          bio?: string | null
+          created_at?: string
+          headline?: string | null
+          is_public?: boolean
+          show_badges?: boolean
+          show_collaborators?: boolean
+          show_periods?: boolean
+          show_photo?: boolean
+          show_timeline?: boolean
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       project_roles: {
         Row: {
           code: string
@@ -1896,9 +2138,13 @@ export type Database = {
       }
       public_product_members: {
         Row: {
+          avatar_url: string | null
           display_name: string | null
+          name: string | null
           product_id: string | null
+          profile_user_id: string | null
           role_label: string | null
+          surname: string | null
         }
         ComputedFields: never
         Relationships: []
@@ -2059,6 +2305,90 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      public_profile_badges: {
+        Row: {
+          code: string | null
+          kind: string | null
+          label: string | null
+          position: number | null
+          product_count: number | null
+          user_id: string | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
+      public_profile_collaborators: {
+        Row: {
+          avatar_url: string | null
+          collaborator_id: string | null
+          name: string | null
+          position: number | null
+          shared_product_count: number | null
+          surname: string | null
+          user_id: string | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
+      public_profile_products: {
+        Row: {
+          featured_position: number | null
+          product_id: string | null
+          project_role: string | null
+          role_label: string | null
+          status: string | null
+          user_id: string | null
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "product_members_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "pizle_marketplace_v1"
+            referencedColumns: ["product_id"]
+          },
+          {
+            foreignKeyName: "product_members_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "product_members_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "public_products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "product_members_project_role_fkey"
+            columns: ["project_role"]
+            isOneToOne: false
+            referencedRelation: "project_roles"
+            referencedColumns: ["code"]
+          },
+        ]
+      }
+      public_profiles: {
+        Row: {
+          accepts_contact_requests: boolean | null
+          avatar_url: string | null
+          bio: string | null
+          headline: string | null
+          name: string | null
+          show_badges: boolean | null
+          show_collaborators: boolean | null
+          show_periods: boolean | null
+          show_timeline: boolean | null
+          surname: string | null
+          updated_at: string | null
+          user_id: string | null
+        }
+        ComputedFields: never
+        Relationships: []
       }
       public_selection_products: {
         Row: {
@@ -2715,6 +3045,15 @@ export type Database = {
         }[]
       }
       search_normalize: { Args: { p_text: string }; Returns: string }
+      send_contact_request: {
+        Args: {
+          p_message: string
+          p_recipient_id: string
+          p_sender_email: string
+          p_sender_name: string
+        }
+        Returns: undefined
+      }
       set_guest_member_visibility: {
         Args: { p_guest_id: string; p_product_id: string; p_show_name: boolean }
         Returns: boolean

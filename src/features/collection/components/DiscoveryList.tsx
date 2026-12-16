@@ -1,0 +1,64 @@
+import Link from "next/link";
+import { buttonClass } from "@/shared/ui/Button";
+import layout from "@/shared/ui/layout.module.css";
+import { DISCOVERY_PATH, discovery_page_href } from "../discovery-paths";
+import type { CountedCollection } from "../discovery-queries";
+import { CollectionCard } from "./CollectionCard";
+import styles from "./DiscoveryList.module.css";
+
+type Props = { items: readonly CountedCollection[]; page: number; has_next: boolean };
+
+/** Yayındaki bütün koleksiyonlar (AC-8.2.2-02). Sayfa numarası adrestedir, betiksiz de çalışır. */
+export function DiscoveryList({ items, page, has_next }: Props) {
+  if (items.length === 0) {
+    const beyond = page > 1;
+    return (
+      <div className={layout.stack}>
+        <p className={layout.muted}>
+          {beyond ? "Bu sayfada koleksiyon yok." : "Henüz yayında koleksiyon yok."}
+        </p>
+        <div>
+          <Link href={beyond ? DISCOVERY_PATH : "/"} className={buttonClass({ variant: "text" })}>
+            {beyond ? "İlk sayfaya dön" : "Ürünleri keşfet"}
+          </Link>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div className={layout.stack}>
+      <ul className={styles.grid}>
+        {items.map((collection) => (
+          <li key={collection.id}>
+            <CollectionCard collection={collection} heading="h2" />
+          </li>
+        ))}
+      </ul>
+      {page > 1 || has_next ? (
+        <nav aria-label="Sayfalama" className={styles.pages}>
+          {page > 1 ? (
+            <Link
+              href={discovery_page_href(page - 1)}
+              rel="prev"
+              className={buttonClass({ variant: "secondary" })}
+            >
+              Önceki
+            </Link>
+          ) : null}
+          <span aria-current="page" className={`${layout.small} ${layout.muted}`}>
+            Sayfa {page}
+          </span>
+          {has_next ? (
+            <Link
+              href={discovery_page_href(page + 1)}
+              rel="next"
+              className={buttonClass({ variant: "secondary" })}
+            >
+              Sonraki
+            </Link>
+          ) : null}
+        </nav>
+      ) : null}
+    </div>
+  );
+}

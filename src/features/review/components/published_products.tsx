@@ -3,9 +3,12 @@ import { connection } from "next/server";
 import { formatDate } from "@/shared/format";
 import { MATURITY_LABELS, type Maturity } from "@/shared/product-status";
 import badge from "@/shared/ui/badge.module.css";
+import { Button } from "@/shared/ui/Button";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
 import ui from "@/shared/ui/layout.module.css";
 import { archive_product, unpublish_product } from "../actions";
+import { archiveManagedProductAction } from "../past-products/actions";
+import { listManagedProducts } from "../past-products/queries";
 import { formatDateTime } from "../republish/format";
 import { list_published_products } from "../queries";
 import type { ArchivedProduct } from "../types";
@@ -65,17 +68,26 @@ export function ProductSummary({
   );
 }
 
+const ARCHIVE_SCOPE_ERROR = "Ürün kapsamı okunamadı, sayfayı yenileyip tekrar dene.";
+
 export async function PublishedProducts() {
   await connection();
-  const result = await list_published_products();
+  const [result, managed_result] = await Promise.all([
+    list_published_products(),
+    listManagedProducts(),
+  ]);
   if (!result.ok) return <ErrorMessage message={result.error} />;
   if (result.data.length === 0) return <p className={ui.muted}>Yayında ürün yok.</p>;
 
-  return (
+  const scope_known = managed_result.ok;
+  const managed_ids = new Set(scope_known ? managed_result.data.map((m) => m.id) : []);
+
+  const list = (
     <ul className={styles.list}>
       {result.data.map((product) => {
         const product_name = product_display_name(product);
         const reason_id = product.is_own_team ? own_team_notice_id(product) : null;
+        const is_program_managed = managed_ids.has(product.id);
         return (
           <li className={ui.box} key={product.id}>
             <ProductSummary product={product} last_published_at={product.last_published_at} />
@@ -94,14 +106,29 @@ export async function PublishedProducts() {
                 action={unpublish_product.bind(null, product.id, product.updated_at)}
                 disabled_reason_id={reason_id}
               />
-              <ArchiveProductDialog
-                mode="archive"
-                product_name={product_name}
-                status="published"
-                has_pending_revision={product.has_pending_revision}
-                action={archive_product.bind(null, product.id, product.updated_at)}
-                disabled_reason_id={reason_id}
-              />
+              {!scope_known ? (
+                <Button variant="secondary" disabled title={ARCHIVE_SCOPE_ERROR}>
+                  Arşivle
+                </Button>
+              ) : is_program_managed ? (
+                <UnpublishProductDialog
+                  mode="archive"
+                  product_name={product_name}
+                  status="published"
+                  has_pending_revision={product.has_pending_revision}
+                  action={archiveManagedProductAction.bind(null, product.id, product.updated_at)}
+                  disabled_reason_id={reason_id}
+                />
+              ) : (
+                <ArchiveProductDialog
+                  mode="archive"
+                  product_name={product_name}
+                  status="published"
+                  has_pending_revision={product.has_pending_revision}
+                  action={archive_product.bind(null, product.id, product.updated_at)}
+                  disabled_reason_id={reason_id}
+                />
+              )}
             </div>
             {reason_id ? <OwnTeamNotice id={reason_id} /> : null}
           </li>
@@ -109,4 +136,15 @@ export async function PublishedProducts() {
       })}
     </ul>
   );
+
+  if (!scope_known) {
+    return (
+      <div className={ui.stack}>
+        <ErrorMessage message={ARCHIVE_SCOPE_ERROR} />
+        {list}
+      </div>
+    );
+  }
+
+  return list;
 }

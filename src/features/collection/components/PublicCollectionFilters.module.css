@@ -1,0 +1,135 @@
+/*
+ * Koleksiyon içi arama ve filtre (DESIGN.md · Arama, Filtre). Görünüm vitrin filtresiyle aynıdır;
+ * feature'lar arası import yasak olduğu için stil burada ayrıca tutulur.
+ */
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.search {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-2);
+}
+.search > input {
+  flex: 1;
+  min-width: 0;
+  max-width: 420px;
+}
+
+.summary {
+  width: max-content;
+  list-style: none;
+}
+.summary::-webkit-details-marker {
+  display: none;
+}
+.filters[open] > .summary::before {
+  transform: scaleY(1);
+}
+
+.bar {
+  display: flex;
+  flex-direction: column;
+  margin-top: var(--space-3);
+  padding: var(--space-2) var(--space-6);
+  background: var(--color-panel);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+.bar > .group {
+  display: flow-root;
+  gap: 0;
+  padding: var(--space-4) 0;
+}
+.bar > .group:not(:last-child) {
+  border-bottom: 1px solid var(--color-border);
+}
+.group > legend {
+  float: left;
+  width: calc(var(--space-12) * 3);
+  padding-top: var(--space-2);
+  color: var(--color-text-muted);
+}
+.options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-left: calc(var(--space-12) * 3);
+}
+
+/* Onay kutusu görünmez ama etiketin tamamını kaplar; seçili olan halka, nokta ve kalınlıkla ayrışır. */
+.chip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-4);
+  background: var(--color-card);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+  font-weight: 500;
+  line-height: 1.4;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.chip input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.chip:hover {
+  background: var(--color-tint-solid);
+  color: var(--color-text);
+}
+.chip:has(input:checked) {
+  background: var(--color-tint-solid);
+  border-color: var(--color-accent);
+  box-shadow: inset 0 0 0 1px var(--color-accent);
+  color: var(--color-text);
+  font-weight: 600;
+}
+.chip:has(input:checked)::before {
+  content: "";
+  width: var(--space-2);
+  height: var(--space-2);
+  border-radius: var(--radius-full);
+  background: var(--color-accent);
+}
+.chip:has(input:focus-visible) {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 2px;
+}
+
+/* Kaldırılabilir etiket: tıklama alanı en az 24px. */
+.active {
+  min-height: 28px;
+  text-decoration: none;
+}
+.active:hover {
+  color: var(--color-text);
+  text-decoration: underline;
+}
+
+@media (max-width: 680px) {
+  .bar {
+    padding: var(--space-1) var(--space-4);
+  }
+  .group > legend {
+    float: none;
+    width: auto;
+    padding-top: 0;
+    margin-bottom: var(--space-2);
+  }
+  .options {
+    margin-left: 0;
+  }
+}

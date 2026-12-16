@@ -1,0 +1,22 @@
+/* Koleksiyonun durum eylemleri: düğme sırası, altında sonuç bildirimi. */
+.actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.actions p {
+  margin: 0;
+}
+.stale {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+}

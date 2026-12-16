@@ -4,12 +4,35 @@ export const TEAM_NAME_MAX_LENGTH = 100;
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+const TR_UPPER_MAP: Record<string, string> = {
+  İ: "i",
+  I: "ı",
+  Ç: "ç",
+  Ş: "ş",
+  Ğ: "ğ",
+  Ü: "ü",
+  Ö: "ö",
+};
+
+const TR_FOLD_MAP: Record<string, string> = {
+  ş: "s",
+  ğ: "g",
+  ü: "u",
+  ö: "o",
+  ç: "c",
+  ı: "i",
+};
+
 /**
- * Türkçe büyük/küçük harf farkı gözetmeden ekip adı normalleştirme (`İ/i`, `I/ı`).
- * Veritabanındaki `marketplace.normalize_team_name` ve `teams_name_tr_key` ile birebir aynıdır.
+ * Büyük/küçük harf ve Türkçe karakter farkı (`ş/s, ğ/g, ü/u, ö/o, ç/c, ı/i`) gözetmeden
+ * ekip adı normalleştirme. Veritabanındaki `marketplace.normalize_team_name` ile birebir aynıdır.
  */
 export function normalizeTeamName(name: string): string {
-  return name.trim().replaceAll("İ", "i").replaceAll("I", "ı").toLowerCase();
+  return name
+    .trim()
+    .replace(/[İIÇŞĞÜÖ]/g, (ch) => TR_UPPER_MAP[ch] ?? ch)
+    .toLowerCase()
+    .replace(/[şğüöçı]/g, (ch) => TR_FOLD_MAP[ch] ?? ch);
 }
 
 export type TeamFormParseResult =

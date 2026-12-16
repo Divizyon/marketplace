@@ -49,4 +49,38 @@ describe("buildProductHistorySummary (T-088)", () => {
       { field: "team_id", field_label: "Ekip", from: "—", to: "t-1" },
     ]);
   });
+
+  it("yalnız archived satırında details.reason alanını düz metin olarak çıkarır (T-087)", () => {
+    const actors = new Map([["u-1", "Emine Küçcük"]]);
+    const summary = buildProductHistorySummary(
+      [
+        {
+          id: 30,
+          action: "unpublished",
+          actor_id: "u-1",
+          details: { reason: "Yayından kaldırma gerekçesi uzun metin" },
+          created_at: "2026-12-14T10:00:00Z",
+        },
+        {
+          id: 31,
+          action: "archived",
+          actor_id: "u-1",
+          details: { reason: "  Artık kullanılmadığı için arşivlendi.  " },
+          created_at: "2026-12-15T10:00:00Z",
+        },
+        {
+          id: 32,
+          action: "archived",
+          actor_id: "u-1",
+          details: null,
+          created_at: "2026-12-16T10:00:00Z",
+        },
+      ],
+      actors,
+    );
+
+    expect(summary.entries[0]?.reason).toBeNull();
+    expect(summary.entries[1]?.reason).toBe("Artık kullanılmadığı için arşivlendi.");
+    expect(summary.entries[2]?.reason).toBeNull();
+  });
 });

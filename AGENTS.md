@@ -29,7 +29,6 @@ Bu konularda varsayım yapma, sor.
 
 - UI bileşen kütüphanesi ve çalışma anı doğrulama kütüphanesi
 - Platform ve kaynak listelerinin değerleri; partner ve teknoloji sözlüklerinin yönetim sorumluları
-- Profil görünürlük izni ve "Marketplace profili" (tanımlı değil)
 - İşlem geçmişinin hangi ekranda ve kime gösterileceği
 - Sahipsiz görsel dosyalarının Storage'dan temizliği
 

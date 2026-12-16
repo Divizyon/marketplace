@@ -35,7 +35,7 @@ export function TeamFields({
         maxLength={TEAM_NAME_MAX_LENGTH}
         defaultValue={values.name}
         error={state.fieldErrors?.name}
-        help="Türkçe büyük/küçük harf farkı gözetmeden benzersizdir."
+        help="Büyük/küçük harf ve Türkçe karakter farkı (ş/s, ğ/g, ü/u, ö/o, ç/c, ı/i) gözetmeden benzersizdir."
       />
 
       <div className={form.field}>
