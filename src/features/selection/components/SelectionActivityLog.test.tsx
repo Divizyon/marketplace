@@ -8,7 +8,7 @@ vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 import { EMPTY_ACTIVITY_TEXT, SelectionActivityTable } from "./SelectionActivityLog";
 
 describe("SelectionActivityTable (T-068 · AC-4.1.5-05)", () => {
-  it("her kayıtta işlem, kişi ve Europe/Istanbul saatiyle tarih gösterir", () => {
+  it("her kayıtta işlem, değişiklik, kişi ve Europe/Istanbul saatiyle tarih gösterir", () => {
     render(
       <SelectionActivityTable
         activity={{
@@ -18,6 +18,7 @@ describe("SelectionActivityTable (T-068 · AC-4.1.5-05)", () => {
               id: 2,
               action: "closed",
               action_label: "Kapatıldı",
+              detail: "Yayında → Kapalı",
               actor_name: null,
               created_at: "2026-12-14T21:30:00Z",
             },
@@ -25,6 +26,7 @@ describe("SelectionActivityTable (T-068 · AC-4.1.5-05)", () => {
               id: 1,
               action: "published",
               action_label: "Yayınlandı",
+              detail: null,
               actor_name: "Deneme Kişi",
               created_at: "2026-12-14T09:05:00Z",
             },
@@ -36,6 +38,7 @@ describe("SelectionActivityTable (T-068 · AC-4.1.5-05)", () => {
     const rows = within(region).getAllByRole("row").slice(1);
     expect(rows).toHaveLength(2);
     expect(rows[0]).toHaveTextContent("Kapatıldı");
+    expect(rows[0]).toHaveTextContent("Yayında → Kapalı");
     expect(rows[0]).toHaveTextContent("Bilinmiyor");
     // 21:30 UTC → 15 Ara 00:30 İstanbul.
     expect(rows[0]).toHaveTextContent(/15 Ara 2026.*00:30/);
@@ -61,6 +64,7 @@ describe("SelectionActivityTable (T-068 · AC-4.1.5-05)", () => {
               id: 1,
               action: "updated",
               action_label: "Bilgiler düzenlendi",
+              detail: "Değişen: Başlık",
               actor_name: "Deneme Kişi",
               created_at: "2026-12-14T09:05:00Z",
             },

@@ -17,7 +17,7 @@ const date_time = new Intl.DateTimeFormat("tr-TR", {
 
 export const EMPTY_ACTIVITY_TEXT = "Bu seçkide henüz işlem kaydı yok.";
 
-/** İşlem geçmişi tablosu: işlem, kişi, tarih; en yeni üstte. */
+/** İşlem geçmişi tablosu: işlem, değişiklik, kişi, tarih; en yeni üstte. */
 export function SelectionActivityTable({ activity }: { activity: SelectionActivity }) {
   return (
     <section aria-labelledby="selection-activity" className={layout.stack}>
@@ -32,6 +32,7 @@ export function SelectionActivityTable({ activity }: { activity: SelectionActivi
             <thead>
               <tr>
                 <th scope="col">İşlem</th>
+                <th scope="col">Değişiklik</th>
                 <th scope="col">Kişi</th>
                 <th scope="col">Tarih</th>
               </tr>
@@ -40,6 +41,7 @@ export function SelectionActivityTable({ activity }: { activity: SelectionActivi
               {activity.entries.map((entry) => (
                 <tr key={entry.id}>
                   <td>{entry.action_label}</td>
+                  <td className={entry.detail ? undefined : layout.muted}>{entry.detail ?? "—"}</td>
                   <td className={entry.actor_name ? undefined : layout.muted}>
                     {entry.actor_name ?? "Bilinmiyor"}
                   </td>
