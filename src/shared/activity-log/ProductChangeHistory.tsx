@@ -98,9 +98,7 @@ export function ProductChangeHistory(props: ProductChangeHistoryProps) {
     <section className={panel.card} aria-labelledby={headingId}>
       <div className={ui.stack}>
         <h2 id={headingId}>İşlem geçmişi</h2>
-        <p className={`${ui.small} ${ui.muted}`}>
-          Geçmiş kayıtları değiştirilemez ve silinemez.
-        </p>
+        <p className={`${ui.small} ${ui.muted}`}>Geçmiş kayıtları değiştirilemez ve silinemez.</p>
 
         {showSummaryMeta ? (
           <div className={ui.row}>

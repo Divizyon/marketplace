@@ -120,17 +120,17 @@ async function resolveLookups(
 
   if (refs.userIds.length > 0) {
     tasks.push(
-      Promise.resolve(
-        ortak.from("users").select("id, name, surname").in("id", refs.userIds),
-      ).then(({ data }) => {
-        if (!data) return;
-        const map = new Map<string, string>();
-        for (const u of data) {
-          const full = `${u.name ?? ""} ${u.surname ?? ""}`.trim();
-          if (full) map.set(u.id, full);
-        }
-        lookup.users = map;
-      }),
+      Promise.resolve(ortak.from("users").select("id, name, surname").in("id", refs.userIds)).then(
+        ({ data }) => {
+          if (!data) return;
+          const map = new Map<string, string>();
+          for (const u of data) {
+            const full = `${u.name ?? ""} ${u.surname ?? ""}`.trim();
+            if (full) map.set(u.id, full);
+          }
+          lookup.users = map;
+        },
+      ),
     );
   }
 

@@ -24,10 +24,7 @@ vi.mock("@/lib/supabase/server", () => ({
   })),
 }));
 
-import {
-  ACTIVITY_LOG_FORBIDDEN_ERROR,
-  loadProductActivityLogPage,
-} from "./queries";
+import { ACTIVITY_LOG_FORBIDDEN_ERROR, loadProductActivityLogPage } from "./queries";
 
 describe("loadProductActivityLogPage", () => {
   beforeEach(() => {

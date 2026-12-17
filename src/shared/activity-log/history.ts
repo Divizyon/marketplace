@@ -1,9 +1,4 @@
-import {
-  getActionLabel,
-  getFieldLabel,
-  getMaturityLabel,
-  getStatusLabel,
-} from "./labels";
+import { getActionLabel, getFieldLabel, getMaturityLabel, getStatusLabel } from "./labels";
 import type {
   ActivityLogLookup,
   ProductFieldChange,
