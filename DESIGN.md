@@ -780,6 +780,19 @@ Yer tutucu deseni:
   - Aynı anda tek popup açık olur.
   - Dış bağlantılar `rel="noopener noreferrer"` ile yeni sekmede açılır; yalnızca `https://` adresleri gösterilir.
 
+### Katılımcı profili
+
+Herkese açık katılımcı profili (`/participants/<id>`) Detay şablonundadır (T-111–T-113). Kurallar tasarımcının 17 Aralık 2026 kararıdır. Kod: `src/features/participant-profile/components/`.
+
+- **Bölüm sırası:** Dönemler → Öne çıkan → Yetkinlikler → Ürünler → Birlikte çalıştıkları. Rozetler süzdükleri listenin hemen üstündedir; rozete basınca sonuç hemen altında görünür. Gizlenen ya da verisi olmayan bölüm başlığıyla birlikte hiç çizilmez, boş başlık kalmaz.
+- **Yetkinlik rozetleri:**
+  - Filtre işi gördükleri için **düğmedir**; [Rozet](#rozet) tablosundaki normal rozet tıklanmayan etiketler içindir (olgunluk etiketi gibi). Görünüm [Filtre](#filtre) bölümündeki hap düğmedir: `--radius-full`, `--color-card` zemin, `--text-small`. Seçili hâl: `--color-tint-solid` zemin, `--color-accent` halka, baştaki amber nokta ve 600 ağırlık. Ekran okuyucu için `aria-pressed`.
+  - Metin "Frontend ×3": ad öne çıkar, "×3" `--color-text-muted` rengindedir.
+  - Rol ve teknoloji iki ayrı gruptur. Filtre paneli satırı gibi solda grup adı (`--color-text-muted`, 144px), sağda haplar; 680px altında grup adı hapların üstüne geçer. Rozeti olmayan grup çizilmez.
+  - Tek seçim: seçili rozete yeniden basınca filtre kalkar. Filtre adreste tutulur (`?badge=role:frontend`); rozete basınca sayfa kaymaz.
+- **Filtre etkinken:** Başlık "Ürünler" kalır (vitrindeki gibi "Filtrelenmiş ürünler" olmaz). Yanında "Frontend · 3 ürün" (`--text-small`, `--color-text-muted`; sayı değişince `aria-live="polite"` ile duyurulur), ardından "Filtreyi temizle" metin butonu. Üstteki bölümler yerinde kalır. Sonuç yoksa [boş durum](#boş-durum-yükleniyor-hata): "Bu yetkinlikle eşleşen ürün yok." ve yanında "Filtreyi temizle".
+- **Birlikte çalıştıkları:** [Katılımcı kartı](#avatar-ve-katılımcı) kalıbı: 34px avatar (fotoğraf yoksa baş harfler), ad (600), altında rol yerine "N ortak ürün" (`--text-caption`, ikincil). Kart kişinin profiline giden bağlantıdır, popup açmaz; üzerine gelince kenarlık `--color-brand` + Carbon. Carbon çizgisi için sol iç boşluk 16px'tir ([Carbon etkisi](#carbon-etkisi-ortak-davranış)). Izgara `repeat(auto-fill, minmax(220px, 1fr))`, aralık `--space-3`: genişliğe göre kendiliğinden 4, 3 ya da 2 sütun; 680px altında tek sütun. Tablet için ayrı kırılma noktası yoktur.
+
 ### Bilgi kutusu (ürün detayı yan sütunu)
 
 - Zemin `--color-card`, kenarlık, `--radius`, iç boşluk `--space-6`, aralık `--space-4`.
@@ -838,6 +851,7 @@ Hazır olmayan bir ekranı yaparken önce hangi şablona uyduğuna bak.
 | **Durum** | Üst menü → ortada başlık + tek cümle + tek ana buton                                                                                                                               | 404, hata, erişim yok                       |
 
 - İçerik genişliği en fazla `--page-max`, yan boşluk `--page-x`.
+- **Katılımcı profili:** Detay şablonu, bilgi kutusu yok; bölümler ve sırası [§8 · Katılımcı profili](#katılımcı-profili)'ndedir.
 - Bölümler arası `--space-8`; içerik kısa olsa da alt bilgi sayfanın dibinde durur (gövde `min-height: 100dvh`, `main` esner); Durum şablonunun içeriği `main` alanında dikey ortalanır; sayfa sonu ile alt bilgi arası `--space-12`.
 - **Alt bilgi:** zemin `--color-panel`, üst çizgi, `--text-small` ikincil; solda logo (18px), yanında "021 x Divizyon ürün vitrini", sağda tema seçici.
 - **Detay şablonunda bilgi kutusu** (`<aside>`): başlık "Ürün bilgileri"; satırlar Kategori, Olgunluk, Platform, Kaynak, Partner, Son güncelleme, Teknolojiler (rozet). Ürün bağlantıları başlık bloğunun altındaki eylem butonlarıdır: ilki ana, diğerleri ikincil.
@@ -1059,4 +1073,4 @@ PR açıklamasına eklenecek kontrol listesi:
 
 ---
 
-_Son güncelleme: 11 Aralık 2026 (ortak pencere, hata rozeti, iskelet, giriş kartı) · Kaynak taslaklar: "Asıl açık tema", "Asıl koyu tema" (tema demosu ortak panosu)_
+_Son güncelleme: 17 Aralık 2026 (katılımcı profili: yetkinlik rozetleri, birlikte çalıştıkları) · Kaynak taslaklar: "Asıl açık tema", "Asıl koyu tema" (tema demosu ortak panosu)_

@@ -1,6 +1,6 @@
 /*
  * Yetkinlik rozetleri (T-113). Tasarımcı kararı (17 Ara): vitrin filtresindeki hap düğme ve grup
- * satırı (DESIGN.md · Filtre) aynen kullanılır. DESIGN.md'ye "Katılımcı profili" olarak eklenecek.
+ * satırı (DESIGN.md · Filtre) aynen kullanılır. Kurallar: DESIGN.md · Katılımcı profili.
  */
 .section {
   composes: stack_tight from "@/shared/ui/layout.module.css";
