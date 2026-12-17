@@ -75,7 +75,7 @@ Kodda yalnızca İngilizce karşılık kullanılır. Tüm adlar İngilizce snake
 | `npm test`             | Vitest + React Testing Library (`vitest run`)                |
 | `npm run test:watch`   | Vitest izleme modu                                           |
 | `npm run e2e`          | Playwright duman testleri (yerelde; S4'te CI'da yok)         |
-| `npm run db:types`     | `dev` veritabanından tipleri üretir (Supabase CLI girişi)             |
+| `npm run db:types`     | `dev` veritabanından tipleri üretir (Supabase CLI girişi). Yalnızca şemayı değiştiren PR'da çalıştır; her PR'da çalıştırma (dev'in disk IO bütçesini tüketir) |
 
 CI her PR'da `npm ci`, lint, typecheck, build ve test çalıştırır. Bir görevi bitti saymadan önce bunlar yerelde geçmelidir.
 
@@ -214,7 +214,8 @@ Aşağıdakileri yapma. Görev bunlardan birini gerektiriyorsa dur ve kullanıc�
 **Teknoloji**
 - Pages Router kullanma. Ayrı API servisi veya backend oluşturma.
 - yarn veya pnpm kullanma.
-- Supabase CLI komutlarını çalıştırma. Yerelde Supabase çalıştırma. Migration'ı kendin uygulama: Tech Lead `divizyon-veri` reposundaki `scripts/ci/dev-yayin.sh` ile uygular.
+- Supabase CLI komutlarını çalıştırma; tek istisna `npm run db:types`. Yerelde Supabase çalıştırma. Migration'ı kendin uygulama: Tech Lead `divizyon-veri` reposundaki `scripts/ci/dev-yayin.sh` ile uygular.
+- Supabase Studio'da tablo ya da SQL editörünü işin bitince kapat. Claude/MCP oturumlarında şema listelemeyi (`list_tables` vb.) tekrar tekrar çağırma. Bunlar dev'in disk IO bütçesini tüketir.
 
 **Güvenlik ve veri**
 - Kendi oturum, rol, ürün ekibi veya Ürün Sahibi kontrolünü yazma; `lib/auth`'u kullan.
