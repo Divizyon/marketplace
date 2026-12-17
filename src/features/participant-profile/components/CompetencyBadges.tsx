@@ -1,5 +1,6 @@
-import Link from "next/link";
-import { badgeText, type CompetencyBadge, profileBadgeHref } from "../competencies";
+import Form from "next/form";
+import { BADGE_PARAM, type BadgeKind, type CompetencyBadge } from "../competencies";
+import { participantProfilePath } from "../paths";
 import styles from "./CompetencyBadges.module.css";
 
 type Props = {
@@ -8,42 +9,74 @@ type Props = {
   active: CompetencyBadge | null;
 };
 
+const GROUPS: readonly { kind: BadgeKind; label: string }[] = [
+  { kind: "role", label: "Rol" },
+  { kind: "technology", label: "Teknoloji" },
+];
+
 /**
- * Yetkinlik rozetleri (T-113 · AC-7.1.3-01..02). Her rozet profilin ürünlerini süzen bir
- * bağlantıdır; filtre adreste tutulur (`?badge=role:frontend`), paylaşılabilir ve JavaScript
- * olmadan çalışır. Seçili rozete yeniden basmak filtreyi kaldırır. Seçili rozet `aria-current`
- * ile işaretlenir, görünümde amber halka ve baştaki noktayla ayrışır (yalnızca renkle değil).
- * Rozet yoksa bölüm başlığıyla birlikte çizilmez.
+ * Yetkinlik rozetleri (T-113 · AC-7.1.3-01..02). Tasarımcı kararı (17 Ara):
+ * - Rozetler filtre işi gördüğü için düğmedir: vitrin filtresindeki hap görünümü, seçili hâlde
+ *   `--color-tint-solid` zemin, amber halka, baştaki nokta ve 600 ağırlık; `aria-pressed`.
+ * - Ad öne çıkar, "×3" ikincil renktedir.
+ * - Rol ve teknoloji iki ayrı gruptur: solda grup adı, sağda haplar (filtre paneli kalıbı).
+ * - Tek seçim: seçili rozete yeniden basmak filtreyi kaldırır.
  *
- * Dizayn kararı gerekti: yetkinlik rozeti. Tasarımcının yanıtına kadar vitrin filtresindeki hap
- * düğme görünümü kullanılır (DESIGN.md · Filtre); rol ve teknoloji rozetleri tek listededir.
+ * Her rozet kendi GET formudur: `next/form` basılan düğmenin değerini adrese eklemediği için
+ * değer gizli alandadır. Filtre adreste tutulur (`?badge=role:frontend`), paylaşılabilir,
+ * JavaScript olmadan da çalışır; `scroll={false}` ile sayfa kaymaz. Rozet yoksa bölüm
+ * başlığıyla birlikte çizilmez.
  */
 export function CompetencyBadges({ user_id, badges, active }: Props) {
   if (badges.length === 0) return null;
+  const action = participantProfilePath(user_id);
 
   return (
     <section aria-labelledby="profile-badges-title" className={styles.section}>
       <h2 id="profile-badges-title">Yetkinlikler</h2>
-      <ul className={styles.list}>
-        {badges.map((badge) => {
-          const selected = active?.kind === badge.kind && active.code === badge.code;
+      <div className={styles.groups}>
+        {GROUPS.map(({ kind, label }) => {
+          const items = badges.filter((b) => b.kind === kind);
+          if (items.length === 0) return null;
+          const label_id = `profile-badges-${kind}`;
           return (
-            <li key={`${badge.kind}:${badge.code}`}>
-              <Link
-                href={profileBadgeHref(user_id, selected ? null : badge)}
-                className={styles.chip}
-                aria-current={selected ? "true" : undefined}
-                aria-label={`${badge.label}: ${badge.product_count} ürün${
-                  selected ? ", filtreyi kaldır" : ", ürünleri filtrele"
-                }`}
-                scroll={false}
-              >
-                {badgeText(badge)}
-              </Link>
-            </li>
+            <div key={kind} role="group" aria-labelledby={label_id} className={styles.group}>
+              <span id={label_id} className={styles.group_label}>
+                {label}
+              </span>
+              <ul className={styles.list}>
+                {items.map((badge) => {
+                  const selected = active?.kind === badge.kind && active.code === badge.code;
+                  return (
+                    <li key={badge.code}>
+                      <Form action={action} scroll={false} className={styles.form}>
+                        {selected ? null : (
+                          <input
+                            type="hidden"
+                            name={BADGE_PARAM}
+                            value={`${badge.kind}:${badge.code}`}
+                          />
+                        )}
+                        <button
+                          type="submit"
+                          className={styles.chip}
+                          aria-pressed={selected}
+                          aria-label={`${badge.label}, ${badge.product_count} ürün`}
+                        >
+                          <span>{badge.label}</span>
+                          <span className={styles.count} aria-hidden="true">
+                            ×{badge.product_count}
+                          </span>
+                        </button>
+                      </Form>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
           );
         })}
-      </ul>
+      </div>
     </section>
   );
 }

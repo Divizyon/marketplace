@@ -14,8 +14,7 @@ import { type ProfileTab, ProfileTabs } from "./ProfileTabs";
 import styles from "./PublicProfile.module.css";
 
 export const NO_PRODUCTS_TEXT = "Henüz vitrinde ürünü yok.";
-export const NO_FILTERED_PRODUCTS_TEXT =
-  "Bu rozete uyan ürün yok. Filtreyi temizleyip tüm ürünlere bak.";
+export const NO_FILTERED_PRODUCTS_TEXT = "Bu yetkinlikle eşleşen ürün yok.";
 
 /**
  * Herkese açık katılımcı profili (T-111 · AC-7.1.1-01..04). DESIGN.md · Sayfa şablonları · Detay:
@@ -71,13 +70,21 @@ export function PublicProfile({
 }
 
 /**
- * "Profil" sekmesi: dönemler, yetkinlik rozetleri (T-113), öne çıkan, ürünler, "Birlikte
- * çalıştıkları" (T-113). Rozet filtresi etkinken öne çıkanlar ayrı gösterilmez; "Ürünler" yerine
- * filtreye uyan ürünler, sayısı ve "Filtreyi temizle" bağlantısıyla gelir (vitrin filtresi kalıbı).
+ * "Profil" sekmesi. Bölüm sırası (tasarımcı kararı, 17 Ara): Dönemler → Öne çıkan → Yetkinlikler →
+ * Ürünler → Birlikte çalıştıkları; rozetler süzdükleri listenin hemen üstündedir. Verisi olmayan
+ * bölüm başlığıyla birlikte çizilmez.
+ *
+ * Rozet filtresi (T-113 · AC-7.1.3-02) yalnızca "Ürünler" listesini değiştirir: başlık aynı kalır,
+ * yanında "Frontend · 3 ürün" özeti (`aria-live="polite"`, sayı değişince duyurulur) ve "Filtreyi
+ * temizle" metin butonu gelir. Üstteki bölümler yerinde kalır; rozete basınca sayfa kaymaz.
  */
 function ProfileSections({ page }: { page: PublicProfilePage }) {
   const { featured, products, archived, periods, active_badge, filtered } = page;
   const has_products = featured.length + products.length + archived.length > 0;
+  const listed = active_badge && filtered ? filtered : [...products, ...archived];
+  // Bütün ürünleri öne çıkanda olan kişide filtre yokken "Ürünler" boş başlık olarak kalmaz.
+  const show_products = !has_products || listed.length > 0 || active_badge !== null;
+  const clear_href = profileBadgeHref(page.profile.user_id, null);
 
   return (
     <div className={layout.stack_loose}>
@@ -94,55 +101,48 @@ function ProfileSections({ page }: { page: PublicProfilePage }) {
         </section>
       ) : null}
 
+      {featured.length > 0 ? (
+        <section aria-labelledby="profile-featured-title" className={layout.stack}>
+          <h2 id="profile-featured-title">Öne çıkan</h2>
+          <ProductList items={featured} />
+        </section>
+      ) : null}
+
       <CompetencyBadges user_id={page.profile.user_id} badges={page.badges} active={active_badge} />
 
-      {active_badge && filtered ? (
+      {show_products ? (
         <section aria-labelledby="profile-products-title" className={layout.stack}>
-          <div className={styles.filter_head}>
-            <h2 id="profile-products-title">Filtrelenmiş ürünler</h2>
-            <p className={styles.filter_summary} role="status">
-              {active_badge.label} · {filtered.length} ürün
+          <div className={styles.products_head}>
+            <h2 id="profile-products-title">Ürünler</h2>
+            <p className={styles.filter_summary} aria-live="polite">
+              {active_badge && filtered ? `${active_badge.label} · ${filtered.length} ürün` : null}
             </p>
-            <Link
-              href={profileBadgeHref(page.profile.user_id, null)}
-              className={buttonClass({ variant: "text" })}
-              scroll={false}
-            >
-              Filtreyi temizle
-            </Link>
+            {active_badge && listed.length > 0 ? <ClearFilter href={clear_href} /> : null}
           </div>
-          {filtered.length > 0 ? (
-            <ProductList items={filtered} />
+          {!has_products ? (
+            <p className={layout.muted}>{NO_PRODUCTS_TEXT}</p>
+          ) : listed.length > 0 ? (
+            <ProductList items={listed} />
           ) : (
-            <p className={layout.muted}>{NO_FILTERED_PRODUCTS_TEXT}</p>
+            <p className={`${layout.muted} ${styles.empty}`}>
+              {NO_FILTERED_PRODUCTS_TEXT} <ClearFilter href={clear_href} />
+            </p>
           )}
         </section>
-      ) : (
-        <>
-          {featured.length > 0 ? (
-            <section aria-labelledby="profile-featured-title" className={layout.stack}>
-              <h2 id="profile-featured-title">Öne çıkan</h2>
-              <ProductList items={featured} />
-            </section>
-          ) : null}
-
-          <section aria-labelledby="profile-products-title" className={layout.stack}>
-            <h2 id="profile-products-title">Ürünler</h2>
-            {has_products ? (
-              products.length + archived.length > 0 ? (
-                <ProductList items={[...products, ...archived]} />
-              ) : null
-            ) : (
-              <p className={layout.muted}>{NO_PRODUCTS_TEXT}</p>
-            )}
-          </section>
-        </>
-      )}
+      ) : null}
 
       <Collaborators people={page.collaborators} />
 
       {/* T-115: iletişim isteği (accepts_contact_requests) bu bölümden sonra gelir. */}
     </div>
+  );
+}
+
+function ClearFilter({ href }: { href: string }) {
+  return (
+    <Link href={href} className={buttonClass({ variant: "text" })} scroll={false}>
+      Filtreyi temizle
+    </Link>
   );
 }
 

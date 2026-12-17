@@ -151,27 +151,39 @@ describe("PublicProfile · rozetler ve birlikte çalıştıkları (T-113 · AC-7
     expect(screen.queryByRole("region", { name: "Birlikte çalıştıkları" })).not.toBeInTheDocument();
   });
 
-  it("bölüm sırası: dönemler, yetkinlikler, öne çıkan, ürünler, birlikte çalıştıkları", () => {
+  it("bölüm sırası: dönemler, öne çıkan, yetkinlikler, ürünler, birlikte çalıştıkları", () => {
     render(<PublicProfile page={BADGE_PAGE} />);
     expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual([
       "Dönemler",
-      "Yetkinlikler",
       "Öne çıkan",
+      "Yetkinlikler",
       "Ürünler",
       "Birlikte çalıştıkları",
     ]);
   });
 
-  it("filtre etkinken öne çıkan gizlenir; filtrelenmiş ürünler, sayısı ve temizleme bağlantısı", () => {
+  it("filtre yokken özet boş, temizleme bağlantısı yok", () => {
+    render(<PublicProfile page={BADGE_PAGE} />);
+    const section = screen.getByRole("region", { name: "Ürünler" });
+    expect(section.querySelector('[aria-live="polite"]')).toBeEmptyDOMElement();
+    expect(within(section).queryByRole("link", { name: "Filtreyi temizle" })).toBeNull();
+  });
+
+  it("filtre etkinken başlık 'Ürünler' kalır; özet canlı bölgede, temizleme bağlantısı yanında", () => {
     render(
       <PublicProfile
         page={{ ...BADGE_PAGE, active_badge: FRONTEND, filtered: [card("f"), card("a")] }}
       />,
     );
-    expect(screen.queryByRole("region", { name: "Öne çıkan" })).not.toBeInTheDocument();
-    const section = screen.getByRole("region", { name: "Filtrelenmiş ürünler" });
-    expect(within(section).getByRole("status")).toHaveTextContent("Frontend · 2 ürün");
-    expect(within(section).getAllByRole("listitem")).toHaveLength(2);
+    // Üstteki bölümler yerinde kalır (sayfa kaymaz).
+    expect(screen.getByRole("region", { name: "Öne çıkan" })).toBeInTheDocument();
+    const section = screen.getByRole("region", { name: "Ürünler" });
+    expect(section.querySelector('[aria-live="polite"]')).toHaveTextContent("Frontend · 2 ürün");
+    expect(
+      within(section)
+        .getAllByRole("heading", { level: 3 })
+        .map((h) => h.textContent),
+    ).toEqual(["Ürün f", "Ürün a"]);
     expect(within(section).getByRole("link", { name: "Filtreyi temizle" })).toHaveAttribute(
       "href",
       "/participants/00000000-0000-4000-8000-000000000001",
@@ -180,9 +192,17 @@ describe("PublicProfile · rozetler ve birlikte çalıştıkları (T-113 · AC-7
     expect(screen.getByRole("region", { name: "Birlikte çalıştıkları" })).toBeInTheDocument();
   });
 
-  it("filtreye uyan ürün yoksa boş durum metni", () => {
+  it("filtreye uyan ürün yoksa boş durum metni ve yanında tek 'Filtreyi temizle'", () => {
     render(<PublicProfile page={{ ...BADGE_PAGE, active_badge: FRONTEND, filtered: [] }} />);
-    expect(screen.getByText(NO_FILTERED_PRODUCTS_TEXT)).toBeInTheDocument();
+    const section = screen.getByRole("region", { name: "Ürünler" });
+    expect(within(section).getByText(NO_FILTERED_PRODUCTS_TEXT)).toBeInTheDocument();
+    expect(section.querySelector('[aria-live="polite"]')).toHaveTextContent("Frontend · 0 ürün");
+    expect(within(section).getAllByRole("link", { name: "Filtreyi temizle" })).toHaveLength(1);
+  });
+
+  it("bütün ürünleri öne çıkandaysa filtre yokken boş 'Ürünler' başlığı çizilmez", () => {
+    render(<PublicProfile page={{ ...BADGE_PAGE, products: [], archived: [] }} />);
+    expect(screen.queryByRole("region", { name: "Ürünler" })).not.toBeInTheDocument();
   });
 });
 

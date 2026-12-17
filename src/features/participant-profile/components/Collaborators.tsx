@@ -9,8 +9,9 @@ import styles from "./Collaborators.module.css";
  * fotoğraf (yoksa baş harfler), ad soyad ve ortak ürün sayısını gösterir, kişinin profiline gider.
  * Kişi yoksa bölüm başlığıyla birlikte çizilmez.
  *
- * Dizayn kararı gerekti: kişi kartı. Tasarımcının yanıtına kadar ürün detayındaki katılımcı kartı
- * kalıbı kullanılır (DESIGN.md · Avatar ve katılımcı), rolün yerinde ortak ürün sayısı vardır.
+ * Tasarımcı kararı (17 Ara): ürün detayındaki katılımcı kartı kalıbı (DESIGN.md · Avatar ve
+ * katılımcı), rolün yerinde ortak ürün sayısı; kart profile giden bağlantıdır, popup açmaz.
+ * Pasif katılımcılar görünümde süzülür (divizyon-veri #282).
  */
 export function Collaborators({ people }: { people: readonly Collaborator[] }) {
   if (people.length === 0) return null;

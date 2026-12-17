@@ -63,8 +63,8 @@
   color: var(--color-text-muted);
 }
 
-/* Filtre etkinken bölüm başlığı: başlık, sonuç sayısı ve "Filtreyi temizle" aynı satırda; sığmazsa kayar. */
-.filter_head {
+/* "Ürünler" başlığı; filtre etkinken yanında özet ve "Filtreyi temizle", sığmazsa alta kayar. */
+.products_head {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
@@ -75,6 +75,15 @@
   margin: 0;
   color: var(--color-text-muted);
   font-size: var(--text-small);
+}
+
+/* Boş sonuç: tek cümle ve yanında "Filtreyi temizle" (DESIGN.md · Boş durum). */
+.empty {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+  margin: 0;
 }
 
 @media (max-width: 680px) {
