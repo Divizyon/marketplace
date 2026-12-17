@@ -15,7 +15,7 @@ type Props = {
 };
 
 /**
- * Profil avatarı (T-111 · AC-7.1.1-01, T-113 · AC-7.1.3-03): fotoğraf varsa fotoğraf, yoksa baş
+ * Profil avatarı (T-111 · AC-7.1.1-02, T-113 · AC-7.1.3-03): fotoğraf varsa fotoğraf, yoksa baş
  * harfler. İmzalı adresin süresi dolarsa ya da dosya silinmişse baş harflere döner (`CoverImage`
  * kalıbı). Ad yanında yazılı olduğu için avatar süstür (`aria-hidden`).
  */

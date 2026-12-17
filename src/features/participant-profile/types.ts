@@ -87,7 +87,7 @@ export type ProfilePrivacyData = {
 /** Öne çıkarılabilecek ürün: üyesi olunan, Yayında ve adı gizlenmemiş ürün (T-111). */
 export type FeaturedProductOption = { product_id: string; name: string };
 
-/** Öne çıkan ürün seçimi (T-111 · AC-7.1.1-03). `selected` sırasıyla, en fazla 3. */
+/** Öne çıkan ürün seçimi (T-111 · AC-7.1.1-04). `selected` sırasıyla, en fazla 3. */
 export type FeaturedProductsData = {
   options: FeaturedProductOption[];
   selected: string[];

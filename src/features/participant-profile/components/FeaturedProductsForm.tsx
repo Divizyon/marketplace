@@ -20,7 +20,7 @@ export const NO_FEATURED_OPTIONS_TEXT =
 const INITIAL_STATE: FeaturedProductsState = {};
 
 /**
- * Öne çıkan ürünler (T-111 · AC-7.1.1-03). Yalnızca profil sahibinin ayarlar ekranında görünür.
+ * Öne çıkan ürünler (T-111 · AC-7.1.1-04). Yalnızca profil sahibinin ayarlar ekranında görünür.
  * Üç sıralı seçim alanı; boş bırakılan atlanır. Form betik kapalıyken de gönderilir. Kayıt sürerken
  * buton `aria-disabled` olur, ikinci gönderim engellenir; aynı ürün iki sırada seçilirse sunucu reddeder.
  */

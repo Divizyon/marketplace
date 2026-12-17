@@ -144,7 +144,7 @@ export async function setProductHiddenAction(
 }
 
 /**
- * Öne çıkan ürünleri kaydeder (T-111 · AC-7.1.1-03): en fazla 3, verilen sırayla.
+ * Öne çıkan ürünleri kaydeder (T-111 · AC-7.1.1-04): en fazla 3, verilen sırayla.
  *
  * - Oturum `requireUser` ile doğrulanır; satırlar her zaman oturum kullanıcısınındır (istemciden
  *   `user_id` alınmaz). RLS yalnız sahibine, bileşik yabancı anahtar yalnız üyesi olunan ürüne izin verir.

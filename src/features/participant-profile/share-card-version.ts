@@ -13,7 +13,7 @@ export type ShareCardFields = {
 const VERSION_PATTERN = /^[0-9a-f]{16}$/;
 
 /**
- * Paylaşım kartının sürümü (T-111 · AC-7.1.1-04, PO kararı 17 Ara · koşul 2). Kartta görünen alanların
+ * Paylaşım kartının sürümü (T-111 · AC-7.1.1-05, PO kararı 17 Ara · koşul 2). Kartta görünen alanların
  * özetidir: fotoğraf değişince (yeni dosya adı), gizlenince (`avatar_url` boş) ya da ad/başlık değişince
  * adres değişir ve eski adres 404 verir. Profil kapanınca ya da hesap pasifleşince görünüm satır
  * döndürmez, her sürüm 404'tür. Gizli bilgi içermez; dosya adı özetin içinde kalır, adreste görünmez.

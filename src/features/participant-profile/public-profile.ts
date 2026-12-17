@@ -10,7 +10,7 @@ import {
 } from "./competencies";
 import { buildTimeline, type TimelineGroup, type TimelineRow } from "./timeline";
 
-/** En fazla öne çıkan ürün sayısı (AC-7.1.1; veritabanında `position` 1–3). */
+/** En fazla öne çıkan ürün sayısı (AC-7.1.1-04; veritabanında `position` 1–3). */
 export const FEATURED_MAX = 3;
 
 /**
@@ -65,7 +65,7 @@ export type PublicProfilePage = {
   featured: ProfileProductCard[];
   /** Öne çıkanlar dışındaki Yayında ürünler, en yeni yayın önce. */
   products: ProfileProductCard[];
-  /** Arşivlendi ürünler: listenin sonunda, "Arşiv" rozetiyle (AC-7.1.1). */
+  /** Arşivlendi ürünler: listenin sonunda, "Arşiv" rozetiyle (AC-7.1.1-03). */
   archived: ProfileProductCard[];
   /** Ürünlerin dönemleri, en yeni önce; `show_periods` kapalıysa boş. */
   periods: ProfilePeriod[];
@@ -142,7 +142,7 @@ function byNewest(a: Entry, b: Entry): number {
 }
 
 /**
- * Profil sayfasının verisini kurar (T-111 · AC-7.1.1-01..03). Saf fonksiyondur.
+ * Profil sayfasının verisini kurar (T-111 · AC-7.1.1-01..04). Saf fonksiyondur.
  * - Yalnızca `public_profile_products`'ta olan ürünler: görünüm gizlenen, taslak, incelemedeki ve
  *   yayından kaldırılan ürünleri zaten döndürmez.
  * - Öne çıkanlar yalnızca Yayında ürünlerden, `featured_position` sırasıyla; aynı ürün listede

@@ -69,7 +69,7 @@ async function expectPng(response: Response) {
   });
 }
 
-describe("profile_share_card_response (AC-7.1.1-04, PO kararı 17 Ara)", () => {
+describe("profile_share_card_response (AC-7.1.1-05, PO kararı 17 Ara)", () => {
   it("güncel sürümde fotoğraflı 1200×630 PNG üretir; fotoğraf imzalı adresten indirilir", async () => {
     await expectPng(await profile_share_card_response(PROFILE.user_id, VERSION));
     expect(mocks.signAvatarKeys).toHaveBeenCalledWith(expect.anything(), ["u1/a.jpg"]);

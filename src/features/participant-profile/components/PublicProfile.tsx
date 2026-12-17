@@ -17,10 +17,10 @@ export const NO_PRODUCTS_TEXT = "Henüz vitrinde ürünü yok.";
 export const NO_FILTERED_PRODUCTS_TEXT = "Bu yetkinlikle eşleşen ürün yok.";
 
 /**
- * Herkese açık katılımcı profili (T-111 · AC-7.1.1-01..04). DESIGN.md · Sayfa şablonları · Detay:
+ * Herkese açık katılımcı profili (T-111 · AC-7.1.1-01..05). DESIGN.md · Sayfa şablonları · Detay:
  * breadcrumb → başlık bloğu (avatar + ad + başlık) → kısa tanıtım → bölümler.
  * Fotoğraf `show_photo` açıksa imzalı adresle, yoksa baş harflerle gösterilir (divizyon-veri #283).
- * E-posta ve telefon hiç gösterilmez (AC-7.1.1-05).
+ * E-posta ve telefon hiç gösterilmez (AC-7.1.1-02).
  *
  * T-112: `show_timeline` açıksa başlık ve tanıtımın altında "Profil" ve "Yolculuk" sekmeleri vardır;
  * kapalıysa sekme çubuğu çizilmez ve yalnızca profil bölümleri görünür.

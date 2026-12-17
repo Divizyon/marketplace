@@ -23,7 +23,7 @@ type Props = Params & {
 };
 
 /**
- * Paylaşım önizlemesi (AC-7.1.1-04): ad, başlık ve fotoğraflı kart. Kartın adresi sürümlüdür
+ * Paylaşım önizlemesi (AC-7.1.1-05): ad, başlık ve fotoğraflı kart. Kartın adresi sürümlüdür
  * (`share-card/<sürüm>`, PO kararı 17 Ara): fotoğraf ya da kartta görünen bilgi değişince adres de
  * değişir, eskisi 404 verir. Botlar metadata'yı akış olmadan <head>'de alır. Sorgu sayfayla paylaşılır.
  */

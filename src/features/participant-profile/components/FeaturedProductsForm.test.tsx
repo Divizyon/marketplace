@@ -16,7 +16,7 @@ const DATA: FeaturedProductsData = {
   selected: [B],
 };
 
-describe("FeaturedProductsForm (T-111 · AC-7.1.1-03)", () => {
+describe("FeaturedProductsForm (T-111 · AC-7.1.1-04)", () => {
   it("üç sıralı seçim alanı; mevcut seçim dolu gelir", () => {
     render(<FeaturedProductsForm data={DATA} action={vi.fn()} />);
     expect(screen.getByLabelText("1. öne çıkan")).toHaveValue(B);

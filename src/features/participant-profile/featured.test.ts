@@ -9,7 +9,7 @@ const PRODUCTS = [
   { id: "d", name: "Gizli", status: "published" },
 ];
 
-describe("buildFeaturedProducts (T-111 · AC-7.1.1-03)", () => {
+describe("buildFeaturedProducts (T-111 · AC-7.1.1-04)", () => {
   it("yalnız Yayında ve gizlenmemiş ürünler seçilebilir, Türkçe ad sırasıyla", () => {
     const data = buildFeaturedProducts(PRODUCTS, new Set(["d"]), []);
     expect(data.options).toEqual([

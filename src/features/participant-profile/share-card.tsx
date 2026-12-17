@@ -7,7 +7,7 @@ import { getPublicProfile } from "./public-queries";
 import { isShareCardVersion, shareCardVersion } from "./share-card-version";
 
 /**
- * Profil paylaşım kartı, 1200×630 (T-111 · AC-7.1.1-04). PO kararı (17 Ara): kartta ad, başlık ve
+ * Profil paylaşım kartı, 1200×630 (T-111 · AC-7.1.1-05). PO kararı (17 Ara): kartta ad, başlık ve
  * profil fotoğrafı.
  * 1. Fotoğraf yalnızca "Fotoğraf: Göster" açıksa girer (`public_profiles.avatar_url` kapalıyken boş);
  *    yoksa ya da alınamazsa varsayılan görsel: baş harfli avatar.

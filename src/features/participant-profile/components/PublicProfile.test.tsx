@@ -109,7 +109,7 @@ describe("PublicProfile (T-111 · AC-7.1.1)", () => {
     expect(screen.queryByRole("region", { name: "Öne çıkan" })).not.toBeInTheDocument();
   });
 
-  it("e-posta ya da telefon göstermez (AC-7.1.1-05)", () => {
+  it("e-posta ya da telefon göstermez (AC-7.1.1-02)", () => {
     const { container } = render(<PublicProfile page={PAGE} />);
     expect(container.textContent).not.toMatch(/@|\+90|e-posta|telefon/i);
   });

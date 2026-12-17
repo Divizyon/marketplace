@@ -78,7 +78,7 @@ describe("parseProductHidden (T-110)", () => {
   });
 });
 
-describe("parseFeaturedProducts (T-111 · AC-7.1.1-03)", () => {
+describe("parseFeaturedProducts (T-111 · AC-7.1.1-04)", () => {
   const a = "00000000-0000-4000-8000-0000000000A1";
   const b = "00000000-0000-4000-8000-0000000000a2";
 

@@ -25,7 +25,7 @@ import { ProfilePreview } from "./ProfilePreview";
 export const VISIBILITY_NOTICE = "Adın, ürünlerin ve rollerin herkese açık olacak.";
 
 /**
- * Paylaşım kartı notu (PO kararı 17 Ara · AC-7.1.1-04 koşul 3): sosyal platformlar önizleme görselini
+ * Paylaşım kartı notu (PO kararı 17 Ara · AC-7.1.1-05 koşul 3): sosyal platformlar önizleme görselini
  * kendi tarafında saklar; profil kapansa ya da fotoğraf gizlense de bir süre görünebilir.
  */
 export const SHARE_PREVIEW_NOTE = "Paylaştığın yerlerde önizleme bir süre o platformda kalabilir.";

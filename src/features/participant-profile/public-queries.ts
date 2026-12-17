@@ -16,7 +16,7 @@ export const PUBLIC_PROFILE_ERROR = "Profil şu an yüklenemiyor. Sayfayı yenil
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** Kolonlar tek tek seçilir: e-posta ve telefon hiçbir sorguda yoktur (AC-7.1.1-05). */
+/** Kolonlar tek tek seçilir: e-posta ve telefon hiçbir sorguda yoktur (AC-7.1.1-02). */
 const PROFILE_COLUMNS =
   "user_id, name, surname, avatar_url, headline, bio, show_periods, show_badges, show_collaborators, show_timeline, accepts_contact_requests" as const;
 const PRODUCT_COLUMNS =
@@ -73,7 +73,7 @@ export const getPublicProfile = cache(
 );
 
 /**
- * Profil sayfasının bütün verisi (T-111 · AC-7.1.1-01..03): profil, ürünler (rolüyle), öne çıkanlar
+ * Profil sayfasının bütün verisi (T-111 · AC-7.1.1-01..04): profil, ürünler (rolüyle), öne çıkanlar
  * ve dönemler; `show_timeline` açıksa katkı zaman çizelgesi (T-112 · AC-7.1.2, `public_profile_timeline`;
  * gizlilik süzgeci görünümdedir). Ürünler `public_profile_products`'tan (gizlenen ürün dönmez), kart alanları
  * `public_products`'tan, kapaklar `public_product_images`'tan imzalanır (vitrin kuralı: yalnızca

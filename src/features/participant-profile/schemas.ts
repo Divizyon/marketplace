@@ -67,7 +67,7 @@ export const FEATURED_FIELDS = ["featured_1", "featured_2", "featured_3"] as con
 export type FeaturedProductsParseResult = { ok: true; product_ids: string[] } | { ok: false };
 
 /**
- * Öne çıkan ürün seçimi (T-111 · AC-7.1.1-03): en fazla 3 alan; boş değer "seçilmedi". Dolu değerler
+ * Öne çıkan ürün seçimi (T-111 · AC-7.1.1-04): en fazla 3 alan; boş değer "seçilmedi". Dolu değerler
  * UUID olmalı ve tekrarlanmamalı. Boş alanlar atlanır, sıra kalanlarla 1'den başlar.
  */
 export function parseFeaturedProducts(form_data: FormData): FeaturedProductsParseResult {

@@ -1,7 +1,7 @@
 import type { FeaturedProductsData } from "./types";
 
 /**
- * Öne çıkarılabilecek ürünler ve mevcut seçim (T-111 · AC-7.1.1-03). Yalnız Yayında ve adı
+ * Öne çıkarılabilecek ürünler ve mevcut seçim (T-111 · AC-7.1.1-04). Yalnız Yayında ve adı
  * gizlenmemiş ürünler seçilebilir; gizlenen ürün profilde zaten görünmez. Seçim `position` sırasıyla;
  * artık seçilemeyen (arşivlenen, gizlenen) ürün seçimde gösterilmez.
  */

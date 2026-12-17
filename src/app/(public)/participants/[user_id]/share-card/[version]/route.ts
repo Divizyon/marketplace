@@ -1,7 +1,7 @@
 import { profile_share_card_response } from "@/features/participant-profile/share-card";
 
 /**
- * Profil paylaşım kartı, 1200×630 (T-111 · AC-7.1.1-04). Adres sürümlüdür (PO kararı 17 Ara): güncel
+ * Profil paylaşım kartı, 1200×630 (T-111 · AC-7.1.1-05). Adres sürümlüdür (PO kararı 17 Ara): güncel
  * olmayan sürüm, kapalı ya da pasif profil 404. Kural ve çizim: features/participant-profile/share-card.tsx
  */
 export async function GET(

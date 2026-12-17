@@ -387,7 +387,7 @@ describe("setProductHiddenAction (T-110)", () => {
   });
 });
 
-describe("setFeaturedProductsAction (T-111 · AC-7.1.1-03)", () => {
+describe("setFeaturedProductsAction (T-111 · AC-7.1.1-04)", () => {
   const A = "00000000-0000-4000-8000-0000000000a1";
   const B = "00000000-0000-4000-8000-0000000000a2";
 

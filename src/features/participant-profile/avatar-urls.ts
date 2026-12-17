@@ -8,7 +8,7 @@ type SupabaseClient = Awaited<ReturnType<typeof createClient>>;
 export const AVATAR_BUCKET = "avatars";
 
 /**
- * Profil fotoğrafları için kısa ömürlü imzalı URL (T-111 · AC-7.1.1-01, T-113 · AC-7.1.3-03).
+ * Profil fotoğrafları için kısa ömürlü imzalı URL (T-111 · AC-7.1.1-02, T-113 · AC-7.1.3-03).
  * Ömür ürün görselleriyle aynıdır.
  *
  * Oturum: çağıranın istemcisidir (giriş yapan kullanıcı ya da ziyaretçi); secret key kullanılmaz.

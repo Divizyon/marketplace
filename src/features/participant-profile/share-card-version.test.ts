@@ -4,7 +4,7 @@ import { isShareCardVersion, shareCardPath, shareCardVersion } from "./share-car
 // Sentetik veri.
 const FIELDS = { name: "Ayşe", surname: "Yılmaz", headline: "Ön yüz", avatar_url: "u1/a.jpg" };
 
-describe("shareCardVersion (AC-7.1.1-04, PO kararı 17 Ara · koşul 2)", () => {
+describe("shareCardVersion (AC-7.1.1-05, PO kararı 17 Ara · koşul 2)", () => {
   it("aynı kart aynı sürümü verir; 16 haneli onaltılık", () => {
     const version = shareCardVersion(FIELDS);
     expect(version).toBe(shareCardVersion({ ...FIELDS }));
