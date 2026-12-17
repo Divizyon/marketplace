@@ -8,6 +8,7 @@ import { PublicCollectionView } from "@/features/collection/components/PublicCol
 import {
   get_public_collection,
   get_public_collection_page,
+  get_public_collection_summary,
 } from "@/features/collection/public-queries";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
 import { LoadingBlock } from "@/shared/ui/LoadingBlock";
@@ -43,18 +44,22 @@ async function CollectionContent({ params, searchParams }: PageProps) {
   if (!collection.ok) return <ErrorMessage message={collection.error} />;
   if (!collection.data) notFound();
   const query = await searchParams;
-  const page = await get_public_collection_page(collection.data.id, query);
+  const { id, kind, title, allow_embed } = collection.data;
+  const [page, summary] = await Promise.all([
+    get_public_collection_page(id, query),
+    kind === "sprint" || kind === "period" ? get_public_collection_summary(id) : null,
+  ]);
   if (!page.ok) return <ErrorMessage message={page.error} />;
-  const { title, allow_embed } = collection.data;
   return (
     <CollectionVisitTracker
-      collection_id={collection.data.id}
+      collection_id={id}
       channel={visit_channel(query.via)}
       products={page.data.products}
     >
       <PublicCollectionView
         collection={collection.data}
         page={page.data}
+        summary={summary}
         share={
           <CollectionShare slug={collection.data.slug} title={title} allow_embed={allow_embed} />
         }

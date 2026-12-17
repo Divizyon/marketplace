@@ -19,6 +19,8 @@ import {
 import {
   COLLECTION_NETWORK_ERROR,
   COLLECTION_NO_PRODUCTS,
+  COLLECTION_NO_RULE_MATCH,
+  COLLECTION_RULE_EMPTY,
   COLLECTION_STALE_HELP,
   COLLECTION_STATUS_FAILED,
   type CollectionDetail,
@@ -34,6 +36,8 @@ type Props = {
   collection: CollectionDetail;
   /** Vitrinde görünen ürün sayısı; 0 ise yayımlanamaz. Son söz veritabanınındır. */
   product_count: number;
+  /** Yalnız Akıllı'da: kurala uyan ürün sayısı. 0 ise yayımlanamaz, yayındaysa uyarı çıkar. */
+  rule_match_count?: number;
   /** Bugün, `YYYY-MM-DD` (Europe/Istanbul). */
   today: string;
 };
@@ -57,7 +61,12 @@ const NO_DATES: CollectionSchedule = { starts_on: "", ends_on: "" };
  * Koleksiyonun yayın eylemleri (T-128 · US-8.1.4). Durum istemcide yazılmaz: geçiş sunucuda ekranın
  * ortak sürümüne koşullu yapılır, sayfa sunucudan yeniden çizilir.
  */
-export function CollectionStatusActions({ collection, product_count, today }: Props) {
+export function CollectionStatusActions({
+  collection,
+  product_count,
+  rule_match_count,
+  today,
+}: Props) {
   const [version, set_version] = useCollectionVersion(collection.updated_at);
   const [dialog, setDialog] = useState<DialogAction | null>(null);
   const [dates, setDates] = useState(NO_DATES);
@@ -69,7 +78,8 @@ export function CollectionStatusActions({ collection, product_count, today }: Pr
   const { id, title, status, is_featured } = collection;
   const phase = collection_phase(collection, today);
   const can_publish = status !== "published";
-  const no_products = product_count === 0;
+  const no_matches = rule_match_count === 0;
+  const no_products = product_count === 0 || no_matches;
   const republishing = collection.first_published_at !== null;
   const publish_label = republishing ? "Yeniden yayımla" : "Yayımla";
 
@@ -162,6 +172,14 @@ export function CollectionStatusActions({ collection, product_count, today }: Pr
 
   return (
     <section className={styles.actions} aria-label="Koleksiyon durumu">
+      {!can_publish && no_matches ? (
+        <Notice tone="error" role="status" title={COLLECTION_RULE_EMPTY}>
+          <p>
+            Koleksiyon yayında kalır ama kuralın getirdiği ürün yok. Kuralı düzenle ya da
+            koleksiyonu kapat.
+          </p>
+        </Notice>
+      ) : null}
       <div className={styles.buttons}>
         {can_publish ? (
           <Button
@@ -200,7 +218,7 @@ export function CollectionStatusActions({ collection, product_count, today }: Pr
 
       {can_publish && no_products ? (
         <p id="collection-no-products" className={form.help}>
-          {COLLECTION_NO_PRODUCTS}
+          {no_matches ? COLLECTION_NO_RULE_MATCH : COLLECTION_NO_PRODUCTS}
         </p>
       ) : null}
       {phase === "live" && !is_featured ? (

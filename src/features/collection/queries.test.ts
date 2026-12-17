@@ -19,6 +19,7 @@ vi.mock("@/shared/product-images/signed-urls", () => ({
 }));
 
 import {
+  count_rule_matches,
   get_collection,
   list_candidates,
   list_collection_items,
@@ -71,6 +72,7 @@ describe("yetki (AC-8.1.1-01)", () => {
     ["list_candidates", () => list_candidates("")],
     ["list_source_options", () => list_source_options()],
     ["list_smart_contents", () => list_smart_contents(ID)],
+    ["count_rule_matches", () => count_rule_matches(ID)],
     ["list_rule_options", () => list_rule_options()],
   ])("%s: yetkisizse veri okunmaz", async (_name, read) => {
     requireProgramTeam.mockRejectedValue(new Error("yetki yok"));
@@ -212,6 +214,7 @@ describe("list_smart_contents (AC-8.1.2-03, -04)", () => {
     expect(result.data.pinned_ids).toEqual(["pin"]);
     expect(result.data.hidden_pin_ids).toEqual(["gone"]);
     expect(result.data.excluded.map((p) => p.id)).toEqual(["x"]);
+    expect(result.data.match_count).toBe(2);
 
     const { filters } = fake.calls_to("public_products.select")[0];
     expect(filters.filter(([name]) => name !== "order")).toEqual([
@@ -254,6 +257,27 @@ describe("list_smart_contents (AC-8.1.2-03, -04)", () => {
 
     fake.reply("collection_products.select", { data: [] }, { error: { code: "XX000" } });
     expect(await list_smart_contents(ID)).toEqual({ ok: false, error: COLLECTION_LOAD_FAILED });
+  });
+
+  it("kurala uyanları sayar: hariç tutulan sayılmaz, sabit yalnız uyuyorsa sayılır (AC-8.1.2-02)", async () => {
+    expect(await count_rule_matches(ID)).toEqual({ ok: true, data: 0 }); // kural yok
+    fake.reply("collection_rules.select", { data: { ...RULE, technology: null } });
+    fake.reply("collection_products.select", {
+      data: [
+        mark("uyan_sabit", { is_pinned: true, position: 1 }),
+        mark("uymayan_sabit", { is_pinned: true, position: 2 }),
+        mark("haric", { is_excluded: true }),
+      ],
+    });
+    fake.reply(
+      "public_products.select",
+      { data: [product("uyan_sabit"), product("haric")] },
+      { data: [product("haric")] },
+      { error: { code: "XX000" } },
+    );
+    expect(await count_rule_matches(ID)).toEqual({ ok: true, data: 1 });
+    expect(await count_rule_matches(ID)).toEqual({ ok: true, data: 0 });
+    expect(await count_rule_matches(ID)).toEqual({ ok: false, error: COLLECTION_LOAD_FAILED });
   });
 
   it("kural okunamazsa hata döner", async () => {

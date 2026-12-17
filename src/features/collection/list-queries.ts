@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { ok, type Result } from "@/shared/result";
 import type { CollectionListFilter } from "./list";
 import {
+  count_matches,
   find_rule_matches,
   get_rule,
   list_collection_marks,
@@ -76,8 +77,9 @@ export async function list_collections(
     ...row,
     product_count:
       row.kind === "smart"
-        ? smart_counts[index]
+        ? (smart_counts[index]?.products ?? null)
         : count_products({ id: row.id, kind: row.kind, sprint_id, period_id }),
+    rule_match_count: smart_counts[index]?.matches ?? null,
     view_count: views && (views.get(row.id) ?? 0),
     last_activity_at: latest(updated_at, activity[index]),
   }));
@@ -122,10 +124,13 @@ async function read_product_counter(supabase: Supabase): Promise<(c: Source) => 
 }
 
 /**
- * Akıllı koleksiyonun ürün sayısı; `list_smart_contents` ile aynı kural: vitrinde görünen sabitler +
+ * Akıllı koleksiyonun ürün sayısı ve kurala uyan ürün sayısı; `list_smart_contents` ile aynı kural: vitrinde görünen sabitler +
  * işaretsiz eşleşmeler. Kapaklar okunmaz.
  */
-async function count_smart(supabase: Supabase, id: string): Promise<number | null> {
+async function count_smart(
+  supabase: Supabase,
+  id: string,
+): Promise<{ products: number; matches: number } | null> {
   const [rule, marks] = await Promise.all([get_rule(id), list_collection_marks(id)]);
   if (!rule.ok || !marks.ok) return null;
   const pin_ids = marks.data.filter((mark) => mark.is_pinned).map((mark) => mark.product_id);
@@ -140,7 +145,10 @@ async function count_smart(supabase: Supabase, id: string): Promise<number | nul
   const marked = new Set<string | null>(
     marks.data.filter((mark) => mark.is_pinned || mark.is_excluded).map((mark) => mark.product_id),
   );
-  return pins.data.length + matches.data.filter((row) => !marked.has(row.id)).length;
+  return {
+    products: pins.data.length + matches.data.filter((row) => !marked.has(row.id)).length,
+    matches: count_matches(matches.data, marks.data),
+  };
 }
 
 /** Koleksiyon başına bütün günlerin ve kanalların (sayfa, QR, gömme) görüntülenme toplamı. */

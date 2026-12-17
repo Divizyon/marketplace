@@ -82,6 +82,8 @@ export type SmartContents = {
   hidden_pin_ids: string[];
   /** Hariç tutulanlardan vitrinde görünenler. */
   excluded: CollectionProduct[];
+  /** Hariç tutulanlar dışında kurala uyan ürün sayısı; 0 ise yayımlanamaz (AC-8.1.2-02). */
+  match_count: number;
 };
 
 export type SmartResult =

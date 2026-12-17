@@ -77,6 +77,19 @@ describe("koleksiyon sayfası (US-8.2.1)", () => {
     );
   });
 
+  it("özet şeridini ürünlerden önce gösterir; verilmezse çizmez (AC-8.2.4-01)", () => {
+    const summary = { product_count: 1, maturities: [], categories: [], technologies: [] };
+    const { unmount } = render(
+      <PublicCollectionView collection={COLLECTION} page={PAGE} summary={summary} />,
+    );
+    const strip = screen.getByRole("region", { name: "Koleksiyon özeti" });
+    const products = screen.getByRole("heading", { name: "Ürünler" });
+    expect(strip.compareDocumentPosition(products)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    unmount();
+    show();
+    expect(screen.queryByRole("region", { name: "Koleksiyon özeti" })).not.toBeInTheDocument();
+  });
+
   it("başlık, açıklama, ürün sayısı ve hikâyeyi gösterir; ham HTML çizilmez", () => {
     const { container } = show();
     expect(screen.getByRole("heading", { level: 1, name: "Yapay zekâ" })).toBeInTheDocument();

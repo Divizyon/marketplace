@@ -10,7 +10,11 @@ vi.mock("@/shared/product-images/signed-urls", () => ({
     new Map(keys.map((key) => [key, `https://storage.example/${key}`])),
 }));
 
-import { get_public_collection, get_public_collection_page } from "./public-queries";
+import {
+  get_public_collection,
+  get_public_collection_page,
+  get_public_collection_summary,
+} from "./public-queries";
 import { PUBLIC_COLLECTION_LOAD_FAILED, type PublicCollectionPage } from "./public-types";
 
 const ID = "00000000-0000-4000-8000-0000000000aa";
@@ -196,4 +200,36 @@ describe("get_public_collection_page", () => {
       });
     },
   );
+});
+
+describe("get_public_collection_summary (AC-8.2.4-01)", () => {
+  const RPC = "rpc.get_public_collection_summary";
+
+  it("satırları veritabanının sırasıyla gruplar", async () => {
+    fake.reply(RPC, {
+      data: [
+        { facet: "total", label: null, product_count: 3 },
+        { facet: "maturity", label: "Demo", product_count: 1 },
+        { facet: "maturity", label: "Beta", product_count: 2 },
+        { facet: "category", label: "Oyun", product_count: 3 },
+        { facet: "technology", label: "React", product_count: 2 },
+      ],
+    });
+    expect(await get_public_collection_summary(ID)).toEqual({
+      product_count: 3,
+      maturities: [
+        { label: "Demo", count: 1 },
+        { label: "Beta", count: 2 },
+      ],
+      categories: [{ label: "Oyun", count: 3 }],
+      technologies: [{ label: "React", count: 2 }],
+    });
+    expect(fake.calls_to(RPC)[0].payload).toEqual({ p_collection_id: ID });
+  });
+
+  it("satır yoksa ya da okunamazsa şerit çizilmez", async () => {
+    expect(await get_public_collection_summary(ID)).toBeNull();
+    fake.reply(RPC, { error: { code: "XX000" } });
+    expect(await get_public_collection_summary(ID)).toBeNull();
+  });
 });
