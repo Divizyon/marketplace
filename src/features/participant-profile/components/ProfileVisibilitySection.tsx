@@ -11,6 +11,14 @@ import {
 } from "../actions";
 import { participantProfilePath, PROFILE_SETTINGS_PATH } from "../paths";
 import { getProfileSettings } from "../queries";
+import {
+  blockContactSenderAction,
+  setContactRequestsEnabledAction,
+  unblockContactSenderAction,
+} from "../contact/actions";
+import { ContactInboxSection } from "../contact/components/ContactInboxSection";
+import { ContactSettingsForm } from "../contact/components/ContactSettingsForm";
+import { getContactInbox } from "../contact/queries";
 import { FeaturedProductsForm } from "./FeaturedProductsForm";
 import { ProductPrivacyForm } from "./ProductPrivacyForm";
 import { ProfileSectionsForm } from "./ProfileSectionsForm";
@@ -22,9 +30,13 @@ import { ProfileVisibilityForm } from "./ProfileVisibilityForm";
  */
 export async function ProfileVisibilitySection() {
   const user = await requireUser(PROFILE_SETTINGS_PATH);
-  const result = await getProfileSettings(user.id);
+  const [result, inboxResult] = await Promise.all([
+    getProfileSettings(user.id),
+    getContactInbox(user.id),
+  ]);
   if (!result.ok) return <ErrorMessage message={result.error} />;
   const { visibility, privacy, featured } = result.data;
+  const accepts_contact_requests = visibility.preview.profile.accepts_contact_requests;
 
   return (
     <div className={layout.stack_loose}>
@@ -62,6 +74,25 @@ export async function ProfileVisibilitySection() {
       <section aria-labelledby="profile-featured-title" className={layout.stack}>
         <h2 id="profile-featured-title">Öne çıkan ürünler</h2>
         <FeaturedProductsForm data={featured} action={setFeaturedProductsAction} />
+      </section>
+
+      <section aria-labelledby="profile-contact-settings-title" className={layout.stack}>
+        <h2 id="profile-contact-settings-title">İletişim istekleri</h2>
+        <ContactSettingsForm
+          accepts_contact_requests={accepts_contact_requests}
+          is_public={visibility.is_public}
+          action={setContactRequestsEnabledAction}
+        />
+        {inboxResult.ok ? (
+          <ContactInboxSection
+            requests={inboxResult.data.requests}
+            blocks={inboxResult.data.blocks}
+            blockAction={blockContactSenderAction}
+            unblockAction={unblockContactSenderAction}
+          />
+        ) : (
+          <ErrorMessage message={inboxResult.error} />
+        )}
       </section>
     </div>
   );

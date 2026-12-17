@@ -11,6 +11,7 @@ import {
 } from "@/features/participant-profile/public-queries";
 import { PROFILE_SHARE_CARD_SIZE } from "@/features/participant-profile/share-card";
 import { shareCardPath, shareCardVersion } from "@/features/participant-profile/share-card-version";
+import { sendContactRequestAction } from "@/features/participant-profile/contact/actions";
 import { getPublicProfileShortCode } from "@/features/participant-profile/share-kit/short-link";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
 import { LoadingBlock } from "@/shared/ui/LoadingBlock";
@@ -79,6 +80,7 @@ async function ProfileContent({ params, searchParams }: Props) {
       tab={active_tab}
       is_owner={is_owner}
       short_code={short_code}
+      contact_action={sendContactRequestAction}
     />
   );
 }
