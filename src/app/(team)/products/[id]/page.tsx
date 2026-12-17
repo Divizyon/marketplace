@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { cache, Suspense, type ReactNode } from "react";
+import { loadMoreProductActivity } from "@/features/product-submission/activity-actions";
 import { LockedNotice } from "@/features/product-submission/components/LockedNotice";
 import { ProductEditPanel } from "@/features/product-submission/components/ProductEditPanel";
 import { ProductStatusBar } from "@/features/product-submission/components/ProductStatusBar";
@@ -35,6 +36,8 @@ import {
   PRODUCT_MEMBERSHIP_REQUIRED,
 } from "@/lib/auth/permissions";
 import { requireUser } from "@/lib/auth/session";
+import { ProductChangeHistory } from "@/shared/activity-log/ProductChangeHistory";
+import { loadProductActivityLogPage } from "@/shared/activity-log/queries";
 import { LoadingBlock } from "@/shared/ui/LoadingBlock";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
 import layout from "@/shared/ui/layout.module.css";
@@ -100,8 +103,9 @@ async function Content({ params, searchParams }: Params) {
   }
 
   // Başlık ürünün durumuna göre değişir (yayındaki ürün: "Yayındaki ürünü güncelle"). Durum
-  // çubuğu her modda başlığın altında görünür (T-022, T-023).
-  const titled = (title: string, content: ReactNode) => (
+  // çubuğu her modda başlığın altında görünür (T-022, T-023). İşlem geçmişi ürün yüklendiğinde
+  // tüm modlarda (taslak, incelemede, yayında, arşiv, E6 dahil) sayfanın altında gösterilir.
+  const titled = (title: string, content: ReactNode, showHistory = false) => (
     <>
       <h1>{title}</h1>
       <Suspense fallback={<LoadingBlock label="Durum yükleniyor…" />}>
@@ -109,6 +113,11 @@ async function Content({ params, searchParams }: Params) {
       </Suspense>
       <SubmissionNotice notice={notice} />
       {content}
+      {showHistory ? (
+        <Suspense fallback={<LoadingBlock label="İşlem geçmişi yükleniyor…" />}>
+          <ProductActivityHistory productId={id} />
+        </Suspense>
+      ) : null}
     </>
   );
 
@@ -120,7 +129,11 @@ async function Content({ params, searchParams }: Params) {
   const mode = getEditMode(product.status);
   // Yayındaki ürün: değişiklikler revizyon olarak kaydedilir (T-006 · US-1.1.5).
   if (mode === "revision") {
-    return titled("Yayındaki ürünü güncelle", <PublishedProductEditor productId={product.id} />);
+    return titled(
+      "Yayındaki ürünü güncelle",
+      <PublishedProductEditor productId={product.id} />,
+      true,
+    );
   }
   if (mode !== "open") {
     return titled(
@@ -135,6 +148,7 @@ async function Content({ params, searchParams }: Params) {
           />
         ) : null}
       </LockedNotice>,
+      true,
     );
   }
 
@@ -202,5 +216,19 @@ async function Content({ params, searchParams }: Params) {
         }}
       />
     </div>,
+    true,
+  );
+}
+
+/** Ekip ürün sayfasında salt okunur işlem geçmişi (CU-z8r3fed2vj). */
+async function ProductActivityHistory({ productId }: { productId: string }) {
+  const result = await loadProductActivityLogPage(productId);
+  if (!result.ok) return <ErrorMessage message={result.error} />;
+
+  return (
+    <ProductChangeHistory
+      initial_page={result.data}
+      load_more={loadMoreProductActivity.bind(null, productId)}
+    />
   );
 }
