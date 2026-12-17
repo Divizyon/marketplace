@@ -14,6 +14,7 @@ import {
 } from "../types";
 import { SAME_TITLE_SAVED_WARNING } from "../warnings";
 import { CollectionAutomaticProducts } from "./CollectionAutomaticProducts";
+import { CollectionCoverField } from "./CollectionCoverField";
 import { CollectionEmbedPermission } from "./CollectionEmbedPermission";
 import { CollectionForm } from "./CollectionForm";
 import { CollectionPublicationBadges } from "./CollectionList";
@@ -90,6 +91,12 @@ export function CollectionDetailView({
           periods={periods}
         />
       </section>
+
+      <CollectionCoverField
+        collection_id={collection.id}
+        updated_at={collection.updated_at}
+        initial_cover={collection.cover}
+      />
 
       {collection.kind === "theme" ? (
         <CollectionProductsEditor

@@ -2,12 +2,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fake_db } from "./__fixtures__/db";
 
-const { db, isProgramTeam, get_collection, count_rule_matches } = vi.hoisted(() => ({
-  db: { current: null as unknown },
-  isProgramTeam: vi.fn(),
-  get_collection: vi.fn(),
-  count_rule_matches: vi.fn(),
-}));
+const { db, isProgramTeam, get_collection, count_rule_matches, remove_cover_file } = vi.hoisted(
+  () => ({
+    db: { current: null as unknown },
+    isProgramTeam: vi.fn(),
+    get_collection: vi.fn(),
+    count_rule_matches: vi.fn(),
+    remove_cover_file: vi.fn(),
+  }),
+);
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("next/navigation", () => ({
   redirect: (path: string) => {
@@ -17,6 +20,7 @@ vi.mock("next/navigation", () => ({
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => db.current }));
 vi.mock("@/lib/auth/permissions", () => ({ isProgramTeam, PROGRAM_TEAM_REQUIRED: "Yetki yok." }));
 vi.mock("./queries", () => ({ get_collection, count_rule_matches }));
+vi.mock("./cover-upload", () => ({ remove_cover_file }));
 
 import {
   close_collection,
@@ -68,6 +72,7 @@ beforeEach(() => {
   isProgramTeam.mockReset().mockResolvedValue(true);
   get_collection.mockReset().mockResolvedValue(stored());
   count_rule_matches.mockReset();
+  remove_cover_file.mockReset();
 });
 afterEach(() => vi.useRealTimers());
 
@@ -243,5 +248,18 @@ describe("silme (AC-8.1.4-03)", () => {
       ["eq", "status", "draft"],
       ["is", "first_published_at", null],
     ]);
+    expect(remove_cover_file).not.toHaveBeenCalled();
+  });
+
+  it("kapağı varsa dosyasını koleksiyondan sonra siler", async () => {
+    fake.reply("collections.delete", { data: [{ id: ID, cover_path: `${ID}/k.jpg` }] });
+    await expect(delete_collection(ID, V1)).rejects.toThrow("NEXT_REDIRECT");
+    expect(remove_cover_file).toHaveBeenCalledWith(fake.client, `${ID}/k.jpg`);
+  });
+
+  it("silinemezse kapak dosyasına dokunmaz", async () => {
+    fake.reply("collections.delete", { data: [] });
+    expect(await delete_collection(ID, V1)).toEqual(STALE);
+    expect(remove_cover_file).not.toHaveBeenCalled();
   });
 });

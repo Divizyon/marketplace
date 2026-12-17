@@ -23,6 +23,7 @@ const COLLECTION: PublicCollection = {
   color_theme: null,
   kind: "theme",
   allow_embed: false,
+  cover_url: null,
 };
 const PRODUCT = {
   id: "p1",

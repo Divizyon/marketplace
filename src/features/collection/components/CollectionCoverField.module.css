@@ -1,0 +1,19 @@
+/* Ekip kapağı alanıyla aynı (team-identity · TeamImageField). */
+.cover {
+  display: block;
+  width: 100%;
+  max-width: 640px;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  background: var(--color-fill);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+}
+.picker {
+  font-size: var(--text-small);
+  font-weight: 500;
+}
+.progress {
+  width: 100%;
+  accent-color: var(--color-primary);
+}

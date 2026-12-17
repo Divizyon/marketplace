@@ -7,6 +7,7 @@ import { MATURITY_LABELS, type Maturity } from "@/shared/product-status";
 import { fail, ok, type Result } from "@/shared/result";
 import { listStartedSprints } from "@/shared/sprints/queries";
 import { read_color_theme } from "./color-theme";
+import { sign_collection_covers } from "./cover-upload";
 import type { PositionedProduct } from "./ordering";
 import { is_uuid } from "./schemas";
 import { is_rule_sort, type SmartContents, type SmartRule } from "./smart-rules";
@@ -69,16 +70,23 @@ export async function get_collection(id: string): Promise<Result<CollectionDetai
     .schema("marketplace")
     .from("collections")
     .select(
-      "id, slug, title, description, story_markdown, color_theme, kind, status, sprint_id, period_id, starts_on, ends_on, is_featured, allow_embed, first_published_at, updated_at",
+      "id, slug, title, description, story_markdown, color_theme, kind, status, sprint_id, period_id, starts_on, ends_on, is_featured, allow_embed, cover_path, first_published_at, updated_at",
     )
     .eq("id", id)
     .maybeSingle();
   if (error) return read_failure("collections", error);
   if (!data) return ok(null);
   const codes = to_codes(data);
-  return codes
-    ? ok({ ...data, ...codes, color_theme: read_color_theme(data.color_theme) })
-    : fail(COLLECTION_LOAD_FAILED);
+  if (!codes) return fail(COLLECTION_LOAD_FAILED);
+  const { cover_path, ...rest } = data;
+  // Kapak gösterilemezse alan "önizlemesi gösterilemiyor" der; ekran yine açılır.
+  const cover = cover_path
+    ? {
+        path: cover_path,
+        url: (await sign_collection_covers(supabase, [cover_path])).get(cover_path) ?? null,
+      }
+    : null;
+  return ok({ ...rest, ...codes, color_theme: read_color_theme(data.color_theme), cover });
 }
 
 /** Aynı başlık uyarısı için bütün koleksiyonların başlıkları (AC-8.1.1-04). */

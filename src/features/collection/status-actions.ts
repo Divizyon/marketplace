@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { isProgramTeam, PROGRAM_TEAM_REQUIRED } from "@/lib/auth/permissions";
 import { createClient } from "@/lib/supabase/server";
 import { istanbulToday } from "@/shared/sprints/types";
+import { remove_cover_file } from "./cover-upload";
 import { COLLECTION_PATH, COLLECTIONS_PATH } from "./paths";
 import { count_rule_matches, get_collection } from "./queries";
 import { collection_phase, validate_schedule } from "./schedule";
@@ -227,10 +228,12 @@ export async function delete_collection(
     .eq("updated_at", version)
     .eq("status", "draft")
     .is("first_published_at", null)
-    .select("id")
+    .select("id, cover_path")
     .maybeSingle();
   if (error) return failure("collections.delete", error);
   if (!data) return STALE;
+  // Kapak dosyası koleksiyon silindikten sonra silinebilir (Storage kuralı).
+  if (data.cover_path) await remove_cover_file(await createClient(), data.cover_path);
   revalidatePath(COLLECTIONS_PATH);
   redirect(COLLECTIONS_PATH);
 }

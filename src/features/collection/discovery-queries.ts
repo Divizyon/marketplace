@@ -5,6 +5,7 @@ import { signStorageKeys } from "@/shared/product-images/signed-urls";
 import type { Maturity } from "@/shared/product-status";
 import { fail, ok, type Result } from "@/shared/result";
 import { read_color_theme, type CollectionColorTheme } from "./color-theme";
+import { sign_collection_covers } from "./cover-upload";
 
 /**
  * Koleksiyonları keşfetme okumaları (T-130 · US-8.2.2). Ziyaretçi yalnızca herkese açık görünümleri
@@ -27,7 +28,7 @@ export const DISCOVERY_PAGE_SIZE = 24;
 /** Öne çıkan koleksiyonun ilk ürünleri (AC-8.2.2-01) ve ürün detayındaki öneriler (AC-8.2.2-03). */
 export const PRODUCT_LIMIT = 4;
 
-const COLLECTION_COLUMNS = "id, slug, title, description, color_theme" as const;
+const COLLECTION_COLUMNS = "id, slug, title, description, color_theme, cover_path" as const;
 
 export type DiscoveryCollection = {
   id: string;
@@ -36,10 +37,15 @@ export type DiscoveryCollection = {
   description: string | null;
   /** `null`: ziyaretçinin kendi teması. */
   color_theme: CollectionColorTheme | null;
+  /** Kapak dosyası; görünüm yalnız yayındaki koleksiyonu döndürdüğü için ziyaretçi okuyabilir. */
+  cover_path: string | null;
 };
 
+/** Kapağın imzalı adresi; kapak yoksa ya da imzalanamadıysa `null` (yer tutucu çizilir). */
+export type CoveredCollection = DiscoveryCollection & { cover_url: string | null };
+
 /** `product_count` okunamazsa `null`: kart sayısız çizilir. */
-export type CountedCollection = DiscoveryCollection & { product_count: number | null };
+export type CountedCollection = CoveredCollection & { product_count: number | null };
 
 export type DiscoveryProduct = {
   id: string;
@@ -51,7 +57,7 @@ export type DiscoveryProduct = {
   coverUrl: string | null;
 };
 
-export type FeaturedCollectionData = DiscoveryCollection & { products: DiscoveryProduct[] };
+export type FeaturedCollectionData = CoveredCollection & { products: DiscoveryProduct[] };
 
 export type HomeCollectionsData = {
   featured: FeaturedCollectionData | null;
@@ -66,7 +72,7 @@ function log(scope: string, error: { message: string }) {
 function to_collections(
   rows: readonly { [K in keyof DiscoveryCollection]: string | null }[],
 ): DiscoveryCollection[] {
-  return rows.flatMap(({ id, slug, title, description, color_theme }) =>
+  return rows.flatMap(({ id, slug, title, description, color_theme, cover_path }) =>
     id && slug && title
       ? [
           {
@@ -75,10 +81,24 @@ function to_collections(
             title,
             description: description?.trim() || null,
             color_theme: read_color_theme(color_theme),
+            cover_path,
           },
         ]
       : [],
   );
+}
+
+/** Kapaklar tek istekte imzalanır. */
+async function with_covers(
+  supabase: Supabase,
+  collections: readonly DiscoveryCollection[],
+): Promise<CoveredCollection[]> {
+  const paths = collections.flatMap(({ cover_path }) => (cover_path ? [cover_path] : []));
+  const urls = await sign_collection_covers(supabase, paths);
+  return collections.map((collection) => ({
+    ...collection,
+    cover_url: collection.cover_path ? (urls.get(collection.cover_path) ?? null) : null,
+  }));
 }
 
 /** Sayı veritabanında sayılır: satır okumak PostgREST'in satır sınırında eksik kalırdı. */
@@ -86,8 +106,9 @@ async function with_counts(
   supabase: Supabase,
   collections: readonly DiscoveryCollection[],
 ): Promise<CountedCollection[]> {
+  const covered = await with_covers(supabase, collections);
   return Promise.all(
-    collections.map(async (collection) => {
+    covered.map(async (collection) => {
       const { count, error } = await supabase
         .schema("marketplace")
         .from("public_collection_products")
@@ -176,7 +197,7 @@ async function load_featured(supabase: Supabase): Promise<FeaturedCollectionData
     log("öne çıkan", error);
     return null;
   }
-  const [collection] = to_collections(data);
+  const [collection] = await with_covers(supabase, to_collections(data));
   if (!collection) return null;
   return { ...collection, products: await list_first_products(supabase, collection.id) };
 }

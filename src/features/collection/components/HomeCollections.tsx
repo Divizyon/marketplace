@@ -37,7 +37,7 @@ export function FeaturedCollection({ collection }: { collection: FeaturedCollect
           collection.color_theme ? `${styles.intro} ${theme[collection.color_theme]}` : styles.intro
         }
       >
-        <CollectionCover title={collection.title} large />
+        <CollectionCover title={collection.title} url={collection.cover_url} large />
         <div className={styles.text}>
           <span className={`${badge.badge} ${badge.accent}`}>Öne çıkan</span>
           <h2 id="featured-collection-title" className={styles.title}>

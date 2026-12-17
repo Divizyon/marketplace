@@ -1,13 +1,17 @@
 import "server-only";
 import { ImageResponse } from "next/og";
-import { get_shared_collection, list_shared_products } from "./shared-collection";
+import {
+  get_shared_collection,
+  list_shared_products,
+  read_collection_cover_data,
+} from "./shared-collection";
 
 /**
  * Paylaşım kartı, 1200×630 (T-131 · US-8.2.3). Her istekte yayındaki koleksiyondan üretilir; kapanan
  * koleksiyonda 404 döner. `no-store`: uygulama ve CDN saklamaz (showcase/cover-image-response ile aynı).
  *
- * `ImageResponse` CSS değişkeni okumaz; renkler DESIGN.md §3 açık tema değerleridir. Koleksiyon
- * kapağı için Storage kuralı henüz yok, kartta ilk ürünlerin kapakları gösterilir.
+ * `ImageResponse` CSS değişkeni okumaz; renkler DESIGN.md §3 açık tema değerleridir. Koleksiyonun
+ * kapağı varsa kartta o, yoksa ya da okunamazsa ilk ürünlerin kapakları gösterilir (AC-8.2.3-01).
  */
 export const SHARE_CARD_SIZE = { width: 1200, height: 630 };
 const COVER_COUNT = 3;
@@ -18,9 +22,16 @@ export async function share_card_response(slug: string): Promise<Response> {
   if (!collection.ok) return new Response(null, { status: 503, headers: NO_STORE });
   if (!collection.data) return new Response(null, { status: 404, headers: NO_STORE });
 
-  const contents = await list_shared_products(collection.data.id, COVER_COUNT);
+  const [contents, collection_cover] = await Promise.all([
+    list_shared_products(collection.data.id, COVER_COUNT),
+    collection.data.cover_path ? read_collection_cover_data(collection.data.cover_path) : null,
+  ]);
   if (!contents.ok) return new Response(null, { status: 503, headers: NO_STORE });
-  const covers = contents.data.products.flatMap((product) => product.cover ?? []);
+  const covers = collection_cover
+    ? [collection_cover]
+    : contents.data.products.flatMap((product) => product.cover ?? []);
+  // Tek kapak (koleksiyonun kendisi) daha büyük çizilir; ikisi de 16:9.
+  const cover_size = collection_cover ? { width: 480, height: 270 } : { width: 272, height: 153 };
   const { title, description } = collection.data;
 
   return new ImageResponse(
@@ -74,8 +85,8 @@ export async function share_card_response(slug: string): Promise<Response> {
               key={index}
               src={cover}
               alt=""
-              width={272}
-              height={153}
+              width={cover_size.width}
+              height={cover_size.height}
               style={{ borderRadius: 18, border: "1px solid #d5d8dc" }}
             />
           ))}

@@ -14,6 +14,7 @@ const actions = vi.hoisted(() => ({
 }));
 vi.mock("../actions", () => actions);
 vi.mock("../status-actions", () => ({}));
+vi.mock("../cover-actions", () => ({ remove_collection_cover: vi.fn() }));
 vi.mock("../smart-actions", () => ({ preview_rule: vi.fn() }));
 
 import type { CollectionDetail, CollectionProduct } from "../types";
@@ -37,6 +38,7 @@ const COLLECTION: CollectionDetail = {
   is_featured: false,
   first_published_at: null,
   allow_embed: false,
+  cover: null,
   updated_at: "2026-12-15T22:30:00+00:00",
 };
 

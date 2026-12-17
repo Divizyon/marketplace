@@ -89,6 +89,16 @@ describe("get_public_collection", () => {
     expect(fake.calls[0].filters).toContainEqual(["eq", "slug", "ai"]);
   });
 
+  it("kapak varsa imzalı adresini, yoksa null verir (AC-8.2.1-01)", async () => {
+    const row = { id: ID, slug: "ai", title: "AI", kind: "theme", color_theme: null };
+    fake.reply("public_collections.select", { data: { ...row, cover_path: `${ID}/k.jpg` } });
+    expect(await get_public_collection("ai")).toMatchObject({
+      data: { cover_url: `https://storage.example/${ID}/k.jpg` },
+    });
+    fake.reply("public_collections.select", { data: { ...row, cover_path: null } });
+    expect(await get_public_collection("bi")).toMatchObject({ data: { cover_url: null } });
+  });
+
   it("yayında olmayan ya da olmayan koleksiyonda null, okuma hatasında mesaj döner", async () => {
     expect(await get_public_collection("yok")).toEqual({ ok: true, data: null });
     fake.reply("public_collections.select", { error: { code: "XX000" } });

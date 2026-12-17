@@ -17,6 +17,12 @@
   line-height: 1;
   color: var(--color-accent);
 }
+/* Kapak 16:9 kırpılmış saklanır; kutuya sığmayan kenarı kesilir. */
+.image {
+  display: block;
+  object-fit: cover;
+  background-image: none;
+}
 .large {
   height: 100%;
   min-height: 220px;

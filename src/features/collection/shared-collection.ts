@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { signStorageKeys } from "@/shared/product-images/signed-urls";
 import { MATURITY_LABELS } from "@/shared/product-status";
 import { fail, ok, type Result } from "@/shared/result";
+import { sign_collection_covers } from "./cover-upload";
 import { COLLECTION_LOAD_FAILED } from "./types";
 
 /**
@@ -24,6 +25,8 @@ export type SharedCollection = {
   title: string;
   description: string | null;
   allow_embed: boolean;
+  /** Koleksiyon kapağının dosyası (AC-8.2.3-01); paylaşım kartı okur. */
+  cover_path: string | null;
 };
 
 export type SharedProduct = {
@@ -49,7 +52,7 @@ export async function get_shared_collection(
   const { data, error } = await supabase
     .schema("marketplace")
     .from("public_collections")
-    .select("id, slug, title, description, allow_embed")
+    .select("id, slug, title, description, allow_embed, cover_path")
     .eq("slug", slug)
     .maybeSingle();
   if (error) return read_failure("public_collections", error);
@@ -60,7 +63,19 @@ export async function get_shared_collection(
     title: data.title,
     description: data.description,
     allow_embed: data.allow_embed === true,
+    cover_path: data.cover_path,
   });
+}
+
+/**
+ * Koleksiyon kapağı, küçültülüp `data:` adresi olarak (ürün kapaklarıyla aynı yol). Okunamazsa
+ * `null`: kart ürün kapaklarıyla çizilir. Çağıran kapağı `get_shared_collection`'dan almalıdır;
+ * görünüm yalnız yayındaki koleksiyonu döndürür.
+ */
+export async function read_collection_cover_data(cover_path: string): Promise<string | null> {
+  const supabase = await createClient();
+  const url = (await sign_collection_covers(supabase, [cover_path])).get(cover_path);
+  return url ? to_data_url(url) : null;
 }
 
 /**
