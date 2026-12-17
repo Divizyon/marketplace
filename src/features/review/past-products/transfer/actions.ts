@@ -2,9 +2,11 @@
 
 import { revalidatePath } from "next/cache";
 import { requireProgramTeam } from "@/lib/auth/permissions";
+import { requireUser } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import type { FormState } from "@/shared/result";
 import { E6_SCOPE_REQUIRED_ERROR, checkProductE6Scope } from "../scope";
+import { notifyPastProductTransfer } from "./notify";
 import { adminTransferProductOwnershipRpc, revertProductOwnershipTransferRpc } from "./rpc";
 import { parseTransferForm } from "./schemas";
 import type { TransferFormState } from "./types";
@@ -39,8 +41,8 @@ function revalidateTransferPaths(product_id: string) {
 /**
  * Ürün yönetimini aktif katılımcıya devreder (T-091 · AC-6.2.4-01/02/03).
  * Veritabanı işlemi tek transaction'dır; hatada mevcut yönetim korunur.
- * `src/features/review/decision/email.ts` `origin/dev`'de bulunmadığı için devir bildirimi
- * RPC içindeki `activity_log` kaydına ek olarak sunucu loguna yazılır.
+ * Devir başarıyla yazıldıktan sonra devralana `shared/email` ile bildirim gönderilir;
+ * e-posta hatası devri geri almaz.
  */
 export async function transferProductManagementAction(
   product_id: string,
@@ -49,6 +51,7 @@ export async function transferProductManagementAction(
   form_data: FormData,
 ): Promise<TransferFormState> {
   await requireProgramTeam();
+  const actor = await requireUser();
   const parsed = parseTransferForm(form_data);
   if (!parsed.ok) return { values: parsed.values, fieldErrors: parsed.fieldErrors };
 
@@ -81,6 +84,12 @@ export async function transferProductManagementAction(
     product_id,
     target_user_id: parsed.data.target_user_id,
     matched_guest_member_id: parsed.data.matched_guest_member_id,
+  });
+
+  await notifyPastProductTransfer({
+    product_id,
+    target_user_id: parsed.data.target_user_id,
+    actor_id: actor.id,
   });
 
   revalidateTransferPaths(product_id);
