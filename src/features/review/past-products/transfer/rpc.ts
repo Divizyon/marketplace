@@ -80,3 +80,28 @@ export async function revertProductOwnershipTransferRpc(
   );
   return { data, error };
 }
+
+export const TRANSFER_RECIPIENT_PROOF_HEADER = "x-marketplace-approval-proof";
+
+export type OwnershipTransferRecipient =
+  Database["marketplace"]["Functions"]["get_ownership_transfer_recipient"]["Returns"][number];
+
+export type OwnershipTransferRecipientResult =
+  | { ok: true; recipient: OwnershipTransferRecipient | null }
+  | { ok: false; error: PostgrestError };
+
+/**
+ * Devir alıcısının e-posta adresi (T-091): yalnızca sunucu kanıtıyla okunur, istemciye hiç dönmez.
+ */
+export async function getOwnershipTransferRecipientRpc(
+  supabase: ServerClient,
+  product_id: string,
+  proof: string,
+): Promise<OwnershipTransferRecipientResult> {
+  const { data, error } = await supabase
+    .schema("marketplace")
+    .rpc("get_ownership_transfer_recipient", { p_product_id: product_id })
+    .setHeader(TRANSFER_RECIPIENT_PROOF_HEADER, proof);
+  if (error) return { ok: false, error };
+  return { ok: true, recipient: data?.[0] ?? null };
+}
