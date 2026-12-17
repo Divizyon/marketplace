@@ -11,6 +11,7 @@ import { CompetencyBadges } from "./CompetencyBadges";
 import { ContributionTimeline } from "./ContributionTimeline";
 import { ProfileAvatar } from "./ProfileAvatar";
 import { type ProfileTab, ProfileTabs } from "./ProfileTabs";
+import { ProfileShareCardActions } from "../share-kit/components/ProfileShareCardActions";
 import styles from "./PublicProfile.module.css";
 
 export const NO_PRODUCTS_TEXT = "Henüz vitrinde ürünü yok.";
@@ -28,9 +29,13 @@ export const NO_FILTERED_PRODUCTS_TEXT = "Bu yetkinlikle eşleşen ürün yok.";
 export function PublicProfile({
   page,
   tab = "profile",
+  is_owner = false,
+  short_code = null,
 }: {
   page: PublicProfilePage;
   tab?: ProfileTab;
+  is_owner?: boolean;
+  short_code?: string | null;
 }) {
   const { profile, timeline } = page;
   const full_name = `${profile.name} ${profile.surname}`.trim();
@@ -52,6 +57,10 @@ export function PublicProfile({
           {profile.headline ? <p className={styles.headline}>{profile.headline}</p> : null}
         </div>
       </header>
+
+      {is_owner ? (
+        <ProfileShareCardActions user_id={profile.user_id} short_code={short_code} />
+      ) : null}
 
       {profile.bio ? <p className={styles.bio}>{profile.bio}</p> : null}
 
