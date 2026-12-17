@@ -1,6 +1,6 @@
 import ui from "@/shared/ui/layout.module.css";
 import panel from "@/shared/ui/panel.module.css";
-import type { ProductHistorySummary } from "../types";
+import type { ProductHistorySummary } from "./types";
 
 const dateTimeFormatter = new Intl.DateTimeFormat("tr-TR", {
   dateStyle: "medium",

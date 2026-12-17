@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import type { ProductHistorySummary } from "../types";
+import type { ProductHistorySummary } from "./types";
 import { ProductChangeHistory } from "./ProductChangeHistory";
 
 afterEach(cleanup);
