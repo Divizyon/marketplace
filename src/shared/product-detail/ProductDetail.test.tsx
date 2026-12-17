@@ -136,6 +136,72 @@ describe("ProductDetail", () => {
     expect(screen.getByText("Frontend")).toBeInTheDocument();
   });
 
+  it("profil bağlantısı verilen üyenin adını profile bağlar, verilmeyende düz metin bırakır (AC-3.2.1-03)", () => {
+    render(
+      <ProductDetail
+        product={base}
+        members={[
+          {
+            user_id: "u1",
+            name: "Deneme Kişi",
+            project_role_label: "Tasarım",
+            profile_href: "/participants/u1",
+          },
+          { user_id: "u2", name: "Örnek Üye", project_role_label: "Backend" },
+          { name: null, project_role_label: "Frontend", profile_href: "/participants/u3" },
+        ]}
+      />,
+    );
+    expect(screen.getByRole("link", { name: "Deneme Kişi" })).toHaveAttribute(
+      "href",
+      "/participants/u1",
+    );
+    expect(screen.queryByRole("link", { name: "Örnek Üye" })).not.toBeInTheDocument();
+    expect(screen.getByText("Örnek Üye")).toBeInTheDocument();
+    // Adı olmayan üye bağlantıya dönüşmez: "Ekip üyesi" kimseyi işaret etmez.
+    expect(screen.queryByRole("link", { name: "Ekip üyesi" })).not.toBeInTheDocument();
+  });
+
+  it("profili açık üyede fotoğraf ve önizleme satırı; kapalı üye 'Ekip üyesi · rol' kalır (AC-7.1.4-01)", () => {
+    render(
+      <ProductDetail
+        product={base}
+        members={[
+          {
+            user_id: "u1",
+            name: "Deneme Kişi",
+            project_role_label: "Tasarım",
+            profile_href: "/participants/u1",
+            photo_url: "https://example.invalid/u1.jpg",
+            headline: "Sentetik başlık",
+          },
+          { name: null, project_role_label: "Backend" },
+          {
+            name: null,
+            project_role_label: "Frontend",
+            profile_href: "/participants/u3",
+            photo_url: "https://example.invalid/u3.jpg",
+          },
+        ]}
+      />,
+    );
+    const linked = screen.getByRole("link", { name: "Deneme Kişi" }).closest("li") as HTMLElement;
+    expect(linked.querySelector("img")).toHaveAttribute("src", "https://example.invalid/u1.jpg");
+    // Önizleme kartı yalnız etkileşimle açılır; başlangıçta çizilmez.
+    expect(screen.queryByTestId("member-preview")).not.toBeInTheDocument();
+
+    const [closed, nameless] = screen
+      .getAllByText("Ekip üyesi")
+      .map((el) => el.closest("li") as HTMLElement);
+    expect(closed).toHaveTextContent("Backend");
+    expect(closed.querySelector("img")).toBeNull();
+    expect(closed.querySelector("a")).toBeNull();
+    // Bağlantısı verilse de adı olmayan üyede fotoğraf ve bağlantı çizilmez.
+    expect(nameless).toHaveTextContent("Frontend");
+    expect(nameless.querySelector("img")).toBeNull();
+    expect(nameless.querySelector("a")).toBeNull();
+  });
+
   it("platform ve partner verilince satırlarını gösterir, verilmezse çizmez", () => {
     const { rerender } = render(
       <ProductDetail product={base} platform_label="Web" partner_name="Örnek Partner" />,

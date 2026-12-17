@@ -12,7 +12,9 @@ const mocks = vi.hoisted(() => ({
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn(async () => ({})) }));
 vi.mock("./public-queries", () => ({ getPublicProfile: mocks.getPublicProfile }));
-vi.mock("./avatar-urls", () => ({ signAvatarKeys: mocks.signAvatarKeys }));
+vi.mock("@/shared/participant-profile/avatar-urls", () => ({
+  signAvatarKeys: mocks.signAvatarKeys,
+}));
 
 import { profile_share_card_response } from "./share-card";
 

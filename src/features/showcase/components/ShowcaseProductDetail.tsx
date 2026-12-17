@@ -7,6 +7,7 @@ import layout from "@/shared/ui/layout.module.css";
 import {
   getProductLabels,
   getPublicProductTeam,
+  getPublicSprintName,
   listPublicGallery,
   listPublicProductLinks,
   listPublicProductMembers,
@@ -34,13 +35,15 @@ type Props = {
  * partner, bağlantılar, tanıtım videosu, ekip, destek e-postası) verir. Ürün durumu çağıranda (`toLookup`)
  * kontrol edilmiştir: yalnızca Yayında ve Arşivlendi. Video da yalnızca bu durumlarda görünür
  * (AC-3.2.1-02). Olmayan bilgi prop olarak verilmez, bölümü çizilmez (AC-3.2.1-04).
- * Sprint satırı ürün kaydında sprint alanı olana kadar gösterilmez (PO kararı, 8 Ara).
+ * Sprint satırı yalnız kaynağı Sprint case olan üründe, sprint adıyla gösterilir (PO kararı 8 Ara, PO notu
+ * 16 Ara; `getPublicSprintName`).
  * Kategori okunur adıyla (sözlükte yoksa koduyla), teknoloji etiketleri sözlük sırasıyla
  * gösterilir (AC-3.1.1-02, TS-F3.1-004).
  * Dönem ürün adının altında "Dönem: <ad>" olarak, o dönemle filtreleyen bağlantıyla gösterilir;
  * dönemsiz üründe ya da dönem okunamazsa satır çizilmez (US-6.3.3, AC-6.3.3-01/02).
  * Geliştiren ekibin adı ekip sayfasına bağlanır (T-118 · AC-7.3.1-04).
- * Ekip yalnızca rol etiketiyle gösterilir: "Ekip üyesi · rol" (AC-3.2.1-03, PO kararı 8–9 Ara).
+ * Ekip rol etiketiyle gösterilir; profili açık üyede ad-soyadı profil bağlantısıyla gelir, kapalı olan
+ * "Ekip üyesi · rol" kalır (AC-3.2.1-03, profil gizliliği #155).
  */
 export async function ShowcaseProductDetail({
   productId,
@@ -52,15 +55,17 @@ export async function ShowcaseProductDetail({
   tags,
   related,
 }: Props) {
-  const [gallery, labels, links, members, technologies, periods, team] = await Promise.all([
-    listPublicGallery(productId),
-    getProductLabels(product.category || null, platforms, partnerId),
-    listPublicProductLinks(productId),
-    listPublicProductMembers(productId),
-    listPublicProductTechnologies(productId),
-    listProductPeriods([productId]),
-    getPublicProductTeam(productId),
-  ]);
+  const [gallery, labels, links, members, technologies, periods, team, sprintName] =
+    await Promise.all([
+      listPublicGallery(productId),
+      getProductLabels(product.category || null, platforms, partnerId),
+      listPublicProductLinks(productId),
+      listPublicProductMembers(productId),
+      listPublicProductTechnologies(productId),
+      listProductPeriods([productId]),
+      getPublicProductTeam(productId),
+      getPublicSprintName(productId),
+    ]);
 
   return (
     <div className={layout.stack}>
@@ -82,6 +87,7 @@ export async function ShowcaseProductDetail({
         support_email={supportEmail}
         platform_labels={labels.platforms}
         partner_name={labels.partner}
+        sprint_name={sprintName}
         technology_labels={technologies.ok ? technologies.data : undefined}
         period={periods.ok ? periods.data.get(productId) : undefined}
         actions={<CopyLinkButton />}

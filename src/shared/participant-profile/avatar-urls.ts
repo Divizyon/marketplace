@@ -8,14 +8,16 @@ type SupabaseClient = Awaited<ReturnType<typeof createClient>>;
 export const AVATAR_BUCKET = "avatars";
 
 /**
- * Profil fotoğrafları için kısa ömürlü imzalı URL (T-111 · AC-7.1.1-02, T-113 · AC-7.1.3-03).
- * Ömür ürün görselleriyle aynıdır.
+ * Profil fotoğrafları için kısa ömürlü imzalı URL (T-111 · AC-7.1.1-02, T-113 · AC-7.1.3-03,
+ * T-114 · AC-7.1.4). Ömür ürün görselleriyle aynıdır. Profil sayfası ve vitrin ürün detayındaki
+ * ekip listesi aynı yardımcıyı kullanır; feature'lar birbirinden import edemediği için burada durur
+ * (Tech Lead onayı, 17 Ara).
  *
  * Oturum: çağıranın istemcisidir (giriş yapan kullanıcı ya da ziyaretçi); secret key kullanılmaz.
  * Ziyaretçi imzayı yalnızca `marketplace.can_read_public_avatar` politikası izin verirse alır:
  * profil açık, hesap etkin, `show_photo` açık ve dosya kişinin güncel fotoğrafı (#283).
- * Anahtarlar `public_profiles.avatar_url` / `public_profile_collaborators.avatar_url`'den gelir;
- * görünümler fotoğrafı gizli kişide zaten `null` döndürür.
+ * Anahtarlar `public_profiles`, `public_profile_collaborators` ve `public_product_members`
+ * görünümlerinin `avatar_url` kolonundan gelir; görünümler fotoğrafı gizli kişide `null` döndürür.
  *
  * Dönüş: her anahtar için imzalı URL ya da `null` (bileşen baş harflere döner). Hata fırlatmaz.
  */

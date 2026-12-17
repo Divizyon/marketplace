@@ -1,6 +1,7 @@
 import Link from "next/link";
-import type { CSSProperties, ReactNode } from "react";
+import type { ReactNode } from "react";
 import { formatDate } from "@/shared/format";
+import { MemberAvatar, MemberPreview } from "@/shared/participant-profile/MemberPreview";
 import { MATURITY_LABELS, type Maturity } from "@/shared/product-status";
 import type { RevisionField } from "@/shared/revision/revision-fields";
 import { CopySupportEmail } from "./CopySupportEmail";
@@ -41,13 +42,21 @@ export type ProductDetailLink = { link_type: string; title: string; url: string;
 
 /**
  * Ürün ekibi üyesi. Ürün Sahibi işareti bilinçli olarak YOKTUR: ziyaretçiye Ürün Sahibi bilgisi
- * dönmez (ADR v8 §2). Adı olmayan üye "Ekip üyesi" olarak gösterilir. Vitrin üye kimliği almaz
- * (`public_product_members` yalnızca rol etiketi döner, T-028); `user_id` bu yüzden isteğe bağlıdır.
+ * dönmez (ADR v8 §2). Adı olmayan üye "Ekip üyesi" olarak gösterilir. Vitrinde kimlik yalnız profili
+ * açık üyede gelir (`public_product_members.profile_user_id`); `user_id` bu yüzden isteğe bağlıdır.
+ *
+ * `profile_href` verilirse ad, katılımcının herkese açık profiline giden bağlantı olur
+ * (AC-3.2.1-03, AC-7.1.4-01) ve satırda önizleme kartı açılır (AC-7.1.4-02, `MemberPreview`). Yalnız
+ * profili açık, hesabı etkin ve adı görünen üyede verilir; çağıran karar verir (vitrinde görünüm).
+ * `photo_url` imzalı profil fotoğrafıdır, yoksa baş harfler; `headline` önizleme kartındaki başlıktır.
  */
 export type ProductDetailMember = {
   user_id?: string;
   name: string | null;
   project_role_label: string | null;
+  profile_href?: string;
+  photo_url?: string | null;
+  headline?: string | null;
 };
 
 /**
@@ -332,22 +341,58 @@ export function ProductDetail({
               <ul className={styles.members}>
                 {members.map((member, index) => {
                   const name = member.name ?? "Ekip üyesi";
+                  const member_initials = member.name ? initials(member.name) : "";
+                  const avatar_mix = avatarMix(member.user_id ?? name);
+                  // Profil bağlantısı ve fotoğraf yalnız adı görünen üyede: adsız üye "Ekip üyesi" kalır.
+                  const linked = Boolean(member.name && member.profile_href);
+                  const avatar = (
+                    <MemberAvatar
+                      className={styles.avatar}
+                      src={linked ? (member.photo_url ?? null) : null}
+                      initials={member_initials}
+                      avatar_mix={avatar_mix}
+                    />
+                  );
+                  const role = member.project_role_label ? (
+                    <span className={styles.member_role}>{member.project_role_label}</span>
+                  ) : null;
+
+                  if (linked && member.name && member.profile_href) {
+                    return (
+                      <li
+                        key={member.user_id ?? index}
+                        className={`${styles.member} ${styles.member_linked}`}
+                      >
+                        <MemberPreview
+                          className={styles.member_body}
+                          href={member.profile_href}
+                          name={member.name}
+                          headline={member.headline ?? null}
+                          photo_url={member.photo_url ?? null}
+                          initials={member_initials}
+                          avatar_mix={avatar_mix}
+                        >
+                          {avatar}
+                          <span className={styles.member_text}>
+                            <Link
+                              href={member.profile_href}
+                              className={`${styles.member_name} ${styles.member_link}`}
+                            >
+                              {name}
+                            </Link>
+                            {role}
+                          </span>
+                        </MemberPreview>
+                      </li>
+                    );
+                  }
+
                   return (
                     <li key={member.user_id ?? index} className={styles.member}>
-                      <span
-                        className={styles.avatar}
-                        aria-hidden="true"
-                        style={
-                          { "--avatar-mix": avatarMix(member.user_id ?? name) } as CSSProperties
-                        }
-                      >
-                        {member.name ? initials(member.name) : null}
-                      </span>
+                      {avatar}
                       <span className={styles.member_text}>
                         <span className={styles.member_name}>{name}</span>
-                        {member.project_role_label ? (
-                          <span className={styles.member_role}>{member.project_role_label}</span>
-                        ) : null}
+                        {role}
                       </span>
                     </li>
                   );

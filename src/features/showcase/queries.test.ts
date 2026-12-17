@@ -3,6 +3,7 @@ import {
   getProductLabels,
   getPublicCoverImage,
   getPublicProductBySlug,
+  getPublicSprintName,
   listPublicCoverUrls,
   listPublicGallery,
   listPublicProductLinks,
@@ -22,6 +23,12 @@ vi.mock("server-only", () => ({}));
 const signStorageKeys = vi.fn();
 vi.mock("@/shared/product-images/signed-urls", () => ({
   signStorageKeys: (...args: unknown[]) => signStorageKeys(...args),
+}));
+
+// Profil fotoğrafı imzası (T-114); kendi testi shared/participant-profile'dadır.
+const signAvatarKeys = vi.fn();
+vi.mock("@/shared/participant-profile/avatar-urls", () => ({
+  signAvatarKeys: (...args: unknown[]) => signAvatarKeys(...args),
 }));
 
 // Liste RPC ile, ürün detayı ve kapak sorguları zincirlenebilir taklitle çalışır.
@@ -85,6 +92,7 @@ beforeEach(() => {
   vi.spyOn(console, "error").mockImplementation(() => {});
   query.not.mockResolvedValue({ data: [], error: null });
   listPeriods.mockResolvedValue({ ok: true, data: [] });
+  signAvatarKeys.mockResolvedValue(new Map());
 });
 
 afterEach(() => {
@@ -1017,16 +1025,45 @@ describe("listPublicProductLinks", () => {
   });
 });
 
-describe("listPublicProductMembers (AC-3.2.1-03, T-090 · AC-6.2.3-03)", () => {
-  it("public_product_members görünümünden rol ve yalnız izinli display_name bilgisini okur", async () => {
+describe("listPublicProductMembers (AC-3.2.1-03, T-090 · AC-6.2.3-03, T-114 · AC-7.1.4)", () => {
+  const ADA = "00000000-0000-4000-8000-0000000000aa";
+  const CAN = "00000000-0000-4000-8000-0000000000bb";
+
+  it("rolü, profili açık üyenin adını, fotoğrafını ve başlığını, izinli display_name'i okur", async () => {
     query.order.mockResolvedValueOnce({
       data: [
-        { role_label: "Frontend", display_name: null },
-        { role_label: " Backend ", display_name: " Deniz Kaya " },
-        { role_label: null, display_name: null },
+        { role_label: "Frontend", display_name: null, avatar_url: null },
+        { role_label: " Backend ", display_name: " Deniz Kaya ", avatar_url: null },
+        { role_label: null, display_name: null, avatar_url: null },
+        {
+          role_label: "Tasarım",
+          display_name: null,
+          profile_user_id: ADA,
+          name: " Ada ",
+          surname: "Yılmaz",
+          avatar_url: `${ADA}/foto.jpg`,
+        },
+        {
+          role_label: "Backend",
+          display_name: null,
+          profile_user_id: CAN,
+          name: "Can",
+          surname: "Demir",
+          avatar_url: null,
+        },
       ],
       error: null,
     });
+    (query.in as unknown as Mock).mockResolvedValueOnce({
+      data: [
+        { user_id: ADA, headline: " Ürün tasarımcısı " },
+        { user_id: CAN, headline: null },
+      ],
+      error: null,
+    });
+    signAvatarKeys.mockResolvedValueOnce(
+      new Map([[`${ADA}/foto.jpg`, "https://example.invalid/ada"]]),
+    );
 
     await expect(listPublicProductMembers(PRODUCT_ID)).resolves.toEqual({
       ok: true,
@@ -1034,12 +1071,88 @@ describe("listPublicProductMembers (AC-3.2.1-03, T-090 · AC-6.2.3-03)", () => {
         { name: null, project_role_label: "Frontend" },
         { name: "Deniz Kaya", project_role_label: "Backend" },
         { name: null, project_role_label: null },
+        {
+          user_id: ADA,
+          profile_href: `/participants/${ADA}`,
+          photo_url: "https://example.invalid/ada",
+          headline: "Ürün tasarımcısı",
+          name: "Ada Yılmaz",
+          project_role_label: "Tasarım",
+        },
+        {
+          user_id: CAN,
+          profile_href: `/participants/${CAN}`,
+          photo_url: null,
+          headline: null,
+          name: "Can Demir",
+          project_role_label: "Backend",
+        },
       ],
     });
     expect(schema).toHaveBeenCalledWith("marketplace");
-    expect(from).toHaveBeenCalledExactlyOnceWith("public_product_members");
-    expect(query.select).toHaveBeenCalledExactlyOnceWith("role_label, display_name");
+    expect(from).toHaveBeenNthCalledWith(1, "public_product_members");
+    expect(query.select).toHaveBeenNthCalledWith(
+      1,
+      "role_label, display_name, profile_user_id, name, surname, avatar_url",
+    );
     expect(query.eq).toHaveBeenCalledExactlyOnceWith("product_id", PRODUCT_ID);
+    // Başlık yalnız profili açık üyeler için okunur; fotoğraf yalnız onların anahtarıyla imzalanır.
+    expect(from).toHaveBeenNthCalledWith(2, "public_profiles");
+    expect(query.select).toHaveBeenNthCalledWith(2, "user_id, headline");
+    expect(query.in).toHaveBeenCalledExactlyOnceWith("user_id", [ADA, CAN]);
+    expect(signAvatarKeys).toHaveBeenCalledExactlyOnceWith(expect.anything(), [`${ADA}/foto.jpg`]);
+  });
+
+  it("profili açık üye yoksa public_profiles okunmaz", async () => {
+    query.order.mockResolvedValueOnce({
+      data: [{ role_label: "Frontend", display_name: null, avatar_url: null }],
+      error: null,
+    });
+
+    await expect(listPublicProductMembers(PRODUCT_ID)).resolves.toEqual({
+      ok: true,
+      data: [{ name: null, project_role_label: "Frontend" }],
+    });
+    expect(from).toHaveBeenCalledExactlyOnceWith("public_product_members");
+    expect(signAvatarKeys).toHaveBeenCalledExactlyOnceWith(expect.anything(), []);
+  });
+
+  it("başlık okunamazsa üye yine bağlantılı gelir, başlık boş kalır", async () => {
+    query.order.mockResolvedValueOnce({
+      data: [
+        {
+          role_label: "Tasarım",
+          display_name: null,
+          profile_user_id: ADA,
+          name: "Ada",
+          surname: "Yılmaz",
+          avatar_url: null,
+        },
+      ],
+      error: null,
+    });
+    (query.in as unknown as Mock).mockResolvedValueOnce({
+      data: null,
+      error: { message: "permission denied" },
+    });
+
+    await expect(listPublicProductMembers(PRODUCT_ID)).resolves.toEqual({
+      ok: true,
+      data: [
+        {
+          user_id: ADA,
+          profile_href: `/participants/${ADA}`,
+          photo_url: null,
+          headline: null,
+          name: "Ada Yılmaz",
+          project_role_label: "Tasarım",
+        },
+      ],
+    });
+    expect(console.error).toHaveBeenCalledWith(
+      "[showcase] public_profiles headline:",
+      "permission denied",
+    );
   });
 
   it("okuma hatasında veritabanı ayrıntısı olmadan genel hata döndürür", async () => {
@@ -1049,5 +1162,70 @@ describe("listPublicProductMembers (AC-3.2.1-03, T-090 · AC-6.2.3-03)", () => {
       ok: false,
       error: "Ürün ekibi şu an yüklenemiyor.",
     });
+  });
+});
+
+describe("getPublicSprintName (AC-3.1.1-02)", () => {
+  const SPRINTS = [
+    { id: 3, name: "Sprint 2", starts_on: "2026-12-14", ends_on: "2026-12-20" },
+    { id: 2, name: " Sprint 1 ", starts_on: "2026-12-07", ends_on: "2026-12-13" },
+    { id: null, name: "Kimliksiz", starts_on: null, ends_on: null },
+  ];
+
+  it("kaynağı Sprint case olan üründe sprint adını görünümden okur", async () => {
+    maybeSingle.mockResolvedValueOnce({
+      data: { source: "sprint_case", sprint_id: 2 },
+      error: null,
+    });
+    query.order.mockReturnValueOnce(query).mockResolvedValueOnce({ data: SPRINTS, error: null });
+
+    await expect(getPublicSprintName(PRODUCT_ID)).resolves.toBe("Sprint 1");
+    expect(from).toHaveBeenNthCalledWith(1, "public_products");
+    expect(query.select).toHaveBeenNthCalledWith(1, "source, sprint_id");
+    expect(query.eq).toHaveBeenCalledExactlyOnceWith("id", PRODUCT_ID);
+    expect(from).toHaveBeenNthCalledWith(2, "public_showcase_sprints");
+    expect(query.order).toHaveBeenNthCalledWith(1, "starts_on", { ascending: false });
+    expect(query.order).toHaveBeenNthCalledWith(2, "id", { ascending: false });
+  });
+
+  it.each([
+    ["kaynak Sprint case değil", { source: "independent", sprint_id: 2 }],
+    ["sprint seçilmemiş", { source: "sprint_case", sprint_id: null }],
+    ["ürün bulunamadı", null],
+  ])("%s: sprint listesini okumadan null döner", async (_, data) => {
+    maybeSingle.mockResolvedValueOnce({ data, error: null });
+
+    await expect(getPublicSprintName(PRODUCT_ID)).resolves.toBeNull();
+    expect(from).toHaveBeenCalledExactlyOnceWith("public_products");
+  });
+
+  it("sprint başlamış listede yoksa null döner", async () => {
+    maybeSingle.mockResolvedValueOnce({
+      data: { source: "sprint_case", sprint_id: 9 },
+      error: null,
+    });
+    query.order.mockReturnValueOnce(query).mockResolvedValueOnce({ data: SPRINTS, error: null });
+
+    await expect(getPublicSprintName(PRODUCT_ID)).resolves.toBeNull();
+  });
+
+  it("okuma hatasında satırı gizler ve hatayı loglar", async () => {
+    maybeSingle.mockResolvedValueOnce({
+      data: { source: "sprint_case", sprint_id: 2 },
+      error: null,
+    });
+    query.order
+      .mockReturnValueOnce(query)
+      .mockResolvedValueOnce({ data: null, error: { message: "permission denied" } });
+
+    await expect(getPublicSprintName(PRODUCT_ID)).resolves.toBeNull();
+    expect(console.error).toHaveBeenCalledWith(
+      "[showcase] getPublicSprintName sprints:",
+      "permission denied",
+    );
+
+    maybeSingle.mockResolvedValueOnce({ data: null, error: { message: "boom" } });
+    await expect(getPublicSprintName(PRODUCT_ID)).resolves.toBeNull();
+    expect(console.error).toHaveBeenCalledWith("[showcase] getPublicSprintName product:", "boom");
   });
 });

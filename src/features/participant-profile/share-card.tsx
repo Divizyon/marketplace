@@ -2,7 +2,7 @@ import "server-only";
 import { ImageResponse } from "next/og";
 import { createClient } from "@/lib/supabase/server";
 import { initials } from "./avatar";
-import { signAvatarKeys } from "./avatar-urls";
+import { signAvatarKeys } from "@/shared/participant-profile/avatar-urls";
 import { getPublicProfile } from "./public-queries";
 import { isShareCardVersion, shareCardVersion } from "./share-card-version";
 
