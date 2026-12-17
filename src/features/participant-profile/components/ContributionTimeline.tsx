@@ -10,41 +10,30 @@ export const NO_PERIOD_LABEL = "Dönem belirtilmemiş";
 export const EMPTY_TIMELINE_TEXT = "Yolculukta gösterilecek ürün henüz yok.";
 export const ESTIMATED_TEXT = "tahmini";
 
-/** Yatay şeridin taşabileceği dönem sayısı: üstündeyse kaydırma ipucu gösterilir (geniş ekran). */
-const SCROLL_HINT_MIN_GROUPS = 4;
-
 /**
  * Katkı zaman çizelgesi (T-112 · AC-7.1.2-01..04). Ürünler dönemlere göre gruplanır; her düğümde
  * ürün, güncel rol, ilk yayın tarihi, olgunluk ilerlemesi (tahmini başlangıç işaretli) ve rol
- * değişimi. Geniş ekranda dönemler soldan sağa yatay şerit, dar ekranda (≤680px) dikey çizelge.
- * Dizayn kararı gerekti: zaman çizelgesi (DESIGN.md'de kalıbı yok; token ve rozetlerle kuruldu).
+ * değişimi. Tasarımcı kararı (17 Ara; DESIGN.md · Katılımcı profili): dönemler dikey çizelgede, en
+ * yeni üstte; her dönemin ürünleri kendi satırında yan yana ızgarada.
  */
 export function ContributionTimeline({ groups }: { groups: readonly TimelineGroup[] }) {
   if (groups.length === 0) return <p className={layout.muted}>{EMPTY_TIMELINE_TEXT}</p>;
 
   return (
-    <div className={layout.stack_tight}>
-      {groups.length >= SCROLL_HINT_MIN_GROUPS ? (
-        <p className={styles.scroll_hint}>Diğer dönemleri görmek için yana kaydır.</p>
-      ) : null}
-      {/* Taşan şerit klavyeyle kaydırılabilsin diye odaklanabilir bölgedir. */}
-      <div className={styles.track} role="region" aria-label="Dönemler" tabIndex={0}>
-        <ol className={styles.periods}>
-          {groups.map((group) => (
-            <li key={group.key} className={styles.period}>
-              <PeriodHeading group={group} />
-              <ol className={styles.nodes}>
-                {group.nodes.map((node) => (
-                  <li key={node.product_id} className={styles.node}>
-                    <Node node={node} />
-                  </li>
-                ))}
-              </ol>
-            </li>
-          ))}
-        </ol>
-      </div>
-    </div>
+    <ol className={styles.periods}>
+      {groups.map((group) => (
+        <li key={group.key} className={styles.period}>
+          <PeriodHeading group={group} />
+          <ol className={styles.nodes}>
+            {group.nodes.map((node) => (
+              <li key={node.product_id} className={styles.node}>
+                <Node node={node} />
+              </li>
+            ))}
+          </ol>
+        </li>
+      ))}
+    </ol>
   );
 }
 
@@ -82,10 +71,7 @@ function Node({ node }: { node: TimelineNode }) {
             </li>
           ) : null}
           {node.role_changes.map((change) => (
-            <li
-              key={`${change.occurred_at}-${change.to}`}
-              className={`${badge.badge} ${badge.accent}`}
-            >
+            <li key={`${change.occurred_at}-${change.to}`} className={badge.badge}>
               <span className="visually_hidden">Rol değişimi: </span>
               {change.from} → {change.to}
             </li>

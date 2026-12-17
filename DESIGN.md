@@ -791,6 +791,12 @@ Herkese açık katılımcı profili (`/participants/<id>`) Detay şablonundadır
   - 2 ürün: `1fr 1fr`, ikisi de büyük kart. 1 ürün: tek büyük kart, ızgaranın 2fr sütununda; tam genişliğe yayılmaz.
   - 680px altında [Ürün ızgarası: mobil](#ürün-ızgarası-mobil) geçerlidir: 3 sütun, 1. kart 2×2.
   - Kod: `PublicProfile.tsx` (`ProductList` · `featured`), `PublicProfile.module.css` (`.featured`, `data-count`).
+- **Yolculuk (T-112 · AC-7.1.2):** tasarımcı kararı, 17 Aralık 2026.
+  - Dönemler dikey çizelgede, en yeni üstte; "Dönem belirtilmemiş" en sonda. Dönem işareti 12px `--color-accent` daire, işaretleri solda 1px `--color-border` çizgi bağlar; dönem adı `--text-h3`, tarihler `--text-small` ikincil.
+  - Her dönemin ürünleri kendi satırında yan yana: `repeat(auto-fill, minmax(230px, 1fr))`, aralık `--space-4`. Düğüm kartı: zemin `--color-card`, 1px kenarlık, `--radius`, iç boşluk `--space-4`.
+  - Rol değişimi normal [rozet](#rozet)tir ("Tasarım → Frontend"): `--color-fill` zemin, `--text-caption`, `--radius-sm`. Amber dolgu kullanılmaz ([Okunabilirlik](#okunabilirlik-kontrast)).
+  - 680px altında düğümler tek sütundur. Kart metni (rol rozetleri, tarihler, olgunluk adımları) 3 sütunda okunamaz; 375px ekranda kart başına ~70px metin alanı kalır.
+  - Kod: `ContributionTimeline.tsx`, `ContributionTimeline.module.css`.
 - **Yetkinlik rozetleri:**
   - Filtre işi gördükleri için **düğmedir**; [Rozet](#rozet) tablosundaki normal rozet tıklanmayan etiketler içindir (olgunluk etiketi gibi). Görünüm [Filtre](#filtre) bölümündeki hap düğmedir: `--radius-full`, `--color-card` zemin, `--text-small`. Seçili hâl: `--color-tint-solid` zemin, `--color-accent` halka, baştaki amber nokta ve 600 ağırlık. Ekran okuyucu için `aria-pressed`.
   - Metin "Frontend ×3": ad öne çıkar, "×3" `--color-text-muted` rengindedir.

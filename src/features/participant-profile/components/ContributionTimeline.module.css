@@ -1,64 +1,56 @@
-/* Katkı zaman çizelgesi (T-112). DESIGN.md'de kalıbı yok: yalnızca token, 1px kenarlık ve rozetler.
-   Geniş ekran: dönemler soldan sağa yatay şerit (sütun en az 230px, ürün ızgarasıyla aynı),
-   dönem işaretlerini yatay çizgi bağlar. Dar ekran (≤680px): dikey çizelge, çizgi solda. */
-
-.scroll_hint {
-  margin: 0;
-  font-size: var(--text-small);
-  color: var(--color-text-muted);
-}
-
-.track {
-  overflow-x: auto;
-  padding-bottom: var(--space-2);
-  border-radius: var(--radius);
-}
-
-.track:focus-visible {
-  outline: 2px solid var(--color-brand);
-  outline-offset: 2px;
-}
+/*
+ * Katkı zaman çizelgesi (T-112 · AC-7.1.2). Tasarımcı kararı, 17 Ara (DESIGN.md · Katılımcı profili):
+ * dönemler dikey çizelgede, en yeni üstte; dönem işaretlerini solda tek çizgi bağlar. Her dönemin
+ * ürünleri kendi satırında yan yana: repeat(auto-fill, minmax(230px, 1fr)).
+ *
+ * 680px altında tek sütun: düğüm kartı ad, rol rozetleri, ilk yayın ve olgunluk adımlarını metinle
+ * taşır. 375px ekranda çizelge girintisi ve kart iç boşluğundan sonra 3 sütunda kart başına ~70px
+ * metin alanı kalıyor ve tarihler okunmuyor (tasarımcının izin verdiği istisna; gerekçe PR'da).
+ */
 
 .periods {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(230px, 1fr);
-  gap: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
 .period {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
   min-width: 0;
+  padding-left: var(--space-6);
+}
+
+/* Dönem işaretlerini bağlayan dikey çizgi; son dönemde ürünlerin sonunda biter. */
+.period::before {
+  content: "";
+  position: absolute;
+  top: var(--space-3);
+  bottom: calc(var(--space-8) * -1);
+  left: calc(var(--space-3) / 2 - 0.5px);
+  border-left: 1px solid var(--color-border);
+}
+
+.period:last-child::before {
+  bottom: 0;
 }
 
 .period_heading {
-  position: relative;
   display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
-
-/* Yatay çizgi: işaretin ortasından bir sonraki döneme uzanır (sütun aralığı dahil). */
-.period_heading::before {
-  content: "";
-  position: absolute;
-  top: calc(var(--space-3) / 2);
-  left: 0;
-  right: calc(var(--space-4) * -1);
-  border-top: 1px solid var(--color-border);
-}
-
-.period:last-child .period_heading::before {
-  right: 0;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
 }
 
 .period_marker {
-  position: relative;
+  position: absolute;
+  left: 0;
+  top: calc(var(--space-1) + 1px);
   width: var(--space-3);
   height: var(--space-3);
   border-radius: var(--radius-full);
@@ -67,8 +59,9 @@
 
 .period_text {
   display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
   min-width: 0;
 }
 
@@ -85,8 +78,8 @@
 }
 
 .nodes {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
   gap: var(--space-4);
   margin: 0;
   padding: 0;
@@ -94,11 +87,13 @@
 }
 
 .node {
+  display: flex;
   min-width: 0;
 }
 
 .card {
   display: flex;
+  flex: 1;
   flex-direction: column;
   gap: var(--space-3);
   min-width: 0;
@@ -179,52 +174,7 @@
 }
 
 @media (max-width: 680px) {
-  .scroll_hint {
-    display: none;
-  }
-
-  .track {
-    overflow-x: visible;
-    padding-bottom: 0;
-  }
-
-  .periods {
-    grid-auto-flow: row;
-    grid-auto-columns: auto;
-    gap: var(--space-6);
-  }
-
-  /* Dikey çizelge: dönem işaretleri ve ürünler solda tek çizgiyle bağlanır. */
-  .period {
-    position: relative;
-    padding-left: var(--space-6);
-  }
-
-  .period::before {
-    content: "";
-    position: absolute;
-    top: var(--space-3);
-    bottom: calc(var(--space-6) * -1);
-    left: calc(var(--space-3) / 2 - 0.5px);
-    border-left: 1px solid var(--color-border);
-  }
-
-  .period:last-child::before {
-    bottom: 0;
-  }
-
-  .period_heading {
-    flex-direction: row;
-    align-items: baseline;
-  }
-
-  .period_heading::before {
-    display: none;
-  }
-
-  .period_marker {
-    position: absolute;
-    left: calc(var(--space-6) * -1);
-    top: calc(var(--space-1) + 1px);
+  .nodes {
+    grid-template-columns: 1fr;
   }
 }

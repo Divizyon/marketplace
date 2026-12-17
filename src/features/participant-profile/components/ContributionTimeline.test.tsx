@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { render, screen, within } from "@testing-library/react";
+import badge from "@/shared/ui/badge.module.css";
 import { describe, expect, it } from "vitest";
 import type { TimelineGroup, TimelineNode } from "../timeline";
 import {
@@ -62,7 +63,10 @@ describe("ContributionTimeline (T-112 · AC-7.1.2)", () => {
       "/showcase/urun-a",
     );
     expect(within(card).getByText("Rolü:", { exact: false })).toBeInTheDocument();
-    expect(within(card).getByText(/Tasarım → Frontend/)).toBeInTheDocument();
+    // Rol değişimi normal rozettir; amber dolgu yok (tasarımcı kararı 17 Ara · Okunabilirlik).
+    const role_change = within(card).getByText(/Tasarım → Frontend/);
+    expect(role_change).toHaveClass(badge.badge);
+    expect(role_change).not.toHaveClass(badge.accent);
     expect(within(card).getByText(/İlk yayın:/)).toHaveTextContent("İlk yayın: 1 Mar 2026");
   });
 
