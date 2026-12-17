@@ -8,19 +8,24 @@ import {
   getPublicProfile,
   getPublicProfilePage,
 } from "@/features/participant-profile/public-queries";
+import { PROFILE_SHARE_CARD_SIZE } from "@/features/participant-profile/share-card";
+import { shareCardPath, shareCardVersion } from "@/features/participant-profile/share-card-version";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
 import { LoadingBlock } from "@/shared/ui/LoadingBlock";
 
 type Params = { params: Promise<{ user_id: string }> };
 type Props = Params & {
-  /** Seçili sekme (T-112): `?tab=journey` "Yolculuk", diğer her değer "Profil". */
-  /** Rozet filtresi (T-113): `?badge=role:frontend`; yalnızca "Profil" sekmesinde geçerlidir. */
+  /**
+   * Seçili sekme (T-112): `?tab=journey` "Yolculuk", diğer her değer "Profil".
+   * Rozet filtresi (T-113): `?badge=role:frontend`; yalnızca "Profil" sekmesinde geçerlidir.
+   */
   searchParams: Promise<{ tab?: string | string[]; badge?: string | string[] }>;
 };
 
 /**
- * Paylaşım önizlemesi (AC-7.1.1-04): ad ve başlık; görsel aynı klasördeki `opengraph-image.tsx`.
- * Botlar metadata'yı akış olmadan <head>'de alır. Sorgu sayfayla paylaşılır (`cache`).
+ * Paylaşım önizlemesi (AC-7.1.1-04): ad, başlık ve fotoğraflı kart. Kartın adresi sürümlüdür
+ * (`share-card/<sürüm>`, PO kararı 17 Ara): fotoğraf ya da kartta görünen bilgi değişince adres de
+ * değişir, eskisi 404 verir. Botlar metadata'yı akış olmadan <head>'de alır. Sorgu sayfayla paylaşılır.
  */
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { user_id } = await params;
@@ -31,7 +36,16 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { name, surname, headline } = result.data;
   const title = `${name} ${surname}`.trim();
   const description = headline ?? undefined;
-  return { title, description, openGraph: { title, description, type: "profile" } };
+  const image = {
+    url: shareCardPath(user_id.toLowerCase(), shareCardVersion(result.data)),
+    ...PROFILE_SHARE_CARD_SIZE,
+    alt: "Katılımcı profili paylaşım kartı",
+  };
+  return {
+    title,
+    description,
+    openGraph: { title, description, type: "profile", images: [image] },
+  };
 }
 
 /**

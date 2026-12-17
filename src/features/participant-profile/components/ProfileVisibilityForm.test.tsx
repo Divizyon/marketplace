@@ -4,7 +4,11 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { DEFAULT_PROFILE_SETTINGS } from "../preview";
 import type { ProfileVisibilityData, SetProfileVisibilityAction } from "../types";
-import { ProfileVisibilityForm, VISIBILITY_NOTICE } from "./ProfileVisibilityForm";
+import {
+  ProfileVisibilityForm,
+  SHARE_PREVIEW_NOTE,
+  VISIBILITY_NOTICE,
+} from "./ProfileVisibilityForm";
 
 // jsdom <dialog>.showModal/close desteklemez; yalnızca `open` özniteliğini taklit eder.
 beforeAll(() => {
@@ -73,6 +77,8 @@ describe("ProfileVisibilityForm (T-109)", () => {
     const dialog = screen.getByRole("dialog", { name: "Profilini herkese aç" });
     expect(dialog).toHaveAttribute("open");
     expect(screen.getByText(VISIBILITY_NOTICE)).toBeInTheDocument();
+    // Paylaşım kartı notu (PO kararı 17 Ara).
+    expect(screen.getByText(SHARE_PREVIEW_NOTE, { exact: false })).toBeInTheDocument();
     expect(screen.getByText("Deneme Katılımcı")).toBeInTheDocument();
     expect(screen.getByText("Örnek Ürün")).toBeInTheDocument();
     expect(screen.getByText("Frontend")).toBeInTheDocument();
