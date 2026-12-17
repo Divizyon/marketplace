@@ -1,3 +1,4 @@
+import { CROP_FIELDS, read_crop } from "@/shared/images/crop-form";
 import { GALLERY_LIMITS } from "./image-rules";
 import type { CropArea, ImageKind } from "./image-types";
 import { isUuid } from "./team-schemas";
@@ -10,10 +11,7 @@ export const IMAGE_UPLOAD_FIELDS = {
   uploadId: "upload_id",
   kind: "kind",
   file: "file",
-  cropX: "crop_x",
-  cropY: "crop_y",
-  cropWidth: "crop_width",
-  cropHeight: "crop_height",
+  ...CROP_FIELDS,
   /** Yalnızca yayındaki üründe (T-008): istemcinin bildiği taslak revizyon sürümü; boş = yok. */
   revisionUpdatedAt: "revision_updated_at",
 } as const;
@@ -44,26 +42,9 @@ export function parseImageUpload(formData: FormData): ParseImageUploadResult {
 
   if (kind === "gallery") return { ok: true, data: { kind, file, crop: null } };
 
-  const crop = readCrop(formData);
+  const crop = read_crop(formData);
   if (!crop) return { ok: false, error: MESSAGES.invalidCrop };
   return { ok: true, data: { kind, file, crop } };
-}
-
-function readCrop(formData: FormData): CropArea | null {
-  const x = readNonNegativeInt(formData, IMAGE_UPLOAD_FIELDS.cropX);
-  const y = readNonNegativeInt(formData, IMAGE_UPLOAD_FIELDS.cropY);
-  const width = readNonNegativeInt(formData, IMAGE_UPLOAD_FIELDS.cropWidth);
-  const height = readNonNegativeInt(formData, IMAGE_UPLOAD_FIELDS.cropHeight);
-  if (x === null || y === null || width === null || height === null) return null;
-  if (width === 0 || height === 0) return null;
-  return { x, y, width, height };
-}
-
-/** Yalnızca rakamlardan oluşan, makul büyüklükte bir tam sayı; aksi halde `null`. */
-function readNonNegativeInt(formData: FormData, name: string): number | null {
-  const value = formData.get(name);
-  if (typeof value !== "string" || !/^\d{1,6}$/.test(value)) return null;
-  return Number(value);
 }
 
 /**
@@ -90,10 +71,4 @@ export function parseRevisionVersionField(formData: FormData): string | null | u
   return value;
 }
 
-/** İstemci tarafı: kırpma alanını FormData'ya yazar (tam piksele yuvarlanmış olarak). */
-export function appendCrop(formData: FormData, crop: CropArea): void {
-  formData.append(IMAGE_UPLOAD_FIELDS.cropX, String(Math.round(crop.x)));
-  formData.append(IMAGE_UPLOAD_FIELDS.cropY, String(Math.round(crop.y)));
-  formData.append(IMAGE_UPLOAD_FIELDS.cropWidth, String(Math.round(crop.width)));
-  formData.append(IMAGE_UPLOAD_FIELDS.cropHeight, String(Math.round(crop.height)));
-}
+export { append_crop as appendCrop } from "@/shared/images/crop-form";

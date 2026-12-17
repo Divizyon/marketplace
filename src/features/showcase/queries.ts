@@ -10,6 +10,7 @@ import type {
 import { signStorageKeys } from "@/shared/product-images/signed-urls";
 import { checkHttpsUrl, LINK_TYPES, type LinkType } from "@/shared/product-rules/links";
 import { fail, ok, type Result } from "@/shared/result";
+import { team_schema } from "@/shared/team/database";
 import type { Maturity } from "@/shared/product-status";
 import { DEFAULT_SORT } from "./filters";
 import { toLookup, type ProductLookup, type PublicProductRow } from "./lookup";
@@ -580,32 +581,26 @@ export async function listPublicProductMembers(
   );
 }
 
+/** Ürün detayındaki ekip: ad ve ekip sayfasının adresi. */
+export type ProductTeam = { name: string; slug: string | null };
+
 /**
- * Vitrinde geliştiren ekip adı (T-088 · AC-6.2.1-02): yalnızca `public_products.team_name`
- * görünüm kolonundan okunur; `marketplace.teams` tablosu `anon`'a açılmaz.
- * Veri PR'ı uygulanmamış ortamlarda hata verirse vitrini kırmaz, `null` döner.
+ * Vitrinde geliştiren ekip (T-088 · AC-6.2.1-02; bağlantı T-118 · AC-7.3.1-04): yalnızca
+ * `public_products.team_name` ve `team_slug` görünüm kolonlarından okunur; `marketplace.teams`
+ * tablosu `anon`'a açılmaz. Ekip satırı süstür: okunamazsa loglanır, `null` döner, detay bozulmaz.
  */
-export async function getPublicProductTeamName(productId: string): Promise<string | null> {
+export async function getPublicProductTeam(productId: string): Promise<ProductTeam | null> {
   const supabase = await createClient();
-  const { data, error } = await (
-    supabase.schema("marketplace").from("public_products") as unknown as {
-      select: (columns: string) => {
-        eq: (
-          column: string,
-          value: string,
-        ) => {
-          maybeSingle: () => Promise<{
-            data: { team_name?: string | null } | null;
-            error: { message: string } | null;
-          }>;
-        };
-      };
-    }
-  )
-    .select("team_name")
+  const { data, error } = await team_schema(supabase)
+    .from("public_products")
+    .select("team_name, team_slug")
     .eq("id", productId)
     .maybeSingle();
 
-  if (error) return null;
-  return data?.team_name?.trim() || null;
+  if (error) {
+    console.error("[showcase] getPublicProductTeam:", error.message);
+    return null;
+  }
+  const name = data?.team_name?.trim();
+  return name ? { name, slug: data?.team_slug ?? null } : null;
 }

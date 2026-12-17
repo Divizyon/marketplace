@@ -1,5 +1,7 @@
+import Link from "next/link";
 import type { PeriodOption } from "@/shared/periods/types";
 import badge from "@/shared/ui/badge.module.css";
+import { buttonClass } from "@/shared/ui/Button";
 import table from "@/shared/ui/table.module.css";
 import { deleteTeamAction, updateTeamAction } from "../actions";
 import type { ReviewTeam } from "../types";
@@ -42,6 +44,13 @@ export function TeamTable({ teams, periods }: { teams: ReviewTeam[]; periods: Pe
               <td>{team.product_count}</td>
               <td>
                 <div className={styles.actions}>
+                  <Link
+                    href={`/products/teams/${team.id}`}
+                    aria-label={`Sayfa içeriği: ${team.name}`}
+                    className={buttonClass({ variant: "secondary", compact: true })}
+                  >
+                    Sayfa içeriği
+                  </Link>
                   <EditTeamDialog
                     team_id={team.id}
                     periods={periods}

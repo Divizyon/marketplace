@@ -1,0 +1,36 @@
+/* Üyeler: ürün detayındaki katılımcı kartıyla aynı görünüm (DESIGN.md · Avatar ve katılımcı). */
+.members {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.member {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  min-height: 46px;
+  padding: 6px var(--space-4) 6px 12px;
+  background: var(--color-card);
+  border: 1px solid var(--color-border);
+  border-radius: calc(var(--radius) + 6px);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.avatar {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  object-fit: cover;
+  background: color-mix(in srgb, var(--color-accent) 30%, var(--color-card));
+  border-radius: var(--radius-full);
+  color: var(--color-text);
+  font-size: var(--text-caption);
+  font-weight: 600;
+}
