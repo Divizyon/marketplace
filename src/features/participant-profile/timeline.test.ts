@@ -48,14 +48,14 @@ function row(product_id: string, overrides: Partial<TimelineRow>): TimelineRow {
 }
 
 describe("buildTimeline (T-112 · AC-7.1.2)", () => {
-  it("dönemleri başlangıca göre eskiden yeniye sıralar; dönemsizler en sonda ayrı grupta", () => {
+  it("dönemleri başlangıca göre yeniden eskiye sıralar; dönemsizler en sonda ayrı grupta", () => {
     const groups = buildTimeline(
       [row("g", { ...GUZ }), row("x", { ...NO_PERIOD }), row("b", { ...BAHAR })],
       [product("g"), product("x"), product("b")],
     );
     expect(groups.map((g) => g.period?.name ?? g.key)).toEqual([
-      "2026 Bahar",
       "2026 Güz",
+      "2026 Bahar",
       NO_PERIOD_GROUP_KEY,
     ]);
     expect(groups[2]?.period).toBeNull();
@@ -133,7 +133,7 @@ describe("buildTimeline (T-112 · AC-7.1.2)", () => {
     expect(groups.flatMap((g) => g.nodes.map((n) => n.product_id))).toEqual(["a"]);
   });
 
-  it("grup içinde ilk yayını olan önce, eskiden yeniye; tarihsiz sonda", () => {
+  it("grup içinde ilk yayını olan önce, yeniden eskiye; tarihsiz sonda", () => {
     const [group] = buildTimeline(
       [
         row("yeni", { occurred_at: "2026-05-01T09:00:00Z" }),
@@ -142,7 +142,7 @@ describe("buildTimeline (T-112 · AC-7.1.2)", () => {
       ],
       [product("yeni"), product("tarihsiz"), product("eski")],
     );
-    expect(group?.nodes.map((n) => n.product_id)).toEqual(["eski", "yeni", "tarihsiz"]);
+    expect(group?.nodes.map((n) => n.product_id)).toEqual(["yeni", "eski", "tarihsiz"]);
   });
 
   it("güncel rol ve arşiv bilgisi profildeki üründen gelir", () => {

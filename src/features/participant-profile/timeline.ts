@@ -74,9 +74,11 @@ function roleName(label: string | null, code: string | null): string | null {
 /**
  * Katkı zaman çizelgesini kurar (T-112 · AC-7.1.2-01..04). Saf fonksiyondur.
  * - Yalnızca profilde listelenen ürünler çizilir; görünümün döndürdüğü başka ürün atlanır.
- * - Dönemler başlangıç tarihine göre eskiden yeniye; `period_*` boş olan ürünler en sonda
+ * - Çizelge yeniden eskiye akar (AC-7.1.2-01): dönemler başlangıç tarihine göre en yeni önce;
+ *   `period_*` boş olan ürünler en sonda
  *   "Dönem belirtilmemiş" grubunda. Dönem gizliyse görünüm adı zaten döndürmez.
- * - Grup içinde ürünler ilk yayın tarihine göre eskiden yeniye (tarihsiz olan sonda, sonra ad).
+ * - Grup içinde ürünler ilk yayın tarihine göre en yeni önce (tarihsiz olan sonda, sonra ad).
+ * - Düğüm içindeki olgunluk adımları ilerlemeyi anlattığı için eskiden yeniye kalır.
  * - Olgunluk adımları ve rol değişimleri tarih sırasıyla; aynı rolden aynı role "değişim" atlanır.
  */
 export function buildTimeline(
@@ -145,7 +147,7 @@ export function buildTimeline(
       if (a.first_published_at !== b.first_published_at) {
         if (!a.first_published_at) return 1;
         if (!b.first_published_at) return -1;
-        return a.first_published_at < b.first_published_at ? -1 : 1;
+        return a.first_published_at < b.first_published_at ? 1 : -1;
       }
       return a.name.localeCompare(b.name, "tr-TR");
     });
@@ -155,7 +157,7 @@ export function buildTimeline(
     if (!a.period) return 1;
     if (!b.period) return -1;
     if (a.period.starts_on !== b.period.starts_on) {
-      return a.period.starts_on < b.period.starts_on ? -1 : 1;
+      return a.period.starts_on < b.period.starts_on ? 1 : -1;
     }
     return a.period.name.localeCompare(b.period.name, "tr-TR");
   });
