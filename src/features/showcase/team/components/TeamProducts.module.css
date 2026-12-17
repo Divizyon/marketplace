@@ -1,0 +1,30 @@
+/* Koleksiyon ızgarasıyla aynı düzen (DESIGN.md · Koleksiyon ızgarası): rozet kartın altındadır. */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: var(--space-6) var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+/* Kart satırdaki boşluğu doldurur; rozet altında kalır. */
+.item > [data-card] {
+  flex: 1 0 auto;
+  height: auto;
+}
+.filter[aria-current="true"] {
+  background: var(--color-fill);
+  font-weight: 600;
+}
+
+@media (max-width: 680px) {
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

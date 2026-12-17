@@ -1,11 +1,7 @@
 /** Görsel türü: `product_images.kind` (divizyon-veri · `product_images_kind_check`). */
 export type ImageKind = "cover" | "gallery";
 
-/** Kapak için seçilen 16:9 alan; orijinal görselin (EXIF yönü uygulanmış) pikselleriyle. */
-export type CropArea = { x: number; y: number; width: number; height: number };
-
-/** Görselin piksel boyutu. */
-export type ImageSize = { width: number; height: number };
+export type { CropArea, ImageSize } from "@/shared/images/types";
 
 /**
  * Ekranda gösterilen görsel. `url` kısa ömürlü imzalı URL'dir (ADR v8 §4.3); üretilemezse `null`

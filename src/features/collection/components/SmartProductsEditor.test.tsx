@@ -47,6 +47,7 @@ const contents = (extra: Partial<SmartContents> = {}): SmartContents => ({
   pinned_ids: ["A"],
   hidden_pin_ids: [],
   excluded: [],
+  match_count: 2,
   ...extra,
 });
 

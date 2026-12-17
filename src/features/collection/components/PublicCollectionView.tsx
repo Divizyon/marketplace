@@ -4,6 +4,7 @@ import { Breadcrumb } from "@/shared/ui/Breadcrumb";
 import layout from "@/shared/ui/layout.module.css";
 import { has_filters } from "../public-filters";
 import type { PublicCollection, PublicCollectionPage } from "../public-types";
+import { CollectionSummary, type CollectionSummaryData } from "./CollectionSummary";
 import theme from "./CollectionTheme.module.css";
 import { PublicCollectionFilters } from "./PublicCollectionFilters";
 import { PublicCollectionGrid } from "./PublicCollectionGrid";
@@ -13,13 +14,15 @@ type Props = {
   page: PublicCollectionPage;
   /** "Paylaş" (T-131); istek adresini okuduğu için sayfadan verilir. */
   share?: ReactNode;
+  /** Yalnız Sprint ve Dönem'de (T-132 · AC-8.2.4-01). */
+  summary?: CollectionSummaryData | null;
 };
 
 /**
  * Ziyaretçinin koleksiyon sayfası (T-129 · US-8.2.1). Saf bileşen: veri çekmez. Renk teması
  * seçildiyse giriş bölümü o temayla çizilir. Kapak henüz yok: Storage okuma kuralı bekleniyor.
  */
-export function PublicCollectionView({ collection, page, share }: Props) {
+export function PublicCollectionView({ collection, page, share, summary }: Props) {
   const { query, options, matched, total } = page;
   const narrowed = query.q !== "" || has_filters(query);
 
@@ -47,6 +50,8 @@ export function PublicCollectionView({ collection, page, share }: Props) {
           </section>
         ) : null}
       </div>
+
+      {summary ? <CollectionSummary summary={summary} /> : null}
 
       <section aria-labelledby="collection-products-title" className={layout.stack}>
         <h2 id="collection-products-title">Ürünler</h2>

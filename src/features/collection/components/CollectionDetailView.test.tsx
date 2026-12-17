@@ -183,7 +183,7 @@ describe("diğer türler", () => {
       smart: {
         rule: null,
         options: { ...none, sprint_id: [], period_id: [] },
-        contents: { items: [A], pinned_ids: [], hidden_pin_ids: [], excluded: [] },
+        contents: { items: [A], pinned_ids: [], hidden_pin_ids: [], excluded: [], match_count: 1 },
       },
     });
     expect(screen.getByRole("form", { name: "Koleksiyon kuralı" })).toBeInTheDocument();

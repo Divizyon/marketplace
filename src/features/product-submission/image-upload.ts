@@ -4,6 +4,7 @@ import { unstable_rethrow } from "next/navigation";
 import { requireProductMember } from "@/lib/auth/permissions";
 import { getSessionUser } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
+import { FORM_OVERHEAD_BYTES } from "@/shared/images/rules";
 import { IMAGE_BUCKET } from "@/shared/product-images/bucket";
 import { SIGNED_URL_TTL_SECONDS } from "@/shared/product-images/signed-urls";
 import type { ProductStatus } from "@/shared/product-status";
@@ -34,12 +35,6 @@ import { isUuid } from "./team-schemas";
 export type ImageUploadOutcome = { status: number; body: ImageUploadResponse };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-/**
- * FormData'nın getirdiği ek bayt payı (sınır, alan adları, kırpma alanları). Content-Length bu
- * payla birlikte sınırı aşıyorsa gövde hiç okunmaz.
- */
-const FORM_OVERHEAD_BYTES = 64 * 1024;
 
 const MESSAGES = {
   notFound: "Ürün bulunamadı.",

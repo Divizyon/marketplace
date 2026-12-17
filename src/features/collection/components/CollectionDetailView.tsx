@@ -2,6 +2,7 @@ import { istanbulToday } from "@/shared/sprints/types";
 import badge from "@/shared/ui/badge.module.css";
 import { Notice } from "@/shared/ui/Notice";
 import ui from "@/shared/ui/layout.module.css";
+import type { ReactNode } from "react";
 import type { RuleOptions, RuleValues, SmartContents } from "../smart-rules";
 import {
   COLLECTION_KIND_LABELS,
@@ -32,6 +33,8 @@ type Props = {
   periods: readonly SourceOption[];
   /** Oluşturmadan sonra gelen aynı başlık uyarısı (AC-8.1.1-04). */
   same_title: boolean;
+  /** "İstatistikler" bölümü (T-132); kendi okuması olduğu için sayfadan verilir. */
+  stats?: ReactNode;
 };
 
 /**
@@ -47,6 +50,7 @@ export function CollectionDetailView({
   sprints,
   periods,
   same_title,
+  stats,
 }: Props) {
   const today = istanbulToday();
   return (
@@ -62,6 +66,7 @@ export function CollectionDetailView({
         <CollectionStatusActions
           collection={collection}
           product_count={(smart?.contents ?? contents).items.length}
+          rule_match_count={smart?.contents.match_count}
           today={today}
         />
       </header>
@@ -115,6 +120,8 @@ export function CollectionDetailView({
         updated_at={collection.updated_at}
         initial_allow_embed={collection.allow_embed}
       />
+
+      {stats}
     </CollectionVersionProvider>
   );
 }

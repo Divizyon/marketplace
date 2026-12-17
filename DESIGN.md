@@ -321,7 +321,8 @@ grid-template-columns: repeat(3, minmax(0, 1fr));   1. kart: grid-column: span 2
 
 - Masaüstü: vitrinle aynı kart ve sütunlar (`repeat(auto-fill, minmax(230px, 1fr))`), satırlar arası `--space-6`.
 - Ürün kartı değişmez. "Arşiv" rozeti (normal) ve "Küratörün notu" (`--text-small`, ikincil; etiketi 600, `--color-text`) kartın altındadır.
-- Mobil: tek sütun, tam kart; küratör notu üç sütunlu ızgarada okunmaz. **PO onayı bekliyor** (T-129).
+- Mobil: tek sütun, tam kart; küratör notu üç sütunlu ızgarada okunmaz (AC-8.2.1-02, PO kararı 16 Ara 2026).
+- Aynı mobil düzen öne çıkan koleksiyonun ilk ürünlerinde, "Tümünü gör" listesinde ve ürün sayfasındaki "Bu koleksiyondaki diğer ürünler"de de geçerlidir. Ana sayfadaki "Koleksiyonlar" şeridi yatay kayar (AC-8.2.2-02).
 
 ### Koleksiyon renk teması
 

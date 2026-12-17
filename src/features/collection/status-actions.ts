@@ -6,7 +6,7 @@ import { isProgramTeam, PROGRAM_TEAM_REQUIRED } from "@/lib/auth/permissions";
 import { createClient } from "@/lib/supabase/server";
 import { istanbulToday } from "@/shared/sprints/types";
 import { COLLECTION_PATH, COLLECTIONS_PATH } from "./paths";
-import { get_collection } from "./queries";
+import { count_rule_matches, get_collection } from "./queries";
 import { collection_phase, validate_schedule } from "./schedule";
 import { is_timestamp, is_uuid } from "./schemas";
 import {
@@ -14,6 +14,7 @@ import {
   COLLECTION_INVALID_FORM,
   COLLECTION_NO_ACCESS,
   COLLECTION_NO_PRODUCTS,
+  COLLECTION_NO_RULE_MATCH,
   COLLECTION_NOT_LIVE,
   COLLECTION_STALE_ERROR,
   COLLECTION_STATUS_FAILED,
@@ -96,7 +97,10 @@ async function write(
   return { ok: true, updated_at: data.updated_at };
 }
 
-/** Taslağı yayımlar ya da kapalı koleksiyonu yeniden yayımlar (AC-8.1.4-01, -03). */
+/**
+ * Taslağı yayımlar ya da kapalı koleksiyonu yeniden yayımlar (AC-8.1.4-01, -03). Veritabanı herhangi
+ * bir ürünü yeterli sayar; Akıllı'da kurala uyan en az bir ürün koşulu burada denetlenir (AC-8.1.2-02).
+ */
 export async function publish_collection(
   id: string,
   version: string,
@@ -107,6 +111,14 @@ export async function publish_collection(
   const dates = read_schedule(schedule);
   if (!dates) return { ok: false, error: COLLECTION_INVALID_FORM };
   if (!dates.ok) return dates;
+  const target = await get_collection(id);
+  if (!target.ok) return { ok: false, error: target.error };
+  if (!target.data) return STALE;
+  if (target.data.kind === "smart") {
+    const matches = await count_rule_matches(id);
+    if (!matches.ok) return { ok: false, error: matches.error };
+    if (matches.data === 0) return { ok: false, error: COLLECTION_NO_RULE_MATCH };
+  }
   return write(
     id,
     version,

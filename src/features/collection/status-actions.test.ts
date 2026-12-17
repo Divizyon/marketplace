@@ -2,10 +2,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fake_db } from "./__fixtures__/db";
 
-const { db, isProgramTeam, get_collection } = vi.hoisted(() => ({
+const { db, isProgramTeam, get_collection, count_rule_matches } = vi.hoisted(() => ({
   db: { current: null as unknown },
   isProgramTeam: vi.fn(),
   get_collection: vi.fn(),
+  count_rule_matches: vi.fn(),
 }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("next/navigation", () => ({
@@ -15,7 +16,7 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => db.current }));
 vi.mock("@/lib/auth/permissions", () => ({ isProgramTeam, PROGRAM_TEAM_REQUIRED: "Yetki yok." }));
-vi.mock("./queries", () => ({ get_collection }));
+vi.mock("./queries", () => ({ get_collection, count_rule_matches }));
 
 import {
   close_collection,
@@ -30,6 +31,7 @@ import {
   COLLECTION_INVALID_FORM,
   COLLECTION_NO_ACCESS,
   COLLECTION_NO_PRODUCTS,
+  COLLECTION_NO_RULE_MATCH,
   COLLECTION_NOT_LIVE,
   COLLECTION_STALE_ERROR,
   COLLECTION_STATUS_FAILED,
@@ -65,6 +67,7 @@ beforeEach(() => {
   vi.spyOn(console, "error").mockImplementation(() => {});
   isProgramTeam.mockReset().mockResolvedValue(true);
   get_collection.mockReset().mockResolvedValue(stored());
+  count_rule_matches.mockReset();
 });
 afterEach(() => vi.useRealTimers());
 
@@ -119,6 +122,29 @@ describe("yayımlama (AC-8.1.4-01, -03)", () => {
       error: COLLECTION_INVALID_FORM,
     });
     expect(fake.calls).toHaveLength(0);
+  });
+
+  it("akıllı koleksiyon kurala uyan ürün yoksa yayımlanmaz (AC-8.1.2-02)", async () => {
+    get_collection.mockResolvedValue(stored({ kind: "smart", status: "draft" }));
+    fake.reply("collections.update", SAVED);
+    count_rule_matches.mockResolvedValueOnce({ ok: true, data: 0 });
+    expect(await publish_collection(ID, V1, NO_DATES)).toEqual({
+      ok: false,
+      error: COLLECTION_NO_RULE_MATCH,
+    });
+    count_rule_matches.mockResolvedValueOnce({ ok: false, error: "okunamadı" });
+    expect(await publish_collection(ID, V1, NO_DATES)).toEqual({ ok: false, error: "okunamadı" });
+    expect(updates()).toHaveLength(0);
+
+    count_rule_matches.mockResolvedValueOnce({ ok: true, data: 1 });
+    expect(await publish_collection(ID, V1, NO_DATES)).toEqual({ ok: true, updated_at: V2 });
+  });
+
+  it("diğer türlerde kural aranmaz", async () => {
+    get_collection.mockResolvedValue(stored({ kind: "theme", status: "draft" }));
+    fake.reply("collections.update", SAVED);
+    expect(await publish_collection(ID, V1, NO_DATES)).toEqual({ ok: true, updated_at: V2 });
+    expect(count_rule_matches).not.toHaveBeenCalled();
   });
 
   it.each([

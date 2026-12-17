@@ -9,6 +9,7 @@ import { COLLECTION_PATH, COLLECTIONS_PATH } from "../paths";
 import { collection_phase, schedule_text } from "../schedule";
 import {
   COLLECTION_KIND_LABELS,
+  COLLECTION_RULE_EMPTY,
   COLLECTION_STATUS_LABELS,
   type CollectionListItem,
   type CollectionPublication,
@@ -64,6 +65,9 @@ export function CollectionList({ items, filtered }: Props) {
                 <ul className={badge.badges}>
                   <li className={badge.badge}>{COLLECTION_STATUS_LABELS[item.status]}</li>
                   <CollectionPublicationBadges collection={item} today={today} />
+                  {item.status === "published" && item.rule_match_count === 0 ? (
+                    <li className={`${badge.badge} ${badge.danger}`}>{COLLECTION_RULE_EMPTY}</li>
+                  ) : null}
                 </ul>
               </td>
               <td>{format_count(item.product_count)}</td>

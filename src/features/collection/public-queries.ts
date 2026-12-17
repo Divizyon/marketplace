@@ -5,6 +5,7 @@ import { signStorageKeys } from "@/shared/product-images/signed-urls";
 import { MATURITY_LABELS, type Maturity } from "@/shared/product-status";
 import { fail, ok, type Result } from "@/shared/result";
 import { read_color_theme } from "./color-theme";
+import type { CollectionSummaryData } from "./components/CollectionSummary";
 import { parse_collection_query, parse_search, type RawParams } from "./public-filters";
 import {
   COLLECTION_FILTER_KEYS,
@@ -172,6 +173,35 @@ export async function get_public_collection_page(
     matched: matched.length,
     page_count: Math.ceil(matched.length / COLLECTION_PAGE_SIZE),
   });
+}
+
+/**
+ * Sprint ve Dönem koleksiyonunun özeti (T-132 · AC-8.2.4-01). Sayım ve sıra veritabanındadır
+ * (`get_public_collection_summary`). Özet ek bilgidir: okunamazsa loglanır, şerit çizilmez.
+ */
+export async function get_public_collection_summary(
+  collection_id: string,
+): Promise<CollectionSummaryData | null> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .schema("marketplace")
+    .rpc("get_public_collection_summary", { p_collection_id: collection_id });
+  if (error) {
+    console.error("[collection] get_public_collection_summary:", error.code, error.message);
+    return null;
+  }
+  const total = data.find((row) => row.facet === "total");
+  if (!total) return null;
+  const rows_of = (facet: string) =>
+    data
+      .filter((row) => row.facet === facet)
+      .map(({ label, product_count }) => ({ label, count: product_count }));
+  return {
+    product_count: total.product_count,
+    maturities: rows_of("maturity"),
+    categories: rows_of("category"),
+    technologies: rows_of("technology"),
+  };
 }
 
 type Member = { product_id: string; curator_note: string | null; archived: boolean };

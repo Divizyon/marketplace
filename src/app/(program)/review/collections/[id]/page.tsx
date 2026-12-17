@@ -3,7 +3,12 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense, type ComponentProps } from "react";
 import { CollectionDetailView } from "@/features/collection/components/CollectionDetailView";
-import { SAME_TITLE_PARAM } from "@/features/collection/paths";
+import { CollectionStatsView } from "@/features/collection/components/CollectionStatsView";
+import {
+  COLLECTION_PATH,
+  COLLECTION_STATS_CSV_PATH,
+  SAME_TITLE_PARAM,
+} from "@/features/collection/paths";
 import {
   get_collection,
   get_rule,
@@ -14,6 +19,8 @@ import {
 } from "@/features/collection/queries";
 import { list_rule_options } from "@/features/collection/smart-queries";
 import { to_rule_values } from "@/features/collection/smart-rules";
+import { parse_stats_range, STATS_RANGE_PARAM, type StatsRange } from "@/features/collection/stats";
+import { get_collection_stats } from "@/features/collection/stats-queries";
 import { ok, type Result } from "@/shared/result";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
 import { LoadingBlock } from "@/shared/ui/LoadingBlock";
@@ -26,7 +33,10 @@ type Props = {
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 };
 
-/** Koleksiyon düzenleme (T-125 · US-8.1.1). Program Ekibi kontrolü review/layout.tsx'te ve sorguda. */
+/**
+ * Koleksiyon düzenleme (T-125 · US-8.1.1) ve istatistikleri (T-132 · US-8.2.4). Program Ekibi kontrolü
+ * review/layout.tsx'te, yönetim sorgularında (`requireProgramTeam`) ve veritabanında (RLS).
+ */
 export default function CollectionPage({ params, searchParams }: Props) {
   return (
     <section className={ui.stack_loose}>
@@ -56,6 +66,7 @@ async function Content({ params, searchParams }: Props) {
   if (!candidates.ok) return <LoadFailed message={candidates.error} />;
   if (!smart.ok) return <LoadFailed message={smart.error} />;
 
+  const query = await searchParams;
   return (
     <CollectionDetailView
       key={collection.data.id}
@@ -63,10 +74,36 @@ async function Content({ params, searchParams }: Props) {
       contents={contents.data}
       smart={smart.data}
       candidates={candidates.data}
-      same_title={(await searchParams)[SAME_TITLE_PARAM] === "1"}
+      same_title={query[SAME_TITLE_PARAM] === "1"}
+      stats={
+        <Suspense fallback={<LoadingBlock label="İstatistikler yükleniyor…" />}>
+          <Stats id={collection.data.id} range={parse_stats_range(query[STATS_RANGE_PARAM])} />
+        </Suspense>
+      }
       {...sources.data}
     />
   );
+}
+
+/** İstatistik okunamazsa düzenleme ekranı yine çalışır. */
+async function Stats({ id, range }: { id: string; range: StatsRange }) {
+  const stats = await get_collection_stats(id, range);
+  if (!stats.ok) {
+    return (
+      <section className={ui.stack}>
+        <h2>İstatistikler</h2>
+        <ErrorMessage message={stats.error} />
+      </section>
+    );
+  }
+  return stats.data ? (
+    <CollectionStatsView
+      stats={stats.data}
+      range={range}
+      path={COLLECTION_PATH(id)}
+      csv_href={COLLECTION_STATS_CSV_PATH(id, range.value)}
+    />
+  ) : null;
 }
 
 /** Akıllı koleksiyonun kuralı, filtre seçenekleri ve ürünleri (T-126). */
