@@ -4,7 +4,6 @@ import Link from "next/link";
 import {
   type CSSProperties,
   type FocusEvent,
-  type KeyboardEvent,
   type PointerEvent,
   type ReactNode,
   useEffect,
@@ -23,6 +22,13 @@ export const PROFILE_LINK_TEXT = "Profili gör";
 
 /** Kartın ekran kenarına en az uzaklığı. */
 const EDGE_GAP_PX = 8;
+
+/**
+ * Basıştan sonra gelen odağın "fare ya da dokunma odağı" sayıldığı en uzun süre. İşaret normalde
+ * basışın `click`'inde sıfırlanır (dokunmada odak `click`'ten hemen önce gelir); `click` hiç gelmezse
+ * (sürükleme) bu süre sonunda sıfırlanır, sonraki klavye odağı kartı yine açar.
+ */
+const POINTER_FOCUS_WINDOW_MS = 1000;
 
 type AvatarProps = {
   /** İmzalı fotoğraf adresi; yoksa ya da yüklenemezse baş harfler çizilir. */
@@ -90,7 +96,8 @@ type Placement = { above: boolean; shift: number };
  * DESIGN.md · Katılımcı popup'ı görünümü; 48px fotoğraf ya da baş harfler, ad, başlık ve "Profili gör".
  *
  * - Fare: üzerine gelince 300ms sonra açılır, ayrılınca 150ms sonra kapanır; kartın üzerinde açık kalır.
- * - Klavye: odak satıra gelince hemen açılır, Esc kapatır; odak satırdan çıkınca kapanır.
+ * - Klavye: odak satıra gelince hemen açılır; odak satırdan çıkınca kapanır.
+ * - Esc: kart açıkken (fareyle ya da odakla açılmış) her zaman kapatır.
  * - Dokunmatik: kart açılmaz, dokunma ad bağlantısıyla doğrudan profile gider.
  * - Konum: satırın altında; altta yer yoksa üstünde. Yatayda ekran kenarına taşmaz.
  *
@@ -111,6 +118,7 @@ export function MemberPreview({
   const [placement, setPlacement] = useState<Placement>({ above: false, shift: 0 });
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pointer_pressed = useRef(false);
+  const pointer_reset = useRef<(() => void) | null>(null);
   const root = useRef<HTMLDivElement>(null);
   const card = useRef<HTMLDivElement>(null);
   const card_id = useId();
@@ -128,7 +136,31 @@ export function MemberPreview({
     }, delay);
   }
 
-  useEffect(() => clearTimer, []);
+  useEffect(
+    () => () => {
+      clearTimer();
+      pointer_reset.current?.();
+    },
+    [],
+  );
+
+  // Esc kart açıkken her yerde kapatır: fareyle açılan kartta odak satırda olmayabilir.
+  useEffect(() => {
+    if (!open) return;
+    function onKeyDown(event: globalThis.KeyboardEvent) {
+      if (event.key !== "Escape") return;
+      clearTimer();
+      // Odak karttaki bağlantıdaysa satırdaki ad bağlantısına döner; bu odak kartı yeniden açmaz.
+      if (card.current?.contains(document.activeElement)) {
+        pointer_pressed.current = true;
+        root.current?.querySelector<HTMLAnchorElement>("a")?.focus();
+        pointer_pressed.current = false;
+      }
+      setOpen(false);
+    }
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [open]);
 
   useLayoutEffect(() => {
     if (!open || !root.current || !card.current) return;
@@ -156,8 +188,21 @@ export function MemberPreview({
   }
 
   function onPointerDown() {
-    // Dokunma ya da tıklamayla gelen odak kartı açmaz; yalnız klavye odağı açar.
+    // Dokunma ya da tıklamayla gelen odak kartı açmaz; yalnız klavye odağı açar. İşaret odak gelmese
+    // de (odak vermeyen tıklama) sıfırlanır; yoksa sonraki ilk klavye odağı yok sayılırdı.
+    pointer_reset.current?.();
     pointer_pressed.current = true;
+    const reset = () => {
+      clearTimeout(fallback);
+      document.removeEventListener("click", on_click, true);
+      pointer_pressed.current = false;
+      pointer_reset.current = null;
+    };
+    // `click` anında odak çoktan gelmiştir; sıfırlama bir sonraki göreve bırakılır.
+    const on_click = () => setTimeout(reset, 0);
+    const fallback = setTimeout(reset, POINTER_FOCUS_WINDOW_MS);
+    document.addEventListener("click", on_click, { capture: true, once: true });
+    pointer_reset.current = reset;
   }
 
   function onFocus() {
@@ -175,19 +220,6 @@ export function MemberPreview({
     setOpen(false);
   }
 
-  function onKeyDown(event: KeyboardEvent) {
-    if (event.key !== "Escape" || !open) return;
-    event.stopPropagation();
-    clearTimer();
-    // Odak karttaki bağlantıdaysa satırdaki ad bağlantısına döner; bu odak kartı yeniden açmaz.
-    if (card.current?.contains(document.activeElement)) {
-      pointer_pressed.current = true;
-      root.current?.querySelector<HTMLAnchorElement>("a")?.focus();
-      pointer_pressed.current = false;
-    }
-    setOpen(false);
-  }
-
   return (
     <div
       ref={root}
@@ -198,7 +230,6 @@ export function MemberPreview({
       onPointerDown={onPointerDown}
       onFocus={onFocus}
       onBlur={onBlur}
-      onKeyDown={onKeyDown}
     >
       {children}
       {open ? (

@@ -106,6 +106,33 @@ describe("MemberPreview (T-114 · AC-7.1.4-02)", () => {
     expect(card()).not.toBeInTheDocument();
   });
 
+  it("odak vermeyen bir tıklamadan sonra ilk klavye odağı kartı açar", () => {
+    const { row, trigger } = renderPreview();
+    // Satıra basılır ama odak gelmez (ör. bağlantı dışında boş alana tıklama).
+    fireEvent.pointerDown(row, { pointerType: "mouse" });
+    fireEvent.click(row);
+    act(() => vi.runOnlyPendingTimers());
+    act(() => trigger.focus());
+    expect(card()).toBeInTheDocument();
+  });
+
+  it("tıklama hiç gelmese de işaret süre sonunda sıfırlanır", () => {
+    const { row, trigger } = renderPreview();
+    fireEvent.pointerDown(row, { pointerType: "mouse" });
+    act(() => vi.advanceTimersByTime(1000));
+    act(() => trigger.focus());
+    expect(card()).toBeInTheDocument();
+  });
+
+  it("fareyle açılan kart, odak satırda değilken de Esc ile kapanır", () => {
+    const { row } = renderPreview();
+    fireEvent.pointerOver(row, { pointerType: "mouse" });
+    act(() => vi.advanceTimersByTime(PREVIEW_OPEN_DELAY_MS));
+    expect(card()).toBeInTheDocument();
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    expect(card()).not.toBeInTheDocument();
+  });
+
   it("fotoğraf varsa kartta fotoğraf, yoksa baş harfler", () => {
     const { trigger } = renderPreview("https://example.invalid/u1.jpg");
     act(() => trigger.focus());

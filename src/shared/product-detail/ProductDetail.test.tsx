@@ -176,6 +176,12 @@ describe("ProductDetail", () => {
             headline: "Sentetik başlık",
           },
           { name: null, project_role_label: "Backend" },
+          {
+            name: null,
+            project_role_label: "Frontend",
+            profile_href: "/participants/u3",
+            photo_url: "https://example.invalid/u3.jpg",
+          },
         ]}
       />,
     );
@@ -184,10 +190,16 @@ describe("ProductDetail", () => {
     // Önizleme kartı yalnız etkileşimle açılır; başlangıçta çizilmez.
     expect(screen.queryByTestId("member-preview")).not.toBeInTheDocument();
 
-    const closed = screen.getByText("Ekip üyesi").closest("li") as HTMLElement;
+    const [closed, nameless] = screen
+      .getAllByText("Ekip üyesi")
+      .map((el) => el.closest("li") as HTMLElement);
     expect(closed).toHaveTextContent("Backend");
     expect(closed.querySelector("img")).toBeNull();
     expect(closed.querySelector("a")).toBeNull();
+    // Bağlantısı verilse de adı olmayan üyede fotoğraf ve bağlantı çizilmez.
+    expect(nameless).toHaveTextContent("Frontend");
+    expect(nameless.querySelector("img")).toBeNull();
+    expect(nameless.querySelector("a")).toBeNull();
   });
 
   it("platform ve partner verilince satırlarını gösterir, verilmezse çizmez", () => {

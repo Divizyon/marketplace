@@ -343,10 +343,12 @@ export function ProductDetail({
                   const name = member.name ?? "Ekip üyesi";
                   const member_initials = member.name ? initials(member.name) : "";
                   const avatar_mix = avatarMix(member.user_id ?? name);
+                  // Profil bağlantısı ve fotoğraf yalnız adı görünen üyede: adsız üye "Ekip üyesi" kalır.
+                  const linked = Boolean(member.name && member.profile_href);
                   const avatar = (
                     <MemberAvatar
                       className={styles.avatar}
-                      src={member.photo_url ?? null}
+                      src={linked ? (member.photo_url ?? null) : null}
                       initials={member_initials}
                       avatar_mix={avatar_mix}
                     />
@@ -355,7 +357,7 @@ export function ProductDetail({
                     <span className={styles.member_role}>{member.project_role_label}</span>
                   ) : null;
 
-                  if (member.name && member.profile_href) {
+                  if (linked && member.name && member.profile_href) {
                     return (
                       <li
                         key={member.user_id ?? index}
