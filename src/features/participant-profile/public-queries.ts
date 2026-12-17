@@ -4,7 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { listPeriods } from "@/shared/periods/queries";
 import { signStorageKeys } from "@/shared/product-images/signed-urls";
 import { fail, ok, type Result } from "@/shared/result";
-import { signAvatarKeys } from "./avatar-urls";
+import { signAvatarKeys } from "@/shared/participant-profile/avatar-urls";
 import type { BadgeFilter } from "./competencies";
 import {
   buildPublicProfilePage,
