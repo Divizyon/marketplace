@@ -2,7 +2,7 @@
 import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { ProfileProductCard, PublicProfilePage } from "../public-profile";
-import { NO_PRODUCTS_TEXT, PublicProfile } from "./PublicProfile";
+import { NO_FILTERED_PRODUCTS_TEXT, NO_PRODUCTS_TEXT, PublicProfile } from "./PublicProfile";
 
 // Sentetik veri.
 function card(id: string, overrides: Partial<ProfileProductCard> = {}): ProfileProductCard {
@@ -28,6 +28,7 @@ const PAGE: PublicProfilePage = {
     user_id: "00000000-0000-4000-8000-000000000001",
     name: "Ayşe",
     surname: "Yılmaz",
+    avatar_url: null,
     headline: "Ön yüz geliştirici",
     bio: "Kısa tanıtım metni.",
     show_periods: true,
@@ -41,6 +42,11 @@ const PAGE: PublicProfilePage = {
   archived: [card("z", { archived: true, role_label: "Backend" })],
   periods: [{ id: "p1", name: "2026 Bahar", starts_on: "2026-02-01", ends_on: "2026-06-30" }],
   timeline: null,
+  photo_url: null,
+  badges: [],
+  active_badge: null,
+  filtered: null,
+  collaborators: [],
 };
 
 const TIMELINE_PAGE: PublicProfilePage = {
@@ -106,6 +112,77 @@ describe("PublicProfile (T-111 · AC-7.1.1)", () => {
   it("e-posta ya da telefon göstermez (AC-7.1.1-05)", () => {
     const { container } = render(<PublicProfile page={PAGE} />);
     expect(container.textContent).not.toMatch(/@|\+90|e-posta|telefon/i);
+  });
+
+  it("fotoğraf varsa başlıkta fotoğraf, yoksa baş harfler", () => {
+    const { unmount } = render(
+      <PublicProfile page={{ ...PAGE, photo_url: "https://example.invalid/u1.jpg" }} />,
+    );
+    expect(screen.getByTestId("profile-photo")).toHaveAttribute(
+      "src",
+      "https://example.invalid/u1.jpg",
+    );
+    unmount();
+    render(<PublicProfile page={PAGE} />);
+    expect(screen.queryByTestId("profile-photo")).not.toBeInTheDocument();
+    expect(screen.getByText("AY")).toBeInTheDocument();
+  });
+});
+
+describe("PublicProfile · rozetler ve birlikte çalıştıkları (T-113 · AC-7.1.3)", () => {
+  const FRONTEND = { kind: "role", code: "frontend", label: "Frontend", product_count: 2 } as const;
+  const BADGE_PAGE: PublicProfilePage = {
+    ...PAGE,
+    badges: [FRONTEND],
+    collaborators: [
+      {
+        user_id: "00000000-0000-4000-8000-000000000002",
+        name: "Deniz",
+        surname: "Ak",
+        photo_url: null,
+        shared_product_count: 2,
+      },
+    ],
+  };
+
+  it("rozet ve kişi yoksa iki bölüm de başlığıyla birlikte çizilmez", () => {
+    render(<PublicProfile page={PAGE} />);
+    expect(screen.queryByRole("region", { name: "Yetkinlikler" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Birlikte çalıştıkları" })).not.toBeInTheDocument();
+  });
+
+  it("bölüm sırası: dönemler, yetkinlikler, öne çıkan, ürünler, birlikte çalıştıkları", () => {
+    render(<PublicProfile page={BADGE_PAGE} />);
+    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual([
+      "Dönemler",
+      "Yetkinlikler",
+      "Öne çıkan",
+      "Ürünler",
+      "Birlikte çalıştıkları",
+    ]);
+  });
+
+  it("filtre etkinken öne çıkan gizlenir; filtrelenmiş ürünler, sayısı ve temizleme bağlantısı", () => {
+    render(
+      <PublicProfile
+        page={{ ...BADGE_PAGE, active_badge: FRONTEND, filtered: [card("f"), card("a")] }}
+      />,
+    );
+    expect(screen.queryByRole("region", { name: "Öne çıkan" })).not.toBeInTheDocument();
+    const section = screen.getByRole("region", { name: "Filtrelenmiş ürünler" });
+    expect(within(section).getByRole("status")).toHaveTextContent("Frontend · 2 ürün");
+    expect(within(section).getAllByRole("listitem")).toHaveLength(2);
+    expect(within(section).getByRole("link", { name: "Filtreyi temizle" })).toHaveAttribute(
+      "href",
+      "/participants/00000000-0000-4000-8000-000000000001",
+    );
+    // Kişiler filtreden etkilenmez.
+    expect(screen.getByRole("region", { name: "Birlikte çalıştıkları" })).toBeInTheDocument();
+  });
+
+  it("filtreye uyan ürün yoksa boş durum metni", () => {
+    render(<PublicProfile page={{ ...BADGE_PAGE, active_badge: FRONTEND, filtered: [] }} />);
+    expect(screen.getByText(NO_FILTERED_PRODUCTS_TEXT)).toBeInTheDocument();
   });
 });
 

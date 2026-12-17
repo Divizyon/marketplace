@@ -11,6 +11,7 @@ const PROFILE: PublicProfile = {
   user_id: "00000000-0000-4000-8000-000000000001",
   name: "Ayşe",
   surname: "Yılmaz",
+  avatar_url: null,
   headline: "Ön yüz geliştirici",
   bio: null,
   show_periods: true,
@@ -40,10 +41,34 @@ function input(overrides: Partial<PublicProfilePageInput> = {}): PublicProfilePa
   return {
     profile: PROFILE,
     memberships: [
-      { product_id: "a", status: "published", role_label: "Frontend", featured_position: null },
-      { product_id: "b", status: "published", role_label: "Backend", featured_position: 2 },
-      { product_id: "c", status: "archived", role_label: "Frontend", featured_position: 1 },
-      { product_id: "d", status: "published", role_label: null, featured_position: 1 },
+      {
+        product_id: "a",
+        status: "published",
+        project_role: "frontend",
+        role_label: "Frontend",
+        featured_position: null,
+      },
+      {
+        product_id: "b",
+        status: "published",
+        project_role: "backend",
+        role_label: "Backend",
+        featured_position: 2,
+      },
+      {
+        product_id: "c",
+        status: "archived",
+        project_role: "frontend",
+        role_label: "Frontend",
+        featured_position: 1,
+      },
+      {
+        product_id: "d",
+        status: "published",
+        project_role: null,
+        role_label: null,
+        featured_position: 1,
+      },
     ],
     products: [
       product("a", { published_at: "2026-11-01T00:00:00Z" }),
@@ -63,6 +88,11 @@ function input(overrides: Partial<PublicProfilePageInput> = {}): PublicProfilePa
     ],
     covers: new Map([["a", "https://example.invalid/a.webp"]]),
     timeline_rows: [],
+    photos: new Map(),
+    badge_rows: [],
+    collaborator_rows: [],
+    badge_filter: null,
+    technology_product_ids: null,
     ...overrides,
   };
 }
@@ -114,11 +144,41 @@ describe("buildPublicProfilePage (T-111 · AC-7.1.1)", () => {
     const page = buildPublicProfilePage(
       input({
         memberships: [
-          { product_id: "a", status: "published", role_label: null, featured_position: 1 },
-          { product_id: "b", status: "published", role_label: null, featured_position: 2 },
-          { product_id: "d", status: "published", role_label: null, featured_position: 3 },
-          { product_id: "e", status: "published", role_label: null, featured_position: null },
-          { product_id: "x", status: "draft", role_label: null, featured_position: null },
+          {
+            product_id: "a",
+            status: "published",
+            project_role: null,
+            role_label: null,
+            featured_position: 1,
+          },
+          {
+            product_id: "b",
+            status: "published",
+            project_role: null,
+            role_label: null,
+            featured_position: 2,
+          },
+          {
+            product_id: "d",
+            status: "published",
+            project_role: null,
+            role_label: null,
+            featured_position: 3,
+          },
+          {
+            product_id: "e",
+            status: "published",
+            project_role: null,
+            role_label: null,
+            featured_position: null,
+          },
+          {
+            product_id: "x",
+            status: "draft",
+            project_role: null,
+            role_label: null,
+            featured_position: null,
+          },
         ],
         products: [product("a"), product("b"), product("d"), product("e"), product("x")],
       }),
@@ -171,5 +231,115 @@ describe("buildPublicProfilePage · zaman çizelgesi (T-112 · AC-7.1.2)", () =>
     const nodes = page.timeline?.flatMap((g) => g.nodes) ?? [];
     expect(nodes.map((n) => n.product_id)).toEqual(["c"]);
     expect(nodes[0]).toMatchObject({ name: "Ürün c", role_label: "Frontend", archived: true });
+  });
+});
+
+describe("buildPublicProfilePage · rozetler ve birlikte çalıştıkları (T-113 · AC-7.1.3)", () => {
+  const BADGE_ROWS = [
+    { kind: "technology", code: "react", label: "React", position: 1, product_count: 1 },
+    { kind: "role", code: "frontend", label: "Frontend", position: 2, product_count: 2 },
+  ];
+  const COLLABORATOR_ROWS = [
+    {
+      collaborator_id: "00000000-0000-4000-8000-000000000003",
+      name: "Cem",
+      surname: "Kaya",
+      avatar_url: null,
+      shared_product_count: 1,
+      position: 2,
+    },
+    {
+      collaborator_id: "00000000-0000-4000-8000-000000000002",
+      name: "Deniz",
+      surname: "Ak",
+      avatar_url: "u2/foto.jpg",
+      shared_product_count: 2,
+      position: 1,
+    },
+  ];
+
+  it("rozetler ürün sayısına göre sıralanır; filtre yoksa filtrelenmiş liste yok", () => {
+    const page = buildPublicProfilePage(input({ badge_rows: BADGE_ROWS }));
+    expect(page.badges.map((b) => b.code)).toEqual(["frontend", "react"]);
+    expect(page.active_badge).toBeNull();
+    expect(page.filtered).toBeNull();
+  });
+
+  it("show_badges kapalıysa rozet ve filtre yok", () => {
+    const page = buildPublicProfilePage(
+      input({
+        profile: { ...PROFILE, show_badges: false },
+        badge_rows: BADGE_ROWS,
+        badge_filter: { kind: "role", code: "frontend" },
+      }),
+    );
+    expect(page.badges).toEqual([]);
+    expect(page.active_badge).toBeNull();
+    expect(page.filtered).toBeNull();
+  });
+
+  it("rol rozeti profilin ürünlerini project_role ile süzer; arşivlenen sonda", () => {
+    const page = buildPublicProfilePage(
+      input({ badge_rows: BADGE_ROWS, badge_filter: { kind: "role", code: "frontend" } }),
+    );
+    expect(page.active_badge?.label).toBe("Frontend");
+    expect(page.filtered?.map((p) => p.product_id)).toEqual(["a", "c"]);
+  });
+
+  it("teknoloji rozeti o teknolojiyi taşıyan ürünlerle süzer; öne çıkan ürün de listededir", () => {
+    const page = buildPublicProfilePage(
+      input({
+        badge_rows: BADGE_ROWS,
+        badge_filter: { kind: "technology", code: "react" },
+        technology_product_ids: new Set(["b", "listede-yok"]),
+      }),
+    );
+    expect(page.filtered?.map((p) => p.product_id)).toEqual(["b"]);
+  });
+
+  it("kişinin rozeti olmayan filtre yok sayılır", () => {
+    const page = buildPublicProfilePage(
+      input({ badge_rows: BADGE_ROWS, badge_filter: { kind: "role", code: "devops" } }),
+    );
+    expect(page.active_badge).toBeNull();
+    expect(page.filtered).toBeNull();
+  });
+
+  it("kişiler görünümün sırasıyla, imzalı fotoğrafla; show_collaborators kapalıysa boş", () => {
+    const photos = new Map([["u2/foto.jpg", "https://example.invalid/u2.jpg"]]);
+    const page = buildPublicProfilePage(input({ collaborator_rows: COLLABORATOR_ROWS, photos }));
+    expect(page.collaborators).toEqual([
+      {
+        user_id: "00000000-0000-4000-8000-000000000002",
+        name: "Deniz",
+        surname: "Ak",
+        photo_url: "https://example.invalid/u2.jpg",
+        shared_product_count: 2,
+      },
+      {
+        user_id: "00000000-0000-4000-8000-000000000003",
+        name: "Cem",
+        surname: "Kaya",
+        photo_url: null,
+        shared_product_count: 1,
+      },
+    ]);
+
+    const hidden = buildPublicProfilePage(
+      input({
+        profile: { ...PROFILE, show_collaborators: false },
+        collaborator_rows: COLLABORATOR_ROWS,
+      }),
+    );
+    expect(hidden.collaborators).toEqual([]);
+  });
+
+  it("profil fotoğrafı imzalı adresle; imzası yoksa baş harfler (null)", () => {
+    const profile = { ...PROFILE, avatar_url: "u1/foto.jpg" };
+    const photos = new Map([["u1/foto.jpg", "https://example.invalid/u1.jpg"]]);
+    expect(buildPublicProfilePage(input({ profile, photos })).photo_url).toBe(
+      "https://example.invalid/u1.jpg",
+    );
+    expect(buildPublicProfilePage(input({ profile })).photo_url).toBeNull();
   });
 });

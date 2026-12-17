@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { parseProfileTab } from "@/features/participant-profile/components/ProfileTabs";
 import { PublicProfile } from "@/features/participant-profile/components/PublicProfile";
+import { parseBadgeParam } from "@/features/participant-profile/competencies";
 import {
   getPublicProfile,
   getPublicProfilePage,
@@ -13,7 +14,8 @@ import { LoadingBlock } from "@/shared/ui/LoadingBlock";
 type Params = { params: Promise<{ user_id: string }> };
 type Props = Params & {
   /** Seçili sekme (T-112): `?tab=journey` "Yolculuk", diğer her değer "Profil". */
-  searchParams: Promise<{ tab?: string | string[] }>;
+  /** Rozet filtresi (T-113): `?badge=role:frontend`; yalnızca "Profil" sekmesinde geçerlidir. */
+  searchParams: Promise<{ tab?: string | string[]; badge?: string | string[] }>;
 };
 
 /**
@@ -45,9 +47,13 @@ export default function ParticipantProfilePage({ params, searchParams }: Props) 
 }
 
 async function ProfileContent({ params, searchParams }: Props) {
-  const [{ user_id }, { tab }] = await Promise.all([params, searchParams]);
-  const result = await getPublicProfilePage(user_id);
+  const [{ user_id }, { tab, badge }] = await Promise.all([params, searchParams]);
+  const active_tab = parseProfileTab(tab);
+  const result = await getPublicProfilePage(
+    user_id,
+    active_tab === "profile" ? parseBadgeParam(badge) : null,
+  );
   if (!result.ok) return <ErrorMessage message={result.error} />;
   if (!result.data) notFound();
-  return <PublicProfile page={result.data} tab={parseProfileTab(tab)} />;
+  return <PublicProfile page={result.data} tab={active_tab} />;
 }
