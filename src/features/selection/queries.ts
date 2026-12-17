@@ -280,8 +280,13 @@ export type ViewerProduct = {
   href: string;
 };
 
-/** İstemciye giden görünüm: kapaklar imzalı. */
+/**
+ * İstemciye giden görünüm: kapaklar imzalı. Başlık ve tarih de yoklamayla gelir; Yayında seçkide
+ * düzenleme sayfa yenilenmeden yansır (T-066 · AC-4.1.3-04).
+ */
 export type ViewerView = {
+  title: string;
+  event_date: string;
   phase: ViewerPhase;
   current_product: ViewerProduct | null;
   products: ViewerProduct[];
@@ -300,6 +305,8 @@ export async function to_viewer_view(viewer: SelectionViewer): Promise<ViewerVie
     href: SELECTION_GO_PATH(viewer.selection_id, p.product_id),
   });
   return {
+    title: viewer.title,
+    event_date: viewer.event_date,
     phase: viewer.phase,
     current_product: viewer.current_product ? to_view(viewer.current_product) : null,
     products: viewer.products.map(to_view),

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
+import { SelectionActivityLog } from "@/features/selection/components/SelectionActivityLog";
 import { SelectionDetail } from "@/features/selection/components/SelectionDetail";
 import { SelectionStats } from "@/features/selection/components/SelectionStats";
 import { StartPresentation } from "@/features/selection/components/StartPresentation";
@@ -83,13 +84,16 @@ async function Content({ params, searchParams }: Props) {
       sameTitle={sameTitle}
     />
   );
-  // Sunum (T-073) ve erişim istatistikleri (T-078): ayrı blok, okunan seçki ve ürünlerden.
+  // Sunum (T-073), erişim istatistikleri (T-078) ve işlem geçmişi (T-068 · AC-4.1.5-05): ayrı bloklar.
   return (
     <>
       {detail}
       <StartPresentation selection={selection.data} items={items.data} />
       <Suspense fallback={<LoadingBlock label="İstatistikler yükleniyor…" />}>
         <SelectionStats selection_id={id} />
+      </Suspense>
+      <Suspense fallback={<LoadingBlock label="İşlem geçmişi yükleniyor…" />}>
+        <SelectionActivityLog selection_id={id} />
       </Suspense>
     </>
   );

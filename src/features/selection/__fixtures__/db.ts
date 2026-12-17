@@ -19,11 +19,14 @@ type Chain = PromiseLike<DbResponse> & {
   select(columns: string): Chain;
   eq(column: string, value: unknown): Chain;
   in(column: string, values: unknown[]): Chain;
+  order(column: string, options?: { ascending?: boolean }): Chain;
+  limit(count: number): Chain;
   maybeSingle(): Promise<DbResponse>;
 };
 
 /**
- * `schema("marketplace").rpc(...)` ve `.from(...).select().eq().in()` zincirlerini taklit eder.
+ * `schema("marketplace").rpc(...)` ve `.from(...).select().eq().in().order().limit()` zincirlerini
+ * taklit eder.
  * Yanıt ad başına verilir (RPC ya da tablo adı); fonksiyon verilirse çağrıya göre üretilir.
  * `maybeSingle` dizinin ilk satırını döner (satır yoksa `null`).
  */
@@ -48,6 +51,14 @@ export function fake_db() {
       },
       in(column, values) {
         call.filters.push(["in", column, values]);
+        return c;
+      },
+      order(column, options) {
+        call.filters.push(["order", column, options]);
+        return c;
+      },
+      limit(count) {
+        call.filters.push(["limit", count]);
         return c;
       },
       async maybeSingle() {

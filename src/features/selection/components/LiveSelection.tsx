@@ -18,7 +18,6 @@ export const FETCH_TIMEOUT_MS = 2_500;
 
 type Props = {
   selection_id: string;
-  selection: { title: string; event_date: string };
   initial: { version: string; view: ViewerView };
 };
 
@@ -26,8 +25,9 @@ type Props = {
  * Canlı takip (AC-4.3.2-02/04): 2 sn'de bir sürümle (If-None-Match) sorar, değişiklik yoksa sunucu
  * gövdesiz 304 döner. Sekme gizliyken durur, görünür olunca hemen sorar. Hata ya da `offline`
  * olayında "Bağlantı yeniden kuruluyor" gösterir; ilk başarılı yanıtta güncel duruma eşitlenir.
+ * Başlık ve tarih de görünümle gelir (AC-4.1.3-04).
  */
-export function LiveSelection({ selection_id, selection, initial }: Props) {
+export function LiveSelection({ selection_id, initial }: Props) {
   const [view, set_view] = useState(initial.view);
   const [closed, set_closed] = useState<"unavailable" | "not_found" | null>(null);
   const [reconnecting, set_reconnecting] = useState(false);
@@ -103,5 +103,5 @@ export function LiveSelection({ selection_id, selection, initial }: Props) {
   }, [selection_id, initial.version]);
 
   if (closed) return <SelectionUnavailable kind={closed} />;
-  return <LiveSelectionView selection={selection} view={view} reconnecting={reconnecting} />;
+  return <LiveSelectionView view={view} reconnecting={reconnecting} />;
 }

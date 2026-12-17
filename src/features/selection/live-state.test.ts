@@ -38,7 +38,10 @@ describe("live_state_response", () => {
     expect(first.status).toBe(200);
     expect(etag).toBe(`"${VERSION}"`);
     expect(first.headers.get("Cache-Control")).toBe(LIVE_STATE_CACHE_CONTROL);
-    expect(await first.json()).toMatchObject({ kind: "found", view: { phase: "not_started" } });
+    expect(await first.json()).toMatchObject({
+      kind: "found",
+      view: { title: "Demo Day", event_date: "2026-12-14", phase: "not_started" },
+    });
 
     const second = await live_state_response(SELECTION_ID, etag);
     expect(second.status).toBe(304);
