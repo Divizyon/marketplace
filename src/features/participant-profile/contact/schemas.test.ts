@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { buildContactNotificationEmail } from "./email-templates";
 import {
   MESSAGE_MAX,
   parseBlockEmailForm,
@@ -37,6 +38,24 @@ describe("contact/schemas", () => {
         turnstile_token: "token-123",
       },
     });
+  });
+
+  it("strips CR/LF and control characters from sender_name so email subject stays single-line", () => {
+    const res = parseContactRequestForm(
+      buildForm({ sender_name: "  Ali\r\nVeli\t\u0000  Can\n  " }),
+    );
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    expect(res.data.sender_name).toBe("Ali Veli Can");
+
+    const email = buildContactNotificationEmail({
+      recipient_name: "Ayşe",
+      sender_name: res.data.sender_name,
+      sender_email: res.data.sender_email,
+      message: res.data.message,
+    });
+    expect(email.subject).toBe("Yeni iletişim isteği · Ali Veli Can");
+    expect(email.subject).not.toMatch(/[\r\n]/);
   });
 
   it("rejects missing turnstile token, invalid email, and message over 1000 chars", () => {

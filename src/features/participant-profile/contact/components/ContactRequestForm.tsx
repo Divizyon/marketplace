@@ -60,17 +60,18 @@ export function ContactRequestForm({
   const nameId = useId();
   const emailId = useId();
   const messageId = useId();
+  const trimmedSiteKey = site_key?.trim() ?? "";
+  const hasSiteKey = trimmedSiteKey.length > 0;
 
   useEffect(() => {
-    const trimmedKey = site_key?.trim();
-    if (!trimmedKey || !widgetRef.current) return;
+    if (!trimmedSiteKey || !widgetRef.current) return;
 
     let cancelled = false;
 
     const mountWidget = () => {
       if (cancelled || !widgetRef.current || !window.turnstile || widgetIdRef.current) return;
       widgetIdRef.current = window.turnstile.render(widgetRef.current, {
-        sitekey: trimmedKey,
+        sitekey: trimmedSiteKey,
         callback: (value) => setToken(value),
         "expired-callback": () => setToken(""),
         "error-callback": () => setToken(""),
@@ -102,7 +103,7 @@ export function ContactRequestForm({
         widgetIdRef.current = null;
       }
     };
-  }, [site_key]);
+  }, [trimmedSiteKey]);
 
   useEffect(() => {
     if (state.sent) {
@@ -189,10 +190,16 @@ export function ContactRequestForm({
           </p>
         </div>
 
-        <div ref={widgetRef} className={styles.turnstile} aria-label="Bot doğrulaması" />
+        {hasSiteKey ? (
+          <div ref={widgetRef} className={styles.turnstile} aria-label="Bot doğrulaması" />
+        ) : (
+          <Notice tone="info">
+            Bot doğrulaması şu an kullanılamıyor, daha sonra tekrar dene.
+          </Notice>
+        )}
 
         <div className={form.actions}>
-          <Button type="submit" disabled={pending}>
+          <Button type="submit" disabled={pending || !hasSiteKey}>
             {pending ? "Gönderiliyor…" : "İstek gönder"}
           </Button>
         </div>

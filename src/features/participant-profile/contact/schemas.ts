@@ -21,6 +21,18 @@ function readString(formData: FormData, key: string): string {
 }
 
 /**
+ * Gönderen adındaki CR/LF ve diğer kontrol karakterlerini boşlukla değiştirir, ardışık boşlukları
+ * tek boşluğa indirip kırpar (e-posta konu satırı enjeksiyonuna karşı).
+ */
+export function sanitizeSenderName(raw: string): string {
+  return raw
+    // eslint-disable-next-line no-control-regex -- CR/LF ve kontrol karakterlerini e-posta başlığına karşı temizler.
+    .replace(/[\r\n\u0000-\u001F\u007F]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/**
  * Ziyaretçi iletişim isteği form girdisini doğrular (T-115 · AC-7.2.3-02/03).
  * DB `send_contact_request` kurallarıyla birebir aynı sınırlar: ad 1–100, geçerli e-posta ≤254
  * (kırpılıp küçük harfe çevrilir), mesaj 1–1.000.
@@ -31,7 +43,7 @@ export function parseContactRequestForm(formData: FormData): Result<ParsedContac
     return fail("Geçersiz profil bilgisi.");
   }
 
-  const sender_name = readString(formData, "sender_name").trim();
+  const sender_name = sanitizeSenderName(readString(formData, "sender_name"));
   if (sender_name.length < 1 || sender_name.length > SENDER_NAME_MAX) {
     return fail(`Ad 1 ile ${SENDER_NAME_MAX} karakter arasında olmalı.`);
   }

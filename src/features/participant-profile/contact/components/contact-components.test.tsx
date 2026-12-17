@@ -24,7 +24,7 @@ describe("ContactRequestForm (T-115)", () => {
         recipient_id={RECIPIENT_ID}
         recipient_name="Ayşe Yılmaz"
         action={action}
-        site_key=""
+        site_key="test-site-key"
       />,
     );
 
@@ -37,6 +37,22 @@ describe("ContactRequestForm (T-115)", () => {
     await user.click(screen.getByRole("button", { name: "İstek gönder" }));
     expect(action).toHaveBeenCalledTimes(1);
     expect(await screen.findByText("İletişim isteğin gönderildi.")).toBeInTheDocument();
+  });
+
+  it("shows unavailable notice and disables submit when Turnstile site key is missing", () => {
+    render(
+      <ContactRequestForm
+        recipient_id={RECIPIENT_ID}
+        recipient_name="Ayşe Yılmaz"
+        action={vi.fn()}
+        site_key=""
+      />,
+    );
+
+    expect(
+      screen.getByText("Bot doğrulaması şu an kullanılamıyor, daha sonra tekrar dene."),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "İstek gönder" })).toBeDisabled();
   });
 });
 

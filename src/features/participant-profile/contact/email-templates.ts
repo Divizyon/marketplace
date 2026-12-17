@@ -1,3 +1,5 @@
+import { sanitizeSenderName } from "./schemas";
+
 /**
  * Gelen iletişim isteği e-posta şablonu (T-115 · AC-7.2.3-02).
  * Reply-To kullanılmaz; gönderenin adı, e-posta adresi ve mesajı düz metin gövdesinde yer alır.
@@ -14,6 +16,7 @@ export function buildContactNotificationEmail(input: ContactNotificationEmailInp
   subject: string;
   text: string;
 } {
+  const safeSenderName = sanitizeSenderName(input.sender_name);
   const greeting = input.recipient_name?.trim()
     ? `Merhaba ${input.recipient_name.trim()},`
     : "Merhaba,";
@@ -23,7 +26,7 @@ export function buildContactNotificationEmail(input: ContactNotificationEmailInp
     "",
     "Divizyon Marketplace profilin üzerinden yeni bir iletişim isteği aldın.",
     "",
-    `Gönderen: ${input.sender_name}`,
+    `Gönderen: ${safeSenderName}`,
     `E-posta: ${input.sender_email}`,
     "",
     "Mesaj:",
@@ -38,7 +41,7 @@ export function buildContactNotificationEmail(input: ContactNotificationEmailInp
   }
 
   return {
-    subject: `Yeni iletişim isteği · ${input.sender_name}`,
+    subject: `Yeni iletişim isteği · ${safeSenderName}`,
     text: lines.join("\n"),
   };
 }
