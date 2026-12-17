@@ -29,13 +29,13 @@ export function ProductChangeHistory({ history }: { history: ProductHistorySumma
           <p className={ui.small}>
             <strong>Ekleyen:</strong>{" "}
             {history.created_by
-              ? `${history.created_by.actor_name ?? history.created_by.actor_id} · ${formatHistoryDateTime(history.created_by.at)}`
+              ? `${history.created_by.actor_name ?? history.created_by.actor_id ?? "—"} · ${formatHistoryDateTime(history.created_by.at)}`
               : "—"}
           </p>
           <p className={ui.small}>
             <strong>Son düzenleyen:</strong>{" "}
             {history.last_edited_by
-              ? `${history.last_edited_by.actor_name ?? history.last_edited_by.actor_id} · ${formatHistoryDateTime(history.last_edited_by.at)}`
+              ? `${history.last_edited_by.actor_name ?? history.last_edited_by.actor_id ?? "—"} · ${formatHistoryDateTime(history.last_edited_by.at)}`
               : "—"}
           </p>
         </div>
@@ -48,7 +48,7 @@ export function ProductChangeHistory({ history }: { history: ProductHistorySumma
               <li key={entry.id} className={ui.stack}>
                 <p>
                   <strong>{entry.action_label}</strong> —{" "}
-                  <span>{entry.actor_name ?? entry.actor_id}</span> ·{" "}
+                  <span>{entry.actor_name ?? entry.actor_id ?? "—"}</span> ·{" "}
                   <span className={ui.muted}>{formatHistoryDateTime(entry.created_at)}</span>
                 </p>
                 {entry.action === "archived" && entry.reason ? (

@@ -1,55 +1,12 @@
+import { ACTIVITY_FIELD_LABELS, getActionLabel } from "./labels";
 import type { ProductFieldChange, ProductHistoryEntry, ProductHistorySummary } from "./types";
-
-const FIELD_LABELS: Record<string, string> = {
-  name: "Ad",
-  summary: "Özet",
-  description: "Açıklama",
-  category: "Kategori",
-  platform: "Platform",
-  source: "Kaynak",
-  slug: "Sayfa adresi",
-  partner_id: "Partner",
-  support_email: "Destek e-postası",
-  maturity: "Olgunluk seviyesi",
-  video_url: "Tanıtım videosu",
-  sprint_id: "Sprint",
-  period_id: "Dönem",
-  team_id: "Ekip",
-  technologies: "Teknolojiler",
-};
-
-const ACTION_LABELS: Record<string, string> = {
-  created: "Oluşturuldu",
-  submitted: "İncelemeye gönderildi",
-  withdrawn: "İncelemeden çekildi",
-  published: "Yayımlandı",
-  rejected: "Geri çevrildi",
-  unpublished: "Yayından kaldırıldı",
-  archived: "Arşivlendi",
-  unarchived: "Arşivden çıkarıldı",
-  deleted: "Silindi",
-  product_updated: "Ürün alanları güncellendi",
-  maturity_changed: "Olgunluk seviyesi değişti",
-  team_changed: "Ekip değişti",
-  sprint_changed: "Sprint değişti",
-  period_changed: "Dönem değişti",
-  past_period_changed: "Geçmiş dönem işareti değişti",
-  member_added: "Üye eklendi",
-  member_removed: "Üye çıkarıldı",
-  member_left: "Üye ayrıldı",
-  member_role_changed: "Üye rolü değişti",
-  ownership_transferred: "Yönetim devredildi",
-  ownership_transfer_reverted: "Yönetim devri geri alındı",
-  guest_member_added: "Hesapsız üye eklendi",
-  guest_member_updated: "Hesapsız üye güncellendi",
-  guest_member_removed: "Hesapsız üye çıkarıldı",
-  guest_member_visibility_changed: "Hesapsız üye görünürlüğü değişti",
-};
 
 export type RawActivityLogRow = {
   id: number;
   action: string;
-  actor_id: string;
+  actor_id: string | null;
+  actor_name?: string | null;
+  actor_is_masked?: boolean;
   details: unknown;
   created_at: string;
 };
@@ -75,7 +32,7 @@ function parseFieldChanges(action: string, details: unknown): ProductFieldChange
       if (!field) continue;
       result.push({
         field,
-        field_label: FIELD_LABELS[field] ?? field,
+        field_label: ACTIVITY_FIELD_LABELS[field] ?? field,
         from: formatValue(entry.from),
         to: formatValue(entry.to),
       });
@@ -89,7 +46,7 @@ function parseFieldChanges(action: string, details: unknown): ProductFieldChange
     return [
       {
         field,
-        field_label: FIELD_LABELS[field] ?? ACTION_LABELS[action] ?? field,
+        field_label: ACTIVITY_FIELD_LABELS[field] ?? getActionLabel(action),
         from: formatValue(obj.from),
         to: formatValue(obj.to),
       },
@@ -120,9 +77,15 @@ export function buildProductHistorySummary(
   const entries: ProductHistoryEntry[] = sorted.map((row) => ({
     id: row.id,
     action: row.action,
-    action_label: ACTION_LABELS[row.action] ?? row.action,
+    action_label: getActionLabel(row.action),
     actor_id: row.actor_id,
-    actor_name: actor_names.get(row.actor_id) ?? null,
+    actor_name:
+      row.actor_name !== undefined
+        ? row.actor_name
+        : row.actor_id
+          ? (actor_names.get(row.actor_id) ?? null)
+          : null,
+    actor_is_masked: row.actor_is_masked,
     created_at: row.created_at,
     changes: parseFieldChanges(row.action, row.details),
     reason: parseArchiveReason(row.action, row.details),
