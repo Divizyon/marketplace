@@ -1,12 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fail, ok, type Result } from "@/shared/result";
 import { load_showcase_grid } from "./grid-actions";
-import { listProductPeriods } from "./periods";
 import {
   fetchPublishedRows,
   listPublicCoverUrls,
-  listShowcaseFilterOptions,
+  listPublishedCoverKeys,
+  loadShowcaseDictionaries,
+  signPublicCoverUrls,
+  type CoverKeys,
   type PublishedRow,
+  type ShowcaseDictionaries,
 } from "./queries";
 import type { FilterOptions } from "./types";
 
@@ -16,15 +19,18 @@ vi.mock("./queries", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./queries")>()),
   fetchPublishedRows: vi.fn(),
   listPublicCoverUrls: vi.fn(),
-  listShowcaseFilterOptions: vi.fn(),
+  listPublishedCoverKeys: vi.fn(),
+  loadShowcaseDictionaries: vi.fn(),
+  signPublicCoverUrls: vi.fn(),
 }));
-vi.mock("./periods", () => ({ listProductPeriods: vi.fn() }));
 
 const rows = vi.mocked(fetchPublishedRows);
-const covers = vi.mocked(listPublicCoverUrls);
-const options = vi.mocked(listShowcaseFilterOptions);
-const periods = vi.mocked(listProductPeriods);
+const coverKeys = vi.mocked(listPublishedCoverKeys);
+const sign = vi.mocked(signPublicCoverUrls);
+const pageCovers = vi.mocked(listPublicCoverUrls);
+const dictionaries = vi.mocked(loadShowcaseDictionaries);
 const PERIOD = { name: "2026 Güz", href: "/?period=d1" };
+const KEYS: CoverKeys = new Map([["p1", "p1/kapak.webp"]]);
 
 const OPTIONS: FilterOptions = {
   category: [
@@ -37,6 +43,15 @@ const OPTIONS: FilterOptions = {
   technology: [],
   sprint: [],
   period: [],
+};
+
+const DICTIONARIES: ShowcaseDictionaries = {
+  options: OPTIONS,
+  // Sayfada olmayan ürünün dönemi yanıta girmez.
+  productPeriods: new Map([
+    ["p1", PERIOD],
+    ["baska", PERIOD],
+  ]),
 };
 
 const ROW: PublishedRow = {
@@ -61,23 +76,26 @@ function deferred<T>() {
 beforeEach(() => {
   vi.resetAllMocks();
   rows.mockResolvedValue(ok([ROW]));
-  covers.mockResolvedValue(ok(new Map([["p1", "https://imzali/kapak"]])));
-  periods.mockResolvedValue(ok(new Map([["p1", PERIOD]])));
-  options.mockResolvedValue(ok(OPTIONS));
+  coverKeys.mockResolvedValue(ok(KEYS));
+  sign.mockResolvedValue(new Map([["p1", "https://imzali/kapak"]]));
+  pageCovers.mockResolvedValue(ok(new Map([["p1", "https://imzali/yedek"]])));
+  dictionaries.mockResolvedValue(ok(DICTIONARIES));
 });
 
 describe("load_showcase_grid · hız (AC-3.4.2-02, TS-F3.4-012)", () => {
-  it("liste ve kapak sorguları sözlükleri beklemeden başlar", async () => {
-    const pending = deferred<Result<FilterOptions>>();
-    options.mockReturnValue(pending.promise);
+  it("liste, kapak anahtarları ve imza sözlükleri beklemeden çalışır", async () => {
+    const pending = deferred<Result<ShowcaseDictionaries>>();
+    dictionaries.mockReturnValue(pending.promise);
 
     const result = load_showcase_grid("q=QA&category=web");
-    await vi.waitFor(() => expect(covers).toHaveBeenCalledWith(["p1"]));
+    await vi.waitFor(() => expect(sign).toHaveBeenCalledWith(["p1"], KEYS));
     expect(rows).toHaveBeenCalledWith(expect.objectContaining({ q: "QA", category: ["web"] }));
+    expect(coverKeys).toHaveBeenCalledTimes(1);
 
-    pending.resolve(ok(OPTIONS));
+    pending.resolve(ok(DICTIONARIES));
     const loaded = await result;
     expect(rows).toHaveBeenCalledTimes(1);
+    expect(pageCovers).not.toHaveBeenCalled();
     expect(loaded).toEqual(
       ok({
         options: OPTIONS,
@@ -102,12 +120,25 @@ describe("load_showcase_grid · hız (AC-3.4.2-02, TS-F3.4-012)", () => {
     );
   });
 
+  it("kapak anahtarları liste sorgusunu beklemeden istenir", async () => {
+    const pending = deferred<Result<PublishedRow[]>>();
+    rows.mockReturnValue(pending.promise);
+
+    const result = load_showcase_grid("");
+    expect(coverKeys).toHaveBeenCalledTimes(1);
+
+    pending.resolve(ok([ROW]));
+    await result;
+  });
+
   it("bilinmeyen değer atılınca liste doğrulanmış seçimle yeniden sorgulanır", async () => {
     const loaded = await load_showcase_grid("category=web&category=yok");
 
     expect(rows).toHaveBeenCalledTimes(2);
     expect(rows).toHaveBeenLastCalledWith(expect.objectContaining({ category: ["web"] }));
     expect(loaded.ok && loaded.data.query.category).toEqual(["web"]);
+    // Yeniden sorguda kapak anahtarları tekrar okunmaz.
+    expect(coverKeys).toHaveBeenCalledTimes(1);
   });
 
   it("çok sayıda değer içeren adreste sözlük beklenir, liste bir kez sorgulanır", async () => {
@@ -120,37 +151,47 @@ describe("load_showcase_grid · hız (AC-3.4.2-02, TS-F3.4-012)", () => {
   });
 
   it("sözlük okunamazsa hata döner", async () => {
-    options.mockResolvedValue(fail("Filtreler şu an yüklenemiyor."));
+    dictionaries.mockResolvedValue(fail("Filtreler şu an yüklenemiyor."));
 
     await expect(load_showcase_grid("")).resolves.toEqual(fail("Filtreler şu an yüklenemiyor."));
   });
 
-  it("liste okunamazsa hata sonucu döner, kapak istenmez", async () => {
+  it("liste okunamazsa hata sonucu döner, kapak imzalanmaz, dönem boş", async () => {
     rows.mockResolvedValue(fail("Ürünler şu an yüklenemiyor."));
 
     const loaded = await load_showcase_grid("");
     expect(loaded.ok && loaded.data.result).toEqual(fail("Ürünler şu an yüklenemiyor."));
     expect(loaded.ok && loaded.data.covers).toEqual(new Map());
-    expect(covers).not.toHaveBeenCalled();
+    expect(sign).not.toHaveBeenCalled();
+    expect(pageCovers).not.toHaveBeenCalled();
     expect(loaded.ok && loaded.data.periods).toEqual(new Map());
-    expect(periods).not.toHaveBeenCalled();
   });
 
-  it("kapaklar okunamazsa liste yine döner, kapaklar boş", async () => {
-    covers.mockResolvedValue(fail("Kapak görselleri şu an yüklenemiyor."));
+  it("kapak ön okuması başarısızsa sayfadaki kapaklar ayrıca okunur", async () => {
+    coverKeys.mockResolvedValue(fail("Kapak ön okuması eksik kaldı."));
+
+    const loaded = await load_showcase_grid("");
+    expect(sign).not.toHaveBeenCalled();
+    expect(pageCovers).toHaveBeenCalledWith(["p1"]);
+    expect(loaded.ok && loaded.data.covers).toEqual(new Map([["p1", "https://imzali/yedek"]]));
+  });
+
+  it("kapaklar hiç okunamazsa liste yine döner, kapaklar boş", async () => {
+    coverKeys.mockResolvedValue(fail("Kapak görselleri şu an yüklenemiyor."));
+    pageCovers.mockResolvedValue(fail("Kapak görselleri şu an yüklenemiyor."));
 
     const loaded = await load_showcase_grid("");
     expect(loaded.ok && loaded.data.result.ok).toBe(true);
     expect(loaded.ok && loaded.data.covers).toEqual(new Map());
   });
 
-  it("dönemler sayfadaki ürünler için okunur (AC-6.3.3-01)", async () => {
-    await load_showcase_grid("");
-    expect(periods).toHaveBeenCalledWith(["p1"]);
+  it("dönemler sözlük okumasından, yalnız sayfadaki ürünler için gelir (AC-6.3.3-01)", async () => {
+    const loaded = await load_showcase_grid("");
+    expect(loaded.ok && loaded.data.periods).toEqual(new Map([["p1", PERIOD]]));
   });
 
-  it("dönemler okunamazsa liste yine döner, kartlar dönemsiz çizilir", async () => {
-    periods.mockResolvedValue(fail("Dönem bilgisi şu an okunamıyor."));
+  it("dönemi olmayan ürün dönemsiz çizilir", async () => {
+    dictionaries.mockResolvedValue(ok({ options: OPTIONS, productPeriods: new Map() }));
 
     const loaded = await load_showcase_grid("");
     expect(loaded.ok && loaded.data.result.ok).toBe(true);
