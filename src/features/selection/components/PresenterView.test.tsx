@@ -39,7 +39,7 @@ function state(overrides: Partial<PresentationState> = {}): PresentationState {
 
 function presenter_data(overrides: Partial<PresenterData> = {}): PresenterData {
   return {
-    selection: { id: "s1", title: "Demo Day" },
+    selection: { id: "s1", title: "Demo Day", status: "published" },
     deck: [
       { product_id: "p1", name: "Ürün 1", note: "Telefonu hazır tut." },
       { product_id: "p2", name: "Ürün 2", note: null },
@@ -47,6 +47,7 @@ function presenter_data(overrides: Partial<PresenterData> = {}): PresenterData {
     ],
     excluded: [],
     presentation: { state: state(), version: "v1", started_at: STARTED },
+    viewer_id: "u1",
     ...overrides,
   };
 }
@@ -73,6 +74,8 @@ const stage_data = (): StageData => ({
   blocked_reason: null,
   presentation: { state: state(), version: "v1", started_at: STARTED },
   selection_link: null,
+  viewer_id: "u1",
+  covers_withheld: false,
 });
 
 /** Sahne penceresinin yayını (sunucu görünümünü tek başına sınamak için). */

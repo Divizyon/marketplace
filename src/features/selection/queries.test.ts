@@ -14,17 +14,25 @@ import {
   viewer_item,
 } from "./__fixtures__/selection";
 
-const { db, requireProgramTeam } = vi.hoisted(() => ({
+const VIEWER_ID = "7e570000-0000-4000-8000-000000000001";
+const { db, requireProgramTeam, getSessionUser, request_headers } = vi.hoisted(() => ({
   db: { current: null as unknown },
+  request_headers: { current: {} as Record<string, string> },
   requireProgramTeam: vi.fn(),
+  getSessionUser: vi.fn(),
 }));
 vi.mock("server-only", () => ({}));
 vi.mock("next/server", () => ({ connection: async () => {} }));
 vi.mock("next/headers", () => ({
   headers: async () =>
-    new Headers({ host: "marketplace.divizyon.dev", "x-forwarded-proto": "https" }),
+    new Headers({
+      host: "marketplace.divizyon.dev",
+      "x-forwarded-proto": "https",
+      ...request_headers.current,
+    }),
 }));
 vi.mock("@/lib/auth/permissions", () => ({ requireProgramTeam }));
+vi.mock("@/lib/auth/session", () => ({ getSessionUser }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => db.current }));
 vi.mock("@/shared/product-images/signed-urls", () => ({
   signStorageKeys: async (_: unknown, keys: string[]) =>
@@ -44,6 +52,7 @@ beforeEach(() => {
   fake.reset();
   db.current = fake.client;
   requireProgramTeam.mockReset().mockResolvedValue(undefined);
+  getSessionUser.mockReset().mockResolvedValue({ id: VIEWER_ID });
   fake.rows("get_selection", [selection_row()]);
   fake.rows("list_selection_products", PRODUCT_ROWS);
   fake.rows("selection_products", CODE_ROWS);
@@ -67,6 +76,30 @@ describe("get_stage_data (US-4.2.3)", () => {
   it("seçki yoksa null döner", async () => {
     fake.rows("get_selection", []);
     expect(await get_stage_data(SELECTION_ID)).toEqual({ ok: true, data: null });
+  });
+
+  it("giriş yapan kullanıcıyı döner; oturum okunamazsa veri dönmez (T-107)", async () => {
+    const result = await get_stage_data(SELECTION_ID);
+    expect(result.ok && result.data?.viewer_id).toBe(VIEWER_ID);
+    getSessionUser.mockResolvedValue(null);
+    expect((await get_stage_data(SELECTION_ID)).ok).toBe(false);
+  });
+
+  it("SW kopyası isteğinde (x-presentation-warm) imzalı kapak adresi yanıta girmez; kapaklar önbellekten okunur", async () => {
+    const live = await get_stage_data(SELECTION_ID);
+    expect(live.ok && live.data?.covers_withheld).toBe(false);
+    expect(JSON.stringify(live)).toContain("token=");
+
+    request_headers.current = { "x-presentation-warm": "1" };
+    try {
+      const warm = await get_stage_data(SELECTION_ID);
+      if (!warm.ok || !warm.data) throw new Error("veri bekleniyordu");
+      expect(warm.data.covers_withheld).toBe(true);
+      expect(warm.data.deck.map((p) => p.cover_url)).toEqual([null, null, null]);
+      expect(JSON.stringify(warm)).not.toMatch(/token=|object\/sign/);
+    } finally {
+      request_headers.current = {};
+    }
   });
 
   it("vitrindeki ürünleri özet, ekip, olgunluk, kapak ve QR bağlantısıyla hazırlar; not taşımaz", async () => {
@@ -164,6 +197,13 @@ describe("get_presenter_data (US-4.2.4)", () => {
     expect(result.data.deck.map((p) => p.product_id)).not.toContain(HIDDEN);
     expect(result.data.excluded).toEqual(["Örnek ürün 4"]);
     expect(result.data.presentation.started_at).toBe(presentation_row().started_at);
+  });
+
+  it("yayın durumu ve giriş yapan kullanıcı döner (T-107: kayıtlar kullanıcıya bağlı)", async () => {
+    const result = await get_presenter_data(SELECTION_ID);
+    if (!result.ok || !result.data) throw new Error("veri bekleniyordu");
+    expect(result.data.selection.status).toBe("published");
+    expect(result.data.viewer_id).toBe(VIEWER_ID);
   });
 
   it("biçimsiz kimlikte ve olmayan seçkide null", async () => {

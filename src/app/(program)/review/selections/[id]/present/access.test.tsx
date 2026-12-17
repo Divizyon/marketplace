@@ -22,7 +22,7 @@ const { db, requireUser } = vi.hoisted(() => ({
 }));
 
 vi.mock("server-only", () => ({}));
-vi.mock("@/lib/auth/session", () => ({ requireUser }));
+vi.mock("@/lib/auth/session", () => ({ requireUser, getSessionUser: () => requireUser() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => db.current }));
 vi.mock("@/shared/product-images/signed-urls", () => ({ signStorageKeys: async () => new Map() }));
 vi.mock("@/lib/env", () => ({ env: {}, optionalServerEnv: () => ({}) }));
