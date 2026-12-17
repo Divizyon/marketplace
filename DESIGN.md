@@ -786,6 +786,11 @@ Yer tutucu deseni:
 Herkese açık katılımcı profili (`/participants/<id>`) Detay şablonundadır (T-111–T-113). Kurallar tasarımcının 17 Aralık 2026 kararıdır. Kod: `src/features/participant-profile/components/`.
 
 - **Bölüm sırası:** Dönemler → Öne çıkan → Yetkinlikler → Ürünler → Birlikte çalıştıkları. Rozetler süzdükleri listenin hemen üstündedir; rozete basınca sonuç hemen altında görünür. Gizlenen ya da verisi olmayan bölüm başlığıyla birlikte hiç çizilmez, boş başlık kalmaz.
+- **Öne çıkan (en fazla 3, AC-7.1.1-04):** [Vitrin (bento) ızgarası](#vitrin-bento-ızgarası-masaüstü) kalıbı; tasarımcı kararı, 17 Aralık 2026. Öne çıkanlar aşağıdaki "Ürünler" listesinde tekrar etmez.
+  - 3 ürün: `grid-template-columns: 2fr 1fr`; 1. kart iki satır kaplar (görsel en az 220px ve kartı doldurur, ad `--text-h2`), 2. ve 3. kart sağda üst üste (görsel 90px, özet gizli).
+  - 2 ürün: `1fr 1fr`, ikisi de büyük kart. 1 ürün: tek büyük kart, ızgaranın 2fr sütununda; tam genişliğe yayılmaz.
+  - 680px altında [Ürün ızgarası: mobil](#ürün-ızgarası-mobil) geçerlidir: 3 sütun, 1. kart 2×2.
+  - Kod: `PublicProfile.tsx` (`ProductList` · `featured`), `PublicProfile.module.css` (`.featured`, `data-count`).
 - **Yetkinlik rozetleri:**
   - Filtre işi gördükleri için **düğmedir**; [Rozet](#rozet) tablosundaki normal rozet tıklanmayan etiketler içindir (olgunluk etiketi gibi). Görünüm [Filtre](#filtre) bölümündeki hap düğmedir: `--radius-full`, `--color-card` zemin, `--text-small`. Seçili hâl: `--color-tint-solid` zemin, `--color-accent` halka, baştaki amber nokta ve 600 ağırlık. Ekran okuyucu için `aria-pressed`.
   - Metin "Frontend ×3": ad öne çıkar, "×3" `--color-text-muted` rengindedir.

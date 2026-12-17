@@ -104,7 +104,7 @@ function ProfileSections({ page }: { page: PublicProfilePage }) {
       {featured.length > 0 ? (
         <section aria-labelledby="profile-featured-title" className={layout.stack}>
           <h2 id="profile-featured-title">Öne çıkan</h2>
-          <ProductList items={featured} />
+          <ProductList items={featured} featured />
         </section>
       ) : null}
 
@@ -146,10 +146,25 @@ function ClearFilter({ href }: { href: string }) {
   );
 }
 
-/** Ortak ürün kartı değişmez: rol ve "Arşiv" rozeti kartın altındadır (koleksiyon kalıbı). */
-function ProductList({ items }: { items: readonly ProfileProductCard[] }) {
+/**
+ * Ortak ürün kartı değişmez: rol ve "Arşiv" rozeti kartın altındadır (koleksiyon kalıbı).
+ *
+ * `featured`: öne çıkanlar vitrin bento kalıbıyla dizilir (AC-7.1.1-04, tasarımcı kararı 17 Ara;
+ * DESIGN.md · Katılımcı profili). Düzen ürün sayısına göre CSS'tedir (`data-count`): 3 üründe ilk kart
+ * iki satır kaplar, 2 üründe ikisi de büyük, tek üründe büyük kart ızgaranın 2fr genişliğinde kalır.
+ */
+function ProductList({
+  items,
+  featured = false,
+}: {
+  items: readonly ProfileProductCard[];
+  featured?: boolean;
+}) {
   return (
-    <ul className={styles.grid}>
+    <ul
+      className={featured ? styles.featured : styles.grid}
+      data-count={featured ? items.length : undefined}
+    >
       {items.map((item) => (
         <li key={item.product_id} className={styles.item}>
           <ProductCard

@@ -81,6 +81,20 @@ describe("PublicProfile (T-111 · AC-7.1.1)", () => {
     expect(within(periods).getByText("2026 Bahar")).toBeInTheDocument();
   });
 
+  it("öne çıkanlar bento ızgarasında, sırasıyla ve ürün sayısını taşıyarak (AC-7.1.1-04)", () => {
+    render(<PublicProfile page={{ ...PAGE, featured: [card("f"), card("g"), card("h")] }} />);
+    const featured = screen.getByRole("region", { name: "Öne çıkan" });
+    const list = within(featured).getByRole("list");
+    expect(list).toHaveAttribute("data-count", "3");
+    expect(
+      within(list)
+        .getAllByRole("heading")
+        .map((h) => h.textContent),
+    ).toEqual(["Ürün f", "Ürün g", "Ürün h"]);
+    const products = screen.getByRole("region", { name: "Ürünler" });
+    expect(within(products).getByRole("list")).not.toHaveAttribute("data-count");
+  });
+
   it("öne çıkanlar ayrı bölümde; arşivlenen ürün sonda 'Arşiv' rozetiyle, rolüyle", () => {
     render(<PublicProfile page={PAGE} />);
     const featured = screen.getByRole("region", { name: "Öne çıkan" });
