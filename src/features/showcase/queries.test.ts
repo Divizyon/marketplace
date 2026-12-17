@@ -25,6 +25,12 @@ vi.mock("@/shared/product-images/signed-urls", () => ({
   signStorageKeys: (...args: unknown[]) => signStorageKeys(...args),
 }));
 
+// Profil fotoğrafı imzası (T-114); kendi testi shared/participant-profile'dadır.
+const signAvatarKeys = vi.fn();
+vi.mock("@/shared/participant-profile/avatar-urls", () => ({
+  signAvatarKeys: (...args: unknown[]) => signAvatarKeys(...args),
+}));
+
 // Liste RPC ile, ürün detayı ve kapak sorguları zincirlenebilir taklitle çalışır.
 const limit = vi.fn();
 const maybeSingle = vi.fn();
@@ -86,6 +92,7 @@ beforeEach(() => {
   vi.spyOn(console, "error").mockImplementation(() => {});
   query.not.mockResolvedValue({ data: [], error: null });
   listPeriods.mockResolvedValue({ ok: true, data: [] });
+  signAvatarKeys.mockResolvedValue(new Map());
 });
 
 afterEach(() => {
@@ -1018,23 +1025,45 @@ describe("listPublicProductLinks", () => {
   });
 });
 
-describe("listPublicProductMembers (AC-3.2.1-03, T-090 · AC-6.2.3-03)", () => {
-  it("public_product_members görünümünden rolü, profili açık üyenin adını ve izinli display_name'i okur", async () => {
+describe("listPublicProductMembers (AC-3.2.1-03, T-090 · AC-6.2.3-03, T-114 · AC-7.1.4)", () => {
+  const ADA = "00000000-0000-4000-8000-0000000000aa";
+  const CAN = "00000000-0000-4000-8000-0000000000bb";
+
+  it("rolü, profili açık üyenin adını, fotoğrafını ve başlığını, izinli display_name'i okur", async () => {
     query.order.mockResolvedValueOnce({
       data: [
-        { role_label: "Frontend", display_name: null },
-        { role_label: " Backend ", display_name: " Deniz Kaya " },
-        { role_label: null, display_name: null },
+        { role_label: "Frontend", display_name: null, avatar_url: null },
+        { role_label: " Backend ", display_name: " Deniz Kaya ", avatar_url: null },
+        { role_label: null, display_name: null, avatar_url: null },
         {
           role_label: "Tasarım",
           display_name: null,
-          profile_user_id: "00000000-0000-4000-8000-0000000000aa",
+          profile_user_id: ADA,
           name: " Ada ",
           surname: "Yılmaz",
+          avatar_url: `${ADA}/foto.jpg`,
+        },
+        {
+          role_label: "Backend",
+          display_name: null,
+          profile_user_id: CAN,
+          name: "Can",
+          surname: "Demir",
+          avatar_url: null,
         },
       ],
       error: null,
     });
+    (query.in as unknown as Mock).mockResolvedValueOnce({
+      data: [
+        { user_id: ADA, headline: " Ürün tasarımcısı " },
+        { user_id: CAN, headline: null },
+      ],
+      error: null,
+    });
+    signAvatarKeys.mockResolvedValueOnce(
+      new Map([[`${ADA}/foto.jpg`, "https://example.invalid/ada"]]),
+    );
 
     await expect(listPublicProductMembers(PRODUCT_ID)).resolves.toEqual({
       ok: true,
@@ -1043,19 +1072,87 @@ describe("listPublicProductMembers (AC-3.2.1-03, T-090 · AC-6.2.3-03)", () => {
         { name: "Deniz Kaya", project_role_label: "Backend" },
         { name: null, project_role_label: null },
         {
-          user_id: "00000000-0000-4000-8000-0000000000aa",
-          profile_href: "/participants/00000000-0000-4000-8000-0000000000aa",
+          user_id: ADA,
+          profile_href: `/participants/${ADA}`,
+          photo_url: "https://example.invalid/ada",
+          headline: "Ürün tasarımcısı",
+          name: "Ada Yılmaz",
+          project_role_label: "Tasarım",
+        },
+        {
+          user_id: CAN,
+          profile_href: `/participants/${CAN}`,
+          photo_url: null,
+          headline: null,
+          name: "Can Demir",
+          project_role_label: "Backend",
+        },
+      ],
+    });
+    expect(schema).toHaveBeenCalledWith("marketplace");
+    expect(from).toHaveBeenNthCalledWith(1, "public_product_members");
+    expect(query.select).toHaveBeenNthCalledWith(
+      1,
+      "role_label, display_name, profile_user_id, name, surname, avatar_url",
+    );
+    expect(query.eq).toHaveBeenCalledExactlyOnceWith("product_id", PRODUCT_ID);
+    // Başlık yalnız profili açık üyeler için okunur; fotoğraf yalnız onların anahtarıyla imzalanır.
+    expect(from).toHaveBeenNthCalledWith(2, "public_profiles");
+    expect(query.select).toHaveBeenNthCalledWith(2, "user_id, headline");
+    expect(query.in).toHaveBeenCalledExactlyOnceWith("user_id", [ADA, CAN]);
+    expect(signAvatarKeys).toHaveBeenCalledExactlyOnceWith(expect.anything(), [`${ADA}/foto.jpg`]);
+  });
+
+  it("profili açık üye yoksa public_profiles okunmaz", async () => {
+    query.order.mockResolvedValueOnce({
+      data: [{ role_label: "Frontend", display_name: null, avatar_url: null }],
+      error: null,
+    });
+
+    await expect(listPublicProductMembers(PRODUCT_ID)).resolves.toEqual({
+      ok: true,
+      data: [{ name: null, project_role_label: "Frontend" }],
+    });
+    expect(from).toHaveBeenCalledExactlyOnceWith("public_product_members");
+    expect(signAvatarKeys).toHaveBeenCalledExactlyOnceWith(expect.anything(), []);
+  });
+
+  it("başlık okunamazsa üye yine bağlantılı gelir, başlık boş kalır", async () => {
+    query.order.mockResolvedValueOnce({
+      data: [
+        {
+          role_label: "Tasarım",
+          display_name: null,
+          profile_user_id: ADA,
+          name: "Ada",
+          surname: "Yılmaz",
+          avatar_url: null,
+        },
+      ],
+      error: null,
+    });
+    (query.in as unknown as Mock).mockResolvedValueOnce({
+      data: null,
+      error: { message: "permission denied" },
+    });
+
+    await expect(listPublicProductMembers(PRODUCT_ID)).resolves.toEqual({
+      ok: true,
+      data: [
+        {
+          user_id: ADA,
+          profile_href: `/participants/${ADA}`,
+          photo_url: null,
+          headline: null,
           name: "Ada Yılmaz",
           project_role_label: "Tasarım",
         },
       ],
     });
-    expect(schema).toHaveBeenCalledWith("marketplace");
-    expect(from).toHaveBeenCalledExactlyOnceWith("public_product_members");
-    expect(query.select).toHaveBeenCalledExactlyOnceWith(
-      "role_label, display_name, profile_user_id, name, surname",
+    expect(console.error).toHaveBeenCalledWith(
+      "[showcase] public_profiles headline:",
+      "permission denied",
     );
-    expect(query.eq).toHaveBeenCalledExactlyOnceWith("product_id", PRODUCT_ID);
   });
 
   it("okuma hatasında veritabanı ayrıntısı olmadan genel hata döndürür", async () => {

@@ -8,6 +8,7 @@ import type {
   ProductDetailMember,
 } from "@/shared/product-detail/ProductDetail";
 import { signStorageKeys } from "@/shared/product-images/signed-urls";
+import { signAvatarKeys } from "@/shared/participant-profile/avatar-urls";
 import { participantProfilePath } from "@/shared/participant-profile/paths";
 import { checkHttpsUrl, LINK_TYPES, type LinkType } from "@/shared/product-rules/links";
 import { fail, ok, type Result } from "@/shared/result";
@@ -631,19 +632,23 @@ export async function listPublicProductLinks(productId: string): Promise<Result<
 }
 
 /**
- * Ürün ekibi (AC-3.2.1-03, T-090 · AC-6.2.3-03): yalnızca `public_product_members` görünümünden
- * okunur. Profil gizliliğini görünüm uygular (Veri · profil-gizlilik.md, #155): `profile_user_id`, `name`
- * ve `surname` yalnız profili açık ve o üründe adını gizlememiş üyede dolu gelir; diğer hesaplı üyeler
- * "Ekip üyesi · rol" olarak kalır. Profili açık üyenin adı profil sayfasına bağlanır (`profile_href`).
+ * Ürün ekibi (AC-3.2.1-03, T-090 · AC-6.2.3-03, T-114 · AC-7.1.4): yalnızca `public_product_members`
+ * görünümünden okunur. Profil gizliliğini ve pasif hesabı görünüm uygular (#255, #282):
+ * `profile_user_id`, `name`, `surname` ve `avatar_url` yalnız profili açık, hesabı etkin ve o üründe
+ * adını gizlememiş üyede dolu gelir; diğer hesaplı üyeler ve hesapsız üyeler "Ekip üyesi · rol"
+ * olarak kalır. Uygulamada ayrıca süzülmez.
+ *
+ * Profili açık üyenin adı profil sayfasına bağlanır (`profile_href`). Fotoğrafı ziyaretçi adına
+ * imzalanır (`signAvatarKeys`, #283); imza alınamazsa baş harfler çizilir. Önizleme kartının başlığı
+ * (headline) `public_profiles`'tan yalnız bu üyeler için okunur; okunamazsa kart başlıksız açılır.
  * Hesapsız üyede ad yalnız T-090 izni açıksa `display_name`'den gelir, bağlantısı yoktur.
  */
-type PublicMemberRow = {
-  role_label: string | null;
-  display_name?: string | null;
-  profile_user_id?: string | null;
-  name?: string | null;
-  surname?: string | null;
-};
+type PublicMemberRow = Pick<
+  Database["marketplace"]["Views"]["public_product_members"]["Row"],
+  "role_label" | "display_name" | "profile_user_id" | "name" | "surname" | "avatar_url"
+>;
+
+const MEMBER_COLUMNS = "role_label, display_name, profile_user_id, name, surname, avatar_url";
 
 /** Profili açık üyenin ad-soyadı, yoksa hesapsız üyenin izinli adı; ikisi de yoksa `null`. */
 function memberName({ name, surname, display_name }: PublicMemberRow): string | null {
@@ -658,22 +663,10 @@ export async function listPublicProductMembers(
   productId: string,
 ): Promise<Result<ProductDetailMember[]>> {
   const supabase = await createClient();
-  const { data, error } = await (
-    supabase.schema("marketplace").from("public_product_members") as unknown as {
-      select: (columns: string) => {
-        eq: (
-          column: string,
-          value: string,
-        ) => {
-          order: (
-            column: string,
-            options: { nullsFirst: boolean },
-          ) => Promise<{ data: PublicMemberRow[] | null; error: { message: string } | null }>;
-        };
-      };
-    }
-  )
-    .select("role_label, display_name, profile_user_id, name, surname")
+  const db = supabase.schema("marketplace");
+  const { data, error } = await db
+    .from("public_product_members")
+    .select(MEMBER_COLUMNS)
     .eq("product_id", productId)
     .order("role_label", { nullsFirst: false });
 
@@ -682,12 +675,36 @@ export async function listPublicProductMembers(
     return fail("Ürün ekibi şu an yüklenemiyor.");
   }
 
+  const rows: PublicMemberRow[] = data ?? [];
+  const linked = rows.filter((row) => row.profile_user_id);
+  const profile_ids = [...new Set(linked.map((row) => row.profile_user_id as string))];
+  const [headlines_res, photos] = await Promise.all([
+    profile_ids.length > 0
+      ? db.from("public_profiles").select("user_id, headline").in("user_id", profile_ids)
+      : Promise.resolve({ data: [], error: null }),
+    signAvatarKeys(
+      supabase,
+      linked.flatMap((row) => (row.avatar_url ? [row.avatar_url] : [])),
+    ),
+  ]);
+  // Başlık süstür: okunamazsa kart başlıksız açılır, hata loglanır.
+  if (headlines_res.error) {
+    console.error("[showcase] public_profiles headline:", headlines_res.error.message);
+  }
+  const headlines = new Map(
+    (headlines_res.data ?? []).flatMap(({ user_id, headline }) =>
+      user_id && headline?.trim() ? [[user_id, headline.trim()] as const] : [],
+    ),
+  );
+
   return ok(
-    (data ?? []).map((row) => ({
+    rows.map((row) => ({
       ...(row.profile_user_id
         ? {
             user_id: row.profile_user_id,
             profile_href: participantProfilePath(row.profile_user_id),
+            photo_url: row.avatar_url ? (photos.get(row.avatar_url) ?? null) : null,
+            headline: headlines.get(row.profile_user_id) ?? null,
           }
         : {}),
       name: memberName(row),

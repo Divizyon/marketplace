@@ -1,0 +1,235 @@
+"use client";
+
+import Link from "next/link";
+import {
+  type CSSProperties,
+  type FocusEvent,
+  type KeyboardEvent,
+  type PointerEvent,
+  type ReactNode,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
+import { buttonClass } from "@/shared/ui/Button";
+import styles from "./MemberPreview.module.css";
+
+/** Fareyle üzerine gelince açılma ve ayrılınca kapanma gecikmesi (tasarımcı kararı, 17 Ara). */
+export const PREVIEW_OPEN_DELAY_MS = 300;
+export const PREVIEW_CLOSE_DELAY_MS = 150;
+export const PROFILE_LINK_TEXT = "Profili gör";
+
+/** Kartın ekran kenarına en az uzaklığı. */
+const EDGE_GAP_PX = 8;
+
+type AvatarProps = {
+  /** İmzalı fotoğraf adresi; yoksa ya da yüklenemezse baş harfler çizilir. */
+  src: string | null;
+  initials: string;
+  /** Baş harf zemininin oranı (DESIGN.md · Avatar ve katılımcı). */
+  avatar_mix: string;
+  className?: string;
+};
+
+/**
+ * Ekip üyesi avatarı (T-114 · AC-7.1.4): fotoğraf varsa fotoğraf, yoksa baş harfler. İmzalı adresin
+ * süresi dolarsa ya da dosya silinmişse baş harflere döner. Ad yanında yazılı olduğu için süstür.
+ */
+export function MemberAvatar({ src, initials, avatar_mix, className }: AvatarProps) {
+  const [failed, setFailed] = useState(false);
+  const ref = useRef<HTMLImageElement>(null);
+
+  useEffect(() => {
+    const img = ref.current;
+    if (img?.complete && img.naturalWidth === 0) setFailed(true);
+  }, []);
+
+  return (
+    <span
+      className={className}
+      aria-hidden="true"
+      style={{ "--avatar-mix": avatar_mix } as CSSProperties}
+    >
+      {src && !failed ? (
+        // İmzalı URL kısa ömürlü ve dış kaynaklı: next/image optimizasyonu kullanılmaz.
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          ref={ref}
+          src={src}
+          alt=""
+          loading="lazy"
+          className={styles.photo}
+          data-testid="member-photo"
+          onError={() => setFailed(true)}
+        />
+      ) : (
+        initials
+      )}
+    </span>
+  );
+}
+
+type PreviewProps = {
+  href: string;
+  name: string;
+  headline: string | null;
+  photo_url: string | null;
+  initials: string;
+  avatar_mix: string;
+  /** Satırın kapsayıcısı (avatar, ad bağlantısı ve rol); fare ve odak burada izlenir. */
+  className?: string;
+  children: ReactNode;
+};
+
+type Placement = { above: boolean; shift: number };
+
+/**
+ * Ürün detayındaki ekip üyesi önizleme kartı (T-114 · AC-7.1.4-02). Tasarımcı kararı (17 Ara):
+ * DESIGN.md · Katılımcı popup'ı görünümü; 48px fotoğraf ya da baş harfler, ad, başlık ve "Profili gör".
+ *
+ * - Fare: üzerine gelince 300ms sonra açılır, ayrılınca 150ms sonra kapanır; kartın üzerinde açık kalır.
+ * - Klavye: odak satıra gelince hemen açılır, Esc kapatır; odak satırdan çıkınca kapanır.
+ * - Dokunmatik: kart açılmaz, dokunma ad bağlantısıyla doğrudan profile gider.
+ * - Konum: satırın altında; altta yer yoksa üstünde. Yatayda ekran kenarına taşmaz.
+ *
+ * Yalnız profili açık üyede kullanılır; kapalı profil, hesapsız ve pasif üye "Ekip üyesi · rol" kalır
+ * (karar görünümdedir, çağıran yalnız `profile_href` olan üyeyi sarar).
+ */
+export function MemberPreview({
+  href,
+  name,
+  headline,
+  photo_url,
+  initials,
+  avatar_mix,
+  className,
+  children,
+}: PreviewProps) {
+  const [open, setOpen] = useState(false);
+  const [placement, setPlacement] = useState<Placement>({ above: false, shift: 0 });
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pointer_pressed = useRef(false);
+  const root = useRef<HTMLDivElement>(null);
+  const card = useRef<HTMLDivElement>(null);
+  const card_id = useId();
+
+  function clearTimer() {
+    if (timer.current !== null) clearTimeout(timer.current);
+    timer.current = null;
+  }
+
+  function schedule(next: boolean, delay: number) {
+    clearTimer();
+    timer.current = setTimeout(() => {
+      timer.current = null;
+      setOpen(next);
+    }, delay);
+  }
+
+  useEffect(() => clearTimer, []);
+
+  useLayoutEffect(() => {
+    if (!open || !root.current || !card.current) return;
+    const row = root.current.getBoundingClientRect();
+    const height = card.current.offsetHeight;
+    const width = card.current.offsetWidth;
+    const below = window.innerHeight - row.bottom;
+    const above = below < height + EDGE_GAP_PX && row.top > height + EDGE_GAP_PX;
+    let shift = 0;
+    const right = row.left + width;
+    const max_right = document.documentElement.clientWidth - EDGE_GAP_PX;
+    if (right > max_right) shift = max_right - right;
+    if (row.left + shift < EDGE_GAP_PX) shift = EDGE_GAP_PX - row.left;
+    setPlacement({ above, shift: Math.round(shift) });
+  }, [open]);
+
+  function onPointerEnter(event: PointerEvent) {
+    if (event.pointerType !== "mouse") return;
+    schedule(true, PREVIEW_OPEN_DELAY_MS);
+  }
+
+  function onPointerLeave(event: PointerEvent) {
+    if (event.pointerType !== "mouse") return;
+    schedule(false, PREVIEW_CLOSE_DELAY_MS);
+  }
+
+  function onPointerDown() {
+    // Dokunma ya da tıklamayla gelen odak kartı açmaz; yalnız klavye odağı açar.
+    pointer_pressed.current = true;
+  }
+
+  function onFocus() {
+    if (pointer_pressed.current) {
+      pointer_pressed.current = false;
+      return;
+    }
+    clearTimer();
+    setOpen(true);
+  }
+
+  function onBlur(event: FocusEvent) {
+    if (root.current?.contains(event.relatedTarget as Node | null)) return;
+    clearTimer();
+    setOpen(false);
+  }
+
+  function onKeyDown(event: KeyboardEvent) {
+    if (event.key !== "Escape" || !open) return;
+    event.stopPropagation();
+    clearTimer();
+    // Odak karttaki bağlantıdaysa satırdaki ad bağlantısına döner; bu odak kartı yeniden açmaz.
+    if (card.current?.contains(document.activeElement)) {
+      pointer_pressed.current = true;
+      root.current?.querySelector<HTMLAnchorElement>("a")?.focus();
+      pointer_pressed.current = false;
+    }
+    setOpen(false);
+  }
+
+  return (
+    <div
+      ref={root}
+      className={className}
+      data-preview-open={open ? "" : undefined}
+      onPointerEnter={onPointerEnter}
+      onPointerLeave={onPointerLeave}
+      onPointerDown={onPointerDown}
+      onFocus={onFocus}
+      onBlur={onBlur}
+      onKeyDown={onKeyDown}
+    >
+      {children}
+      {open ? (
+        <div
+          ref={card}
+          id={card_id}
+          role="group"
+          aria-label={name}
+          className={placement.above ? `${styles.card} ${styles.above}` : styles.card}
+          style={{ "--preview-shift": `${placement.shift}px` } as CSSProperties}
+          data-testid="member-preview"
+        >
+          <div className={styles.head}>
+            <MemberAvatar
+              src={photo_url}
+              initials={initials}
+              avatar_mix={avatar_mix}
+              className={styles.avatar}
+            />
+            <div className={styles.text}>
+              <p className={styles.name}>{name}</p>
+              {headline ? <p className={styles.headline}>{headline}</p> : null}
+            </div>
+          </div>
+          <div>
+            <Link href={href} className={buttonClass({ variant: "text" })}>
+              {PROFILE_LINK_TEXT}
+            </Link>
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}

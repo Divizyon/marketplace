@@ -782,7 +782,13 @@ Yer tutucu deseni:
 - **Avatar:** Daire (`--radius-full`), 34px; baş harfler (en fazla 2) `--text-caption` 600, `--color-text`. Zemin: `color-mix(in srgb, var(--color-accent) <oran>, var(--color-card))`. Oran kişiye göre %18–46 arasından sabit seçilir (kişi kimliğinden türetilir, her yerde aynı kalır).
 - **Avatar yığını (kartta):** 26px, birbirinin üstüne −7px, her birinin çevresinde 2px `--color-card` halka; 3'ten fazlaysa "+n".
 - **Katılımcı kartı (ürün detayında):** Avatar + ad (600) + rol (`--text-caption`, ikincil). Zemin `--color-card`, kenarlık, `calc(var(--radius) + 6px)`, min-height 46px, sol iç boşluk 12px. Hover ve açıkken kenarlık `--color-brand` + Carbon.
-- **Şimdilik (T-096):** Katılımcı kartları yalnızca avatar, ad ve rolle gösterilir; popup yok. Kullanıcının kendi GitHub bağlantısını eklemesi için önce user story gerekir.
+- **Şimdilik (T-096):** Katılımcı kartları yalnızca avatar, ad ve rolle gösterilir; tıklamayla açılan popup yok. Kullanıcının kendi GitHub bağlantısını eklemesi için önce user story gerekir.
+- **Ekip üyesi önizleme kartı (T-114 · AC-7.1.4, tasarımcı kararı 17 Aralık 2026):** Yalnız profili açık üyede. Avatarda fotoğraf (yoksa baş harfler), ad profile giden bağlantı; kart hover'da ve önizleme açıkken kenarlık `--color-brand` + Carbon, Carbon için sol iç boşluk 16px. Kapalı profilde, hesapsız ya da pasif üyede kart ve bağlantı yok: "Ekip üyesi · rol".
+  - Görünüm: aşağıdaki Katılımcı popup'ı ile aynı (`--color-panel`, kenarlık, `--radius-lg`, `--shadow-popover`, iç boşluk `--space-4`, en fazla 330px). İçerik: 48px fotoğraf ya da baş harfler → ad (600) → başlık (headline, `--text-small`, ikincil) → "Profili gör" metin butonu. Kapat (×) yoktur.
+  - Açılma: fareyle üzerine gelince 300ms sonra, ayrılınca 150ms sonra kapanır; kartın üzerindeyken açık kalır. Klavye odağında hemen açılır, Esc kapatır (odak ad bağlantısına döner). Dokunmatik cihazda açılmaz; dokunma doğrudan profile gider.
+  - Konum: kartın altında; altta yer yoksa üstünde. Ekran kenarına taşmaz (en az 8px).
+  - Hareket: yalnızca `--duration-fast` ile solma; `prefers-reduced-motion` açıksa animasyon yok.
+  - Kod: `src/shared/participant-profile/MemberPreview.tsx`.
 - **Katılımcı popup'ı:** Karta basınca kartın altında açılır; genişlik en fazla 330px, taşarsa sola kayar. Zemin `--color-panel`, kenarlık, `--radius-lg`, `--shadow-popover`, iç boşluk `--space-4`.
   - İçerik sırası: büyük avatar (48px) + ad + rol + kapat (×) → kısa açıklama → "Dahil olduğu ürünler" (rozet görünümünde, tıklanınca o ürüne gider) → GitHub ve diğer profil bağlantıları.
   - `role="dialog"` ve `aria-label` (kişinin adı); butonda `aria-haspopup="dialog"` ve `aria-expanded`. Açılınca odak kapat butonuna gider; Esc ve dışarı tıklama kapatır, odak karta döner.
