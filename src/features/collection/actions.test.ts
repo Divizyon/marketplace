@@ -223,6 +223,8 @@ describe("update_collection", () => {
     fake.reply("collections.update", { data: { updated_at: "yeni" } });
     await update_collection({}, edit({ kind: "theme", sprint_id: "4" }));
     expect(fake.calls_to("collections.update")[0].payload).toMatchObject({ sprint_id: 4 });
+    // Tür veritabanında kilitli (T-136): güncelleme isteği türü hiç göndermez.
+    expect(fake.calls_to("collections.update")[0].payload).not.toHaveProperty("kind");
     // Değişmeyen sprint yeniden aranmaz.
     expect(queries.source_exists).not.toHaveBeenCalled();
   });
