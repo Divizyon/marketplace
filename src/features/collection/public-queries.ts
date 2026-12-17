@@ -5,6 +5,7 @@ import { signStorageKeys } from "@/shared/product-images/signed-urls";
 import { MATURITY_LABELS, type Maturity } from "@/shared/product-status";
 import { fail, ok, type Result } from "@/shared/result";
 import { read_color_theme } from "./color-theme";
+import { sign_collection_covers } from "./cover-upload";
 import type { CollectionSummaryData } from "./components/CollectionSummary";
 import { parse_collection_query, parse_search, type RawParams } from "./public-filters";
 import {
@@ -47,12 +48,18 @@ export const get_public_collection = cache(
     const { data, error } = await supabase
       .schema("marketplace")
       .from("public_collections")
-      .select("id, slug, title, description, story_markdown, color_theme, kind, allow_embed")
+      .select(
+        "id, slug, title, description, story_markdown, color_theme, kind, allow_embed, cover_path",
+      )
       .eq("slug", slug)
       .maybeSingle();
     if (error) return read_failure("public_collections", error);
     // Görünüm kolonları tiplerde null olabilir; tabloda bu alanlar zorunludur.
     if (!data?.id || !data.slug || !data.title || !data.kind) return ok(null);
+    // Görünüm yalnız yayındaki koleksiyonu döndürür; kapağını ziyaretçi okuyabilir.
+    const cover_url = data.cover_path
+      ? ((await sign_collection_covers(supabase, [data.cover_path])).get(data.cover_path) ?? null)
+      : null;
     return ok({
       id: data.id,
       slug: data.slug,
@@ -62,6 +69,7 @@ export const get_public_collection = cache(
       color_theme: read_color_theme(data.color_theme),
       kind: data.kind,
       allow_embed: data.allow_embed === true,
+      cover_url,
     });
   },
 );

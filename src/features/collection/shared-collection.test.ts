@@ -29,7 +29,12 @@ vi.mock("@/lib/supabase/server", () => ({
   }),
 }));
 
-import { get_shared_collection, list_shared_products } from "./shared-collection";
+import { COLLECTION_COVER_BUCKET } from "./cover-rules";
+import {
+  get_shared_collection,
+  list_shared_products,
+  read_collection_cover_data,
+} from "./shared-collection";
 
 const [A, B, C] = ["1", "2", "3"].map((n) => `00000000-0000-4000-8000-00000000000${n}`);
 const row = (id: string, extra = {}) => ({
@@ -132,5 +137,13 @@ describe("get_shared_collection", () => {
       error: null,
     };
     expect(await get_shared_collection("saglik")).toMatchObject({ data: { allow_embed: false } });
+  });
+});
+
+describe("read_collection_cover_data (AC-8.2.3-01)", () => {
+  it("koleksiyon kapağını kendi bucket'ından imzalar; imzalanamazsa null", async () => {
+    sign.mockResolvedValue(new Map([["k/kapak.jpg", null]]));
+    expect(await read_collection_cover_data("k/kapak.jpg")).toBeNull();
+    expect(sign).toHaveBeenCalledWith(expect.anything(), ["k/kapak.jpg"], COLLECTION_COVER_BUCKET);
   });
 });

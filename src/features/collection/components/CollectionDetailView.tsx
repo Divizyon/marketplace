@@ -12,8 +12,9 @@ import {
   type CollectionProduct,
   type SourceOption,
 } from "../types";
-import { SAME_TITLE_SAVED_WARNING } from "../warnings";
+import { COVER_FAILED_WARNING, SAME_TITLE_SAVED_WARNING } from "../warnings";
 import { CollectionAutomaticProducts } from "./CollectionAutomaticProducts";
+import { CollectionCoverField } from "./CollectionCoverField";
 import { CollectionEmbedPermission } from "./CollectionEmbedPermission";
 import { CollectionForm } from "./CollectionForm";
 import { CollectionPublicationBadges } from "./CollectionList";
@@ -33,6 +34,8 @@ type Props = {
   periods: readonly SourceOption[];
   /** Oluşturmadan sonra gelen aynı başlık uyarısı (AC-8.1.1-04). */
   same_title: boolean;
+  /** Kapakla oluşturuldu ama kapak yüklenemedi (AC-8.1.1-01). */
+  cover_failed?: boolean;
   /** "İstatistikler" bölümü (T-132); kendi okuması olduğu için sayfadan verilir. */
   stats?: ReactNode;
 };
@@ -50,6 +53,7 @@ export function CollectionDetailView({
   sprints,
   periods,
   same_title,
+  cover_failed = false,
   stats,
 }: Props) {
   const today = istanbulToday();
@@ -63,6 +67,7 @@ export function CollectionDetailView({
           <CollectionPublicationBadges collection={collection} today={today} />
         </ul>
         {same_title ? <Notice tone="info" role="status" title={SAME_TITLE_SAVED_WARNING} /> : null}
+        {cover_failed ? <Notice tone="error" title={COVER_FAILED_WARNING} /> : null}
         <CollectionStatusActions
           collection={collection}
           product_count={(smart?.contents ?? contents).items.length}
@@ -90,6 +95,12 @@ export function CollectionDetailView({
           periods={periods}
         />
       </section>
+
+      <CollectionCoverField
+        collection_id={collection.id}
+        updated_at={collection.updated_at}
+        initial_cover={collection.cover}
+      />
 
       {collection.kind === "theme" ? (
         <CollectionProductsEditor

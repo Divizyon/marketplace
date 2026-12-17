@@ -324,6 +324,14 @@ grid-template-columns: repeat(3, minmax(0, 1fr));   1. kart: grid-column: span 2
 - Mobil: tek sütun, tam kart; küratör notu üç sütunlu ızgarada okunmaz (AC-8.2.1-02, PO kararı 16 Ara 2026).
 - Aynı mobil düzen öne çıkan koleksiyonun ilk ürünlerinde, "Tümünü gör" listesinde ve ürün sayfasındaki "Bu koleksiyondaki diğer ürünler"de de geçerlidir. Ana sayfadaki "Koleksiyonlar" şeridi yatay kayar (AC-8.2.2-02).
 
+### Koleksiyon kapağı
+
+- 16:9, en az 1280×720; Program Ekibi seçtiği alanı kırpar (ekip kapağıyla aynı kural).
+- Koleksiyon kartında ve öne çıkan alanda yer tutucunun (desen ve ilk harf) yerine geçer, kutuyu `object-fit: cover` ile doldurur. Kapak yoksa yer tutucu kalır.
+- Koleksiyon sayfasında breadcrumb'ın altında, başlığın üstünde; ekip sayfasının kapağıyla aynı ölçüde (tam genişlik, en fazla 320px yükseklik, `--radius`).
+- Paylaşım kartında ilk ürünlerin kapakları yerine tek ve daha büyük çizilir (480×270).
+- Kapak süstür: `alt` boştur, başlık hemen yanında yazar.
+
 ### Koleksiyon renk teması
 
 - Seçenekler [§2](#2-tema-açık-koyu-sistem)'deki iki temadır: **Açık** (`light`) ve **Koyu** (`dark`). Seçilmezse koleksiyon ziyaretçinin kendi temasıyla görünür.

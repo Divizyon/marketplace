@@ -4,6 +4,8 @@
 import { normalizeText } from "@/shared/text";
 
 export const SAME_TITLE_WARNING = "Bu başlıkla bir koleksiyon zaten var. Yine de kaydedebilirsin.";
+export const COVER_FAILED_WARNING =
+  "Koleksiyon oluşturuldu, ama kapak yüklenemedi. Aşağıdaki Kapak bölümünden tekrar ekleyebilirsin.";
 export const SAME_TITLE_SAVED_WARNING =
   "Bu başlıkla başka bir koleksiyon da var. Koleksiyon yine de oluşturuldu; istersen başlığı değiştirebilirsin.";
 

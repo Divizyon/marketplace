@@ -9,6 +9,7 @@ import {
   STRIP_LIMIT,
 } from "./discovery-queries";
 
+import { COLLECTION_COVER_BUCKET } from "./cover-rules";
 import { PUBLIC_COLLECTION_PATH } from "./paths";
 
 vi.mock("server-only", () => ({}));
@@ -57,6 +58,7 @@ const collection = (id: string) => ({
   title: `${id} başlık`,
   description: " ",
   color_theme: null,
+  cover_path: null as string | null,
 });
 const product = (id: string) => ({
   id,
@@ -100,7 +102,36 @@ describe("load_home_collections", () => {
     expect(has(members, "eq", "product_status", "published")).toBe(true);
     expect(has(members, "order", "position")).toBe(true);
     expect(has(members, "limit", 4)).toBe(true);
-    expect(strip).toEqual([{ ...collection("c1"), description: null, product_count: 7 }]);
+    expect(strip).toEqual([
+      { ...collection("c1"), description: null, cover_url: null, product_count: 7 },
+    ]);
+  });
+
+  it("koleksiyon kapağını kendi bucket'ından tek istekte imzalar (AC-8.1.1-01)", async () => {
+    answer = (table, calls) => {
+      if (table === "public_collections") {
+        return {
+          data: has(calls, "eq", "is_featured", true)
+            ? [{ ...collection("c1"), cover_path: "c1/kapak.jpg" }]
+            : [{ ...collection("c1"), cover_path: "c1/kapak.jpg" }, collection("c2")],
+        };
+      }
+      return { data: [], count: 0 };
+    };
+    sign.mockImplementation(async (_client: unknown, keys: string[], bucket?: string) =>
+      bucket === COLLECTION_COVER_BUCKET
+        ? new Map(keys.map((key) => [key, `imzali:${key}`]))
+        : new Map(),
+    );
+
+    const { featured, strip } = await load_home_collections();
+
+    expect(featured?.cover_url).toBe("imzali:c1/kapak.jpg");
+    expect(strip.map(({ id, cover_url }) => [id, cover_url])).toEqual([
+      ["c1", "imzali:c1/kapak.jpg"],
+      ["c2", null],
+    ]);
+    expect(sign).toHaveBeenCalledWith(expect.anything(), ["c1/kapak.jpg"], COLLECTION_COVER_BUCKET);
   });
 
   it("öne çıkan yoksa null döner; şerit sınırlıdır", async () => {

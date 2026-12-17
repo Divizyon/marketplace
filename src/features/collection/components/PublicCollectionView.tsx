@@ -8,6 +8,7 @@ import { CollectionSummary, type CollectionSummaryData } from "./CollectionSumma
 import theme from "./CollectionTheme.module.css";
 import { PublicCollectionFilters } from "./PublicCollectionFilters";
 import { PublicCollectionGrid } from "./PublicCollectionGrid";
+import styles from "./PublicCollectionView.module.css";
 
 type Props = {
   collection: PublicCollection;
@@ -20,7 +21,7 @@ type Props = {
 
 /**
  * Ziyaretçinin koleksiyon sayfası (T-129 · US-8.2.1). Saf bileşen: veri çekmez. Renk teması
- * seçildiyse giriş bölümü o temayla çizilir. Kapak henüz yok: Storage okuma kuralı bekleniyor.
+ * seçildiyse giriş bölümü o temayla çizilir. Kapak varsa başlığın üstünde gösterilir (AC-8.2.1-01).
  */
 export function PublicCollectionView({ collection, page, share, summary }: Props) {
   const { query, options, matched, total } = page;
@@ -37,6 +38,11 @@ export function PublicCollectionView({ collection, page, share, summary }: Props
       >
         <header className={layout.stack}>
           <Breadcrumb items={[{ label: "Vitrin", href: "/" }, { label: collection.title }]} />
+          {collection.cover_url ? (
+            // İmzalı adres kısa ömürlü ve dış kaynaklı: next/image optimizasyonu kullanılmaz.
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={collection.cover_url} alt="" className={styles.cover} />
+          ) : null}
           <h1>{collection.title}</h1>
           {collection.description ? <p className={layout.lead}>{collection.description}</p> : null}
           <p className={layout.muted}>{`${total} ürün`}</p>

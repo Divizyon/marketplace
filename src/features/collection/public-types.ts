@@ -14,6 +14,8 @@ export type PublicCollection = {
   color_theme: CollectionColorTheme | null;
   kind: string;
   allow_embed: boolean;
+  /** Kapağın imzalı adresi; kapak yoksa ya da imzalanamadıysa `null`. */
+  cover_url: string | null;
 };
 
 /** Koleksiyon kartı: ürünün herkese açık alanları ve yalnız bu koleksiyona ait küratör notu. */

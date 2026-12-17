@@ -2,11 +2,12 @@
  * Koleksiyon (T-125 · US-8.1.1). Kaynak: `divizyon-veri` `docs/marketplace/koleksiyon.md` (#256).
  *
  * Koleksiyon ürünlerin kalıcı bir vitrin gruplamasıdır; seçkiden (E4) ayrıdır, sunum ve sunucu notu
- * içermez (AC-8.1.1-05). Adlar veritabanındakiyle aynıdır. Kapak (`cover_path`) henüz formda
- * yok: Storage kuralı bekleniyor.
+ * içermez (AC-8.1.1-05). Adlar veritabanındakiyle aynıdır. Kapak (`cover_path`) formla değil,
+ * yüklenince kaydedilir (`cover-upload.ts`).
  */
 import type { Maturity } from "@/shared/product-status";
 import type { CollectionColorTheme } from "./color-theme";
+import type { CollectionCoverImage } from "./cover-rules";
 
 export const COLLECTION_KINDS = ["theme", "sprint", "period", "smart"] as const;
 export type CollectionKind = (typeof COLLECTION_KINDS)[number];
@@ -95,6 +96,11 @@ export type CollectionFormState = {
   fieldErrors?: CollectionFieldErrors;
   values?: CollectionFormValues;
   updated_at?: string;
+  /**
+   * Kapakla oluşturmada yönlendirme yerine döner: istemci kapağı yükler, sonra `href`'e gider
+   * (AC-8.1.1-01). Kapak yolu koleksiyon kimliğini içerdiği için önce koleksiyon oluşur.
+   */
+  created?: { id: string; updated_at: string; href: string };
 };
 export const INITIAL_COLLECTION_FORM_STATE: CollectionFormState = {};
 
@@ -138,6 +144,8 @@ export type CollectionDetail = CollectionPublication & {
   updated_at: string;
   /** Gömme izni; varsayılan kapalı (T-131 · US-8.2.3). */
   allow_embed: boolean;
+  /** Kapak (AC-8.1.1-01); `url` imzalanamadıysa `null`. */
+  cover: CollectionCoverImage | null;
 };
 
 /** Koleksiyondaki ya da eklenebilir ürün. Yalnızca vitrinde görünen ürünler döner. */

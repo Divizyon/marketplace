@@ -2,7 +2,14 @@
 
 import Link from "next/link";
 import { unstable_rethrow } from "next/navigation";
-import { startTransition, useActionState, useEffect, useState, type FormEvent } from "react";
+import {
+  startTransition,
+  useActionState,
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
 import { Button, buttonClass } from "@/shared/ui/Button";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
 import { WarningIcon } from "@/shared/ui/icons";
@@ -10,8 +17,9 @@ import { Notice } from "@/shared/ui/Notice";
 import form from "@/shared/ui/form.module.css";
 import { check_same_title, create_collection, update_collection } from "../actions";
 import { COLLECTION_COLOR_THEMES, COLOR_THEME_LABELS } from "../color-theme";
+import { COLLECTION_COVER_RULE, WITH_COVER_FIELD } from "../cover-rules";
 import { is_network_error } from "../network";
-import { COLLECTIONS_PATH } from "../paths";
+import { COLLECTIONS_PATH, COVER_FAILED_PARAM } from "../paths";
 import { validate_collection } from "../schemas";
 import {
   COLLECTION_KIND_HELP,
@@ -32,6 +40,8 @@ import {
 import { useUnsavedChangesGuard } from "../useUnsavedChangesGuard";
 import { SAME_TITLE_WARNING } from "../warnings";
 import { CollectionCountedField } from "./CollectionCountedField";
+import { send_collection_cover, type SendCollectionCover } from "./CollectionCoverField";
+import { CollectionCoverPicker, cover_draft_error, type CoverDraft } from "./CollectionCoverPicker";
 import { CollectionStoryField } from "./CollectionStoryField";
 import styles from "./CollectionForm.module.css";
 import { useCollectionVersion } from "./CollectionVersion";
@@ -55,6 +65,11 @@ const FIELD_ORDER: readonly CollectionField[] = [
   "period_id",
 ];
 
+/** Sayfa yeniden yüklenerek gidilir: sunucu yönlendirmesiyle aynı sonuç, düzenleme ekranı taze okunur. */
+function go_to(href: string) {
+  window.location.assign(href);
+}
+
 /** Yazmaya ara verildikten sonra aynı başlık kontrolünün çalıştığı süre (ms). */
 export const TITLE_CHECK_DELAY_MS = 500;
 
@@ -66,6 +81,10 @@ type Props = {
       mode: "create";
       /** İstek anında üretilen form anahtarı; tekrar gönderimde ikinci kayıt açılmaz. */
       form_key: string;
+      /** Testte değiştirilir. */
+      send_cover?: SendCollectionCover;
+      /** Kapak yüklendikten sonra düzenleme ekranına geçiş; testte değiştirilir. */
+      navigate?: (href: string) => void;
     }
   | {
       mode: "edit";
@@ -126,6 +145,10 @@ export function CollectionForm(props: Props) {
   const [attempted, setAttempted] = useState(false);
   const [edited_since_submit, setEditedSinceSubmit] = useState(false);
   const [reloading, setReloading] = useState(false);
+  const [cover, set_cover] = useState<CoverDraft | null>(null);
+  const [cover_error, set_cover_error] = useState<string | null>(null);
+  const [cover_progress, set_cover_progress] = useState<number | null>(null);
+  const [leaving, set_leaving] = useState(false);
   const [seen_state, setSeenState] = useState(state);
 
   // Yeni kayıt sonucu: kayıtlı değerler ilerler (render sırasında, bir kez).
@@ -138,8 +161,35 @@ export function CollectionForm(props: Props) {
     if (state.updated_at) set_version(state.updated_at);
   }, [state, set_version]);
 
-  const dirty = !same_values(values, saved);
-  useUnsavedChangesGuard(dirty && !reloading);
+  const dirty = !same_values(values, saved) || cover !== null;
+  useUnsavedChangesGuard(dirty && !reloading && !leaving);
+
+  // Kapakla oluşturma (AC-8.1.1-01): koleksiyon oluştu, kapak aynı yükleme yolundan gönderilir.
+  // Yükleme düşse de koleksiyon kayıtlıdır; düzenleme ekranında uyarı çıkar, kapak orada eklenir.
+  const created = state.created;
+  const send_cover = editing ? undefined : (props.send_cover ?? send_collection_cover);
+  const navigate = editing ? undefined : (props.navigate ?? go_to);
+  // Yükleme her koleksiyon için bir kez başlar (geliştirmede effect iki kez çalışır); iptal
+  // edilmez: sayfadan çıkılsa da koleksiyon kayıtlıdır, kapak düzenleme ekranında görünür.
+  const cover_started = useRef<string | null>(null);
+  useEffect(() => {
+    if (!created || !send_cover || !navigate || !cover?.area) return;
+    if (cover_started.current === created.id) return;
+    cover_started.current = created.id;
+    const handle = send_cover({
+      collection_id: created.id,
+      version: created.updated_at,
+      file: cover.file,
+      crop: cover.area,
+      on_progress: set_cover_progress,
+    });
+    void handle.promise.then((result) => {
+      const separator = created.href.includes("?") ? "&" : "?";
+      set_leaving(true);
+      navigate(result.ok ? created.href : `${created.href}${separator}${COVER_FAILED_PARAM}=1`);
+    });
+  }, [created, send_cover, navigate, cover]);
+  const uploading = cover_progress !== null || (created !== undefined && cover !== null);
   // Koruma kalktıktan sonra yenilenir; uyarı penceresi çıkmaz.
   useEffect(() => {
     if (reloading) window.location.reload();
@@ -158,7 +208,7 @@ export function CollectionForm(props: Props) {
 
   function handle_submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (pending) return;
+    if (pending || uploading) return;
     setAttempted(true);
     setEditedSinceSubmit(false);
     const found = errors_of(values);
@@ -167,10 +217,17 @@ export function CollectionForm(props: Props) {
       event.currentTarget.querySelector<HTMLElement>(`[name="${first}"]`)?.focus();
       return;
     }
+    // Seçilen kapağın alanı kurala uymalı; görsel henüz okunmadıysa alan yoktur.
+    const cover_problem = cover
+      ? (cover_draft_error(cover) ?? (cover.area ? null : COLLECTION_COVER_RULE.messages.missing))
+      : null;
+    set_cover_error(cover_problem);
+    if (cover_problem) return;
     const form_data = new FormData();
     form_data.set("key", key);
     form_data.set("updated_at", version);
     for (const field of FIELD_ORDER) form_data.set(field, values[field]);
+    if (!editing && cover) form_data.set(WITH_COVER_FIELD, "1");
     startTransition(() => submit(form_data));
   }
 
@@ -230,6 +287,17 @@ export function CollectionForm(props: Props) {
         onValueChange={(value) => update("story_markdown", value)}
         error={errors.story_markdown}
       />
+
+      {editing ? null : (
+        <CollectionCoverPicker
+          on_change={(next) => {
+            set_cover(next);
+            set_cover_error(null);
+          }}
+          disabled={pending || uploading}
+          error={cover_error}
+        />
+      )}
 
       <fieldset
         className={form.field}
@@ -326,8 +394,12 @@ export function CollectionForm(props: Props) {
           </>
         ) : (
           <>
-            <Button type="submit" disabled={pending}>
-              {pending ? "Oluşturuluyor…" : "Koleksiyon oluştur"}
+            <Button type="submit" disabled={pending || uploading}>
+              {uploading
+                ? `Kapak yükleniyor… %${Math.round((cover_progress ?? 0) * 100)}`
+                : pending
+                  ? "Oluşturuluyor…"
+                  : "Koleksiyon oluştur"}
             </Button>
             <Link href={COLLECTIONS_PATH} className={buttonClass({ variant: "text" })}>
               Vazgeç

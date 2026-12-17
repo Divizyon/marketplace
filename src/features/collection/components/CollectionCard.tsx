@@ -5,12 +5,26 @@ import styles from "./CollectionCard.module.css";
 import theme from "./CollectionTheme.module.css";
 
 /**
- * Koleksiyon kapağı: ürün kartındaki yer tutucu (desen ve ilk harf). Gerçek kapak henüz çizilmez:
- * `cover_path` dosyasını ziyaretçinin okuyabileceği Storage kuralı yok (divizyon-veri migration'ı).
+ * Koleksiyon kapağı (AC-8.1.1-01). Kapak yoksa ya da imzalanamadıysa ürün kartındaki yer tutucu
+ * (desen ve ilk harf) çizilir. Kapak süstür: başlık hemen yanında yazdığı için `alt` boştur.
  */
-export function CollectionCover({ title, large = false }: { title: string; large?: boolean }) {
+export function CollectionCover({
+  title,
+  url,
+  large = false,
+}: {
+  title: string;
+  url: string | null;
+  large?: boolean;
+}) {
+  const className = large ? `${styles.cover} ${styles.large}` : styles.cover;
+  if (url) {
+    // İmzalı adres kısa ömürlü ve dış kaynaklı: next/image optimizasyonu kullanılmaz.
+    // eslint-disable-next-line @next/next/no-img-element
+    return <img src={url} alt="" className={`${className} ${styles.image}`} />;
+  }
   return (
-    <div aria-hidden="true" className={large ? `${styles.cover} ${styles.large}` : styles.cover}>
+    <div aria-hidden="true" className={className}>
       {title.trim().charAt(0).toLocaleUpperCase("tr-TR")}
     </div>
   );
@@ -32,7 +46,7 @@ export function CollectionCard({
         collection.color_theme ? `${styles.card} ${theme[collection.color_theme]}` : styles.card
       }
     >
-      <CollectionCover title={collection.title} />
+      <CollectionCover title={collection.title} url={collection.cover_url} />
       <div className={styles.body}>
         <Heading className={styles.title}>{collection.title}</Heading>
         {collection.product_count === null ? null : (

@@ -19,6 +19,8 @@ const collection: CountedCollection = {
   title: "iklim ürünleri",
   description: "Sentetik kısa açıklama.",
   color_theme: null,
+  cover_path: null,
+  cover_url: null,
   product_count: 5,
 };
 const product: DiscoveryProduct = {

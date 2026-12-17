@@ -8,9 +8,30 @@ const actions = vi.hoisted(() => ({
 }));
 vi.mock("../actions", () => actions);
 vi.mock("next/navigation", () => ({ unstable_rethrow: () => {} }));
+vi.mock("../cover-actions", () => ({ remove_collection_cover: vi.fn() }));
+// Kırpma arayüzü tarayıcıda görsel yükler; testte hemen geçerli bir 16:9 alan bildirir.
+vi.mock("@/shared/images/ImageCropSelector", async () => {
+  const { useEffect, useRef } = await import("react");
+  return {
+    ImageCropSelector: ({
+      onChange,
+    }: {
+      onChange: (area: object, size: { width: number; height: number }) => void;
+    }) => {
+      const reported = useRef(false);
+      useEffect(() => {
+        if (reported.current) return;
+        reported.current = true;
+        onChange({ x: 0, y: 0, width: 1600, height: 900 }, { width: 1600, height: 900 });
+      });
+      return <div data-testid="cropper" />;
+    },
+  };
+});
 
 import { COLLECTION_NETWORK_ERROR, COLLECTION_SAVED, COLLECTION_STALE_ERROR } from "../types";
 import { SAME_TITLE_WARNING } from "../warnings";
+import type { SendCollectionCover } from "./CollectionCoverField";
 import { CollectionForm, TITLE_CHECK_DELAY_MS } from "./CollectionForm";
 
 const ID = "00000000-0000-4000-8000-0000000000aa";
@@ -253,5 +274,84 @@ describe("CollectionForm · hikâye (AC-8.1.3-01)", () => {
     ]);
     click("Düzenlemeye dön");
     expect(story()).toHaveValue(source);
+  });
+});
+
+describe("CollectionForm · oluştururken kapak (AC-8.1.1-01)", () => {
+  const CREATED = { id: ID, updated_at: "v1", href: `/review/collections/${ID}` };
+  const sender = (ok: boolean) =>
+    vi.fn<SendCollectionCover>(() => ({
+      promise: Promise.resolve(
+        ok
+          ? {
+              ok: true as const,
+              image: { path: `${ID}/k.jpg`, url: null },
+              updated_at: "v2",
+            }
+          : { ok: false as const, error: "Olmadı." },
+      ),
+      abort: () => {},
+    }));
+
+  const push = vi.fn<(href: string) => void>();
+
+  function fill_and_choose(send: SendCollectionCover) {
+    push.mockReset();
+    URL.createObjectURL = vi.fn(() => "blob:onizleme");
+    URL.revokeObjectURL = vi.fn();
+    render(
+      <CollectionForm
+        mode="create"
+        form_key={KEY}
+        send_cover={send}
+        navigate={push}
+        {...OPTIONS}
+      />,
+    );
+    type_title("Sağlık");
+    fireEvent.click(screen.getByRole("radio", { name: "Tema" }));
+    const file = new File(["görsel"], "kapak.jpg", { type: "image/jpeg" });
+    fireEvent.change(screen.getByLabelText("Kapak: dosya seç"), { target: { files: [file] } });
+    return file;
+  }
+
+  it("koleksiyon oluşunca kapağı onun sürümüyle yükler, sonra düzenleme ekranına gider", async () => {
+    actions.create_collection.mockResolvedValue({ created: CREATED });
+    const send = sender(true);
+    const file = fill_and_choose(send);
+    await act(async () => click("Koleksiyon oluştur"));
+    expect(sent(actions.create_collection).with_cover).toBe("1");
+    await waitFor(() => expect(push).toHaveBeenCalledWith(CREATED.href));
+    expect(send).toHaveBeenCalledOnce();
+    expect(send.mock.calls[0][0]).toMatchObject({
+      collection_id: ID,
+      version: "v1",
+      file,
+      crop: { x: 0, y: 0, width: 1600, height: 900 },
+    });
+  });
+
+  it("kapak yüklenemezse koleksiyon yine açılır, düzenleme ekranında uyarı çıkar", async () => {
+    actions.create_collection.mockResolvedValue({
+      created: { ...CREATED, href: `${CREATED.href}?same_title=1` },
+    });
+    fill_and_choose(sender(false));
+    await act(async () => click("Koleksiyon oluştur"));
+    await waitFor(() =>
+      expect(push).toHaveBeenCalledWith(`${CREATED.href}?same_title=1&cover_failed=1`),
+    );
+  });
+
+  it("kapak seçilmezse kapak alanı gönderilmez", async () => {
+    render_create();
+    type_title("Sağlık");
+    fireEvent.click(screen.getByRole("radio", { name: "Tema" }));
+    await act(async () => click("Koleksiyon oluştur"));
+    expect(sent(actions.create_collection)).not.toHaveProperty("with_cover");
+  });
+
+  it("kapak yalnız oluştururken bu formdadır; düzenlemede kendi bölümündedir", () => {
+    render_edit();
+    expect(screen.queryByLabelText("Kapak: dosya seç")).not.toBeInTheDocument();
   });
 });
