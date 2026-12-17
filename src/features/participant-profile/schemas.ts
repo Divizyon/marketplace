@@ -60,3 +60,25 @@ export function parseProductHidden(form_data: FormData): ProductHiddenParseResul
   }
   return { ok: true, product_id: product_id.toLowerCase(), hidden };
 }
+
+/** Öne çıkan seçimindeki alanlar, sırasıyla (1–3; veritabanında `position`). */
+export const FEATURED_FIELDS = ["featured_1", "featured_2", "featured_3"] as const;
+
+export type FeaturedProductsParseResult = { ok: true; product_ids: string[] } | { ok: false };
+
+/**
+ * Öne çıkan ürün seçimi (T-111 · AC-7.1.1-04): en fazla 3 alan; boş değer "seçilmedi". Dolu değerler
+ * UUID olmalı ve tekrarlanmamalı. Boş alanlar atlanır, sıra kalanlarla 1'den başlar.
+ */
+export function parseFeaturedProducts(form_data: FormData): FeaturedProductsParseResult {
+  const product_ids: string[] = [];
+  for (const field of FEATURED_FIELDS) {
+    const raw = form_data.get(field);
+    if (raw === null || raw === "") continue;
+    if (typeof raw !== "string" || !UUID_PATTERN.test(raw)) return { ok: false };
+    const product_id = raw.toLowerCase();
+    if (product_ids.includes(product_id)) return { ok: false };
+    product_ids.push(product_id);
+  }
+  return { ok: true, product_ids };
+}

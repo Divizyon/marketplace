@@ -1,0 +1,248 @@
+import "server-only";
+import { cache } from "react";
+import { createClient } from "@/lib/supabase/server";
+import { listPeriods } from "@/shared/periods/queries";
+import { signStorageKeys } from "@/shared/product-images/signed-urls";
+import { fail, ok, type Result } from "@/shared/result";
+import { signAvatarKeys } from "./avatar-urls";
+import type { BadgeFilter } from "./competencies";
+import {
+  buildPublicProfilePage,
+  type PublicProfile,
+  type PublicProfilePage,
+} from "./public-profile";
+
+export const PUBLIC_PROFILE_ERROR = "Profil şu an yüklenemiyor. Sayfayı yenileyip tekrar dene.";
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Kolonlar tek tek seçilir: e-posta ve telefon hiçbir sorguda yoktur (AC-7.1.1-02). */
+const PROFILE_COLUMNS =
+  "user_id, name, surname, avatar_url, headline, bio, show_periods, show_badges, show_collaborators, show_timeline, accepts_contact_requests" as const;
+const PRODUCT_COLUMNS =
+  "id, slug, name, summary, category, maturity, platform, platforms, period_id, published_at" as const;
+const BADGE_COLUMNS = "kind, code, label, position, product_count" as const;
+const COLLABORATOR_COLUMNS =
+  "collaborator_id, name, surname, avatar_url, shared_product_count, position" as const;
+const TIMELINE_COLUMNS =
+  "product_id, kind, occurred_at, is_estimated, previous_maturity, new_maturity, previous_project_role, previous_role_label, project_role, role_label, period_name, period_starts_on, period_ends_on" as const;
+
+function logError(source: string, message: string): void {
+  console.error(`[participant-profile] ${source}:`, message);
+}
+
+/**
+ * Herkese açık profil (T-111 · AC-7.1.1-01). Ziyaretçinin oturumuyla `public_profiles`'tan okunur.
+ * Kapalı profil (AC-7.2.1-03) ve pasif hesap (PO 15 Ara; divizyon-veri #282) satır döndürmez:
+ * sonuç `null`, sayfa 404 verir. Pasif hesap filtresi uygulamada tekrar yazılmaz.
+ * Geçersiz kimlik veritabanına gitmeden `null` döner. Sayfa, metadata ve paylaşım görseli aynı
+ * istekte sorguyu paylaşır (`cache`).
+ */
+export const getPublicProfile = cache(
+  async (user_id: string): Promise<Result<PublicProfile | null>> => {
+    if (!UUID_PATTERN.test(user_id)) return ok(null);
+
+    const supabase = await createClient();
+    const { data, error } = await supabase
+      .schema("marketplace")
+      .from("public_profiles")
+      .select(PROFILE_COLUMNS)
+      .eq("user_id", user_id.toLowerCase())
+      .maybeSingle();
+
+    if (error) {
+      logError("public_profiles", error.message);
+      return fail(PUBLIC_PROFILE_ERROR);
+    }
+    if (!data?.user_id) return ok(null);
+
+    return ok({
+      user_id: data.user_id,
+      name: data.name ?? "",
+      surname: data.surname ?? "",
+      avatar_url: data.avatar_url,
+      headline: data.headline,
+      bio: data.bio,
+      show_periods: data.show_periods === true,
+      show_badges: data.show_badges === true,
+      show_collaborators: data.show_collaborators === true,
+      show_timeline: data.show_timeline === true,
+      accepts_contact_requests: data.accepts_contact_requests === true,
+    });
+  },
+);
+
+/**
+ * Profil sayfasının bütün verisi (T-111 · AC-7.1.1-01..04): profil, ürünler (rolüyle), öne çıkanlar
+ * ve dönemler; `show_timeline` açıksa katkı zaman çizelgesi (T-112 · AC-7.1.2, `public_profile_timeline`;
+ * gizlilik süzgeci görünümdedir). Ürünler `public_profile_products`'tan (gizlenen ürün dönmez), kart alanları
+ * `public_products`'tan, kapaklar `public_product_images`'tan imzalanır (vitrin kuralı: yalnızca
+ * Yayında ve Arşivlendi ürün). Okuma hatası `fail`, kapalı ya da olmayan profil `null` döner.
+ *
+ * T-113: `show_badges` açıksa yetkinlik rozetleri (`public_profile_badges`), `show_collaborators`
+ * açıksa "Birlikte çalıştıkları" (`public_profile_collaborators`) okunur. İki görünüm her okumada
+ * hesaplanır ve sayfa önbelleklenmez: ürün ya da ekip değişikliği sonraki istekte görünür
+ * (AC-7.1.3-04). Teknoloji rozeti filtresinde (AC-7.1.3-02) o teknolojiyi taşıyan ürünler
+ * `public_product_technologies`'ten, yalnızca profilin ürünleri içinde okunur. Kapalı ve pasif
+ * kişi, gizlenen ürün ve 8 kişi sınırı görünümdedir; burada tekrar süzülmez.
+ * Profil ve kişi fotoğrafları `avatars` bucket'ından imzalanır (#283).
+ */
+export const getPublicProfilePage = cache(
+  async (
+    user_id: string,
+    badge_filter: BadgeFilter | null = null,
+  ): Promise<Result<PublicProfilePage | null>> => {
+    const profile_res = await getPublicProfile(user_id);
+    if (!profile_res.ok) return profile_res;
+    if (!profile_res.data) return ok(null);
+    const profile = profile_res.data;
+
+    const supabase = await createClient();
+    const db = supabase.schema("marketplace");
+
+    const memberships_res = await db
+      .from("public_profile_products")
+      .select("product_id, status, project_role, role_label, featured_position")
+      .eq("user_id", profile.user_id);
+    if (memberships_res.error) {
+      logError("public_profile_products", memberships_res.error.message);
+      return fail(PUBLIC_PROFILE_ERROR);
+    }
+    const memberships = memberships_res.data;
+    const product_ids = memberships.flatMap((m) => (m.product_id ? [m.product_id] : []));
+
+    if (product_ids.length === 0) {
+      // Ürünü olmayan kişinin rozeti ve birlikte çalıştığı kimse yoktur; yalnızca fotoğraf imzalanır.
+      const photos = await signAvatarKeys(supabase, profile.avatar_url ? [profile.avatar_url] : []);
+      return ok(
+        buildPublicProfilePage({
+          profile,
+          memberships: [],
+          products: [],
+          category_labels: new Map(),
+          platform_options: [],
+          periods: [],
+          covers: new Map(),
+          timeline_rows: profile.show_timeline ? [] : null,
+          photos,
+          badge_rows: [],
+          collaborator_rows: [],
+          badge_filter: null,
+          technology_product_ids: null,
+        }),
+      );
+    }
+
+    const technology_code =
+      profile.show_badges && badge_filter?.kind === "technology" ? badge_filter.code : null;
+    const empty = Promise.resolve({ data: null, error: null });
+
+    const [
+      products_res,
+      categories_res,
+      platforms_res,
+      covers_res,
+      periods_res,
+      timeline_res,
+      badges_res,
+      collaborators_res,
+      technology_res,
+    ] = await Promise.all([
+      db.from("public_products").select(PRODUCT_COLUMNS).in("id", product_ids),
+      db.from("categories").select("code, label"),
+      db.from("platforms").select("code, label").order("position"),
+      db
+        .from("public_product_images")
+        .select("product_id, storage_key")
+        .eq("kind", "cover")
+        .in("product_id", product_ids),
+      profile.show_periods ? listPeriods(supabase) : Promise.resolve(ok([])),
+      profile.show_timeline
+        ? db
+            .from("public_profile_timeline")
+            .select(TIMELINE_COLUMNS)
+            .eq("user_id", profile.user_id)
+            .in("product_id", product_ids)
+        : empty,
+      profile.show_badges
+        ? db.from("public_profile_badges").select(BADGE_COLUMNS).eq("user_id", profile.user_id)
+        : empty,
+      profile.show_collaborators
+        ? db
+            .from("public_profile_collaborators")
+            .select(COLLABORATOR_COLUMNS)
+            .eq("user_id", profile.user_id)
+            .order("position")
+        : empty,
+      technology_code
+        ? db
+            .from("public_product_technologies")
+            .select("product_id")
+            .eq("technology_code", technology_code)
+            .in("product_id", product_ids)
+        : empty,
+    ]);
+
+    const failed = [
+      ["public_products", products_res.error],
+      ["categories", categories_res.error],
+      ["platforms", platforms_res.error],
+      ["public_product_images", covers_res.error],
+      ["public_profile_timeline", timeline_res.error],
+      ["public_profile_badges", badges_res.error],
+      ["public_profile_collaborators", collaborators_res.error],
+      ["public_product_technologies", technology_res.error],
+    ] as const;
+    let has_error = false;
+    for (const [source, error] of failed) {
+      if (!error) continue;
+      logError(source, error.message);
+      has_error = true;
+    }
+    // listPeriods hatayı kendisi loglar.
+    if (has_error || !periods_res.ok) return fail(PUBLIC_PROFILE_ERROR);
+
+    // Üründe tek kapak vardır; yine de ilk kayıt esas alınır. İmzası üretilemeyen kapak `null`
+    // döner, kart yer tutucu çizer.
+    const key_by_product = new Map<string, string>();
+    for (const { product_id, storage_key } of covers_res.data ?? []) {
+      if (product_id && storage_key && !key_by_product.has(product_id)) {
+        key_by_product.set(product_id, storage_key);
+      }
+    }
+    const collaborator_rows = collaborators_res.data ?? [];
+    const avatar_keys = [profile.avatar_url, ...collaborator_rows.map((c) => c.avatar_url)].flatMap(
+      (key) => (key ? [key] : []),
+    );
+    const [urls, photos] = await Promise.all([
+      signStorageKeys(supabase, [...key_by_product.values()]),
+      signAvatarKeys(supabase, avatar_keys),
+    ]);
+    const covers = new Map<string, string | null>();
+    for (const [product_id, key] of key_by_product) covers.set(product_id, urls.get(key) ?? null);
+
+    return ok(
+      buildPublicProfilePage({
+        profile,
+        memberships,
+        products: products_res.data ?? [],
+        category_labels: new Map((categories_res.data ?? []).map((c) => [c.code, c.label.trim()])),
+        platform_options: (platforms_res.data ?? []).flatMap(({ code, label }) =>
+          label.trim() ? [{ code, label: label.trim() }] : [],
+        ),
+        periods: periods_res.data,
+        covers,
+        timeline_rows: profile.show_timeline ? (timeline_res.data ?? []) : null,
+        photos,
+        badge_rows: badges_res.data ?? [],
+        collaborator_rows,
+        badge_filter,
+        technology_product_ids: technology_code
+          ? new Set(
+              (technology_res.data ?? []).flatMap((r) => (r.product_id ? [r.product_id] : [])),
+            )
+          : null,
+      }),
+    );
+  },
+);

@@ -1,0 +1,31 @@
+/* Avatar (DESIGN.md · Avatar ve katılımcı): daire, baş harfler --text-caption 600, kişiye göre zemin. */
+.avatar {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--color-accent) var(--avatar-mix, 30%), var(--color-card));
+  color: var(--color-text);
+  font-size: var(--text-caption);
+  font-weight: 600;
+}
+
+/* Profil başlığı: büyük avatar 48px. */
+.large {
+  width: 48px;
+  height: 48px;
+}
+
+/* Kişi kartı: 34px. */
+.small {
+  width: 34px;
+  height: 34px;
+}
+
+.photo {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}

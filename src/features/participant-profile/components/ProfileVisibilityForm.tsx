@@ -24,6 +24,12 @@ import { ProfilePreview } from "./ProfilePreview";
 /** AC-7.2.1-02 bilgilendirme metni (kabul kriterindeki metin). */
 export const VISIBILITY_NOTICE = "Adın, ürünlerin ve rollerin herkese açık olacak.";
 
+/**
+ * Paylaşım kartı notu (PO kararı 17 Ara · AC-7.1.1-05 koşul 3): sosyal platformlar önizleme görselini
+ * kendi tarafında saklar; profil kapansa ya da fotoğraf gizlense de bir süre görünebilir.
+ */
+export const SHARE_PREVIEW_NOTE = "Paylaştığın yerlerde önizleme bir süre o platformda kalabilir.";
+
 const INITIAL_STATE: ProfileVisibilityState = {};
 
 /**
@@ -118,7 +124,8 @@ export function ProfileVisibilityForm({
         <div className={dialog_styles.body}>
           <h2 id={title_id}>Profilini herkese aç</h2>
           <Notice tone="info" title={VISIBILITY_NOTICE}>
-            Ziyaretçiler profilini aşağıdaki gibi görecek. İstediğin zaman yeniden kapatabilirsin.
+            Ziyaretçiler profilini aşağıdaki gibi görecek. İstediğin zaman yeniden kapatabilirsin.{" "}
+            {SHARE_PREVIEW_NOTE}
           </Notice>
           <ProfilePreview profile={data.preview.profile} products={data.preview.products} />
           {open_error ? <ErrorMessage message={open_error} /> : null}

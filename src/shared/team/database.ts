@@ -106,7 +106,7 @@ type DatabaseWithTeams = Omit<Database, "marketplace"> & {
   marketplace: Omit<Marketplace, "Tables" | "Views" | "Functions"> & {
     Tables: Omit<Marketplace["Tables"], keyof TeamTables> & TeamTables;
     Views: Omit<Marketplace["Views"], keyof TeamViews> & TeamViews;
-    Functions: Marketplace["Functions"] & TeamFunctions;
+    Functions: Omit<Marketplace["Functions"], keyof TeamFunctions> & TeamFunctions;
   };
 };
 
