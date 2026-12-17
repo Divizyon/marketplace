@@ -10,7 +10,10 @@ import {
   listPublicProductTechnologies,
   listPublishedProducts,
   listShowcaseCategories,
-  listShowcaseFilterOptions,
+  listPublishedCoverKeys,
+  loadShowcaseDictionaries,
+  signPublicCoverUrls,
+  COVER_PREFETCH_LIMIT,
 } from "./queries";
 import type { ShowcaseQuery } from "./types";
 
@@ -36,7 +39,7 @@ const query = {
   eq: vi.fn<Query["eq"]>().mockReturnThis(),
   in: vi.fn<Query["in"]>().mockReturnThis(),
   order: vi.fn().mockReturnThis(),
-  // Dönem başına ürün sayısı sorgusu (listShowcaseFilterOptions) `not` ile biter.
+  // Dönem başına ürün sayısı sorgusu (loadShowcaseDictionaries) `not` ile biter.
   not: vi.fn<Query["not"]>(),
   limit,
   maybeSingle,
@@ -303,7 +306,13 @@ describe("listShowcaseCategories", () => {
   });
 });
 
-describe("listShowcaseFilterOptions", () => {
+describe("loadShowcaseDictionaries", () => {
+  /** Yalnız istemciye giden filtre seçenekleri; dönem eşleşmesi ayrı testte. */
+  const listShowcaseFilterOptions = async () => {
+    const loaded = await loadShowcaseDictionaries();
+    return loaded.ok ? { ok: true, data: loaded.data.options } : loaded;
+  };
+
   /** Beş boş sözlük ve boş sprint listesi (sprint sorgusu iki sıralama alır). */
   function emptyDictionariesAndSprints() {
     for (let i = 0; i < 5; i++) query.order.mockResolvedValueOnce({ data: [], error: null });
@@ -407,9 +416,56 @@ describe("listShowcaseFilterOptions", () => {
       { value: "00000000-0000-4000-8000-0000000000a1", label: "2026", count: 1 },
       { value: "00000000-0000-4000-8000-0000000000a2", label: "2025", count: 2 },
     ]);
-    expect(query.select).toHaveBeenCalledWith("period_id");
+    expect(query.select).toHaveBeenCalledWith("id, period_id");
     expect(query.eq).toHaveBeenCalledWith("status", "published");
     expect(query.not).toHaveBeenCalledWith("period_id", "is", null);
+  });
+
+  it("Yayında ürünlerin dönem etiketini aynı satırlardan çıkarır (AC-6.3.3-01, TS-F3.4-012)", async () => {
+    emptyDictionariesAndSprints();
+    listPeriods.mockResolvedValue({
+      ok: true,
+      data: [
+        {
+          id: "00000000-0000-4000-8000-0000000000a1",
+          name: " 2026 Güz ",
+          starts_on: "2026-09-01",
+          ends_on: "2026-12-31",
+          is_current: true,
+        },
+        {
+          id: "00000000-0000-4000-8000-0000000000a2",
+          name: "   ",
+          starts_on: "2025-01-01",
+          ends_on: "2025-12-31",
+          is_current: false,
+        },
+      ],
+    });
+    query.not.mockResolvedValue({
+      data: [
+        { id: "u1", period_id: "00000000-0000-4000-8000-0000000000a1" },
+        // Adı boş dönem ve silinmiş dönem etiketlenmez.
+        { id: "u2", period_id: "00000000-0000-4000-8000-0000000000a2" },
+        { id: "u3", period_id: "silinmis-donem" },
+        { id: null, period_id: "00000000-0000-4000-8000-0000000000a1" },
+      ],
+      error: null,
+    });
+
+    const loaded = await loadShowcaseDictionaries();
+
+    expect(loaded.ok && [...loaded.data.productPeriods]).toEqual([
+      [
+        "u1",
+        {
+          name: "2026 Güz",
+          href: "/?period=00000000-0000-4000-8000-0000000000a1",
+        },
+      ],
+    ]);
+    // Dönem etiketi için ayrı sorgu yok: yalnız sözlükler, sprintler ve dönem sayısı sorgusu.
+    expect(from).toHaveBeenCalledTimes(7);
   });
 
   it("dönemler ya da sayıları okunamazsa kullanıcı mesajı döner (T-095)", async () => {
@@ -619,6 +675,85 @@ describe("listPublicCoverUrls (AC-3.3.1-02)", () => {
       ok: false,
       error: "Kapak görselleri şu an yüklenemiyor.",
     });
+    expect(signStorageKeys).not.toHaveBeenCalled();
+  });
+});
+
+describe("listPublishedCoverKeys ve signPublicCoverUrls (AC-3.4.2-02, TS-F3.4-012)", () => {
+  const SECOND_ID = "00000000-0000-4000-8000-000000000002";
+  const THIRD_ID = "00000000-0000-4000-8000-000000000003";
+
+  it("kapak anahtarlarını ürün kimliği beklemeden, sınırlı tek sorguda okur", async () => {
+    limit.mockResolvedValueOnce({
+      data: [
+        { product_id: PRODUCT_ID, storage_key: "p1/kapak.webp" },
+        { product_id: PRODUCT_ID, storage_key: "p1/ikinci.webp" },
+        { product_id: SECOND_ID, storage_key: null },
+        { product_id: null, storage_key: "sahipsiz.webp" },
+      ],
+      error: null,
+    });
+
+    const keys = await listPublishedCoverKeys();
+
+    expect(keys.ok && [...keys.data]).toEqual([[PRODUCT_ID, "p1/kapak.webp"]]);
+    expect(from).toHaveBeenCalledExactlyOnceWith("public_product_images");
+    expect(query.select).toHaveBeenCalledExactlyOnceWith("product_id, storage_key");
+    expect(query.eq).toHaveBeenCalledWith("kind", "cover");
+    expect(query.in).not.toHaveBeenCalled();
+    expect(limit).toHaveBeenCalledWith(COVER_PREFETCH_LIMIT);
+  });
+
+  it("sınıra ulaşan sonuç eksik sayılır, çağıran sayfa bazlı okumaya döner", async () => {
+    limit.mockResolvedValueOnce({
+      data: Array.from({ length: COVER_PREFETCH_LIMIT }, (_, i) => ({
+        product_id: `u${i}`,
+        storage_key: `u${i}/kapak.webp`,
+      })),
+      error: null,
+    });
+
+    await expect(listPublishedCoverKeys()).resolves.toMatchObject({ ok: false });
+  });
+
+  it("okuma hatasında ayrıntı vermeyen hata döner", async () => {
+    limit.mockResolvedValueOnce({ data: null, error: { message: "veritabanı ayrıntısı" } });
+
+    await expect(listPublishedCoverKeys()).resolves.toEqual({
+      ok: false,
+      error: "Kapak görselleri şu an yüklenemiyor.",
+    });
+  });
+
+  it("yalnız sayfadaki ürünlerin kapaklarını tek çağrıda imzalar", async () => {
+    signStorageKeys.mockResolvedValueOnce(
+      new Map([
+        ["p1/kapak.webp", "https://imza.test/1"],
+        ["p2/kapak.jpg", null],
+      ]),
+    );
+    const keys = new Map([
+      [PRODUCT_ID, "p1/kapak.webp"],
+      [SECOND_ID, "p2/kapak.jpg"],
+      ["sayfada-yok", "baska/kapak.webp"],
+    ]);
+
+    const covers = await signPublicCoverUrls([PRODUCT_ID, SECOND_ID, THIRD_ID], keys);
+
+    expect([...covers]).toEqual([
+      [PRODUCT_ID, "https://imza.test/1"],
+      [SECOND_ID, null],
+      [THIRD_ID, null],
+    ]);
+    expect(signStorageKeys).toHaveBeenCalledExactlyOnceWith(expect.anything(), [
+      "p1/kapak.webp",
+      "p2/kapak.jpg",
+    ]);
+    expect(from).not.toHaveBeenCalled();
+  });
+
+  it("boş sayfada imza üretmez", async () => {
+    await expect(signPublicCoverUrls([], new Map())).resolves.toEqual(new Map());
     expect(signStorageKeys).not.toHaveBeenCalled();
   });
 });

@@ -14,6 +14,7 @@ import { team_schema } from "@/shared/team/database";
 import type { Maturity } from "@/shared/product-status";
 import { DEFAULT_SORT } from "./filters";
 import { toLookup, type ProductLookup, type PublicProductRow } from "./lookup";
+import { periodHref, type ShowcasePeriod } from "./periods";
 import type {
   FilterOption,
   FilterOptions,
@@ -173,6 +174,12 @@ const DICTIONARIES = {
 
 const DICTIONARY_KEYS = Object.keys(DICTIONARIES) as (keyof typeof DICTIONARIES)[];
 
+export type ShowcaseDictionaries = {
+  options: FilterOptions;
+  /** Yayında ürün kimliği → dönem; dönemsiz ya da dönem adı çözülemeyen ürün haritada yoktur. */
+  productPeriods: Map<string, ShowcasePeriod>;
+};
+
 /**
  * Filtre seçenekleri (AC-3.4.1-01). Değerler koda yazılmaz; ziyaretçiye açık marketplace sözlük
  * tablolarından, sözlükteki sırayla okunur. Adresteki değerler bu listeyle doğrulanır.
@@ -185,8 +192,12 @@ const DICTIONARY_KEYS = Object.keys(DICTIONARIES) as (keyof typeof DICTIONARIES)
  * Yayında ürün sayısı durur, ürünü olmayan dönem gösterilmez. Sayı `public_products`'taki Yayında
  * satırlardan hesaplanır (Tech Lead kararı: ayrı sayı kolonu yok; görünüm arşivliyi de döndürür,
  * o yüzden durum süzülür).
+ *
+ * Aynı satırlar Yayında ürünlerin dönem etiketini de verir (`productPeriods`, AC-6.3.3-01): vitrin
+ * listesi yalnız Yayında ürün gösterdiği için etiket ayrı bir sıralı tur gerektirmez (AC-3.4.2-02,
+ * TS-F3.4-012). `productPeriods` istemciye gönderilmez; `options` gönderilir.
  */
-export async function listShowcaseFilterOptions(): Promise<Result<FilterOptions>> {
+export async function loadShowcaseDictionaries(): Promise<Result<ShowcaseDictionaries>> {
   const supabase = await createClient();
   const db = supabase.schema("marketplace");
   const [results, sprints, periodProducts, periods] = await Promise.all([
@@ -202,7 +213,7 @@ export async function listShowcaseFilterOptions(): Promise<Result<FilterOptions>
       .order("id", { ascending: false }),
     db
       .from("public_products")
-      .select("period_id")
+      .select("id, period_id")
       .eq("status", "published")
       .not("period_id", "is", null),
     listPeriods(supabase),
@@ -210,7 +221,7 @@ export async function listShowcaseFilterOptions(): Promise<Result<FilterOptions>
 
   const failed = [...results, sprints, periodProducts].find((r) => r.error);
   if (failed?.error) {
-    console.error("[showcase] listShowcaseFilterOptions:", failed.error.message);
+    console.error("[showcase] loadShowcaseDictionaries:", failed.error.message);
     return fail("Filtreler şu an yüklenemiyor.");
   }
   // listPeriods hatayı kendisi loglar.
@@ -231,7 +242,23 @@ export async function listShowcaseFilterOptions(): Promise<Result<FilterOptions>
     const count = counts.get(id) ?? 0;
     return count > 0 ? [{ value: id, label: name, count }] : [];
   });
-  return ok({ category, maturity, platform, source, technology, sprint, period });
+
+  // Etiket adı listProductPeriods'taki gibi kırpılır; adı boş kalan dönem etiketlenmez.
+  const nameById = new Map<string, string>();
+  for (const { id, name } of periods.data) {
+    const trimmed = name.trim();
+    if (trimmed) nameById.set(id, trimmed);
+  }
+  const productPeriods = new Map<string, ShowcasePeriod>();
+  for (const { id, period_id } of periodProducts.data ?? []) {
+    const name = period_id ? nameById.get(period_id) : undefined;
+    if (id && period_id && name) productPeriods.set(id, { name, href: periodHref(period_id) });
+  }
+
+  return ok({
+    options: { category, maturity, platform, source, technology, sprint, period },
+    productPeriods,
+  });
 }
 
 /**
@@ -378,8 +405,8 @@ export async function getPublicCoverImage(productId: string): Promise<Result<Cov
 export async function listPublicCoverUrls(
   productIds: readonly string[],
 ): Promise<Result<Map<string, string | null>>> {
-  const covers = new Map<string, string | null>(productIds.map((id) => [id, null]));
-  if (productIds.length === 0) return ok(covers);
+  const ids = [...new Set(productIds)];
+  if (ids.length === 0) return ok(new Map());
 
   const supabase = await createClient();
   const { data, error } = await supabase
@@ -387,23 +414,87 @@ export async function listPublicCoverUrls(
     .from("public_product_images")
     .select("product_id, storage_key")
     .eq("kind", "cover")
-    .in("product_id", [...covers.keys()]);
+    .in("product_id", ids);
 
   if (error) {
     console.error("[showcase] listPublicCoverUrls:", error.message);
     return fail("Kapak görselleri şu an yüklenemiyor.");
   }
 
+  return ok(await signCovers(supabase, productIds, toCoverKeys(data)));
+}
+
+/** Ürün kimliği → kapağın `storage_key`'i (`public_product_images`, `kind = 'cover'`). */
+export type CoverKeys = Map<string, string>;
+
+/**
+ * Ön okumada en fazla bu kadar kapak satırı istenir. Vitrin 200 ürüne kadar ölçülür
+ * (AC-3.4.2-02); sınıra ulaşan sonuç eksik sayılır ve çağıran sayfa bazlı okumaya döner.
+ */
+export const COVER_PREFETCH_LIMIT = 500;
+
+/**
+ * Vitrin kapaklarının anahtarlarını ürün kimliğini beklemeden okur (AC-3.4.2-02, TS-F3.4-012):
+ * liste sorgusuyla aynı anda başlar, liste dönünce yalnızca sayfadaki kapaklar imzalanır
+ * (`signPublicCoverUrls`). Görünüm ve durum kontrolü `listPublicCoverUrls` ile aynıdır.
+ * Anahtarlar istemciye gönderilmez.
+ *
+ * Okuma hatası ya da sınıra ulaşan sonuç `fail` döner: çağıran `listPublicCoverUrls`'e döner.
+ */
+export async function listPublishedCoverKeys(): Promise<Result<CoverKeys>> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .schema("marketplace")
+    .from("public_product_images")
+    .select("product_id, storage_key")
+    .eq("kind", "cover")
+    .limit(COVER_PREFETCH_LIMIT);
+
+  if (error) {
+    console.error("[showcase] listPublishedCoverKeys:", error.message);
+    return fail("Kapak görselleri şu an yüklenemiyor.");
+  }
+  if (data.length >= COVER_PREFETCH_LIMIT) return fail("Kapak ön okuması eksik kaldı.");
+  return ok(toCoverKeys(data));
+}
+
+/**
+ * Ön okunan anahtarlardan sayfadaki ürünlerin kapaklarını tek çağrıda imzalar. Dönüş
+ * `listPublicCoverUrls` ile aynıdır: verilen her ürün için bir kayıt, kapaksız ürün `null`.
+ */
+export async function signPublicCoverUrls(
+  productIds: readonly string[],
+  coverKeys: CoverKeys,
+): Promise<Map<string, string | null>> {
+  if (productIds.length === 0) return new Map();
+  return signCovers(await createClient(), productIds, coverKeys);
+}
+
+function toCoverKeys(
+  rows: readonly { product_id: string | null; storage_key: string | null }[],
+): CoverKeys {
   // Üründe tek kapak vardır (veritabanında benzersiz indeks); yine de ilk kayıt esas alınır.
+  const keys: CoverKeys = new Map();
+  for (const { product_id, storage_key } of rows) {
+    if (product_id && storage_key && !keys.has(product_id)) keys.set(product_id, storage_key);
+  }
+  return keys;
+}
+
+async function signCovers(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  productIds: readonly string[],
+  coverKeys: CoverKeys,
+): Promise<Map<string, string | null>> {
+  const covers = new Map<string, string | null>(productIds.map((id) => [id, null]));
   const keyByProduct = new Map<string, string>();
-  for (const { product_id, storage_key } of data) {
-    if (product_id && storage_key && covers.has(product_id) && !keyByProduct.has(product_id)) {
-      keyByProduct.set(product_id, storage_key);
-    }
+  for (const id of covers.keys()) {
+    const key = coverKeys.get(id);
+    if (key) keyByProduct.set(id, key);
   }
   const urls = await signStorageKeys(supabase, [...keyByProduct.values()]);
   for (const [productId, key] of keyByProduct) covers.set(productId, urls.get(key) ?? null);
-  return ok(covers);
+  return covers;
 }
 
 /**
