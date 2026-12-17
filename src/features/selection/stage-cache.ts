@@ -99,12 +99,14 @@ const cover_key = (selection_id: string, product_id: string) =>
  * Kapakları sunum başlarken indirir ve Cache API'ye ürün kimliğiyle yazar (AC-4.2.5-01). Dönüş:
  * ürün → gösterilecek adres (blob URL). İndirilemezse önceki sunumdan önbellekteki kopya, o da
  * yoksa imzalı URL (tarayıcının görsel önbelleği; internet varken sorun yok, CORS engeline karşı).
- * Kapağı olmayan ürün `null`.
+ * Kapağı olmayan ürün `null`. `cache_only`: sayfa SW kopyasından geldi, imzalı adres yok; yalnızca
+ * önbellekteki kopya kullanılır, yoksa `null`.
  */
 export async function preload_covers(
   viewer_id: string,
   selection_id: string,
   covers: readonly { product_id: string; url: string | null }[],
+  cache_only = false,
 ): Promise<Map<string, string | null>> {
   const cache =
     typeof caches === "undefined"
@@ -112,9 +114,10 @@ export async function preload_covers(
       : await caches.open(local_key(viewer_id, selection_id)).catch(() => null);
   const entries = await Promise.all(
     covers.map(async ({ product_id, url }): Promise<[string, string | null]> => {
-      if (!url) return [product_id, null];
+      if (!url && !cache_only) return [product_id, null];
       const key = cover_key(selection_id, product_id);
       try {
+        if (!url) throw new Error("imzalı adres yok");
         const response = await fetch(url, { signal: AbortSignal.timeout(COVER_TIMEOUT_MS) });
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         const blob = await response.blob();

@@ -267,7 +267,9 @@ export function PresentationStage({ data }: { data: StageData }) {
       const outcome = await write_end();
       if (outcome === "done") break;
       if (outcome === "rejected") {
-        warn("Önceki sunumun bitişi reddedildi (yetki ya da geçersiz kayıt); geçişler kaydedilmiyor.");
+        warn(
+          "Önceki sunumun bitişi reddedildi (yetki ya da geçersiz kayıt); geçişler kaydedilmiyor.",
+        );
         return;
       }
       if (status.current.online) set_status({ online: false });
@@ -436,6 +438,7 @@ export function PresentationStage({ data }: { data: StageData }) {
       data.viewer_id,
       selection.id,
       deck.map((p) => ({ product_id: p.product_id, url: p.cover_url })),
+      data.covers_withheld,
     ).then((map) => {
       urls = [...map.values()];
       if (cancelled) urls.forEach(revoke);

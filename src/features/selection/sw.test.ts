@@ -143,6 +143,36 @@ describe("yakalanan istekler", () => {
     expect(await dispatch(CHUNK)).toBeInstanceOf(Response);
   });
 
+  it("warm sayfayı x-presentation-warm başlığıyla ister; depodaki kopyada imzalı adres ya da token kalmaz", async () => {
+    const SIGNED = "https://proje.supabase.co/storage/v1/object/sign/covers/a.webp?token=eyJabc";
+    // Sunucu gibi davranan sahte ağ: başlık varsa kapak adresi yok.
+    network.mockImplementation(
+      async (_url: unknown, init?: unknown) =>
+        new Response(
+          (init as { headers?: Record<string, string> } | undefined)?.headers?.[
+            "x-presentation-warm"
+          ] === "1"
+            ? '"cover_url":null'
+            : SIGNED,
+        ),
+    );
+    await message({ type: "warm", viewer: A, urls: [PRESENT] });
+    network.mockReset();
+    const stored = await Promise.all(
+      names().flatMap((name) => [...caches.stores.get(name)!.values()].map((r) => r.text())),
+    );
+    expect(stored).toContain('"cover_url":null');
+    expect(stored.join("\n")).not.toMatch(/token=|object\/sign/);
+  });
+
+  it.each([
+    ["imzalı adres", "https://proje.supabase.co/storage/v1/object/sign/c/a.webp"],
+    ["token parametresi", "https://x.test/a.webp?w=1&token=eyJabc"],
+  ])("sunucu başlığı yok saysa bile kopyada %s varsa kopya hiç yazılmaz", async (_name, leak) => {
+    await warm(A, [PRESENT], `{"cover_url":"${leak}"}`);
+    expect(urls_in(USER_A)).toEqual([]);
+  });
+
   it.each([
     ["seçki detayı", `${ORIGIN}/review/selections/${ID}`],
     ["inceleme", `${ORIGIN}/review`],

@@ -115,6 +115,7 @@ function data(status: SelectionStatus = "published"): StageData {
     },
     selection_link: status === "published" ? LINK : null,
     viewer_id: "u1",
+    covers_withheld: false,
   };
 }
 
@@ -487,7 +488,9 @@ describe("Sunum koruması (US-4.2.5)", () => {
     end.mockRejectedValue(new TypeError("Failed to fetch"));
     render(<PresentationStage data={ended_locally()} />);
     const warned = () => last_status().warnings.some((w) => w.includes("bitişi yazılamıyor"));
-    await act(async () => void (await vi.advanceTimersByTimeAsync(RETRY_MS * (END_WARN_AFTER - 2))));
+    await act(
+      async () => void (await vi.advanceTimersByTimeAsync(RETRY_MS * (END_WARN_AFTER - 2))),
+    );
     expect(end).toHaveBeenCalledTimes(END_WARN_AFTER - 1);
     expect(warned()).toBe(false);
     await act(async () => void (await vi.advanceTimersByTimeAsync(RETRY_MS)));

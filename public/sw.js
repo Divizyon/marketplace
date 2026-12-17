@@ -19,6 +19,10 @@ const USER_PREFIX = `${SW_PREFIX}${VERSION}:user:`;
 const STATIC_CACHE = `${SW_PREFIX}${VERSION}:static`;
 const COVER_PREFIX = "presentation:";
 const CACHED_AT = "x-cached-at";
+// Sunucu bu başlığı görünce 5 dk'lık imzalı kapak adreslerini yanıta koymaz (queries.ts · WARM_HEADER).
+const WARM_HEADER = "x-presentation-warm";
+// İmzalı Supabase adresinin izi: kopyada bulunursa kopya hiç yazılmaz (sunucu başlığı yok saysa bile).
+const SIGNED_URL = /\/object\/sign\/|[?&\\]token=/;
 
 const same_origin = (url) => url.origin === self.location.origin;
 const is_page = (url) => same_origin(url) && url.search === "" && CACHED_PAGE.test(url.pathname);
@@ -132,12 +136,18 @@ async function warm(viewer, urls) {
 async function warm_one(mine, raw) {
   const url = new URL(raw, self.location.origin);
   if (is_page(url)) {
-    const response = await fetch(url.href, { redirect: "manual", cache: "no-store" });
+    const response = await fetch(url.href, {
+      redirect: "manual",
+      cache: "no-store",
+      headers: { [WARM_HEADER]: "1" },
+    });
     await settle(url.href, response);
     if (response.status !== 200 || response.redirected) return;
+    const body = await response.blob();
+    if (SIGNED_URL.test(await body.text())) return;
     const headers = new Headers(response.headers);
     headers.set(CACHED_AT, String(Date.now()));
-    const copy = new Response(await response.blob(), { status: 200, headers });
+    const copy = new Response(body, { status: 200, headers });
     await (await caches.open(mine)).put(url.href, copy);
   } else if (same_origin(url) && STATIC.test(url.pathname)) {
     const cache = await caches.open(STATIC_CACHE);

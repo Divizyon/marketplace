@@ -157,6 +157,25 @@ describe("kapak önbelleği (AC-4.2.5-01)", () => {
     expect(map.get("p2")).toBe("https://storage.test/2");
   });
 
+  it("cache_only: adres yok, ağa gidilmez; önbellekteki kapak gelir, yoksa null (SW kopyası)", async () => {
+    const { store } = fake_cache();
+    store.set("/__presentation/s1/cover/p1", new Response(new Blob(["eski"])));
+    const network = vi.fn();
+    vi.stubGlobal("fetch", network);
+    const map = await preload_covers(
+      A,
+      "s1",
+      [
+        { product_id: "p1", url: null },
+        { product_id: "p2", url: null },
+      ],
+      true,
+    );
+    expect(map.get("p1")).toMatch(/^blob:/);
+    expect(map.get("p2")).toBeNull();
+    expect(network).not.toHaveBeenCalled();
+  });
+
   it("Cache API yoksa da çalışır", async () => {
     vi.stubGlobal("caches", undefined);
     vi.stubGlobal(

@@ -1,4 +1,5 @@
 import "server-only";
+import { headers } from "next/headers";
 import { connection } from "next/server";
 import { requireProgramTeam } from "@/lib/auth/permissions";
 import { getSessionUser } from "@/lib/auth/session";
@@ -64,7 +65,15 @@ export type StageData = {
   selection_link: StageLink | null;
   /** Giriş yapan kullanıcı: tarayıcıdaki kayıtlar ona bağlanır (T-107). */
   viewer_id: string;
+  /**
+   * SW kopyası için alınan yanıt: 5 dk'lık imzalı kapak adresleri diske girmesin diye `cover_url`
+   * hep `null` gelir. Kapaklar önbellekten (ürün kimliğiyle) okunur.
+   */
+  covers_withheld: boolean;
 };
+
+/** SW'nin sayfa kopyasını alırken gönderdiği başlık (public/sw.js · WARM_HEADER ile aynı). */
+export const WARM_HEADER = "x-presentation-warm";
 
 /** QR `?via=qr` taşır (kanal sayımı); ekranda yazan bağlantı işaretsizdir (elle yazılır). */
 function stage_link(link: { url: string } | null): StageLink | null {
@@ -135,6 +144,7 @@ export async function get_stage_data(selection_id: string): Promise<Result<Stage
   if (!base.ok || !base.data) return base as Result<null>;
 
   const { selection, products, presentation, viewer_id } = base.data;
+  const covers_withheld = (await headers()).get(WARM_HEADER) === "1";
   const deck = build_deck(products);
   const [extras, selection_short_link, origin] = await Promise.all([
     createClient().then((db) =>
@@ -157,13 +167,14 @@ export async function get_stage_data(selection_id: string): Promise<Result<Stage
       summary: summaries.get(product.id) ?? null,
       team_name: product.team_name,
       maturity: product.maturity ? MATURITY_LABELS[product.maturity] : null,
-      cover_url: product.cover_url,
+      cover_url: covers_withheld ? null : product.cover_url,
       link: product_link(origin, short_codes.get(product.id)),
     })),
     blocked_reason: start_blocked_reason(selection, products),
     presentation,
     selection_link: stage_link(selection_short_link),
     viewer_id,
+    covers_withheld,
   });
 }
 

@@ -75,6 +75,7 @@ const stage_data = (): StageData => ({
   presentation: { state: state(), version: "v1", started_at: STARTED },
   selection_link: null,
   viewer_id: "u1",
+  covers_withheld: false,
 });
 
 /** Sahne penceresinin yayını (sunucu görünümünü tek başına sınamak için). */
