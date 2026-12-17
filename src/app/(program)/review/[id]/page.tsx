@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { cache, Suspense } from "react";
 import { set_product_past_period, set_product_period } from "@/features/review/actions";
+import { loadMoreReviewProductActivity } from "@/features/review/activity-actions";
 import { PastPeriodForm } from "@/features/review/components/past_period_form";
 import { ReviewPreview } from "@/features/review/preview/components/ReviewPreview";
 import { ProductPeriodForm } from "@/features/review/product_period/components/product_period_form";
@@ -11,6 +12,8 @@ import { ResubmissionNotice } from "@/features/review/republish/components/Resub
 import { get_resubmission_info } from "@/features/review/republish/queries";
 import { isProgramTeam } from "@/lib/auth/permissions";
 import { createClient } from "@/lib/supabase/server";
+import { ProductChangeHistory } from "@/shared/activity-log/ProductChangeHistory";
+import { loadProductActivityLogPage } from "@/shared/activity-log/queries";
 import { LoadingBlock } from "@/shared/ui/LoadingBlock";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
 import ui from "@/shared/ui/layout.module.css";
@@ -70,6 +73,9 @@ async function Content({ params }: Params) {
         <ProductPeriod productId={preview.product.id} />
       </Suspense>
       <ReviewPreview preview={preview} />
+      <Suspense fallback={<LoadingBlock label="İşlem geçmişi yükleniyor…" />}>
+        <ProductActivityHistory productId={preview.product.id} />
+      </Suspense>
     </div>
   );
 }
@@ -108,6 +114,19 @@ async function ProductPeriod({ productId }: { productId: string }) {
       periodId={period_id}
       periods={periods}
       action={set_product_period.bind(null, productId, updated_at)}
+    />
+  );
+}
+
+/** Ürün işlem geçmişi (CU-z8r3fed2vj): Program Ekibi tam geçmişi görür, sayfalama "Daha fazla" ile. */
+async function ProductActivityHistory({ productId }: { productId: string }) {
+  const result = await loadProductActivityLogPage(productId);
+  if (!result.ok) return <ErrorMessage message={result.error} />;
+
+  return (
+    <ProductChangeHistory
+      initial_page={result.data}
+      load_more={loadMoreReviewProductActivity.bind(null, productId)}
     />
   );
 }
