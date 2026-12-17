@@ -14,6 +14,9 @@ export const PUBLIC_COLLECTION_PATH = (slug: string) => `/collections/${encodeUR
 /** Oluşturmadan sonra düzenleme ekranında aynı başlık uyarısı (`?same_title=1` · AC-8.1.1-04). */
 export const SAME_TITLE_PARAM = "same_title";
 
+/** Kapakla oluşturulan koleksiyonun kapağı yüklenemediyse düzenleme ekranında uyarı (`?cover_failed=1`). */
+export const COVER_FAILED_PARAM = "cover_failed";
+
 /** Gömme görünümü (T-131 · US-8.2.3): başka sitelerin çerçevesinde açılan, betiksiz sayfa. */
 export const COLLECTION_EMBED_PATH = (slug: string) =>
   `/embed/collections/${encodeURIComponent(slug)}`;

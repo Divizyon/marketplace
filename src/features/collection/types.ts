@@ -96,6 +96,11 @@ export type CollectionFormState = {
   fieldErrors?: CollectionFieldErrors;
   values?: CollectionFormValues;
   updated_at?: string;
+  /**
+   * Kapakla oluşturmada yönlendirme yerine döner: istemci kapağı yükler, sonra `href`'e gider
+   * (AC-8.1.1-01). Kapak yolu koleksiyon kimliğini içerdiği için önce koleksiyon oluşur.
+   */
+  created?: { id: string; updated_at: string; href: string };
 };
 export const INITIAL_COLLECTION_FORM_STATE: CollectionFormState = {};
 

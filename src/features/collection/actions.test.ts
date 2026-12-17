@@ -133,6 +133,14 @@ describe("create_collection", () => {
     });
   });
 
+  it("kapak seçildiyse yönlendirmez; kapak yüklemesi için kimlik ve sürüm döner (AC-8.1.1-01)", async () => {
+    fake.reply("collections.insert", { data: { id: ID, updated_at: VERSION } });
+    expect(await create_collection({}, form({}, { with_cover: "1" }))).toEqual({
+      created: { id: ID, updated_at: VERSION, href: `/review/collections/${ID}` },
+    });
+    expect(fake.calls[0].payload).not.toHaveProperty("with_cover");
+  });
+
   it("geçersiz alanda kaydetmez, girilenleri geri verir (AC-8.1.1-04)", async () => {
     const state = await create_collection({}, form({ title: "ab" }));
     expect(state.fieldErrors).toHaveProperty("title");

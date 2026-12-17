@@ -23,6 +23,9 @@ import { hidden_products_text } from "../warnings";
 import { CollectionProductList } from "./CollectionProductList";
 import { CollectionProductPicker } from "./CollectionProductPicker";
 
+/** Sıralama kaydedilince (QA notu, 17 Ara): sıra zaten hemen kaydediliyordu, kullanıcı bilmiyordu. */
+export const PRODUCT_ORDER_SAVED = "Sıra kaydedildi.";
+
 type Props = {
   collection_id: string;
   initial_contents: CollectionContents;
@@ -37,19 +40,27 @@ type Props = {
 export function CollectionProductsEditor({ collection_id, initial_contents, candidates }: Props) {
   const [contents, setContents] = useState(initial_contents);
   const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState<string | null>(null);
   const [busy, startChange] = useTransition();
   const { items, hidden_count } = contents;
 
-  function change(next: CollectionProduct[], call: () => Promise<CollectionProductResult>) {
+  function change(
+    next: CollectionProduct[],
+    call: () => Promise<CollectionProductResult>,
+    /** Başarıda gösterilen kısa bildirim. */
+    success: string | null = null,
+  ) {
     if (busy) return;
     const previous = contents;
     setError(null);
+    setSaved(null);
     setContents({ ...contents, items: next });
     startChange(async () => {
       try {
         const result = await call();
         setContents(result.contents ?? previous);
         if (!result.ok) setError(result.error);
+        else setSaved(success);
       } catch (failure) {
         setContents(previous);
         setError(is_network_error(failure) ? COLLECTION_NETWORK_ERROR : COLLECTION_PRODUCT_FAILED);
@@ -78,7 +89,11 @@ export function CollectionProductsEditor({ collection_id, initial_contents, cand
   function handle_move(from: number, to: number) {
     const next = move_item(items, from, to);
     const before = next[to + 1]?.id ?? null;
-    change(next, () => move_collection_product(collection_id, items[from].id, before));
+    change(
+      next,
+      () => move_collection_product(collection_id, items[from].id, before),
+      PRODUCT_ORDER_SAVED,
+    );
   }
 
   return (
@@ -86,6 +101,7 @@ export function CollectionProductsEditor({ collection_id, initial_contents, cand
       <section className={ui.stack} aria-labelledby="collection-products-title">
         <h2 id="collection-products-title">Ürünler ({items.length})</h2>
         {error ? <ErrorMessage message={error} /> : null}
+        {saved ? <Notice tone="success" role="status" title={saved} /> : null}
         {hidden_count > 0 ? (
           <Notice tone="info" role="status" title={hidden_products_text(hidden_count)} />
         ) : null}

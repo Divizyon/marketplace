@@ -7,6 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 import { fail, type Result } from "@/shared/result";
 import { normalizeText } from "@/shared/text";
 import { next_position, plan_move } from "./ordering";
+import { WITH_COVER_FIELD } from "./cover-rules";
 import { COLLECTION_PATH, COLLECTIONS_PATH, SAME_TITLE_PARAM } from "./paths";
 import {
   get_collection,
@@ -69,6 +70,7 @@ function error_message(scope: string, error: DbError, fallback: string): string 
  * engellemez, düzenleme ekranında uyarı çıkar (AC-8.1.1-04). Hata dönüşünde değerler geri gider.
  *
  * Aynı formun ikinci gönderimi aynı adresi (`slug`) üretir; yeni kayıt açılmaz, ilkine gidilir.
+ * Kapak seçildiyse yönlendirilmez: istemci kapağı koleksiyonun sürümüyle yükler, sonra gider.
  */
 export async function create_collection(
   _prev: CollectionFormState,
@@ -88,10 +90,10 @@ export async function create_collection(
   const inserted = await db
     .from("collections")
     .insert({ ...validation.data, slug })
-    .select("id")
+    .select("id, updated_at")
     .single();
 
-  let id = inserted.data?.id;
+  let row = inserted.data;
   if (inserted.error) {
     if (inserted.error.code !== UNIQUE_VIOLATION) {
       return {
@@ -99,14 +101,23 @@ export async function create_collection(
         error: error_message("collections.insert", inserted.error, COLLECTION_SAVE_FAILED),
       };
     }
-    const existing = await db.from("collections").select("id").eq("slug", slug).maybeSingle();
-    id = existing.data?.id;
+    const existing = await db
+      .from("collections")
+      .select("id, updated_at")
+      .eq("slug", slug)
+      .maybeSingle();
+    row = existing.data;
   }
-  if (!id) return { values, error: COLLECTION_SAVE_FAILED };
+  if (!row) return { values, error: COLLECTION_SAVE_FAILED };
 
-  const same_title = await same_title_exists(validation.data.title, id);
+  const same_title = await same_title_exists(validation.data.title, row.id);
   revalidatePath(COLLECTIONS_PATH);
-  redirect(`${COLLECTION_PATH(id)}${same_title ? `?${SAME_TITLE_PARAM}=1` : ""}`);
+  const href = `${COLLECTION_PATH(row.id)}${same_title ? `?${SAME_TITLE_PARAM}=1` : ""}`;
+  // Kapak seçildiyse istemci önce kapağı yükler, sonra düzenleme ekranına gider.
+  if (form_data.get(WITH_COVER_FIELD) === "1") {
+    return { created: { id: row.id, updated_at: row.updated_at, href } };
+  }
+  redirect(href);
 }
 
 /**

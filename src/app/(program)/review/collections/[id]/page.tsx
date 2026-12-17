@@ -7,6 +7,7 @@ import { CollectionStatsView } from "@/features/collection/components/Collection
 import {
   COLLECTION_PATH,
   COLLECTION_STATS_CSV_PATH,
+  COVER_FAILED_PARAM,
   SAME_TITLE_PARAM,
 } from "@/features/collection/paths";
 import {
@@ -75,6 +76,7 @@ async function Content({ params, searchParams }: Props) {
       smart={smart.data}
       candidates={candidates.data}
       same_title={query[SAME_TITLE_PARAM] === "1"}
+      cover_failed={query[COVER_FAILED_PARAM] === "1"}
       stats={
         <Suspense fallback={<LoadingBlock label="İstatistikler yükleniyor…" />}>
           <Stats id={collection.data.id} range={parse_stats_range(query[STATS_RANGE_PARAM])} />

@@ -23,6 +23,9 @@ export const COLLECTION_COVER_RULE: CropRule = {
   },
 };
 
+/** Oluşturma formunda kapak seçildiğini bildiren alan; action yönlendirmek yerine `created` döner. */
+export const WITH_COVER_FIELD = "with_cover";
+
 export const COLLECTION_COVER_FAILED = "Kapak şu an kaydedilemedi. Tekrar dene.";
 
 /** Yükleme yanıtı; başarıda ekranın ortak sürümü (`updated_at`) de döner. */
