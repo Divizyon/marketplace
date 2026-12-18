@@ -11,6 +11,7 @@ import {
 import { ArrowDownUp, SlidersHorizontal } from "lucide-react";
 import { buttonClass } from "@/shared/ui/Button";
 import form from "@/shared/ui/form.module.css";
+import segmented from "@/shared/ui/segmented.module.css";
 import {
   DEFAULT_SORT,
   FILTER_HINTS,
@@ -31,8 +32,9 @@ type Props = {
   options: FilterOptions;
   query: ShowcaseQuery;
   /**
-   * Vitrin "Tüm ürünler" (DESIGN.md · Vitrin): kategori hapları ve sıralama yok, panelde yalnız
-   * dönem. Adresteki diğer seçimler ve sıralama gizli alanla korunur, kaybolmaz.
+   * Vitrin "Tüm ürünler" (DESIGN.md · Vitrin, T-139): filtre paneli, kategori hapları ve sıralama
+   * yok; dönemler "Tümü"yle birlikte sekme olarak görünür. Adresteki diğer seçimler ve sıralama gizli
+   * alanla korunur, kaybolmaz. Form yine de çizilir: üst menüdeki canlı arama bu forma bağlıdır.
    */
   periodOnly?: boolean;
 };
@@ -177,57 +179,57 @@ export function ShowcaseFilters({ options, query, periodOnly = false }: Props) {
           </fieldset>
         ) : null}
 
-        <div className={styles.controls}>
-          <details className={styles.filters}>
-            <summary className={styles.summary}>
-              <SlidersHorizontal size={16} aria-hidden />
-              Filtreler
-              {activeCount > 0 ? (
-                <span className={styles.badge}>
-                  <span className="visually_hidden">, etkin filtre: </span>
-                  {activeCount}
-                </span>
-              ) : null}
-            </summary>
-            <div className={styles.panel}>
-              {FILTER_KEYS.map((key) =>
-                key === "category" ||
-                (periodOnly && key !== "period") ||
-                options[key].length === 0 ? null : (
-                  <fieldset key={key} className={styles.group}>
-                    <legend className={styles.legend}>{FILTER_LABELS[key]}</legend>
-                    {FILTER_HINTS[key] ? <p className={form.help}>{FILTER_HINTS[key]}</p> : null}
-                    <div className={styles.options}>
-                      {options[key].map((option) => (
-                        <label key={option.value} className={styles.chip}>
-                          <input
-                            type="checkbox"
-                            name={key}
-                            value={option.value}
-                            defaultChecked={query[key].includes(option.value)}
-                          />
-                          {option.label}
-                          {option.count !== undefined ? (
-                            <span className={styles.count}>
-                              <span className="visually_hidden">, ürün sayısı: </span>
-                              {option.count}
-                            </span>
-                          ) : null}
-                        </label>
-                      ))}
-                    </div>
-                  </fieldset>
-                ),
-              )}
-              <noscript>
-                <button type="submit" className={buttonClass({ variant: "primary" })}>
-                  Uygula
-                </button>
-              </noscript>
-            </div>
-          </details>
+        {periodOnly ? <PeriodTabs options={options.period} selected={query.period} /> : null}
 
-          {periodOnly ? null : (
+        {periodOnly ? null : (
+          <div className={styles.controls}>
+            <details className={styles.filters}>
+              <summary className={styles.summary}>
+                <SlidersHorizontal size={16} aria-hidden />
+                Filtreler
+                {activeCount > 0 ? (
+                  <span className={styles.badge}>
+                    <span className="visually_hidden">, etkin filtre: </span>
+                    {activeCount}
+                  </span>
+                ) : null}
+              </summary>
+              <div className={styles.panel}>
+                {FILTER_KEYS.map((key) =>
+                  key === "category" || options[key].length === 0 ? null : (
+                    <fieldset key={key} className={styles.group}>
+                      <legend className={styles.legend}>{FILTER_LABELS[key]}</legend>
+                      {FILTER_HINTS[key] ? <p className={form.help}>{FILTER_HINTS[key]}</p> : null}
+                      <div className={styles.options}>
+                        {options[key].map((option) => (
+                          <label key={option.value} className={styles.chip}>
+                            <input
+                              type="checkbox"
+                              name={key}
+                              value={option.value}
+                              defaultChecked={query[key].includes(option.value)}
+                            />
+                            {option.label}
+                            {option.count !== undefined ? (
+                              <span className={styles.count}>
+                                <span className="visually_hidden">, ürün sayısı: </span>
+                                {option.count}
+                              </span>
+                            ) : null}
+                          </label>
+                        ))}
+                      </div>
+                    </fieldset>
+                  ),
+                )}
+                <noscript>
+                  <button type="submit" className={buttonClass({ variant: "primary" })}>
+                    Uygula
+                  </button>
+                </noscript>
+              </div>
+            </details>
+
             <label className={styles.sort}>
               <span className="visually_hidden">Sırala</span>
               <ArrowDownUp size={16} aria-hidden className={styles.sort_icon} />
@@ -239,8 +241,8 @@ export function ShowcaseFilters({ options, query, periodOnly = false }: Props) {
                 ))}
               </select>
             </label>
-          )}
-        </div>
+          </div>
+        )}
       </div>
 
       {pending ? (
@@ -249,5 +251,46 @@ export function ShowcaseFilters({ options, query, periodOnly = false }: Props) {
         </p>
       ) : null}
     </form>
+  );
+}
+
+/**
+ * Dönem sekmeleri (T-139): "Tümü" ve Yayında ürünü olan dönemler, en yeni solda (`options.period`
+ * sırası). Segment kontrolü görünümünde tek seçimli radyo grubu; seçim formun `onChange`'iyle anında
+ * uygulanır, betik kapalıyken "Uygula" ile gönderilir. Adreste birden çok dönem varsa (eski bağlantı)
+ * hiçbir dönem seçili görünmez; bir sekmeye basınca tek döneme iner. Dönem yoksa sekmeler çizilmez.
+ */
+function PeriodTabs({
+  options,
+  selected,
+}: {
+  options: FilterOptions["period"];
+  selected: readonly string[];
+}) {
+  if (options.length === 0) return null;
+  const current = selected.length === 1 ? selected[0] : selected.length === 0 ? "" : null;
+  const tabs = [{ value: "", label: "Tümü" }, ...options];
+  return (
+    <fieldset className={styles.periods}>
+      <legend className="visually_hidden">{FILTER_LABELS.period}</legend>
+      <div className={`${segmented.segmented} ${styles.period_track}`}>
+        {tabs.map((tab) => (
+          <label key={tab.value || "all"} className={`${segmented.option} ${styles.period_tab}`}>
+            <input
+              type="radio"
+              name="period"
+              value={tab.value}
+              defaultChecked={current === tab.value}
+            />
+            {tab.label}
+          </label>
+        ))}
+      </div>
+      <noscript>
+        <button type="submit" className={buttonClass({ variant: "secondary" })}>
+          Uygula
+        </button>
+      </noscript>
+    </fieldset>
   );
 }

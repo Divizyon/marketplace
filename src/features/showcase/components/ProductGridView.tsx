@@ -45,6 +45,8 @@ type Props = {
   featured?: boolean;
   /** Kategori kodu → görünen ad; satırlar olgunluğa göre küçük bölümlerde, sade (CategoryRows). */
   categoryLabels?: ReadonlyMap<string, string>;
+  /** Ürün kimliğine göre son 30 günün görüntülenmesi (T-140); verilmezse göz ikonu çizilmez. */
+  views?: ReadonlyMap<string, number> | null;
 };
 
 const FEATURED_COUNT = 3;
@@ -58,6 +60,7 @@ export function ProductGridView({
   covers,
   featured = false,
   categoryLabels = new Map(),
+  views,
 }: Props) {
   if (!result.ok) {
     return (
@@ -131,7 +134,7 @@ export function ProductGridView({
           ))}
         </ul>
       ) : null}
-      <CategoryRows products={rows} covers={covers} categoryLabels={categoryLabels} />
+      <CategoryRows products={rows} covers={covers} categoryLabels={categoryLabels} views={views} />
       <Pagination page={pages.page} previousHref={pages.previousHref} nextHref={pages.nextHref} />
     </div>
   );

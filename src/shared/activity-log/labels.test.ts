@@ -29,6 +29,7 @@ const ALL_DB_ACTIONS = [
   "sprint_changed",
   "period_changed",
   "product_updated",
+  "editors_pick_changed",
   "member_added",
   "member_removed",
   "member_left",
@@ -41,7 +42,7 @@ const ALL_DB_ACTIONS = [
 ] as const;
 
 describe("activity-log Türkçe etiketleri", () => {
-  it("activity_log_action_check içindeki 29 işlemin tamamı Türkçe etikete sahiptir", () => {
+  it("activity_log_action_check içindeki 30 işlemin tamamı Türkçe etikete sahiptir", () => {
     for (const action of ALL_DB_ACTIONS) {
       const label = ACTIVITY_ACTION_LABELS[action];
       expect(label, `${action} için etiket eksik`).toBeTruthy();

@@ -9,17 +9,22 @@ import badge from "@/shared/ui/badge.module.css";
 import { buttonClass } from "@/shared/ui/Button";
 import { SafeLink as Link } from "../safe-navigation";
 import styles from "./ActiveFilters.module.css";
-import type { FilterOptions, ShowcaseQuery } from "../types";
+import type { FilterKey, FilterOptions, ShowcaseQuery } from "../types";
 
-type Props = { options: FilterOptions; query: ShowcaseQuery };
+type Props = {
+  options: FilterOptions;
+  query: ShowcaseQuery;
+  /** Başka yerde seçili görünen filtreler etiket olmaz (vitrinde dönem sekmeleri, T-139). */
+  hide?: readonly FilterKey[];
+};
 
 /**
  * Aktif arama ve filtreler (AC-3.4.1-02): her seçim bir etikettir, tek tek kaldırılır; "Filtreleri
  * Temizle" filtrelerin hepsini kaldırır, arama ve sıralama tercihi kalır. Arama metni de bir etikettir.
  * Bağlantılar tarayıcı geçmişine eklenir (AC-3.4.1-03, AC-3.4.2-03). Saf bileşen: veri çekmez.
  */
-export function ActiveFilters({ options, query }: Props) {
-  const chips = FILTER_KEYS.flatMap((key) =>
+export function ActiveFilters({ options, query, hide = [] }: Props) {
+  const chips = FILTER_KEYS.filter((key) => !hide.includes(key)).flatMap((key) =>
     query[key].map((code) => ({
       key,
       code,

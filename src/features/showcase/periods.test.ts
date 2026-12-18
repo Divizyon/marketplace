@@ -54,11 +54,11 @@ beforeEach(() => {
 
 describe("periodHref", () => {
   it("vitrini yalnızca bu dönem seçili açar (AC-6.3.3-02)", () => {
-    expect(periodHref(D1)).toBe(`/?period=${D1}`);
+    expect(periodHref(D1)).toBe(`/?period=${D1}#urunler`);
   });
 
   it("kimliği adreste kaçışlar", () => {
-    expect(periodHref("a&b=c")).toBe("/?period=a%26b%3Dc");
+    expect(periodHref("a&b=c")).toBe("/?period=a%26b%3Dc#urunler");
   });
 });
 
@@ -110,9 +110,9 @@ describe("listProductPeriods", () => {
     expect(result).toEqual({
       ok: true,
       data: new Map([
-        [P1, { name: "2026 Güz", href: `/?period=${D1}` }],
-        [P2, { name: "2025", href: `/?period=${D2}` }],
-        [P3, { name: "2026 Güz", href: `/?period=${D1}` }],
+        [P1, { name: "2026 Güz", href: `/?period=${D1}#urunler` }],
+        [P2, { name: "2025", href: `/?period=${D2}#urunler` }],
+        [P3, { name: "2026 Güz", href: `/?period=${D1}#urunler` }],
       ]),
     });
   });

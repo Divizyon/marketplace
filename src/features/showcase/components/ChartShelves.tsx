@@ -13,8 +13,11 @@ import { PosterStrip, type PosterProduct } from "./PosterStrip";
 import { ShowcaseHero } from "./ShowcaseHero";
 import styles from "./PersonalShelves.module.css";
 
-/** Vitrinde gösterilen listeler, bu sırayla. Katalogda tanımlı olmayan liste atlanır. */
-const SHELVES = ["bakilan", "yeni", "secilen", "guncel"].filter(isChartKey);
+/**
+ * Vitrinde gösterilen listeler, bu sırayla (T-137: Editörün seçtiklerinden sonra Yeni çıkanlar, sonra
+ * En çok bakılanlar). Katalogda tanımlı olmayan liste atlanır.
+ */
+const SHELVES = ["yeni", "bakilan", "secilen", "guncel"].filter(isChartKey);
 const SHELF_SIZE = 10;
 const HERO_SIZE = 5;
 

@@ -15,9 +15,11 @@ import {
   listPublicProductTechnologies,
 } from "../queries";
 import { listProductPeriods } from "../periods";
+import { listProductViews } from "../views";
 import { team_href } from "../team/links";
 import { CopyLinkButton } from "./CopyLinkButton";
 import { RecordVisit, SaveButton } from "./SaveButton";
+import { ViewCount } from "./ViewCount";
 import styles from "./ShowcaseProductDetail.module.css";
 
 type Props = {
@@ -47,6 +49,7 @@ type Props = {
  * Dönem ürün adının altında "Dönem: <ad>" olarak, o dönemle filtreleyen bağlantıyla gösterilir;
  * dönemsiz üründe ya da dönem okunamazsa satır çizilmez (US-6.3.3, AC-6.3.3-01/02).
  * Geliştiren ekibin adı ekip sayfasına bağlanır (T-118 · AC-7.3.1-04).
+ * Altında göz ikonuyla son 30 günün görüntülenme sayısı (T-140); sayı okunamazsa satır çizilmez.
  * Ekip rol etiketiyle gösterilir; profili açık üyede ad-soyadı profil bağlantısıyla gelir, kapalı olan
  * "Ekip üyesi · rol" kalır (AC-3.2.1-03, profil gizliliği #155).
  */
@@ -61,7 +64,7 @@ export async function ShowcaseProductDetail({
   tags,
   related,
 }: Props) {
-  const [gallery, labels, links, members, technologies, periods, team, sprintName, covers] =
+  const [gallery, labels, links, members, technologies, periods, team, sprintName, covers, views] =
     await Promise.all([
       listPublicGallery(productId),
       getProductLabels(product.category || null, platforms, partnerId),
@@ -72,6 +75,7 @@ export async function ShowcaseProductDetail({
       getPublicProductTeam(productId),
       getPublicSprintName(productId),
       listPublicCoverUrls([productId]),
+      listProductViews([productId]),
     ]);
 
   const personal = {
@@ -88,12 +92,17 @@ export async function ShowcaseProductDetail({
         icon_url={covers.ok ? (covers.data.get(productId) ?? null) : null}
         icon_transition_name={`icon-${slug}`}
         byline={
-          team || tags ? (
+          team || tags || views ? (
             <>
               {team ? (
                 <p>
                   Geliştiren ekip:{" "}
                   {team.slug ? <Link href={team_href(team.slug)}>{team.name}</Link> : team.name}
+                </p>
+              ) : null}
+              {views ? (
+                <p>
+                  <ViewCount count={views.get(productId) ?? 0} />
                 </p>
               ) : null}
               {tags}

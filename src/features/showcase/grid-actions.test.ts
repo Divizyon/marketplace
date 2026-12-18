@@ -12,6 +12,7 @@ import {
   type ShowcaseDictionaries,
 } from "./queries";
 import type { FilterOptions } from "./types";
+import { listProductViews } from "./views";
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
@@ -22,6 +23,9 @@ vi.mock("./queries", async (importOriginal) => ({
   listPublishedCoverKeys: vi.fn(),
   loadShowcaseDictionaries: vi.fn(),
   signPublicCoverUrls: vi.fn(),
+}));
+vi.mock("./views", () => ({
+  listProductViews: vi.fn(async (ids: readonly string[]) => new Map(ids.map((id) => [id, 7]))),
 }));
 
 const rows = vi.mocked(fetchPublishedRows);
@@ -116,8 +120,16 @@ describe("load_showcase_grid · hız (AC-3.4.2-02, TS-F3.4-012)", () => {
         }),
         covers: new Map([["p1", "https://imzali/kapak"]]),
         periods: new Map([["p1", PERIOD]]),
+        views: new Map([["p1", 7]]),
       }),
     );
+  });
+
+  it("görüntülenme okunamazsa liste yine döner, göz ikonu için sayı yok (T-140)", async () => {
+    vi.mocked(listProductViews).mockResolvedValueOnce(null);
+    const loaded = await load_showcase_grid("");
+    expect(loaded.ok && loaded.data.result.ok).toBe(true);
+    expect(loaded.ok && loaded.data.views).toBeNull();
   });
 
   it("kapak anahtarları liste sorgusunu beklemeden istenir", async () => {

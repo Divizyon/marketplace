@@ -13,6 +13,7 @@ import {
   type PublishedRow,
 } from "./queries";
 import type { ShowcasePeriod } from "./periods";
+import { listProductViews } from "./views";
 import type { FilterOptions, ShowcasePage, ShowcaseQuery } from "./types";
 
 export type ShowcaseGridData = {
@@ -22,30 +23,42 @@ export type ShowcaseGridData = {
   covers: Map<string, string | null>;
   /** Ürün kimliğine göre dönem (AC-6.3.3-01); dönemsiz ürün haritada yoktur. */
   periods: Map<string, ShowcasePeriod>;
+  /** Ürün kimliğine göre son 30 günün görüntülenmesi (T-140); okunamazsa `null`, göz ikonu çizilmez. */
+  views: Map<string, number> | null;
 };
 
 type RowsAndCovers = {
   rows: Result<PublishedRow[]>;
   ids: string[];
   covers: Map<string, string | null>;
+  views: Map<string, number> | null;
 };
 
 /**
  * Liste satırları ve o satırların kapakları. Kapak anahtarları listeyle aynı anda ön okunur
  * (`coverKeys`); liste dönünce yalnızca imzalama kalır. Ön okuma başarısızsa ya da eksikse sayfadaki
  * ürünlerin kapakları ayrıca okunur. Kapak okunamazsa kartlar yer tutucuyla çizilir.
+ * Görüntülenme sayıları (T-140) kapaklarla aynı anda okunur; ayrı bir tur eklemez.
  */
 async function loadRowsAndCovers(
   query: ShowcaseQuery,
   coverKeys: Promise<Result<CoverKeys>>,
 ): Promise<RowsAndCovers> {
   const rows = await fetchPublishedRows(query);
-  if (!rows.ok) return { rows, ids: [], covers: new Map() };
+  if (!rows.ok) return { rows, ids: [], covers: new Map(), views: null };
   const ids = toShowcasePage(rows.data).products.map((product) => product.id);
+  const [covers, views] = await Promise.all([loadCovers(ids, coverKeys), listProductViews(ids)]);
+  return { rows, ids, covers, views };
+}
+
+async function loadCovers(
+  ids: string[],
+  coverKeys: Promise<Result<CoverKeys>>,
+): Promise<Map<string, string | null>> {
   const keys = await coverKeys;
-  if (keys.ok) return { rows, ids, covers: await signPublicCoverUrls(ids, keys.data) };
+  if (keys.ok) return signPublicCoverUrls(ids, keys.data);
   const covers = await listPublicCoverUrls(ids);
-  return { rows, ids, covers: covers.ok ? covers.data : new Map() };
+  return covers.ok ? covers.data : new Map();
 }
 
 /**
@@ -97,5 +110,6 @@ export async function load_showcase_grid(search: string): Promise<Result<Showcas
     result: loaded.rows.ok ? ok(toShowcasePage(loaded.rows.data, options.platform)) : loaded.rows,
     covers: loaded.covers,
     periods,
+    views: loaded.views,
   });
 }

@@ -122,13 +122,16 @@ export function ProductGridContent({
     load({ href, push: true, scroll: options.scroll });
 
   const { query, options, result, covers } = grid;
+  // Dönem sekmesi (T-139) bir filtre gibi davranmaz: başlık ve vitrin üst alanı yerinde kalır, sayfa
+  // zıplamaz. Seçili sekme dönemin kendisini gösterir.
+  const filtered_beyond_period = hasActiveFilters({ ...query, period: [] });
   // Bölüm başlığı (DESIGN.md · Filtre, Arama). Öne çıkanlar kriteri belirlenene kadar yok.
   const resultsTitle = query.q
     ? `“${query.q}” için sonuçlar`
-    : hasActiveFilters(query)
+    : filtered_beyond_period
       ? "Filtrelenmiş ürünler"
       : ALL_TITLE;
-  const show_intro = query.page === 1 && query.q === "" && !hasActiveFilters(query);
+  const show_intro = query.page === 1 && query.q === "" && !filtered_beyond_period;
   // Kategori sayfası (DESIGN.md · Kategori sayfası): tek kategori seçiliyse vitrin gibi açılır.
   const category =
     query.q === "" && query.category.length === 1
@@ -197,7 +200,7 @@ export function ProductGridContent({
                 query={query}
                 periodOnly
               />
-              <ActiveFilters options={options} query={query} />
+              <ActiveFilters options={options} query={query} hide={["period"]} />
             </>
           )}
           {(result.ok || !message) && (
@@ -209,6 +212,7 @@ export function ProductGridContent({
               resetHref={withoutSearchAndFilters(query)}
               covers={covers}
               categoryLabels={categoryLabels}
+              views={grid.views}
             />
           )}
         </ShowcaseNavigation.Provider>
