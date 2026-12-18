@@ -1,7 +1,7 @@
 import { Suspense, ViewTransition } from "react";
 import { HomeCollections } from "@/features/collection/components/HomeCollections";
 import { load_home_collections } from "@/features/collection/discovery-queries";
-import { ChartShelves } from "@/features/showcase/components/ChartShelves";
+import { ChartShelves, NewestHero } from "@/features/showcase/components/ChartShelves";
 import { PersonalShelves } from "@/features/showcase/components/PersonalShelves";
 import { ProductGrid } from "@/features/showcase/components/ProductGrid";
 import { ShowcaseTitle } from "@/features/showcase/components/ShowcaseTitle";
@@ -69,11 +69,19 @@ function ShowcaseContent({ searchParams }: Props) {
       searchParams={searchParams}
       intro={
         <>
-          <HomeCollections data={collections} />
-          <PersonalShelves />
-          <Suspense fallback={null}>
-            <ChartShelves />
-          </Suspense>
+          <HomeCollections
+            data={collections}
+            lead={
+              <Suspense fallback={<div className={styles.skeleton_hero} aria-hidden="true" />}>
+                <NewestHero />
+              </Suspense>
+            }
+          >
+            <PersonalShelves />
+            <Suspense fallback={null}>
+              <ChartShelves />
+            </Suspense>
+          </HomeCollections>
         </>
       }
     />

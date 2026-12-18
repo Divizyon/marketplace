@@ -16,6 +16,11 @@
 .title {
   font-size: var(--text-h2);
 }
+/* Kategori sayfasında başlık sayfa başlığı gibi büyür. */
+.category_title {
+  font-size: var(--text-h1);
+  letter-spacing: -0.03em;
+}
 
 @media (max-width: 680px) {
   .section {

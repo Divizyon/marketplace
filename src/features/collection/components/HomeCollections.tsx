@@ -1,6 +1,9 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
+import { AppIcon } from "@/shared/product-card/AppIcon";
 import { buttonClass } from "@/shared/ui/Button";
+import { WheelStrip } from "@/shared/ui/WheelStrip";
 import { DISCOVERY_PATH } from "../discovery-paths";
 import type {
   CountedCollection,
@@ -9,27 +12,45 @@ import type {
 } from "../discovery-queries";
 import { PUBLIC_COLLECTION_PATH } from "../paths";
 import { CollectionCard, CollectionCover } from "./CollectionCard";
-import { CollectionProductCards } from "./CollectionProductCards";
 import theme from "./CollectionTheme.module.css";
 import styles from "./HomeCollections.module.css";
 
 /**
  * Vitrin ana sayfasındaki koleksiyon alanları (T-130). Okuma sayfada başlatılır, burada beklenir;
- * ürün listesiyle aynı <Suspense> içinde kaldığı için liste sonradan aşağı kaymaz.
+ * ürün listesiyle aynı <Suspense> içinde kaldığı için liste sonradan aşağı kaymaz. `lead` (vitrin
+ * karuseli) solda, öne çıkan koleksiyon sağında durur; biri yoksa diğeri tüm genişliği alır.
+ * `children` (ürün rafları) üst satırla koleksiyon rafı arasına girer: önce ürünler gelir.
  */
-export async function HomeCollections({ data }: { data: Promise<HomeCollectionsData> }) {
+export async function HomeCollections({
+  data,
+  lead,
+  children,
+}: {
+  data: Promise<HomeCollectionsData>;
+  lead?: ReactNode;
+  children?: ReactNode;
+}) {
   const { featured, strip } = await data;
   return (
     <>
-      {featured ? <FeaturedCollection collection={featured} /> : null}
+      {lead || featured ? (
+        <div className={styles.top}>
+          {lead}
+          {featured ? <FeaturedCollection collection={featured} /> : null}
+        </div>
+      ) : null}
+      {children}
       {strip.length > 0 ? <CollectionStrip collections={strip} /> : null}
     </>
   );
 }
 
+/** Kenar kartında en fazla bu kadar ürün satırı görünür. */
+const SIDE_PRODUCTS = 3;
+
 /**
- * Öne çıkan koleksiyon (AC-8.2.2-01): hikâye kartı. Üstte kapak ve başlık (koleksiyona giden tek
- * bağlantı), altta aynı kartın içinde ilk 4 ürün uygulama satırı olarak.
+ * Öne çıkan koleksiyon (AC-8.2.2-01): vitrin karuselinin sağındaki dikey hikâye kartı. Kapak ve
+ * başlık koleksiyonu açar; altta aynı kartın içinde ilk üç ürün küçük ikon satırı olarak.
  */
 export function FeaturedCollection({ collection }: { collection: FeaturedCollectionData }) {
   return (
@@ -61,9 +82,23 @@ export function FeaturedCollection({ collection }: { collection: FeaturedCollect
         </span>
       </Link>
       {collection.products.length > 0 ? (
-        <div className={styles.products}>
-          <CollectionProductCards products={collection.products} />
-        </div>
+        <ul className={styles.products}>
+          {collection.products.slice(0, SIDE_PRODUCTS).map((product) => (
+            <li key={product.id}>
+              <Link
+                href={`/showcase/${product.slug}`}
+                className={styles.product}
+                aria-label={`${product.name} ürününü incele`}
+              >
+                <AppIcon name={product.name} coverUrl={product.coverUrl} size="sm" />
+                <span className={styles.product_text}>
+                  <span className={styles.product_name}>{product.name}</span>
+                  <span className={styles.product_category}>{product.category}</span>
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
       ) : null}
     </section>
   );
@@ -88,13 +123,13 @@ export function CollectionStrip({ collections }: { collections: readonly Counted
           Tümünü gör
         </Link>
       </div>
-      <ul className={styles.strip}>
+      <WheelStrip className={styles.strip}>
         {collections.map((collection) => (
           <li key={collection.id}>
             <CollectionCard collection={collection} heading="h3" />
           </li>
         ))}
-      </ul>
+      </WheelStrip>
     </section>
   );
 }

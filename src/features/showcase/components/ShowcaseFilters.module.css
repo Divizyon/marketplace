@@ -184,6 +184,10 @@
   padding: 0;
   border: 0;
 }
+/* Tek grup (vitrinde yalnız Dönem) tüm satırı kullanır; seçenekler yan yana dizilir. */
+.group:only-of-type {
+  grid-column: 1 / -1;
+}
 .legend {
   margin-bottom: var(--space-2);
   padding: 0;

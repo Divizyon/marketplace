@@ -3,10 +3,9 @@ import { ErrorMessage } from "@/shared/ui/ErrorMessage";
 import { buttonClass } from "@/shared/ui/Button";
 import layout from "@/shared/ui/layout.module.css";
 import { SafeLink as Link } from "../safe-navigation";
-import type { ShowcasePeriod } from "../periods";
 import type { ShowcasePage } from "../types";
+import { CategoryRows } from "./CategoryRows";
 import { Pagination } from "./Pagination";
-import { ProductCard } from "./ProductCard";
 import { RetryButton } from "./RetryButton";
 import { ProductTile } from "@/shared/product-card/ProductTile";
 import styles from "./ProductGridView.module.css";
@@ -41,10 +40,10 @@ type Props = {
    * kart nötr yer tutucu çizer. Verilmezse kartlarda kapak alanı yoktur.
    */
   covers?: ReadonlyMap<string, string | null>;
-  /** Ürün kimliğine göre dönem (AC-6.3.3-01). Haritada olmayan üründe dönem etiketi çizilmez. */
-  periods?: ReadonlyMap<string, ShowcasePeriod>;
   /** Aramasız, filtresiz ilk sayfa: ilk üç ürün büyük kartla açılır (DESIGN.md · Vitrin kartı). */
   featured?: boolean;
+  /** Kategori kodu → görünen ad; satırlar olgunluğa göre küçük bölümlerde, sade (CategoryRows). */
+  categoryLabels?: ReadonlyMap<string, string>;
 };
 
 const FEATURED_COUNT = 3;
@@ -56,8 +55,8 @@ export function ProductGridView({
   searched = false,
   resetHref = "/",
   covers,
-  periods,
   featured = false,
+  categoryLabels = new Map(),
 }: Props) {
   if (!result.ok) {
     return (
@@ -125,20 +124,7 @@ export function ProductGridView({
           ))}
         </ul>
       ) : null}
-      <ul className={styles.grid}>
-        {rows.map((product, index) => (
-          <li
-            key={product.id}
-            style={{ "--i": Math.min(index, 8) + tiles.length } as CSSProperties}
-          >
-            <ProductCard
-              product={product}
-              coverUrl={cover(product.id)}
-              period={periods?.get(product.id)}
-            />
-          </li>
-        ))}
-      </ul>
+      <CategoryRows products={rows} covers={covers} categoryLabels={categoryLabels} />
       <Pagination page={pages.page} previousHref={pages.previousHref} nextHref={pages.nextHref} />
     </div>
   );

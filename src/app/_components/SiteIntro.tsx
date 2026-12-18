@@ -53,6 +53,8 @@ export function SiteIntro() {
       }
       return ok;
     };
+    // Geliştirmede Strict Mode efekti kurup temizleyip yeniden kurar; temizlik gövde kilidini kaldırdığı için yeniden kilitle.
+    root.dataset.intro = "hold";
     const stop = playIntro(svg, resolveDark(), () => setDone(true), ready);
     return () => {
       cancelAnimationFrame(raf);
@@ -66,7 +68,7 @@ export function SiteIntro() {
     <>
       {/* Sayfa yüklemesindeki view transition (slide-up) içerik gruplarını sahnenin üstüne çıkarmasın. */}
       <style>
-        {`::view-transition-group(site-intro){z-index:1}html[data-intro="hold"] body>:not([data-intro-stage]):not(script):not(style){content-visibility:hidden}`}
+        {`::view-transition-group(site-intro){z-index:1}html[data-intro="hold"] body>:not([data-intro-stage]):not(script):not(style){display:none}`}
       </style>
       <svg
         ref={ref}

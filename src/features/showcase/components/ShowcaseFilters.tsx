@@ -12,6 +12,7 @@ import { ArrowDownUp, SlidersHorizontal } from "lucide-react";
 import { buttonClass } from "@/shared/ui/Button";
 import form from "@/shared/ui/form.module.css";
 import {
+  DEFAULT_SORT,
   FILTER_HINTS,
   FILTER_KEYS,
   FILTER_LABELS,
@@ -26,7 +27,15 @@ import { SEARCH_INPUT_EVENT, sendSearchSync, type SearchInputDetail } from "../s
 import type { FilterOptions, ShowcaseQuery, SortKey } from "../types";
 import styles from "./ShowcaseFilters.module.css";
 
-type Props = { options: FilterOptions; query: ShowcaseQuery };
+type Props = {
+  options: FilterOptions;
+  query: ShowcaseQuery;
+  /**
+   * Vitrin "Tüm ürünler" (DESIGN.md · Vitrin): kategori hapları ve sıralama yok, panelde yalnız
+   * dönem. Adresteki diğer seçimler ve sıralama gizli alanla korunur, kaybolmaz.
+   */
+  periodOnly?: boolean;
+};
 
 /** Yazma durduktan sonra aramanın çalışmasına kadar geçen süre (ms). */
 const SEARCH_DELAY_MS = 300;
@@ -49,7 +58,7 @@ const SEARCH_DELAY_MS = 300;
  * Arama metni bu yüzden denetimlidir: adresteki `q`, kendi gönderdiğimiz metinden farklıysa (geri
  * tuşu, arama etiketinin kaldırılması) üst menüdeki kutuya yazılır.
  */
-export function ShowcaseFilters({ options, query }: Props) {
+export function ShowcaseFilters({ options, query, periodOnly = false }: Props) {
   const go = useSafeNavigate();
   const [pending, startTransition] = useTransition();
   const [search, setSearch] = useState(query.q);
@@ -133,9 +142,23 @@ export function ShowcaseFilters({ options, query }: Props) {
       className={styles.form}
     >
       <input type="hidden" name={SEARCH_PARAM} value={search} />
+      {periodOnly ? (
+        <>
+          {FILTER_KEYS.flatMap((key) =>
+            key === "period"
+              ? []
+              : query[key].map((value) => (
+                  <input key={`${key}:${value}`} type="hidden" name={key} value={value} />
+                )),
+          )}
+          {query.sort !== DEFAULT_SORT ? (
+            <input type="hidden" name={SORT_PARAM} value={query.sort} />
+          ) : null}
+        </>
+      ) : null}
 
       <div className={styles.toolbar}>
-        {options.category.length > 0 ? (
+        {!periodOnly && options.category.length > 0 ? (
           <fieldset className={styles.categories}>
             <legend className="visually_hidden">{FILTER_LABELS.category}</legend>
             <div className={styles.chip_row}>
@@ -168,7 +191,9 @@ export function ShowcaseFilters({ options, query }: Props) {
             </summary>
             <div className={styles.panel}>
               {FILTER_KEYS.map((key) =>
-                key === "category" || options[key].length === 0 ? null : (
+                key === "category" ||
+                (periodOnly && key !== "period") ||
+                options[key].length === 0 ? null : (
                   <fieldset key={key} className={styles.group}>
                     <legend className={styles.legend}>{FILTER_LABELS[key]}</legend>
                     {FILTER_HINTS[key] ? <p className={form.help}>{FILTER_HINTS[key]}</p> : null}
@@ -202,17 +227,19 @@ export function ShowcaseFilters({ options, query }: Props) {
             </div>
           </details>
 
-          <label className={styles.sort}>
-            <span className="visually_hidden">Sırala</span>
-            <ArrowDownUp size={16} aria-hidden className={styles.sort_icon} />
-            <select id="showcase-sort" name={SORT_PARAM} defaultValue={query.sort}>
-              {(Object.keys(SORT_LABELS) as SortKey[]).map((key) => (
-                <option key={key} value={key}>
-                  {SORT_LABELS[key]}
-                </option>
-              ))}
-            </select>
-          </label>
+          {periodOnly ? null : (
+            <label className={styles.sort}>
+              <span className="visually_hidden">Sırala</span>
+              <ArrowDownUp size={16} aria-hidden className={styles.sort_icon} />
+              <select id="showcase-sort" name={SORT_PARAM} defaultValue={query.sort}>
+                {(Object.keys(SORT_LABELS) as SortKey[]).map((key) => (
+                  <option key={key} value={key}>
+                    {SORT_LABELS[key]}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
         </div>
       </div>
 

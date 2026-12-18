@@ -4,18 +4,28 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { Button } from "@/shared/ui/Button";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
 import layout from "@/shared/ui/layout.module.css";
-import { hasActiveFilters, pageHref, selectionKey, withoutSearchAndFilters } from "../filters";
+import {
+  DEFAULT_SORT,
+  hasActiveFilters,
+  pageHref,
+  selectionKey,
+  withoutSearchAndFilters,
+} from "../filters";
 import { load_showcase_grid, type ShowcaseGridData } from "../grid-actions";
 import { ShowcaseNavigation } from "../safe-navigation";
 import { ActiveFilters } from "./ActiveFilters";
 import { PRODUCTS_ANCHOR } from "@/shared/ui/category-href";
 import { ProductGridView } from "./ProductGridView";
 import { ShowcaseFilters } from "./ShowcaseFilters";
+import { ShowcaseHero } from "./ShowcaseHero";
 import styles from "./ProductGridContent.module.css";
 
 type Navigation = { href: string; push: boolean; scroll: boolean };
 
+const ALL_TITLE = "Tüm ürünler";
 const CONNECTION_ERROR = "Bağlantı kesildi. Seçiminiz uygulanamadı.";
+/** Kategori sayfasının karuselinde en yeni bu kadar ürün döner. */
+const CATEGORY_HERO_SIZE = 5;
 
 export function ProductGridContent({
   initial,
@@ -111,14 +121,30 @@ export function ProductGridContent({
   const navigate = (href: string, options: { scroll: boolean }) =>
     load({ href, push: true, scroll: options.scroll });
 
-  const { query, options, result, covers, periods } = grid;
+  const { query, options, result, covers } = grid;
   // Bölüm başlığı (DESIGN.md · Filtre, Arama). Öne çıkanlar kriteri belirlenene kadar yok.
   const resultsTitle = query.q
     ? `“${query.q}” için sonuçlar`
     : hasActiveFilters(query)
       ? "Filtrelenmiş ürünler"
-      : "Tüm ürünler";
+      : ALL_TITLE;
   const show_intro = query.page === 1 && query.q === "" && !hasActiveFilters(query);
+  // Kategori sayfası (DESIGN.md · Kategori sayfası): tek kategori seçiliyse vitrin gibi açılır.
+  const category =
+    query.q === "" && query.category.length === 1
+      ? options.category?.find((option) => option.value === query.category[0])
+      : undefined;
+  const categoryLabels = new Map(
+    (options.category ?? []).map((option) => [option.value, option.label]),
+  );
+  // Karusel en yeni ürünlerdir: yalnız ilk sayfada ve "En Yeni" sıralamasında sonuçtan alınır.
+  const hero =
+    category && query.page === 1 && query.sort === DEFAULT_SORT && result.ok
+      ? result.data.products.slice(0, CATEGORY_HERO_SIZE).map((product) => ({
+          ...product,
+          cover: covers.get(product.id) ?? null,
+        }))
+      : [];
   const pages = {
     page: query.page,
     previousHref: query.page > 1 ? pageHref(query, query.page - 1) : null,
@@ -136,10 +162,21 @@ export function ProductGridContent({
         data-showcase-content
       >
         <div className={styles.head}>
-          <h2 id="showcase-results-title" className={styles.title}>
-            {resultsTitle}
+          {/* "Tüm ürünler" başlığı yalnız ekran okuyucu içindir; arama ve filtre başlığı görünür. */}
+          <h2
+            id="showcase-results-title"
+            className={
+              category
+                ? `${styles.title} ${styles.category_title}`
+                : resultsTitle === ALL_TITLE
+                  ? "visually_hidden"
+                  : styles.title
+            }
+          >
+            {category ? category.label : resultsTitle}
           </h2>
         </div>
+        {hero.length > 0 ? <ShowcaseHero key={category?.value} products={hero} /> : null}
         <ShowcaseNavigation.Provider value={navigate}>
           {message && (
             <div className={layout.stack}>
@@ -151,12 +188,18 @@ export function ProductGridContent({
               </div>
             </div>
           )}
-          <ShowcaseFilters
-            key={history_revision + ":" + selectionKey(query)}
-            options={options}
-            query={query}
-          />
-          <ActiveFilters options={options} query={query} />
+          {/* Kategori sayfasında filtre satırı yoktur; kategoriler kenar çubuğundan seçilir. */}
+          {category ? null : (
+            <>
+              <ShowcaseFilters
+                key={history_revision + ":" + selectionKey(query)}
+                options={options}
+                query={query}
+                periodOnly
+              />
+              <ActiveFilters options={options} query={query} />
+            </>
+          )}
           {(result.ok || !message) && (
             <ProductGridView
               result={result}
@@ -165,8 +208,7 @@ export function ProductGridContent({
               searched={query.q !== ""}
               resetHref={withoutSearchAndFilters(query)}
               covers={covers}
-              periods={periods}
-              featured={show_intro}
+              categoryLabels={categoryLabels}
             />
           )}
         </ShowcaseNavigation.Provider>

@@ -1,9 +1,11 @@
 "use client";
 
 import {
+  Bookmark,
   ChartNoAxesColumn,
   Eye,
   Heart,
+  History,
   LibraryBig,
   RefreshCw,
   Shapes,
@@ -39,6 +41,9 @@ const LINKS = [
     Icon: RefreshCw,
     match: chart("guncel"),
   },
+  // Ziyaretçinin kendi tarayıcısındaki listeler (personal-store); oturum gerekmez.
+  { href: "/saved", label: "Kaydettiklerin", Icon: Bookmark, match: under("/saved") },
+  { href: "/recent", label: "Son baktıkların", Icon: History, match: under("/recent") },
 ];
 /** Bu sıradan itibaren satırlar "Listeler" başlığı altında durur. */
 const LISTS_FROM = 4;

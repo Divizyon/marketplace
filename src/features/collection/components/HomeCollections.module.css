@@ -1,11 +1,27 @@
-/* Öne çıkan koleksiyon: hikâye kartı (DESIGN.md · Hikâye kartı). */
+/* Vitrin üstü: solda karusel, sağda öne çıkan koleksiyonun dikey kartı (DESIGN.md · Vitrin). */
+.top {
+  --hero-h: 460px;
+  display: grid;
+  grid-template-columns: minmax(0, 2.35fr) minmax(280px, 1fr);
+  gap: var(--space-4);
+  min-width: 0;
+}
+.top > :only-child {
+  grid-column: 1 / -1;
+}
+
+/* Öne çıkan koleksiyon: dikey hikâye kartı (DESIGN.md · Hikâye kartı). */
 .story {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: var(--hero-h);
   overflow: hidden;
   border-radius: var(--radius-lg);
   background: var(--color-card);
   box-shadow: var(--shadow-card);
   color: var(--color-text);
-  animation: story-in 700ms var(--ease) both;
+  animation: story-in 700ms var(--ease) 90ms both;
 }
 @keyframes story-in {
   from {
@@ -27,7 +43,8 @@
 .hero {
   position: relative;
   display: block;
-  min-height: 420px;
+  flex: 1;
+  min-height: 280px;
   overflow: hidden;
   color: #fff;
   text-decoration: none;
@@ -65,7 +82,7 @@
   align-items: flex-start;
   gap: var(--space-2);
   max-width: 720px;
-  padding: var(--space-8);
+  padding: var(--space-6);
 }
 
 .flag {
@@ -78,7 +95,7 @@
 }
 
 .hero_title {
-  font-size: clamp(30px, 4.2vw, 48px);
+  font-size: clamp(26px, 2.6vw, 34px);
   letter-spacing: -0.035em;
   line-height: 1;
   overflow-wrap: anywhere;
@@ -103,8 +120,52 @@
   transition: gap var(--duration-base) var(--ease);
 }
 
+/* Kartın altındaki ürün satırları: küçük ikon, ad, kategori. */
 .products {
-  padding: var(--space-3) var(--space-6) var(--space-4);
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: var(--space-2);
+  list-style: none;
+}
+.product {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2);
+  border-radius: var(--radius-sm);
+  color: inherit;
+  text-decoration: none;
+  transition:
+    background-color var(--duration-fast) var(--ease),
+    transform var(--duration-fast) var(--ease);
+}
+.product:active {
+  transform: scale(0.97);
+}
+@media (hover: hover) and (pointer: fine) {
+  .product:hover {
+    background: var(--color-pressed);
+  }
+}
+.product_text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.product_name {
+  overflow: hidden;
+  font-family: var(--font-display);
+  font-weight: 800;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.product_category {
+  overflow: hidden;
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* Koleksiyon rafı. */
@@ -147,22 +208,35 @@
   list-style: none;
   overflow-x: auto;
   scroll-snap-type: x mandatory;
-  scrollbar-width: thin;
+  scrollbar-width: none;
+}
+.strip::-webkit-scrollbar {
+  display: none;
 }
 .strip > li {
   scroll-snap-align: start;
   min-width: 0;
 }
 
+@media (max-width: 960px) {
+  .top {
+    --hero-h: 400px;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .story {
+    min-height: 0;
+  }
+}
+
 @media (max-width: 680px) {
+  .top {
+    --hero-h: 380px;
+  }
   .hero {
-    min-height: 340px;
+    min-height: 300px;
   }
   .hero_text {
     padding: var(--space-5);
-  }
-  .products {
-    padding: var(--space-2) var(--space-4) var(--space-3);
   }
   .story {
     margin: 0 calc(-1 * var(--space-1));

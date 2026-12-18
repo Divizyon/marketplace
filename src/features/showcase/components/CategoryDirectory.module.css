@@ -1,8 +1,8 @@
-/* Kategoriler: App Store'un kategori listesi gibi sade satırlar (DESIGN.md · Kategoriler). */
+/* Kategoriler: App Store kategori kartları gibi; görsel önde, altta yalnız ad (DESIGN.md · Kategoriler). */
 .list {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
-  column-gap: var(--space-8);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-4);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -10,144 +10,140 @@
 
 .list > li {
   min-width: 0;
-  animation: enter 360ms var(--ease) calc(var(--i, 0) * 22ms) both;
+  animation: enter 420ms var(--ease) calc(var(--i, 0) * 30ms) both;
 }
 @keyframes enter {
   from {
     opacity: 0;
-    transform: translateY(6px);
+    transform: translateY(8px);
   }
 }
 
-.row {
-  --glyph: 44px;
+.tile {
   position: relative;
-  display: flex;
-  align-items: center;
-  gap: var(--space-4);
-  min-height: 68px;
-  padding: var(--space-3);
-  margin: 0 calc(-1 * var(--space-3));
+  display: block;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
   border-radius: var(--radius);
-  color: var(--color-text);
+  background: var(--color-fill);
+  box-shadow: var(--shadow-card);
+  color: #fff;
   text-decoration: none;
-  transition:
-    background-color var(--duration-fast) var(--ease),
-    transform var(--duration-fast) var(--ease);
+  isolation: isolate;
+  transition: transform var(--duration-fast) var(--ease);
 }
-/* Kıl çizgisi ikondan sonra başlar; basılı/hover satırda gizlenir. */
-.row::after {
-  content: "";
+.tile:active {
+  transform: scale(0.97);
+}
+.tile:focus-visible {
+  outline-offset: 3px;
+}
+
+.art {
   position: absolute;
-  right: var(--space-3);
-  bottom: 0;
-  left: calc(var(--space-3) + var(--glyph) + var(--space-4));
-  border-bottom: 1px solid var(--color-hairline);
-  transition: opacity var(--duration-fast) var(--ease);
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition:
+    transform var(--duration-slow) var(--ease),
+    opacity var(--duration-slow) var(--ease);
+}
+.art[data-loaded="false"] {
+  opacity: 0;
+}
+/* Görseli olmayan kategori: ton zeminde sağ üstte büyük ikon (ya da baş harf). */
+span.art {
+  display: grid;
+  place-items: start end;
+  padding: 10% 9%;
+  font-family: var(--font-display);
+  font-size: 64px;
+  font-weight: 800;
+  line-height: 1;
+}
+.art_icon {
+  width: 42%;
+  height: auto;
+  max-height: 70%;
 }
 @media (hover: hover) and (pointer: fine) {
-  .row:hover {
-    background: var(--color-pressed);
+  .tile:hover .art {
+    transform: scale(1.04);
   }
-  .row:hover::after {
-    opacity: 0;
-  }
-  .row:hover .chevron {
-    transform: translateX(2px);
-    color: var(--color-text);
-  }
-}
-.row:active {
-  transform: scale(0.98);
 }
 
-.glyph {
-  width: var(--glyph);
-  height: var(--glyph);
-  border-radius: 12px;
-  font-size: 19px;
-}
-
-.text {
-  display: flex;
-  flex-direction: column;
-  flex: 1;
-  min-width: 0;
+/* Ad okunaklı kalsın diye yalnız alt kenarda yumuşak gölge. */
+.shade {
+  position: absolute;
+  inset: 45% 0 0;
+  background: linear-gradient(to top, rgb(0 0 0 / 0.55), transparent);
 }
 
 .name {
-  display: -webkit-box;
+  position: absolute;
+  right: var(--space-4);
+  bottom: var(--space-3);
+  left: var(--space-4);
   overflow: hidden;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
   font-family: var(--font-display);
   font-size: var(--text-h3);
-  font-weight: 700;
-  letter-spacing: -0.01em;
-  line-height: 1.25;
-  overflow-wrap: anywhere;
-}
-
-.count {
-  color: var(--color-text-muted);
-  font-size: var(--text-small);
-  font-variant-numeric: tabular-nums;
-}
-
-.chevron {
-  flex: none;
-  color: var(--color-text-muted);
-  transition:
-    transform var(--duration-fast) var(--ease),
-    color var(--duration-fast) var(--ease);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-shadow: 0 1px 12px rgb(0 0 0 / 0.35);
 }
 
 .empty {
   color: var(--color-text-muted);
 }
 
-/* İskelet */
 .skeleton {
-  display: flex;
-  align-items: center;
-  gap: var(--space-4);
-  min-height: 68px;
-  animation: pulse 1.6s ease-in-out infinite !important;
-}
-.skeleton_glyph {
-  flex: none;
-  width: 44px;
-  height: 44px;
-  border-radius: 12px;
+  aspect-ratio: 16 / 10;
+  border-radius: var(--radius);
   background: var(--color-fill);
-}
-.skeleton_line {
-  width: 55%;
-  height: 14px;
-  border-radius: var(--radius-full);
-  background: var(--color-fill);
+  animation: pulse 1.6s ease-in-out infinite;
 }
 @keyframes pulse {
   50% {
     opacity: 0.55;
   }
 }
+
 @media (prefers-reduced-motion: reduce) {
+  .list > li {
+    animation-name: fade;
+  }
+  @keyframes fade {
+    from {
+      opacity: 0;
+    }
+  }
   .skeleton {
-    animation: none !important;
+    animation: none;
+  }
+  .tile:hover .art {
+    transform: none;
   }
 }
 
+@media (max-width: 1100px) {
+  .list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
 @media (max-width: 680px) {
-  .row {
-    --glyph: 40px;
-    min-height: 60px;
+  .list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--space-3);
   }
-  .row::after {
-    left: calc(var(--space-3) + var(--glyph) + var(--space-3));
-  }
   .name {
-    font-size: 16px;
+    right: var(--space-3);
+    left: var(--space-3);
+    font-size: var(--text-body);
+  }
+  span.art {
+    font-size: 44px;
   }
 }
