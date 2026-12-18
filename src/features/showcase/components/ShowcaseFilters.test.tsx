@@ -51,6 +51,10 @@ const options: FilterOptions = {
     { value: "12", label: "Sprint 3" },
     { value: "7", label: "Sprint 2" },
   ],
+  period: [
+    { value: "00000000-0000-4000-8000-0000000000a1", label: "2026", count: 3 },
+    { value: "00000000-0000-4000-8000-0000000000a2", label: "2025", count: 1 },
+  ],
 };
 
 const empty: ShowcaseQuery = {
@@ -61,6 +65,7 @@ const empty: ShowcaseQuery = {
   source: [],
   technology: [],
   sprint: [],
+  period: [],
   sort: "newest",
   page: 1,
 };
@@ -194,6 +199,50 @@ describe("ShowcaseFilters", () => {
     render(<Showcase options={{ ...options, sprint: [] }} query={empty} />);
 
     expect(screen.queryByRole("group", { name: "Sprint" })).not.toBeInTheDocument();
+  });
+
+  it("dönemleri en yeniden eskiye, yanında ürün sayısıyla gösterir (T-095, AC-6.4.1)", () => {
+    render(<Showcase options={options} query={empty} />);
+    openFilters();
+
+    const group = screen.getByRole("group", { name: "Dönem" });
+    expect(group).toHaveTextContent("2026, ürün sayısı: 3");
+    expect(
+      screen.getAllByRole("checkbox").filter((box) => box.getAttribute("name") === "period"),
+    ).toEqual([
+      screen.getByRole("checkbox", { name: /^2026, ürün sayısı: ?3$/ }),
+      screen.getByRole("checkbox", { name: /^2025, ürün sayısı: ?1$/ }),
+    ]);
+    // Sayısı olmayan seçeneklerde sayı yoktur.
+    expect(screen.getByRole("checkbox", { name: "Web" })).toBeInTheDocument();
+  });
+
+  it("dönemde çoklu seçim yapılır, diğer filtreler ve aramayla birlikte adrese yazılır (T-095)", () => {
+    render(
+      <Showcase
+        options={options}
+        query={{
+          ...empty,
+          q: "harita",
+          category: ["web"],
+          period: ["00000000-0000-4000-8000-0000000000a2"],
+        }}
+      />,
+    );
+    expect(screen.getByRole("checkbox", { name: /^2025, ürün sayısı: ?1$/ })).toBeChecked();
+
+    fireEvent.click(screen.getByRole("checkbox", { name: /^2026, ürün sayısı: ?3$/ }));
+
+    expect(push).toHaveBeenCalledExactlyOnceWith(
+      "/?q=harita&category=web&period=00000000-0000-4000-8000-0000000000a1&period=00000000-0000-4000-8000-0000000000a2",
+      { scroll: false },
+    );
+  });
+
+  it("ürünü olan dönem yoksa dönem grubu gösterilmez", () => {
+    render(<Showcase options={{ ...options, period: [] }} query={empty} />);
+
+    expect(screen.queryByRole("group", { name: "Dönem" })).not.toBeInTheDocument();
   });
 
   it("arama kutusunu adresteki metinle gösterir", () => {

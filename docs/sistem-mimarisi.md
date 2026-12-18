@@ -43,7 +43,7 @@ flowchart TD
         subgraph PG["Supabase PostgreSQL · ortak dev + demo · arama: PostgreSQL sorguları · [kontrol: RLS]"]
             S_MP["marketplace şeması · yazılır"]
             S_ORTAK["ortak şeması · salt okunur"]
-            S_VIEW["pizle_urun_yayin_v1 · belirlenecek"]:::tbd
+            S_VIEW["pizle_marketplace_v1 ·<br/>pizle_marketplace_maturity_history_v1"]
         end
         AUTH["Supabase Auth<br/>ortak hesap · SSO yok"]
         SMTP["SMTP<br/>Resend / Brevo · seçilmedi"]:::tbd
@@ -129,7 +129,7 @@ Veritabanında `ortak`, `gunluk`, `degerlendirme`, `marketplace`, `izleme` şema
 | ---------------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | 1 · İstemci            | Kullanıcının gördüğü ve etkileştiği arayüz     | Tarayıcı; Next.js 16 (App Router) sayfaları, React, TypeScript. Ekranlar: kayıt formu, Ürünlerim, inceleme kuyruğu, önizleme, vitrin. UI ve stil değerlendirmede.                                                                                            |
 | 2 · Edge               | İsteği karşılayan, kullanıcıya en yakın katman | Vercel CDN (sayfalar ve statik dosyalar), HTTPS/TLS, `*.vercel.app` alan adı, PR önizleme linkleri.                                                                                                                                                          |
-| 3 · İletişim           | Bileşenlerin birbiriyle konuşma yolları        | Tarayıcı → Next.js: HTTPS. Sunucu → Supabase: supabase-js (`@supabase/ssr`). Tarayıcı → Storage: imzalı URL. Auth → e-posta: özel SMTP (Resend ya da Brevo, seçilmedi). Marketplace → Program İzleme: `pizle_urun_yayin_v1` görünümü; API ya da webhook yok. |
+| 3 · İletişim           | Bileşenlerin birbiriyle konuşma yolları        | Tarayıcı → Next.js: HTTPS. Sunucu → Supabase: supabase-js (`@supabase/ssr`). Tarayıcı → Storage: imzalı URL. Auth → e-posta: özel SMTP (Resend ya da Brevo, seçilmedi). Marketplace → Program İzleme: `pizle_marketplace_v1` ve `pizle_marketplace_maturity_history_v1` görünümleri (sunucuda `service_role`); API ya da webhook yok. |
 | 4 · Uygulama           | İş kurallarının çalıştığı yer                  | Next.js sunucu kodu (Node 26 LTS, Vercel Functions): oturum doğrulama, RBAC, veri doğrulama, durum geçişleri. Zamanlanmış işler için Supabase Edge Functions.                                                                                                |
 | 5 · Veri               | Verinin ve dosyaların saklandığı yer           | Supabase PostgreSQL: `marketplace` şeması, salt okunur `ortak` şeması, RLS, arama. Storage: özel bucket, JPEG/PNG/WebP, en fazla 5 MiB. Supabase Auth: ortak hesap.                                                                                          |
 | 6 · Altyapı            | Her şeyi çalıştıran platform ve araçlar        | Vercel (tek takım, 4 proje), Supabase `dev` ve `demo`, GitHub (5 repo) ve GitHub Actions, `divizyon-veri` migration CI, Node 26 ve npm. Docker yok.                                                                                                          |
@@ -144,7 +144,7 @@ Veritabanında `ortak`, `gunluk`, `degerlendirme`, `marketplace`, `izleme` şema
 | 3   | Next.js sunucu → Supabase Auth         | oturum doğrulama                           |
 | 4   | Supabase Storage → Tarayıcı            | görseller, imzalı URL                      |
 | 5   | Supabase Auth → SMTP                   | e-posta (sağlayıcı seçilmedi)              |
-| 6   | `pizle_urun_yayin_v1` → Program İzleme | salt okunur görünüm (alanlar belirlenecek) |
+| 6   | `pizle_marketplace_v1`, `pizle_marketplace_maturity_history_v1` → Program İzleme | salt okunur görünümler, yalnız `service_role` |
 
 ### Kontrol / gözlem noktaları
 
@@ -201,5 +201,4 @@ Giriş oturumu (Supabase Auth çerezi) bir uygulama kavramıdır ve OSI 7. katma
 | ------------------------------------------ | -------------------------------------------------------------------------- |
 | UI bileşen kütüphanesi ve stil yaklaşımı   | Değerlendiriliyor                                                          |
 | SMTP sağlayıcısı (Resend / Brevo)          | Seçilmedi                                                                  |
-| `pizle_urun_yayin_v1` görünümünün alanları | Tech Lead'lerce belirlenecek (2 Ara hedefi kaçtı, yeni tarih belirlenecek) |
 | Klasör yapısı (App Router düzeni)          | Dokümanda henüz yazılmadı                                                  |

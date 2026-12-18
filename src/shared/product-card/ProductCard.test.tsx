@@ -62,4 +62,51 @@ describe("ProductCard (shared)", () => {
     render(<ProductCard product={{ ...product, platform: null }} />);
     expect(screen.queryByTitle(/Platform/)).not.toBeInTheDocument();
   });
+
+  it("dönem verilmezse dönem etiketi çizmez (AC-6.3.3-02)", () => {
+    render(<ProductCard product={product} period={null} />);
+    expect(screen.queryByText("2026 Güz")).not.toBeInTheDocument();
+  });
+
+  it("dönem adresi verilirse etiket o dönemle filtreleyen bağlantıdır (AC-6.3.3-01/02)", () => {
+    render(<ProductCard product={product} period={{ name: "2026 Güz", href: "/?period=d1" }} />);
+
+    expect(
+      screen.getByRole("link", { name: "2026 Güz dönemindeki ürünleri listele" }),
+    ).toHaveAttribute("href", "/?period=d1");
+  });
+
+  it("adres verilmezse dönem etiketi düz rozet olarak görünür", () => {
+    render(<ProductCard product={{ ...product, maturity: null }} period={{ name: "2026 Güz" }} />);
+
+    expect(screen.getByText("2026 Güz")).toBeInTheDocument();
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
+  });
+
+  it("kategori ve olgunluk yoksa da dönem rozeti çizilir", () => {
+    render(
+      <ProductCard
+        product={{ ...product, category: "", maturity: null }}
+        period={{ name: "2026 Güz" }}
+      />,
+    );
+    expect(screen.getByText("2026 Güz")).toBeInTheDocument();
+  });
+
+  it("mobilde görünür kalan rozet yalnızca dönem rozetidir (data-card-period, AC-6.3.3-01)", () => {
+    const { container } = render(
+      <ProductCard product={product} period={{ name: "2026 Güz", href: "/?period=d1" }} />,
+    );
+
+    const marked = container.querySelectorAll("[data-card-period]");
+    expect(marked).toHaveLength(1);
+    expect(marked[0]).toHaveTextContent("2026 Güz");
+    expect(marked[0]).toHaveAttribute("title", "2026 Güz");
+    expect(screen.getByText("Beta")).not.toHaveAttribute("data-card-period");
+  });
+
+  it("dönemsiz kartta data-card-period işareti yoktur", () => {
+    const { container } = render(<ProductCard product={product} />);
+    expect(container.querySelector("[data-card-period]")).toBeNull();
+  });
 });

@@ -27,11 +27,11 @@ describe("toLookup", () => {
     }
   });
 
-  it("platform kodunu ve partner kimliğini etiket çözümü için taşır", () => {
+  it("platform kodlarını ve partner kimliğini etiket çözümü için taşır", () => {
     const partnerId = "00000000-0000-4000-8000-000000000009";
     expect(toLookup(row({ partner_id: partnerId }))).toMatchObject({
       kind: "found",
-      platform: "web",
+      platforms: ["web"],
       partnerId,
     });
   });

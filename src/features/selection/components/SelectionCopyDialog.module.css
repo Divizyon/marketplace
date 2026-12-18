@@ -1,0 +1,20 @@
+/* "Seçkiyi kopyala" butonu sayfada kendi genişliğinde kalır (detay dikey dizilimde gerilmesin). */
+.copy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+/* Penceredeki açıklama: ikincil metin (DESIGN.md · Pencere). */
+.lead {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+/* Tarih alanı ve altındaki geçmiş tarih uyarısı (SelectionCreateForm ile aynı dizilim). */
+.date_group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}

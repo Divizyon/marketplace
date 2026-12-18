@@ -21,6 +21,8 @@ import { getSessionUser, requireUser } from "./session";
  * | isProductOwner ✅       | marketplace.product_members.is_owner                 | Ürün Sahibi mi? (fırlatmaz; arayüz görünürlüğü) |
  * | canCreateProduct ✅     | marketplace.can_create_product()                     | Ürün oluşturma — buton görünürlüğü, sayfa |
  * | requireProductCreator ✅ | marketplace.can_create_product()                     | Ürün oluşturma — server action           |
+ * | can_edit_team_identity ✅ | marketplace.can_edit_team_identity()               | Ekip logosu, kapağı, hikâyesi — arayüz   |
+ * | require_team_identity_editor ✅ | marketplace.can_edit_team_identity()         | Ekip kimliği — server action, yükleme    |
  *
  * canCreateProduct / requireProductCreator (T-002 · CU-z8r3fe9afw · AC-1.1.1-09): ölçüt rol değil,
  * "Çekirdek katılımcı listesi"nde olmak (PO 10 Ara). Kural veritabanındadır (divizyon-veri #196,
@@ -55,6 +57,18 @@ type CreationFunctions = {
 type DatabaseWithCreationFunctions = Omit<Database, "marketplace"> & {
   marketplace: Omit<Database["marketplace"], "Functions"> & {
     Functions: Database["marketplace"]["Functions"] & CreationFunctions;
+  };
+};
+
+/*
+ * Yerel tip: can_edit_team_identity() (divizyon-veri #257, T-117) henüz üretilen tipte yok.
+ * TODO(T-119): `npm run db:types` yenilenince bu tip kaldırılacak.
+ */
+type DatabaseWithTeamIdentity = Omit<Database, "marketplace"> & {
+  marketplace: Omit<Database["marketplace"], "Functions"> & {
+    Functions: Database["marketplace"]["Functions"] & {
+      can_edit_team_identity: { Args: { p_team_id: string }; Returns: boolean };
+    };
   };
 };
 
@@ -178,4 +192,28 @@ export async function requireProductCreator(): Promise<void> {
   const { data, error } = await creationPermission();
   if (error) throw new Error(`Yetki kontrolü yapılamadı: ${error.message}`);
   if (data !== true) throw new Error(PRODUCT_CREATOR_REQUIRED);
+}
+
+export const TEAM_IDENTITY_EDITOR_REQUIRED = "Bu ekibin sayfasını düzenleme yetkiniz yok.";
+
+/**
+ * Oturumdaki kullanıcı ekibin logosunu, kapağını ve hikâyesini düzenleyebilir mi? (T-119 ·
+ * AC-7.3.2-01). Kural veritabanındadır: aktif ekipte ekibin aktif üyeleri, pasif ekipte yalnız
+ * Program Ekibi. Oturum yoksa false; sorgu hatasında fırlatır, böylece DB hatası yetki reddi gibi
+ * gösterilmez.
+ */
+export async function can_edit_team_identity(team_id: string): Promise<boolean> {
+  if (!(await getSessionUser())) return false;
+  const supabase = await createClient();
+  const { data, error } = await (supabase as unknown as SupabaseClient<DatabaseWithTeamIdentity>)
+    .schema("marketplace")
+    .rpc("can_edit_team_identity", { p_team_id: team_id });
+  if (error) throw new Error(`Yetki kontrolü yapılamadı: ${error.message}`);
+  return data === true;
+}
+
+/** Ekip kimliğini düzenleyemeyen kullanıcıyı durdurur. Oturum yoksa /login'e yönlendirir. */
+export async function require_team_identity_editor(team_id: string): Promise<void> {
+  await requireUser();
+  if (!(await can_edit_team_identity(team_id))) throw new Error(TEAM_IDENTITY_EDITOR_REQUIRED);
 }

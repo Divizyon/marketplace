@@ -136,6 +136,72 @@ describe("ProductDetail", () => {
     expect(screen.getByText("Frontend")).toBeInTheDocument();
   });
 
+  it("profil bağlantısı verilen üyenin adını profile bağlar, verilmeyende düz metin bırakır (AC-3.2.1-03)", () => {
+    render(
+      <ProductDetail
+        product={base}
+        members={[
+          {
+            user_id: "u1",
+            name: "Deneme Kişi",
+            project_role_label: "Tasarım",
+            profile_href: "/participants/u1",
+          },
+          { user_id: "u2", name: "Örnek Üye", project_role_label: "Backend" },
+          { name: null, project_role_label: "Frontend", profile_href: "/participants/u3" },
+        ]}
+      />,
+    );
+    expect(screen.getByRole("link", { name: "Deneme Kişi" })).toHaveAttribute(
+      "href",
+      "/participants/u1",
+    );
+    expect(screen.queryByRole("link", { name: "Örnek Üye" })).not.toBeInTheDocument();
+    expect(screen.getByText("Örnek Üye")).toBeInTheDocument();
+    // Adı olmayan üye bağlantıya dönüşmez: "Ekip üyesi" kimseyi işaret etmez.
+    expect(screen.queryByRole("link", { name: "Ekip üyesi" })).not.toBeInTheDocument();
+  });
+
+  it("profili açık üyede fotoğraf ve önizleme satırı; kapalı üye 'Ekip üyesi · rol' kalır (AC-7.1.4-01)", () => {
+    render(
+      <ProductDetail
+        product={base}
+        members={[
+          {
+            user_id: "u1",
+            name: "Deneme Kişi",
+            project_role_label: "Tasarım",
+            profile_href: "/participants/u1",
+            photo_url: "https://example.invalid/u1.jpg",
+            headline: "Sentetik başlık",
+          },
+          { name: null, project_role_label: "Backend" },
+          {
+            name: null,
+            project_role_label: "Frontend",
+            profile_href: "/participants/u3",
+            photo_url: "https://example.invalid/u3.jpg",
+          },
+        ]}
+      />,
+    );
+    const linked = screen.getByRole("link", { name: "Deneme Kişi" }).closest("li") as HTMLElement;
+    expect(linked.querySelector("img")).toHaveAttribute("src", "https://example.invalid/u1.jpg");
+    // Önizleme kartı yalnız etkileşimle açılır; başlangıçta çizilmez.
+    expect(screen.queryByTestId("member-preview")).not.toBeInTheDocument();
+
+    const [closed, nameless] = screen
+      .getAllByText("Ekip üyesi")
+      .map((el) => el.closest("li") as HTMLElement);
+    expect(closed).toHaveTextContent("Backend");
+    expect(closed.querySelector("img")).toBeNull();
+    expect(closed.querySelector("a")).toBeNull();
+    // Bağlantısı verilse de adı olmayan üyede fotoğraf ve bağlantı çizilmez.
+    expect(nameless).toHaveTextContent("Frontend");
+    expect(nameless.querySelector("img")).toBeNull();
+    expect(nameless.querySelector("a")).toBeNull();
+  });
+
   it("platform ve partner verilince satırlarını gösterir, verilmezse çizmez", () => {
     const { rerender } = render(
       <ProductDetail product={base} platform_label="Web" partner_name="Örnek Partner" />,
@@ -153,15 +219,16 @@ describe("ProductDetail", () => {
     const { container } = render(
       <ProductDetail
         product={base}
-        platform_label="Web"
+        platform_labels={["Web", "Mobil"]}
         partner_name="Örnek Partner"
-        highlightedFields={["platform", "partner_id"]}
+        highlightedFields={["platforms", "partner_id"]}
       />,
     );
     const highlighted = [...container.querySelectorAll('[data-highlighted="true"]')].map((el) =>
       el.getAttribute("data-field"),
     );
-    expect(highlighted).toEqual(["platform", "partner_id"]);
+    expect(highlighted).toEqual(["platforms", "partner_id"]);
+    expect(screen.getByText("Platform").nextElementSibling).toHaveTextContent("Web · Mobil");
   });
 
   it("kaynak verilince satırını gösterir ve vurgulanabilir; verilmezse çizmez (AC-2.2.1-03)", () => {
@@ -175,6 +242,20 @@ describe("ProductDetail", () => {
 
     rerender(<ProductDetail product={base} source_label={null} highlightedFields={["source"]} />);
     expect(screen.queryByText("Kaynak")).not.toBeInTheDocument();
+    expect(screen.queryByText("Değişti")).not.toBeInTheDocument();
+  });
+
+  it("sprint verilince satırını gösterir ve vurgulanabilir; verilmezse çizmez (AC-2.2.1-03)", () => {
+    const { container, rerender } = render(
+      <ProductDetail product={base} sprint_name="Sprint 4" highlightedFields={["sprint_id"]} />,
+    );
+    expect(screen.getByText("Sprint").nextElementSibling).toHaveTextContent("Sprint 4");
+    expect(
+      container.querySelector('[data-field="sprint_id"][data-highlighted="true"]'),
+    ).not.toBeNull();
+
+    rerender(<ProductDetail product={base} sprint_name={null} highlightedFields={["sprint_id"]} />);
+    expect(screen.queryByText("Sprint")).not.toBeInTheDocument();
     expect(screen.queryByText("Değişti")).not.toBeInTheDocument();
   });
 
@@ -265,7 +346,7 @@ describe("ProductDetail", () => {
         links={[{ link_type: "docs", title: "Belgeler", url: "https://ornek.com/belge" }]}
         members={[{ user_id: "u1", name: "Deneme Kişi", project_role_label: null }]}
         support_email="destek@ornek.com"
-        highlightedFields={["name", "links", "members", "platform", "technologies", "images"]}
+        highlightedFields={["name", "links", "members", "platforms", "technologies", "images"]}
       />,
     );
 
@@ -278,5 +359,26 @@ describe("ProductDetail", () => {
     expect(container.querySelector('[data-field="support_email"]')).not.toHaveAttribute(
       "data-highlighted",
     );
+  });
+
+  it("dönemi ürün adının altında 'Dönem: <ad>' olarak, filtre bağlantısıyla gösterir (AC-6.3.3-01/02)", () => {
+    render(<ProductDetail product={base} period={{ name: "2026 Güz", href: "/?period=d1" }} />);
+
+    expect(screen.getByText(/Dönem:/)).toHaveTextContent("Dönem: 2026 Güz");
+    expect(
+      screen.getByRole("link", { name: "2026 Güz dönemindeki ürünleri listele" }),
+    ).toHaveAttribute("href", "/?period=d1");
+  });
+
+  it("adres verilmezse dönem adı düz metindir", () => {
+    render(<ProductDetail product={base} period={{ name: "2026 Güz" }} />);
+
+    expect(screen.getByText(/Dönem:/)).toHaveTextContent("Dönem: 2026 Güz");
+    expect(screen.queryByRole("link", { name: /dönemindeki/ })).not.toBeInTheDocument();
+  });
+
+  it("dönemsiz üründe dönem satırı hiç çizilmez (AC-6.3.3-02)", () => {
+    render(<ProductDetail product={base} period={null} />);
+    expect(screen.queryByText(/Dönem:/)).not.toBeInTheDocument();
   });
 });

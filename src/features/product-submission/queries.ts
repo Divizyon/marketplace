@@ -2,6 +2,7 @@ import "server-only";
 import type { Tables } from "@/lib/database.types";
 import type { ProductStatus } from "@/shared/product-status";
 import { createClient } from "@/lib/supabase/server";
+import { listPeriods } from "@/shared/periods/queries";
 import { listStartedSprints } from "@/shared/sprints/queries";
 import { signStorageKeys } from "@/shared/product-images/signed-urls";
 import { fail, ok, type Result } from "@/shared/result";
@@ -12,6 +13,7 @@ import { isRejectionStale } from "./status-bar";
 import type {
   MyProductsPage,
   ProductFormOptions,
+  ProductPeriodView,
   RejectionDecision,
   SelectOption,
   StatusBarData,
@@ -191,6 +193,42 @@ export async function hasLiveEligibleLink(productId: string): Promise<Result<boo
   return ok(data.length > 0);
 }
 
+/**
+ * Formdaki salt okunur "Dönem" alanı (T-092 · US-6.3.1 · AC-6.3.1-01/02). `productId` yoksa yeni
+ * ürün: bugünü içeren "Güncel Dönem" gösterilir (atama kayıtta veritabanında yapılır). Varsa
+ * `products.period_id` (RLS: üye okur) ve adı `public_periods`'tan okunur. Silinmiş döneme bağlı
+ * ürün (yalnızca ürün de silinmişse olur) dönemsiz sayılır. Okuma hatası formu düşürmez: `error`.
+ */
+export async function getProductPeriod(productId: string | null): Promise<ProductPeriodView> {
+  const supabase = await createClient();
+  if (productId === null) {
+    const periods = await listPeriods(supabase);
+    if (!periods.ok) return { kind: "error" };
+    return { kind: "new", current: periods.data.find((p) => p.is_current)?.name ?? null };
+  }
+
+  const db = supabase.schema("marketplace");
+  const product = await db
+    .from("products")
+    .select("period_id")
+    .eq("id", productId)
+    .eq("is_deleted", false)
+    .maybeSingle();
+  if (product.error) {
+    console.error("[product-submission] getProductPeriod:", product.error.message);
+    return { kind: "error" };
+  }
+  const periodId = product.data?.period_id ?? null;
+  if (periodId === null) return { kind: "unassigned" };
+
+  const period = await db.from("public_periods").select("name").eq("id", periodId).maybeSingle();
+  if (period.error) {
+    console.error("[product-submission] getProductPeriod period:", period.error.message);
+    return { kind: "error" };
+  }
+  return period.data?.name ? { kind: "assigned", name: period.data.name } : { kind: "unassigned" };
+}
+
 const EDIT_COLUMNS =
   "id, name, summary, description, category, platform, source, sprint_id, slug, partner_id, maturity, support_email, status, rejection_reason, rejected_fields, updated_at" as const;
 
@@ -259,6 +297,28 @@ export async function getProductTechnologies(productId: string): Promise<Result<
     return fail("Ürün teknolojileri şu an okunamadı.");
   }
   return ok(data.map((row) => row.technology_code));
+}
+
+/**
+ * Ürünün platform kodları (T-001 · AC-1.1.1-01/02): `product_platforms` tablosundan okunur.
+ */
+export async function getProductPlatforms(
+  productId: string,
+  legacyPlatform: string | null = null,
+): Promise<Result<string[]>> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .schema("marketplace")
+    .from("product_platforms")
+    .select("platform_code")
+    .eq("product_id", productId);
+  if (error) {
+    console.error("[product-submission] getProductPlatforms:", error.message);
+    return fail("Ürün platformları şu an okunamadı.");
+  }
+  const codes = (data ?? []).map((row) => row.platform_code);
+  if (codes.length === 0 && legacyPlatform) return ok([legacyPlatform]);
+  return ok(codes);
 }
 
 const STATUS_BAR_COLUMNS =

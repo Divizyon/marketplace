@@ -1,5 +1,7 @@
-import type { CSSProperties, ReactNode } from "react";
+import Link from "next/link";
+import type { ReactNode } from "react";
 import { formatDate } from "@/shared/format";
+import { MemberAvatar, MemberPreview } from "@/shared/participant-profile/MemberPreview";
 import { MATURITY_LABELS, type Maturity } from "@/shared/product-status";
 import type { RevisionField } from "@/shared/revision/revision-fields";
 import { CopySupportEmail } from "./CopySupportEmail";
@@ -40,18 +42,27 @@ export type ProductDetailLink = { link_type: string; title: string; url: string;
 
 /**
  * Ürün ekibi üyesi. Ürün Sahibi işareti bilinçli olarak YOKTUR: ziyaretçiye Ürün Sahibi bilgisi
- * dönmez (ADR v8 §2). Adı olmayan üye "Ekip üyesi" olarak gösterilir. Vitrin üye kimliği almaz
- * (`public_product_members` yalnızca rol etiketi döner, T-028); `user_id` bu yüzden isteğe bağlıdır.
+ * dönmez (ADR v8 §2). Adı olmayan üye "Ekip üyesi" olarak gösterilir. Vitrinde kimlik yalnız profili
+ * açık üyede gelir (`public_product_members.profile_user_id`); `user_id` bu yüzden isteğe bağlıdır.
+ *
+ * `profile_href` verilirse ad, katılımcının herkese açık profiline giden bağlantı olur
+ * (AC-3.2.1-03, AC-7.1.4-01) ve satırda önizleme kartı açılır (AC-7.1.4-02, `MemberPreview`). Yalnız
+ * profili açık, hesabı etkin ve adı görünen üyede verilir; çağıran karar verir (vitrinde görünüm).
+ * `photo_url` imzalı profil fotoğrafıdır, yoksa baş harfler; `headline` önizleme kartındaki başlıktır.
  */
 export type ProductDetailMember = {
   user_id?: string;
   name: string | null;
   project_role_label: string | null;
+  profile_href?: string;
+  photo_url?: string | null;
+  headline?: string | null;
 };
 
 /**
  * Vurgulanabilen alanlar: revizyon ad kümesi (`images` ve `links` dahil) ve ekip.
- * `platform`, `source`, `partner_id` ve `technologies` yalnızca etiketleri verilince çizilir.
+ * `platform`, `source`, `sprint_id`, `partner_id` ve `technologies` yalnızca etiketleri verilince
+ * çizilir.
  */
 export type ProductDetailHighlightField = RevisionField | "members";
 
@@ -63,13 +74,26 @@ export type ProductDetailProps = {
   members?: readonly ProductDetailMember[];
   video_url?: string | null;
   support_email?: string | null;
-  /** Platformun görünen adı (`platforms.label`); çağıran sözlükten çözer. */
+  /** Platformların görünen adları (`platforms.label`, sözlük sırasıyla); çağıran sözlükten çözer. */
+  platform_labels?: readonly string[];
+  /** Geçiş uyumu için tekil platform etiketi; `platform_labels` verilmediyse kullanılır. */
   platform_label?: string | null;
   /**
    * Kaynağın görünen adı (`sources.label`); çağıran sözlükten çözer. İnceleme önizlemesi verir
    * (AC-2.2.1-03); verilmezse satır çizilmez.
    */
   source_label?: string | null;
+  /**
+   * Sprintin görünen adı (`shared/sprints` · `withSprintLabels`); çağıran yalnız kaynak
+   * `sprint_case` ise verir, verilmezse satır çizilmez (AC-2.2.1-03).
+   */
+  sprint_name?: string | null;
+  /**
+   * Ürünün dönemi (US-6.3.3): ürün adının altında "Dönem: <ad>" olarak çizilir (AC-6.3.3-01).
+   * `href` verilirse ad o dönemle filtreleyen bağlantıdır (AC-6.3.3-02). Dönemsiz üründe verilmez,
+   * satır hiç çizilmez.
+   */
+  period?: { name: string; href?: string } | null;
   /** Partnerin görünen adı (`partners.name`); partner yoksa verilmez. */
   partner_name?: string | null;
   /**
@@ -182,8 +206,11 @@ export function ProductDetail({
   members,
   video_url,
   support_email,
+  platform_labels,
   platform_label,
   source_label,
+  sprint_name,
+  period,
   partner_name,
   technology_labels,
   highlightedFields,
@@ -207,6 +234,18 @@ export function ProductDetail({
         <Highlight field="name" highlighted={highlighted}>
           <h1>{product.name}</h1>
         </Highlight>
+        {period ? (
+          <p className={styles.period}>
+            Dönem:{" "}
+            {period.href ? (
+              <Link href={period.href} aria-label={`${period.name} dönemindeki ürünleri listele`}>
+                {period.name}
+              </Link>
+            ) : (
+              period.name
+            )}
+          </p>
+        ) : null}
         <Highlight field="summary" highlighted={highlighted}>
           <p className={layout.lead}>{product.summary}</p>
         </Highlight>
@@ -302,22 +341,58 @@ export function ProductDetail({
               <ul className={styles.members}>
                 {members.map((member, index) => {
                   const name = member.name ?? "Ekip üyesi";
+                  const member_initials = member.name ? initials(member.name) : "";
+                  const avatar_mix = avatarMix(member.user_id ?? name);
+                  // Profil bağlantısı ve fotoğraf yalnız adı görünen üyede: adsız üye "Ekip üyesi" kalır.
+                  const linked = Boolean(member.name && member.profile_href);
+                  const avatar = (
+                    <MemberAvatar
+                      className={styles.avatar}
+                      src={linked ? (member.photo_url ?? null) : null}
+                      initials={member_initials}
+                      avatar_mix={avatar_mix}
+                    />
+                  );
+                  const role = member.project_role_label ? (
+                    <span className={styles.member_role}>{member.project_role_label}</span>
+                  ) : null;
+
+                  if (linked && member.name && member.profile_href) {
+                    return (
+                      <li
+                        key={member.user_id ?? index}
+                        className={`${styles.member} ${styles.member_linked}`}
+                      >
+                        <MemberPreview
+                          className={styles.member_body}
+                          href={member.profile_href}
+                          name={member.name}
+                          headline={member.headline ?? null}
+                          photo_url={member.photo_url ?? null}
+                          initials={member_initials}
+                          avatar_mix={avatar_mix}
+                        >
+                          {avatar}
+                          <span className={styles.member_text}>
+                            <Link
+                              href={member.profile_href}
+                              className={`${styles.member_name} ${styles.member_link}`}
+                            >
+                              {name}
+                            </Link>
+                            {role}
+                          </span>
+                        </MemberPreview>
+                      </li>
+                    );
+                  }
+
                   return (
                     <li key={member.user_id ?? index} className={styles.member}>
-                      <span
-                        className={styles.avatar}
-                        aria-hidden="true"
-                        style={
-                          { "--avatar-mix": avatarMix(member.user_id ?? name) } as CSSProperties
-                        }
-                      >
-                        {member.name ? initials(member.name) : null}
-                      </span>
+                      {avatar}
                       <span className={styles.member_text}>
                         <span className={styles.member_name}>{name}</span>
-                        {member.project_role_label ? (
-                          <span className={styles.member_role}>{member.project_role_label}</span>
-                        ) : null}
+                        {role}
                       </span>
                     </li>
                   );
@@ -352,14 +427,25 @@ export function ProductDetail({
                 {MATURITY_LABELS[product.maturity]}
               </InfoRow>
             ) : null}
-            {platform_label ? (
-              <InfoRow field="platform" highlighted={highlighted} label="Platform">
-                {platform_label}
+            {(
+              platform_labels && platform_labels.length > 0
+                ? platform_labels.join(" · ")
+                : platform_label
+            ) ? (
+              <InfoRow field="platforms" highlighted={highlighted} label="Platform">
+                {platform_labels && platform_labels.length > 0
+                  ? platform_labels.join(" · ")
+                  : platform_label}
               </InfoRow>
             ) : null}
             {source_label ? (
               <InfoRow field="source" highlighted={highlighted} label="Kaynak">
                 {source_label}
+              </InfoRow>
+            ) : null}
+            {sprint_name ? (
+              <InfoRow field="sprint_id" highlighted={highlighted} label="Sprint">
+                {sprint_name}
               </InfoRow>
             ) : null}
             {partner_name ? (

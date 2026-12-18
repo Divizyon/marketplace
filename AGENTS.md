@@ -14,7 +14,7 @@ Marketplace ADR v8 repoda tutulmaz; ekibin Drive'ında **Marketplace Sprinti / 0
 
 - **Next.js 16, App Router.** Ayrı bir backend YOKTUR: yetki, ürün işlemleri, bağlantı kontrolü ve bildirimler Next.js sunucu kodundadır, zamanlanmış işler Supabase Edge Function'dadır.
 - **TypeScript**, **npm**, **Node 26 LTS** (`.nvmrc`).
-- **Supabase**, dört squad'ın ortak `dev` ve `demo` projeleri: Postgres, Auth, Storage. Erişim `@supabase/ssr` ile yapılır, ORM yoktur.
+- **Supabase**, dört squad'ın ortak tek projesi: Postgres, Auth, Storage. Erişim `@supabase/ssr` ile yapılır, ORM yoktur.
 - **Test:** Vitest + React Testing Library (unit), Playwright (e2e, S4'te CI'da çalışmaz).
 - **Lint/format:** ESLint (`eslint-config-next`) + Prettier.
 - **Görsel işleme:** `sharp`, yalnızca sunucuda (küçültme, EXIF temizliği, kapak kırpma; `docs/kararlar.md` · B-14).
@@ -29,11 +29,6 @@ Bu konularda varsayım yapma, sor.
 
 - UI bileşen kütüphanesi ve çalışma anı doğrulama kütüphanesi
 - Platform ve kaynak listelerinin değerleri; partner ve teknoloji sözlüklerinin yönetim sorumluları
-- Profil görünürlük izni ve "Marketplace profili" (tanımlı değil)
-- Ürün ekibine ve yeni Ürün Sahibi'ne giden bildirimlerin kanalı; Slack kanalı
-- İşlem geçmişinin hangi ekranda ve kime gösterileceği
-- Ürünün hangi ekiple açılacağı (birden fazla ekipteki katılımcı); ekip ve sprint alanları ortak şemayı bekliyor
-- `pizle_*_v1` görünümlerinin alanları ve kolon isimlendirmesi (Squad 04 ile)
 - Sahipsiz görsel dosyalarının Storage'dan temizliği
 
 ### Alan sözlüğü
@@ -45,8 +40,9 @@ Kodda yalnızca İngilizce karşılık kullanılır. Tüm adlar İngilizce snake
 | Ürün | `product` | Ürün ekibinin kaydettiği kayıt |
 | Ürün ekibi | `product_members` | Ürüne eklenen katılımcılar (`user_id`, proje rolü, Ürün Sahibi işareti) |
 | Ürün Sahibi | `is_owner` | Ürünü oluşturan ya da sahipliği devralan üye |
-| Ekip | açık | Ürünü oluşturan program ekibi; alan adı ve yeri ortak şemayı bekliyor (Açık konular) |
+| Ekip (squad) | `marketplace.teams` · `products.team_id` | Ürün oluşturulurken bir kez atanır; oluşturanın tek aktif squad'ı varsa otomatik, yoksa boş kalır ve Program Ekibi doldurur. Ürün ekibi (`product_members`) ayrı kavramdır; Program İzleme görünümünde ekip yoktur (Veri #208) |
 | Program Ekibi | `program_team` | Ürünleri inceleyip yayımlayan sistem rolü |
+| Seçki | `selection` | Bir etkinlik için seçilen ürünlerin sunum listesi (T-068, T-076) |
 | İnceleme kuyruğu | `review_queue` | İncelemeye gönderilmiş başvurular ve revizyonlar |
 | İncelemeye gönderim | `submission` | Ürünün Program Ekibi'ne gönderilmesi |
 | Geri çevirme | `rejection` | Taslak üzerinde gerekçe ve işaretli alanlarla tutulan etiket |
@@ -79,7 +75,7 @@ Kodda yalnızca İngilizce karşılık kullanılır. Tüm adlar İngilizce snake
 | `npm test`             | Vitest + React Testing Library (`vitest run`)                |
 | `npm run test:watch`   | Vitest izleme modu                                           |
 | `npm run e2e`          | Playwright duman testleri (yerelde; S4'te CI'da yok)         |
-| `npm run db:types`     | `dev` veritabanından tipleri üretir (Supabase CLI girişi)             |
+| `npm run db:types`     | `dev` veritabanından tipleri üretir (Supabase CLI girişi). Yalnızca şemayı değiştiren PR'da çalıştır; her PR'da çalıştırma (dev'in disk IO bütçesini tüketir) |
 
 CI her PR'da `npm ci`, lint, typecheck, build ve test çalıştırır. Bir görevi bitti saymadan önce bunlar yerelde geçmelidir.
 
@@ -160,7 +156,7 @@ src/
 - **Markdown açıklama** HTML'e güvenli alt kümeyle çevrilir: ham HTML ve betik çalıştırılmaz. **Gerekçeler** (geri çevirme, yayından kaldırma) düz metin olarak saklanır ve gösterilir.
 - **Bağlantı erişilebilirlik kontrolü** sunucudan dış adrese istek attığı için: yalnızca `https`, özel ve iç ağ adresleri (çözümlenen IP dahil) engellenir, yönlendirme sayısı sınırlıdır, zaman aşımı en fazla 10 saniye, yanıt gövdesi okunmaz ya da küçük bir boyutla sınırlanır. Kontrolün ne zaman çalıştığı ve hangi yanıtın başarılı sayıldığı `docs/kararlar.md` · B-15'tedir.
 - **Medya:** Supabase Storage, özel bucket, kısa ömürlü imzalı URL. İmzalı URL üretmeden önce önizlemede yetki, vitrinde ürün durumu (Yayında veya Arşivlendi) kontrol edilir. Sunucu dosyayı kabul etmeden önce boyutu ve içeriğin gerçekten görsel olduğunu doğrular. Yükleme route handler'a `XMLHttpRequest` ile, istek başına tek dosya yapılır (ilerleme çubuğu); server action ve imzalı yükleme URL'si kullanılmaz. Küçültme, EXIF temizliği ve kapak kırpma sunucuda `sharp` ile yapılır (`docs/kararlar.md` · B-14).
-- **Bildirimler** durum geçişi veritabanına başarıyla yazıldıktan sonra sunucudan gönderilir. Bildirim hatası geçişi geri almaz, hata kaydedilir. Slack webhook adresi yalnızca ortam değişkenindedir.
+- **Bildirimler** e-postayla (Resend, `shared/email`) ve durum geçişi veritabanına başarıyla yazıldıktan sonra sunucudan gönderilir. Bildirim hatası geçişi geri almaz, hata kaydedilir. Resend anahtarı ve alıcı adresleri yalnızca sunucu ortam değişkenindedir; adresler istemciye dönmez, loglarda maskelenir (`docs/kararlar.md` §4.8).
 - **Giriş:** Supabase Auth. Marketplace'in kendi giriş ekranı vardır.
 - **Arama** sunucuda PostgreSQL ile yapılır, Türkçe `İ/i`, `I/ı` eşleşmeleri korunur (`İstanbul / istanbul / ISTANBUL / ıstanbul` ile test et). Arama, filtre ve sıralama sayfa adresinde (URL) tutulur.
 
@@ -182,7 +178,7 @@ Dört squad paylaşır.
 - Şemalar: `ortak` · `gunluk` · `degerlendirme` · `marketplace` · `izleme`. Marketplace yalnızca `marketplace` şemasına yazar.
 - **Şema değişiklikleri, migration'lar, RLS politikaları, indeksler ve Storage bucket'ları** `divizyon-veri` reposunda PR ile yapılır. Görev şema değişikliği gerektiriyorsa dur, kullanıcıya bildir ve PR özetinde "Migration gerekiyor" olarak belirt.
 - Gereken migration `demo`'ya çıkmadan, onu kullanan kod `main`'e (demoya) taşınmaz. Kod, henüz var olmayan bir tabloya veya kolona bağlıysa bunu açıkça yaz.
-- Program İzleme Marketplace verisini yalnızca `pizle_*_v1` görünümlerinden okur. Bu görünümlerin beslendiği alanları değiştiren bir iş görürsen kullanıcıyı uyar.
+- Program İzleme Marketplace verisini yalnızca `pizle_marketplace_v1` ve `pizle_marketplace_maturity_history_v1` görünümlerinden, sunucuda `service_role` ile okur; API, `since` uç noktası ve anahtar yoktur. Bu görünümlerin beslendiği alanları değiştiren bir iş görürsen kullanıcıyı uyar.
 - `dev` veritabanı ortaktır: yalnızca **sentetik veri** kullan.
 
 ### Dizayn
@@ -195,7 +191,7 @@ Arayüz, stil, bileşen, renk, tipografi veya boşluk ile ilgili herhangi bir i�
 
 ### Git ve PR
 
-- Dal modeli `dev` / `main`'dir (`docs/kararlar.md` · D-01). Dalını `dev`'den aç, PR'ı `dev`'e aç. `dev` varsayılan dal ve entegrasyon dalıdır; her push'ta Vercel önizlemesi alır (sabit adres `marketplace-git-dev-divizyons-projects.vercel.app`). QA bu adreste sentetik veri kullanır. Önizleme ve demo geçici olarak aynı Supabase projesini kullanır. Ayrı ortam hedefi ADR v8 belgesinde kayıtlıdır. `main` demodur (Vercel production, `marketplace.divizyon.dev`). `main`'e yalnızca `dev` → `main` yayın PR'ı (`Yayın: YYYY-AA-GG`) gider; onu DevOps veya QA açar, Tech Lead merge eder. Ara dal ve `prod` dalı yoktur.
+- Dal modeli `dev` / `main`'dir (`docs/kararlar.md` · D-01). Dalını `dev`'den aç, PR'ı `dev`'e aç. `dev` varsayılan dal ve entegrasyon dalıdır; her push'ta Vercel önizlemesi alır (sabit adres `marketplace-git-dev-divizyons-projects.vercel.app`). QA bu adreste sentetik veri kullanır. Önizleme ve demo aynı Supabase projesini kullanır; ayrı ortam planlanmıyor. `main` demodur (Vercel production, `marketplace.divizyon.dev`). `main`'e yalnızca `dev` → `main` yayın PR'ı (`Yayın: YYYY-AA-GG`) gider; onu DevOps veya QA açar, Tech Lead merge eder. Ara dal ve `prod` dalı yoktur.
 - Acil düzeltme: `hotfix/CU-<clickup-id>-<kisa-ad>`, yine `dev`'den açılır ve `dev`'e gider. `main`'e doğrudan hotfix yok.
 - Dal adı: `feature/CU-<clickup-id>-<kisa-ad>`. Bu desenlerin dışında dal açılamaz (CI `pr-dal` denetler).
 - PR başlığı: `CU-<clickup-id>: Türkçe kısa açıklama`. CI bu formatı denetler, squash merge'de commit mesajı olur. Commit mesajları Türkçedir; dal içindekiler serbesttir.
@@ -218,7 +214,8 @@ Aşağıdakileri yapma. Görev bunlardan birini gerektiriyorsa dur ve kullanıc�
 **Teknoloji**
 - Pages Router kullanma. Ayrı API servisi veya backend oluşturma.
 - yarn veya pnpm kullanma.
-- Supabase CLI komutlarını çalıştırma. Yerelde Supabase çalıştırma. Lokal ve önizlemeyi hiçbir zaman `demo` projesine bağlama.
+- Supabase CLI komutlarını çalıştırma; tek istisna `npm run db:types`. Yerelde Supabase çalıştırma. Migration'ı kendin uygulama: Tech Lead `divizyon-veri` reposundaki `scripts/ci/dev-yayin.sh` ile uygular.
+- Supabase Studio'da tablo ya da SQL editörünü işin bitince kapat. Claude/MCP oturumlarında şema listelemeyi (`list_tables` vb.) tekrar tekrar çağırma. Bunlar dev'in disk IO bütçesini tüketir.
 
 **Güvenlik ve veri**
 - Kendi oturum, rol, ürün ekibi veya Ürün Sahibi kontrolünü yazma; `lib/auth`'u kullan.

@@ -53,9 +53,7 @@ export function ReviewPreview({ preview }: { preview: ReviewPreviewData }) {
           <section aria-labelledby="preview-detail-heading" className={ui.stack}>
             <h2 id="preview-detail-heading">Ziyaretçinin göreceği sayfa</h2>
             {/* Ürün ekibi (members) verilmez: ekip adlarının ziyaretçiye görünürlüğü açık konu
-                (Profil görünürlük izni, AGENTS.md · Açık konular).
-                Sprint alanı şemaya eklenene kadar gizli (PO kararı 7 Ara; T-013, T-018, T-019 için
-                aynı). AC'den çıkarılmadı. */}
+                (Profil görünürlük izni, AGENTS.md · Açık konular). */}
             <ProductDetail
               product={{
                 name: content.name ?? "",
@@ -75,8 +73,9 @@ export function ReviewPreview({ preview }: { preview: ReviewPreviewData }) {
               }))}
               video_url={content.video_url}
               support_email={content.support_email}
-              platform_label={content.platform_label}
+              platform_labels={content.platform_labels}
               source_label={content.source_label}
+              sprint_name={content.sprint_name}
               partner_name={content.partner_name}
               technology_labels={content.technology_labels}
               highlightedFields={preview.changed_fields}
@@ -89,8 +88,9 @@ export function ReviewPreview({ preview }: { preview: ReviewPreviewData }) {
           links={preview.links}
           changedFields={preview.changed_fields}
           notOnPage={fieldsNotOnPage({
-            platform_label: content.platform_label,
+            platform_labels: content.platform_labels,
             source_label: content.source_label,
+            sprint_name: content.sprint_name,
             partner_name: content.partner_name,
             technology_labels: content.technology_labels,
             // ProductDetail yalnızca URL'si olan görselleri çizer.

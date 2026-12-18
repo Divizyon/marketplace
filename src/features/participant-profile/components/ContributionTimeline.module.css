@@ -1,0 +1,180 @@
+/*
+ * Katkı zaman çizelgesi (T-112 · AC-7.1.2). Tasarımcı kararı, 17 Ara (DESIGN.md · Katılımcı profili):
+ * dönemler dikey çizelgede, en yeni üstte; dönem işaretlerini solda tek çizgi bağlar. Her dönemin
+ * ürünleri kendi satırında yan yana: repeat(auto-fill, minmax(230px, 1fr)).
+ *
+ * 680px altında tek sütun: düğüm kartı ad, rol rozetleri, ilk yayın ve olgunluk adımlarını metinle
+ * taşır. 375px ekranda çizelge girintisi ve kart iç boşluğundan sonra 3 sütunda kart başına ~70px
+ * metin alanı kalıyor ve tarihler okunmuyor (tasarımcının izin verdiği istisna; gerekçe PR'da).
+ */
+
+.periods {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.period {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+  padding-left: var(--space-6);
+}
+
+/* Dönem işaretlerini bağlayan dikey çizgi; son dönemde ürünlerin sonunda biter. */
+.period::before {
+  content: "";
+  position: absolute;
+  top: var(--space-3);
+  bottom: calc(var(--space-8) * -1);
+  left: calc(var(--space-3) / 2 - 0.5px);
+  border-left: 1px solid var(--color-border);
+}
+
+.period:last-child::before {
+  bottom: 0;
+}
+
+.period_heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+}
+
+.period_marker {
+  position: absolute;
+  left: 0;
+  top: calc(var(--space-1) + 1px);
+  width: var(--space-3);
+  height: var(--space-3);
+  border-radius: var(--radius-full);
+  background: var(--color-accent);
+}
+
+.period_text {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+  min-width: 0;
+}
+
+.period_name {
+  margin: 0;
+  font-size: var(--text-h3);
+  overflow-wrap: anywhere;
+}
+
+.period_dates {
+  margin: 0;
+  font-size: var(--text-small);
+  color: var(--color-text-muted);
+}
+
+.nodes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.node {
+  display: flex;
+  min-width: 0;
+}
+
+.card {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-4);
+  background: var(--color-card);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+}
+
+.product_name {
+  margin: 0;
+  font-size: var(--text-body);
+  overflow-wrap: anywhere;
+}
+
+.meta {
+  margin: 0;
+  font-size: var(--text-small);
+  color: var(--color-text-muted);
+}
+
+/* Olgunluk ilerlemesi: adımları solda dikey ince çizgi bağlar. */
+.steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.step {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--space-2);
+  padding-left: var(--space-4);
+  font-size: var(--text-small);
+}
+
+.step + .step::after {
+  content: "";
+  position: absolute;
+  left: calc(var(--space-2) / 2 - 0.5px);
+  bottom: calc(100% - var(--space-1));
+  height: var(--space-4);
+  border-left: 1px solid var(--color-border);
+}
+
+.step_dot {
+  position: absolute;
+  left: 0;
+  top: calc(0.7em - var(--space-2) / 2);
+  width: var(--space-2);
+  height: var(--space-2);
+  border-radius: var(--radius-full);
+  background: var(--color-text-muted);
+}
+
+.step_label {
+  font-weight: 600;
+}
+
+.step_date {
+  color: var(--color-text-muted);
+}
+
+/* Tahmini başlangıç: içi boş, kesik kenarlı işaret ve "(tahmini)" metni (yalnız renge dayanmaz). */
+.estimated .step_dot {
+  background: none;
+  border: 1px dashed var(--color-text-muted);
+}
+
+.estimated_text {
+  color: var(--color-text-muted);
+  font-style: italic;
+}
+
+@media (max-width: 680px) {
+  .nodes {
+    grid-template-columns: 1fr;
+  }
+}

@@ -2,10 +2,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   archive_product,
   set_product_past_period,
+  set_product_period,
   unarchive_product,
   unpublish_product,
 } from "./actions";
 import { OWN_TEAM_PRODUCT } from "./own_team";
+import { PERIOD_MESSAGES } from "./product_period/messages";
 
 const { createClient, requireProgramTeam, isProductMember, revalidatePath } = vi.hoisted(() => ({
   createClient: vi.fn(),
@@ -280,6 +282,83 @@ describe("set_product_past_period action", () => {
     rpc.mockResolvedValue({ data: false, error: null });
     await expect(set_product_past_period(PRODUCT_ID, false, {}, form)).resolves.toEqual({
       error: "Ürün veya işaret değişti. Sayfayı yenileyip tekrar deneyin.",
+    });
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
+});
+
+describe("set_product_period action (T-092 · AC-6.3.1-03)", () => {
+  const PERIOD_ID = "00000000-0000-4000-8000-0000000000aa";
+  const form = (value: string | null) => {
+    const data = new FormData();
+    if (value !== null) data.set("period_id", value);
+    return data;
+  };
+
+  it("Program Ekibi yetkisini doğrular, dönemi ve sürümü iletir, inceleme sayfasını yeniler", async () => {
+    await expect(set_product_period(PRODUCT_ID, UPDATED_AT, {}, form(PERIOD_ID))).resolves.toEqual({
+      success: true,
+    });
+    expect(requireProgramTeam).toHaveBeenCalledBefore(createClient);
+    expect(schema).toHaveBeenCalledExactlyOnceWith("marketplace");
+    expect(rpc).toHaveBeenCalledExactlyOnceWith("set_product_period", {
+      p_product_id: PRODUCT_ID,
+      p_period_id: PERIOD_ID,
+      p_expected_updated_at: UPDATED_AT,
+    });
+    expect(revalidatePath).toHaveBeenCalledExactlyOnceWith(`/review/${PRODUCT_ID}`);
+  });
+
+  it("boş seçim dönemi boşaltır (p_period_id null)", async () => {
+    await expect(set_product_period(PRODUCT_ID, UPDATED_AT, {}, form(""))).resolves.toEqual({
+      success: true,
+    });
+    expect(rpc).toHaveBeenCalledWith(
+      "set_product_period",
+      expect.objectContaining({ p_period_id: null }),
+    );
+  });
+
+  it("alan yoksa ya da kimlik geçersizse RPC çağrılmaz", async () => {
+    for (const value of [null, "2026 Güz", "1; drop table"]) {
+      await expect(set_product_period(PRODUCT_ID, UPDATED_AT, {}, form(value))).resolves.toEqual({
+        error: PERIOD_MESSAGES.invalid,
+      });
+    }
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("yetki hatasında RPC çağrılmaz", async () => {
+    requireProgramTeam.mockRejectedValue(new Error("Program Ekibi"));
+    await expect(set_product_period(PRODUCT_ID, UPDATED_AT, {}, form(PERIOD_ID))).rejects.toThrow(
+      "Program Ekibi",
+    );
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("sürüm uyuşmazsa ya da ürün silinmişse (null) çakışma mesajı, sayfa yenilenmez", async () => {
+    rpc.mockResolvedValue({ data: null, error: null });
+    await expect(set_product_period(PRODUCT_ID, UPDATED_AT, {}, form(PERIOD_ID))).resolves.toEqual({
+      error: PERIOD_MESSAGES.changed,
+    });
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
+
+  it("hata kodlarını mesaja çevirir; iç hata metnini göstermez", async () => {
+    rpc.mockResolvedValueOnce({ data: null, error: { code: "42501", message: "x" } });
+    await expect(set_product_period(PRODUCT_ID, UPDATED_AT, {}, form(PERIOD_ID))).resolves.toEqual({
+      error: PERIOD_MESSAGES.no_access,
+    });
+    rpc.mockResolvedValueOnce({
+      data: null,
+      error: { code: "23503", hint: "period_not_found", message: "x" },
+    });
+    await expect(set_product_period(PRODUCT_ID, UPDATED_AT, {}, form(PERIOD_ID))).resolves.toEqual({
+      error: PERIOD_MESSAGES.period_gone,
+    });
+    rpc.mockResolvedValueOnce({ data: null, error: { code: "XX000", message: "iç hata" } });
+    await expect(set_product_period(PRODUCT_ID, UPDATED_AT, {}, form(PERIOD_ID))).resolves.toEqual({
+      error: PERIOD_MESSAGES.failed,
     });
     expect(revalidatePath).not.toHaveBeenCalled();
   });

@@ -1,0 +1,19 @@
+/* Ekip logosu: kare (AC-7.3.2-02); logo yoksa kart yer tutucusuyla aynı vurgu renginde baş harfler. */
+.logo {
+  display: block;
+  flex: none;
+  width: 72px;
+  height: 72px;
+  object-fit: cover;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+}
+.initials {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--color-tint-solid);
+  color: var(--color-text);
+  font-size: var(--text-h2);
+  font-weight: 700;
+}

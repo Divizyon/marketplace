@@ -313,9 +313,30 @@ grid-template-columns: repeat(3, minmax(0, 1fr));   1. kart: grid-column: span 2
 ```
 
 - Öne çıkanlar ve kalan ürünler **tek bir ızgara** gibi akar; boş hücre kalmaz.
-- Kartlarda yalnızca görsel ve ürün adı vardır; rozet, özet ve meta gizlenir.
+- Kartlarda yalnızca görsel ve ürün adı vardır; rozet, özet ve meta gizlenir. **İstisna:** ürünün dönemi varsa dönem rozeti görünür kalır (AC-6.3.3-01, PO kararı 13 Ara 2026); tek satırdır, sığmayan ad "…" ile kısalır.
 - Küçük kart: görsel 100px, ad 15px/600 (en fazla 2 satır). Büyük kart: görsel kalan alanı doldurur, ad 22px.
 - Filtre ya da arama uygulandığında da aynı düzen geçerlidir (ilk sonuç büyük kart).
+
+### Koleksiyon ızgarası
+
+- Masaüstü: vitrinle aynı kart ve sütunlar (`repeat(auto-fill, minmax(230px, 1fr))`), satırlar arası `--space-6`.
+- Ürün kartı değişmez. "Arşiv" rozeti (normal) ve "Küratörün notu" (`--text-small`, ikincil; etiketi 600, `--color-text`) kartın altındadır.
+- Mobil: tek sütun, tam kart; küratör notu üç sütunlu ızgarada okunmaz (AC-8.2.1-02, PO kararı 16 Ara 2026).
+- Aynı mobil düzen öne çıkan koleksiyonun ilk ürünlerinde, "Tümünü gör" listesinde ve ürün sayfasındaki "Bu koleksiyondaki diğer ürünler"de de geçerlidir. Ana sayfadaki "Koleksiyonlar" şeridi yatay kayar (AC-8.2.2-02).
+
+### Koleksiyon kapağı
+
+- 16:9, en az 1280×720; Program Ekibi seçtiği alanı kırpar (ekip kapağıyla aynı kural).
+- Koleksiyon kartında ve öne çıkan alanda yer tutucunun (desen ve ilk harf) yerine geçer, kutuyu `object-fit: cover` ile doldurur. Kapak yoksa yer tutucu kalır.
+- Koleksiyon sayfasında breadcrumb'ın altında, başlığın üstünde; ekip sayfasının kapağıyla aynı ölçüde (tam genişlik, en fazla 320px yükseklik, `--radius`).
+- Paylaşım kartında ilk ürünlerin kapakları yerine tek ve daha büyük çizilir (480×270).
+- Kapak süstür: `alt` boştur, başlık hemen yanında yazar.
+
+### Koleksiyon renk teması
+
+- Seçenekler [§2](#2-tema-açık-koyu-sistem)'deki iki temadır: **Açık** (`light`) ve **Koyu** (`dark`). Seçilmezse koleksiyon ziyaretçinin kendi temasıyla görünür.
+- Uygulandığı yerler: koleksiyon kartı, öne çıkan koleksiyonun kapak ve metin alanı, koleksiyon sayfasının giriş bölümü (başlık, açıklama, ürün sayısı, hikâye). Sayfanın kalanı ziyaretçinin temasında kalır.
+- Yalnızca renk tokenları değişir (`CollectionTheme.module.css`, değerler `globals.css` ile aynı). Giriş bölümü tema seçildiğinde `--color-bg` zeminli, 1px kenarlıklı, `--radius` köşeli bir alan olur.
 
 ---
 
@@ -761,12 +782,42 @@ Yer tutucu deseni:
 - **Avatar:** Daire (`--radius-full`), 34px; baş harfler (en fazla 2) `--text-caption` 600, `--color-text`. Zemin: `color-mix(in srgb, var(--color-accent) <oran>, var(--color-card))`. Oran kişiye göre %18–46 arasından sabit seçilir (kişi kimliğinden türetilir, her yerde aynı kalır).
 - **Avatar yığını (kartta):** 26px, birbirinin üstüne −7px, her birinin çevresinde 2px `--color-card` halka; 3'ten fazlaysa "+n".
 - **Katılımcı kartı (ürün detayında):** Avatar + ad (600) + rol (`--text-caption`, ikincil). Zemin `--color-card`, kenarlık, `calc(var(--radius) + 6px)`, min-height 46px, sol iç boşluk 12px. Hover ve açıkken kenarlık `--color-brand` + Carbon.
-- **Şimdilik (T-096):** Katılımcı kartları yalnızca avatar, ad ve rolle gösterilir; popup yok. Kullanıcının kendi GitHub bağlantısını eklemesi için önce user story gerekir.
+- **Şimdilik (T-096):** Katılımcı kartları yalnızca avatar, ad ve rolle gösterilir; tıklamayla açılan popup yok. Kullanıcının kendi GitHub bağlantısını eklemesi için önce user story gerekir.
+- **Ekip üyesi önizleme kartı (T-114 · AC-7.1.4, tasarımcı kararı 17 Aralık 2026):** Yalnız profili açık üyede. Avatarda fotoğraf (yoksa baş harfler), ad profile giden bağlantı; kart hover'da ve önizleme açıkken kenarlık `--color-brand` + Carbon, Carbon için sol iç boşluk 16px. Kapalı profilde, hesapsız ya da pasif üyede kart ve bağlantı yok: "Ekip üyesi · rol".
+  - Görünüm: aşağıdaki Katılımcı popup'ı ile aynı (`--color-panel`, kenarlık, `--radius-lg`, `--shadow-popover`, iç boşluk `--space-4`, en fazla 330px). İçerik: 48px fotoğraf ya da baş harfler → ad (600) → başlık (headline, `--text-small`, ikincil) → "Profili gör" metin butonu. Kapat (×) yoktur.
+  - Açılma: fareyle üzerine gelince 300ms sonra, ayrılınca 150ms sonra kapanır; kartın üzerindeyken açık kalır. Klavye odağında hemen açılır, Esc kapatır (odak ad bağlantısına döner). Dokunmatik cihazda açılmaz; dokunma doğrudan profile gider.
+  - Konum: kartın altında; altta yer yoksa üstünde. Ekran kenarına taşmaz (en az 8px).
+  - Hareket: yalnızca `--duration-fast` ile solma; `prefers-reduced-motion` açıksa animasyon yok.
+  - Kod: `src/shared/participant-profile/MemberPreview.tsx`.
 - **Katılımcı popup'ı:** Karta basınca kartın altında açılır; genişlik en fazla 330px, taşarsa sola kayar. Zemin `--color-panel`, kenarlık, `--radius-lg`, `--shadow-popover`, iç boşluk `--space-4`.
   - İçerik sırası: büyük avatar (48px) + ad + rol + kapat (×) → kısa açıklama → "Dahil olduğu ürünler" (rozet görünümünde, tıklanınca o ürüne gider) → GitHub ve diğer profil bağlantıları.
   - `role="dialog"` ve `aria-label` (kişinin adı); butonda `aria-haspopup="dialog"` ve `aria-expanded`. Açılınca odak kapat butonuna gider; Esc ve dışarı tıklama kapatır, odak karta döner.
   - Aynı anda tek popup açık olur.
   - Dış bağlantılar `rel="noopener noreferrer"` ile yeni sekmede açılır; yalnızca `https://` adresleri gösterilir.
+
+### Katılımcı profili
+
+Herkese açık katılımcı profili (`/participants/<id>`) Detay şablonundadır (T-111–T-113). Kurallar tasarımcının 17 Aralık 2026 kararıdır. Kod: `src/features/participant-profile/components/`.
+
+- **Bölüm sırası:** Dönemler → Öne çıkan → Yetkinlikler → Ürünler → Birlikte çalıştıkları. Rozetler süzdükleri listenin hemen üstündedir; rozete basınca sonuç hemen altında görünür. Gizlenen ya da verisi olmayan bölüm başlığıyla birlikte hiç çizilmez, boş başlık kalmaz.
+- **Öne çıkan (en fazla 3, AC-7.1.1-04):** [Vitrin (bento) ızgarası](#vitrin-bento-ızgarası-masaüstü) kalıbı; tasarımcı kararı, 17 Aralık 2026. Öne çıkanlar aşağıdaki "Ürünler" listesinde tekrar etmez.
+  - 3 ürün: `grid-template-columns: 2fr 1fr`; 1. kart iki satır kaplar (görsel en az 220px ve kartı doldurur, ad `--text-h2`), 2. ve 3. kart sağda üst üste (görsel 90px, özet gizli).
+  - 2 ürün: `1fr 1fr`, ikisi de büyük kart. 1 ürün: tek büyük kart, ızgaranın 2fr sütununda; tam genişliğe yayılmaz.
+  - 680px altında [Ürün ızgarası: mobil](#ürün-ızgarası-mobil) geçerlidir: 3 sütun, 1. kart 2×2.
+  - Kod: `PublicProfile.tsx` (`ProductList` · `featured`), `PublicProfile.module.css` (`.featured`, `data-count`).
+- **Yolculuk (T-112 · AC-7.1.2):** tasarımcı kararı, 17 Aralık 2026.
+  - Dönemler dikey çizelgede, en yeni üstte; "Dönem belirtilmemiş" en sonda. Dönem işareti 12px `--color-accent` daire, işaretleri solda 1px `--color-border` çizgi bağlar; dönem adı `--text-h3`, tarihler `--text-small` ikincil.
+  - Her dönemin ürünleri kendi satırında yan yana: `repeat(auto-fill, minmax(230px, 1fr))`, aralık `--space-4`. Düğüm kartı: zemin `--color-card`, 1px kenarlık, `--radius`, iç boşluk `--space-4`.
+  - Rol değişimi normal [rozet](#rozet)tir ("Tasarım → Frontend"): `--color-fill` zemin, `--text-caption`, `--radius-sm`. Amber dolgu kullanılmaz ([Okunabilirlik](#okunabilirlik-kontrast)).
+  - 680px altında düğümler tek sütundur. Kart metni (rol rozetleri, tarihler, olgunluk adımları) 3 sütunda okunamaz; 375px ekranda kart başına ~70px metin alanı kalır.
+  - Kod: `ContributionTimeline.tsx`, `ContributionTimeline.module.css`.
+- **Yetkinlik rozetleri:**
+  - Filtre işi gördükleri için **düğmedir**; [Rozet](#rozet) tablosundaki normal rozet tıklanmayan etiketler içindir (olgunluk etiketi gibi). Görünüm [Filtre](#filtre) bölümündeki hap düğmedir: `--radius-full`, `--color-card` zemin, `--text-small`. Seçili hâl: `--color-tint-solid` zemin, `--color-accent` halka, baştaki amber nokta ve 600 ağırlık. Ekran okuyucu için `aria-pressed`.
+  - Metin "Frontend ×3": ad öne çıkar, "×3" `--color-text-muted` rengindedir.
+  - Rol ve teknoloji iki ayrı gruptur. Filtre paneli satırı gibi solda grup adı (`--color-text-muted`, 144px), sağda haplar; 680px altında grup adı hapların üstüne geçer. Rozeti olmayan grup çizilmez.
+  - Tek seçim: seçili rozete yeniden basınca filtre kalkar. Filtre adreste tutulur (`?badge=role:frontend`); rozete basınca sayfa kaymaz.
+- **Filtre etkinken:** Başlık "Ürünler" kalır (vitrindeki gibi "Filtrelenmiş ürünler" olmaz). Yanında "Frontend · 3 ürün" (`--text-small`, `--color-text-muted`; sayı değişince `aria-live="polite"` ile duyurulur), ardından "Filtreyi temizle" metin butonu. Üstteki bölümler yerinde kalır. Sonuç yoksa [boş durum](#boş-durum-yükleniyor-hata): "Bu yetkinlikle eşleşen ürün yok." ve yanında "Filtreyi temizle".
+- **Birlikte çalıştıkları:** [Katılımcı kartı](#avatar-ve-katılımcı) kalıbı: 34px avatar (fotoğraf yoksa baş harfler), ad (600), altında rol yerine "N ortak ürün" (`--text-caption`, ikincil). Kart kişinin profiline giden bağlantıdır, popup açmaz; üzerine gelince kenarlık `--color-brand` + Carbon. Carbon çizgisi için sol iç boşluk 16px'tir ([Carbon etkisi](#carbon-etkisi-ortak-davranış)). Izgara `repeat(auto-fill, minmax(220px, 1fr))`, aralık `--space-3`: genişliğe göre kendiliğinden 4, 3 ya da 2 sütun; 680px altında tek sütun. Tablet için ayrı kırılma noktası yoktur.
 
 ### Bilgi kutusu (ürün detayı yan sütunu)
 
@@ -826,6 +877,7 @@ Hazır olmayan bir ekranı yaparken önce hangi şablona uyduğuna bak.
 | **Durum** | Üst menü → ortada başlık + tek cümle + tek ana buton                                                                                                                               | 404, hata, erişim yok                       |
 
 - İçerik genişliği en fazla `--page-max`, yan boşluk `--page-x`.
+- **Katılımcı profili:** Detay şablonu, bilgi kutusu yok; bölümler ve sırası [§8 · Katılımcı profili](#katılımcı-profili)'ndedir.
 - Bölümler arası `--space-8`; içerik kısa olsa da alt bilgi sayfanın dibinde durur (gövde `min-height: 100dvh`, `main` esner); Durum şablonunun içeriği `main` alanında dikey ortalanır; sayfa sonu ile alt bilgi arası `--space-12`.
 - **Alt bilgi:** zemin `--color-panel`, üst çizgi, `--text-small` ikincil; solda logo (18px), yanında "021 x Divizyon ürün vitrini", sağda tema seçici.
 - **Detay şablonunda bilgi kutusu** (`<aside>`): başlık "Ürün bilgileri"; satırlar Kategori, Olgunluk, Platform, Kaynak, Partner, Son güncelleme, Teknolojiler (rozet). Ürün bağlantıları başlık bloğunun altındaki eylem butonlarıdır: ilki ana, diğerleri ikincil.
@@ -1047,4 +1099,4 @@ PR açıklamasına eklenecek kontrol listesi:
 
 ---
 
-_Son güncelleme: 11 Aralık 2026 (ortak pencere, hata rozeti, iskelet, giriş kartı) · Kaynak taslaklar: "Asıl açık tema", "Asıl koyu tema" (tema demosu ortak panosu)_
+_Son güncelleme: 17 Aralık 2026 (katılımcı profili: yetkinlik rozetleri, birlikte çalıştıkları) · Kaynak taslaklar: "Asıl açık tema", "Asıl koyu tema" (tema demosu ortak panosu)_

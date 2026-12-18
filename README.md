@@ -17,6 +17,8 @@ npm run dev                  # http://localhost:3000
 
 Uygulama yalnızca ortak `dev` Supabase projesine bağlanır. Secret key geliştiriciye verilmez. Giriş için seed ile açılmış test hesapları kullanılır.
 
+`NEXT_PUBLIC_PRESENTATION_OFFLINE` (isteğe bağlı): `"off"` sunumun internetsiz yenilenmesi için tutulan sayfa kopyasını kapatır (Service Worker kaldırılır, kopyalar silinir); tanımsızsa açık. Değer build'e gömülür: değiştirmek için Vercel'de ortam değişkenini güncelleyip yeniden deploy etmek gerekir.
+
 ## Komutlar
 
 | Komut                  | Ne yapar                                                     |

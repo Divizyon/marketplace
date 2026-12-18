@@ -3,6 +3,7 @@ import {
   getProductLabels,
   getPublicCoverImage,
   getPublicProductBySlug,
+  getPublicSprintName,
   listPublicCoverUrls,
   listPublicGallery,
   listPublicProductLinks,
@@ -10,7 +11,10 @@ import {
   listPublicProductTechnologies,
   listPublishedProducts,
   listShowcaseCategories,
-  listShowcaseFilterOptions,
+  listPublishedCoverKeys,
+  loadShowcaseDictionaries,
+  signPublicCoverUrls,
+  COVER_PREFETCH_LIMIT,
 } from "./queries";
 import type { ShowcaseQuery } from "./types";
 
@@ -21,6 +25,12 @@ vi.mock("@/shared/product-images/signed-urls", () => ({
   signStorageKeys: (...args: unknown[]) => signStorageKeys(...args),
 }));
 
+// Profil fotoğrafı imzası (T-114); kendi testi shared/participant-profile'dadır.
+const signAvatarKeys = vi.fn();
+vi.mock("@/shared/participant-profile/avatar-urls", () => ({
+  signAvatarKeys: (...args: unknown[]) => signAvatarKeys(...args),
+}));
+
 // Liste RPC ile, ürün detayı ve kapak sorguları zincirlenebilir taklitle çalışır.
 const limit = vi.fn();
 const maybeSingle = vi.fn();
@@ -29,12 +39,15 @@ type Query = {
   eq: (column: string, value: unknown) => Query;
   in: (column: string, values: unknown[]) => Query;
   order: (column: string, options?: object) => Query;
+  not: (column: string, operator: string, value: unknown) => Promise<unknown>;
 };
 const query = {
   select: vi.fn<Query["select"]>().mockReturnThis(),
   eq: vi.fn<Query["eq"]>().mockReturnThis(),
   in: vi.fn<Query["in"]>().mockReturnThis(),
   order: vi.fn().mockReturnThis(),
+  // Dönem başına ürün sayısı sorgusu (loadShowcaseDictionaries) `not` ile biter.
+  not: vi.fn<Query["not"]>(),
   limit,
   maybeSingle,
 };
@@ -42,6 +55,12 @@ const from = vi.fn(() => query);
 const rpc = vi.fn();
 const schema = vi.fn(() => ({ from, rpc }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({ schema }) }));
+
+// Dönem listesi ortak modülden gelir (T-093); kendi testleri oradadır.
+const listPeriods = vi.fn();
+vi.mock("@/shared/periods/queries", () => ({
+  listPeriods: (...args: unknown[]) => listPeriods(...args),
+}));
 
 const PRODUCT_ID = "00000000-0000-4000-8000-000000000001";
 
@@ -53,6 +72,7 @@ const EMPTY_QUERY: ShowcaseQuery = {
   source: [],
   technology: [],
   sprint: [],
+  period: [],
   sort: "newest",
   page: 1,
 };
@@ -70,6 +90,9 @@ const rows = (n: number) =>
 beforeEach(() => {
   vi.clearAllMocks();
   vi.spyOn(console, "error").mockImplementation(() => {});
+  query.not.mockResolvedValue({ data: [], error: null });
+  listPeriods.mockResolvedValue({ ok: true, data: [] });
+  signAvatarKeys.mockResolvedValue(new Map());
 });
 
 afterEach(() => {
@@ -90,6 +113,7 @@ describe("listPublishedProducts", () => {
       p_sources: [],
       p_technologies: [],
       p_sprints: [],
+      p_periods: [],
       p_sort: "newest",
       p_limit: 13,
       p_offset: 0,
@@ -107,6 +131,7 @@ describe("listPublishedProducts", () => {
       source: ["hackathon"],
       technology: ["react", "next_js"],
       sprint: ["12", "7"],
+      period: ["00000000-0000-4000-8000-0000000000a1"],
       sort: "name",
       page: 1,
     };
@@ -120,6 +145,7 @@ describe("listPublishedProducts", () => {
       p_sources: ["hackathon"],
       p_technologies: ["react", "next_js"],
       p_sprints: [12, 7],
+      p_periods: ["00000000-0000-4000-8000-0000000000a1"],
       p_sort: "name",
       p_limit: 13,
       p_offset: 0,
@@ -150,6 +176,7 @@ describe("listPublishedProducts", () => {
       source: [],
       technology: [],
       sprint: [],
+      period: [],
       sort: "name",
       page: 1,
     });
@@ -178,20 +205,26 @@ describe("listPublishedProducts", () => {
     });
   });
 
-  it("liste RPC'sindeki platform kodunu mevcut filtre sözlüğünden eşler", async () => {
+  it("liste RPC'sindeki platform kodlarını mevcut filtre sözlüğünden sözlük sırasıyla eşler", async () => {
     const [first, second] = rows(2);
     rpc.mockResolvedValue({
       data: [
-        { ...first, platform: "mobile" },
-        { ...second, platform: "unknown" },
+        { ...first, platform: "web", platforms: ["mobile", "web"] },
+        { ...second, platform: "unknown", platforms: ["unknown"] },
       ],
       error: null,
     });
 
-    const result = await listPublishedProducts(EMPTY_QUERY, [{ value: "mobile", label: "Mobil" }]);
+    const result = await listPublishedProducts(EMPTY_QUERY, [
+      { value: "web", label: "Web" },
+      { value: "mobile", label: "Mobil" },
+    ]);
 
-    expect(result.ok && result.data.products.map((product) => product.platform)).toEqual([
-      { code: "mobile", label: "Mobil" },
+    expect(result.ok && result.data.products.map((product) => product.platforms)).toEqual([
+      [
+        { code: "web", label: "Web" },
+        { code: "mobile", label: "Mobil" },
+      ],
       undefined,
     ]);
     expect(from).not.toHaveBeenCalled();
@@ -281,7 +314,19 @@ describe("listShowcaseCategories", () => {
   });
 });
 
-describe("listShowcaseFilterOptions", () => {
+describe("loadShowcaseDictionaries", () => {
+  /** Yalnız istemciye giden filtre seçenekleri; dönem eşleşmesi ayrı testte. */
+  const listShowcaseFilterOptions = async () => {
+    const loaded = await loadShowcaseDictionaries();
+    return loaded.ok ? { ok: true, data: loaded.data.options } : loaded;
+  };
+
+  /** Beş boş sözlük ve boş sprint listesi (sprint sorgusu iki sıralama alır). */
+  function emptyDictionariesAndSprints() {
+    for (let i = 0; i < 5; i++) query.order.mockResolvedValueOnce({ data: [], error: null });
+    query.order.mockReturnValueOnce(query).mockResolvedValueOnce({ data: [], error: null });
+  }
+
   it("beş sözlüğü sözlük sırasıyla, sprintleri en yeniden eskiye okur ve seçeneklere çevirir", async () => {
     query.order
       .mockResolvedValueOnce({ data: [{ code: "web", label: "Web" }], error: null })
@@ -313,6 +358,7 @@ describe("listShowcaseFilterOptions", () => {
           { value: "12", label: "Sprint 3" },
           { value: "7", label: "Sprint 2" },
         ],
+        period: [],
       },
     });
     expect(from.mock.calls).toEqual([
@@ -322,6 +368,7 @@ describe("listShowcaseFilterOptions", () => {
       ["sources"],
       ["technologies"],
       ["public_showcase_sprints"],
+      ["public_products"],
     ]);
     expect(query.select).toHaveBeenCalledWith("code, label");
     expect(query.select).toHaveBeenCalledWith("id, name");
@@ -330,6 +377,120 @@ describe("listShowcaseFilterOptions", () => {
       ["starts_on", { ascending: false }],
       ["id", { ascending: false }],
     ]);
+  });
+
+  it("dönemleri en yeniden eskiye, Yayında ürün sayısıyla verir; ürünü olmayanı gizler (T-095)", async () => {
+    emptyDictionariesAndSprints();
+    listPeriods.mockResolvedValue({
+      ok: true,
+      data: [
+        {
+          id: "00000000-0000-4000-8000-0000000000a1",
+          name: "2026",
+          starts_on: "2026-01-01",
+          ends_on: "2026-12-31",
+          is_current: true,
+        },
+        {
+          id: "00000000-0000-4000-8000-0000000000a2",
+          name: "2025",
+          starts_on: "2025-01-01",
+          ends_on: "2025-12-31",
+          is_current: false,
+        },
+        {
+          id: "00000000-0000-4000-8000-0000000000a3",
+          name: "2024",
+          starts_on: "2024-01-01",
+          ends_on: "2024-12-31",
+          is_current: false,
+        },
+      ],
+    });
+    query.not.mockResolvedValue({
+      data: [
+        { period_id: "00000000-0000-4000-8000-0000000000a2" },
+        { period_id: "00000000-0000-4000-8000-0000000000a1" },
+        { period_id: "00000000-0000-4000-8000-0000000000a2" },
+        { period_id: null },
+        { period_id: "silinmis-donem" },
+      ],
+      error: null,
+    });
+
+    const result = await listShowcaseFilterOptions();
+
+    expect(result.ok && result.data.period).toEqual([
+      { value: "00000000-0000-4000-8000-0000000000a1", label: "2026", count: 1 },
+      { value: "00000000-0000-4000-8000-0000000000a2", label: "2025", count: 2 },
+    ]);
+    expect(query.select).toHaveBeenCalledWith("id, period_id");
+    expect(query.eq).toHaveBeenCalledWith("status", "published");
+    expect(query.not).toHaveBeenCalledWith("period_id", "is", null);
+  });
+
+  it("Yayında ürünlerin dönem etiketini aynı satırlardan çıkarır (AC-6.3.3-01, TS-F3.4-012)", async () => {
+    emptyDictionariesAndSprints();
+    listPeriods.mockResolvedValue({
+      ok: true,
+      data: [
+        {
+          id: "00000000-0000-4000-8000-0000000000a1",
+          name: " 2026 Güz ",
+          starts_on: "2026-09-01",
+          ends_on: "2026-12-31",
+          is_current: true,
+        },
+        {
+          id: "00000000-0000-4000-8000-0000000000a2",
+          name: "   ",
+          starts_on: "2025-01-01",
+          ends_on: "2025-12-31",
+          is_current: false,
+        },
+      ],
+    });
+    query.not.mockResolvedValue({
+      data: [
+        { id: "u1", period_id: "00000000-0000-4000-8000-0000000000a1" },
+        // Adı boş dönem ve silinmiş dönem etiketlenmez.
+        { id: "u2", period_id: "00000000-0000-4000-8000-0000000000a2" },
+        { id: "u3", period_id: "silinmis-donem" },
+        { id: null, period_id: "00000000-0000-4000-8000-0000000000a1" },
+      ],
+      error: null,
+    });
+
+    const loaded = await loadShowcaseDictionaries();
+
+    expect(loaded.ok && [...loaded.data.productPeriods]).toEqual([
+      [
+        "u1",
+        {
+          name: "2026 Güz",
+          href: "/?period=00000000-0000-4000-8000-0000000000a1",
+        },
+      ],
+    ]);
+    // Dönem etiketi için ayrı sorgu yok: yalnız sözlükler, sprintler ve dönem sayısı sorgusu.
+    expect(from).toHaveBeenCalledTimes(7);
+  });
+
+  it("dönemler ya da sayıları okunamazsa kullanıcı mesajı döner (T-095)", async () => {
+    emptyDictionariesAndSprints();
+    listPeriods.mockResolvedValue({ ok: false, error: "Dönem listesi şu an okunamadı." });
+    await expect(listShowcaseFilterOptions()).resolves.toEqual({
+      ok: false,
+      error: "Filtreler şu an yüklenemiyor.",
+    });
+
+    emptyDictionariesAndSprints();
+    listPeriods.mockResolvedValue({ ok: true, data: [] });
+    query.not.mockResolvedValue({ data: null, error: { message: "permission denied" } });
+    await expect(listShowcaseFilterOptions()).resolves.toEqual({
+      ok: false,
+      error: "Filtreler şu an yüklenemiyor.",
+    });
   });
 
   it("sprintler okunamazsa kullanıcı mesajı döner", async () => {
@@ -385,7 +546,7 @@ describe("getPublicProductBySlug", () => {
     expect(schema).toHaveBeenCalledWith("marketplace");
     expect(from).toHaveBeenCalledExactlyOnceWith("public_products");
     expect(query.select).toHaveBeenCalledExactlyOnceWith(
-      "id, slug, name, summary, description, category, platform, partner_id, maturity, status, updated_at, video_url, support_email",
+      "id, slug, name, summary, description, category, platform, platforms, partner_id, maturity, status, updated_at, video_url, support_email",
     );
     expect(query.eq).toHaveBeenCalledExactlyOnceWith("slug", "ornek");
   });
@@ -526,6 +687,85 @@ describe("listPublicCoverUrls (AC-3.3.1-02)", () => {
   });
 });
 
+describe("listPublishedCoverKeys ve signPublicCoverUrls (AC-3.4.2-02, TS-F3.4-012)", () => {
+  const SECOND_ID = "00000000-0000-4000-8000-000000000002";
+  const THIRD_ID = "00000000-0000-4000-8000-000000000003";
+
+  it("kapak anahtarlarını ürün kimliği beklemeden, sınırlı tek sorguda okur", async () => {
+    limit.mockResolvedValueOnce({
+      data: [
+        { product_id: PRODUCT_ID, storage_key: "p1/kapak.webp" },
+        { product_id: PRODUCT_ID, storage_key: "p1/ikinci.webp" },
+        { product_id: SECOND_ID, storage_key: null },
+        { product_id: null, storage_key: "sahipsiz.webp" },
+      ],
+      error: null,
+    });
+
+    const keys = await listPublishedCoverKeys();
+
+    expect(keys.ok && [...keys.data]).toEqual([[PRODUCT_ID, "p1/kapak.webp"]]);
+    expect(from).toHaveBeenCalledExactlyOnceWith("public_product_images");
+    expect(query.select).toHaveBeenCalledExactlyOnceWith("product_id, storage_key");
+    expect(query.eq).toHaveBeenCalledWith("kind", "cover");
+    expect(query.in).not.toHaveBeenCalled();
+    expect(limit).toHaveBeenCalledWith(COVER_PREFETCH_LIMIT);
+  });
+
+  it("sınıra ulaşan sonuç eksik sayılır, çağıran sayfa bazlı okumaya döner", async () => {
+    limit.mockResolvedValueOnce({
+      data: Array.from({ length: COVER_PREFETCH_LIMIT }, (_, i) => ({
+        product_id: `u${i}`,
+        storage_key: `u${i}/kapak.webp`,
+      })),
+      error: null,
+    });
+
+    await expect(listPublishedCoverKeys()).resolves.toMatchObject({ ok: false });
+  });
+
+  it("okuma hatasında ayrıntı vermeyen hata döner", async () => {
+    limit.mockResolvedValueOnce({ data: null, error: { message: "veritabanı ayrıntısı" } });
+
+    await expect(listPublishedCoverKeys()).resolves.toEqual({
+      ok: false,
+      error: "Kapak görselleri şu an yüklenemiyor.",
+    });
+  });
+
+  it("yalnız sayfadaki ürünlerin kapaklarını tek çağrıda imzalar", async () => {
+    signStorageKeys.mockResolvedValueOnce(
+      new Map([
+        ["p1/kapak.webp", "https://imza.test/1"],
+        ["p2/kapak.jpg", null],
+      ]),
+    );
+    const keys = new Map([
+      [PRODUCT_ID, "p1/kapak.webp"],
+      [SECOND_ID, "p2/kapak.jpg"],
+      ["sayfada-yok", "baska/kapak.webp"],
+    ]);
+
+    const covers = await signPublicCoverUrls([PRODUCT_ID, SECOND_ID, THIRD_ID], keys);
+
+    expect([...covers]).toEqual([
+      [PRODUCT_ID, "https://imza.test/1"],
+      [SECOND_ID, null],
+      [THIRD_ID, null],
+    ]);
+    expect(signStorageKeys).toHaveBeenCalledExactlyOnceWith(expect.anything(), [
+      "p1/kapak.webp",
+      "p2/kapak.jpg",
+    ]);
+    expect(from).not.toHaveBeenCalled();
+  });
+
+  it("boş sayfada imza üretmez", async () => {
+    await expect(signPublicCoverUrls([], new Map())).resolves.toEqual(new Map());
+    expect(signStorageKeys).not.toHaveBeenCalled();
+  });
+});
+
 describe("getPublicCoverImage", () => {
   const fetchMock = vi.fn();
   beforeEach(() => {
@@ -597,42 +837,50 @@ describe("getPublicCoverImage", () => {
 });
 
 describe("getProductLabels", () => {
-  it("kategori ve platform etiketini, partner adını sözlüklerden okur", async () => {
+  it("kategori ve platform etiketlerini, partner adını sözlüklerden okur", async () => {
     maybeSingle
       .mockResolvedValueOnce({ data: { label: " Web " }, error: null })
-      .mockResolvedValueOnce({ data: { label: "Tarayıcı" }, error: null })
       .mockResolvedValueOnce({ data: { name: "Örnek Partner" }, error: null });
+    (query.order as unknown as Mock).mockResolvedValueOnce({
+      data: [
+        { code: "web", label: "Web" },
+        { code: "mobile", label: "Mobil" },
+      ],
+      error: null,
+    });
 
-    await expect(getProductLabels("web", "browser", "partner-1")).resolves.toEqual({
+    await expect(getProductLabels("web", ["mobile", "web"], "partner-1")).resolves.toEqual({
       category: "Web",
-      platform: "Tarayıcı",
+      platforms: ["Web", "Mobil"],
       partner: "Örnek Partner",
     });
     expect(from).toHaveBeenCalledWith("categories");
     expect(from).toHaveBeenCalledWith("platforms");
     expect(from).toHaveBeenCalledWith("partners");
     expect(query.eq).toHaveBeenCalledWith("code", "web");
-    expect(query.eq).toHaveBeenCalledWith("code", "browser");
+    expect(query.order).toHaveBeenCalledWith("position");
     expect(query.eq).toHaveBeenCalledWith("id", "partner-1");
   });
 
   it("değer yoksa sözlüğe gitmez", async () => {
-    await expect(getProductLabels(null, null, null)).resolves.toEqual({
+    await expect(getProductLabels(null, [], null)).resolves.toEqual({
       category: null,
-      platform: null,
+      platforms: [],
       partner: null,
     });
     expect(from).not.toHaveBeenCalled();
   });
 
   it("sözlük okunamazsa etiketi boş bırakır, hata fırlatmaz", async () => {
-    maybeSingle
-      .mockResolvedValueOnce({ data: null, error: { message: "boom" } })
-      .mockResolvedValueOnce({ data: null, error: { message: "boom" } });
+    maybeSingle.mockResolvedValueOnce({ data: null, error: { message: "boom" } });
+    (query.order as unknown as Mock).mockResolvedValueOnce({
+      data: null,
+      error: { message: "boom" },
+    });
 
-    await expect(getProductLabels("web", "browser", null)).resolves.toEqual({
+    await expect(getProductLabels("web", ["web"], null)).resolves.toEqual({
       category: null,
-      platform: null,
+      platforms: [],
       partner: null,
     });
   });
@@ -777,25 +1025,134 @@ describe("listPublicProductLinks", () => {
   });
 });
 
-describe("listPublicProductMembers (AC-3.2.1-03)", () => {
-  it("yalnızca public_product_members görünümünden rol etiketini okur, isim göstermez", async () => {
+describe("listPublicProductMembers (AC-3.2.1-03, T-090 · AC-6.2.3-03, T-114 · AC-7.1.4)", () => {
+  const ADA = "00000000-0000-4000-8000-0000000000aa";
+  const CAN = "00000000-0000-4000-8000-0000000000bb";
+
+  it("rolü, profili açık üyenin adını, fotoğrafını ve başlığını, izinli display_name'i okur", async () => {
     query.order.mockResolvedValueOnce({
-      data: [{ role_label: "Frontend" }, { role_label: " Backend " }, { role_label: null }],
+      data: [
+        { role_label: "Frontend", display_name: null, avatar_url: null },
+        { role_label: " Backend ", display_name: " Deniz Kaya ", avatar_url: null },
+        { role_label: null, display_name: null, avatar_url: null },
+        {
+          role_label: "Tasarım",
+          display_name: null,
+          profile_user_id: ADA,
+          name: " Ada ",
+          surname: "Yılmaz",
+          avatar_url: `${ADA}/foto.jpg`,
+        },
+        {
+          role_label: "Backend",
+          display_name: null,
+          profile_user_id: CAN,
+          name: "Can",
+          surname: "Demir",
+          avatar_url: null,
+        },
+      ],
       error: null,
     });
+    (query.in as unknown as Mock).mockResolvedValueOnce({
+      data: [
+        { user_id: ADA, headline: " Ürün tasarımcısı " },
+        { user_id: CAN, headline: null },
+      ],
+      error: null,
+    });
+    signAvatarKeys.mockResolvedValueOnce(
+      new Map([[`${ADA}/foto.jpg`, "https://example.invalid/ada"]]),
+    );
 
     await expect(listPublicProductMembers(PRODUCT_ID)).resolves.toEqual({
       ok: true,
       data: [
         { name: null, project_role_label: "Frontend" },
-        { name: null, project_role_label: "Backend" },
+        { name: "Deniz Kaya", project_role_label: "Backend" },
         { name: null, project_role_label: null },
+        {
+          user_id: ADA,
+          profile_href: `/participants/${ADA}`,
+          photo_url: "https://example.invalid/ada",
+          headline: "Ürün tasarımcısı",
+          name: "Ada Yılmaz",
+          project_role_label: "Tasarım",
+        },
+        {
+          user_id: CAN,
+          profile_href: `/participants/${CAN}`,
+          photo_url: null,
+          headline: null,
+          name: "Can Demir",
+          project_role_label: "Backend",
+        },
       ],
     });
     expect(schema).toHaveBeenCalledWith("marketplace");
-    expect(from).toHaveBeenCalledExactlyOnceWith("public_product_members");
-    expect(query.select).toHaveBeenCalledExactlyOnceWith("role_label");
+    expect(from).toHaveBeenNthCalledWith(1, "public_product_members");
+    expect(query.select).toHaveBeenNthCalledWith(
+      1,
+      "role_label, display_name, profile_user_id, name, surname, avatar_url",
+    );
     expect(query.eq).toHaveBeenCalledExactlyOnceWith("product_id", PRODUCT_ID);
+    // Başlık yalnız profili açık üyeler için okunur; fotoğraf yalnız onların anahtarıyla imzalanır.
+    expect(from).toHaveBeenNthCalledWith(2, "public_profiles");
+    expect(query.select).toHaveBeenNthCalledWith(2, "user_id, headline");
+    expect(query.in).toHaveBeenCalledExactlyOnceWith("user_id", [ADA, CAN]);
+    expect(signAvatarKeys).toHaveBeenCalledExactlyOnceWith(expect.anything(), [`${ADA}/foto.jpg`]);
+  });
+
+  it("profili açık üye yoksa public_profiles okunmaz", async () => {
+    query.order.mockResolvedValueOnce({
+      data: [{ role_label: "Frontend", display_name: null, avatar_url: null }],
+      error: null,
+    });
+
+    await expect(listPublicProductMembers(PRODUCT_ID)).resolves.toEqual({
+      ok: true,
+      data: [{ name: null, project_role_label: "Frontend" }],
+    });
+    expect(from).toHaveBeenCalledExactlyOnceWith("public_product_members");
+    expect(signAvatarKeys).toHaveBeenCalledExactlyOnceWith(expect.anything(), []);
+  });
+
+  it("başlık okunamazsa üye yine bağlantılı gelir, başlık boş kalır", async () => {
+    query.order.mockResolvedValueOnce({
+      data: [
+        {
+          role_label: "Tasarım",
+          display_name: null,
+          profile_user_id: ADA,
+          name: "Ada",
+          surname: "Yılmaz",
+          avatar_url: null,
+        },
+      ],
+      error: null,
+    });
+    (query.in as unknown as Mock).mockResolvedValueOnce({
+      data: null,
+      error: { message: "permission denied" },
+    });
+
+    await expect(listPublicProductMembers(PRODUCT_ID)).resolves.toEqual({
+      ok: true,
+      data: [
+        {
+          user_id: ADA,
+          profile_href: `/participants/${ADA}`,
+          photo_url: null,
+          headline: null,
+          name: "Ada Yılmaz",
+          project_role_label: "Tasarım",
+        },
+      ],
+    });
+    expect(console.error).toHaveBeenCalledWith(
+      "[showcase] public_profiles headline:",
+      "permission denied",
+    );
   });
 
   it("okuma hatasında veritabanı ayrıntısı olmadan genel hata döndürür", async () => {
@@ -805,5 +1162,70 @@ describe("listPublicProductMembers (AC-3.2.1-03)", () => {
       ok: false,
       error: "Ürün ekibi şu an yüklenemiyor.",
     });
+  });
+});
+
+describe("getPublicSprintName (AC-3.1.1-02)", () => {
+  const SPRINTS = [
+    { id: 3, name: "Sprint 2", starts_on: "2026-12-14", ends_on: "2026-12-20" },
+    { id: 2, name: " Sprint 1 ", starts_on: "2026-12-07", ends_on: "2026-12-13" },
+    { id: null, name: "Kimliksiz", starts_on: null, ends_on: null },
+  ];
+
+  it("kaynağı Sprint case olan üründe sprint adını görünümden okur", async () => {
+    maybeSingle.mockResolvedValueOnce({
+      data: { source: "sprint_case", sprint_id: 2 },
+      error: null,
+    });
+    query.order.mockReturnValueOnce(query).mockResolvedValueOnce({ data: SPRINTS, error: null });
+
+    await expect(getPublicSprintName(PRODUCT_ID)).resolves.toBe("Sprint 1");
+    expect(from).toHaveBeenNthCalledWith(1, "public_products");
+    expect(query.select).toHaveBeenNthCalledWith(1, "source, sprint_id");
+    expect(query.eq).toHaveBeenCalledExactlyOnceWith("id", PRODUCT_ID);
+    expect(from).toHaveBeenNthCalledWith(2, "public_showcase_sprints");
+    expect(query.order).toHaveBeenNthCalledWith(1, "starts_on", { ascending: false });
+    expect(query.order).toHaveBeenNthCalledWith(2, "id", { ascending: false });
+  });
+
+  it.each([
+    ["kaynak Sprint case değil", { source: "independent", sprint_id: 2 }],
+    ["sprint seçilmemiş", { source: "sprint_case", sprint_id: null }],
+    ["ürün bulunamadı", null],
+  ])("%s: sprint listesini okumadan null döner", async (_, data) => {
+    maybeSingle.mockResolvedValueOnce({ data, error: null });
+
+    await expect(getPublicSprintName(PRODUCT_ID)).resolves.toBeNull();
+    expect(from).toHaveBeenCalledExactlyOnceWith("public_products");
+  });
+
+  it("sprint başlamış listede yoksa null döner", async () => {
+    maybeSingle.mockResolvedValueOnce({
+      data: { source: "sprint_case", sprint_id: 9 },
+      error: null,
+    });
+    query.order.mockReturnValueOnce(query).mockResolvedValueOnce({ data: SPRINTS, error: null });
+
+    await expect(getPublicSprintName(PRODUCT_ID)).resolves.toBeNull();
+  });
+
+  it("okuma hatasında satırı gizler ve hatayı loglar", async () => {
+    maybeSingle.mockResolvedValueOnce({
+      data: { source: "sprint_case", sprint_id: 2 },
+      error: null,
+    });
+    query.order
+      .mockReturnValueOnce(query)
+      .mockResolvedValueOnce({ data: null, error: { message: "permission denied" } });
+
+    await expect(getPublicSprintName(PRODUCT_ID)).resolves.toBeNull();
+    expect(console.error).toHaveBeenCalledWith(
+      "[showcase] getPublicSprintName sprints:",
+      "permission denied",
+    );
+
+    maybeSingle.mockResolvedValueOnce({ data: null, error: { message: "boom" } });
+    await expect(getPublicSprintName(PRODUCT_ID)).resolves.toBeNull();
+    expect(console.error).toHaveBeenCalledWith("[showcase] getPublicSprintName product:", "boom");
   });
 });

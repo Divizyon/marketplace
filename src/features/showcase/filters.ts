@@ -9,6 +9,10 @@ import type { FilterKey, FilterOptions, ShowcaseQuery, SortKey } from "./types";
  * Sprint filtresi (T-061) çoklu seçimlidir; değerleri sprint kimlikleridir (`public_showcase_sprints`).
  * PO kararı (10 Ara): yalnızca kaynağı Sprint case olan ürünler eşleşir; bu kural veritabanı
  * fonksiyonundadır (`list_public_products` · `p_sprints`). Filtre kaynak seçiminden bağımsız görünür.
+ *
+ * Dönem filtresi (T-095, US-6.4.1) tekli veya çoklu seçimlidir; değerleri dönem kimlikleridir
+ * (`public_periods.id`, uuid). Adres parametresi `period`'dur: `/?period=<id>`. T-094'ün dönem
+ * etiketi bu adresi üretir; adı değişirse orası da değişmelidir.
  */
 export const FILTER_KEYS = [
   "category",
@@ -17,6 +21,7 @@ export const FILTER_KEYS = [
   "source",
   "technology",
   "sprint",
+  "period",
 ] as const;
 
 export const FILTER_LABELS: Record<FilterKey, string> = {
@@ -26,6 +31,7 @@ export const FILTER_LABELS: Record<FilterKey, string> = {
   source: "Kaynak",
   technology: "Teknoloji",
   sprint: "Sprint",
+  period: "Dönem",
 };
 
 /** Filtre grubunun altında gösterilen açıklama. */
@@ -102,6 +108,15 @@ const UNCHECKED_MAX_CODE_LENGTH = 64;
 /** Sprint kimliği: pozitif tamsayı. Sınır, JavaScript'te kayıpsız taşınan sayı aralığıdır. */
 const SPRINT_ID = /^[1-9]\d{0,14}$/;
 
+/** Dönem kimliği: uuid. Biçimi bozuk değer sorguya gitmez (veritabanı `uuid[]` bekler). */
+const PERIOD_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Sözlüksüz okumada biçimi denetlenen filtreler. */
+const UNCHECKED_FORMATS: Partial<Record<FilterKey, RegExp>> = {
+  sprint: SPRINT_ID,
+  period: PERIOD_ID,
+};
+
 /**
  * Filtre sözlükleri gelmeden okunan seçim (AC-3.4.2-02 · hız): liste sorgusu sözlüklerle aynı anda
  * başlasın diye. Değerler sözlükle doğrulanmaz, yalnızca tekrarları atılır. Sonuç yalnızca
@@ -112,9 +127,10 @@ export function parseUncheckedShowcaseQuery(raw: RawParams): ShowcaseQuery | nul
   let tooLarge = false;
   const query = parseWith(raw, (key) => {
     const unique = [...new Set(all(raw[key]))];
-    // Sprint kimliği sayıya çevrilip gönderilir: sayı olmayan değer sorguya gitmez. Doğrulanmış seçimde
-    // de listede olmadığı için atılır, iki seçim yine aynı kalır.
-    const codes = key === "sprint" ? unique.filter((code) => SPRINT_ID.test(code)) : unique;
+    // Sprint kimliği sayıya, dönem kimliği uuid'ye çevrilip gönderilir: biçimi bozuk değer sorguya
+    // gitmez. Doğrulanmış seçimde de listede olmadığı için atılır, iki seçim yine aynı kalır.
+    const format = UNCHECKED_FORMATS[key];
+    const codes = format ? unique.filter((code) => format.test(code)) : unique;
     if (
       codes.length > UNCHECKED_MAX_VALUES ||
       codes.some((code) => code.length > UNCHECKED_MAX_CODE_LENGTH)
@@ -145,6 +161,7 @@ function parseWith(raw: RawParams, pick: (key: FilterKey) => string[]): Showcase
     source: pick("source"),
     technology: pick("technology"),
     sprint: pick("sprint"),
+    period: pick("period"),
     sort: isSortKey(sort) ? sort : DEFAULT_SORT,
     page: parsePage(all(raw[PAGE_PARAM])[0]),
   };
@@ -187,6 +204,7 @@ export function withoutAllFilters(query: ShowcaseQuery): string {
     source: [],
     technology: [],
     sprint: [],
+    period: [],
     page: 1,
   });
 }
@@ -206,6 +224,7 @@ export function withoutSearchAndFilters(query: ShowcaseQuery): string {
     source: [],
     technology: [],
     sprint: [],
+    period: [],
     sort: query.sort,
     page: 1,
   });

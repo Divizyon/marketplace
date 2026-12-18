@@ -12,7 +12,7 @@
 }
 
 @media (max-width: 680px) {
-  /* 3 sütun; ilk kart 2×2 büyük kart, kalanlar üçer üçer. Kartta yalnızca görsel ve ad. */
+  /* 3 sütun; ilk kart 2×2 büyük kart, kalanlar üçer üçer. Kartta görsel, ad ve dönem rozeti. */
   .grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: var(--space-2);
@@ -26,6 +26,23 @@
   }
   .grid [data-card-meta] {
     display: none;
+  }
+  /*
+   * İstisna: dönem rozeti mobilde de görünür (AC-6.3.3-01, PO kararı 13 Ara). Rozet satırı yalnız
+   * dönem rozetiyle kalır; kategori ve olgunluk gizli. Uzun ad tek satırda "…" ile kısalır.
+   */
+  .grid [data-card-meta]:has([data-card-period]) {
+    display: flex;
+    min-width: 0;
+  }
+  .grid [data-card-meta]:has([data-card-period]) > :not([data-card-period]) {
+    display: none;
+  }
+  .grid [data-card-period] {
+    display: block;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .grid [data-card-body] {
     padding: 10px;

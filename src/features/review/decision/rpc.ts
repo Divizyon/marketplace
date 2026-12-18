@@ -1,7 +1,6 @@
 /**
- * Program Ekibi karar fonksiyonları (T-020 · divizyon-veri #129, T-021 · #130).
- * İmzalar divizyon-veri `supabase/schemas/marketplace/functions/product_approval.sql` (@ 319ffac)
- * ve `product_rejection.sql` (@ 4a5c1fc) dosyalarındandır:
+ * Program Ekibi karar fonksiyonları (T-020 · divizyon-veri #129, T-021 · #130, bildirim · #212).
+ * İmzalar `lib/database.types.ts`'ten gelir:
  *
  * publish_product(p_product_id uuid, p_updated_at timestamptz, p_partner_approved boolean) → timestamptz | null
  * approve_product_revision(p_revision_id uuid, p_updated_at timestamptz, p_partner_approved boolean) → timestamptz | null
@@ -9,66 +8,42 @@
  * reject_product(p_product_id uuid, p_updated_at timestamptz, p_reason text, p_rejected_fields text[]) → timestamptz | null
  * reject_product_revision(p_revision_id uuid, p_updated_at timestamptz, p_reason text, p_rejected_fields text[]) → timestamptz | null
  *   - ret: başlık yok
+ * get_product_notification_recipients(p_product_id uuid) → { user_id, email, name, surname }[]
+ *   - alıcı okuma: `purpose: "recipients"` kanıt başlığı gerekir (proof.ts)
  *
  * Dönüşler: yeni sürüm metni | null (yetki, durum ya da sürüm tutmadı; hiçbir şey yazılmadı).
  * Hatalar: 42501 + hint 'own_team_product' kendi ekibinin ürünü (divizyon-veri #196) · 42501 (hint'siz)
  * oturum yok · 22023 partner onayı (onay) ya da gerekçe/alan (ret) · 23514 yayın
  * koşulları ya da kanıt (onay).
- *
- * TODO(T-020/T-021): Fonksiyonlar dev'e uygulanıp üretilen tipe (`npm run db:types`) girince yerel
- * tip kaldırılır.
  */
 import "server-only";
-import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
+import type { PostgrestError } from "@supabase/supabase-js";
 import type { Database } from "@/lib/database.types";
 import type { createClient } from "@/lib/supabase/server";
 import { APPROVAL_PROOF_HEADER } from "./proof";
 
-export type PublishProductArgs = {
-  p_product_id: string;
-  p_updated_at: string;
-  p_partner_approved: boolean;
-};
-export type ApproveProductRevisionArgs = {
-  p_revision_id: string;
-  p_updated_at: string;
-  p_partner_approved: boolean;
-};
-export type RejectProductArgs = {
-  p_product_id: string;
-  p_updated_at: string;
-  p_reason: string;
+type MarketplaceFunctions = Database["marketplace"]["Functions"];
+
+export type PublishProductArgs = MarketplaceFunctions["publish_product"]["Args"];
+export type ApproveProductRevisionArgs = MarketplaceFunctions["approve_product_revision"]["Args"];
+export type RejectProductArgs = Omit<
+  MarketplaceFunctions["reject_product"]["Args"],
+  "p_rejected_fields"
+> & {
   p_rejected_fields: string[] | null;
 };
-export type RejectProductRevisionArgs = {
-  p_revision_id: string;
-  p_updated_at: string;
-  p_reason: string;
+export type RejectProductRevisionArgs = Omit<
+  MarketplaceFunctions["reject_product_revision"]["Args"],
+  "p_rejected_fields"
+> & {
   p_rejected_fields: string[] | null;
 };
-
-type DecisionFunctions = {
-  publish_product: { Args: PublishProductArgs; Returns: string | null };
-  approve_product_revision: { Args: ApproveProductRevisionArgs; Returns: string | null };
-  reject_product: { Args: RejectProductArgs; Returns: string | null };
-  reject_product_revision: { Args: RejectProductRevisionArgs; Returns: string | null };
-};
-
-type DatabaseWithDecisionFunctions = Omit<Database, "marketplace"> & {
-  marketplace: Omit<Database["marketplace"], "Functions"> & {
-    // Üretilen RPC tipleri, SQL imzasındaki geçerli null argümanları ve sonuçları içermez.
-    Functions: Omit<Database["marketplace"]["Functions"], keyof DecisionFunctions> &
-      DecisionFunctions;
-  };
-};
+export type NotificationRecipient =
+  MarketplaceFunctions["get_product_notification_recipients"]["Returns"][number];
+export type GetProductNotificationRecipientsArgs =
+  MarketplaceFunctions["get_product_notification_recipients"]["Args"];
 
 type ServerClient = Awaited<ReturnType<typeof createClient>>;
-
-function marketplace(supabase: ServerClient) {
-  return (supabase as unknown as SupabaseClient<DatabaseWithDecisionFunctions>).schema(
-    "marketplace",
-  );
-}
 
 export type DecisionResult =
   | { ok: true; updated_at: string }
@@ -108,7 +83,8 @@ export async function call_publish_product(
   args: PublishProductArgs,
   proof: string,
 ): Promise<DecisionResult> {
-  const { data, error } = await marketplace(supabase)
+  const { data, error } = await supabase
+    .schema("marketplace")
     .rpc("publish_product", args)
     .setHeader(APPROVAL_PROOF_HEADER, proof);
   return to_decision_result(data, error);
@@ -120,7 +96,8 @@ export async function call_approve_product_revision(
   args: ApproveProductRevisionArgs,
   proof: string,
 ): Promise<DecisionResult> {
-  const { data, error } = await marketplace(supabase)
+  const { data, error } = await supabase
+    .schema("marketplace")
     .rpc("approve_product_revision", args)
     .setHeader(APPROVAL_PROOF_HEADER, proof);
   return to_decision_result(data, error);
@@ -131,7 +108,11 @@ export async function call_reject_product(
   supabase: ServerClient,
   args: RejectProductArgs,
 ): Promise<DecisionResult> {
-  const { data, error } = await marketplace(supabase).rpc("reject_product", args);
+  // Postgres fonksiyon parametreleri null bilgisi taşımaz, gen types p_rejected_fields'ı non-null
+  // ve zorunlu üretir; SQL'de DEFAULT olmadığı için alan null olarak gönderilir.
+  const { data, error } = await supabase
+    .schema("marketplace")
+    .rpc("reject_product", args as MarketplaceFunctions["reject_product"]["Args"]);
   return to_decision_result(data, error);
 }
 
@@ -140,6 +121,34 @@ export async function call_reject_product_revision(
   supabase: ServerClient,
   args: RejectProductRevisionArgs,
 ): Promise<DecisionResult> {
-  const { data, error } = await marketplace(supabase).rpc("reject_product_revision", args);
+  // Postgres fonksiyon parametreleri null bilgisi taşımaz, gen types p_rejected_fields'ı non-null
+  // ve zorunlu üretir; SQL'de DEFAULT olmadığı için alan null olarak gönderilir.
+  const { data, error } = await supabase
+    .schema("marketplace")
+    .rpc(
+      "reject_product_revision",
+      args as MarketplaceFunctions["reject_product_revision"]["Args"],
+    );
   return to_decision_result(data, error);
+}
+
+export type NotificationRecipientsResult =
+  | { ok: true; recipients: NotificationRecipient[] }
+  | { ok: false; error: PostgrestError };
+
+/**
+ * Bildirim alıcıları: yalnızca sunucunun `purpose: "recipients"` kanıt başlığıyla çağrılır.
+ * Adresler istemciye hiç dönmez.
+ */
+export async function call_get_product_notification_recipients(
+  supabase: ServerClient,
+  product_id: string,
+  proof: string,
+): Promise<NotificationRecipientsResult> {
+  const { data, error } = await supabase
+    .schema("marketplace")
+    .rpc("get_product_notification_recipients", { p_product_id: product_id })
+    .setHeader(APPROVAL_PROOF_HEADER, proof);
+  if (error) return { ok: false, error };
+  return { ok: true, recipients: Array.isArray(data) ? data : [] };
 }

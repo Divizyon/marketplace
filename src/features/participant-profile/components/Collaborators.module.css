@@ -1,0 +1,67 @@
+/*
+ * "Birlikte çalıştıkları" (T-113). Tasarımcı kararı (17 Ara): katılımcı kartı kalıbı (DESIGN.md ·
+ * Avatar ve katılımcı), kart profile giden bağlantıdır, popup yok; hover'da kenarlık --color-brand +
+ * Carbon. Tek kırılma noktası (680px): üstünde auto-fill ile genişliğe göre 4, 3 ya da 2 sütun,
+ * altında tek sütun.
+ */
+.section {
+  composes: stack from "@/shared/ui/layout.module.css";
+}
+
+.list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Carbon çizgisi metne binmesin diye sol iç boşluk 16px (DESIGN.md · Carbon etkisi). */
+.card {
+  composes: carbon from "@/shared/ui/carbon.module.css";
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 46px;
+  height: 100%;
+  padding: var(--space-2) var(--space-3) var(--space-2) var(--space-4);
+  background: var(--color-card);
+  border: 1px solid var(--color-border);
+  border-radius: calc(var(--radius) + 6px);
+  color: var(--color-text);
+  text-decoration: none;
+  transition:
+    border-color var(--duration-fast) var(--ease),
+    background var(--duration-fast) var(--ease);
+}
+.card:hover {
+  border-color: var(--color-brand);
+  background: var(--color-tint);
+}
+.card:focus-visible {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 2px;
+}
+
+.text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.count {
+  font-size: var(--text-caption);
+  color: var(--color-text-muted);
+}
+
+@media (max-width: 680px) {
+  .list {
+    grid-template-columns: 1fr;
+  }
+}

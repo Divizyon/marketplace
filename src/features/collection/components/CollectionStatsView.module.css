@@ -1,0 +1,26 @@
+/* Koleksiyon istatistikleri (T-132): segment kontrolü ve tablo DESIGN.md'den, sayılar sağa hizalı. */
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.range {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+.range[aria-current="true"] {
+  background: var(--color-fill);
+  color: var(--color-text);
+}
+.download {
+  font-weight: 600;
+  color: var(--color-text);
+}
+.num {
+  text-align: right !important;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}

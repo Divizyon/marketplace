@@ -12,6 +12,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getEditMode } from "./edit-rules";
 import {
   getProductForEdit,
+  getProductPlatforms,
   getProductTechnologies,
   hasLiveEligibleLink,
   listProductFormOptions,
@@ -139,8 +140,11 @@ async function read_draft_version(
   const { product } = lookup.data;
   if (getEditMode(product.status) !== "open") return { kind: "locked" };
 
-  const technologies = await getProductTechnologies(id);
-  if (!technologies.ok) return { kind: "unavailable" };
+  const [technologies, platforms] = await Promise.all([
+    getProductTechnologies(id),
+    getProductPlatforms(id, product.platform),
+  ]);
+  if (!technologies.ok || !platforms.ok) return { kind: "unavailable" };
   const checked = await getProductForEdit(id);
   if (
     !checked.ok ||
@@ -158,7 +162,7 @@ async function read_draft_version(
         summary: product.summary,
         description: product.description,
         category: product.category,
-        platform: product.platform,
+        platforms: platforms.data,
         source: product.source,
         sprint_id: product.sprint_id,
         slug: product.slug,

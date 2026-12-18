@@ -1,24 +1,33 @@
+import Link from "next/link";
+import type { ReactNode } from "react";
 import { MarkdownDescription } from "@/shared/product-detail/MarkdownDescription";
 import { ProductDetail, type ProductDetailData } from "@/shared/product-detail/ProductDetail";
 import { Breadcrumb } from "@/shared/ui/Breadcrumb";
 import layout from "@/shared/ui/layout.module.css";
 import {
   getProductLabels,
+  getPublicProductTeam,
+  getPublicSprintName,
   listPublicGallery,
   listPublicProductLinks,
   listPublicProductMembers,
   listPublicProductTechnologies,
 } from "../queries";
+import { listProductPeriods } from "../periods";
+import { team_href } from "../team/links";
 import { CopyLinkButton } from "./CopyLinkButton";
 
 type Props = {
   productId: string;
   product: ProductDetailData;
-  platform: string | null;
+  platforms: readonly string[];
   partnerId: string | null;
   /** Tek tip YouTube/Loom adresi (`toLookup`); yoksa `null`. */
   videoUrl: string | null;
   supportEmail: string | null;
+  /** Ürün başlığının üstündeki etiketler ve sayfa sonundaki öneriler (koleksiyonlar, T-130). */
+  tags?: ReactNode;
+  related?: ReactNode;
 };
 
 /**
@@ -26,30 +35,48 @@ type Props = {
  * partner, bağlantılar, tanıtım videosu, ekip, destek e-postası) verir. Ürün durumu çağıranda (`toLookup`)
  * kontrol edilmiştir: yalnızca Yayında ve Arşivlendi. Video da yalnızca bu durumlarda görünür
  * (AC-3.2.1-02). Olmayan bilgi prop olarak verilmez, bölümü çizilmez (AC-3.2.1-04).
- * Sprint satırı ürün kaydında sprint alanı olana kadar gösterilmez (PO kararı, 8 Ara).
+ * Sprint satırı yalnız kaynağı Sprint case olan üründe, sprint adıyla gösterilir (PO kararı 8 Ara, PO notu
+ * 16 Ara; `getPublicSprintName`).
  * Kategori okunur adıyla (sözlükte yoksa koduyla), teknoloji etiketleri sözlük sırasıyla
  * gösterilir (AC-3.1.1-02, TS-F3.1-004).
- * Ekip yalnızca rol etiketiyle gösterilir: "Ekip üyesi · rol" (AC-3.2.1-03, PO kararı 8–9 Ara).
+ * Dönem ürün adının altında "Dönem: <ad>" olarak, o dönemle filtreleyen bağlantıyla gösterilir;
+ * dönemsiz üründe ya da dönem okunamazsa satır çizilmez (US-6.3.3, AC-6.3.3-01/02).
+ * Geliştiren ekibin adı ekip sayfasına bağlanır (T-118 · AC-7.3.1-04).
+ * Ekip rol etiketiyle gösterilir; profili açık üyede ad-soyadı profil bağlantısıyla gelir, kapalı olan
+ * "Ekip üyesi · rol" kalır (AC-3.2.1-03, profil gizliliği #155).
  */
 export async function ShowcaseProductDetail({
   productId,
   product,
-  platform,
+  platforms,
   partnerId,
   videoUrl,
   supportEmail,
+  tags,
+  related,
 }: Props) {
-  const [gallery, labels, links, members, technologies] = await Promise.all([
-    listPublicGallery(productId),
-    getProductLabels(product.category || null, platform, partnerId),
-    listPublicProductLinks(productId),
-    listPublicProductMembers(productId),
-    listPublicProductTechnologies(productId),
-  ]);
+  const [gallery, labels, links, members, technologies, periods, team, sprintName] =
+    await Promise.all([
+      listPublicGallery(productId),
+      getProductLabels(product.category || null, platforms, partnerId),
+      listPublicProductLinks(productId),
+      listPublicProductMembers(productId),
+      listPublicProductTechnologies(productId),
+      listProductPeriods([productId]),
+      getPublicProductTeam(productId),
+      getPublicSprintName(productId),
+    ]);
 
   return (
     <div className={layout.stack}>
       <Breadcrumb items={[{ label: "Keşfet", href: "/" }, { label: product.name }]} />
+      {team ? (
+        <p className={`${layout.small} ${layout.muted}`}>
+          Geliştiren ekip:{" "}
+          {team.slug ? <Link href={team_href(team.slug)}>{team.name}</Link> : team.name}
+        </p>
+      ) : null}
+      {tags}
       <ProductDetail
         product={{ ...product, category: labels.category ?? product.category }}
         descriptionContent={<MarkdownDescription source={product.description} />}
@@ -58,9 +85,11 @@ export async function ShowcaseProductDetail({
         members={members.ok ? members.data : undefined}
         video_url={videoUrl}
         support_email={supportEmail}
-        platform_label={labels.platform}
+        platform_labels={labels.platforms}
         partner_name={labels.partner}
+        sprint_name={sprintName}
         technology_labels={technologies.ok ? technologies.data : undefined}
+        period={periods.ok ? periods.data.get(productId) : undefined}
         actions={<CopyLinkButton />}
       />
       {gallery.ok ? null : <p className={`${layout.muted} ${layout.small}`}>{gallery.error}</p>}
@@ -69,6 +98,7 @@ export async function ShowcaseProductDetail({
       {technologies.ok ? null : (
         <p className={`${layout.muted} ${layout.small}`}>{technologies.error}</p>
       )}
+      {related}
     </div>
   );
 }

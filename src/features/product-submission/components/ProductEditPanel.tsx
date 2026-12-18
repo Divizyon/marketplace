@@ -19,7 +19,7 @@ import {
   type TeamSummary,
   toChecklistFields,
 } from "../submission-checklist";
-import type { ProductFieldErrors, ProductFormOptions } from "../types";
+import type { ProductFieldErrors, ProductFormOptions, ProductPeriodView } from "../types";
 import { DeleteProductDialog } from "./DeleteProductDialog";
 import { ProductForm, type ProductFormInitial } from "./ProductForm";
 import { ProductImages } from "./ProductImages";
@@ -49,6 +49,7 @@ export function ProductEditPanel({
   isOwner,
   options,
   hasLiveEligibleLink,
+  period,
   initial,
   images,
   links,
@@ -63,6 +64,8 @@ export function ProductEditPanel({
   isOwner: boolean;
   options: ProductFormOptions;
   hasLiveEligibleLink: boolean;
+  /** Salt okunur "Dönem" alanı (T-092). */
+  period?: ProductPeriodView;
   initial: ProductFormInitial;
   /** Görseller okunamazsa form açık kalır, hata görsel bölümünde gösterilir (#49). */
   images: Result<ProductImageView[]>;
@@ -144,6 +147,7 @@ export function ProductEditPanel({
         newProductId={productId}
         draft_owner_id={draft_owner_id}
         hasLiveEligibleLink={hasLiveEligibleLink}
+        period={period}
         initial={initial}
         onSaved={(version) => setUpdatedAt(version.updated_at)}
         saveBlocked={uploading}

@@ -45,6 +45,7 @@ import type {
   ProductDraftField,
   ProductFieldErrors,
   ProductFormOptions,
+  ProductPeriodView,
   SaveDraftState,
   SelectOption,
 } from "../types";
@@ -105,6 +106,8 @@ type ProductFormProps = {
   /** Taslakta yeni ya da mevcut ürünün id'si; revizyonda yayındaki ürünün id'si. */
   newProductId: string;
   hasLiveEligibleLink?: boolean;
+  /** Salt okunur "Dönem" alanı (T-092); verilmezse alan çizilmez. */
+  period?: ProductPeriodView;
 } & (
   | {
       mode?: "draft";
@@ -164,6 +167,7 @@ export function ProductForm({
   options,
   newProductId,
   hasLiveEligibleLink = false,
+  period,
   initial,
   draft_owner_id,
   mode = "draft",
@@ -229,6 +233,7 @@ export function ProductForm({
   const [summary, setSummary] = useState(values?.summary ?? "");
   const [description, setDescription] = useState(values?.description ?? "");
   const [preview, setPreview] = useState(false);
+  const [platforms, setPlatforms] = useState<string[]>(values?.platforms ?? []);
   const [technologies, setTechnologies] = useState<string[]>(values?.technologies ?? []);
   const [maturity, setMaturity] = useState(values?.maturity ?? "");
   // Kaynak "Partner projesi" ise partner zorunludur (kontrol listesiyle aynı kural); etiket buna göre.
@@ -287,7 +292,11 @@ export function ProductForm({
   const errorFor = (field: ProductDraftField) =>
     (editedSinceSubmit.has(field) ? undefined : errors[field]) ??
     externalErrors?.[field] ??
-    (markedFields?.includes(field) && !editedSinceLoad.has(field) ? MARKED_FIELD_ERROR : undefined);
+    ((markedFields?.includes(field) ||
+      (field === "platforms" && markedFields?.includes("platform"))) &&
+    !editedSinceLoad.has(field)
+      ? MARKED_FIELD_ERROR
+      : undefined);
 
   function save_draft_backup(version: DraftVersion, unsaved: boolean, form: HTMLFormElement): void {
     recovery.reconcile_save(version, unsaved, form);
@@ -299,6 +308,7 @@ export function ProductForm({
     setName(next.name ?? "");
     setSummary(next.summary ?? "");
     setDescription(next.description ?? "");
+    setPlatforms(next.platforms);
     setTechnologies(next.technologies);
     setMaturity(next.maturity ?? "");
     setSource(next.source ?? "");
@@ -369,12 +379,19 @@ export function ProductForm({
     }
   }
 
+  function togglePlatform(code: string, checked: boolean) {
+    setPlatforms((current) =>
+      checked ? [...current, code] : current.filter((value) => value !== code),
+    );
+  }
+
   function toggleTechnology(code: string, checked: boolean) {
     setTechnologies((current) =>
       checked ? [...current, code] : current.filter((value) => value !== code),
     );
   }
 
+  const platformsError = errorFor("platforms");
   const technologyLimitReached = technologies.length >= MAX_TECHNOLOGIES;
   const technologiesError = errorFor("technologies");
 
@@ -582,13 +599,38 @@ export function ProductForm({
           options={options.categories}
           error={errorFor("category")}
         />
-        <SelectField
-          label="Platform"
-          name="platform"
-          defaultValue={values?.platform ?? ""}
-          options={options.platforms}
-          error={errorFor("platform")}
-        />
+        {/* T-001 · AC-1.1.1-01/02: Platform çoklu seçim, en az 1 zorunlu. */}
+        <fieldset
+          id="platforms"
+          className={formStyles.field}
+          data-invalid={platformsError ? true : undefined}
+          aria-describedby={platformsError ? "platforms-error" : undefined}
+        >
+          <legend>Platform (en az bir tane seçin)</legend>
+          <div className={formStyles.options}>
+            {options.platforms.map((p) => {
+              const checked = platforms.includes(p.value);
+              return (
+                <label key={p.value} className={formStyles.check}>
+                  <input
+                    type="checkbox"
+                    name="platforms"
+                    value={p.value}
+                    checked={checked}
+                    onChange={(e) => togglePlatform(p.value, e.target.checked)}
+                  />
+                  {p.label}
+                </label>
+              );
+            })}
+          </div>
+          {platformsError ? (
+            <p id="platforms-error" className={formStyles.error}>
+              <WarningIcon size={16} />
+              <span>{platformsError}</span>
+            </p>
+          ) : null}
+        </fieldset>
         <SelectField
           label="Kaynak"
           name="source"
@@ -606,6 +648,8 @@ export function ProductForm({
             error={errorFor("sprint_id")}
           />
         ) : null}
+
+        {period ? <PeriodField period={period} /> : null}
 
         <SelectField
           label={partnerRequired ? "Partner" : "Partner (isteğe bağlı)"}
@@ -838,6 +882,50 @@ function SprintField({
       ) : null}
     </div>
   );
+}
+
+/**
+ * Dönem (T-092 · US-6.3.1 · AC-6.3.1-01/02): salt okunur; `name` yok, formla gönderilmez. Ekip
+ * dönemi seçemez: kayıtta oluşturulma tarihine denk gelen dönem atanır, sonra yalnızca Program
+ * Ekibi değiştirir (AC-6.3.1-03). Değer ve açıklama `periodText`'ten gelir.
+ */
+function PeriodField({ period }: { period: ProductPeriodView }) {
+  const { value, hint } = periodText(period);
+  return (
+    <div className={formStyles.field}>
+      <label htmlFor="period">Dönem</label>
+      <input id="period" type="text" value={value} readOnly aria-describedby="period-hint" />
+      <p id="period-hint" className={formStyles.help}>
+        {hint}
+      </p>
+    </div>
+  );
+}
+
+export const PERIOD_TEXT = {
+  unassigned: "Atanmadı",
+  newHint: "Dönem, ürün ilk kaydedildiğinde oluşturulma tarihine göre otomatik atanır.",
+  newNoCurrentHint:
+    "Bugüne denk gelen tanımlı dönem yok. Ürün dönemsiz kaydedilir; dönemini Program Ekibi atar.",
+  assignedHint: "Dönem oluşturulma tarihine göre atandı; yalnızca Program Ekibi değiştirebilir.",
+  unassignedHint:
+    "Oluşturulma tarihine denk gelen dönem yok. Dönemi Program Ekibi atar; ekip değiştiremez.",
+  error: "Dönem bilgisi şu an okunamadı.",
+} as const;
+
+function periodText(period: ProductPeriodView): { value: string; hint: string } {
+  switch (period.kind) {
+    case "new":
+      return period.current
+        ? { value: period.current, hint: PERIOD_TEXT.newHint }
+        : { value: PERIOD_TEXT.unassigned, hint: PERIOD_TEXT.newNoCurrentHint };
+    case "assigned":
+      return { value: period.name, hint: PERIOD_TEXT.assignedHint };
+    case "unassigned":
+      return { value: PERIOD_TEXT.unassigned, hint: PERIOD_TEXT.unassignedHint };
+    case "error":
+      return { value: "", hint: PERIOD_TEXT.error };
+  }
 }
 
 const SPRINT_EMPTY_OPTION = "Sprint seçin";

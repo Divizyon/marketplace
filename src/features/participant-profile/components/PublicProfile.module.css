@@ -1,0 +1,197 @@
+/* Katılımcı profili (T-111). Detay şablonu; avatar ve ızgara değerleri DESIGN.md · Avatar ve katılımcı,
+   Koleksiyon ızgarası kalıbıyla aynıdır. */
+.header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.identity {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.name {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.headline,
+.bio {
+  margin: 0;
+  color: var(--color-text-muted);
+  overflow-wrap: anywhere;
+}
+
+.bio {
+  max-width: 680px;
+  line-height: 1.6;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: var(--space-6) var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+/* Kart satırdaki boşluğu doldurur; rol ve rozet altında kalır. */
+.item > [data-card] {
+  flex: 1 0 auto;
+  height: auto;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--text-small);
+  color: var(--color-text-muted);
+}
+
+/* "Ürünler" başlığı; filtre etkinken yanında özet ve "Filtreyi temizle", sığmazsa alta kayar. */
+.products_head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2) var(--space-4);
+}
+
+.filter_summary {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+}
+
+/* Boş sonuç: tek cümle ve yanında "Filtreyi temizle" (DESIGN.md · Boş durum). */
+.empty {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+/*
+ * Öne çıkanlar: vitrin bento kalıbı (AC-7.1.1-04, tasarımcı kararı 17 Ara; DESIGN.md · Katılımcı
+ * profili). 3 ürün: 2fr 1fr, ilk kart iki satır; 2 ürün: 1fr 1fr, ikisi de büyük; 1 ürün: büyük kart
+ * 2fr genişliğinde, tam genişliğe yayılmaz. Büyük kart: görsel en az 220px ve kartı doldurur, ad
+ * --text-h2. Küçük kart: görsel 90px, özet gizli.
+ */
+.featured {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.featured[data-count="2"] {
+  grid-template-columns: 1fr 1fr;
+}
+
+.featured[data-count="3"] > li:first-child {
+  grid-row: span 2;
+}
+
+.featured > li:first-child [data-card-media],
+.featured[data-count="2"] > li [data-card-media] {
+  flex: 1 0 auto;
+  height: auto;
+  min-height: 220px;
+}
+
+.featured > li:first-child [data-card-name],
+.featured[data-count="2"] > li [data-card-name] {
+  font-size: var(--text-h2);
+}
+
+.featured[data-count="3"] > li:not(:first-child) [data-card-media] {
+  height: 90px;
+}
+
+/* Özet, addan hemen sonra gelen satırdır. */
+.featured[data-count="3"] > li:not(:first-child) [data-card-name] + [data-card-meta] {
+  display: none;
+}
+
+@media (max-width: 680px) {
+  .grid {
+    grid-template-columns: 1fr;
+  }
+
+  /* Vitrin mobil ızgarası (DESIGN.md · Ürün ızgarası: mobil): 3 sütun, ilk kart 2×2. */
+  .featured,
+  .featured[data-count="2"] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-2);
+  }
+  .featured > li:first-child {
+    grid-column: span 2;
+    grid-row: span 2;
+  }
+  .featured [data-card] {
+    border-radius: var(--radius-mobile-card);
+  }
+  .featured [data-card-meta] {
+    display: none;
+  }
+  .featured [data-card-meta]:has([data-card-period]) {
+    display: flex;
+    min-width: 0;
+  }
+  .featured [data-card-meta]:has([data-card-period]) > :not([data-card-period]) {
+    display: none;
+  }
+  .featured [data-card-period] {
+    display: block;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .featured [data-card-body] {
+    padding: 10px;
+  }
+  .featured > li [data-card-media],
+  .featured[data-count="2"] > li [data-card-media],
+  .featured[data-count="3"] > li:not(:first-child) [data-card-media] {
+    flex: none;
+    height: 100px;
+    min-height: 0;
+  }
+  .featured > li:first-child [data-card-media] {
+    flex: 1;
+    height: auto;
+    min-height: 100px;
+  }
+  /* Küçük kart: ad 15px/600, en fazla 2 satır. Büyük kart: ad 22px. */
+  .featured [data-card-name],
+  .featured[data-count="2"] > li [data-card-name] {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    font-size: var(--text-body);
+    font-weight: 600;
+  }
+  .featured > li:first-child [data-card-name] {
+    font-size: 22px;
+    font-weight: 800;
+  }
+}

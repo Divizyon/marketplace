@@ -23,11 +23,19 @@ export type ProductCardData = {
    */
   coverUrl?: string | null;
   /**
-   * Ürünün platformu (AC-3.3.1-02). İsteğe bağlıdır; verilmezse ya da `null` ise gösterilmez.
-   * Simge yerine erişilebilir metin etiketidir (Tech Lead kararı, 9 Ara): yeni paket eklenmez.
+   * Ürünün platformları (AC-3.3.1-02, T-001). Sözlük sırasıyla; boş ya da verilmezse çizilmez.
+   * Simge yerine erişilebilir metin etiketleridir (`DESIGN.md`: "Web · Mobil · Masaüstü").
    */
+  platforms?: readonly ProductCardPlatform[];
+  /** Geçiş uyumu için tekil platform; `platforms` verilmediyse kullanılır. */
   platform?: ProductCardPlatform | null;
 };
+
+/**
+ * Ürünün dönemi (US-6.3.3): görünen ad ve verilirse filtre adresi. Dönemsiz üründe verilmez,
+ * etiket hiç çizilmez (AC-6.3.3-02).
+ */
+export type ProductCardPeriod = { name: string; href?: string };
 
 /** Vitrin kartının tamamını kaplayan bağlantının sınıfı (DESIGN.md · Ürün kartı · Tıklama). */
 export const productCardOverlayClass = styles.overlay;
@@ -45,13 +53,27 @@ export function ProductCard({
   product,
   overlay,
   categoryHref,
+  period,
 }: {
   product: ProductCardData;
   overlay?: ReactNode;
   /** Verilirse kategori etiketi bu adrese giden bağlantı olur (vitrin: kategoriyle filtre). */
   categoryHref?: string;
+  /**
+   * Dönem etiketi (AC-6.3.3-01). `href` verilirse etiket o dönemle filtreleyen bağlantı olur
+   * (kategori etiketi kalıbı). Rozet satırındadır ve `data-card-period` taşır: mobil ızgarada
+   * diğer rozetler gizlenir, dönem rozeti görünür kalır (DESIGN.md · Ürün ızgarası: mobil).
+   */
+  period?: ProductCardPeriod | null;
 }) {
   const initial = product.name.trim().charAt(0).toLocaleUpperCase("tr-TR");
+  const platformList =
+    product.platforms && product.platforms.length > 0
+      ? product.platforms
+      : product.platform
+        ? [product.platform]
+        : [];
+  const platformText = platformList.map((p) => p.label).join(" · ");
   return (
     <div className={styles.card} data-card="">
       {product.coverUrl === undefined ? null : product.coverUrl ? (
@@ -67,7 +89,7 @@ export function ProductCard({
         </div>
       )}
       <div className={styles.body} data-card-body="">
-        {product.category || product.maturity ? (
+        {product.category || product.maturity || period ? (
           <p className={badge.badges} data-card-meta="">
             {product.category ? (
               categoryHref ? (
@@ -87,6 +109,23 @@ export function ProductCard({
                 {MATURITY_LABELS[product.maturity]}
               </span>
             ) : null}
+            {period ? (
+              period.href ? (
+                <Link
+                  href={period.href}
+                  className={`${badge.badge} ${styles.tag}`}
+                  aria-label={`${period.name} dönemindeki ürünleri listele`}
+                  title={period.name}
+                  data-card-period=""
+                >
+                  {period.name}
+                </Link>
+              ) : (
+                <span className={badge.badge} title={period.name} data-card-period="">
+                  {period.name}
+                </span>
+              )
+            ) : null}
           </p>
         ) : null}
         <CardText as="h3" className={styles.name} data-card-name="">
@@ -95,11 +134,11 @@ export function ProductCard({
         <CardText as="p" className={styles.summary} data-card-meta="">
           {product.summary}
         </CardText>
-        {product.platform ? (
+        {platformText ? (
           <p className={styles.footer} data-card-meta="">
-            <span title={`Platform: ${product.platform.label}`}>
+            <span title={`Platform: ${platformText}`}>
               <span className="visually_hidden">Platform: </span>
-              {product.platform.label}
+              {platformText}
             </span>
           </p>
         ) : null}

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { ProductForm } from "@/features/product-submission/components/ProductForm";
-import { listProductFormOptions } from "@/features/product-submission/queries";
+import { getProductPeriod, listProductFormOptions } from "@/features/product-submission/queries";
 import { canCreateProduct, PRODUCT_CREATOR_REQUIRED } from "@/lib/auth/permissions";
 import { requireUser } from "@/lib/auth/session";
 import { LoadingBlock } from "@/shared/ui/LoadingBlock";
@@ -28,7 +28,7 @@ async function Content() {
   if (!(await canCreateProduct())) {
     return <ErrorMessage message={PRODUCT_CREATOR_REQUIRED} />;
   }
-  const options = await listProductFormOptions();
+  const [options, period] = await Promise.all([listProductFormOptions(), getProductPeriod(null)]);
   if (!options.ok) return <ErrorMessage message={options.error} />;
   // Ürün id'si burada üretilir, create_draft_product'a p_id olarak gider (tekrar basışta aynı ürün).
   // requireUser cookie okuduğu için bu nokta istek anındadır; io() gerekmez.
@@ -37,6 +37,7 @@ async function Content() {
       options={options.data}
       newProductId={crypto.randomUUID()}
       draft_owner_id={user.id}
+      period={period}
     />
   );
 }

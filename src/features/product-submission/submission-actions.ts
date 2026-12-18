@@ -22,7 +22,7 @@ import {
 import { SPRINT_REQUIRED_ERROR, sprintViolation } from "./schemas";
 import { canSubmitFrom } from "./submit-rules";
 import { productNoticePath, type SubmissionNoticeCode } from "./submission-notices";
-import { notifyReviewSubmission } from "./submission-notify";
+import { notify_review_submission } from "./submission-notify";
 import { buildSubmissionProof, isUsableProofKey } from "./submission-proof";
 import { getSubmissionCandidate } from "./submission-queries";
 import { callSubmitProduct, callWithdrawProductSubmission } from "./submission-rpc";
@@ -55,7 +55,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  *  6) kontrol listesi kayıtlı veriyle yeniden çalışır; eksik/hatalı madde varsa gönderilmez ve
  *     maddeler alan hatalarıyla döner (AC-1.5.2-02, görsel kuralı AC-1.2.1-05 dahil)
  *  7) doğrulanan ilk demo/mağaza bağlantısı imzalanır ve `submit_product` kanıt başlığıyla çağrılır
- *  8) yeni sürüm dönerse Slack bildirimi yanıttan sonra (`after`) gönderilir ve sayfa "gönderildi"
+ *  8) yeni sürüm dönerse Program Ekibi'ne e-posta yanıttan sonra (`after`) gönderilir ve sayfa "gönderildi"
  *     mesajıyla açılır; `null` dönerse güncel durum yüklenir ve tekrar denemesi istenir
  *
  * Kullanıcı kimliği formdan alınmaz. Form verisi yalnızca ürünü ve sürümü belirtir; kontrol edilen
@@ -157,10 +157,9 @@ export async function submitProduct(
   }
 
   // Bildirim yalnızca yeni sürüm döndüğünde, yanıttan sonra; hatası geçişi geri almaz (AC-1.5.2-03).
-  const productName = product.fields.name ?? "";
-  const webhookUrl = optionalServerEnv().SLACK_REVIEW_WEBHOOK_URL;
+  const product_name = product.fields.name ?? null;
   after(async () => {
-    await notifyReviewSubmission({ productId: id, productName }, webhookUrl);
+    await notify_review_submission({ product_id: id, product_name });
   });
   reloadWithNotice(id, "submitted");
 }

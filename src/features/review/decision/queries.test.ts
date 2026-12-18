@@ -40,11 +40,20 @@ beforeEach(() => {
 
 describe("get_publish_candidate", () => {
   it("silinmemiş ürünün durumunu, sürüm metnini ve bağlantılarını döndürür", async () => {
-    responses.products = [{ data: { status: "pending_review", updated_at: V1 }, error: null }];
+    responses.products = [
+      { data: { status: "pending_review", updated_at: V1, name: "Ürün", slug: "urun" }, error: null },
+    ];
     responses.product_links = [{ data: LINKS, error: null }];
     await expect(get_publish_candidate(PRODUCT_ID)).resolves.toEqual({
       ok: true,
-      data: { kind: "found", status: "pending_review", updated_at: V1, links: LINKS },
+      data: {
+        kind: "found",
+        status: "pending_review",
+        updated_at: V1,
+        name: "Ürün",
+        slug: "urun",
+        links: LINKS,
+      },
     });
     expect(calls).toContainEqual(["products", "eq", ["is_deleted", false]]);
   });
@@ -67,7 +76,9 @@ describe("get_revision_candidate", () => {
     responses.product_revisions = [
       { data: { product_id: PRODUCT_ID, status: "pending", updated_at: "R" }, error: null },
     ];
-    responses.products = [{ data: { status: "published", updated_at: V1 }, error: null }];
+    responses.products = [
+      { data: { status: "published", updated_at: V1, name: "Ürün", slug: "urun" }, error: null },
+    ];
     responses.product_links = [{ data: LINKS, error: null }];
     await expect(get_revision_candidate(REVISION_ID)).resolves.toEqual({
       ok: true,
@@ -78,6 +89,8 @@ describe("get_revision_candidate", () => {
         revision_updated_at: "R",
         product_status: "published",
         product_updated_at: V1,
+        product_name: "Ürün",
+        product_slug: "urun",
         links: LINKS,
       },
     });

@@ -5,10 +5,14 @@ import { parseShowcaseQuery, parseUncheckedShowcaseQuery, sameFilters } from "./
 import {
   fetchPublishedRows,
   listPublicCoverUrls,
-  listShowcaseFilterOptions,
+  listPublishedCoverKeys,
+  loadShowcaseDictionaries,
+  signPublicCoverUrls,
   toShowcasePage,
+  type CoverKeys,
   type PublishedRow,
 } from "./queries";
+import type { ShowcasePeriod } from "./periods";
 import type { FilterOptions, ShowcasePage, ShowcaseQuery } from "./types";
 
 export type ShowcaseGridData = {
@@ -16,30 +20,45 @@ export type ShowcaseGridData = {
   query: ShowcaseQuery;
   result: Result<ShowcasePage>;
   covers: Map<string, string | null>;
+  /** Ürün kimliğine göre dönem (AC-6.3.3-01); dönemsiz ürün haritada yoktur. */
+  periods: Map<string, ShowcasePeriod>;
 };
 
 type RowsAndCovers = {
   rows: Result<PublishedRow[]>;
+  ids: string[];
   covers: Map<string, string | null>;
 };
 
-/** Liste satırları ve o satırların kapakları: kapak sorgusu satırlar gelir gelmez başlar. */
-async function loadRowsAndCovers(query: ShowcaseQuery): Promise<RowsAndCovers> {
+/**
+ * Liste satırları ve o satırların kapakları. Kapak anahtarları listeyle aynı anda ön okunur
+ * (`coverKeys`); liste dönünce yalnızca imzalama kalır. Ön okuma başarısızsa ya da eksikse sayfadaki
+ * ürünlerin kapakları ayrıca okunur. Kapak okunamazsa kartlar yer tutucuyla çizilir.
+ */
+async function loadRowsAndCovers(
+  query: ShowcaseQuery,
+  coverKeys: Promise<Result<CoverKeys>>,
+): Promise<RowsAndCovers> {
   const rows = await fetchPublishedRows(query);
-  if (!rows.ok) return { rows, covers: new Map() };
+  if (!rows.ok) return { rows, ids: [], covers: new Map() };
   const ids = toShowcasePage(rows.data).products.map((product) => product.id);
+  const keys = await coverKeys;
+  if (keys.ok) return { rows, ids, covers: await signPublicCoverUrls(ids, keys.data) };
   const covers = await listPublicCoverUrls(ids);
-  return { rows, covers: covers.ok ? covers.data : new Map() };
+  return { rows, ids, covers: covers.ok ? covers.data : new Map() };
 }
 
 /**
  * Vitrin okumasının sonucu istemciye döner, böylece başarısız istek gezinmeyi düşürmez.
  *
- * Hız (AC-3.4.2-02, TS-F3.4-012): filtre sözlükleri ile liste + kapak sorguları aynı anda başlar.
- * Liste, sözlüğü beklemeden okunan seçimle sorgulanır; sözlük gelince seçim doğrulanır. Adresteki
- * her değer sözlükte varsa (olağan durum) sonuç olduğu gibi kullanılır. Bilinmeyen bir değer
- * atıldıysa liste doğrulanmış seçimle yeniden sorgulanır: ekranda yine yalnız doğrulanmış seçimin
- * sonucu görünür.
+ * Hız (AC-3.4.2-02, TS-F3.4-012): Supabase'e giden sıralı tur sayısı en aza indirilir.
+ * - Filtre sözlükleri, liste ve kapak anahtarları aynı anda başlar.
+ * - Liste, sözlüğü beklemeden okunan seçimle sorgulanır; sözlük gelince seçim doğrulanır. Adresteki
+ *   her değer sözlükte varsa (olağan durum) sonuç olduğu gibi kullanılır. Bilinmeyen bir değer
+ *   atıldıysa liste doğrulanmış seçimle yeniden sorgulanır: ekranda yine yalnız doğrulanmış seçimin
+ *   sonucu görünür.
+ * - Dönem etiketleri sözlük okumasından gelir, ayrı tur yoktur. Liste dönünce yalnızca kapak imzası
+ *   kalır.
  */
 export async function load_showcase_grid(search: string): Promise<Result<ShowcaseGridData>> {
   if (typeof search !== "string") return fail("Arama ve filtre adresi geçersiz.");
@@ -49,26 +68,34 @@ export async function load_showcase_grid(search: string): Promise<Result<Showcas
     [...new Set(params.keys())].map((key) => [key, params.getAll(key)]),
   );
 
+  const coverKeys = listPublishedCoverKeys();
   const unchecked = parseUncheckedShowcaseQuery(raw);
-  const early = unchecked ? loadRowsAndCovers(unchecked) : null;
-  // Sözlük hatasında erken sorgunun reddi sahipsiz kalmasın (fetch hataları Result döner; önlem).
+  const early = unchecked ? loadRowsAndCovers(unchecked, coverKeys) : null;
+  // Sözlük hatasında erken başlayan okumaların reddi sahipsiz kalmasın (hatalar Result döner; önlem).
+  coverKeys.catch(() => undefined);
   early?.catch(() => undefined);
 
-  const options = await listShowcaseFilterOptions();
-  if (!options.ok) return options;
+  const dictionaries = await loadShowcaseDictionaries();
+  if (!dictionaries.ok) return dictionaries;
+  const { options, productPeriods } = dictionaries.data;
 
-  const query = parseShowcaseQuery(raw, options.data);
+  const query = parseShowcaseQuery(raw, options);
   const loaded =
     early && unchecked && sameFilters(unchecked, query)
       ? await early
-      : await loadRowsAndCovers(query);
+      : await loadRowsAndCovers(query, coverKeys);
+
+  const periods = new Map<string, ShowcasePeriod>();
+  for (const id of loaded.ids) {
+    const period = productPeriods.get(id);
+    if (period) periods.set(id, period);
+  }
 
   return ok({
-    options: options.data,
+    options,
     query,
-    result: loaded.rows.ok
-      ? ok(toShowcasePage(loaded.rows.data, options.data.platform))
-      : loaded.rows,
+    result: loaded.rows.ok ? ok(toShowcasePage(loaded.rows.data, options.platform)) : loaded.rows,
     covers: loaded.covers,
+    periods,
   });
 }

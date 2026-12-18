@@ -22,7 +22,7 @@ const PUBLISHED: RevisionValues = {
   summary: "Kampüste yolunu bulmak için etkileşimli harita uygulaması.",
   description: "Uzun açıklama.\nİkinci satır.",
   category: "education",
-  platform: "web",
+  platforms: ["web"],
   source: "program",
   partner_id: "00000000-0000-4000-8000-000000000001",
   sprint_id: null,

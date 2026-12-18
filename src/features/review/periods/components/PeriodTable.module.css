@@ -1,0 +1,23 @@
+/* Dönem tablosu (DESIGN.md · Tablo, Rozet, Buton: grup aralığı --space-2). */
+.name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+@media (max-width: 680px) {
+  .actions {
+    justify-content: flex-start;
+  }
+}

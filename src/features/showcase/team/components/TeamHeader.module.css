@@ -1,0 +1,26 @@
+/* Kapak 16:9 kırpılmış saklanır; geniş ekranda sayfayı kaplamasın diye yüksekliği sınırlanır. */
+.cover {
+  display: block;
+  width: 100%;
+  max-height: 320px;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  background: var(--color-fill);
+  border-radius: var(--radius);
+}
+.identity {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+}
+.identity > :last-child {
+  flex: 1 1 200px;
+}
+.identity h1 {
+  overflow-wrap: anywhere;
+}
+.story {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}

@@ -20,6 +20,16 @@
   align-self: flex-start;
 }
 
+/* Dönem satırı (US-6.3.3): adın altında, --text-small, ikincil; ad bağlantıdır (altı çizili). */
+.period {
+  margin: 0;
+  font-size: var(--text-small);
+  color: var(--color-text-muted);
+}
+.period a {
+  text-decoration: underline;
+}
+
 .actions {
   display: flex;
   flex-wrap: wrap;
@@ -123,6 +133,7 @@
   justify-content: center;
   width: 34px;
   height: 34px;
+  overflow: hidden;
   border-radius: var(--radius-full);
   background: color-mix(in srgb, var(--color-accent) var(--avatar-mix, 30%), var(--color-card));
   color: var(--color-text);
@@ -139,6 +150,44 @@
 .member_name {
   font-weight: 600;
   overflow-wrap: anywhere;
+}
+
+/*
+ * Profili açık üye (T-114 · AC-7.1.4): katılımcı kartı kalıbı, hover'da ve önizleme açıkken kenarlık
+ * --color-brand + Carbon (DESIGN.md · Avatar ve katılımcı). Fare ve odak satırın tamamında izlensin
+ * diye iç boşluk `.member_body`'dedir; Carbon çizgisi metne binmesin diye sol iç boşluk 16px.
+ */
+.member_linked {
+  composes: carbon from "@/shared/ui/carbon.module.css";
+  padding: 0;
+  transition:
+    border-color var(--duration-fast) var(--ease),
+    background var(--duration-fast) var(--ease);
+}
+.member_linked:hover,
+.member_linked:has([data-preview-open]) {
+  border-color: var(--color-brand);
+  background: var(--color-tint);
+}
+.member_linked:has([data-preview-open])::before {
+  transform: scaleY(1);
+}
+
+.member_body {
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  align-self: stretch;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-2) var(--space-3) var(--space-2) var(--space-4);
+}
+
+/* Profili açık üyenin adı profile gider (DESIGN.md · Bağlantı: --color-brand, altı çizili). */
+.member_link {
+  color: var(--color-brand);
+  text-decoration: underline;
 }
 
 .member_role {

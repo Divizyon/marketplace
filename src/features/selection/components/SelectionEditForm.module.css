@@ -1,0 +1,25 @@
+/* Tarih alanı ve altındaki uyarı kutusu (SelectionCreateForm ile aynı kalıp). */
+.date_group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+/* Eski sürüm uyarısının açıklaması ve "Güncel hali yükle" butonu. */
+.stale {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+.stale p {
+  margin: 0;
+}
+
+/* Buton grubu: ana buton solda, en sonda metin butonu "Vazgeç" (DESIGN.md · Sayfa şablonları · Form). */
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}

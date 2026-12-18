@@ -4,6 +4,7 @@ import { renderToReadableStream } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import ReviewPreviewPage from "./[id]/page";
 import ReviewLayout from "./layout";
+import MissingInfoPage from "./missing-info/page";
 import ReviewQueuePage from "./page";
 import PublishedProductsPage from "./published/page";
 
@@ -26,6 +27,7 @@ const reviewPages = [
   ["inceleme kuyruğu", () => <ReviewQueuePage searchParams={Promise.resolve({})} />],
   ["inceleme önizlemesi", () => <ReviewPreviewPage params={Promise.resolve({ id: PRODUCT_ID })} />],
   ["yayındaki ürünler", () => <PublishedProductsPage />],
+  ["eksik bilgiler", () => <MissingInfoPage searchParams={Promise.resolve({})} />],
 ] as const;
 
 async function render(children: ReactNode) {

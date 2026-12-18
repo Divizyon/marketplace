@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/shared/ui/Button";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
 import layout from "@/shared/ui/layout.module.css";
@@ -16,7 +16,14 @@ type Navigation = { href: string; push: boolean; scroll: boolean };
 
 const CONNECTION_ERROR = "Bağlantı kesildi. Seçiminiz uygulanamadı.";
 
-export function ProductGridContent({ initial }: { initial: ShowcaseGridData }) {
+export function ProductGridContent({
+  initial,
+  intro,
+}: {
+  initial: ShowcaseGridData;
+  /** Yalnızca aramasız, filtresiz ilk sayfada, listenin üstünde görünür. */
+  intro?: ReactNode;
+}) {
   const [loaded, set_loaded] = useState<{
     initial: ShowcaseGridData;
     data: ShowcaseGridData;
@@ -103,13 +110,14 @@ export function ProductGridContent({ initial }: { initial: ShowcaseGridData }) {
   const navigate = (href: string, options: { scroll: boolean }) =>
     load({ href, push: true, scroll: options.scroll });
 
-  const { query, options, result, covers } = grid;
+  const { query, options, result, covers, periods } = grid;
   // Bölüm başlığı (DESIGN.md · Filtre, Arama). Öne çıkanlar kriteri belirlenene kadar yok.
   const resultsTitle = query.q
     ? `“${query.q}” için sonuçlar`
     : hasActiveFilters(query)
       ? "Filtrelenmiş ürünler"
       : "Tüm ürünler";
+  const show_intro = query.page === 1 && query.q === "" && !hasActiveFilters(query);
   const pages = {
     page: query.page,
     previousHref: query.page > 1 ? pageHref(query, query.page - 1) : null,
@@ -118,41 +126,45 @@ export function ProductGridContent({ initial }: { initial: ShowcaseGridData }) {
   };
 
   return (
-    <section
-      id={PRODUCTS_ANCHOR}
-      aria-labelledby="showcase-results-title"
-      className={layout.stack}
-      data-showcase-content
-    >
-      <h2 id="showcase-results-title">{resultsTitle}</h2>
-      <ShowcaseNavigation.Provider value={navigate}>
-        {message && (
-          <div className={layout.stack}>
-            <ErrorMessage message={message} />
-            <div>
-              <Button variant="secondary" disabled={pending} onClick={retry}>
-                {pending ? "Yükleniyor…" : "Yeniden Dene"}
-              </Button>
+    <>
+      {show_intro ? intro : null}
+      <section
+        id={PRODUCTS_ANCHOR}
+        aria-labelledby="showcase-results-title"
+        className={layout.stack}
+        data-showcase-content
+      >
+        <h2 id="showcase-results-title">{resultsTitle}</h2>
+        <ShowcaseNavigation.Provider value={navigate}>
+          {message && (
+            <div className={layout.stack}>
+              <ErrorMessage message={message} />
+              <div>
+                <Button variant="secondary" disabled={pending} onClick={retry}>
+                  {pending ? "Yükleniyor…" : "Yeniden Dene"}
+                </Button>
+              </div>
             </div>
-          </div>
-        )}
-        <ShowcaseFilters
-          key={history_revision + ":" + selectionKey(query)}
-          options={options}
-          query={query}
-        />
-        <ActiveFilters options={options} query={query} />
-        {(result.ok || !message) && (
-          <ProductGridView
-            result={result}
-            pages={pages}
-            filtered={hasActiveFilters(query)}
-            searched={query.q !== ""}
-            resetHref={withoutSearchAndFilters(query)}
-            covers={covers}
+          )}
+          <ShowcaseFilters
+            key={history_revision + ":" + selectionKey(query)}
+            options={options}
+            query={query}
           />
-        )}
-      </ShowcaseNavigation.Provider>
-    </section>
+          <ActiveFilters options={options} query={query} />
+          {(result.ok || !message) && (
+            <ProductGridView
+              result={result}
+              pages={pages}
+              filtered={hasActiveFilters(query)}
+              searched={query.q !== ""}
+              resetHref={withoutSearchAndFilters(query)}
+              covers={covers}
+              periods={periods}
+            />
+          )}
+        </ShowcaseNavigation.Provider>
+      </section>
+    </>
   );
 }

@@ -89,7 +89,14 @@ beforeEach(() => {
   checkLink.mockResolvedValue("ok");
   get_publish_candidate.mockResolvedValue({
     ok: true,
-    data: { kind: "found", status: "pending_review", updated_at: V1, links: [DOCS, DEMO, STORE] },
+    data: {
+      kind: "found",
+      status: "pending_review",
+      updated_at: V1,
+      name: "Test Ürünü",
+      slug: "test-urunu",
+      links: [DOCS, DEMO, STORE],
+    },
   });
   get_revision_candidate.mockResolvedValue({
     ok: true,
@@ -100,6 +107,8 @@ beforeEach(() => {
       revision_updated_at: RV1,
       product_status: "published",
       product_updated_at: V1,
+      product_name: "Test Ürünü",
+      product_slug: "test-urunu",
       links: [STORE],
     },
   });
@@ -267,7 +276,13 @@ describe("publish_product", () => {
     expect(notify_decision).not.toHaveBeenCalled();
     expect(afterTasks).toHaveLength(1);
     await afterTasks[0]();
-    expect(notify_decision).toHaveBeenCalledWith({ kind: "published", product_id: PRODUCT_ID });
+    expect(notify_decision).toHaveBeenCalledWith({
+      kind: "published",
+      product_id: PRODUCT_ID,
+      actor_id: USER_ID,
+      product_name: "Test Ürünü",
+      product_slug: "test-urunu",
+    });
     expect(state).toEqual({ success: true, updated_at: V2 });
   });
 });
@@ -360,7 +375,13 @@ describe("reject_product", () => {
     expect(serverEnv).not.toHaveBeenCalled(); // ret anahtara bağlı değil
     expect(checkLink).not.toHaveBeenCalled();
     await afterTasks[0]();
-    expect(notify_decision).toHaveBeenCalledWith({ kind: "rejected", product_id: PRODUCT_ID });
+    expect(notify_decision).toHaveBeenCalledWith({
+      kind: "rejected",
+      product_id: PRODUCT_ID,
+      actor_id: USER_ID,
+      reason: REASON,
+      rejected_fields: ["name", "technologies"],
+    });
   });
 
   it("anahtar yokken de ret çalışır", async () => {

@@ -1,0 +1,13 @@
+.cover {
+  display: block;
+  width: min(100%, 680px);
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  background: var(--color-fill);
+  border-radius: var(--radius);
+}
+.story {
+  max-width: 68ch;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}

@@ -4,6 +4,7 @@ import {
   productCardOverlayClass,
 } from "@/shared/product-card/ProductCard";
 import { DEFAULT_SORT, showcaseHref } from "../filters";
+import type { ShowcasePeriod } from "../periods";
 import type { ShowcaseProduct } from "../types";
 
 type Props = {
@@ -13,6 +14,11 @@ type Props = {
    * yer tutucu çizer. Verilmezse kapak alanı çizilmez.
    */
   coverUrl?: string | null;
+  /**
+   * Ürünün dönemi (AC-6.3.3-01). Etiket o dönemle filtreleyen bağlantıdır (AC-6.3.3-02); dönemsiz
+   * üründe verilmez, etiket çizilmez.
+   */
+  period?: ShowcasePeriod;
 };
 
 /** Kategori etiketinin adresi: yalnızca o kategori seçili, arama ve diğer filtreler temiz. */
@@ -27,18 +33,20 @@ function categoryHref(category: string): string {
     source: [],
     technology: [],
     sprint: [],
+    period: [],
   });
 }
 
 /**
  * Vitrin kartı: kartın tamamı tıklanır (kartın üstünü kaplayan bağlantı, DESIGN.md · Ürün kartı ·
- * Tıklama). İstisna: kategori etiketi ayrı bir bağlantıdır ve o kategoriyle filtreler; olgunluk
- * etiketi (Beta vb.) tıklanamaz ve seçilemez.
+ * Tıklama). İstisna: kategori ve dönem etiketleri ayrı bağlantılardır ve o kategoriyle ya da
+ * dönemle filtreler; olgunluk etiketi (Beta vb.) tıklanamaz ve seçilemez.
  */
-export function ProductCard({ product, coverUrl }: Props) {
+export function ProductCard({ product, coverUrl, period }: Props) {
   return (
     <ProductCardContent
       categoryHref={product.category ? categoryHref(product.category) : undefined}
+      period={period}
       product={coverUrl === undefined ? product : { ...product, coverUrl }}
       overlay={
         <Link

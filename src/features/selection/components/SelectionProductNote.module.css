@@ -1,0 +1,12 @@
+.note {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+/* Buton grubu: kaydet solda, en sonda metin butonu "Vazgeç" (DESIGN.md · Buton). */
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}

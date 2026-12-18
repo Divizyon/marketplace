@@ -14,7 +14,14 @@ export type CandidateLink = { link_type: string; url: string };
 
 export type PublishCandidate =
   | { kind: "not_found" }
-  | { kind: "found"; status: string; updated_at: string; links: CandidateLink[] };
+  | {
+      kind: "found";
+      status: string;
+      updated_at: string;
+      name?: string | null;
+      slug?: string | null;
+      links: CandidateLink[];
+    };
 
 export type RevisionCandidate =
   | { kind: "not_found" }
@@ -26,6 +33,8 @@ export type RevisionCandidate =
       product_status: string;
       /** Ürünün onay öncesi sürüm metni (kanıt mesajının 4. satırı). */
       product_updated_at: string;
+      product_name?: string | null;
+      product_slug?: string | null;
       links: CandidateLink[];
     };
 
@@ -75,7 +84,7 @@ export async function get_publish_candidate(product_id: string): Promise<Result<
   const { data: product, error } = await supabase
     .schema("marketplace")
     .from("products")
-    .select("status, updated_at")
+    .select("status, updated_at, name, slug")
     .eq("id", product_id)
     .eq("is_deleted", false)
     .maybeSingle();
@@ -87,7 +96,14 @@ export async function get_publish_candidate(product_id: string): Promise<Result<
 
   const links = await read_links(supabase, product_id);
   if (!links) return fail(READ_FAILED);
-  return ok({ kind: "found", status: product.status, updated_at: product.updated_at, links });
+  return ok({
+    kind: "found",
+    status: product.status,
+    updated_at: product.updated_at,
+    name: product.name ?? null,
+    slug: product.slug ?? null,
+    links,
+  });
 }
 
 /**
@@ -114,7 +130,7 @@ export async function get_revision_candidate(
 
   const { data: product, error: product_error } = await marketplace
     .from("products")
-    .select("status, updated_at")
+    .select("status, updated_at, name, slug")
     .eq("id", revision.product_id)
     .eq("is_deleted", false)
     .maybeSingle();
@@ -133,8 +149,31 @@ export async function get_revision_candidate(
     revision_updated_at: revision.updated_at,
     product_status: product.status,
     product_updated_at: product.updated_at,
+    product_name: product.name ?? null,
+    product_slug: product.slug ?? null,
     links,
   });
+}
+
+export type ProductNotificationMeta = { name: string | null; slug: string | null };
+
+/** Bildirim metni için ürün adı ve slug bilgisini okur; hata olursa `null` döner. */
+export async function get_product_notification_meta(
+  product_id: string,
+): Promise<ProductNotificationMeta | null> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .schema("marketplace")
+    .from("products")
+    .select("name, slug")
+    .eq("id", product_id)
+    .eq("is_deleted", false)
+    .maybeSingle();
+  if (error) {
+    console.error("[review] decision · notification_meta:", error.message);
+    return null;
+  }
+  return data ? { name: data.name ?? null, slug: data.slug ?? null } : null;
 }
 
 export type LastRejection = { actor_id: string; created_at: string };
