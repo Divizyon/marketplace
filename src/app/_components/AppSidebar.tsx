@@ -3,12 +3,11 @@ import { Suspense } from "react";
 import { UserMenu } from "@/features/auth/components/UserMenu";
 import { SiteSearch, SiteSearchFallback } from "@/features/showcase/components/SiteSearch";
 import { RareText } from "@/shared/ui/RareText";
-import { SidebarNavFallback } from "@/shared/ui/SidebarNav";
+import { SidebarNav, SidebarNavFallback } from "@/shared/ui/SidebarNav";
 import { ThemeCycle } from "@/shared/ui/ThemeSwitcher";
 import { AddProductLink } from "./AddProductLink";
 import styles from "./AppSidebar.module.css";
 import { isSignedIn } from "./session";
-import { SidebarLinks } from "./SidebarLinks";
 
 /**
  * "Marketplace" yazısı + küçük "by Divizyon": marka dosyasındaki iki sürümden tema uygun olanı
@@ -51,9 +50,12 @@ export function BrandLockup() {
   );
 }
 
-/** Ana bağlantılar; kişisel listeler oturuma göre (T-153). <Suspense> içinde kullanılır. */
-async function SidebarNavForSession() {
-  return <SidebarLinks signedIn={await isSignedIn()} />;
+/**
+ * Ana bağlantılar; Kaydettiklerin ve Son baktıkların yalnız oturumla (T-153). <Suspense> içinde
+ * kullanılır.
+ */
+export async function SidebarNavForSession() {
+  return <SidebarNav signedIn={await isSignedIn()} />;
 }
 
 /**

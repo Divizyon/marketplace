@@ -54,14 +54,14 @@ const LINKS = [
     label: "Kaydettiklerin",
     Icon: Bookmark,
     match: under("/saved"),
-    personal: "saved",
+    personal: true,
   },
   {
     href: "/recent",
     label: "Son baktıkların",
     Icon: History,
     match: under("/recent"),
-    personal: "recent",
+    personal: true,
   },
 ] satisfies {
   href: string;
@@ -69,19 +69,17 @@ const LINKS = [
   Icon: typeof Store;
   match: (p: string, q: URLSearchParams) => boolean;
   group?: boolean;
-  personal?: "saved" | "recent";
+  personal?: boolean;
 }[];
 
 type NavLink = (typeof LINKS)[number];
 
-/** Hangi kişisel liste satırlarının görüneceği; karar çağırandadır (oturum, kayıt sayısı). */
-export type SidebarNavProps = { saved?: boolean; recent?: boolean };
+/** Oturum açık mı; kişisel liste satırları yalnız o zaman görünür. Oturumu çağıran (sunucu) okur. */
+export type SidebarNavProps = { signedIn?: boolean };
 
 /** Görünen satırlar. Satır sayısı değişse de "Listeler" başlığı `group` satırına bağlı kalır. */
-function visibleLinks({ saved = false, recent = false }: SidebarNavProps): NavLink[] {
-  return LINKS.filter((link) =>
-    "personal" in link ? (link.personal === "saved" ? saved : recent) : true,
-  );
+function visibleLinks({ signedIn = false }: SidebarNavProps): NavLink[] {
+  return LINKS.filter((link) => !("personal" in link) || signedIn);
 }
 
 function GroupTitle({ link }: { link: NavLink }) {

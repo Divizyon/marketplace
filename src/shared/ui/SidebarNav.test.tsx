@@ -135,22 +135,15 @@ describe("SidebarNav", () => {
       expect(screen.queryByRole("link", { name: "Son baktıkların" })).toBeNull();
     });
 
-    it("recent açık, saved kapalı: yalnız Son baktıkların görünür", () => {
-      render(<SidebarNav recent />);
-
-      expect(screen.queryByRole("link", { name: "Kaydettiklerin" })).toBeNull();
-      expect(screen.getByRole("link", { name: "Son baktıkların" })).toBeInTheDocument();
-    });
-
-    it("ikisi açık: listelerin sonunda Kaydettiklerin, Son baktıkların sırasıyla durur", () => {
-      render(<SidebarNav saved recent />);
+    it("girişli: kayıt sayısına bakmadan ikisi de listelerin sonunda, bu sırayla durur", () => {
+      render(<SidebarNav signedIn />);
 
       expect(labels().slice(-2)).toEqual(["Kaydettiklerin", "Son baktıkların"]);
     });
 
     it.each([
       ["girişsiz", {}],
-      ["iki liste açık", { saved: true, recent: true }],
+      ["girişli", { signedIn: true }],
     ])(
       "Listeler başlığı satır sayısından bağımsız olarak Yeni çıkanlar'ın önünde (%s)",
       (_, props) => {
@@ -166,7 +159,7 @@ describe("SidebarNav", () => {
 
     it("seçili satır süzülmüş listeye göre bulunur", () => {
       usePathname.mockReturnValue("/recent");
-      render(<SidebarNav recent />);
+      render(<SidebarNav signedIn />);
 
       expect(screen.getByRole("link", { name: "Son baktıkların" })).toHaveAttribute(
         "aria-current",

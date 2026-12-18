@@ -30,7 +30,7 @@ type Props = {
   /** Tek tip YouTube/Loom adresi (`toLookup`); yoksa `null`. */
   videoUrl: string | null;
   supportEmail: string | null;
-  /** Oturum açık mı: girişsizde "Kaydet" girişe yönlendirir (T-153). */
+  /** Oturum açık mı: girişsizde "Kaydet" girişe yönlendirir, ürün "Son baktıkların"a yazılmaz (T-153). */
   signedIn: boolean;
   /** Ürün başlığının üstündeki etiketler ve sayfa sonundaki öneriler (koleksiyonlar, T-130). */
   tags?: ReactNode;
@@ -122,7 +122,7 @@ export async function ShowcaseProductDetail({
           </div>
         }
       />
-      <RecordVisit product={personal} />
+      <RecordVisit product={personal} signedIn={signedIn} />
       {gallery.ok ? null : <p className={`${layout.muted} ${layout.small}`}>{gallery.error}</p>}
       {links.ok ? null : <p className={`${layout.muted} ${layout.small}`}>{links.error}</p>}
       {members.ok ? null : <p className={`${layout.muted} ${layout.small}`}>{members.error}</p>}

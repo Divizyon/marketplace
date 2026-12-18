@@ -47,14 +47,24 @@ export function SaveButton({ product, signedIn }: { product: PersonalProduct; si
   );
 }
 
-/** Ürün sayfası açılınca ürünü "Son baktıkların" listesinin başına yazar. */
-export function RecordVisit({ product }: { product: PersonalProduct }) {
+/**
+ * Ürün sayfası açılınca bakılma sayacına bildirir ve girişte ürünü "Son baktıkların" listesinin
+ * başına yazar. Girişsizde listeye yazmaz: liste girişsizde görünmez, girişten sonra misafir
+ * geçmişi gelmemeli (T-153).
+ */
+export function RecordVisit({
+  product,
+  signedIn,
+}: {
+  product: PersonalProduct;
+  signedIn: boolean;
+}) {
   const { slug, name, summary, category } = product;
   useEffect(() => {
-    remember("recent", { slug, name, summary, category });
+    if (signedIn) remember("recent", { slug, name, summary, category });
     void fetch("/api/product-view", { method: "POST", body: JSON.stringify({ slug }) }).catch(
       () => undefined,
     );
-  }, [slug, name, summary, category]);
+  }, [slug, name, summary, category, signedIn]);
   return null;
 }
