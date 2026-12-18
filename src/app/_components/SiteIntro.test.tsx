@@ -1,7 +1,5 @@
-import { render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { resolveDark } from "./site-intro";
-import { SiteIntro } from "./SiteIntro";
 
 const media = (matches: (q: string) => boolean) =>
   vi.stubGlobal("matchMedia", (q: string) => ({ matches: matches(q) }) as MediaQueryList);
