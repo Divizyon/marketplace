@@ -86,12 +86,80 @@
   flex-direction: column;
 }
 
+.stage {
+  position: relative;
+  background: #000;
+  touch-action: pan-y;
+  cursor: grab;
+  user-select: none;
+}
+.stage:active {
+  cursor: grabbing;
+}
+
+.arrow {
+  position: absolute;
+  top: 50%;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0 0 4px;
+  color: #fff;
+  font-size: 28px;
+  line-height: 1;
+  background: rgb(0 0 0 / 0.45);
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+  transform: translateY(-50%);
+  transition: background var(--duration-base) var(--ease);
+}
+.arrowPrev {
+  left: var(--space-3);
+}
+.arrowNext {
+  right: var(--space-3);
+}
+.arrow:hover:not(:disabled) {
+  background: rgb(0 0 0 / 0.7);
+}
+.arrow:disabled {
+  opacity: 0;
+  pointer-events: none;
+}
+
 .full {
   display: block;
   width: 100%;
   max-height: calc(100dvh - 160px);
   object-fit: contain;
   background: #000;
+}
+
+.fromRight {
+  animation: slide-from-right var(--duration-slow) var(--ease);
+}
+.fromLeft {
+  animation: slide-from-left var(--duration-slow) var(--ease);
+}
+@keyframes slide-from-right {
+  from {
+    opacity: 0;
+    transform: translateX(48px);
+  }
+}
+@keyframes slide-from-left {
+  from {
+    opacity: 0;
+    transform: translateX(-48px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fromRight,
+  .fromLeft {
+    animation: none;
+  }
 }
 
 .controls {

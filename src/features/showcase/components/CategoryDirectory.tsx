@@ -24,7 +24,7 @@ const ART: [string, string][] = [
 function artOf(label: string): string | null {
   const words = label.toLocaleLowerCase("tr-TR").split(/[^\p{L}\p{N}]+/u);
   const file = ART.find(([key]) => words.some((word) => word.startsWith(key)))?.[1];
-  return file ? `/categories/${file}.png` : null;
+  return file ? `/categories/${file}.jpg` : null;
 }
 
 function CategoryArt({ label }: { label: string }) {
@@ -55,8 +55,15 @@ export function CategoryDirectory({ categories }: { categories: readonly Directo
         <li key={category.value} style={{ "--i": Math.min(index, 12) } as CSSProperties}>
           <Link href={category_href(category.value)} className={styles.tile}>
             <CategoryArt label={category.label} />
-            <span className={styles.shade} aria-hidden />
-            <span className={styles.name}>{category.label}</span>
+            {/* Görselin içinde ad yazılıdır: ad yalnız ekran okuyucu için kalır. */}
+            {artOf(category.label) ? (
+              <span className="visually_hidden">{category.label}</span>
+            ) : (
+              <>
+                <span className={styles.shade} aria-hidden />
+                <span className={styles.name}>{category.label}</span>
+              </>
+            )}
           </Link>
         </li>
       ))}
