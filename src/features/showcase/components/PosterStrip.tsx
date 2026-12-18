@@ -135,7 +135,11 @@ export function PosterStrip({ products }: { products: readonly PosterProduct[] }
                 <PosterArt product={preview.product} className={styles.preview_art} />
                 <span className={styles.preview_body}>
                   <span className={styles.preview_head}>
-                    <AppIcon name={preview.product.name} coverUrl={preview.product.cover} size="sm" />
+                    <AppIcon
+                      name={preview.product.name}
+                      coverUrl={preview.product.cover}
+                      size="sm"
+                    />
                     <span className={styles.preview_titles}>
                       <span className={styles.preview_name}>{preview.product.name}</span>
                       <span className={styles.preview_tags}>

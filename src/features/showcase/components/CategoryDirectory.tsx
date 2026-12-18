@@ -31,7 +31,9 @@ function CategoryArt({ label }: { label: string }) {
   const icon = categoryIcon(label);
   const fallback = (
     <span aria-hidden data-tone={toneOf(label)} className={`${styles.art} ${tone.tone}`}>
-      {icon ? createElement(icon, { className: styles.art_icon, strokeWidth: 1.6 }) : initialOf(label)}
+      {icon
+        ? createElement(icon, { className: styles.art_icon, strokeWidth: 1.6 })
+        : initialOf(label)}
     </span>
   );
   const src = artOf(label);

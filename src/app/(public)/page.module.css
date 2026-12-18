@@ -90,12 +90,12 @@
     gap: var(--space-8);
   }
   .skeleton_hero {
-  min-height: var(--hero-h, 460px);
-  border-radius: var(--radius-lg);
-  background: var(--color-fill);
-}
+    min-height: var(--hero-h, 460px);
+    border-radius: var(--radius-lg);
+    background: var(--color-fill);
+  }
 
-.skeleton_story {
+  .skeleton_story {
     height: 240px;
   }
   .skeleton_rows {

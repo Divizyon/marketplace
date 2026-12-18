@@ -82,7 +82,6 @@ export function ShowcaseHero({ products }: { products: readonly PosterProduct[] 
     }
   };
 
-
   // Kayma bitince (dokunmatik, snap, tekerlek, nokta) seçili afiş durduğu yerdir.
   const onScrollEnd = () => {
     const el = track.current;
@@ -91,11 +90,7 @@ export function ShowcaseHero({ products }: { products: readonly PosterProduct[] 
   };
 
   return (
-    <section
-      className={styles.hero}
-      aria-roledescription="karusel"
-      aria-label="Yeni çıkanlar"
-    >
+    <section className={styles.hero} aria-roledescription="karusel" aria-label="Yeni çıkanlar">
       <div ref={track} className={styles.track} onScroll={onScroll} onScrollEnd={onScrollEnd}>
         {products.map((product, i) => (
           <Link

@@ -1,6 +1,13 @@
 import { ChevronRight } from "lucide-react";
 import Link from "next/link";
-import { CHARTS, chartCovers, isChartKey, loadCatalog, rankChart, type CatalogProduct } from "../catalog";
+import {
+  CHARTS,
+  chartCovers,
+  isChartKey,
+  loadCatalog,
+  rankChart,
+  type CatalogProduct,
+} from "../catalog";
 import { chartHref } from "../top-chart-href";
 import { PosterStrip, type PosterProduct } from "./PosterStrip";
 import { ShowcaseHero } from "./ShowcaseHero";

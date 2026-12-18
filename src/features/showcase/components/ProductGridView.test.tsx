@@ -132,10 +132,7 @@ describe("ProductGridView", () => {
     };
     const covers = new Map([[product.id, "https://example.test/kapak.webp"]]);
     const { container } = render(
-      <ProductGridView
-        result={ok(page([product, second]))}
-        covers={covers}
-      />,
+      <ProductGridView result={ok(page([product, second]))} covers={covers} />,
     );
 
     const cards = screen.getAllByRole("listitem");
