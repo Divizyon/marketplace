@@ -17,7 +17,7 @@ const CODE = [
 ];
 const MESSAGE = "tinsinhan made this masterpiece";
 
-/** Konami kodu (↑↑↓↓←→←→BA) easter egg'i: harfleri sırayla yükselen altın bir yazı, birkaç saniye sonra kendiliğinden kapanır. */
+/** Tuş dizisiyle açılan kısa mesaj katmanı; birkaç saniye sonra kendiliğinden kapanır. */
 export function Konami() {
   const [open, setOpen] = useState(false);
 
