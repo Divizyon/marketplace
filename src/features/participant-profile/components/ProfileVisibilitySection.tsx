@@ -2,7 +2,7 @@ import Link from "next/link";
 import { requireUser } from "@/lib/auth/session";
 import { buttonClass } from "@/shared/ui/Button";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
-import layout from "@/shared/ui/layout.module.css";
+import styles from "./profile_settings.module.css";
 import {
   setFeaturedProductsAction,
   setProductHiddenAction,
@@ -39,9 +39,11 @@ export async function ProfileVisibilitySection() {
   const accepts_contact_requests = visibility.preview.profile.accepts_contact_requests;
 
   return (
-    <div className={layout.stack_loose}>
-      <section aria-labelledby="profile-visibility-title" className={layout.stack}>
-        <h2 id="profile-visibility-title">Görünürlük</h2>
+    <div className={styles.page}>
+      <section aria-labelledby="profile-visibility-title" className={styles.card}>
+        <div className={styles.head}>
+          <h2 id="profile-visibility-title">Görünürlük</h2>
+        </div>
         <ProfileVisibilityForm data={visibility} action={setProfileVisibilityAction} />
         {visibility.is_public ? (
           <div>
@@ -55,10 +57,10 @@ export async function ProfileVisibilitySection() {
         ) : null}
       </section>
 
-      <section aria-labelledby="profile-sections-title" className={layout.stack}>
-        <div className={layout.stack_tight}>
+      <section aria-labelledby="profile-sections-title" className={styles.card}>
+        <div className={styles.head}>
           <h2 id="profile-sections-title">Profil bölümleri</h2>
-          <p className={layout.muted}>
+          <p>
             Profilin herkese açıkken hangi bölümlerin görüneceğini seç. Gizlediğin bölüm profilinde
             hiç görünmez.
           </p>
@@ -66,18 +68,24 @@ export async function ProfileVisibilitySection() {
         <ProfileSectionsForm sections={privacy.sections} action={setProfileSectionAction} />
       </section>
 
-      <section aria-labelledby="profile-products-title" className={layout.stack}>
-        <h2 id="profile-products-title">Ürünlerde adın</h2>
+      <section aria-labelledby="profile-products-title" className={styles.card}>
+        <div className={styles.head}>
+          <h2 id="profile-products-title">Ürünlerde adın</h2>
+        </div>
         <ProductPrivacyForm products={privacy.products} action={setProductHiddenAction} />
       </section>
 
-      <section aria-labelledby="profile-featured-title" className={layout.stack}>
-        <h2 id="profile-featured-title">Öne çıkan ürünler</h2>
+      <section aria-labelledby="profile-featured-title" className={styles.card}>
+        <div className={styles.head}>
+          <h2 id="profile-featured-title">Öne çıkan ürünler</h2>
+        </div>
         <FeaturedProductsForm data={featured} action={setFeaturedProductsAction} />
       </section>
 
-      <section aria-labelledby="profile-contact-settings-title" className={layout.stack}>
-        <h2 id="profile-contact-settings-title">İletişim istekleri</h2>
+      <section aria-labelledby="profile-contact-settings-title" className={styles.card}>
+        <div className={styles.head}>
+          <h2 id="profile-contact-settings-title">İletişim istekleri</h2>
+        </div>
         <ContactSettingsForm
           accepts_contact_requests={accepts_contact_requests}
           is_public={visibility.is_public}

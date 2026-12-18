@@ -1,45 +1,46 @@
-/* Segment kontrolü (DESIGN.md · Bileşenler · Segment kontrolü). */
+/* Segment kontrolü (DESIGN.md · Segment kontrolü): dolgu kanal, seçili parça kartta yükselir. */
 .segmented {
   display: inline-flex;
-  width: fit-content; /* esneyen kapta (Profilim paneli) seçeneklerin sağında boş parça kalmasın */
+  gap: 2px;
+  width: fit-content;
   max-width: 100%;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius);
+  padding: 3px;
+  background: var(--color-fill);
+  border-radius: var(--radius-full);
 }
 .option {
-  composes: carbon from "./carbon.module.css";
-  min-height: 36px;
-  padding: 0 12px 0 16px;
+  min-height: 34px;
+  padding: 0 14px;
   background: transparent;
   border: 0;
+  border-radius: var(--radius-full);
   color: var(--color-text-muted);
   font-size: var(--text-small);
-  font-weight: 500;
+  font-weight: 700;
   white-space: nowrap;
   cursor: pointer;
-}
-/*
- * Köşeleri kap `overflow: hidden` ile kesmez: Chrome, animasyonlu (transform) Carbon çizgisi olan
- * çocukları kesmeyi bırakıp düz köşeleri dışarı taşırıyor. Uçtaki seçenekler kendi köşesini taşır.
- * Odak halkası komşu seçeneklere taşmasın diye içeride çizilir.
- */
-.option:first-child {
-  border-radius: var(--radius) 0 0 var(--radius);
-}
-.option:last-child {
-  border-radius: 0 var(--radius) var(--radius) 0;
+  transition:
+    background-color var(--duration-base) var(--ease),
+    color var(--duration-base) var(--ease),
+    box-shadow var(--duration-base) var(--ease),
+    transform var(--duration-fast) var(--ease);
 }
 .option:focus-visible {
-  outline-offset: -3px;
+  outline-offset: -2px;
 }
-.option + .option {
-  border-left: 1px solid var(--color-border);
+.option:active {
+  transform: scale(0.96);
 }
-.option:hover {
-  background: var(--color-tint);
+@media (hover: hover) and (pointer: fine) {
+  .option:hover {
+    color: var(--color-text);
+  }
 }
 .option[aria-pressed="true"],
 .option[aria-checked="true"] {
-  background: var(--color-fill);
+  background: var(--color-card);
   color: var(--color-text);
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 0.12),
+    inset 0 0 0 1px var(--color-hairline);
 }

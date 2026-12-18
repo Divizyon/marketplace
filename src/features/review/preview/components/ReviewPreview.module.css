@@ -1,24 +1,110 @@
 /*
- * İnceleme önizlemesi (DESIGN.md · Sayfa şablonları · Detay): başlık bloğu ve eylemler, altında
- * içerik + sağda 300px yan panel. ≤680px'te tek sütun.
+ * İnceleme önizlemesi (DESIGN.md · Yönetim ekranları): başta geri bağlantısı, başlık ve karar
+ * düğmeleri; altında önizleme sütunu + sağda yapışkan yan sütun. ≤680px'te tek sütun.
  */
+.header {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  min-width: 0;
+  animation: rise 480ms var(--ease) both;
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 44px;
+  margin: calc(-1 * var(--space-3)) 0 calc(-1 * var(--space-2)) -6px;
+  color: var(--color-accent-text);
+  font-size: var(--text-small);
+  font-weight: 700;
+  text-decoration: none;
+  transition: transform var(--duration-fast) var(--ease);
+}
+.back:active {
+  transform: scale(0.97);
+}
+@media (hover: hover) and (pointer: fine) {
+  .back:hover {
+    text-decoration: underline;
+  }
+}
+
+.title {
+  font-size: var(--text-h1);
+  letter-spacing: -0.035em;
+  overflow-wrap: anywhere;
+}
+
+.lead {
+  color: var(--color-text-muted);
+  font-size: var(--text-body);
+  font-weight: 600;
+}
+
 .layout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 300px;
+  grid-template-columns: minmax(0, 1fr) 320px;
   gap: var(--space-8);
   align-items: start;
 }
 
-/* Vitrin kartı önizlemesi: ızgaradaki kart genişliğine yakın, içerik sütununu kaplamaz. */
-.card_frame {
-  max-width: 300px;
+.section_title {
+  font-size: var(--text-h3);
 }
 
-@media (max-width: 680px) {
+/* Kart önizlemesi: vitrindeki satır genişliğine yakın, kart zemininde. */
+.card_frame {
+  max-width: 420px;
+  padding: var(--space-2) var(--space-5);
+  background: var(--color-card);
+  border-radius: var(--radius);
+  box-shadow: inset 0 0 0 1px var(--color-hairline);
+}
+
+/* Ürün sayfası önizlemesi: sayfa zemininde, kıl çizgili çerçeve içinde. */
+.page_frame {
+  min-width: 0;
+  padding: var(--space-8);
+  background: var(--color-bg);
+  border-radius: var(--radius-lg);
+  box-shadow: inset 0 0 0 1px var(--color-hairline);
+}
+
+.aside {
+  position: sticky;
+  top: var(--space-6);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+@media (max-width: 1080px) {
   .layout {
     grid-template-columns: minmax(0, 1fr);
   }
+  .aside {
+    position: static;
+    order: -1;
+  }
+}
+
+@media (max-width: 680px) {
   .card_frame {
     max-width: none;
+    padding: var(--space-1) var(--space-4);
+  }
+  .page_frame {
+    padding: var(--space-5) var(--space-4);
+    border-radius: var(--radius);
   }
 }

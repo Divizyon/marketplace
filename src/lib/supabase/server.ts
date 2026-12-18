@@ -1,6 +1,7 @@
 import "server-only";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
+import { connection } from "next/server";
 import type { Database } from "@/lib/database.types";
 import { env } from "@/lib/env";
 
@@ -14,6 +15,8 @@ import { env } from "@/lib/env";
  * Marketplace tablolarına erişim:  supabase.schema("marketplace").from("products")
  */
 export async function createClient() {
+  // Oturum belirteci süresi Date.now() ile kontrol edilir; istek zamanına ertele (ön üretimi bloklamasın).
+  await connection();
   const cookieStore = await cookies();
 
   return createServerClient<Database>(

@@ -8,6 +8,7 @@ import {
   getProductLabels,
   getPublicProductTeam,
   getPublicSprintName,
+  listPublicCoverUrls,
   listPublicGallery,
   listPublicProductLinks,
   listPublicProductMembers,
@@ -16,9 +17,13 @@ import {
 import { listProductPeriods } from "../periods";
 import { team_href } from "../team/links";
 import { CopyLinkButton } from "./CopyLinkButton";
+import { RecordVisit, SaveButton } from "./SaveButton";
+import styles from "./ShowcaseProductDetail.module.css";
 
 type Props = {
   productId: string;
+  /** İkonun vitrin kartındaki ikondan dönüşmesi için (`icon-<slug>`). */
+  slug: string;
   product: ProductDetailData;
   platforms: readonly string[];
   partnerId: string | null;
@@ -47,6 +52,7 @@ type Props = {
  */
 export async function ShowcaseProductDetail({
   productId,
+  slug,
   product,
   platforms,
   partnerId,
@@ -55,7 +61,7 @@ export async function ShowcaseProductDetail({
   tags,
   related,
 }: Props) {
-  const [gallery, labels, links, members, technologies, periods, team, sprintName] =
+  const [gallery, labels, links, members, technologies, periods, team, sprintName, covers] =
     await Promise.all([
       listPublicGallery(productId),
       getProductLabels(product.category || null, platforms, partnerId),
@@ -65,19 +71,35 @@ export async function ShowcaseProductDetail({
       listProductPeriods([productId]),
       getPublicProductTeam(productId),
       getPublicSprintName(productId),
+      listPublicCoverUrls([productId]),
     ]);
 
+  const personal = {
+    slug,
+    name: product.name,
+    summary: product.summary,
+    category: labels.category ?? product.category ?? "",
+  };
+
   return (
-    <div className={layout.stack}>
-      <Breadcrumb items={[{ label: "Keşfet", href: "/" }, { label: product.name }]} />
-      {team ? (
-        <p className={`${layout.small} ${layout.muted}`}>
-          Geliştiren ekip:{" "}
-          {team.slug ? <Link href={team_href(team.slug)}>{team.name}</Link> : team.name}
-        </p>
-      ) : null}
-      {tags}
+    <div className={styles.page}>
+      <Breadcrumb items={[{ label: "Vitrin", href: "/" }, { label: product.name }]} />
       <ProductDetail
+        icon_url={covers.ok ? (covers.data.get(productId) ?? null) : null}
+        icon_transition_name={`icon-${slug}`}
+        byline={
+          team || tags ? (
+            <>
+              {team ? (
+                <p>
+                  Geliştiren ekip:{" "}
+                  {team.slug ? <Link href={team_href(team.slug)}>{team.name}</Link> : team.name}
+                </p>
+              ) : null}
+              {tags}
+            </>
+          ) : undefined
+        }
         product={{ ...product, category: labels.category ?? product.category }}
         descriptionContent={<MarkdownDescription source={product.description} />}
         images={gallery.ok ? gallery.data : undefined}
@@ -90,8 +112,14 @@ export async function ShowcaseProductDetail({
         sprint_name={sprintName}
         technology_labels={technologies.ok ? technologies.data : undefined}
         period={periods.ok ? periods.data.get(productId) : undefined}
-        actions={<CopyLinkButton />}
+        actions={
+          <div className={styles.share}>
+            <SaveButton product={personal} />
+            <CopyLinkButton />
+          </div>
+        }
       />
+      <RecordVisit product={personal} />
       {gallery.ok ? null : <p className={`${layout.muted} ${layout.small}`}>{gallery.error}</p>}
       {links.ok ? null : <p className={`${layout.muted} ${layout.small}`}>{links.error}</p>}
       {members.ok ? null : <p className={`${layout.muted} ${layout.small}`}>{members.error}</p>}

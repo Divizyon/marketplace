@@ -1,0 +1,132 @@
+/* Kategoriler: App Store kategori kartları gibi; görsel önde, altta yalnız ad (DESIGN.md · Kategoriler). */
+.list {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.list > li {
+  min-width: 0;
+  animation: enter 420ms var(--ease) calc(var(--i, 0) * 30ms) both;
+}
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+.tile {
+  position: relative;
+  display: block;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  border-radius: var(--radius);
+  background: var(--color-fill);
+  box-shadow: var(--shadow-card);
+  color: #fff;
+  text-decoration: none;
+  isolation: isolate;
+  transition: transform var(--duration-fast) var(--ease);
+}
+.tile:active {
+  transform: scale(0.97);
+}
+.tile:focus-visible {
+  outline-offset: 3px;
+}
+
+.art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition:
+    transform var(--duration-slow) var(--ease),
+    opacity var(--duration-slow) var(--ease);
+}
+.art[data-loaded="false"] {
+  opacity: 0;
+}
+/* Görseli olmayan kategori: ton zeminde sağ üstte büyük ikon (ya da baş harf). */
+span.art {
+  display: grid;
+  place-items: start end;
+  padding: 10% 9%;
+  font-family: var(--font-display);
+  font-size: 64px;
+  font-weight: 800;
+  line-height: 1;
+}
+.art_icon {
+  width: 42%;
+  height: auto;
+  max-height: 70%;
+}
+@media (hover: hover) and (pointer: fine) {
+  .tile:hover .art {
+    transform: scale(1.04);
+  }
+}
+
+/* Ad okunaklı kalsın diye yalnız alt kenarda yumuşak gölge. */
+.shade {
+  position: absolute;
+  inset: 45% 0 0;
+  background: linear-gradient(to top, rgb(0 0 0 / 0.55), transparent);
+}
+
+.name {
+  position: absolute;
+  right: var(--space-4);
+  bottom: var(--space-3);
+  left: var(--space-4);
+  overflow: hidden;
+  font-family: var(--font-display);
+  font-size: var(--text-h3);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-shadow: 0 1px 12px rgb(0 0 0 / 0.35);
+}
+
+.empty {
+  color: var(--color-text-muted);
+}
+
+.skeleton {
+  aspect-ratio: 16 / 10;
+  border-radius: var(--radius);
+  background: var(--color-fill);
+  animation: pulse 1.6s ease-in-out infinite;
+}
+@keyframes pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+@media (max-width: 1100px) {
+  .list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 680px) {
+  .list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-3);
+  }
+  .name {
+    right: var(--space-3);
+    left: var(--space-3);
+    font-size: var(--text-body);
+  }
+  span.art {
+    font-size: 44px;
+  }
+}

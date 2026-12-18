@@ -1,72 +1,92 @@
-/* Ürün ızgarası (DESIGN.md · Kırılma noktası, Ürün ızgarası: mobil). */
+/* Ürün listesi (DESIGN.md · Uygulama ızgarası). */
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  min-width: 0;
+}
+
+.tiles,
 .grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
-  gap: var(--space-4);
   margin: 0;
   padding: 0;
   list-style: none;
 }
-.grid > li {
-  min-width: 0;
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-5);
 }
 
+/* Uygulama satırları: 3 sütun, satırlar arası ince çizgi (App Store raf düzeni). */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  column-gap: var(--space-8);
+}
+.grid > li {
+  position: relative;
+  min-width: 0;
+}
+.grid > li::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 80px;
+  border-bottom: 1px solid var(--color-hairline);
+}
+
+/* Tek seferlik giriş: önce büyük kartlar, sonra satırlar dalga gibi (azalan aralıklar). */
+.tiles > li,
+.grid > li {
+  animation: enter 520ms var(--ease) both;
+  animation-delay: calc(var(--i, 0) * 45ms);
+}
+.tiles > li {
+  animation-duration: 640ms;
+  animation-delay: calc(var(--i, 0) * 70ms);
+}
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+
+@media (max-width: 1100px) {
+  .tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .tiles > li:first-child {
+    grid-column: 1 / -1;
+  }
+}
+
+/* Mobil: büyük kartlar yatay kayan raf, satırlar tek sütun. */
 @media (max-width: 680px) {
-  /* 3 sütun; ilk kart 2×2 büyük kart, kalanlar üçer üçer. Kartta görsel, ad ve dönem rozeti. */
-  .grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: var(--space-2);
-  }
-  .grid > li:first-child {
-    grid-column: span 2;
-    grid-row: span 2;
-  }
-  .grid [data-card] {
-    border-radius: var(--radius-mobile-card);
-  }
-  .grid [data-card-meta] {
-    display: none;
-  }
-  /*
-   * İstisna: dönem rozeti mobilde de görünür (AC-6.3.3-01, PO kararı 13 Ara). Rozet satırı yalnız
-   * dönem rozetiyle kalır; kategori ve olgunluk gizli. Uzun ad tek satırda "…" ile kısalır.
-   */
-  .grid [data-card-meta]:has([data-card-period]) {
+  .tiles {
     display: flex;
-    min-width: 0;
+    gap: var(--space-3);
+    margin: 0 calc(-1 * var(--page-x));
+    padding: 0 var(--page-x) var(--space-2);
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scroll-padding: 0 var(--page-x);
+    scrollbar-width: none;
   }
-  .grid [data-card-meta]:has([data-card-period]) > :not([data-card-period]) {
+  .tiles::-webkit-scrollbar {
     display: none;
   }
-  .grid [data-card-period] {
-    display: block;
-    max-width: 100%;
-    overflow: hidden;
-    text-overflow: ellipsis;
+  .tiles > li {
+    flex: 0 0 86%;
+    scroll-snap-align: start;
   }
-  .grid [data-card-body] {
-    padding: 10px;
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
   }
-  .grid [data-card-media] {
-    height: 100px;
-  }
-  .grid > li:first-child [data-card-media] {
-    flex: 1;
-    height: auto;
-    min-height: 100px;
-  }
-  /* Küçük kart: ad 15px/600, en fazla 2 satır. Büyük kart: ad 22px. */
-  .grid [data-card-name] {
-    display: -webkit-box;
-    overflow: hidden;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
-    font-size: var(--text-body);
-    font-weight: 600;
-  }
-  .grid > li:first-child [data-card-name] {
-    font-size: 22px;
-    font-weight: 800;
+  .grid > li::after {
+    left: 76px;
   }
 }

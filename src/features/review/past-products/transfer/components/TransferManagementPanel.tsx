@@ -8,7 +8,6 @@ import { Notice } from "@/shared/ui/Notice";
 import styles from "@/shared/ui/dialog.module.css";
 import form from "@/shared/ui/form.module.css";
 import ui from "@/shared/ui/layout.module.css";
-import panel from "@/shared/ui/panel.module.css";
 import type {
   RevertTransferAction,
   TransferFormAction,
@@ -60,7 +59,7 @@ export function TransferManagementPanel({
   }, [revertState]);
 
   return (
-    <section className={panel.card} aria-labelledby="transfer-management-title">
+    <section className={ui.box} aria-labelledby="transfer-management-title">
       <div className={ui.stack}>
         <h2 id="transfer-management-title">Ürün yönetimi ve sahiplik devri</h2>
 

@@ -1,24 +1,5 @@
-/* Carbon etkisi (DESIGN.md · Bileşenler · Carbon etkisi). Bileşenler `composes: carbon` ile alır. */
+/* Eski "Carbon" yan çizgisi kaldırıldı (DESIGN.md · Seçili durum zemin ve yazı ağırlığıyla gösterilir).
+   Sınıf, onu `composes` ile alan modüller kırılmasın diye boş kalır. */
 .carbon {
   position: relative;
-}
-.carbon::before {
-  content: "";
-  position: absolute;
-  left: calc(var(--radius) * 0.5);
-  top: 28%;
-  bottom: 28%;
-  width: 3px;
-  border-radius: var(--radius-full);
-  background: var(--color-accent);
-  transform: scaleY(0);
-  transition: transform var(--duration-fast) var(--ease);
-  pointer-events: none;
-}
-.carbon:hover::before,
-.carbon[aria-current="page"]::before,
-.carbon[aria-pressed="true"]::before,
-.carbon[aria-checked="true"]::before,
-.carbon[aria-expanded="true"]::before {
-  transform: scaleY(1);
 }

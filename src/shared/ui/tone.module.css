@@ -1,0 +1,44 @@
+/* Ürün ikonu ve kategori karesinin altı tonu: yalnız amber ve nötrlerden türer (DESIGN.md · İkon). */
+.tone {
+  --tone-bg: var(--color-accent);
+  --tone-fg: #000;
+  background: var(--tone-bg);
+  color: var(--tone-fg);
+}
+.tone[data-tone="1"] {
+  --tone-bg: #16181c;
+  --tone-fg: var(--color-accent);
+}
+.tone[data-tone="2"] {
+  --tone-bg: color-mix(in srgb, var(--color-accent) 22%, #fff);
+  --tone-fg: #5e4119;
+}
+.tone[data-tone="3"] {
+  --tone-bg: #7c5824;
+  --tone-fg: #f6dca8;
+}
+.tone[data-tone="4"] {
+  --tone-bg: #f3d981;
+  --tone-fg: #2a1f0c;
+}
+.tone[data-tone="5"] {
+  --tone-bg: #e9eaec;
+  --tone-fg: #16181c;
+}
+
+.glyph {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1;
+}
+.glyph_icon {
+  width: 62%;
+  height: 62%;
+}

@@ -1,36 +1,41 @@
 import Link from "next/link";
+import { initialOf, toneOf } from "@/shared/ui/CategoryGlyph";
+import tone from "@/shared/ui/tone.module.css";
 import type { CountedCollection } from "../discovery-queries";
 import { PUBLIC_COLLECTION_PATH } from "../paths";
 import styles from "./CollectionCard.module.css";
 import theme from "./CollectionTheme.module.css";
 
 /**
- * Koleksiyon kapağı (AC-8.1.1-01). Kapak yoksa ya da imzalanamadıysa ürün kartındaki yer tutucu
- * (desen ve ilk harf) çizilir. Kapak süstür: başlık hemen yanında yazdığı için `alt` boştur.
+ * Koleksiyon kapağı (AC-8.1.1-01). Kapak yoksa ya da imzalanamadıysa koleksiyona özgü tonda büyük
+ * baş harf çizilir. Kapak süstür: başlık hemen yanında yazdığı için `alt` boştur.
  */
 export function CollectionCover({
   title,
   url,
-  large = false,
+  className,
 }: {
   title: string;
   url: string | null;
-  large?: boolean;
+  className?: string;
 }) {
-  const className = large ? `${styles.cover} ${styles.large}` : styles.cover;
+  const classes = [styles.cover, className].filter(Boolean).join(" ");
   if (url) {
     // İmzalı adres kısa ömürlü ve dış kaynaklı: next/image optimizasyonu kullanılmaz.
     // eslint-disable-next-line @next/next/no-img-element
-    return <img src={url} alt="" className={`${className} ${styles.image}`} />;
+    return <img src={url} alt="" className={`${classes} ${styles.image}`} />;
   }
   return (
-    <div aria-hidden="true" className={className}>
-      {title.trim().charAt(0).toLocaleUpperCase("tr-TR")}
+    <div aria-hidden="true" data-tone={toneOf(title)} className={`${classes} ${tone.tone}`}>
+      {initialOf(title)}
     </div>
   );
 }
 
-/** Koleksiyon kartı (AC-8.2.2-02): kapak, başlık, ürün sayısı. Kartın tamamı bağlantıdır. */
+/**
+ * Koleksiyon afişi (AC-8.2.2-02): dikey kart, kapak tüm yüzeyde, başlık ve ürün sayısı altta
+ * okunurluk karartısının üstünde. Kartın tamamı bağlantıdır; seçilen renk teması karta uygulanır.
+ */
 export function CollectionCard({
   collection,
   heading: Heading,
@@ -47,12 +52,13 @@ export function CollectionCard({
       }
     >
       <CollectionCover title={collection.title} url={collection.cover_url} />
-      <div className={styles.body}>
+      <span className={styles.shade} aria-hidden />
+      <span className={styles.body}>
         <Heading className={styles.title}>{collection.title}</Heading>
         {collection.product_count === null ? null : (
-          <p className={styles.count}>{collection.product_count} ürün</p>
+          <span className={styles.count}>{collection.product_count} ürün</span>
         )}
-      </div>
+      </span>
     </Link>
   );
 }

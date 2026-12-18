@@ -1,5 +1,4 @@
 import ui from "@/shared/ui/layout.module.css";
-import panel from "@/shared/ui/panel.module.css";
 import type { ProductHistorySummary } from "../types";
 
 const dateTimeFormatter = new Intl.DateTimeFormat("tr-TR", {
@@ -18,7 +17,7 @@ function formatHistoryDateTime(isoUtc: string): string {
  */
 export function ProductChangeHistory({ history }: { history: ProductHistorySummary }) {
   return (
-    <section className={panel.card} aria-labelledby="product-history-title">
+    <section className={ui.box} aria-labelledby="product-history-title">
       <div className={ui.stack}>
         <h2 id="product-history-title">İşlem geçmişi</h2>
         <p className={`${ui.small} ${ui.muted}`}>

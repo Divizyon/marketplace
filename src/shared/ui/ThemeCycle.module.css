@@ -1,0 +1,49 @@
+/* Tek düğmeli tema seçici: dolgu zeminli yuvarlak, 44px dokunma hedefi (DESIGN.md · Tema). */
+.button {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  background: var(--color-fill);
+  border: 0;
+  border-radius: var(--radius-full);
+  color: var(--color-text-muted);
+  cursor: pointer;
+  transition:
+    background-color var(--duration-theme-hover) var(--ease),
+    color var(--duration-theme-hover) var(--ease),
+    transform var(--duration-hover) var(--ease);
+}
+
+/* Tema dalgası yayılırken düğme katmanın üstünde net ve tıklanabilir kalır. */
+:global(:root[data-theme-transition]) .button {
+  view-transition-name: theme-cycle;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .button:hover:not(:disabled) {
+    background: var(--color-pressed);
+    color: var(--color-text);
+  }
+}
+
+.button:active:not(:disabled) {
+  transform: scale(0.94);
+}
+
+.button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* İkon kutusu: kenar çizgileri kırpılmasın diye overflow: visible. */
+.icon {
+  display: block;
+  width: 24px;
+  height: 24px;
+  overflow: visible;
+}
+
+/* Azaltılmış harekette basma ölçeği düşer; şekil dönüşümü kapalı, yalnızca opaklık geçişi kalır. */

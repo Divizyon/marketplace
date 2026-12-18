@@ -6,6 +6,7 @@ import table from "@/shared/ui/table.module.css";
 import { getReviewItemHref } from "../queue";
 import type { ReviewQueueItem } from "../queue-types";
 import { OwnTeamBadge } from "./own_team_notice";
+import styles from "./ReviewQueueTable.module.css";
 
 type ReviewQueueTableProps = {
   items: ReviewQueueItem[];
@@ -38,10 +39,12 @@ export function ReviewQueueTable({ items }: ReviewQueueTableProps) {
           {items.map((item) => (
             <tr key={item.key}>
               <td>
-                <Link href={getReviewItemHref(item)}>{item.name}</Link>
+                <Link href={getReviewItemHref(item)} className={styles.name}>
+                  {item.name}
+                </Link>
               </td>
               <td>{item.ownerName ?? "—"}</td>
-              <td>
+              <td className={styles.nowrap}>
                 <time dateTime={item.submittedAt}>{formatDate(item.submittedAt)}</time>
               </td>
               <td>
@@ -57,10 +60,10 @@ export function ReviewQueueTable({ items }: ReviewQueueTableProps) {
                 <div className={badge.badges}>
                   <span className={badge.badge}>{PRODUCT_STATUS_LABELS[item.productStatus]}</span>
                   {item.isResubmission ? (
-                    <span className={badge.badge}>Yeniden gönderim</span>
+                    <span className={`${badge.badge} ${badge.accent}`}>Yeniden gönderim</span>
                   ) : null}
                   {item.kind === "revision" ? (
-                    <span className={badge.badge}>Güncelleme incelemede</span>
+                    <span className={`${badge.badge} ${badge.accent}`}>Güncelleme incelemede</span>
                   ) : null}
                   {item.isOwnTeam ? <OwnTeamBadge /> : null}
                 </div>

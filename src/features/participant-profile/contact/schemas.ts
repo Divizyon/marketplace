@@ -26,7 +26,6 @@ function readString(formData: FormData, key: string): string {
  */
 export function sanitizeSenderName(raw: string): string {
   return raw
-    // eslint-disable-next-line no-control-regex -- CR/LF ve kontrol karakterlerini e-posta başlığına karşı temizler.
     .replace(/[\r\n\u0000-\u001F\u007F]+/g, " ")
     .replace(/\s+/g, " ")
     .trim();

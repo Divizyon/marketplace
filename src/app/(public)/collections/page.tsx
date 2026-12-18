@@ -5,7 +5,7 @@ import { parse_discovery_page } from "@/features/collection/discovery-paths";
 import { list_discovery_page } from "@/features/collection/discovery-queries";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
 import { LoadingBlock } from "@/shared/ui/LoadingBlock";
-import layout from "@/shared/ui/layout.module.css";
+import styles from "./page.module.css";
 
 export const metadata: Metadata = {
   title: "Koleksiyonlar",
@@ -17,8 +17,11 @@ type Props = { searchParams: Promise<{ page?: string | string[] }> };
 /** "Tümünü gör" (T-130 · AC-8.2.2-02): yayındaki bütün koleksiyonlar, oturumsuz. */
 export default function CollectionsPage({ searchParams }: Props) {
   return (
-    <section className={layout.stack_loose}>
-      <h1>Koleksiyonlar</h1>
+    <section className={styles.page}>
+      <header className={styles.header}>
+        <h1>Koleksiyonlar</h1>
+        <p className={styles.lead}>021 x Divizyon ürünlerinden derlenen koleksiyonlar.</p>
+      </header>
       <Suspense fallback={<LoadingBlock label="Koleksiyonlar yükleniyor…" />}>
         <Content searchParams={searchParams} />
       </Suspense>

@@ -1,0 +1,97 @@
+import Link from "next/link";
+import type { CSSProperties } from "react";
+import { AppIcon } from "@/shared/product-card/AppIcon";
+import type { Maturity } from "@/shared/product-status";
+import type { ShowcaseProduct } from "../types";
+import styles from "./CategoryRows.module.css";
+
+/** Kategori sayfasının küçük bölümleri: olgunluğa göre, bu sırayla. */
+const GROUPS: { maturity: Maturity | null; title: string; note?: string }[] = [
+  { maturity: "live", title: "Yayında olanlar", note: "Kullanıma açık ürünler" },
+  {
+    maturity: "beta",
+    title: "Beta sürümündekiler",
+    note: "Geliştirmesi süren, denenebilir ürünler",
+  },
+  { maturity: "demo", title: "Demolar", note: "Fikri gösteren ilk sürümler" },
+  { maturity: "discontinued", title: "Durdurulanlar", note: "Geliştirmesi durmuş ürünler" },
+  { maturity: null, title: "Diğerleri" },
+];
+const KNOWN = new Set(GROUPS.map((group) => group.maturity));
+
+/**
+ * Vitrin ve kategori sayfasının uygulama satırları (DESIGN.md · Uygulama satırları): olgunluğa göre küçük
+ * bölümler, her bölümde ikon, ad, tür (ve betaysa "Beta") ile "İncele". Satırın tamamı ürün
+ * sayfasını açar; satırda tıklanabilir başka öğe yoktur.
+ */
+export function CategoryRows({
+  products,
+  covers,
+  categoryLabels,
+}: {
+  products: readonly ShowcaseProduct[];
+  covers?: ReadonlyMap<string, string | null>;
+  /** Kategori kodu → görünen ad (satırda ham kod yerine); bilinmeyen kod olduğu gibi yazılır. */
+  categoryLabels: ReadonlyMap<string, string>;
+}) {
+  const labelOf = (product: ShowcaseProduct) =>
+    categoryLabels.get(product.category) ?? product.category;
+  // Bilinmeyen olgunluk "Diğerleri"ne düşer: hiçbir ürün kaybolmaz.
+  const groups = GROUPS.map((group) => ({
+    ...group,
+    items: products.filter((p) =>
+      group.maturity === null
+        ? !KNOWN.has(p.maturity) || p.maturity === null
+        : p.maturity === group.maturity,
+    ),
+  })).filter((group) => group.items.length > 0);
+
+  return (
+    <div className={styles.groups}>
+      {groups.map(({ maturity, title, note, items }, g) => {
+        const id = `category-group-${maturity ?? "none"}`;
+        return (
+          <section key={id} aria-labelledby={id} className={styles.group}>
+            <div className={styles.head}>
+              <h3 id={id} className={styles.title}>
+                {title}
+              </h3>
+              {note ? <p className={styles.note}>{note}</p> : null}
+            </div>
+            <ul className={styles.grid}>
+              {items.map((product, index) => (
+                <li
+                  key={product.id}
+                  style={{ "--i": Math.min(index + g * 3, 10) } as CSSProperties}
+                >
+                  <Link
+                    href={`/showcase/${product.slug}`}
+                    className={styles.row}
+                    aria-label={`${product.name}, ${labelOf(product)}${product.maturity === "beta" ? ", Beta" : ""}: ürünü incele`}
+                  >
+                    <AppIcon
+                      name={product.name}
+                      coverUrl={covers ? (covers.get(product.id) ?? null) : undefined}
+                      size="md"
+                      transitionName={`icon-${product.slug}`}
+                    />
+                    <span className={styles.text}>
+                      <span className={styles.name}>{product.name}</span>
+                      <span className={styles.meta}>
+                        <span className={styles.category}>{labelOf(product)}</span>
+                        {product.maturity === "beta" ? (
+                          <span className={styles.beta}>Beta</span>
+                        ) : null}
+                      </span>
+                    </span>
+                    <span className={styles.action}>İncele</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        );
+      })}
+    </div>
+  );
+}

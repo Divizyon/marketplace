@@ -22,7 +22,7 @@ type Props = {
  */
 export function TeamHeader({ team, images, periods, actions }: Props) {
   return (
-    <header className={layout.stack}>
+    <header className={styles.header}>
       <Breadcrumb items={[{ label: "Keşfet", href: "/" }, { label: team.name }]} />
       {images.cover_url ? (
         // İmzalı adres kısa ömürlü ve dış kaynaklı: next/image optimizasyonu kullanılmaz.
@@ -30,9 +30,11 @@ export function TeamHeader({ team, images, periods, actions }: Props) {
         <img src={images.cover_url} alt="" className={styles.cover} />
       ) : null}
       <div className={styles.identity}>
-        <TeamLogo name={team.name} url={images.logo_url} />
-        <div className={layout.stack_tight}>
-          <h1>{team.name}</h1>
+        <span className={styles.logo}>
+          <TeamLogo name={team.name} url={images.logo_url} />
+        </span>
+        <div className={styles.text}>
+          <h1 className={styles.name}>{team.name}</h1>
           {!team.is_active ? (
             <p className={layout.row}>
               <span className={`${badge.badge} ${badge.accent}`}>Mezun ekip</span>
@@ -53,9 +55,9 @@ export function TeamHeader({ team, images, periods, actions }: Props) {
             </ul>
           ) : null}
         </div>
+        {actions ? <div className={styles.actions}>{actions}</div> : null}
       </div>
-      {team.story ? <p className={`${layout.prose} ${styles.story}`}>{team.story}</p> : null}
-      {actions}
+      {team.story ? <p className={styles.story}>{team.story}</p> : null}
     </header>
   );
 }

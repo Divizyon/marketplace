@@ -4,9 +4,14 @@
   align-items: center;
   justify-content: center;
   gap: var(--space-3);
+  padding-top: var(--space-4);
 }
 
 .page {
-  font-size: var(--text-small);
+  min-width: 72px;
   color: var(--color-text-muted);
+  font-size: var(--text-small);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
 }

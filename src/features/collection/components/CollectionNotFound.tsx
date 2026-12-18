@@ -12,7 +12,7 @@ export function CollectionNotFound() {
   return (
     <section className={styles.status}>
       <h1>Koleksiyon bulunamadı</h1>
-      <p className={layout.muted}>Bu koleksiyon yayında değil ya da adresi yanlış.</p>
+      <p className={styles.lead}>Bu koleksiyon yayında değil ya da adresi yanlış.</p>
       <Link href="/" className={buttonClass()}>
         Vitrine dön
       </Link>
@@ -28,12 +28,14 @@ export async function OtherCollections() {
   const others = await list_other_collections();
   if (!others.ok || others.data.length === 0) return null;
   return (
-    <nav aria-labelledby="other-collections-title" className={layout.stack}>
+    <nav aria-labelledby="other-collections-title" className={styles.others}>
       <h2 id="other-collections-title">Diğer koleksiyonlar</h2>
-      <ul className={`${layout.plain_list} ${layout.stack_tight}`}>
+      <ul className={`${layout.plain_list} ${styles.pills}`}>
         {others.data.map(({ slug, title }) => (
           <li key={slug}>
-            <Link href={PUBLIC_COLLECTION_PATH(slug)}>{title}</Link>
+            <Link href={PUBLIC_COLLECTION_PATH(slug)} className={styles.pill}>
+              {title}
+            </Link>
           </li>
         ))}
       </ul>

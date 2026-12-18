@@ -1,24 +1,55 @@
 import Link from "next/link";
+import { connection } from "next/server";
 import { canViewProgramPanel } from "@/lib/auth/permissions";
 import { getSessionUser } from "@/lib/auth/session";
 import { buttonClass } from "@/shared/ui/Button";
-import { ProfileMenu } from "./ProfileMenu";
+import { ThemeCycle } from "@/shared/ui/ThemeSwitcher";
+import { AccountLinks, ProfileMenu } from "./ProfileMenu";
+import styles from "./ProfileMenu.module.css";
 
 /**
- * Üst menünün oturum kısmı: oturum yoksa "Giriş yap", varsa "Profilim" menüsü.
- * Oturum okuduğu için layout'ta <Suspense> içinde kullanılır.
+ * Hesap bölümü: oturum yoksa "Giriş yap", varsa hesap menüsü. `variant="sidebar"` kenar çubuğunun
+ * altındaki açılır menüdür; `variant="sheet"` mobil "Hesap" sayfasının içeriğidir.
+ * Oturum okuduğu için <Suspense> içinde kullanılır.
  */
-export async function UserMenu() {
+export async function UserMenu({ variant = "sidebar" }: { variant?: "sidebar" | "sheet" }) {
+  // Oturum belirteci süresi Date.now() ile kontrol edilir; istek zamanına ertele (ön üretimi bloklamasın).
+  await connection();
   const user = await getSessionUser();
 
   if (!user) {
-    return (
-      <Link href="/login" className={buttonClass({ variant: "secondary", compact: true })}>
-        Giriş yap
-      </Link>
+    return variant === "sheet" ? (
+      <div className={styles.sheet}>
+        <p className={styles.sheet_note}>
+          Ürününü eklemek ya da düzenlemek için ekip hesabınla giriş yap.
+        </p>
+        <Link href="/login" className={buttonClass({ variant: "primary", full: true })}>
+          Giriş yap
+        </Link>
+        <div className={`${styles.section} ${styles.theme_row}`}>
+          <span className={styles.label}>Tema</span>
+          <ThemeCycle />
+        </div>
+      </div>
+    ) : (
+      <div className={styles.guest}>
+        <Link
+          href="/login"
+          className={buttonClass({ variant: "secondary", full: true, className: styles.guest_link })}
+        >
+          Giriş yap
+        </Link>
+      </div>
     );
   }
 
   const showProgramPanel = await canViewProgramPanel();
-  return <ProfileMenu email={user.email ?? ""} showProgramPanel={showProgramPanel} />;
+  const email = user.email ?? "";
+  return variant === "sheet" ? (
+    <div className={styles.sheet}>
+      <AccountLinks email={email} showProgramPanel={showProgramPanel} />
+    </div>
+  ) : (
+    <ProfileMenu email={email} showProgramPanel={showProgramPanel} />
+  );
 }

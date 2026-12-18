@@ -1,0 +1,18 @@
+/* Kuyruk satırı: ürün adı satırın en güçlü öğesi; bağlantı metin renginde, üzerine gelince altı çizili. */
+.name {
+  color: var(--color-text);
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+@media (hover: hover) and (pointer: fine) {
+  .name:hover {
+    text-decoration: underline;
+  }
+}
+.nowrap {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}

@@ -690,6 +690,47 @@ export type Database = {
         }
         Relationships: []
       }
+      product_daily_views: {
+        Row: {
+          day: string
+          product_id: string
+          views: number
+        }
+        ComputedFields: never
+        Insert: {
+          day?: string
+          product_id: string
+          views?: number
+        }
+        Update: {
+          day?: string
+          product_id?: string
+          views?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "product_daily_views_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "pizle_marketplace_v1"
+            referencedColumns: ["product_id"]
+          },
+          {
+            foreignKeyName: "product_daily_views_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "product_daily_views_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "public_products"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       product_guest_members: {
         Row: {
           created_at: string
@@ -2463,6 +2504,36 @@ export type Database = {
           },
         ]
       }
+      public_product_views_30d: {
+        Row: {
+          product_id: string | null
+          views_30d: number | null
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "product_daily_views_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "pizle_marketplace_v1"
+            referencedColumns: ["product_id"]
+          },
+          {
+            foreignKeyName: "product_daily_views_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "product_daily_views_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "public_products"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       public_products: {
         Row: {
           category: string | null
@@ -3111,11 +3182,32 @@ export type Database = {
           qr: number
         }[]
       }
+      get_contact_notification_recipient: {
+        Args: { p_recipient_id: string; p_sender_email: string }
+        Returns: {
+          email: string
+          name: string
+          surname: string
+        }[]
+      }
       get_ownership_transfer_recipient: {
         Args: { p_product_id: string }
         Returns: {
           email: string
           user_id: string
+        }[]
+      }
+      get_product_activity_log: {
+        Args: { p_before_id?: number; p_limit?: number; p_product_id: string }
+        Returns: {
+          action: string
+          actor_id: string
+          actor_is_masked: boolean
+          actor_name: string
+          created_at: string
+          details: Json
+          id: number
+          revision_id: string
         }[]
       }
       get_product_notification_recipients: {
@@ -3306,6 +3398,10 @@ export type Database = {
         Args: { p_product_id: string }
         Returns: boolean
       }
+      lock_past_period_product_images: {
+        Args: { p_product_id: string }
+        Returns: boolean
+      }
       lock_product_team: {
         Args: { p_owner_only: boolean; p_product_id: string }
         Returns: string
@@ -3362,6 +3458,10 @@ export type Database = {
           p_url: string
         }
         Returns: string
+      }
+      record_product_view: {
+        Args: { p_product_id: string }
+        Returns: undefined
       }
       record_selection_access: {
         Args: {

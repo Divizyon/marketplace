@@ -1,127 +1,156 @@
-/* Ürün kartı (DESIGN.md · Bileşenler · Ürün kartı). */
+/* Uygulama satırı (DESIGN.md · Uygulama satırı): ikon · metin · "İncele" hapı. */
 .card {
   position: relative;
   display: flex;
-  flex-direction: column;
-  height: 100%;
-  overflow: hidden;
-  background: var(--color-card);
-  border: 1px solid var(--color-fill);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow-card);
-  color: var(--color-text);
-  /* Kart bir bütün olarak tıklanır; metin seçimi yalnızca ad ve özette (aşağıda). */
-  -webkit-user-select: none;
-  user-select: none;
-}
-
-/* Görsel 140px; kartın köşesi keser (görsel ayrıca yuvarlatılmaz). */
-.media {
-  -webkit-user-drag: none;
-  display: block;
-  flex: none;
-  width: 100%;
-  height: 140px;
-  object-fit: cover;
-}
-
-.placeholder {
-  display: flex;
   align-items: center;
-  justify-content: center;
-  background-color: var(--color-fill);
-  background-image: repeating-linear-gradient(
-    135deg,
-    transparent 0 11px,
-    color-mix(in srgb, var(--color-border) 55%, transparent) 11px 12px
-  );
+  gap: var(--space-4);
+  min-width: 0;
+  height: 100%;
+  padding: var(--space-3) var(--space-3);
+  margin: 0 calc(-1 * var(--space-3));
+  border-radius: var(--radius);
+  transition:
+    background-color var(--duration-fast) var(--ease),
+    transform var(--duration-base) var(--ease);
 }
-
-.initial {
-  font-size: 48px;
-  font-weight: 800;
-  line-height: 1;
-  color: var(--color-accent);
+@media (hover: hover) and (pointer: fine) {
+  .card:has(.overlay):hover {
+    background: var(--color-pressed);
+  }
+}
+.card:has(.overlay:active) {
+  transform: scale(0.98);
 }
 
 .body {
   display: flex;
-  flex: 1;
   flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-4);
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+  padding: var(--space-1) 0;
 }
 
 .name {
-  font-size: var(--text-h3);
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  font-family: var(--font-display);
+  font-size: var(--text-body);
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
   overflow-wrap: anywhere;
+  cursor: pointer;
 }
 
-/* Özet: --text-small, ikincil, en fazla 2 satır. */
 .summary {
   display: -webkit-box;
   overflow: hidden;
+  -webkit-line-clamp: 1;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
+  color: var(--color-text-muted);
   font-size: var(--text-small);
-  color: var(--color-text-muted);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  cursor: pointer;
 }
 
-/* Alt satır: üstte çizgi; platformlar --text-caption, ikincil. */
-.footer {
-  margin-top: auto;
-  padding-top: var(--space-2);
-  border-top: 1px solid var(--color-border);
+/* Tek satır, soluk metin; öğeler "·" ile ayrılır (App Store alt başlığı gibi). */
+.meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 0 var(--space-2);
+  min-width: 0;
+  margin-top: 2px;
+  overflow: hidden;
+  color: var(--color-text-muted);
   font-size: var(--text-caption);
+  font-weight: 500;
+  line-height: 1.4;
+}
+.meta > * + *::before {
+  content: "·";
+  margin-right: var(--space-2);
   color: var(--color-text-muted);
+  opacity: 0.6;
+  text-decoration: none;
+  display: inline-block;
 }
 
-/* Kartın tamamını kaplayan tek bağlantı; hover'da ad --color-brand olur. */
+/* Etiket bağlantıları kart bağlantısının üstünde durur. */
+.tag,
+.plain {
+  position: relative;
+  z-index: 2;
+  flex: none;
+  overflow: hidden;
+  color: var(--color-text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Yalnızca dönem adı kısalır; kategori ve olgunluk her zaman tam görünür. */
+.meta [data-card-period] {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.tag {
+  text-decoration: none;
+  border-radius: 4px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .tag:hover {
+    color: var(--color-text);
+    text-decoration: underline;
+  }
+}
+.maturity {
+  flex: none;
+  color: var(--color-accent-text);
+  white-space: nowrap;
+}
+
+.get {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  min-width: 64px;
+  min-height: 30px;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-full);
+  background: var(--color-fill);
+  color: var(--color-accent-text);
+  font-size: var(--text-small);
+  font-weight: 800;
+  transition:
+    background-color var(--duration-fast) var(--ease),
+    color var(--duration-fast) var(--ease);
+}
+@media (hover: hover) and (pointer: fine) {
+  .card:hover .get {
+    background: var(--color-accent);
+    color: var(--color-on-primary);
+  }
+}
+
+/* Kartı kaplayan tek bağlantı. */
 .overlay {
   position: absolute;
   inset: 0;
-  border-radius: var(--radius);
-}
-.card:has(.overlay:hover) .name {
-  color: var(--color-brand);
+  z-index: 1;
+  border-radius: inherit;
 }
 .overlay:focus-visible {
-  outline-offset: -2px;
+  outline-offset: 0;
 }
 
-/*
- * Ad ve özet seçilebilir: kartın tamamını kaplayan bağlantının üstüne alınır (yalnızca masaüstü;
- * mobilde ad dokunulunca ürünü açar). Düz tıklama ürünü açar (CardText); sürükleyip seçmek açmaz.
- */
-@media (min-width: 681px) {
-  .name,
-  .summary {
-    position: relative;
-    z-index: 1;
-    width: fit-content;
-    max-width: 100%;
-    -webkit-user-select: text;
-    user-select: text;
-    cursor: pointer;
+@media (max-width: 680px) {
+  .card {
+    gap: var(--space-3);
   }
-  .name:hover {
-    color: var(--color-brand);
+  .get {
+    min-width: 56px;
   }
-}
-
-/* Kategori etiketi: vitrinde bağlantıdır, tıklayınca o kategoriyle filtreler (olgunluk etiketi değil). */
-.tag {
-  position: relative;
-  z-index: 1;
-  text-decoration: none;
-  cursor: pointer;
-  transition:
-    background var(--duration-fast) var(--ease),
-    color var(--duration-fast) var(--ease);
-}
-.tag:hover {
-  background: var(--color-tint-solid);
-  color: var(--color-text);
-  box-shadow: inset 0 0 0 1px var(--color-accent);
 }

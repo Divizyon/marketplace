@@ -14,16 +14,18 @@
   flex-wrap: wrap;
   align-items: flex-start;
   gap: var(--space-6);
-  padding: var(--space-6);
+  padding: var(--space-5);
   background: var(--color-card);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-lg);
+  box-shadow:
+    inset 0 0 0 1px var(--color-hairline),
+    var(--shadow-card);
 }
 
 /* QR beyaz zemin ister, temaya göre değişmez (StageProductQr ile aynı). */
 .qr {
   flex: none;
-  width: 160px;
+  width: 148px;
   aspect-ratio: 1;
 }
 .qr svg {
@@ -43,9 +45,14 @@
 .label {
   margin: 0;
   color: var(--color-text-muted);
+  font-size: var(--text-small);
+  font-weight: 700;
 }
 .link {
   margin: 0;
+  padding: var(--space-2) var(--space-3);
+  background: var(--color-fill);
+  border-radius: var(--radius-sm);
   font-weight: 600;
   overflow-wrap: anywhere;
   user-select: all;
@@ -53,5 +60,5 @@
 .buttons {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-3);
+  gap: var(--space-2);
 }

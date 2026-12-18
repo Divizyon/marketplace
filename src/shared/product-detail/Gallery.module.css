@@ -1,11 +1,19 @@
-/* Galeri: küçük resim ızgarası ve büyütme penceresi. */
+/* Galeri: yatay kayan görsel rafı ve büyütme penceresi (DESIGN.md · Görsel rafı). */
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-  gap: var(--space-2);
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(260px, 38%);
+  gap: var(--space-4);
   margin: 0;
-  padding: 0;
+  padding: 0 0 var(--space-2);
   list-style: none;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: thin;
+}
+.grid > li {
+  scroll-snap-align: start;
+  min-width: 0;
 }
 
 .thumb {
@@ -14,58 +22,164 @@
   padding: 0;
   overflow: hidden;
   background: var(--color-fill);
-  border: 1px solid var(--color-border);
+  border: 0;
   border-radius: var(--radius);
+  box-shadow: inset 0 0 0 1px var(--color-hairline);
   cursor: zoom-in;
+  transition: transform var(--duration-base) var(--ease);
 }
-.thumb:hover {
-  border-color: var(--color-brand);
+.thumb:active {
+  transform: scale(0.98);
 }
 
 .image {
   display: block;
   width: 100%;
-  height: auto;
-  aspect-ratio: 16 / 9;
+  aspect-ratio: 16 / 10;
   object-fit: cover;
+  transition: transform var(--duration-slow) var(--ease);
+}
+@media (hover: hover) and (pointer: fine) {
+  .thumb:hover .image {
+    transform: scale(1.03);
+  }
 }
 
+/* Büyütme penceresi: karartı üstünde ortada, açılışta hafif büyüyerek. */
 .dialog {
-  width: min(1024px, 95vw);
-  max-width: 95vw;
-  padding: var(--space-4);
-  background: var(--color-panel);
-  color: var(--color-text);
-  border: 1px solid var(--color-border);
+  width: min(1100px, calc(100vw - 2 * var(--page-x)));
+  max-width: none;
+  max-height: calc(100dvh - 2 * var(--space-6));
+  padding: 0;
+  overflow: hidden;
+  background: var(--color-card);
+  border: 0;
   border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-popover);
+  box-shadow: var(--shadow-lift);
+  color: var(--color-text);
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity var(--duration-base) var(--ease),
+    transform var(--duration-slow) var(--ease),
+    overlay var(--duration-base) allow-discrete,
+    display var(--duration-base) allow-discrete;
+}
+.dialog:not([open]) {
+  opacity: 0;
+  transform: scale(0.96);
+}
+@starting-style {
+  .dialog[open] {
+    opacity: 0;
+    transform: scale(0.94);
+  }
 }
 .dialog::backdrop {
-  background: color-mix(in srgb, var(--color-bg) 70%, transparent);
+  background: var(--scrim);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
 }
 
 .viewer {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
+}
+
+.stage {
+  position: relative;
+  background: #000;
+  touch-action: pan-y;
+  cursor: grab;
+  user-select: none;
+}
+.stage:active {
+  cursor: grabbing;
+}
+
+.arrow {
+  position: absolute;
+  top: 50%;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0 0 4px;
+  color: #fff;
+  font-size: 28px;
+  line-height: 1;
+  background: rgb(0 0 0 / 0.45);
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+  transform: translateY(-50%);
+  transition: background var(--duration-base) var(--ease);
+}
+.arrowPrev {
+  left: var(--space-3);
+}
+.arrowNext {
+  right: var(--space-3);
+}
+.arrow:hover:not(:disabled) {
+  background: rgb(0 0 0 / 0.7);
+}
+.arrow:disabled {
+  opacity: 0;
+  pointer-events: none;
 }
 
 .full {
   display: block;
   width: 100%;
-  height: auto;
-  border-radius: var(--radius);
+  max-height: calc(100dvh - 160px);
+  object-fit: contain;
+  background: #000;
+}
+
+.fromRight {
+  animation: slide-from-right var(--duration-slow) var(--ease);
+}
+.fromLeft {
+  animation: slide-from-left var(--duration-slow) var(--ease);
+}
+@keyframes slide-from-right {
+  from {
+    opacity: 0;
+    transform: translateX(48px);
+  }
+}
+@keyframes slide-from-left {
+  from {
+    opacity: 0;
+    transform: translateX(-48px);
+  }
 }
 
 .controls {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
+  justify-content: center;
+  gap: var(--space-3);
+  padding: var(--space-4);
 }
 
 .counter {
-  font-size: var(--text-small);
+  min-width: 56px;
   color: var(--color-text-muted);
+  font-size: var(--text-small);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+@media (max-width: 680px) {
+  .grid {
+    grid-auto-columns: 82%;
+    margin: 0 calc(-1 * var(--page-x));
+    padding: 0 var(--page-x) var(--space-2);
+    scroll-padding: 0 var(--page-x);
+    scrollbar-width: none;
+  }
 }

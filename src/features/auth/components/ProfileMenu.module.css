@@ -2,31 +2,100 @@
   position: relative;
 }
 
-/* Profilim paneli: butonun altında, sağa hizalı (DESIGN.md · Profilim menüsü). */
-.panel {
-  position: absolute;
-  top: calc(100% + var(--space-2));
-  right: 0;
-  z-index: 20;
+.guest {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  width: max-content;
-  min-width: 240px;
-  max-width: calc(100vw - 2 * var(--page-x));
-  padding: var(--space-4);
-  background: var(--color-panel);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-menu);
 }
-.panel[hidden] {
-  display: none;
+/* Kenar çubuğunda tema düğmesinin yanında: daha küçük yazı. */
+.guest_link {
+  font-size: var(--text-small);
+}
+
+.trigger {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: 52px;
+  padding: var(--space-2);
+  background: none;
+  border: 0;
+  border-radius: var(--radius-sm);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast) var(--ease),
+    transform var(--duration-fast) var(--ease);
+}
+@media (hover: hover) and (pointer: fine) {
+  .trigger:hover {
+    background: var(--color-pressed);
+  }
+}
+.trigger:active {
+  transform: scale(0.98);
+}
+.trigger[aria-expanded="true"] {
+  background: var(--color-pressed);
+}
+
+.avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-full);
+  background: var(--color-accent);
+  color: var(--color-on-primary);
+  font-family: var(--font-display);
+  font-weight: 800;
+}
+
+.trigger_text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+  line-height: 1.25;
+}
+.trigger_label {
+  font-weight: 700;
+}
+.trigger_email {
+  overflow: hidden;
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.trigger_icon {
+  flex: none;
+  color: var(--color-text-muted);
+}
+
+.panel {
+  position: absolute;
+  bottom: calc(100% + var(--space-2));
+  left: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  width: 100%;
+  min-width: 232px;
+  padding: var(--space-3);
+  background: var(--color-card);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-popover);
+  transform-origin: 50% 100%;
 }
 
 .email {
-  font-size: var(--text-small);
+  padding: 0 var(--space-2);
   color: var(--color-text-muted);
+  font-size: var(--text-small);
   overflow-wrap: anywhere;
 }
 
@@ -35,20 +104,30 @@
   flex-direction: column;
 }
 
-/* Menü bağlantısı: ikincil metin, hover'da Carbon (DESIGN.md · Üst menü). */
 .link {
-  composes: carbon from "@/shared/ui/carbon.module.css";
   display: flex;
   align-items: center;
-  min-height: 40px;
-  padding: 0 var(--space-3) 0 var(--space-4);
-  border-radius: var(--radius);
+  gap: var(--space-3);
+  min-height: 44px;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-sm);
   color: var(--color-text);
-  font-weight: 500;
+  font-weight: 600;
   text-decoration: none;
+  transition:
+    background-color var(--duration-fast) var(--ease),
+    transform var(--duration-fast) var(--ease);
 }
-.link:hover {
-  background: var(--color-tint);
+.link svg {
+  color: var(--color-text-muted);
+}
+@media (hover: hover) and (pointer: fine) {
+  .link:hover {
+    background: var(--color-pressed);
+  }
+}
+.link:active {
+  transform: scale(0.98);
 }
 
 .section {
@@ -56,11 +135,28 @@
   flex-direction: column;
   gap: var(--space-2);
   padding-top: var(--space-3);
-  border-top: 1px solid var(--color-border);
+  border-top: 1px solid var(--color-hairline);
+}
+
+/* Tema satırı: etiket solda, tek düğmeli seçici sağda (masaüstü kenar çubuğuyla aynı düğme). */
+.theme_row {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
 }
 
 .label {
-  font-size: var(--text-small);
+  padding: 0 var(--space-2);
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
   font-weight: 600;
+}
+
+.sheet {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.sheet_note {
   color: var(--color-text-muted);
 }
