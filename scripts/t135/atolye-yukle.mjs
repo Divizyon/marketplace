@@ -105,7 +105,13 @@ async function connect() {
   } = process.env;
   if (!url || !key || !email || !password)
     throw new Error("Supabase adresi, anahtarı, T135_EMAIL ve T135_PASSWORD gerekli.");
-  const client = createClient(url, key, { auth: { persistSession: false } });
+  // Takılan istek sonsuza beklemesin: 60 sn sonra "timeout" hatası verir ve yeniden denenir.
+  const client = createClient(url, key, {
+    auth: { persistSession: false },
+    global: {
+      fetch: (input, init) => fetch(input, { ...init, signal: AbortSignal.timeout(60_000) }),
+    },
+  });
   check(await client.auth.signInWithPassword({ email, password }), "giriş");
   return client.schema("marketplace");
 }
