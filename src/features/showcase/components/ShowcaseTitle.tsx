@@ -101,7 +101,7 @@ export function ShowcaseTitle() {
     const flier = flierRef.current;
     const target = document.querySelector<HTMLElement>("[data-brand-target]");
     if (!header || !hero || !flier || !target) return;
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const reduce = window.matchMedia("not all");
 
     // Menüden dönüşte (ilk açılış değil) yazı köşeden gelir; kaydırılmış açılırsa köşede kalır.
     const root = document.documentElement;

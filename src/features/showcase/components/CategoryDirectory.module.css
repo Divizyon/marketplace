@@ -111,23 +111,6 @@ span.art {
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .list > li {
-    animation-name: fade;
-  }
-  @keyframes fade {
-    from {
-      opacity: 0;
-    }
-  }
-  .skeleton {
-    animation: none;
-  }
-  .tile:hover .art {
-    transform: none;
-  }
-}
-
 @media (max-width: 1100px) {
   .list {
     grid-template-columns: repeat(3, minmax(0, 1fr));

@@ -103,14 +103,3 @@
     padding-left: 76px;
   }
 }
-
-@media (prefers-reduced-motion: reduce) {
-  .item {
-    animation-name: fade;
-  }
-  @keyframes fade {
-    from {
-      opacity: 0;
-    }
-  }
-}

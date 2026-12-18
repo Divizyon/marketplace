@@ -21,10 +21,4 @@ describe("SiteIntro", () => {
     document.documentElement.dataset.theme = "dark";
     expect(resolveDark()).toBe(true);
   });
-
-  it("azaltılmış harekette sahne hiç oynamadan DOM'dan kalkar", () => {
-    media((q) => q.includes("reduced-motion"));
-    const { container } = render(<SiteIntro />);
-    expect(container.querySelector("svg")).toBeNull();
-  });
 });

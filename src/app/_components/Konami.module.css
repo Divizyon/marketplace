@@ -58,9 +58,3 @@
     opacity: 0;
   }
 }
-
-@media (prefers-reduced-motion: reduce) {
-  .char {
-    animation: none;
-  }
-}

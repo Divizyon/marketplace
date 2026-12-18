@@ -1,7 +1,7 @@
 "use client";
 
 import { ChevronsUpDown, LayoutDashboard, Package, UserRoundCog } from "lucide-react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
 import { buttonClass } from "@/shared/ui/Button";
 import { ThemeCycle } from "@/shared/ui/ThemeSwitcher";
@@ -61,7 +61,7 @@ export function AccountLinks({
  */
 export function ProfileMenu({ email, showProgramPanel }: Props) {
   const { open, close, rootRef, buttonProps, panelProps } = useDisclosure();
-  const reduce = useReducedMotion();
+  const reduce = false as boolean;
   const initial = email.trim().charAt(0).toLocaleUpperCase("tr-TR") || "?";
 
   return (

@@ -216,17 +216,3 @@
     flex-basis: 100%;
   }
 }
-
-@media (prefers-reduced-motion: reduce) {
-  .avatar,
-  .identity,
-  .tabs,
-  .body {
-    animation-name: fade;
-  }
-  @keyframes fade {
-    from {
-      opacity: 0;
-    }
-  }
-}

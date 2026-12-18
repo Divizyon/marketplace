@@ -12,16 +12,6 @@
     transform: translateY(8px);
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .area {
-    animation-name: page-fade;
-  }
-  @keyframes page-fade {
-    from {
-      opacity: 0;
-    }
-  }
-}
 
 /* Mobil: iOS odakta yakınlaştırmasın diye form alanı yazısı en az 16px (DESIGN.md §4). */
 @media (max-width: 680px) {

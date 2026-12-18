@@ -40,12 +40,6 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .card {
-    animation: none;
-  }
-}
-
 .head {
   display: flex;
   align-items: center;

@@ -124,25 +124,3 @@
     transform: translateY(10px);
   }
 }
-
-@media (prefers-reduced-motion: reduce) {
-  .tile_left,
-  .tile_right,
-  .text,
-  .status > a,
-  .actions {
-    animation-name: fade;
-  }
-  .tile_main {
-    transform: rotate(-6deg);
-    animation: fade var(--duration-slow) var(--ease) both;
-  }
-  .shadow {
-    animation: none;
-  }
-  @keyframes fade {
-    from {
-      opacity: 0;
-    }
-  }
-}

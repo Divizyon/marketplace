@@ -95,7 +95,7 @@
 
 /* Kaydırınca kapak yazıdan yavaş kayar (hafif paralaks); destekleyen tarayıcıda. */
 @supports (animation-timeline: view()) {
-  @media (prefers-reduced-motion: no-preference) {
+  @media all {
     .hero .cover {
       animation:
         settle 1200ms var(--ease) both,
@@ -157,23 +157,6 @@
 .found {
   color: var(--color-text-muted);
   font-size: var(--text-small);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .hero,
-  .title,
-  .count,
-  .byline {
-    animation-name: fade;
-  }
-  .hero .cover {
-    animation: none;
-  }
-  @keyframes fade {
-    from {
-      opacity: 0;
-    }
-  }
 }
 
 @media (max-width: 680px) {

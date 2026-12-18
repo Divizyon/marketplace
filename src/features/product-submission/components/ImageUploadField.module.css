@@ -42,8 +42,3 @@
   background: var(--color-accent);
   border-radius: var(--radius-full);
 }
-@media (prefers-reduced-motion: reduce) {
-  .item {
-    animation: none;
-  }
-}

@@ -84,12 +84,6 @@
   outline: 2px solid var(--color-accent);
   outline-offset: 2px;
 }
-@media (prefers-reduced-motion: reduce) {
-  .card label > input[type="checkbox"],
-  .card label > input[type="checkbox"]::after {
-    transition: none;
-  }
-}
 
 .card fieldset > div + div,
 .card ul > li + li {

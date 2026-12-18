@@ -109,12 +109,6 @@
   line-height: 1.25;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .stage[data-state="active"] {
-    animation: none;
-  }
-}
-
 @media (max-width: 680px) {
   .status_bar {
     border-radius: var(--radius-mobile-card);

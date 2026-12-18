@@ -29,16 +29,6 @@
     transform: translateY(18px) scale(0.985);
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .story {
-    animation-name: fade;
-  }
-  @keyframes fade {
-    from {
-      opacity: 0;
-    }
-  }
-}
 
 .hero {
   position: relative;

@@ -35,7 +35,7 @@ export function ShowcaseHero({ products }: { products: readonly PosterProduct[] 
   const go = (next: number) => {
     const el = track.current;
     if (!el || Math.abs(el.scrollLeft - next * el.clientWidth) < 1) return;
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const reduce = window.matchMedia("not all").matches;
     el.scrollTo({ left: next * el.clientWidth, behavior: reduce ? "auto" : "smooth" });
     if (reduce) {
       settle(next);
