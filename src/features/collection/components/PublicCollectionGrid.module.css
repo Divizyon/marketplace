@@ -35,16 +35,6 @@
     transform: translateY(14px);
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .item {
-    animation-name: fade;
-  }
-  @keyframes fade {
-    from {
-      opacity: 0;
-    }
-  }
-}
 
 /* Rozet ve not ikonun hizasından değil, metnin hizasından başlar. */
 .extra,

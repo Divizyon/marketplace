@@ -47,8 +47,3 @@
 }
 
 /* Azaltılmış harekette basma ölçeği düşer; şekil dönüşümü kapalı, yalnızca opaklık geçişi kalır. */
-@media (prefers-reduced-motion: reduce) {
-  .button:active:not(:disabled) {
-    transform: none;
-  }
-}

@@ -65,18 +65,3 @@
     display: block;
   }
 }
-
-@media (prefers-reduced-motion: reduce) {
-  .word {
-    animation: none;
-  }
-  /* Uçuş yok: başlık yerinde solar, köşe markası belirir. */
-  .mask {
-    transition:
-      opacity var(--duration-base) var(--ease),
-      visibility var(--duration-base);
-  }
-  .header:not([data-hero-brand="visible"]) .mask {
-    opacity: 0;
-  }
-}

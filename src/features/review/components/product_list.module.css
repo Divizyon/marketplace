@@ -97,14 +97,3 @@ a.name {
     justify-content: flex-start;
   }
 }
-
-@media (prefers-reduced-motion: reduce) {
-  .row {
-    animation-name: fade;
-  }
-  @keyframes fade {
-    from {
-      opacity: 0;
-    }
-  }
-}

@@ -183,21 +183,6 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .hero {
-    animation-name: hero-fade;
-  }
-  @keyframes hero-fade {
-    from {
-      opacity: 0;
-    }
-  }
-  .art,
-  .dot {
-    transition: none;
-  }
-}
-
 @media (max-width: 680px) {
   .text {
     max-width: 100%;

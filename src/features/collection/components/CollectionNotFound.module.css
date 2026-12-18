@@ -59,13 +59,3 @@
     transform: translateY(10px);
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .status {
-    animation-name: fade;
-  }
-  @keyframes fade {
-    from {
-      opacity: 0;
-    }
-  }
-}

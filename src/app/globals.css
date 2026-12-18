@@ -340,25 +340,3 @@ input[type="radio"] {
     opacity: 1;
   }
 }
-
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    transition-duration: 0.01ms !important;
-    animation-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
-  }
-  ::view-transition-group(*),
-  ::view-transition-old(*),
-  ::view-transition-new(*) {
-    animation: none !important;
-  }
-  /* Azaltılmış harekette tema geçişi dalga olmadan 150ms sade opaklık geçişi yapar. */
-  :root[data-theme-transition]::view-transition-old(root) {
-    animation: theme-fade-out var(--duration-theme-reduced) linear both !important;
-  }
-  :root[data-theme-transition]::view-transition-new(root) {
-    animation: theme-fade-in var(--duration-theme-reduced) linear both !important;
-  }
-}

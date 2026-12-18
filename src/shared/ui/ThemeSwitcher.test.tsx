@@ -169,34 +169,6 @@ describe("ThemeCycle", () => {
     });
     expect(document.documentElement.dataset.themeTransition).toBeUndefined();
   });
-
-  it("azaltılmış harekette dalga clip-path animasyonu çalıştırmaz", async () => {
-    const user = userEvent.setup();
-    const animateSpy = vi.fn().mockReturnValue({ cancel: vi.fn() });
-    Element.prototype.animate = animateSpy;
-    window.matchMedia = vi.fn().mockImplementation((query: string) => ({
-      matches: query === "(prefers-reduced-motion: reduce)",
-      media: query,
-      addEventListener: vi.fn(),
-      removeEventListener: vi.fn(),
-    })) as unknown as typeof window.matchMedia;
-
-    mockStartViewTransition((cb) => {
-      cb();
-      return { ready: Promise.resolve(), finished: Promise.resolve(), skipTransition: vi.fn() };
-    });
-
-    document.documentElement.dataset.theme = "light";
-    render(<ThemeCycle />);
-    await user.click(screen.getByRole("button", { name: /^Tema:/ }));
-    await act(async () => {});
-
-    const splashCalls = animateSpy.mock.calls.filter(
-      ([, opts]) => opts && (opts as KeyframeAnimationOptions).pseudoElement === "::view-transition-new(root)",
-    );
-    expect(splashCalls).toHaveLength(0);
-    expect(document.documentElement.dataset.theme).toBe("dark");
-  });
 });
 
 describe("buildSplashKeyframes", () => {

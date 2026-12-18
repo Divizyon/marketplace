@@ -4,7 +4,6 @@ import {
   AnimatePresence,
   motion,
   useDragControls,
-  useReducedMotion,
   type PanInfo,
 } from "motion/react";
 import { useEffect, useId, useRef, type ReactNode } from "react";
@@ -27,7 +26,7 @@ export function Sheet({
   title: string;
   children: ReactNode;
 }) {
-  const reduce = useReducedMotion();
+  const reduce = false as boolean;
   const drag = useDragControls();
   const titleId = useId();
   const panelRef = useRef<HTMLDivElement>(null);

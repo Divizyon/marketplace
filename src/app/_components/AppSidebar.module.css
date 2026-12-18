@@ -79,13 +79,6 @@
     transform: translateY(calc(-44px - var(--space-4)));
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .top > :not(.lockup),
-  .nav,
-  .by {
-    transition: none !important;
-  }
-}
 .lockup:active {
   transform: scale(0.97);
 }

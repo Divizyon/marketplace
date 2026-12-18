@@ -360,19 +360,6 @@
   margin-right: var(--space-2);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .head,
-  .actions,
-  .fact {
-    animation-name: fade;
-  }
-  @keyframes fade {
-    from {
-      opacity: 0;
-    }
-  }
-}
-
 /* ---------- Mobil ---------- */
 @media (max-width: 1180px) {
   .hero {

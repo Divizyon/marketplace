@@ -49,16 +49,6 @@
     transform: translateY(8px);
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .group {
-    animation-name: fade;
-  }
-  @keyframes fade {
-    from {
-      opacity: 0;
-    }
-  }
-}
 
 @media (max-width: 900px) {
   .summary {

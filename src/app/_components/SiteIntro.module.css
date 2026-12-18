@@ -22,12 +22,6 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .stage {
-    display: none;
-  }
-}
-
 @keyframes intro-failsafe {
   to {
     visibility: hidden;

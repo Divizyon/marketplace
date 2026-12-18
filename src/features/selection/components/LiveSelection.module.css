@@ -178,23 +178,6 @@
     transform: translateX(16px);
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .header,
-  .on_stage,
-  .current,
-  .item,
-  .status {
-    animation-name: fade;
-  }
-  .live {
-    animation: none;
-  }
-  @keyframes fade {
-    from {
-      opacity: 0;
-    }
-  }
-}
 
 @media (max-width: 680px) {
   .current {

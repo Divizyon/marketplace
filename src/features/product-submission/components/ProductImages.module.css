@@ -149,17 +149,6 @@
   list-style: none;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .thumb {
-    animation-name: fade;
-  }
-  @keyframes fade {
-    from {
-      opacity: 0;
-    }
-  }
-}
-
 @media (max-width: 680px) {
   .section {
     padding: var(--space-5) var(--space-4);
