@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { cache, Suspense } from "react";
-import { set_product_past_period } from "@/features/review/actions";
+import { set_product_past_period, set_product_period } from "@/features/review/actions";
 import { PastPeriodForm } from "@/features/review/components/past_period_form";
 import { ReviewPreview } from "@/features/review/preview/components/ReviewPreview";
+import { ProductPeriodForm } from "@/features/review/product_period/components/product_period_form";
+import { get_product_period_assignment } from "@/features/review/product_period/queries";
 import { getReviewPreview } from "@/features/review/preview/queries";
 import { ResubmissionNotice } from "@/features/review/republish/components/ResubmissionNotice";
 import { get_resubmission_info } from "@/features/review/republish/queries";
@@ -11,7 +13,6 @@ import { isProgramTeam } from "@/lib/auth/permissions";
 import { createClient } from "@/lib/supabase/server";
 import { LoadingBlock } from "@/shared/ui/LoadingBlock";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
-import ui from "@/shared/ui/layout.module.css";
 
 /** Önizleme indekslenmez; ürünü herkese açık yapmaz (AC-2.2.1-02). */
 const METADATA: Metadata = { title: "İnceleme önizlemesi", robots: { index: false } };
@@ -59,13 +60,20 @@ async function Content({ params }: Params) {
       : null;
 
   return (
-    <div className={ui.stack_loose}>
-      {resubmission?.ok ? <ResubmissionNotice info={resubmission.data} /> : null}
-      <Suspense fallback={<LoadingBlock label="Geçmiş dönem işareti yükleniyor…" />}>
-        <PastPeriod productId={preview.product.id} />
-      </Suspense>
-      <ReviewPreview preview={preview} />
-    </div>
+    <ReviewPreview
+      preview={preview}
+      notice={resubmission?.ok ? <ResubmissionNotice info={resubmission.data} /> : null}
+      settings={
+        <>
+          <Suspense fallback={<LoadingBlock label="Geçmiş dönem işareti yükleniyor…" />}>
+            <PastPeriod productId={preview.product.id} />
+          </Suspense>
+          <Suspense fallback={<LoadingBlock label="Dönem yükleniyor…" />}>
+            <ProductPeriod productId={preview.product.id} />
+          </Suspense>
+        </>
+      }
+    />
   );
 }
 
@@ -87,6 +95,22 @@ async function PastPeriod({ productId }: { productId: string }) {
       isMarked={data.is_marked}
       publishedBeforeProgram={data.published_before_program}
       action={set_product_past_period.bind(null, productId, data.is_marked)}
+    />
+  );
+}
+
+/** Ürünün dönemi (T-092 · AC-6.3.1-03): Program Ekibi incelemesiz değiştirir ya da boşaltır. */
+async function ProductPeriod({ productId }: { productId: string }) {
+  const result = await get_product_period_assignment(productId);
+  if (!result.ok) return <ErrorMessage message={result.error} />;
+  if (!result.data) return null;
+  const { period_id, updated_at, periods } = result.data;
+
+  return (
+    <ProductPeriodForm
+      periodId={period_id}
+      periods={periods}
+      action={set_product_period.bind(null, productId, updated_at)}
     />
   );
 }

@@ -3,6 +3,7 @@
 import type { PostgrestError } from "@supabase/supabase-js";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { isProductOwner, requireProductMember, requireProductOwner } from "@/lib/auth/permissions";
 import { requireUser } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
@@ -17,6 +18,7 @@ import {
 } from "./team-rpc";
 import { isUuid, parseMemberId, parseNewMember, parseRoleChange } from "./team-schemas";
 import type { TeamActionState } from "./team-types";
+import { notify_ownership_transfer } from "./transfer-notify";
 
 // "use server" dosyası yalnızca async fonksiyon dışa açabilir; mesajlar bu yüzden yerel.
 const TEAM_MESSAGES = {
@@ -236,9 +238,16 @@ export async function transferProductOwnership(
 
   if (!result.transferred) return { error: TEAM_MESSAGES.transferStale };
 
-  // TODO(T-017 · AC-1.7.2-03): yeni sahibe devir bildirimi. Kanal AGENTS.md · Açık konular'da açık;
-  // kanal belirlenince bildirim burada, devir veritabanına yazıldıktan sonra gönderilir. Bildirim
-  // hatası devri geri almaz, yalnızca kaydedilir (AGENTS.md · Mimari ve güvenlik).
+  // Yeni sahibe devir e-postası (AC-1.7.2-03): yalnızca devir `true` döndükten sonra, yanıttan sonra
+  // (after) gönderilir. Bildirim hatası devri geri almaz, yalnızca kaydedilir (transfer-notify.ts).
+  const actorId = user.id;
+  after(() =>
+    notify_ownership_transfer({
+      product_id: productId,
+      new_owner_id: newOwnerId,
+      actor_id: actorId,
+    }),
+  );
   return done(productId);
 }
 

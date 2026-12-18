@@ -1,0 +1,53 @@
+/* Özet şeridi (ürün sayfasının bilgi şeridi kalıbı): küçük etiket, büyük değer; hücreler kıl çizgisiyle ayrılır. */
+.summary {
+  display: grid;
+  grid-template-columns: minmax(120px, auto) repeat(auto-fit, minmax(200px, 1fr));
+  margin: 0;
+  padding: var(--space-4) 0;
+  border-top: 1px solid var(--color-hairline);
+  border-bottom: 1px solid var(--color-hairline);
+}
+.summary > div {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: 0 var(--space-5);
+}
+.summary > div:first-child {
+  padding-left: 0;
+}
+.summary > div + div {
+  border-left: 1px solid var(--color-hairline);
+}
+.summary dt {
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+  font-weight: 700;
+}
+.summary dd {
+  margin: 0;
+}
+.total {
+  font-family: var(--font-display);
+  font-size: 34px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 680px) {
+  .summary {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-4);
+  }
+  .summary > div {
+    padding: 0;
+  }
+  .summary > div + div {
+    padding-top: var(--space-4);
+    border-left: 0;
+    border-top: 1px solid var(--color-hairline);
+  }
+}

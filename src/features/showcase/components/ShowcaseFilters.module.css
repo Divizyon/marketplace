@@ -1,96 +1,68 @@
-/*
- * Filtre (DESIGN.md · Bileşenler · Filtre). Satır 1: "Filtreler" düğmesi solda, sıralama sağda.
- * Düğmeyle açılan filtre çubuğu altta tam genişlikte. `<details>` iki sütunu kaplar; sıralama aynı
- * satırın sağ hücresine biner.
- */
+/* Vitrin süzgeçleri (DESIGN.md · Süzgeç çubuğu): kategori hapları + Filtreler + sıralama. */
 .form {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  align-items: start;
-  gap: var(--space-3) var(--space-4);
-}
-
-.filters {
-  grid-column: 1 / -1;
-  grid-row: 1;
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: var(--space-2);
+  min-width: 0;
+}
+.form[aria-busy="true"] .toolbar {
+  opacity: 0.7;
 }
 
-.summary {
-  width: max-content;
-  list-style: none;
-}
-.summary::-webkit-details-marker {
-  display: none;
-}
-.filters[open] > .summary::before {
-  transform: scaleY(1);
-}
-
-/*
- * Filtre paneli: her grup bir satır (solda ad, sağda seçenekler). Seçenekler onay kutusu listesi
- * yerine seçilebilir hap düğmeleridir; panel sütunlara bölünüp aşağı uzamaz, grup sayısı kadar
- * satır tutar. Onay kutuları DOM'da kalır (klavye, ekran okuyucu, JavaScript'siz gönderim).
- */
-.bar {
-  display: flex;
-  flex-direction: column;
-  padding: var(--space-2) var(--space-6);
-  background: var(--color-panel);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-}
-
-/* Satır: ad solda sabit genişlikte kayar (float), seçenekler yanında sarılır. */
-.bar > .group {
-  display: flow-root;
-  gap: 0;
-  padding: var(--space-4) 0;
-}
-/* Ayırıcı alt çizgidir: üst çizgi olsaydı fieldset başlığı (legend) çizginin üstüne oturur ve onu keserdi. */
-.bar > .group:not(:last-child) {
-  border-bottom: 1px solid var(--color-border);
-}
-.group > legend {
-  float: left;
-  width: calc(var(--space-12) * 3);
-  padding-top: var(--space-2);
-  color: var(--color-text-muted);
-}
-/* Yardım metni seçeneklerin üstünde, adın yanında. */
-.group > p {
-  margin-left: calc(var(--space-12) * 3);
-  margin-bottom: var(--space-2);
-}
-
-.options {
+.toolbar {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2);
-  margin-left: calc(var(--space-12) * 3);
+  align-items: flex-start;
+  gap: var(--space-3);
+  min-width: 0;
+  transition: opacity var(--duration-fast) var(--ease);
 }
 
-/* Seçenek: onay kutusu görünmez ama etiketin tamamını kaplar; seçili olan amber halkalı ve noktalı. */
+.categories {
+  flex: 1 1 320px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+/* Yatay kayan hap sırası; kenarlarda maske ile yumuşar. */
+.chip_row {
+  display: flex;
+  gap: var(--space-2);
+  overflow-x: auto;
+  padding: 2px;
+  margin: -2px;
+  scrollbar-width: none;
+  scroll-snap-type: x proximity;
+  mask-image: linear-gradient(to right, #000 calc(100% - 32px), transparent);
+}
+.chip_row::-webkit-scrollbar {
+  display: none;
+}
+
 .chip {
   position: relative;
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  padding: var(--space-2) var(--space-4);
-  background: var(--color-card);
-  border: 1px solid var(--color-border);
+  flex: none;
+  min-height: 36px;
+  padding: 0 var(--space-4);
   border-radius: var(--radius-full);
-  color: var(--color-text-muted);
+  background: var(--color-fill);
+  color: var(--color-text);
   font-size: var(--text-small);
-  font-weight: 500;
-  line-height: 1.4;
+  font-weight: 700;
   white-space: nowrap;
+  scroll-snap-align: start;
   cursor: pointer;
+  user-select: none;
   transition:
-    background var(--duration-fast) var(--ease),
-    color var(--duration-fast) var(--ease);
+    background-color var(--duration-fast) var(--ease),
+    color var(--duration-fast) var(--ease),
+    transform var(--duration-fast) var(--ease);
 }
 .chip input {
   position: absolute;
@@ -101,76 +73,183 @@
   opacity: 0;
   cursor: pointer;
 }
-.chip:hover {
-  background: var(--color-tint-solid);
-  color: var(--color-text);
+@media (hover: hover) and (pointer: fine) {
+  .chip:hover {
+    background: color-mix(in srgb, var(--color-text) 12%, var(--color-fill));
+  }
 }
-.chip:has(input:checked) {
-  background: var(--color-tint-solid);
-  border-color: var(--color-accent);
-  box-shadow: inset 0 0 0 1px var(--color-accent);
-  color: var(--color-text);
-  font-weight: 600;
-}
-/* Seçili olduğu yalnızca renkle değil, baştaki noktayla da anlaşılır. */
-.chip:has(input:checked)::before {
-  content: "";
-  width: var(--space-2);
-  height: var(--space-2);
-  border-radius: var(--radius-full);
-  background: var(--color-accent);
+.chip:active {
+  transform: scale(0.96);
 }
 .chip:has(input:focus-visible) {
-  outline: 2px solid var(--color-brand);
-  outline-offset: 2px;
+  outline: 2px solid var(--color-accent);
+  outline-offset: 3px;
+}
+/* Seçili: amber zemin, kalın yazı; renk tek işaret değil (✓ simgesi). */
+.chip:has(input:checked) {
+  background: var(--color-accent);
+  color: var(--color-on-primary);
+}
+.chip:has(input:checked)::before {
+  content: "";
+  width: 12px;
+  height: 7px;
+  margin-top: -3px;
+  border-left: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(-45deg);
+}
+
+.count {
+  font-variant-numeric: tabular-nums;
+  opacity: 0.7;
+}
+
+.controls {
+  display: flex;
+  gap: var(--space-2);
+  flex: none;
+}
+
+.filters {
+  position: static;
+}
+
+.summary {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 36px;
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-full);
+  background: var(--color-fill);
+  font-size: var(--text-small);
+  font-weight: 700;
+  list-style: none;
+  cursor: pointer;
+  user-select: none;
+  transition: transform var(--duration-fast) var(--ease);
+}
+.summary::-webkit-details-marker {
+  display: none;
+}
+.summary:active {
+  transform: scale(0.96);
+}
+.filters[open] > .summary {
+  background: var(--color-text);
+  color: var(--color-bg);
+}
+
+.badge {
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: var(--radius-full);
+  background: var(--color-accent);
+  color: var(--color-on-primary);
+  font-size: var(--text-caption);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Açılan panel: süzgeç çubuğunun altında tam genişlik. */
+.panel {
+  position: absolute;
+  left: 0;
+  right: 0;
+  z-index: 10;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: var(--space-5) var(--space-6);
+  margin-top: var(--space-3);
+  padding: var(--space-5);
+  background: var(--color-card);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-popover);
+  transform-origin: 100% 0;
+  transition:
+    opacity var(--duration-base) var(--ease),
+    transform var(--duration-base) var(--ease);
+  @starting-style {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.98);
+  }
+}
+
+.group {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+/* Tek grup (vitrinde yalnız Dönem) tüm satırı kullanır; seçenekler yan yana dizilir. */
+.group:only-of-type {
+  grid-column: 1 / -1;
+}
+.legend {
+  margin-bottom: var(--space-2);
+  padding: 0;
+  font-weight: 800;
+}
+
+.options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
 }
 
 .sort {
-  grid-column: 2;
-  grid-row: 1;
-  flex-direction: row;
+  position: relative;
+  display: inline-flex;
   align-items: center;
-  gap: var(--space-2);
-}
-/* Filtreler düğmesiyle aynı yükseklik ve yazı ölçüsü; etiket ikincil. */
-.sort > label {
-  color: var(--color-text-muted);
-  font-size: var(--text-body);
-  font-weight: 500;
 }
 .sort select {
-  width: auto;
-  min-height: 42px;
-  padding: 0 var(--space-3) 0 var(--space-4);
-  font-size: var(--text-body);
-  font-weight: 500;
+  appearance: none;
+  min-height: 36px;
+  padding: 0 var(--space-4) 0 34px;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: var(--color-fill);
+  font-size: var(--text-small);
+  font-weight: 700;
+  cursor: pointer;
+}
+.sort select:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 3px;
+}
+.sort_icon {
+  position: absolute;
+  left: var(--space-3);
+  pointer-events: none;
 }
 
 .status {
-  grid-column: 1 / -1;
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
 }
 
 @media (max-width: 680px) {
-  .bar {
-    padding: var(--space-1) var(--space-4);
+  .toolbar {
+    flex-direction: column;
+    align-items: stretch;
   }
-  /* Dar ekranda ad seçeneklerin üstüne geçer. */
-  .group > legend {
-    float: none;
-    width: auto;
-    padding-top: 0;
-    margin-bottom: var(--space-2);
+  /* fieldset sütun kapta esnemez, içeriği kadar genişler: genişlik açıkça sınırlanır. */
+  .categories {
+    width: 100%;
+    max-width: 100%;
+    flex-basis: auto;
+    margin: 0 calc(-1 * var(--page-x));
+    padding: 0 var(--page-x);
   }
-  .group > p,
-  .options {
-    margin-left: 0;
+  .chip_row {
+    padding-right: var(--page-x);
   }
-  .sort > label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
-    white-space: nowrap;
+  .panel {
+    position: static;
+    grid-template-columns: 1fr;
   }
 }

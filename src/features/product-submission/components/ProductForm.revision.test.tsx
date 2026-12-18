@@ -47,7 +47,7 @@ const VALUES: ProductDraft = {
   summary: "Yayındaki özet metni burada duruyor.",
   description: "Yayındaki açıklama",
   category: "cat_a",
-  platform: "plat_a",
+  platforms: ["plat_a"],
   source: "src_a",
   slug: "yayindaki-urun",
   partner_id: null,

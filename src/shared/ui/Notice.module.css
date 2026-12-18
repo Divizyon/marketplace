@@ -5,9 +5,31 @@
   gap: var(--space-3);
   padding: var(--space-4);
   background: var(--color-fill);
-  border: 1px solid var(--color-border);
   border-radius: var(--radius);
   color: var(--color-text);
+  animation: notice-in var(--duration-slow) var(--ease) both;
+}
+.info {
+  background: var(--color-tint);
+}
+.error {
+  background: color-mix(in srgb, var(--color-danger) 10%, var(--color-fill));
+}
+@keyframes notice-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .notice {
+    animation-name: notice-fade;
+  }
+  @keyframes notice-fade {
+    from {
+      opacity: 0;
+    }
+  }
 }
 
 .icon {
@@ -35,7 +57,7 @@
 }
 
 .title {
-  font-weight: 600;
+  font-weight: 800;
 }
 
 .content {

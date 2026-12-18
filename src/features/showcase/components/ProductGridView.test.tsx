@@ -67,8 +67,11 @@ describe("ProductGridView", () => {
     render(<ProductGridView result={ok(page([product, secondProduct]))} />);
 
     expect(screen.getAllByRole("listitem")).toHaveLength(2);
-    expect(screen.getByRole("heading", { name: "Örnek Ürün" })).toBeVisible();
-    expect(screen.getByRole("heading", { name: "İkinci Ürün" })).toBeVisible();
+    expect(screen.getByRole("link", { name: /^Örnek Ürün,/ })).toHaveAttribute(
+      "href",
+      "/showcase/ornek-urun",
+    );
+    expect(screen.getByRole("link", { name: /^İkinci Ürün,/ })).toBeVisible();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(screen.queryByText("Henüz yayımlanmış ürün yok.")).not.toBeInTheDocument();
   });
@@ -129,16 +132,11 @@ describe("ProductGridView", () => {
     };
     const covers = new Map([[product.id, "https://example.test/kapak.webp"]]);
     const { container } = render(
-      <ProductGridView
-        result={ok(page([{ ...product, platform: { code: "mobile", label: "Mobil" } }, second]))}
-        covers={covers}
-      />,
+      <ProductGridView result={ok(page([product, second]))} covers={covers} />,
     );
 
     const cards = screen.getAllByRole("listitem");
     expect(cards[0].querySelector("img")).toHaveAttribute("src", "https://example.test/kapak.webp");
-    expect(within(cards[0]).getByText("Mobil")).toBeVisible();
-    expect(within(cards[1]).queryByText("Mobil")).not.toBeInTheDocument();
     expect(within(cards[1]).getByTestId("cover-placeholder")).toBeInTheDocument();
     expect(container.querySelectorAll("img")).toHaveLength(1);
   });
@@ -148,5 +146,31 @@ describe("ProductGridView", () => {
 
     expect(screen.queryByTestId("cover-placeholder")).not.toBeInTheDocument();
     expect(screen.getByRole("listitem").querySelector("img")).toBeNull();
+  });
+
+  it("satır yalnız ad, kategori adı ve betaysa Beta gösterir; içinde başka bağlantı yoktur", () => {
+    const beta: ShowcaseProduct = {
+      ...product,
+      id: "00000000-0000-0000-0000-000000000002",
+      slug: "beta-urun",
+      name: "Beta Ürün",
+      maturity: "beta",
+      platforms: [{ code: "mobile", label: "Mobil" }],
+    };
+    render(
+      <ProductGridView
+        result={ok(page([{ ...product, maturity: "live" }, beta]))}
+        categoryLabels={new Map([[product.category, "Görünen Kategori"]])}
+      />,
+    );
+
+    const [live, betaRow] = screen.getAllByRole("listitem");
+    expect(within(live).getAllByRole("link")).toHaveLength(1);
+    expect(within(live).getByText("Görünen Kategori")).toBeVisible();
+    expect(within(live).queryByText("Beta")).not.toBeInTheDocument();
+    expect(within(betaRow).getByText("Beta")).toBeVisible();
+    expect(within(betaRow).queryByText("Mobil")).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Yayında olanlar" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: "Beta sürümündekiler" })).toBeVisible();
   });
 });

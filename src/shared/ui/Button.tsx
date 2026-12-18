@@ -1,7 +1,7 @@
 import type { ComponentProps } from "react";
 import styles from "./Button.module.css";
 
-export type ButtonVariant = "primary" | "secondary" | "text" | "icon";
+export type ButtonVariant = "primary" | "secondary" | "text" | "icon" | "get";
 
 type Options = {
   variant?: ButtonVariant;

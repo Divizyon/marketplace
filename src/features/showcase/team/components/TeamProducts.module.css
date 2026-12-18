@@ -1,0 +1,116 @@
+/* Ekibin ürünleri: dönem segmenti ve vitrinle aynı uygulama satırı ızgarası. */
+.title {
+  font-size: var(--text-h2);
+}
+
+/* Dönem filtresi: dolgu kanalda hap bağlantılar, seçili hap kartta yükselir. Dar ekranda kayar. */
+.filters {
+  display: flex;
+  gap: 2px;
+  width: fit-content;
+  max-width: 100%;
+  padding: 4px;
+  overflow-x: auto;
+  background: var(--color-fill);
+  border-radius: var(--radius-full);
+  scrollbar-width: none;
+}
+.filters::-webkit-scrollbar {
+  display: none;
+}
+.filter {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-full);
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+  transition:
+    background-color var(--duration-base) var(--ease),
+    color var(--duration-base) var(--ease),
+    box-shadow var(--duration-base) var(--ease),
+    transform var(--duration-fast) var(--ease);
+}
+.filter:focus-visible {
+  outline-offset: -2px;
+}
+.filter:active {
+  transform: scale(0.97);
+}
+@media (hover: hover) and (pointer: fine) {
+  .filter:hover {
+    color: var(--color-text);
+  }
+}
+.filter[aria-current="true"] {
+  background: var(--color-card);
+  color: var(--color-text);
+  box-shadow:
+    0 1px 3px rgb(0 0 0 / 0.12),
+    inset 0 0 0 1px var(--color-hairline);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  column-gap: var(--space-8);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  animation: enter 480ms var(--ease) both;
+  animation-delay: calc(var(--i, 0) * 40ms);
+}
+.item::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 80px;
+  border-bottom: 1px solid var(--color-hairline);
+}
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+.archived {
+  margin: 0 0 var(--space-2);
+  padding-left: 80px;
+}
+
+@media (max-width: 680px) {
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .item::after {
+    left: 76px;
+  }
+  .archived {
+    padding-left: 76px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .item {
+    animation-name: fade;
+  }
+  @keyframes fade {
+    from {
+      opacity: 0;
+    }
+  }
+}

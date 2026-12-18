@@ -7,7 +7,6 @@ const text_fields = [
   "summary",
   "description",
   "category",
-  "platform",
   "source",
   "slug",
   "partner_id",
@@ -34,7 +33,17 @@ function backup_prefix(owner_id: string) {
 function parse_backup(raw: string): DraftBackup | undefined {
   try {
     const backup = JSON.parse(raw) as Partial<DraftBackup> | null;
-    const values = backup?.values;
+    const values = backup?.values as
+      | (Partial<ProductDraft> & { platform?: string | null })
+      | undefined;
+    const platforms = Array.isArray(values?.platforms)
+      ? values.platforms
+      : values?.platforms === undefined &&
+          (values?.platform === null || typeof values?.platform === "string")
+        ? values.platform
+          ? [values.platform]
+          : []
+        : null;
     if (
       !backup ||
       typeof backup.product_id !== "string" ||
@@ -47,6 +56,8 @@ function parse_backup(raw: string): DraftBackup | undefined {
       (backup.navigation_only !== undefined && typeof backup.navigation_only !== "boolean") ||
       !values ||
       !text_fields.every((field) => values[field] === null || typeof values[field] === "string") ||
+      !platforms ||
+      !platforms.every((value) => typeof value === "string") ||
       // sprint_id (T-001) eski yedeklerde yok; yoksa null sayılır.
       (values.sprint_id !== undefined &&
         values.sprint_id !== null &&
@@ -55,7 +66,21 @@ function parse_backup(raw: string): DraftBackup | undefined {
       !values.technologies.every((value) => typeof value === "string")
     )
       return;
-    return { ...backup, values: { ...values, sprint_id: values.sprint_id ?? null } } as DraftBackup;
+    const normalized: ProductDraft = {
+      name: values.name ?? null,
+      summary: values.summary ?? null,
+      description: values.description ?? null,
+      category: values.category ?? null,
+      platforms,
+      source: values.source ?? null,
+      slug: values.slug ?? null,
+      partner_id: values.partner_id ?? null,
+      sprint_id: values.sprint_id ?? null,
+      technologies: values.technologies,
+      maturity: values.maturity ?? null,
+      support_email: values.support_email ?? null,
+    };
+    return { ...backup, values: normalized } as DraftBackup;
   } catch {
     return;
   }
@@ -168,12 +193,15 @@ function draft_values(data: FormData): ProductDraft {
       const value = data.get(name);
       return [name, typeof value === "string" ? value : null];
     }),
-  ) as Omit<ProductDraft, "technologies" | "sprint_id">;
+  ) as Omit<ProductDraft, "platforms" | "technologies" | "sprint_id">;
   const sprint = data.get("sprint_id");
   const sprint_id =
     typeof sprint === "string" && /^[1-9][0-9]{0,15}$/.test(sprint) ? Number(sprint) : null;
   return {
     ...text,
+    platforms: data
+      .getAll("platforms")
+      .filter((value): value is string => typeof value === "string"),
     sprint_id: Number.isSafeInteger(sprint_id) ? sprint_id : null,
     technologies: data
       .getAll("technologies")

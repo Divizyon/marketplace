@@ -59,6 +59,20 @@ export type {
   ProductFieldErrors,
 } from "@/shared/product-rules/fields";
 
+/**
+ * Formdaki salt okunur "Dönem" alanı (T-092 · US-6.3.1). Ürün ekibi dönemi seçemez ve değiştiremez:
+ * oluşturulma tarihine denk gelen dönem kayıtta atanır, sonra yalnızca Program Ekibi değiştirir.
+ * - `new`: henüz kaydedilmemiş ürün; `current` bugünü içeren dönemin adı, yoksa `null`.
+ * - `assigned`: ürünün dönemi.
+ * - `unassigned`: dönem yok (denk gelen dönem yoktu); ürün eksik bilgi listesindedir.
+ * - `error`: dönem okunamadı; form yine açılır.
+ */
+export type ProductPeriodView =
+  | { kind: "new"; current: string | null }
+  | { kind: "assigned"; name: string }
+  | { kind: "unassigned" }
+  | { kind: "error" };
+
 /** Olgunluk seviyesi kuralı için ürün bilgisi: "Yayında" yalnızca uygun bağlantı varsa (AC-1.4.1-02). */
 export type MaturityContext = { hasLiveEligibleLink: boolean };
 

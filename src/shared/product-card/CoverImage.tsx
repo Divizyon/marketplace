@@ -1,34 +1,33 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import styles from "./ProductCard.module.css";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 /**
- * Kart kapağı. İmzalı URL süresi dolarsa ya da dosya silinmişse tarayıcı boş kutu bırakır; bu durumda
- * kapak yokmuş gibi yer tutucu çizilir (DESIGN.md · Ürün kartı). Hidrasyondan önce oluşan hata
- * olayı React'e ulaşmadığı için ilk çizimde `complete` ile de bakılır.
+ * Kapak görseli. İmzalı URL süresi dolarsa ya da dosya silinmişse tarayıcı boş kutu bırakır; bu
+ * durumda `fallback` (yer tutucu) çizilir. Hidrasyondan önce oluşan hata olayı React'e ulaşmadığı
+ * için ilk çizimde `complete` ile de bakılır. Görsel yüklenince yumuşakça belirir.
  */
-export function CoverImage({ src, initial }: { src: string; initial: string }) {
+export function CoverImage({
+  src,
+  className,
+  fallback,
+}: {
+  src: string;
+  className?: string;
+  fallback: ReactNode;
+}) {
   const [failed, setFailed] = useState(false);
+  const [loaded, setLoaded] = useState(false);
   const ref = useRef<HTMLImageElement>(null);
 
   useEffect(() => {
     const img = ref.current;
-    if (img?.complete && img.naturalWidth === 0) setFailed(true);
+    if (!img?.complete) return;
+    if (img.naturalWidth === 0) setFailed(true);
+    else setLoaded(true);
   }, []);
 
-  if (failed) {
-    return (
-      <div
-        aria-hidden="true"
-        data-testid="cover-placeholder"
-        className={`${styles.media} ${styles.placeholder}`}
-        data-card-media=""
-      >
-        <span className={styles.initial}>{initial}</span>
-      </div>
-    );
-  }
+  if (failed) return fallback;
 
   return (
     // İmzalı URL kısa ömürlü ve dış kaynaklı: next/image optimizasyonu kullanılmaz.
@@ -39,8 +38,11 @@ export function CoverImage({ src, initial }: { src: string; initial: string }) {
       src={src}
       alt=""
       loading="lazy"
-      className={styles.media}
+      decoding="async"
+      className={className}
       data-card-media=""
+      data-loaded={loaded}
+      onLoad={() => setLoaded(true)}
       onError={() => setFailed(true)}
     />
   );

@@ -1,22 +1,40 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/shared/ui/Button";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
 import layout from "@/shared/ui/layout.module.css";
-import { hasActiveFilters, pageHref, selectionKey, withoutSearchAndFilters } from "../filters";
+import {
+  DEFAULT_SORT,
+  hasActiveFilters,
+  pageHref,
+  selectionKey,
+  withoutSearchAndFilters,
+} from "../filters";
 import { load_showcase_grid, type ShowcaseGridData } from "../grid-actions";
 import { ShowcaseNavigation } from "../safe-navigation";
 import { ActiveFilters } from "./ActiveFilters";
-import { PRODUCTS_ANCHOR } from "./CategoryPanel";
+import { PRODUCTS_ANCHOR } from "@/shared/ui/category-href";
 import { ProductGridView } from "./ProductGridView";
 import { ShowcaseFilters } from "./ShowcaseFilters";
+import { ShowcaseHero } from "./ShowcaseHero";
+import styles from "./ProductGridContent.module.css";
 
 type Navigation = { href: string; push: boolean; scroll: boolean };
 
+const ALL_TITLE = "Tüm ürünler";
 const CONNECTION_ERROR = "Bağlantı kesildi. Seçiminiz uygulanamadı.";
+/** Kategori sayfasının karuselinde en yeni bu kadar ürün döner. */
+const CATEGORY_HERO_SIZE = 5;
 
-export function ProductGridContent({ initial }: { initial: ShowcaseGridData }) {
+export function ProductGridContent({
+  initial,
+  intro,
+}: {
+  initial: ShowcaseGridData;
+  /** Yalnızca aramasız, filtresiz ilk sayfada, listenin üstünde görünür. */
+  intro?: ReactNode;
+}) {
   const [loaded, set_loaded] = useState<{
     initial: ShowcaseGridData;
     data: ShowcaseGridData;
@@ -109,7 +127,24 @@ export function ProductGridContent({ initial }: { initial: ShowcaseGridData }) {
     ? `“${query.q}” için sonuçlar`
     : hasActiveFilters(query)
       ? "Filtrelenmiş ürünler"
-      : "Tüm ürünler";
+      : ALL_TITLE;
+  const show_intro = query.page === 1 && query.q === "" && !hasActiveFilters(query);
+  // Kategori sayfası (DESIGN.md · Kategori sayfası): tek kategori seçiliyse vitrin gibi açılır.
+  const category =
+    query.q === "" && query.category.length === 1
+      ? options.category?.find((option) => option.value === query.category[0])
+      : undefined;
+  const categoryLabels = new Map(
+    (options.category ?? []).map((option) => [option.value, option.label]),
+  );
+  // Karusel en yeni ürünlerdir: yalnız ilk sayfada ve "En Yeni" sıralamasında sonuçtan alınır.
+  const hero =
+    category && query.page === 1 && query.sort === DEFAULT_SORT && result.ok
+      ? result.data.products.slice(0, CATEGORY_HERO_SIZE).map((product) => ({
+          ...product,
+          cover: covers.get(product.id) ?? null,
+        }))
+      : [];
   const pages = {
     page: query.page,
     previousHref: query.page > 1 ? pageHref(query, query.page - 1) : null,
@@ -118,41 +153,66 @@ export function ProductGridContent({ initial }: { initial: ShowcaseGridData }) {
   };
 
   return (
-    <section
-      id={PRODUCTS_ANCHOR}
-      aria-labelledby="showcase-results-title"
-      className={layout.stack}
-      data-showcase-content
-    >
-      <h2 id="showcase-results-title">{resultsTitle}</h2>
-      <ShowcaseNavigation.Provider value={navigate}>
-        {message && (
-          <div className={layout.stack}>
-            <ErrorMessage message={message} />
-            <div>
-              <Button variant="secondary" disabled={pending} onClick={retry}>
-                {pending ? "Yükleniyor…" : "Yeniden Dene"}
-              </Button>
+    <>
+      {show_intro ? intro : null}
+      <section
+        id={PRODUCTS_ANCHOR}
+        aria-labelledby="showcase-results-title"
+        className={styles.section}
+        data-showcase-content
+      >
+        <div className={styles.head}>
+          {/* "Tüm ürünler" başlığı yalnız ekran okuyucu içindir; arama ve filtre başlığı görünür. */}
+          <h2
+            id="showcase-results-title"
+            className={
+              category
+                ? `${styles.title} ${styles.category_title}`
+                : resultsTitle === ALL_TITLE
+                  ? "visually_hidden"
+                  : styles.title
+            }
+          >
+            {category ? category.label : resultsTitle}
+          </h2>
+        </div>
+        {hero.length > 0 ? <ShowcaseHero key={category?.value} products={hero} /> : null}
+        <ShowcaseNavigation.Provider value={navigate}>
+          {message && (
+            <div className={layout.stack}>
+              <ErrorMessage message={message} />
+              <div>
+                <Button variant="secondary" disabled={pending} onClick={retry}>
+                  {pending ? "Yükleniyor…" : "Yeniden Dene"}
+                </Button>
+              </div>
             </div>
-          </div>
-        )}
-        <ShowcaseFilters
-          key={history_revision + ":" + selectionKey(query)}
-          options={options}
-          query={query}
-        />
-        <ActiveFilters options={options} query={query} />
-        {(result.ok || !message) && (
-          <ProductGridView
-            result={result}
-            pages={pages}
-            filtered={hasActiveFilters(query)}
-            searched={query.q !== ""}
-            resetHref={withoutSearchAndFilters(query)}
-            covers={covers}
-          />
-        )}
-      </ShowcaseNavigation.Provider>
-    </section>
+          )}
+          {/* Kategori sayfasında filtre satırı yoktur; kategoriler kenar çubuğundan seçilir. */}
+          {category ? null : (
+            <>
+              <ShowcaseFilters
+                key={history_revision + ":" + selectionKey(query)}
+                options={options}
+                query={query}
+                periodOnly
+              />
+              <ActiveFilters options={options} query={query} />
+            </>
+          )}
+          {(result.ok || !message) && (
+            <ProductGridView
+              result={result}
+              pages={pages}
+              filtered={hasActiveFilters(query)}
+              searched={query.q !== ""}
+              resetHref={withoutSearchAndFilters(query)}
+              covers={covers}
+              categoryLabels={categoryLabels}
+            />
+          )}
+        </ShowcaseNavigation.Provider>
+      </section>
+    </>
   );
 }

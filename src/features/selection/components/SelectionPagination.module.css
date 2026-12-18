@@ -1,0 +1,13 @@
+/* Sayfa gezinmesi: vitrindeki Pagination ile aynı görünüm. */
+.nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+}
+
+.page {
+  font-size: var(--text-small);
+  color: var(--color-text-muted);
+}

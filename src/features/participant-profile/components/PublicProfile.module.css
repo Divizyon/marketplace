@@ -1,0 +1,232 @@
+/* Katılımcı profili (T-111): avatarlı baş, segment sekmeler, kıl çizgisiyle ayrılan bölümler. */
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  min-width: 0;
+}
+
+/* ---------- Baş ---------- */
+.header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  min-width: 0;
+  padding-bottom: var(--space-2);
+}
+
+.avatar {
+  display: flex;
+  flex: none;
+  animation: pop 560ms var(--ease-drawer) both;
+}
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: scale(0.88);
+  }
+}
+
+.identity {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  animation: rise 560ms var(--ease) 80ms both;
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+.name {
+  margin: 0;
+  font-size: var(--text-h1);
+  letter-spacing: -0.035em;
+  overflow-wrap: anywhere;
+}
+
+.headline {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-lead);
+  font-weight: 600;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.bio {
+  max-width: 62ch;
+  margin: 0;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.tabs {
+  animation: rise 480ms var(--ease) 140ms both;
+}
+
+/* ---------- Bölümler ---------- */
+.body {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  animation: rise 520ms var(--ease) 160ms both;
+}
+.body > section {
+  padding: var(--space-6) 0;
+  border-top: 1px solid var(--color-hairline);
+}
+.body > section:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+.body > section > h2,
+.body > section > div > h2 {
+  font-size: var(--text-h2);
+}
+
+/* Ürünler: uygulama satırları, ikondan sonra başlayan kıl çizgisi (vitrin ızgarası). */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  column-gap: var(--space-8);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.grid > .item {
+  position: relative;
+  padding-bottom: var(--space-2);
+}
+.grid > .item::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 80px;
+  border-bottom: 1px solid var(--color-hairline);
+}
+
+.item {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* Rol ve "Arşiv": satırın metin sütunu hizasında. */
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-1);
+  padding-left: 80px;
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+  font-weight: 600;
+}
+
+/* Öne çıkanlar: vitrin büyük kartları; ürün sayısına göre sütun. */
+.featured {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.featured[data-count="1"] {
+  grid-template-columns: minmax(0, 420px);
+}
+.featured[data-count="2"] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.featured > .item {
+  gap: var(--space-2);
+}
+.featured .meta {
+  padding-left: var(--space-2);
+}
+
+/* "Ürünler" başlığı; filtre etkinken yanında özet ve "Filtreyi temizle", sığmazsa alta kayar. */
+.products_head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2) var(--space-4);
+}
+.products_head h2 {
+  font-size: var(--text-h2);
+}
+
+.filter_summary {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+  font-weight: 600;
+}
+
+/* Boş sonuç: tek cümle ve yanında "Filtreyi temizle". */
+.empty {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+@media (max-width: 680px) {
+  .header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-4);
+  }
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .grid > .item::after {
+    left: 76px;
+  }
+  .meta {
+    padding-left: 76px;
+  }
+  /* Öne çıkanlar mobilde yatay kayan raf. */
+  .featured,
+  .featured[data-count] {
+    display: flex;
+    gap: var(--space-3);
+    margin: 0 calc(-1 * var(--page-x));
+    padding: 0 var(--page-x) var(--space-2);
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scroll-padding: 0 var(--page-x);
+    scrollbar-width: none;
+  }
+  .featured::-webkit-scrollbar {
+    display: none;
+  }
+  .featured > .item {
+    flex: 0 0 86%;
+    scroll-snap-align: start;
+  }
+  .featured[data-count="1"] > .item {
+    flex-basis: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .avatar,
+  .identity,
+  .tabs,
+  .body {
+    animation-name: fade;
+  }
+  @keyframes fade {
+    from {
+      opacity: 0;
+    }
+  }
+}

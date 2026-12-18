@@ -13,6 +13,7 @@ const options: FilterOptions = {
   source: [{ value: "hackathon", label: "Hackathon" }],
   technology: [{ value: "next_js", label: "Next.js" }],
   sprint: [{ value: "12", label: "Sprint 3" }],
+  period: [{ value: "00000000-0000-4000-8000-0000000000a1", label: "2026", count: 3 }],
 };
 
 const empty: ShowcaseQuery = {
@@ -23,6 +24,7 @@ const empty: ShowcaseQuery = {
   source: [],
   technology: [],
   sprint: [],
+  period: [],
   sort: "newest",
   page: 1,
 };
@@ -77,6 +79,20 @@ describe("ActiveFilters (AC-3.4.1-02)", () => {
     expect(
       screen.getByRole("link", { name: "Sprint: Sprint 3 filtresini kaldır" }),
     ).toHaveAttribute("href", "/?source=hackathon");
+  });
+
+  it("dönem seçimini dönem adıyla gösterir; etiket yalnızca onu kaldırır (T-095)", () => {
+    render(
+      <ActiveFilters
+        options={options}
+        query={{ ...empty, category: ["web"], period: ["00000000-0000-4000-8000-0000000000a1"] }}
+      />,
+    );
+
+    expect(screen.getByRole("link", { name: "Dönem: 2026 filtresini kaldır" })).toHaveAttribute(
+      "href",
+      "/?category=web",
+    );
   });
 
   it("Filtreleri Temizle tüm filtreleri kaldırır, sıralamayı korur", () => {

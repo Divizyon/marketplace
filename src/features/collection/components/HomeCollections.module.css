@@ -1,0 +1,252 @@
+/* Vitrin üstü: solda karusel, sağda öne çıkan koleksiyonun dikey kartı (DESIGN.md · Vitrin). */
+.top {
+  --hero-h: 460px;
+  display: grid;
+  grid-template-columns: minmax(0, 2.35fr) minmax(280px, 1fr);
+  gap: var(--space-4);
+  min-width: 0;
+}
+.top > :only-child {
+  grid-column: 1 / -1;
+}
+
+/* Öne çıkan koleksiyon: dikey hikâye kartı (DESIGN.md · Hikâye kartı). */
+.story {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: var(--hero-h);
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  background: var(--color-card);
+  box-shadow: var(--shadow-card);
+  color: var(--color-text);
+  animation: story-in 700ms var(--ease) 90ms both;
+}
+@keyframes story-in {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.985);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .story {
+    animation-name: fade;
+  }
+  @keyframes fade {
+    from {
+      opacity: 0;
+    }
+  }
+}
+
+.hero {
+  position: relative;
+  display: block;
+  flex: 1;
+  min-height: 280px;
+  overflow: hidden;
+  color: #fff;
+  text-decoration: none;
+  isolation: isolate;
+}
+.hero:focus-visible {
+  outline-offset: -4px;
+}
+.hero_cover {
+  position: absolute;
+  inset: 0;
+  transition: transform 900ms var(--ease);
+}
+@media (hover: hover) and (pointer: fine) {
+  .hero:hover .hero_cover {
+    transform: scale(1.03);
+  }
+  .hero:hover .hero_action {
+    gap: var(--space-2);
+  }
+}
+.hero_shade {
+  position: absolute;
+  inset: 30% 0 0;
+  background: linear-gradient(to top, rgb(0 0 0 / 0.78), rgb(0 0 0 / 0.3) 55%, transparent);
+}
+
+.hero_text {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  max-width: 720px;
+  padding: var(--space-6);
+}
+
+.flag {
+  padding: 2px var(--space-3);
+  border-radius: var(--radius-full);
+  background: var(--color-accent);
+  color: #000;
+  font-size: var(--text-caption);
+  font-weight: 800;
+}
+
+.hero_title {
+  font-size: clamp(26px, 2.6vw, 34px);
+  letter-spacing: -0.035em;
+  line-height: 1;
+  overflow-wrap: anywhere;
+}
+
+.hero_description {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  max-width: 60ch;
+  font-size: var(--text-lead);
+  opacity: 0.9;
+}
+
+.hero_action {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-top: var(--space-2);
+  font-weight: 800;
+  transition: gap var(--duration-base) var(--ease);
+}
+
+/* Kartın altındaki ürün satırları: küçük ikon, ad, kategori. */
+.products {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: var(--space-2);
+  list-style: none;
+}
+.product {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2);
+  border-radius: var(--radius-sm);
+  color: inherit;
+  text-decoration: none;
+  transition:
+    background-color var(--duration-fast) var(--ease),
+    transform var(--duration-fast) var(--ease);
+}
+.product:active {
+  transform: scale(0.97);
+}
+@media (hover: hover) and (pointer: fine) {
+  .product:hover {
+    background: var(--color-pressed);
+  }
+}
+.product_text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.product_name {
+  overflow: hidden;
+  font-family: var(--font-display);
+  font-weight: 800;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.product_category {
+  overflow: hidden;
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Koleksiyon rafı. */
+.shelf {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+.shelf_header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+.shelf_link {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: inherit;
+  text-decoration: none;
+}
+.shelf_link svg {
+  color: var(--color-text-muted);
+  transition: transform var(--duration-fast) var(--ease);
+}
+@media (hover: hover) and (pointer: fine) {
+  .shelf_link:hover svg {
+    transform: translateX(3px);
+  }
+}
+
+.strip {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: calc((100% - 3 * var(--space-4)) / 4);
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0 0 var(--space-2);
+  list-style: none;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+.strip::-webkit-scrollbar {
+  display: none;
+}
+.strip > li {
+  scroll-snap-align: start;
+  min-width: 0;
+}
+
+@media (max-width: 960px) {
+  .top {
+    --hero-h: 400px;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .story {
+    min-height: 0;
+  }
+}
+
+@media (max-width: 680px) {
+  .top {
+    --hero-h: 380px;
+  }
+  .hero {
+    min-height: 300px;
+  }
+  .hero_text {
+    padding: var(--space-5);
+  }
+  .story {
+    margin: 0 calc(-1 * var(--space-1));
+  }
+  .strip {
+    grid-auto-columns: 62%;
+    gap: var(--space-3);
+    margin: 0 calc(-1 * var(--page-x));
+    padding: 0 var(--page-x) var(--space-2);
+    scroll-padding: 0 var(--page-x);
+    scrollbar-width: none;
+  }
+}

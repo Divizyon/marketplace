@@ -1,0 +1,81 @@
+import Link from "next/link";
+import { buttonClass } from "@/shared/ui/Button";
+import { CHARTS, type Catalog, type ChartKey, rankChart } from "../catalog";
+import { TopChart } from "./TopChart";
+import { chartHref } from "../top-chart-href";
+import { TopChartControls } from "./TopChartControls";
+import styles from "./TopChart.module.css";
+
+/** Dar ekranda segmentte görünen kısa ad. */
+const SHORT: Record<ChartKey, string> = {
+  yeni: "Yeni",
+  secilen: "Gözde",
+  guncel: "Güncel",
+  bakilan: "Bakılan",
+};
+
+const CHART_OPTIONS = (Object.keys(CHARTS) as ChartKey[]).map((key) => ({
+  key,
+  label: CHARTS[key],
+  short: SHORT[key],
+}));
+
+/** Listenin ne olduğunu söyleyen tek cümle (sayfa açıklaması). */
+export const CHART_LEADS: Record<ChartKey, string> = {
+  yeni: "En son yayımlanan ürünler, yeniden eskiye.",
+  secilen: "Herkese açık koleksiyonlarda en çok yer alan ürünler.",
+  guncel: "Ekiplerin en son güncellediği ürünler.",
+  bakilan:
+    "Son 30 günde en çok görüntülenen ürünler. Bir vitrin önerisidir, puan ya da ödül değildir.",
+};
+
+/** Seçilen liste için kontroller + sıra ya da boş durum. Sayfa ve önizleme ortak kullanır. */
+export function TopChartView({
+  catalog,
+  chart,
+  category,
+  covers,
+  base = "/top",
+}: {
+  base?: string;
+  catalog: Catalog;
+  chart: ChartKey;
+  category?: string;
+  covers: ReadonlyMap<string, string | null>;
+}) {
+  const ranked = rankChart(catalog.products, chart, category);
+  const categories = catalog.categories.filter((c) => c.count > 0);
+  return (
+    <>
+      <TopChartControls
+        charts={CHART_OPTIONS}
+        chart={chart}
+        categories={categories}
+        category={category}
+        base={base}
+      />
+      {ranked.length > 0 ? (
+        <TopChart products={ranked} chart={chart} covers={covers} />
+      ) : (
+        <div className={styles.empty} role="status">
+          <strong>Bu listede henüz ürün yok</strong>
+          <p>
+            {chart === "secilen"
+              ? "Ürünler herkese açık bir koleksiyona eklendikçe burada sıralanır."
+              : chart === "bakilan"
+                ? "Ürün sayfaları görüntülendikçe burada sıralanır."
+                : "Bu kategoride vitrinde yayında ürün bulunmuyor."}
+          </p>
+          {category ? (
+            <Link
+              href={chartHref(chart, undefined, base)}
+              className={buttonClass({ variant: "secondary" })}
+            >
+              Tüm kategorileri göster
+            </Link>
+          ) : null}
+        </div>
+      )}
+    </>
+  );
+}

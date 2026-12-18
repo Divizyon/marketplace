@@ -107,7 +107,7 @@ export function toRevisionValues(
     summary: draft.summary,
     description: draft.description,
     category: draft.category,
-    platform: draft.platform,
+    platforms: draft.platforms,
     source: draft.source,
     sprint_id: draft.sprint_id,
     partner_id: draft.partner_id,

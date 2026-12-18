@@ -1,0 +1,37 @@
+.title {
+  font-size: var(--text-h2);
+}
+/* Zaman çizelgesi: solda kenarlık renginde çizgi, her dönemde vurgu renginde nokta. */
+.timeline {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.timeline > li {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: 0 0 var(--space-6) var(--space-6);
+  border-left: 2px solid var(--color-hairline);
+}
+.timeline > li:last-child {
+  padding-bottom: 0;
+}
+.timeline > li::before {
+  content: "";
+  position: absolute;
+  top: var(--space-1);
+  left: calc(var(--space-3) / -2 - 1px);
+  width: var(--space-3);
+  height: var(--space-3);
+  background: var(--color-accent);
+  border-radius: var(--radius-full);
+  box-shadow: 0 0 0 4px var(--color-tint);
+}
+.timeline strong {
+  font-family: var(--font-display);
+  font-size: var(--text-h3);
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}

@@ -1,0 +1,68 @@
+/* Profil sekmeleri (T-112): segment kontrolü (DESIGN.md · Segment kontrolü); seçenekler bağlantı
+   olduğu için seçili durum `aria-current="page"`. Seçili zemin motion `layoutId` ile kayar. */
+.tabs {
+  display: flex;
+  gap: 2px;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  background: var(--color-fill);
+  border-radius: var(--radius-full);
+}
+
+.item {
+  display: flex;
+}
+
+.tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 var(--space-5);
+  border-radius: var(--radius-full);
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+  transition:
+    color var(--duration-base) var(--ease),
+    transform var(--duration-fast) var(--ease);
+}
+.tab:focus-visible {
+  outline-offset: -2px;
+}
+.tab:active {
+  transform: scale(0.97);
+}
+@media (hover: hover) and (pointer: fine) {
+  .tab:hover {
+    color: var(--color-text);
+  }
+}
+.tab[aria-current="page"] {
+  color: var(--color-text);
+}
+
+.indicator {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--color-card);
+  box-shadow:
+    0 1px 3px rgb(0 0 0 / 0.12),
+    inset 0 0 0 1px var(--color-hairline);
+}
+
+.label {
+  position: relative;
+}
+
+@media (max-width: 680px) {
+  .tab {
+    min-height: 44px;
+  }
+}

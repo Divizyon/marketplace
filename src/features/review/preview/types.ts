@@ -52,12 +52,17 @@ export type PreviewContent = {
   category: string | null;
   support_email: string | null;
   video_url: string | null;
-  /** `platforms.label`; platform yoksa ya da okunamadıysa `null` (satır çizilmez). */
-  platform_label: string | null;
+  /** `platforms.label`, sözlük sırasıyla; platform yoksa ya da okunamadıysa boş (satır çizilmez). */
+  platform_labels: string[];
   /** `partners.name`; partner yoksa ya da okunamadıysa `null` (satır çizilmez). */
   partner_name: string | null;
   /** `sources.label`; kaynak yoksa ya da okunamadıysa `null` (satır çizilmez). */
   source_label: string | null;
+  /**
+   * Sprint etiketi (`shared/sprints` · `withSprintLabels`); kaynak `'sprint_case'` değilse, sprint
+   * yoksa ya da liste okunamadıysa `null` (satır çizilmez).
+   */
+  sprint_name: string | null;
   /**
    * `technologies.label`, sözlükteki sırayla; sözlükte olmayan kod atlanır. Teknoloji yoksa ya da
    * sözlük okunamadıysa boş (bölüm çizilmez).

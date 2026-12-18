@@ -1,0 +1,166 @@
+/*
+ * Koleksiyon içi arama ve filtre (DESIGN.md · Süzgeç çubuğu). Görünüm vitrin süzgeciyle aynı;
+ * feature'lar arası import yasak olduğu için stil burada ayrıca tutulur.
+ */
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.form[aria-busy="true"] .search {
+  opacity: 0.7;
+}
+
+.form .search {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-2);
+  transition: opacity var(--duration-fast) var(--ease);
+}
+.search > input {
+  flex: 1;
+  min-width: 0;
+  max-width: 420px;
+  border-radius: var(--radius-full) !important;
+  padding-inline: var(--space-5) !important;
+}
+
+.filters {
+  min-width: 0;
+}
+.summary {
+  width: max-content;
+  list-style: none;
+}
+.summary::-webkit-details-marker {
+  display: none;
+}
+.filters[open] > .summary {
+  background: var(--color-text);
+  color: var(--color-bg);
+}
+
+/* Açılan panel: kart zemini, yüzen gölge, yukarıdan hafifçe iner. */
+.bar {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: var(--space-5) var(--space-6);
+  margin-top: var(--space-3);
+  padding: var(--space-5);
+  background: var(--color-card);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-popover);
+  transform-origin: 0 0;
+  transition:
+    opacity var(--duration-base) var(--ease),
+    transform var(--duration-base) var(--ease);
+  @starting-style {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.98);
+  }
+}
+.bar > .group {
+  min-width: 0;
+}
+.group > legend {
+  margin-bottom: var(--space-2);
+  font-size: var(--text-body);
+  font-weight: 800;
+}
+.options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* Onay kutusu görünmez ama hapın tamamını kaplar; seçili hap amber ve ✓ işaretli. */
+.chip {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 36px;
+  padding: 0 var(--space-4);
+  background: var(--color-fill);
+  border-radius: var(--radius-full);
+  color: var(--color-text);
+  font-size: var(--text-small);
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  transition:
+    background-color var(--duration-fast) var(--ease),
+    color var(--duration-fast) var(--ease),
+    transform var(--duration-fast) var(--ease);
+}
+.chip input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+@media (hover: hover) and (pointer: fine) {
+  .chip:hover {
+    background: color-mix(in srgb, var(--color-text) 12%, var(--color-fill));
+  }
+}
+.chip:active {
+  transform: scale(0.96);
+}
+.chip:has(input:checked) {
+  background: var(--color-accent);
+  color: var(--color-on-primary);
+}
+.chip:has(input:checked)::before {
+  content: "";
+  width: 12px;
+  height: 7px;
+  margin-top: -3px;
+  border-left: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(-45deg);
+}
+.chip:has(input:focus-visible) {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 3px;
+}
+
+/* Kaldırılabilir etiket. */
+.active {
+  min-height: 32px;
+  padding: 0 var(--space-3);
+  text-decoration: none;
+  transition: transform var(--duration-fast) var(--ease);
+}
+.active:active {
+  transform: scale(0.96);
+}
+@media (hover: hover) and (pointer: fine) {
+  .active:hover {
+    color: var(--color-text);
+    background: color-mix(in srgb, var(--color-text) 12%, var(--color-fill));
+  }
+}
+
+@media (max-width: 680px) {
+  .search > input {
+    max-width: none;
+    font-size: 16px;
+  }
+  .bar {
+    grid-template-columns: minmax(0, 1fr);
+    padding: var(--space-4);
+  }
+  .options {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    margin: 0 calc(-1 * var(--space-4));
+    padding: 2px var(--space-4);
+    scrollbar-width: none;
+  }
+}

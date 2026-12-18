@@ -1,0 +1,76 @@
+/* Koleksiyon özet şeridi (T-132 · DESIGN.md · Bilgi şeridi): küçük etiket, büyük değer, kıl çizgiler. */
+.summary {
+  display: grid;
+  grid-template-columns: auto repeat(3, minmax(0, 1fr));
+  margin: 0;
+  padding: var(--space-5) 0;
+  border-top: 1px solid var(--color-hairline);
+  border-bottom: 1px solid var(--color-hairline);
+}
+.group {
+  composes: stack_tight from "@/shared/ui/layout.module.css";
+  padding: 0 var(--space-5);
+  animation: rise 480ms var(--ease) both;
+}
+.group:first-child {
+  padding-left: 0;
+}
+.group + .group {
+  border-left: 1px solid var(--color-hairline);
+}
+.group:nth-child(2) {
+  animation-delay: 45ms;
+}
+.group:nth-child(3) {
+  animation-delay: 80ms;
+}
+.group:nth-child(4) {
+  animation-delay: 105ms;
+}
+.group dt {
+  font-size: var(--text-caption);
+  font-weight: 700;
+  color: var(--color-text-muted);
+}
+.group dd {
+  margin: 0;
+}
+.total {
+  font-family: var(--font-display);
+  font-size: 34px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .group {
+    animation-name: fade;
+  }
+  @keyframes fade {
+    from {
+      opacity: 0;
+    }
+  }
+}
+
+@media (max-width: 900px) {
+  .summary {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-4);
+  }
+  .group {
+    padding: 0;
+  }
+  .group + .group {
+    padding-top: var(--space-4);
+    border-left: 0;
+    border-top: 1px solid var(--color-hairline);
+  }
+}

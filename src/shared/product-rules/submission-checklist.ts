@@ -32,7 +32,7 @@ const REQUIRED_FIELDS = [
   "summary",
   "description",
   "category",
-  "platform",
+  "platforms",
   "source",
   "slug",
 ] as const satisfies readonly (keyof ProductDraft)[];
@@ -51,7 +51,7 @@ const FIELD_LABELS: Record<ChecklistField, string> = {
   summary: "Özet",
   description: "Açıklama",
   category: "Kategori",
-  platform: "Platform",
+  platforms: "Platform",
   source: "Kaynak",
   slug: "Sayfa adresi",
   partner_id: "Partner",
@@ -147,12 +147,21 @@ export function missingRoleMessage(count: number): string {
  * slug uzunluğu); üst sınır ve slug biçimi taslak kuralıdır ama canlı listede de gösterilir: kaydı
  * zaten engeller.
  */
-function checkField(field: ChecklistField, raw: string | null): ChecklistItem {
-  const value = raw === null ? "" : normalizeText(raw);
+function checkField(field: ChecklistField, raw: string | null | undefined): ChecklistItem {
+  const value = raw == null ? "" : normalizeText(raw);
   const base = { id: field, label: FIELD_LABELS[field], target: { kind: "field", field } } as const;
-  if (!value) return { ...base, state: "missing", message: `${FIELD_LABELS[field]} zorunludur.` };
+  if (!value) {
+    return {
+      ...base,
+      state: "missing",
+      message:
+        field === "platforms" ? "En az bir platform seçin." : `${FIELD_LABELS[field]} zorunludur.`,
+    };
+  }
 
-  const draft = { [field]: value } as Partial<ProductDraft> as ProductDraft;
+  const draft = (
+    field === "platforms" ? { platforms: value.split(",").filter(Boolean) } : { [field]: value }
+  ) as Partial<ProductDraft> as ProductDraft;
   let message = checkProductSubmission(draft)[field] ?? null;
   if (!message && field in PRODUCT_TEXT_LIMITS) {
     const { max } = PRODUCT_TEXT_LIMITS[field as keyof typeof PRODUCT_TEXT_LIMITS];

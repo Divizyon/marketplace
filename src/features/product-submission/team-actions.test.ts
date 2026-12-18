@@ -12,6 +12,15 @@ const redirect = vi.fn((path: string) => {
 });
 vi.mock("next/navigation", () => ({ redirect: (p: string) => redirect(p) }));
 
+// after() görevleri toplanır; testte elle çalıştırılır.
+const afterTasks: (() => unknown)[] = [];
+vi.mock("next/server", () => ({ after: (task: () => unknown) => afterTasks.push(task) }));
+
+const notify_ownership_transfer = vi.fn();
+vi.mock("./transfer-notify", () => ({
+  notify_ownership_transfer: (e: unknown) => notify_ownership_transfer(e),
+}));
+
 const requireUser = vi.fn();
 vi.mock("@/lib/auth/session", () => ({ requireUser: (...a: unknown[]) => requireUser(...a) }));
 
@@ -83,6 +92,7 @@ function form(values: Record<string, string>) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  afterTasks.length = 0;
   vi.spyOn(console, "error").mockImplementation(() => {});
   rpcResults = {};
   memberRow = { is_owner: false };
@@ -312,6 +322,30 @@ describe("transferProductOwnership", () => {
       expect(revalidatePath).not.toHaveBeenCalled();
     },
   );
+
+  it("başarılı devirden sonra yeni sahibe bildirim, yanıttan sonra gönderilir (AC-1.7.2-03)", async () => {
+    rpcResults.transfer_product_ownership = { data: true };
+    await transferProductOwnership(PRODUCT_ID, INITIAL, form({ user_id: USER_B }));
+    // Yanıttan önce gönderilmez.
+    expect(notify_ownership_transfer).not.toHaveBeenCalled();
+    expect(afterTasks).toHaveLength(1);
+    await afterTasks[0]();
+    expect(notify_ownership_transfer).toHaveBeenCalledWith({
+      product_id: PRODUCT_ID,
+      new_owner_id: USER_B,
+      actor_id: USER_A,
+    });
+  });
+
+  it.each([
+    ["false", { data: false }],
+    ["hata", { error: { code: "P0001", message: "iç hata" } }],
+  ])("devir uygulanmazsa (%s) bildirim kurulmaz", async (_label, outcome) => {
+    rpcResults.transfer_product_ownership = outcome;
+    await transferProductOwnership(PRODUCT_ID, INITIAL, form({ user_id: USER_B }));
+    expect(afterTasks).toHaveLength(0);
+    expect(notify_ownership_transfer).not.toHaveBeenCalled();
+  });
 
   it("veritabanı yetki hatası (42501) anlaşılır mesaja çevrilir", async () => {
     rpcResults.transfer_product_ownership = { error: { code: "42501", message: "denied" } };

@@ -9,7 +9,7 @@
 .bar {
   composes: skeleton from "./layout.module.css";
   height: var(--space-8);
-  animation: pulse 1.4s ease-in-out infinite;
+  animation: pulse 1.6s var(--ease-in-out) infinite;
 }
 
 .bar_short {
@@ -17,6 +17,11 @@
   width: 60%;
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .bar {
+    animation: none;
+  }
+}
 @keyframes pulse {
   50% {
     opacity: 0.55;

@@ -1,0 +1,61 @@
+/*
+ * "Birlikte çalıştıkları" (T-113): ürün sayfasındaki ekip satırı kalıbı (avatar, ad, alt satır);
+ * satırın tamamı profile giden bağlantıdır. Geniş ekranda auto-fill sütunlar, dar ekranda tek sütun.
+ */
+.section {
+  composes: stack from "@/shared/ui/layout.module.css";
+}
+
+.list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: var(--space-1) var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 60px;
+  height: 100%;
+  padding: var(--space-2);
+  border-radius: var(--radius);
+  color: var(--color-text);
+  text-decoration: none;
+  transition:
+    background-color var(--duration-fast) var(--ease),
+    transform var(--duration-fast) var(--ease);
+}
+@media (hover: hover) and (pointer: fine) {
+  .card:hover {
+    background: var(--color-pressed);
+  }
+}
+.card:active {
+  transform: scale(0.98);
+}
+
+.text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.name {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.count {
+  font-size: var(--text-caption);
+  color: var(--color-text-muted);
+}
+
+@media (max-width: 680px) {
+  .list {
+    grid-template-columns: 1fr;
+  }
+}

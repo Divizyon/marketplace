@@ -1,0 +1,367 @@
+/* Top listeler (DESIGN.md · Top listeler): segment + süzgeç, altında numaralı sıra. */
+
+/* ---------- Üst satır ---------- */
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-4);
+}
+
+.segments {
+  display: inline-flex;
+  gap: 2px;
+  max-width: 100%;
+  padding: 3px;
+  overflow-x: auto;
+  border-radius: var(--radius-full);
+  background: var(--color-fill);
+  scrollbar-width: none;
+}
+.segments::-webkit-scrollbar {
+  display: none;
+}
+
+.segment {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  min-height: 40px;
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-full);
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+  transition:
+    color var(--duration-base) var(--ease),
+    transform var(--duration-fast) var(--ease);
+}
+.segment:focus-visible {
+  outline-offset: -2px;
+}
+.segment:active {
+  transform: scale(0.96);
+}
+@media (hover: hover) and (pointer: fine) {
+  .segment:hover {
+    color: var(--color-text);
+  }
+}
+.segment[aria-current="page"] {
+  color: var(--color-text);
+}
+/* Seçili parçanın zemini (motion layoutId ile kayar). */
+.segment_bg {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--color-card);
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 0.12),
+    inset 0 0 0 1px var(--color-hairline);
+}
+.segment_label,
+.segment_short {
+  position: relative;
+}
+.segment_short {
+  display: none;
+}
+
+.filter {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.select {
+  min-height: 44px;
+  max-width: 100%;
+  padding: 0 var(--space-10) 0 var(--space-4);
+  border: 0;
+  border-radius: var(--radius-full);
+  background-color: var(--color-fill);
+  /* Açılır ok: metin renginde küçük chevron. */
+  background-image:
+    linear-gradient(45deg, transparent 50%, currentColor 50%),
+    linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position:
+    calc(100% - 20px) 50%,
+    calc(100% - 15px) 50%;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
+  color: var(--color-text);
+  font-size: var(--text-small);
+  font-weight: 700;
+  appearance: none;
+  cursor: pointer;
+  transition: transform var(--duration-fast) var(--ease);
+}
+.select:active {
+  transform: scale(0.98);
+}
+
+.apply {
+  min-height: 44px;
+  padding: 0 var(--space-4);
+  border: 0;
+  border-radius: var(--radius-full);
+  background: var(--color-accent);
+  color: var(--color-on-primary);
+  font-weight: 800;
+}
+
+/* Yeni liste gelirken eski liste hafifçe solar (yalnız süzgeç değişiminde). */
+.controls[data-pending] + * {
+  opacity: 0.55;
+  transition: opacity var(--duration-base) var(--ease);
+}
+
+/* ---------- Liste ---------- */
+.list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(var(--rows, 10), auto);
+  grid-auto-flow: column;
+  column-gap: var(--space-10);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  min-width: 0;
+  animation: enter 380ms var(--ease) calc(var(--i, 0) * 24ms) both;
+}
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+.row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-3);
+  margin: 0 calc(-1 * var(--space-3));
+  border-radius: var(--radius);
+  color: var(--color-text);
+  text-decoration: none;
+  transition:
+    background-color var(--duration-fast) var(--ease),
+    transform var(--duration-fast) var(--ease);
+}
+/* Kıl çizgisi ikondan sonra başlar. */
+.row::after {
+  content: "";
+  position: absolute;
+  right: var(--space-3);
+  bottom: 0;
+  left: calc(var(--space-3) + 2.2ch + var(--space-4) + 64px + var(--space-4));
+  border-bottom: 1px solid var(--color-hairline);
+}
+.item:last-child .row::after {
+  display: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .row:hover {
+    background: var(--color-pressed);
+  }
+  .row:hover .get {
+    background: var(--color-accent);
+    color: var(--color-on-primary);
+  }
+}
+.row:active {
+  transform: scale(0.98);
+}
+
+.rank {
+  flex: none;
+  width: 2.2ch;
+  color: var(--color-text-muted);
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.rank[data-top] {
+  color: var(--color-accent-text);
+}
+
+.text {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+
+.name {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  font-family: var(--font-display);
+  font-size: var(--text-body);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.category,
+.detail {
+  overflow: hidden;
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.detail {
+  font-size: var(--text-caption);
+  font-variant-numeric: tabular-nums;
+}
+
+.get {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  min-width: 64px;
+  min-height: 30px;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-full);
+  background: var(--color-fill);
+  color: var(--color-accent-text);
+  font-size: var(--text-small);
+  font-weight: 800;
+  transition:
+    background-color var(--duration-fast) var(--ease),
+    color var(--duration-fast) var(--ease);
+}
+
+/* ---------- Boş durum ---------- */
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-8) var(--space-6);
+  border-radius: var(--radius-lg);
+  background: var(--color-fill);
+}
+.empty p {
+  max-width: 52ch;
+  color: var(--color-text-muted);
+}
+.empty strong {
+  font-family: var(--font-display);
+  font-size: var(--text-h3);
+}
+
+/* ---------- İskelet ---------- */
+.skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+.skeleton_controls {
+  width: min(100%, 460px);
+  height: 46px;
+  border-radius: var(--radius-full);
+  background: var(--color-fill);
+}
+.skeleton_row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-3) 0;
+}
+.skeleton_icon {
+  flex: none;
+  width: 64px;
+  height: 64px;
+  border-radius: var(--radius-icon);
+  background: var(--color-fill);
+}
+.skeleton_line {
+  width: 50%;
+  height: 14px;
+  border-radius: var(--radius-full);
+  background: var(--color-fill);
+}
+.skeleton > *,
+.skeleton_row {
+  animation: pulse 1.6s ease-in-out infinite;
+}
+@keyframes pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+@media (max-width: 900px) {
+  .list {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+    grid-auto-flow: row;
+  }
+}
+
+@media (max-width: 680px) {
+  .controls {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .segments {
+    width: 100%;
+  }
+  .segment {
+    flex: 1;
+    padding: 0 var(--space-3);
+  }
+  .segment_label {
+    display: none;
+  }
+  .segment_short {
+    display: inline;
+  }
+  .select {
+    width: 100%;
+  }
+  .row {
+    gap: var(--space-3);
+  }
+  .row::after {
+    left: calc(var(--space-3) + 2.2ch + var(--space-3) + 64px + var(--space-3));
+  }
+  .rank {
+    font-size: 17px;
+  }
+  .get {
+    min-width: 56px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton > *,
+  .skeleton_row {
+    animation: none;
+  }
+}
+
+/* Kenar çubuğu görünürken liste seçimi oradadır; segment yalnız mobilde. */
+@media (min-width: 681px) {
+  .segments {
+    display: none;
+  }
+}

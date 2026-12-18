@@ -20,7 +20,7 @@ const complete: ChecklistInput = {
     summary: "Yirmi karakterden uzun bir özet",
     description: "a".repeat(300),
     category: "web",
-    platform: "web",
+    platforms: "web",
     source: "program",
     slug: "ornek-urun",
     partner_id: null,

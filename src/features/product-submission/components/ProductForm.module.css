@@ -1,19 +1,130 @@
-/* Revizyonda alanları kilitleyen sarmalayıcı: görünmez, alanlar arası boşluk formla aynı. */
+/* Revizyonda alanları kilitleyen sarmalayıcı: görünmez, bölümler arası boşluk formla aynı. */
 .locked_fields {
   display: flex;
   flex-direction: column;
-  gap: var(--space-6);
+  gap: var(--space-5);
   min-width: 0;
   margin: 0;
   padding: 0;
   border: 0;
 }
+.locked_fields:disabled .card {
+  opacity: 0.7;
+}
+
+/* Bölüm kartı (operate modu): kart yüzeyi, kıl çizgisi, içinde alanlar. */
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  min-width: 0;
+  padding: var(--space-6);
+  background: var(--color-card);
+  border-radius: var(--radius-lg);
+  box-shadow:
+    inset 0 0 0 1px var(--color-hairline),
+    var(--shadow-card);
+}
+.card_title {
+  font-size: var(--text-h3);
+  letter-spacing: -0.015em;
+}
+
+/* Çoklu seçim (platform, teknoloji): onay kutulu hap; seçilince amber tint. */
+.card fieldset label:has(> input[type="checkbox"]) {
+  min-height: 44px;
+  padding: 0 var(--space-4) 0 var(--space-3);
+  background: var(--color-fill);
+  border-radius: var(--radius-full);
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast) var(--ease),
+    box-shadow var(--duration-fast) var(--ease),
+    transform var(--duration-fast) var(--ease);
+}
+.card fieldset label:has(> input[type="checkbox"]):active {
+  transform: scale(0.97);
+}
+.card fieldset label:has(> input[type="checkbox"]:checked) {
+  background: var(--color-tint);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-accent) 55%, transparent);
+  font-weight: 700;
+}
+.card fieldset label:has(> input:disabled) {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.card fieldset div:has(> label > input[type="checkbox"]) {
+  gap: var(--space-2);
+}
+
+/* Tek seçim (olgunluk): seçenek kartı; seçilen amber tint ve çerçeveyle yükselir. */
+.card fieldset div:has(> label > input[type="radio"]) {
+  padding: var(--space-1) var(--space-3) var(--space-2);
+  background: var(--color-fill);
+  border-radius: var(--radius-sm);
+  transition:
+    background-color var(--duration-fast) var(--ease),
+    box-shadow var(--duration-fast) var(--ease);
+}
+.card fieldset div:has(> label > input[type="radio"]:checked) {
+  background: var(--color-tint);
+  box-shadow: inset 0 0 0 1.5px var(--color-accent);
+}
+.card fieldset div:has(> label > input[type="radio"]) + div:has(> label > input[type="radio"]) {
+  margin-top: var(--space-2);
+}
+.card fieldset label:has(> input[type="radio"]) {
+  font-weight: 700;
+  cursor: pointer;
+}
+
 /* Açıklama önizlemesi: alanın yerinde, alan kutusu görünümünde. */
 .preview {
-  min-height: 44px;
-  padding: 10px 12px;
-  background: var(--color-card);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius);
+  min-height: 48px;
+  padding: 12px 14px;
+  background: var(--color-fill);
+  border-radius: var(--radius-sm);
   overflow-wrap: anywhere;
+}
+
+/*
+ * Kaydet çubuğu: formun altına yapışır, yüzen malzeme (bulanık yarı saydam). Mobilde sekme
+ * çubuğunun hemen üstünde, kenardan kenara.
+ */
+.action_bar {
+  position: sticky;
+  bottom: var(--space-4);
+  z-index: 5;
+  align-self: flex-start;
+  padding: var(--space-2);
+  background: var(--material-strong);
+  border-radius: var(--radius-full);
+  box-shadow:
+    inset 0 0 0 1px var(--color-hairline),
+    var(--shadow-card);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  backdrop-filter: blur(20px) saturate(180%);
+}
+@media (prefers-reduced-transparency: reduce) {
+  .action_bar {
+    background: var(--color-card);
+    backdrop-filter: none;
+  }
+}
+
+@media (max-width: 680px) {
+  .card {
+    gap: var(--space-5);
+    padding: var(--space-5) var(--space-4);
+    border-radius: var(--radius-mobile-card);
+  }
+  .action_bar {
+    bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + var(--space-2));
+    align-self: stretch;
+    border-radius: var(--radius);
+  }
+  .action_bar > button {
+    flex: 1;
+  }
 }

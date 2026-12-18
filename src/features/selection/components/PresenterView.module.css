@@ -1,0 +1,165 @@
+/* Sunucu görünümü (T-074): ikinci ekranda sakin bir sahne. Büyük "şu an", yanında "sıradaki",
+   altında geçiş düğmeleri ve ürün listesi. */
+.presenter {
+  max-width: var(--page-max);
+}
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-4) var(--space-8);
+  padding-bottom: var(--space-6);
+  border-bottom: 1px solid var(--color-hairline);
+}
+.title {
+  margin: 0;
+  font-size: var(--text-h1);
+  overflow-wrap: anywhere;
+}
+.facts {
+  display: flex;
+  gap: var(--space-2);
+  margin: 0;
+}
+.facts > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 120px;
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-fill);
+  border-radius: var(--radius);
+}
+.facts dt {
+  font-size: var(--text-caption);
+  font-weight: 700;
+  color: var(--color-text-muted);
+}
+.facts dd {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-h2);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.label {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: var(--text-small);
+  font-weight: 700;
+  letter-spacing: 0;
+  color: var(--color-text-muted);
+}
+
+/* Şu an (geniş) ve sıradaki (dar) yan yana. */
+.now {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: var(--space-4);
+  align-items: stretch;
+}
+.current_box {
+  min-height: 260px;
+  justify-content: flex-start;
+}
+.next_box {
+  background: var(--color-fill);
+  box-shadow: none;
+}
+.current {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-hero);
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  line-height: 1.04;
+  overflow-wrap: anywhere;
+  animation: swap 520ms var(--ease) both;
+}
+.note {
+  margin: 0;
+  max-width: 54ch;
+  font-size: var(--text-h2);
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.next {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-h2);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+
+.nav {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: var(--space-3);
+}
+.nav > button {
+  min-height: 64px;
+  font-size: var(--text-lead);
+}
+
+.jump {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: var(--space-2);
+}
+.jump button {
+  width: 100%;
+  justify-content: flex-start;
+  padding: 0 var(--space-4);
+  background: var(--color-fill);
+  border-radius: var(--radius-sm);
+  color: var(--color-text);
+  font-variant-numeric: tabular-nums;
+  white-space: normal;
+  text-align: left;
+}
+@media (hover: hover) and (pointer: fine) {
+  .jump button:not(:disabled):hover {
+    background: color-mix(in srgb, var(--color-text) 12%, var(--color-fill));
+    text-decoration: none;
+  }
+}
+.jump button[aria-current] {
+  background: var(--color-tint);
+  box-shadow: inset 0 0 0 1px var(--color-accent);
+  font-weight: 800;
+}
+
+@keyframes swap {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .current {
+    animation-name: fade;
+  }
+  @keyframes fade {
+    from {
+      opacity: 0;
+    }
+  }
+}
+
+@media (max-width: 900px) {
+  .now {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .current_box {
+    min-height: 0;
+  }
+}
+@media (max-width: 680px) {
+  .nav > button {
+    min-height: 52px;
+  }
+}

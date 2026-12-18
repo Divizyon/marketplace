@@ -1,3 +1,5 @@
+import { check_crop, IMAGE_FILE_MESSAGES, is_large_enough } from "@/shared/images/rules";
+import type { CropRule } from "@/shared/images/types";
 import { COVER_MISSING_MESSAGE, GALLERY_LIMITS } from "@/shared/product-rules/images";
 import type { ProductStatus } from "@/shared/product-status";
 import type { CropArea, ImageSize } from "./image-types";
@@ -5,34 +7,20 @@ import type { CropArea, ImageSize } from "./image-types";
 /**
  * Görsel kuralları (US-1.2.1 · AC-1.2.1-01…04, ADR v8 §4.3, docs/kararlar.md · B-14). Saf modül:
  * istemci (yükleme öncesi kontrol, kural metinleri) ve sunucu (asıl denetim) aynı sabitleri kullanır.
+ * Dosya boyutu, tür ve kırpma denetimi `shared/images/rules.ts`'tedir; buradan da dışa açılır.
  */
-
-/**
- * Dosya başına üst sınır: 4 MB (Tech Lead, 5 Ara). Vercel'in istek gövdesi sınırı 4,5 MB; FormData
- * gövdeyi biraz büyüttüğü için pay bırakıldı.
- * shortcut: AC-1.2.1-03 ve ADR v8 §4.3 5 MB diyor; PO teyidi bekleniyor. Karar değişirse yalnızca bu sabit değişir.
- */
-export const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
-
-/** Özel bucket’ın 5 MiB çıktı sınırı (divizyon-veri · medya bucket migration’ı). */
-export const MAX_STORED_IMAGE_BYTES = 5 * 1024 * 1024;
-
-/** Kabul edilen türler (AC-1.2.1-03). Sunucu dosya uzantısına ya da MIME başlığına değil içeriğe bakar. */
-export const ACCEPTED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
+export {
+  ACCEPTED_IMAGE_TYPES,
+  check_file_before_upload as checkFileBeforeUpload,
+  format_megabytes as formatMegabytes,
+  MAX_IMAGE_BYTES,
+  MAX_LONG_EDGE,
+  MAX_STORED_IMAGE_BYTES,
+} from "@/shared/images/rules";
 
 /** Kapak: 16:9 ve en az 1280×720 (AC-1.2.1-02). */
 export const COVER_ASPECT = { width: 16, height: 9 } as const;
 export const COVER_MIN_SIZE: ImageSize = { width: 1280, height: 720 };
-
-/**
- * Seçilen alanın 16:9'dan izin verilen göreli sapması. Kırpma arayüzü alanı tam piksele yuvarlar;
- * 1280×720'de 1 piksellik yuvarlama ~%0,15 sapma yapar. %1 bundan geniş, gözle görülür bir oran
- * farkından dar.
- */
-export const COVER_ASPECT_TOLERANCE = 0.01;
-
-/** Uzun kenar en fazla 2.000 px'e küçültülür, büyütülmez (AC-1.2.1-03). */
-export const MAX_LONG_EDGE = 2000;
 
 /**
  * Galeri 2–8, toplam en fazla 9 (ADR v8 §4.3). `GALLERY_LIMITS` `shared/product-rules/images.ts`'tedir
@@ -55,13 +43,9 @@ export function canUploadImages(status: ProductStatus): boolean {
 }
 
 export const IMAGE_MESSAGES = {
-  tooLarge: `Dosya en fazla ${formatMegabytes(MAX_IMAGE_BYTES)} olabilir.`,
-  processedTooLarge: "İşlenen görsel depolama sınırını aşıyor. Daha küçük bir görsel seçin.",
-  invalidType: "Yalnızca JPEG, PNG ve WebP görselleri yüklenebilir.",
-  invalidImage: "Dosya geçerli bir görsel değil ya da bozuk.",
+  ...IMAGE_FILE_MESSAGES,
   coverTooSmall: `Kapak görseli en az ${COVER_MIN_SIZE.width}×${COVER_MIN_SIZE.height} piksel olmalı.`,
   coverAspect: "Kapak için seçilen alan 16:9 oranında olmalı.",
-  cropOutside: "Seçilen alan görselin dışına taşıyor. Alanı yeniden seçin.",
   cropMissing: "Kapak için 16:9 bir alan seçin.",
   coverExists:
     "Bu ürünün kapak görseli zaten var. Kapağı değiştirmek için önce mevcut kapağı silmeniz gerekir.",
@@ -70,48 +54,25 @@ export const IMAGE_MESSAGES = {
   coverMissing: COVER_MISSING_MESSAGE,
 } as const;
 
-/**
- * Yüklemeden önce tarayıcıda yapılan kontrol (yalnızca kullanıcı deneyimi; asıl denetim sunucuda).
- * Hata yoksa `null`.
- */
-export function checkFileBeforeUpload(file: { size: number; type: string }): string | null {
-  if (!(ACCEPTED_IMAGE_TYPES as readonly string[]).includes(file.type)) {
-    return IMAGE_MESSAGES.invalidType;
-  }
-  if (file.size > MAX_IMAGE_BYTES) return IMAGE_MESSAGES.tooLarge;
-  return null;
-}
+/** Kapak alanının kuralı (AC-1.2.1-02): 16:9 ve en az 1280×720. */
+export const COVER_CROP_RULE: CropRule = {
+  aspect: COVER_ASPECT,
+  min_size: COVER_MIN_SIZE,
+  messages: {
+    too_small: IMAGE_MESSAGES.coverTooSmall,
+    aspect: IMAGE_MESSAGES.coverAspect,
+    missing: IMAGE_MESSAGES.cropMissing,
+  },
+};
 
 /** Görsel, kurallara uyan bir kapak alanı seçilebilecek kadar büyük mü? */
 export function isLargeEnoughForCover(size: ImageSize): boolean {
-  const width = Math.min(size.width, (size.height * COVER_ASPECT.width) / COVER_ASPECT.height);
-  return width >= COVER_MIN_SIZE.width;
+  return is_large_enough(COVER_CROP_RULE, size);
 }
 
-/**
- * Kapak alanı kuralları (AC-1.2.1-02): alan görselin içinde, oran 16:9, en az 1280×720.
- * `image`: EXIF yönü uygulanmış boyut (tarayıcının gösterdiği). Hata yoksa `null`.
- */
+/** Kapak alanı kuralları (AC-1.2.1-02). Hata yoksa `null`. */
 export function checkCoverCrop(crop: CropArea, image: ImageSize): string | null {
-  const values = [crop.x, crop.y, crop.width, crop.height];
-  if (
-    !values.every((v) => Number.isInteger(v) && v >= 0) ||
-    crop.width === 0 ||
-    crop.height === 0
-  ) {
-    return IMAGE_MESSAGES.cropOutside;
-  }
-  if (crop.x + crop.width > image.width || crop.y + crop.height > image.height) {
-    return IMAGE_MESSAGES.cropOutside;
-  }
-  const target = COVER_ASPECT.width / COVER_ASPECT.height;
-  if (Math.abs(crop.width / crop.height / target - 1) > COVER_ASPECT_TOLERANCE) {
-    return IMAGE_MESSAGES.coverAspect;
-  }
-  if (crop.width < COVER_MIN_SIZE.width || crop.height < COVER_MIN_SIZE.height) {
-    return IMAGE_MESSAGES.coverTooSmall;
-  }
-  return null;
+  return check_crop(COVER_CROP_RULE, crop, image);
 }
 
 /**
@@ -140,10 +101,4 @@ export function moveItem<T>(items: readonly T[], index: number, step: -1 | 1): T
   const next = [...items];
   [next[index], next[target]] = [next[target], next[index]];
   return next;
-}
-
-/** 4194304 → "4 MB" (kural metinleri için). */
-export function formatMegabytes(bytes: number): string {
-  const mb = bytes / (1024 * 1024);
-  return `${Number.isInteger(mb) ? mb : mb.toFixed(1).replace(".", ",")} MB`;
 }

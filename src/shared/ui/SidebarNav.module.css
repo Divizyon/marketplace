@@ -1,0 +1,181 @@
+/*
+ * Kenar çubuğu menüsü (DESIGN.md · Kenar çubuğu menüsü, "menü tekerleği"). Satırın tıklanan alanı
+ * (.link) yerinde durur; görünen kısım iki katmanda kayar: .x yatay (yay), .y dikey + ölçek (--ease).
+ * Hepsi CSS geçişi: yarıda yön değişince bulunduğu değerden devam eder. Boştayken hiçbir şey oynamaz.
+ */
+.list {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.link {
+  position: relative;
+  display: block;
+  color: var(--color-text-muted);
+  font-weight: 500;
+  text-decoration: none;
+  transition: color var(--duration-hover) var(--ease);
+}
+.link[aria-current="page"],
+.link[data-hovered] {
+  color: var(--color-text);
+}
+.link[aria-current="page"] {
+  font-weight: 600;
+}
+
+.x {
+  display: block;
+  transform: translateX(var(--dx, 0));
+  transition: transform var(--duration-slow) var(--ease-spring);
+}
+
+.y {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 40px;
+  padding: 0 var(--space-3);
+  transform: translateY(var(--dy, 0)) scale(var(--press, 1));
+  transition: transform var(--duration-wheel-y) var(--ease);
+}
+.link:active .y {
+  --press: 0.985;
+}
+
+/* Üzerine gelinen satırın zemini: soldan sıkışır (scaleX), sağ kenar neredeyse yerinde.
+   Komşu ölçeği (--s) yalnız zemine uygulanır; yazı hiç ölçeklenmez. */
+.pill {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-sm);
+  background: var(--color-pressed);
+  box-shadow: inset 0 0 0 1px var(--color-hairline);
+  opacity: 0;
+  transform: scaleX(var(--k, 1)) scale(var(--s, 1));
+  transform-origin: 0 50%;
+  transition:
+    opacity var(--duration-hover) var(--ease),
+    transform var(--duration-slow) var(--ease-spring);
+}
+.link[data-hovered] .pill {
+  opacity: 1;
+}
+
+.link_icon,
+.label {
+  position: relative;
+}
+.link_icon {
+  flex: none;
+  color: var(--color-text-muted);
+  transition:
+    transform var(--duration-icon) var(--ease),
+    color var(--duration-hover) var(--ease);
+}
+.link[aria-current="page"] .link_icon,
+.link[data-hovered] .link_icon {
+  color: var(--color-accent-text);
+}
+/* İkon büyür (yaklaşık %28); yazı ölçeklenmez, ikon büyümesinin yarısı kadar sağa kayar. */
+.link[data-hovered] .link_icon {
+  transform: scale(1.28);
+}
+.label {
+  transition: transform var(--duration-icon) var(--ease);
+}
+.link[data-hovered] .label {
+  transform: translateX(3px);
+}
+
+/* Kayan satırın boş kalan yeri: küçük nokta. */
+.dot {
+  position: absolute;
+  top: 50%;
+  left: 3px;
+  width: 4px;
+  height: 4px;
+  margin-top: -2px;
+  border-radius: 50%;
+  background: var(--color-text-muted);
+  opacity: 0;
+  transform: scale(0.3);
+  transition:
+    opacity var(--duration-dot) var(--ease),
+    transform var(--duration-wheel-y) var(--ease-spring);
+}
+.dot[data-on] {
+  opacity: 0.7;
+  transform: scale(1);
+}
+
+/* Seçili zemin: tek parça; satırlar arasında dikeyde --ease ile, tekerlekte yatayda yayla kayar. */
+.highlight {
+  position: absolute;
+  inset: 0 0 auto;
+  pointer-events: none;
+}
+.hl_x {
+  display: block;
+  transform: translateX(var(--dx, 0));
+  transition: transform var(--duration-slow) var(--ease-spring);
+}
+.hl_y {
+  display: block;
+  transform: translateY(var(--ty, 0));
+  transition: transform var(--duration-wheel-y) var(--ease);
+}
+.hl_bg {
+  display: block;
+  height: 100%;
+  border-radius: var(--radius-sm);
+  background: var(--color-tint);
+  transform: scaleX(var(--k, 1)) scale(var(--s, 1));
+  transform-origin: 0 50%;
+  transition: transform var(--duration-slow) var(--ease-spring);
+}
+
+/* Azaltılmış hareket: renk ve opaklık kalır; kayma, ölçek ve büyüme düşer. */
+@media (prefers-reduced-motion: reduce) {
+  .x,
+  .y,
+  .hl_x,
+  .hl_y,
+  .hl_bg,
+  .link_icon,
+  .label,
+  .dot {
+    transition-property: opacity, color;
+  }
+  .x,
+  .y,
+  .pill,
+  .hl_x,
+  .hl_bg,
+  .link[data-hovered] .link_icon,
+  .link[data-hovered] .label {
+    transform: none;
+  }
+  .hl_y {
+    transform: translateY(var(--ty, 0));
+  }
+  .dot {
+    display: none;
+  }
+}
+
+/* Top liste satırlarının üstündeki küçük grup başlığı. */
+.group {
+  margin: var(--space-4) 0 var(--space-1);
+  padding: 0 var(--space-3);
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}

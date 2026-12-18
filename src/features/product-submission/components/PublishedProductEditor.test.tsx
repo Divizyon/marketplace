@@ -12,9 +12,11 @@ vi.mock("next/navigation", () => ({ notFound: () => notFound() }));
 
 const listProductFormOptions = vi.fn();
 const hasLiveEligibleLink = vi.fn();
+const getProductPeriod = vi.fn();
 vi.mock("../queries", () => ({
   listProductFormOptions: () => listProductFormOptions(),
   hasLiveEligibleLink: (id: string) => hasLiveEligibleLink(id),
+  getProductPeriod: (id: string) => getProductPeriod(id),
 }));
 
 const getPublishedRevisionValues = vi.fn();
@@ -133,6 +135,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   listProductFormOptions.mockResolvedValue({ ok: true, data: OPTIONS });
   hasLiveEligibleLink.mockResolvedValue({ ok: true, data: false });
+  getProductPeriod.mockResolvedValue({ kind: "assigned", name: "2026 Güz" });
   getPublishedRevisionValues.mockResolvedValue({
     ok: true,
     data: { kind: "found", product: PUBLISHED },
@@ -308,6 +311,14 @@ describe("PublishedProductEditor", () => {
       expect(screen.queryByRole("button", { name: "Kapağı sil" })).not.toBeInTheDocument();
       expect(screen.queryByLabelText("Galeri görseli ekle")).not.toBeInTheDocument();
     });
+  });
+
+  it("dönem salt okunur alanda yayındaki ürünün döneminden gelir (T-092)", async () => {
+    await renderEditor();
+    expect(getProductPeriod).toHaveBeenCalledWith(PRODUCT_ID);
+    const field = screen.getByLabelText("Dönem");
+    expect(field).toHaveValue("2026 Güz");
+    expect(field).toHaveAttribute("readonly");
   });
 
   it("olgunluk formda değil, ayrı kontrolde; ekip sayfasına bağlantı", async () => {

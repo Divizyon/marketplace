@@ -26,11 +26,13 @@ const listProductFormOptions = vi.fn();
 const hasLiveEligibleLink = vi.fn();
 const get_product_for_edit = vi.fn();
 const get_product_technologies = vi.fn();
+const get_product_platforms = vi.fn();
 vi.mock("./queries", () => ({
   listProductFormOptions: () => listProductFormOptions(),
   hasLiveEligibleLink: (id: string) => hasLiveEligibleLink(id),
   getProductForEdit: (id: string) => get_product_for_edit(id),
   getProductTechnologies: (id: string) => get_product_technologies(id),
+  getProductPlatforms: (id: string, legacy?: string | null) => get_product_platforms(id, legacy),
 }));
 
 /** Fonksiyon adına göre RPC sonucu. Tablolara doğrudan yazım beklenmez: `from` çağrılırsa test düşer. */
@@ -135,6 +137,10 @@ beforeEach(() => {
     ok: true,
     data: rpc.mock.lastCall?.[1]?.p_technologies ?? [],
   }));
+  get_product_platforms.mockImplementation(() => ({
+    ok: true,
+    data: rpc.mock.lastCall?.[1]?.p_platforms ?? [],
+  }));
   rpcResults = {
     create_draft_product: { data: [{ id: PRODUCT_ID, updated_at: V1 }] },
     update_draft_product: { data: V2 },
@@ -147,6 +153,7 @@ const FIELD_ARGS = {
   p_description: null,
   p_category: null,
   p_platform: null,
+  p_platforms: [],
   p_source: null,
   p_slug: null,
   p_partner_id: null,

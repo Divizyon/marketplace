@@ -1,0 +1,37 @@
+/* Kural önizlemesi: sayı ve ilk ürünler, yazarken yerinde güncellenir. */
+.preview {
+  composes: box from "@/shared/ui/layout.module.css";
+}
+.count {
+  margin: 0;
+  font-weight: 600;
+}
+.items {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Eski kural uyarısının butonu. */
+.stale {
+  display: flex;
+}
+
+@media (max-width: 680px) {
+  .items {
+    grid-template-columns: 1fr;
+  }
+}

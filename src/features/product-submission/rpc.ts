@@ -20,8 +20,8 @@
  * p_sprint_id (T-001 · divizyon-veri #189, 072000): `bigint default null`, imzanın sonunda. DEFAULT
  * NULL yüzünden gönderilmezse kayıtlı sprint silinir; bu yüzden tipte zorunlu ve her çağrıda gider.
  * Kaynak 'sprint_case' değilse DB null yazar; değer varsa başlamış sprint olmalı, değilse 23514.
- * Yerel tip: üretilen tipte henüz yok (Supabase CLI bu repoda çalıştırılmaz).
- * TODO(T-001): `npm run db:types` yenilenince `SprintArg` kaldırılacak.
+ * Yerel tip: üretilen tipte `p_sprint_id` ve `p_platforms` isteğe bağlı; burada zorunlu tutulur ki
+ * unutulan parametre kayıtlı değeri silmesin.
  */
 import "server-only";
 import type { PostgrestError } from "@supabase/supabase-js";
@@ -37,13 +37,13 @@ type WithNullableFields<T> = {
   [K in keyof T]: K extends "p_id" | "p_updated_at" | "p_technologies" ? T[K] : T[K] | null;
 };
 
-/** Yerel tip: `p_sprint_id` (bkz. dosya notu). */
-type SprintArg = { p_sprint_id: number | null };
+/** `p_sprint_id` ve `p_platforms` her çağrıda gider (bkz. dosya notu). */
+type LocalDraftArgs = { p_sprint_id: number | null; p_platforms: string[] };
 
 type DraftProductArgs<F extends DraftProductFunction> = WithNullableFields<
-  Omit<MarketplaceFunctions[F]["Args"], "p_sprint_id">
+  Omit<MarketplaceFunctions[F]["Args"], "p_sprint_id" | "p_platforms">
 > &
-  SprintArg;
+  LocalDraftArgs;
 
 export type CreateDraftProductArgs = DraftProductArgs<"create_draft_product">;
 
@@ -77,7 +77,9 @@ function toFieldArgs(draft: ProductDraft): DraftProductFieldArgs {
     p_summary: draft.summary,
     p_description: draft.description,
     p_category: draft.category,
-    p_platform: draft.platform,
+    // Geçiş süresince eski p_platform kolonu ilk seçili platformla uyumlu gönderilir; asıl kaynak p_platforms.
+    p_platform: draft.platforms[0] ?? null,
+    p_platforms: draft.platforms,
     p_source: draft.source,
     p_slug: draft.slug,
     p_partner_id: draft.partner_id,

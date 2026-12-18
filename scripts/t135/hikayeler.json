@@ -1,0 +1,368 @@
+{
+  "2526:jam-2548-2:ARTCODE": {
+    "summary": "Mobil ve web arayüzüyle Konya odaklı bir bilgi paylaşım platformu denemesi.",
+    "description": "Açık Bilgi Platformu temalı jamde geliştirilen ürünün ekran görüntülerinde mobil bir uygulama ekranı, koyu temalı bir yönetim paneli, Konya başlıklı kart listeleri ve kullanıcı profil sayfası görülüyor.",
+    "category": "web",
+    "platform": "web",
+    "source": "team_project"
+  },
+  "2526:jam-2548-2:copy paste": {
+    "summary": "Etkinlik, şirket ve bilgi içeriklerini bir araya getiren web ve mobil arayüz.",
+    "description": "Ekran görüntülerinde mobil akış, etkinlik kartları, bir yönetim ekranı ve \"Şirket İncelemeleri\" bölümüyle giriş ekranı yer alıyor. Açık Bilgi Platformu temalı jamde hazırlandı.",
+    "category": "web",
+    "platform": "web",
+    "source": "team_project"
+  },
+  "2526:jam-2548-2:Couch Coders": {
+    "summary": "Konya'nın bilgi evreni: akademik kaynaklar, barınma ve arama ekranları.",
+    "description": "Ekran görüntülerinde \"Konya'nın Bilgi Evreni\" başlıklı bir arama ana sayfası, akademik kaynaklar listesi, barınma ilanları ve kullanıcı paneli görülüyor. Web ve mobil arayüz birlikte tasarlanmış.",
+    "category": "web",
+    "platform": "web",
+    "source": "team_project"
+  },
+  "2526:jam-2548-2:DEVJAM": {
+    "summary": "Haber ve blog içerikleri, topluluk akışı ve profil ekranlarıyla bilgi platformu.",
+    "description": "Koyu ve açık temalı web paneli ile mobil uygulama ekranlarından oluşuyor: içerik akışı, blog bölümü, kullanıcı listeleri ve ayarlar. Açık Bilgi Platformu temalı jamde geliştirildi.",
+    "category": "web",
+    "platform": "web",
+    "source": "team_project"
+  },
+  "2526:jam-2548-2:GLOW JAM": {
+    "summary": "Cüzdan, oyun merkezi ve arkadaş daveti içeren, ödül mantıklı bilgi platformu arayüzü.",
+    "description": "Ekran görüntülerinde \"My Wallet\" bakiye kartı, \"Game Center\" bölümü, arkadaş davet kodu ve içerik akışı görülüyor. Kullanıcıyı katkıya teşvik eden bir ödül yaklaşımı öne çıkıyor.",
+    "category": "web",
+    "platform": "web",
+    "source": "team_project"
+  },
+  "2526:jam-2548-2:jam evi": {
+    "summary": "Konya gençliği için bir wiki sözlük ve içerik keşfi arayüzü.",
+    "description": "Koyu temalı bir ana sayfa, kategorilere ayrılmış görsel içerik ızgarası, puan göstergeleri ve profil ekranı bulunuyor. Ekran görüntülerinde \"Konya Genç Wikisözlük\" başlığı görülüyor.",
+    "category": "web",
+    "platform": "web",
+    "source": "team_project"
+  },
+  "2526:jam-2548-2:KODAMANLAR": {
+    "summary": "Konya'daki yapılar ve yerler üzerine kartlarla ilerleyen web ve mobil keşif arayüzü.",
+    "description": "Ekran görüntülerinde sol menülü bir web paneli, fotoğraflı yer ve yapı kartları, filtre alanları ve mobil bir arayüz görülüyor. Açık Bilgi Platformu temalı jamde hazırlandı.",
+    "category": "web",
+    "platform": "web",
+    "source": "team_project"
+  },
+  "2526:jam-2548-2:MANİFAST": {
+    "summary": "Etkinlikler, duyurular ve kullanıcı etkileşimleri için sosyal akışlı bilgi platformu.",
+    "description": "Ekran görüntülerinde etkinlik fotoğraflarıyla dolu ana sayfa, gönderi ve yorum akışı, kullanıcı profil bölümü ve açılır pencereler görülüyor. Web arayüzü olarak tasarlanmış.",
+    "category": "web",
+    "platform": "web",
+    "source": "team_project"
+  },
+  "2526:jam-2548-2:MedyJam": {
+    "summary": "Moderasyon paneli, popüler başlıklar ve akademik içeriklerle topluluk bilgi platformu.",
+    "description": "Ekran görüntülerinde moderasyon paneli, akademik başlıklar, popüler konu listeleri, bir ödeme kartı ve bakiye ekranı ile \"Mevlana Müzesi\" gibi yer sayfaları görülüyor.",
+    "category": "web",
+    "platform": "web",
+    "source": "team_project"
+  },
+  "2526:jam-2548-2:pickles": {
+    "summary": "Gönderi akışı, soru-cevap ve profil puanlarıyla çalışan topluluk platformu.",
+    "description": "Mor vurgulu bir arayüzde gönderi akışı, içerik oluşturma penceresi, kullanıcı listeleri ve puan gösteren profil sayfası bulunuyor. Web uygulaması olarak tasarlanmış.",
+    "category": "web",
+    "platform": "web",
+    "source": "team_project"
+  },
+  "2526:jam-2548-2:THİNKERBELLS": {
+    "summary": "Wiki sözlük temalı, web ve mobil kullanımlı bilgi uygulaması.",
+    "description": "Ekran görüntülerinde \"WikiSözlük\" adlı bir mobil giriş ekranı, filtreli içerik listeleri ve web panelinin farklı bölümleri görülüyor.",
+    "category": "web",
+    "platform": "web",
+    "source": "team_project"
+  },
+  "2526:jam-2548-2:uncharted": {
+    "summary": "Moderatör paneli ve giriş ekranıyla bilgi platformu arayüzü.",
+    "description": "Ekran görüntülerinde bir moderatör paneli, giriş ekranı ve mobil görünüm yer alıyor. Açık Bilgi Platformu temalı jamde hazırlandı.",
+    "category": "web",
+    "platform": "web",
+    "source": "team_project"
+  },
+  "2526:jam-2548-2:undefined": {
+    "summary": "Yeşil temalı web ve mobil arayüzde duyuru, etkinlik ve profil akışları.",
+    "description": "Ekran görüntülerinde yeşil vurgulu bir yönetim paneli, etkinlik ve bildirim kartları, kullanıcı listeleri ve puan gösteren mobil profil ekranı görülüyor.",
+    "category": "web",
+    "platform": "web",
+    "source": "team_project",
+    "name": "Açık Bilgi Platformu (yeşil tema)"
+  },
+  "2526:jam-2551-1:Fifty Fifty": {
+    "summary": "Deprem anına hazırlanmak için mobil çanta ve hikâye kartlarıyla bilgilendirme oyunu.",
+    "description": "Ekran görüntülerinde deprem çantası öğeleri listesi, \"7.2 büyüklüğünde deprem oldu\" yazılı bir hikâye kartı ve çizgi karakterler görülüyor. Afet ve İklim Oyun Jam'inde hazırlandı.",
+    "category": "mobile",
+    "platform": "mobile",
+    "source": "team_project"
+  },
+  "2526:jam-2551-1:for real": {
+    "summary": "Okul sınıfında yangın ve afet anında doğru davranışı deneyimleten 3 boyutlu oyun.",
+    "description": "Ekran görüntülerinde bir sınıf ortamı, öğretmen masası ve yükselen alevler görülüyor. Oyuncu sınıf içinde karakteri yönlendiriyor. Afet ve İklim Oyun Jam'inde geliştirildi.",
+    "category": "other",
+    "platform": "other",
+    "source": "team_project"
+  },
+  "2526:jam-2551-1:Menteshe": {
+    "summary": "Deprem öncesi hazırlığı yatak odası ortamında anlatan 3 boyutlu oyun.",
+    "description": "Ana menüde \"Depreme Hazırlan!\" başlığı, deprem çantası ve oynanış seçenekleri var. Oyun içinde bir yatak odası ve eşya seçim penceresi görülüyor.",
+    "category": "other",
+    "platform": "other",
+    "source": "team_project"
+  },
+  "2526:jam-2551-1:Pegasus": {
+    "summary": "Deprem anında çocuk için güvenli davranışı hikâyeyle öğreten oyun.",
+    "description": "Ekran görüntülerinde bir çocuğun deprem anında \"çök-kapan\" davranışını gösteren çizimler, oyun hikâyesi metni ve ekibin vizyon sayfası görülüyor.",
+    "category": "other",
+    "platform": "other",
+    "source": "team_project"
+  },
+  "2526:jam-2551-1:Yapamayanlar": {
+    "summary": "Yangın karşısında yolları koruyan strateji oyunu: \"Ateş Avcıları\".",
+    "description": "Ekran görüntülerinde kuşbakışı bir haritada yol, ev ve yayılan alevleri kuşatan mavi alanlar görülüyor. Oyun adı \"Ateş Avcıları\".",
+    "category": "other",
+    "platform": "other",
+    "source": "team_project"
+  },
+  "2526:jam-2551-1:Yıkıldı Ama Çalışıyor": {
+    "summary": "Pikselli kuşbakışı dünyada afet sonrası yeniden yapılanmayı konu alan oyun.",
+    "description": "İki ekran görüntüsünde ağaçlarla çevrili yıkık bir yerleşim ve içinde bir karakterin dolaştığı yapılar görülüyor. Afet ve İklim Oyun Jam'inde hazırlandı.",
+    "category": "other",
+    "platform": "other",
+    "source": "team_project"
+  },
+  "2526:jam-2551-2:134.0": {
+    "summary": "İnteraktif Kredi arayüzünde kredi başvuru adımları ve güven puanı ekranları.",
+    "description": "Interaktif Kredi markası için tasarlanan web şube çalışmasının ekran görüntülerinde kredi skoru, rapor ve başvuru ekranları görülüyor. Aynı konuyu ele alan FinTech Web Şube jamindeki ekiplerden biri.",
+    "category": "web",
+    "platform": "web",
+    "source": "team_project"
+  },
+  "2526:jam-2551-2:404 Not Found": {
+    "summary": "İnteraktif Kredi web şubesi: rapor detayları ve kredi başvuru formları.",
+    "description": "Interaktif Kredi markası için tasarlanan web şube çalışmasının ekran görüntülerinde kredi skoru, rapor ve başvuru ekranları görülüyor. Aynı konuyu ele alan FinTech Web Şube jamindeki ekiplerden biri.",
+    "category": "web",
+    "platform": "web",
+    "source": "team_project"
+  },
+  "2526:jam-2551-2:Alt F4": {
+    "summary": "Finansal sağlık puanı, raporlar ve sık sorulan soruları içeren kredi web şubesi.",
+    "description": "Interaktif Kredi markası için tasarlanan web şube çalışmasının ekran görüntülerinde kredi skoru, rapor ve başvuru ekranları görülüyor. Aynı konuyu ele alan FinTech Web Şube jamindeki ekiplerden biri.",
+    "category": "web",
+    "platform": "web",
+    "source": "team_project"
+  },
+  "2526:jam-2551-2:alt_thab": {
+    "summary": "\"Kredi Güven Raporu\" açılış sayfası ve rapor detay ekranlarıyla kredi web şubesi.",
+    "description": "Interaktif Kredi markası için tasarlanan web şube çalışmasının ekran görüntülerinde kredi skoru, rapor ve başvuru ekranları görülüyor. Aynı konuyu ele alan FinTech Web Şube jamindeki ekiplerden biri.",
+    "category": "web",
+    "platform": "web",
+    "source": "team_project"
+  },
+  "2526:jam-2551-2:Fig Jam": {
+    "summary": "Kredi güven raporu, skor göstergesi ve profil ekranlarıyla web şube tasarımı.",
+    "description": "Interaktif Kredi markası için tasarlanan web şube çalışmasının ekran görüntülerinde kredi skoru, rapor ve başvuru ekranları görülüyor. Aynı konuyu ele alan FinTech Web Şube jamindeki ekiplerden biri.",
+    "category": "web",
+    "platform": "web",
+    "source": "team_project"
+  },
+  "2526:jam-2551-2:Fin'sCore": {
+    "summary": "Rapor listeleri ve kredi tekliflerini karşılaştıran web şube arayüzü.",
+    "description": "Interaktif Kredi markası için tasarlanan web şube çalışmasının ekran görüntülerinde kredi skoru, rapor ve başvuru ekranları görülüyor. Aynı konuyu ele alan FinTech Web Şube jamindeki ekiplerden biri.",
+    "category": "web",
+    "platform": "web",
+    "source": "team_project"
+  },
+  "2526:jam-2551-2:Finetech": {
+    "summary": "Giriş seçenekleri, kredi hesaplama ve profil ekranlarıyla web şube.",
+    "description": "Interaktif Kredi markası için tasarlanan web şube çalışmasının ekran görüntülerinde kredi skoru, rapor ve başvuru ekranları görülüyor. Aynı konuyu ele alan FinTech Web Şube jamindeki ekiplerden biri.",
+    "category": "web",
+    "platform": "web",
+    "source": "team_project"
+  },
+  "2526:jam-2551-2:Jammers": {
+    "summary": "Güncel bakiye, finansal rapor ve kredi vadesi ekranlarıyla web şube.",
+    "description": "Interaktif Kredi markası için tasarlanan web şube çalışmasının ekran görüntülerinde kredi skoru, rapor ve başvuru ekranları görülüyor. Aynı konuyu ele alan FinTech Web Şube jamindeki ekiplerden biri.",
+    "category": "web",
+    "platform": "web",
+    "source": "team_project"
+  },
+  "2526:jam-2551-2:MONEYFEST": {
+    "summary": "\"Geleceğinizi Finansal Özgürlükle Şekillendirin\" karşılama sayfası ve skor ekranları.",
+    "description": "Interaktif Kredi markası için tasarlanan web şube çalışmasının ekran görüntülerinde kredi skoru, rapor ve başvuru ekranları görülüyor. Aynı konuyu ele alan FinTech Web Şube jamindeki ekiplerden biri.",
+    "category": "web",
+    "platform": "web",
+    "source": "team_project"
+  },
+  "2526:jam-2551-2:Paypix": {
+    "summary": "Kredi başvurusu, rapor listesi ve sık sorulan sorular bölümleriyle web şube.",
+    "description": "Interaktif Kredi markası için tasarlanan web şube çalışmasının ekran görüntülerinde kredi skoru, rapor ve başvuru ekranları görülüyor. Aynı konuyu ele alan FinTech Web Şube jamindeki ekiplerden biri.",
+    "category": "web",
+    "platform": "web",
+    "source": "team_project"
+  },
+  "2526:jam-2551-2:Softsprout": {
+    "summary": "Giriş, doğrulama, skor paneli ve adım adım anlatım ekranlarıyla web şube.",
+    "description": "Interaktif Kredi markası için tasarlanan web şube çalışmasının ekran görüntülerinde kredi skoru, rapor ve başvuru ekranları görülüyor. Aynı konuyu ele alan FinTech Web Şube jamindeki ekiplerden biri.",
+    "category": "web",
+    "platform": "web",
+    "source": "team_project"
+  },
+  "2526:jam-2551-2:TechCode": {
+    "summary": "\"Hayalleriniz İçin En İyi Kredi\" karşılama sayfası ve kredi hesaplama ekranı.",
+    "description": "Interaktif Kredi markası için tasarlanan web şube çalışmasının ekran görüntülerinde kredi skoru, rapor ve başvuru ekranları görülüyor. Aynı konuyu ele alan FinTech Web Şube jamindeki ekiplerden biri.",
+    "category": "web",
+    "platform": "web",
+    "source": "team_project"
+  },
+  "2526:jam-2551-2:JAM EVİ": {
+    "summary": "\"Sen gel, gerisini biz halledelim\" sloganlı giriş ve kredi hesaplama ekranları.",
+    "description": "Interaktif Kredi markası için hazırlanan web şubede şube girişi, kredi hesaplama ve finansal rapor ekranları yer alıyor. FinTech Web Şube jamindeki ekiplerden biri.",
+    "category": "web",
+    "platform": "web",
+    "source": "team_project"
+  },
+  "2526:ggj-2026:Avcı Palyaço — DuoMask": {
+    "summary": "Maske temalı üç boyutlu koşu oyunu.",
+    "description": "Ekran görüntülerinde bir giriş sahnesi ve çizgili koridorlarda renkli bir palyaço karakterin ilerlediği, can ve sayaç göstergeli oyun anları görülüyor.",
+    "category": "other",
+    "platform": "other",
+    "source": "team_project"
+  },
+  "2526:ggj-2026:Birlikte Maske Yapabiliriz": {
+    "summary": "Bilet alma ekranı ve üç boyutlu mekânlarla maske temalı deneyim.",
+    "description": "Ekran görüntülerinde mobil bir bilet alma formu ile içinde dolaşılan üç boyutlu iç mekânlar görülüyor.",
+    "category": "other",
+    "platform": "other",
+    "source": "team_project"
+  },
+  "2526:ggj-2026:Hallederiz — Mask Collector": {
+    "summary": "Maske toplayarak ilerleyen kuşbakışı pikselli macera oyunu.",
+    "description": "Ekranlarda taş yollu bir alanda karakterin farklı maskeleri topladığı ve ekranın üstünde toplanan maske simgelerinin göründüğü, altyazılı sahneler yer alıyor.",
+    "category": "other",
+    "platform": "other",
+    "source": "team_project"
+  },
+  "2526:ggj-2026:Jam of Kangal's — Echoes Of My Past": {
+    "summary": "Çocukluk odasında geçmişe uzanan pikselli hikâye oyunu.",
+    "description": "Oyun, bir yatak odasında uyanan karakterle başlıyor. Ekranlarda odanın farklı hâlleri, defter sayfaları ve yazılı anlatı görülüyor.",
+    "category": "other",
+    "platform": "other",
+    "source": "team_project"
+  },
+  "2526:ggj-2026:MaskArt": {
+    "summary": "Siyah beyaz karakterlerle telefon başında geçen maske temalı görsel roman.",
+    "description": "Ana menüde \"MASKART\" yazısı, oyun içinde ise bir oda, telefon ve konuşan siyah beyaz karakterler ile diyalog kutuları görülüyor.",
+    "category": "other",
+    "platform": "other",
+    "source": "team_project"
+  },
+  "2526:ggj-2026:hallederiz v2 — Mask Survivor": {
+    "summary": "Ormanlık arazide yaratıklardan kaçılan üç boyutlu hayatta kalma oyunu.",
+    "description": "Ekran görüntülerinde bir ana menü ve ağaçlarla kaplı açık arazide dolaşan karakterler görülüyor.",
+    "category": "other",
+    "platform": "other",
+    "source": "team_project"
+  },
+  "2526:ggj-2026:Others — Harmony of Masks": {
+    "summary": "Ormanda eşya toplayarak ilerleyen pikselli bulmaca oyunu.",
+    "description": "Oyunun ekranlarında ormanda ilerleyen bir karakter, alt şeritte toplanan eşyalar ve gece ile gündüz gibi farklı renk temaları görülüyor.",
+    "category": "other",
+    "platform": "other",
+    "source": "team_project"
+  },
+  "2526:ggj-2026:PROTOCOL: QUARANTINE — harakiri": {
+    "summary": "Karantina temalı üç boyutlu keşif oyunu.",
+    "description": "Açılış ekranında \"PROTOCOL: QUARANTINE\" başlığı, oyunda ise kareli zeminli bir şehir sahnesinde robot benzeri bir karakter görülüyor.",
+    "category": "other",
+    "platform": "other",
+    "source": "team_project"
+  },
+  "2526:ggj-2026:Two Face — Project: Sümük": {
+    "summary": "Laboratuvar ortamında mor bir yaratığın kaçtığı üstten görünümlü oyun.",
+    "description": "Ekran görüntülerinde beyaz zeminli bir laboratuvar, tüplerdeki yaratıklar ve sarı koruyucu giysili silahlı karakterler görülüyor.",
+    "category": "other",
+    "platform": "other",
+    "source": "team_project"
+  },
+  "2526:ggj-2026:ShortWay — Status: Filtered": {
+    "summary": "Bozulmuş görüntü estetiğiyle anlatılan hikâye ağırlıklı \"Status: Filtered\" oyunu.",
+    "description": "Ekran görüntülerinde glitch efektli bir ana menü ve altyazılı sahneler yer alıyor. Sahnelerde petrol kuleleri, şehir manzaraları ve maskeli kalabalıklar görülüyor.",
+    "category": "other",
+    "platform": "other",
+    "source": "team_project"
+  },
+  "2526:case-cargo-pilot:Cargo Pilot Squad": {
+    "summary": "Yük planlamasını kolaylaştıran \"Cargo Pilot\" web sitesi ve yönetim paneli.",
+    "description": "Karşılama sayfasında \"Her yükü planla. Mükemmel şekilde.\" ifadesi, panelde ise taşınan tonaj ve doluluk oranını gösteren grafikler yer alıyor.",
+    "category": "web",
+    "platform": "web",
+    "source": "team_project"
+  },
+  "2526:case-web-sube:Web Şube 2.0 Squad": {
+    "summary": "Interaktif Kredi için yenilenen web şube: kampanya, destek merkezi ve üyelik paketleri.",
+    "description": "Ekran görüntülerinde \"Krediye her zaman hazır ol\" başlıklı ana sayfa, üyelik paketleri, destek merkezi ve kampanya görselleri görülüyor.",
+    "category": "web",
+    "platform": "web",
+    "source": "team_project"
+  },
+  "2526:jam-2548-2:AYZEK 3.3": {
+    "summary": "Konya Açık Bilgi Platformu temalı jamde ekip çalışması olarak hazırlandı.",
+    "description": "Konya Açık Bilgi Platformu temalı jamde ekip çalışması olarak hazırlandı. Ekran görüntüsü ve ayrıntılı ürün anlatımı henüz eklenmedi.",
+    "category": "web",
+    "platform": "web",
+    "source": "team_project"
+  },
+  "2526:jam-2548-2:Cemvik": {
+    "summary": "Konya Açık Bilgi Platformu temalı jamde ekip çalışması olarak hazırlandı.",
+    "description": "Konya Açık Bilgi Platformu temalı jamde ekip çalışması olarak hazırlandı. Ekran görüntüsü ve ayrıntılı ürün anlatımı henüz eklenmedi.",
+    "category": "web",
+    "platform": "web",
+    "source": "team_project"
+  },
+  "2526:jam-2548-2:no name": {
+    "summary": "Konya Açık Bilgi Platformu temalı jamde ekip çalışması olarak hazırlandı.",
+    "description": "Konya Açık Bilgi Platformu temalı jamde ekip çalışması olarak hazırlandı. Ekran görüntüsü ve ayrıntılı ürün anlatımı henüz eklenmedi.",
+    "category": "web",
+    "platform": "web",
+    "source": "team_project",
+    "name": "Açık Bilgi Platformu (adsız ekip)"
+  },
+  "2526:jam-2551-1:Artçı Beşli": {
+    "summary": "Afet ve İklim Oyun Jam'inde ekip çalışması olarak hazırlanan oyun.",
+    "description": "Afet ve İklim Oyun Jam'inde ekip çalışması olarak hazırlanan oyun. Ekran görüntüsü ve ayrıntılı ürün anlatımı henüz eklenmedi.",
+    "category": "other",
+    "platform": "other",
+    "source": "team_project"
+  },
+  "2526:ggj-2026:Maskesizler — Masks of Jungle": {
+    "summary": "Global Game Jam 2026'nın \"maske\" temasıyla hazırlanan oyun.",
+    "description": "Global Game Jam 2026'nın \"maske\" temasıyla hazırlanan oyun. Ekran görüntüsü ve ayrıntılı ürün anlatımı henüz eklenmedi.",
+    "category": "other",
+    "platform": "other",
+    "source": "team_project"
+  },
+  "2526:ggj-2026:Paranormal Vahşi Batı": {
+    "summary": "Global Game Jam 2026'nın \"maske\" temasıyla hazırlanan oyun.",
+    "description": "Global Game Jam 2026'nın \"maske\" temasıyla hazırlanan oyun. Ekran görüntüsü ve ayrıntılı ürün anlatımı henüz eklenmedi.",
+    "category": "other",
+    "platform": "other",
+    "source": "team_project"
+  },
+  "2526:ggj-2026:Kanada Hükümeti": {
+    "summary": "Global Game Jam 2026'nın \"maske\" temasıyla hazırlanan oyun.",
+    "description": "Global Game Jam 2026'nın \"maske\" temasıyla hazırlanan oyun. Ekran görüntüsü ve ayrıntılı ürün anlatımı henüz eklenmedi.",
+    "category": "other",
+    "platform": "other",
+    "source": "team_project"
+  },
+  "2526:ggj-2026:Alperen Avcı": {
+    "summary": "Global Game Jam 2026'nın \"maske\" temasıyla hazırlanan oyun.",
+    "description": "Global Game Jam 2026'nın \"maske\" temasıyla hazırlanan oyun. Ekran görüntüsü ve ayrıntılı ürün anlatımı henüz eklenmedi.",
+    "category": "other",
+    "platform": "other",
+    "source": "team_project"
+  }
+}

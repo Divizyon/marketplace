@@ -19,7 +19,7 @@ const backup = {
     summary: null,
     description: null,
     category: null,
-    platform: null,
+    platforms: [],
     source: null,
     slug: null,
     partner_id: null,
@@ -108,5 +108,30 @@ describe("taslak yedeği", () => {
     expect(read_draft_nav("hesap-a")).toBeUndefined();
     expect(() => write_draft_nav("hesap-a", product_id)).not.toThrow();
     expect(() => remove_draft_nav("hesap-a", product_id)).not.toThrow();
+  });
+
+  it("eski tekil platform yedeğini platforms dizisine çevirerek okur (T-001 geçiş uyumu)", () => {
+    const legacy = {
+      ...backup,
+      values: {
+        name: "Eski taslak",
+        summary: null,
+        description: null,
+        category: null,
+        platform: "web",
+        source: null,
+        slug: null,
+        partner_id: null,
+        sprint_id: null,
+        maturity: null,
+        support_email: null,
+        technologies: [],
+      },
+    };
+    localStorage.setItem(
+      `marketplace:draft:v1:hesap-a:${product_id}:eski-sekme`,
+      JSON.stringify(legacy),
+    );
+    expect(read_draft_backup("hesap-a", product_id)?.backup.values.platforms).toEqual(["web"]);
   });
 });

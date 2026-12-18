@@ -1,32 +1,30 @@
-/* Yan panel (DESIGN.md · Bilgi kutusu): card zemini, kenarlık, --radius, --space-6 iç boşluk. */
+/* Yan panel (DESIGN.md · Yönetim ekranları): kart yüzeyi, bölümler kıl çizgisiyle ayrılır. */
 .panel {
   display: flex;
   flex-direction: column;
-  gap: var(--space-6);
   min-width: 0;
-  padding: var(--space-6);
+  padding: var(--space-2) var(--space-5);
   background: var(--color-card);
-  border: 1px solid var(--color-border);
   border-radius: var(--radius);
+  box-shadow: inset 0 0 0 1px var(--color-hairline);
 }
 
-/* Bölüm başlıkları kutu başlığı ölçüsünde. */
 .section {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
   min-width: 0;
+  padding: var(--space-4) 0;
 }
 .section h2 {
   font-size: var(--text-h3);
   line-height: 1.25;
 }
 .section + .section {
-  padding-top: var(--space-6);
-  border-top: 1px solid var(--color-border);
+  border-top: 1px solid var(--color-hairline);
 }
 
-/* Kontrol ve bağlantı listeleri: işaretsiz, satırlar arası ayırıcı. */
+/* Kontrol listeleri: satır başında durum noktası (renk + metin birlikte). */
 .list {
   display: flex;
   flex-direction: column;
@@ -36,4 +34,29 @@
   list-style: none;
   font-size: var(--text-small);
   line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.list > li[data-state] {
+  position: relative;
+  padding-left: var(--space-4);
+}
+.list > li[data-state]::before {
+  content: "";
+  position: absolute;
+  top: 0.5em;
+  left: 0;
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-full);
+  background: var(--color-text-muted);
+}
+.list > li[data-state="done"]::before {
+  background: var(--color-success);
+}
+.list > li[data-state="missing"]::before,
+.list > li[data-state="invalid"]::before {
+  background: var(--color-danger);
+}
+.list > li[data-state="pending"]::before {
+  background: var(--color-accent);
 }

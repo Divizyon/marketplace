@@ -50,9 +50,10 @@ const base: ReviewPreviewData = {
     category: "Web",
     support_email: "destek@ornek.com",
     video_url: null,
-    platform_label: "Web",
+    platform_labels: ["Web"],
     partner_name: null,
     source_label: "Program",
+    sprint_name: null,
     technology_labels: ["React", "PostgreSQL"],
   },
   changed_fields: [],
@@ -108,7 +109,8 @@ const NOT_ON_PAGE_NOTE = "Bazı değişen alanlar ürün sayfasında görünmüy
 const panel = () => screen.getByRole("complementary", { name: "İnceleme kontrolleri" });
 // İnceleme bildirimi (ReviewActions) başlık alanındadır. Sorgu oraya daraltılır: ürün sayfasındaki
 // diğer role="status" öğeleri (ör. destek e-postası kopyalama sonucu) bildirimle karışmaz.
-const header = () => screen.getByRole("banner");
+// İlk banner önizlemenin başıdır; ürün sayfası önizlemesinin kendi başı da banner sayılır.
+const header = () => screen.getAllByRole("banner")[0];
 
 describe("ReviewPreview", () => {
   it("kuyruğa dönüş linki ve incelemedeki başvuruda etkin onay/ret butonları (T-020/T-021) gösterir", () => {
@@ -235,9 +237,11 @@ describe("ReviewPreview", () => {
       />,
     );
     // Bilgi kutusu tanım listesidir; kategori de "Web" olduğu için platform satırına bakılır.
-    expect(within(detailSection()).getByText("Platform").nextElementSibling).toHaveTextContent(
-      "Web",
-    );
+    // "Platform" bilgi şeridinde de yazar; tanım satırı (<dt>) seçilir.
+    const platformTerm = within(detailSection())
+      .getAllByText("Platform")
+      .find((el) => el.tagName === "DT");
+    expect(platformTerm?.nextElementSibling).toHaveTextContent("Web");
     expect(within(detailSection()).getByText("Program")).toBeInTheDocument();
     expect(within(detailSection()).getByText("Örnek Partner")).toBeInTheDocument();
     expect(
@@ -296,13 +300,13 @@ describe("ReviewPreview", () => {
         preview={{
           ...pendingRevision,
           content: { ...pendingRevision.content, partner_name: "Örnek Partner" },
-          changed_fields: ["platform", "partner_id"],
+          changed_fields: ["platforms", "partner_id"],
         }}
       />,
     );
     expect(within(detailSection()).getAllByText("Değişti")).toHaveLength(2);
     expect(
-      container.querySelector('[data-field="platform"][data-highlighted="true"]'),
+      container.querySelector('[data-field="platforms"][data-highlighted="true"]'),
     ).not.toBeNull();
     expect(
       container.querySelector('[data-field="partner_id"][data-highlighted="true"]'),
@@ -313,7 +317,8 @@ describe("ReviewPreview", () => {
   it("partner kaldırıldıysa ya da platform etiketi okunamadıysa değişiklik sayfada görünmez, not çıkar", () => {
     const cases = [
       { changed: "partner_id" as const, content: { partner_name: null } },
-      { changed: "platform" as const, content: { platform_label: null } },
+      { changed: "platforms" as const, content: { platform_labels: [] } },
+      { changed: "sprint_id" as const, content: { sprint_name: null } },
     ];
     for (const { changed, content } of cases) {
       const { unmount } = render(
@@ -329,6 +334,26 @@ describe("ReviewPreview", () => {
       expect(within(panel()).getByText(NOT_ON_PAGE_NOTE)).toBeInTheDocument();
       unmount();
     }
+  });
+
+  it("sprint adı verilince ürün sayfasında görünür ve revizyonda rozet alır (AC-2.2.1-03)", () => {
+    const { container } = render(
+      <ReviewPreview
+        preview={{
+          ...pendingRevision,
+          content: { ...pendingRevision.content, sprint_name: "Sprint 4" },
+          changed_fields: ["sprint_id"],
+        }}
+      />,
+    );
+    expect(within(detailSection()).getByText("Sprint").nextElementSibling).toHaveTextContent(
+      "Sprint 4",
+    );
+    expect(within(detailSection()).getAllByText("Değişti")).toHaveLength(1);
+    expect(
+      container.querySelector('[data-field="sprint_id"][data-highlighted="true"]'),
+    ).not.toBeNull();
+    expect(within(panel()).queryByText(NOT_ON_PAGE_NOTE)).toBeNull();
   });
 
   it("görsel listesi kısmen görünüyorsa rozeti korur ve eksik görseli bildirir", () => {

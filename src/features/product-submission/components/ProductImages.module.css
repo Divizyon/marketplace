@@ -1,21 +1,43 @@
-/* Görseller bölümü: form şablonuyla aynı genişlik (en fazla 680px). */
+/* Görseller bölümü: form bölüm kartıyla aynı yüzey ve genişlik (en fazla 680px). */
 .section {
   display: flex;
   flex-direction: column;
   gap: var(--space-6);
   max-width: 680px;
   min-width: 0;
+  padding: var(--space-6);
+  background: var(--color-card);
+  border-radius: var(--radius-lg);
+  box-shadow:
+    inset 0 0 0 1px var(--color-hairline),
+    var(--shadow-card);
+}
+.section > h2 {
+  font-size: var(--text-h3);
+  letter-spacing: -0.015em;
+}
+.section h3 {
+  font-size: var(--text-body);
+  font-weight: 800;
 }
 
-/* Kayıtlı görselin önizlemesi: 16:9, kart köşesi ve kenarlığıyla. */
+/* Kayıtlı görselin önizlemesi: 16:9, yumuşak köşe, kıl çizgisi. Yüklenince hafifçe belirir. */
 .thumb {
   display: block;
   width: 100%;
   aspect-ratio: 16 / 9;
   object-fit: cover;
   background: var(--color-fill);
-  border: 1px solid var(--color-border);
   border-radius: var(--radius);
+  outline: 1px solid var(--color-hairline);
+  outline-offset: -1px;
+  animation: thumb-in var(--duration-slow) var(--ease) both;
+}
+@keyframes thumb-in {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
 }
 /* Önizleme yüklenemedi: görselin yerinde soluk kutu, açıklama ve "Yeniden göster". */
 .thumb_failed {
@@ -24,16 +46,15 @@
   justify-content: center;
   gap: var(--space-2);
   aspect-ratio: 16 / 9;
-  padding: var(--space-3);
+  padding: var(--space-4);
   background: var(--color-fill);
-  border: 1px solid var(--color-border);
   border-radius: var(--radius);
 }
 
-/* Galeri ızgarası (ürün listesi ızgarasıyla aynı sütun ölçüsü). */
+/* Galeri ızgarası: iki sütun, mobilde de iki (küçük önizleme). */
 .gallery {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
   gap: var(--space-4);
   margin: 0;
   padding: 0;
@@ -50,19 +71,105 @@
   flex-wrap: wrap;
   gap: var(--space-1);
 }
-/* Galeri düğmeleri küçük: hücre başına üç düğme sığsın (Carbon için sol iç boşluk 16px). */
+/* Galeri düğmeleri küçük hap: hücre başına üç düğme sığsın. */
 .gallery_actions .small_button {
-  min-height: 32px;
-  padding: 0 var(--space-3) 0 var(--space-4);
+  min-height: 36px;
+  padding: 0 var(--space-3);
   font-size: var(--text-small);
+}
+
+/* Bırakma alanı: kesik çizgili dolgu kutu; dosya alanı kutunun tamamını kaplar. */
+.drop {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-8) var(--space-4);
+  background: var(--color-fill);
+  border: 1.5px dashed color-mix(in srgb, var(--color-text) 22%, transparent);
+  border-radius: var(--radius);
+  text-align: center;
+  transition:
+    background-color var(--duration-fast) var(--ease),
+    border-color var(--duration-fast) var(--ease),
+    transform var(--duration-fast) var(--ease);
+}
+.drop:active {
+  transform: scale(0.98);
+}
+.drop:has(.drop_input:focus-visible) {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 3px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .drop:hover {
+    background: var(--color-tint);
+    border-color: var(--color-accent);
+  }
+  .drop:hover .drop_icon {
+    transform: translateY(-3px);
+  }
+}
+.drop_icon {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  aspect-ratio: 1;
+  margin-bottom: var(--space-2);
+  border-radius: var(--radius-icon);
+  background: var(--color-card);
+  color: var(--color-accent-text);
+  box-shadow: inset 0 0 0 1px var(--color-hairline);
+  transition: transform var(--duration-base) var(--ease);
+}
+.drop_label {
+  font-weight: 800;
+}
+.drop_hint {
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+}
+.drop_input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
 }
 
 /* Yükleme kuyruğu. */
 .uploads {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
+  gap: var(--space-3);
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .thumb {
+    animation-name: fade;
+  }
+  @keyframes fade {
+    from {
+      opacity: 0;
+    }
+  }
+}
+
+@media (max-width: 680px) {
+  .section {
+    padding: var(--space-5) var(--space-4);
+    border-radius: var(--radius-mobile-card);
+  }
+  .gallery {
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-3);
+  }
+  .drop {
+    padding: var(--space-6) var(--space-4);
+  }
 }

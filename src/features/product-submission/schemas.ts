@@ -113,7 +113,7 @@ export type Validation<T> = { ok: true; data: T } | { ok: false; fieldErrors: Pr
 /** Sunucunun kabul ettiği kodlar; seçenekler veritabanından okunur, koda yazılmaz (AC-1.1.1-02). */
 export type AllowedCodes = {
   category: readonly string[];
-  platform: readonly string[];
+  platforms: readonly string[];
   source: readonly string[];
   partner_id: readonly string[];
   technologies: readonly string[];
@@ -126,7 +126,7 @@ export function toAllowedCodes(options: ProductFormOptions): AllowedCodes {
   const values = (list: { value: string }[]) => list.map((o) => o.value);
   return {
     category: values(options.categories),
-    platform: values(options.platforms),
+    platforms: values(options.platforms),
     source: values(options.sources),
     partner_id: values(options.partners),
     technologies: values(options.technologies),
@@ -183,7 +183,7 @@ export function parseProductDraft(
     return value;
   };
 
-  const choice = (field: Exclude<keyof AllowedCodes, "technologies" | "sprint_id">) => {
+  const choice = (field: Exclude<keyof AllowedCodes, "technologies" | "platforms" | "sprint_id">) => {
     const value = readText(formData, field);
     if (value && !allowed[field].includes(value)) {
       fieldErrors[field] =
@@ -237,6 +237,20 @@ export function parseProductDraft(
     return id;
   };
 
+  // T-001 · AC-1.1.1-01/02: Platform çoklu seçim; taslakta 0 seçim serbest, gönderimde en az 1 zorunlu.
+  const platforms = [
+    ...new Set(
+      formData
+        .getAll("platforms")
+        .filter((v): v is string => typeof v === "string")
+        .map(normalizeText)
+        .filter(Boolean),
+    ),
+  ];
+  if (platforms.some((code) => !allowed.platforms.includes(code))) {
+    fieldErrors.platforms = "Listeden geçerli platformlar seçin.";
+  }
+
   const technologies = [
     ...new Set(
       formData
@@ -258,7 +272,7 @@ export function parseProductDraft(
     summary: text("summary"),
     description: text("description"),
     category: choice("category"),
-    platform: choice("platform"),
+    platforms,
     source,
     sprint_id: sprint(source),
     slug: slug(),

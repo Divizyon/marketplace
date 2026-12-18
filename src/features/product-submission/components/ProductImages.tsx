@@ -1,5 +1,6 @@
 "use client";
 
+import { ImagePlus } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, useTransition, type ChangeEvent } from "react";
 import { Button } from "@/shared/ui/Button";
 import form from "@/shared/ui/form.module.css";
@@ -620,9 +621,25 @@ function FilePicker({
   onChange: (event: ChangeEvent<HTMLInputElement>) => void;
 }) {
   return (
-    <div className={form.field}>
-      <label htmlFor={id}>{label}</label>
-      <input id={id} type="file" accept={ACCEPT} multiple={multiple} onChange={onChange} />
+    // Dosya alanı bölgenin tamamını kaplar: dokunma seçici açar, sürükle-bırak tarayıcıda yerleşik.
+    <div className={styles.drop}>
+      <span className={styles.drop_icon} aria-hidden>
+        <ImagePlus size={24} strokeWidth={1.75} />
+      </span>
+      <label htmlFor={id} className={styles.drop_label}>
+        {label}
+      </label>
+      <span className={styles.drop_hint} aria-hidden>
+        Sürükleyip bırakın ya da dokunup seçin
+      </span>
+      <input
+        id={id}
+        type="file"
+        accept={ACCEPT}
+        multiple={multiple}
+        onChange={onChange}
+        className={styles.drop_input}
+      />
     </div>
   );
 }
