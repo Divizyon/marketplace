@@ -61,7 +61,10 @@ export function ProductCard({
         ? [product.platform]
         : [];
   const platformText = platformList.map((p) => p.label).join(", ");
-  const hasMeta = Boolean(product.category || product.maturity || period);
+  // Kategori zaten platformu söylüyorsa ("web" / "Web") ikinci kez yazılmaz.
+  const showPlatform =
+    platformText !== "" && platformText.toLowerCase() !== product.category.trim().toLowerCase();
+  const hasMeta = Boolean(product.category || product.maturity || period || showPlatform);
 
   return (
     <div className={styles.card} data-card="">
@@ -112,14 +115,12 @@ export function ProductCard({
                 </span>
               )
             ) : null}
-          </p>
-        ) : null}
-        {platformText ? (
-          <p className={styles.platforms}>
-            <span title={`Platform: ${platformText}`}>
-              <span className="visually_hidden">Platform: </span>
-              {platformText}
-            </span>
+            {showPlatform ? (
+              <span className={styles.plain} title={`Platform: ${platformText}`}>
+                <span className="visually_hidden">Platform: </span>
+                {platformText}
+              </span>
+            ) : null}
           </p>
         ) : null}
       </div>

@@ -1,6 +1,7 @@
 import { Suspense, ViewTransition } from "react";
 import { HomeCollections } from "@/features/collection/components/HomeCollections";
 import { load_home_collections } from "@/features/collection/discovery-queries";
+import { ChartShelves } from "@/features/showcase/components/ChartShelves";
 import { PersonalShelves } from "@/features/showcase/components/PersonalShelves";
 import { ProductGrid } from "@/features/showcase/components/ProductGrid";
 import { StatsShelf } from "@/features/showcase/components/StatsShelf";
@@ -71,7 +72,9 @@ function ShowcaseContent({ searchParams }: Props) {
         <>
           <HomeCollections data={collections} />
           <PersonalShelves />
-          <StatsShelf />
+          <Suspense fallback={null}>
+            <ChartShelves />
+          </Suspense>
         </>
       }
     />

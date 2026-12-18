@@ -1,20 +1,47 @@
 "use client";
 
-import { ChartNoAxesColumn, LibraryBig, ListOrdered, Shapes, Store } from "lucide-react";
+import {
+  ChartNoAxesColumn,
+  Eye,
+  Heart,
+  LibraryBig,
+  RefreshCw,
+  Shapes,
+  Sparkles,
+  Store,
+} from "lucide-react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent } from "react";
 import styles from "./SidebarNav.module.css";
 
 const under = (base: string) => (p: string) => p === base || p.startsWith(`${base}/`);
+/** Top liste satırı: /top?chart=…; liste seçilmemişse Yeni çıkanlar sayılır. */
+const chart = (key: string) => (p: string, q: URLSearchParams) =>
+  p === "/top" && (q.get("chart") ?? "yeni") === key;
 
 const LINKS = [
   { href: "/", label: "Vitrin", Icon: Store, match: (p: string) => p === "/" },
   { href: "/categories", label: "Kategoriler", Icon: Shapes, match: under("/categories") },
-  { href: "/top", label: "Top listeler", Icon: ListOrdered, match: under("/top") },
   { href: "/collections", label: "Koleksiyonlar", Icon: LibraryBig, match: under("/collections") },
   { href: "/stats", label: "İstatistikler", Icon: ChartNoAxesColumn, match: under("/stats") },
+  { href: "/top?chart=yeni", label: "Yeni çıkanlar", Icon: Sparkles, match: chart("yeni") },
+  { href: "/top?chart=bakilan", label: "En çok bakılanlar", Icon: Eye, match: chart("bakilan") },
+  {
+    href: "/top?chart=secilen",
+    label: "Koleksiyonların gözdesi",
+    Icon: Heart,
+    match: chart("secilen"),
+  },
+  {
+    href: "/top?chart=guncel",
+    label: "Son güncellenenler",
+    Icon: RefreshCw,
+    match: chart("guncel"),
+  },
 ];
+/** Bu sıradan itibaren satırlar "Listeler" başlığı altında durur. */
+const LISTS_FROM = 4;
 
 /**
  * Menü tekerleği (DESIGN.md · Kenar çubuğu menüsü): üzerine gelinen satıra uzaklık d →
@@ -75,10 +102,7 @@ function Row({
     >
       <span className={styles.dot} data-on={offset.dot || undefined} aria-hidden />
       <span className={styles.x} style={vars({ "--dx": `${offset.dx}px` })}>
-        <span
-          className={styles.y}
-          style={vars({ "--dy": `${offset.dy}px`, "--s": offset.scale })}
-        >
+        <span className={styles.y} style={vars({ "--dy": `${offset.dy}px`, "--s": offset.scale })}>
           <span className={styles.pill} style={vars({ "--k": offset.squeeze })} aria-hidden />
           <Icon className={styles.link_icon} size={20} strokeWidth={2} aria-hidden />
           <span className={styles.label}>{label}</span>
@@ -99,7 +123,7 @@ export function SidebarNav() {
   const params = useSearchParams();
   const filtered = pathname === "/" && params.has("category");
   const selected = LINKS.findIndex(
-    ({ href, match }) => match(pathname) && !(href === "/" && filtered),
+    ({ href, match }) => match(pathname, params) && !(href === "/" && filtered),
   );
   const [hovered, setHovered] = useState(-1);
   const listRef = useRef<HTMLUListElement>(null);
@@ -111,7 +135,11 @@ export function SidebarNav() {
     const measure = () => {
       const rows = [...list.querySelectorAll<HTMLLIElement>(":scope > li:not([aria-hidden])")];
       if (rows.length === 0) return;
-      setBox({ H: rows[0].offsetHeight, W: rows[0].offsetWidth, tops: rows.map((r) => r.offsetTop) });
+      setBox({
+        H: rows[0].offsetHeight,
+        W: rows[0].offsetWidth,
+        tops: rows.map((r) => r.offsetTop),
+      });
     };
     measure();
     const observer = new ResizeObserver(measure);
@@ -144,7 +172,12 @@ export function SidebarNav() {
           </span>
         </li>
       ) : null}
-      {LINKS.map((link, i) => (
+      {LINKS.map((link, i) => [
+        i === LISTS_FROM ? (
+          <li key="lists" className={styles.group} aria-hidden>
+            Listeler
+          </li>
+        ) : null,
         <li key={link.href} onPointerEnter={enter(i)}>
           <Row
             {...link}
@@ -152,8 +185,8 @@ export function SidebarNav() {
             hovered={i === hovered && i !== selected}
             offset={offsets[i]}
           />
-        </li>
-      ))}
+        </li>,
+      ])}
     </ul>
   );
 }
@@ -161,11 +194,16 @@ export function SidebarNav() {
 export function SidebarNavFallback() {
   return (
     <ul className={styles.list}>
-      {LINKS.map((link) => (
+      {LINKS.map((link, i) => [
+        i === LISTS_FROM ? (
+          <li key="lists" className={styles.group} aria-hidden>
+            Listeler
+          </li>
+        ) : null,
         <li key={link.href}>
           <Row {...link} current={false} hovered={false} offset={REST} />
-        </li>
-      ))}
+        </li>,
+      ])}
     </ul>
   );
 }

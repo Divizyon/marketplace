@@ -358,3 +358,10 @@
     animation: none;
   }
 }
+
+/* Kenar çubuğu görünürken liste seçimi oradadır; segment yalnız mobilde. */
+@media (min-width: 681px) {
+  .segments {
+    display: none;
+  }
+}

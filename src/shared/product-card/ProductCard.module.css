@@ -48,7 +48,7 @@
 .summary {
   display: -webkit-box;
   overflow: hidden;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 1;
   -webkit-box-orient: vertical;
   color: var(--color-text-muted);
   font-size: var(--text-small);
@@ -57,15 +57,27 @@
   cursor: pointer;
 }
 
+/* Tek satır, soluk metin; öğeler "·" ile ayrılır (App Store alt başlığı gibi). */
 .meta {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-1) var(--space-2);
-  margin-top: var(--space-1);
+  flex-wrap: nowrap;
+  gap: 0 var(--space-2);
+  min-width: 0;
+  margin-top: 2px;
+  overflow: hidden;
+  color: var(--color-text-muted);
   font-size: var(--text-caption);
-  font-weight: 600;
+  font-weight: 500;
   line-height: 1.4;
+}
+.meta > * + *::before {
+  content: "·";
+  margin-right: var(--space-2);
+  color: var(--color-text-muted);
+  opacity: 0.6;
+  text-decoration: none;
+  display: inline-block;
 }
 
 /* Etiket bağlantıları kart bağlantısının üstünde durur. */
@@ -73,11 +85,16 @@
 .plain {
   position: relative;
   z-index: 2;
-  max-width: 100%;
+  flex: none;
   overflow: hidden;
   color: var(--color-text-muted);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+/* Yalnızca dönem adı kısalır; kategori ve olgunluk her zaman tam görünür. */
+.meta [data-card-period] {
+  flex: 0 1 auto;
+  min-width: 0;
 }
 .tag {
   text-decoration: none;
@@ -90,17 +107,9 @@
   }
 }
 .maturity {
-  padding: 0 var(--space-2);
-  border: 1px solid color-mix(in srgb, var(--color-accent) 60%, transparent);
-  border-radius: var(--radius-full);
+  flex: none;
   color: var(--color-accent-text);
   white-space: nowrap;
-}
-
-.platforms {
-  color: var(--color-text-muted);
-  font-size: var(--text-caption);
-  overflow-wrap: anywhere;
 }
 
 .get {

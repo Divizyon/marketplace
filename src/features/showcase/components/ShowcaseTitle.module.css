@@ -1,6 +1,9 @@
 .header {
   display: flex;
   justify-content: center;
+  /* Marka başlığı seçilip mavi vurgulanmasın (uçan kopya dahil). */
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 .title {

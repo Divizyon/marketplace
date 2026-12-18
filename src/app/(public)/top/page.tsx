@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import {
+  CHARTS,
   type ChartKey,
   chartCovers,
   isChartKey,
@@ -30,15 +31,22 @@ async function readChoice(searchParams: SearchParams) {
 
 /**
  * Top listeler (DESIGN.md · Top listeler): Yeni çıkanlar, Koleksiyonların gözdesi, Son
- * güncellenenler; isteğe bağlı kategori süzgeci. Seçim adreste durur (paylaşılabilir). Oturumsuz.
+ * güncellenenler; başlık seçili listenin adıdır. Liste seçimi masaüstünde kenar çubuğundadır,
+ * mobilde sayfadaki segmenttedir. İsteğe bağlı kategori süzgeci. Seçim adreste durur (paylaşılabilir). Oturumsuz.
  * Adres okuyan parçalar kendi <Suspense> sınırındadır (cacheComponents).
  */
 export default function TopPage({ searchParams }: { searchParams: SearchParams }) {
   return (
     <section className={page.page}>
       <header className={page.header}>
-        <h1>Top listeler</h1>
-        <Suspense fallback={<p className={page.lead}>{CHART_LEADS.yeni}</p>}>
+        <Suspense
+          fallback={
+            <>
+              <h1>{CHARTS.yeni}</h1>
+              <p className={page.lead}>{CHART_LEADS.yeni}</p>
+            </>
+          }
+        >
           <Lead searchParams={searchParams} />
         </Suspense>
       </header>
@@ -51,7 +59,12 @@ export default function TopPage({ searchParams }: { searchParams: SearchParams }
 
 async function Lead({ searchParams }: { searchParams: SearchParams }) {
   const { chart } = await readChoice(searchParams);
-  return <p className={page.lead}>{CHART_LEADS[chart]}</p>;
+  return (
+    <>
+      <h1>{CHARTS[chart]}</h1>
+      <p className={page.lead}>{CHART_LEADS[chart]}</p>
+    </>
+  );
 }
 
 async function Content({ searchParams }: { searchParams: SearchParams }) {

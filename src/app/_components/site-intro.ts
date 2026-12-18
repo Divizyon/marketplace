@@ -59,7 +59,7 @@ type Letter = {
 };
 
 /** Sahneyi svg'nin içine kurar ve oynatır; bitince onDone. Dönen fonksiyon durdurur ve temizler. */
-export function playIntro(svg: SVGSVGElement, dark: boolean, onDone: () => void) {
+export function playIntro(svg: SVGSVGElement, dark: boolean, onDone: () => void, ready: () => boolean = () => true) {
   // koyu site: beyaz zemin, siyah eskiz, koyu logo; açık site: siyah zemin, açık logo.
   // PAGE: turuncunun döndüğü renk = sitenin --color-bg'si (demoda yer tutucu sayfanın rengiydi)
   const lt = dark, FG = lt ? INK : GRAY, BG = lt ? "#ffffff" : "#000000", PAGE = lt ? "#000000" : "#f7f8f9";
@@ -389,10 +389,20 @@ export function playIntro(svg: SVGSVGElement, dark: boolean, onDone: () => void)
   }
 
   const I = dark ? 3.75 : 3.45, total = introDuration(dark);
-  let raf = 0, t0 = -1;
+  let raf = 0, last = -1, clock = 0, released = false;
   const frame = (now: number) => {
-    if (t0 < 0) t0 = now;
-    const t = Math.min(total, (now - t0) / 1000);
+    // Animasyon saati duvar saatine değil kare başına en çok 50 ms ilerler: sahne bir an donarsa
+    // animasyon ileri atlamaz, kaldığı yerden devam eder.
+    if (last < 0) last = now;
+    clock += Math.min(now - last, 50) / 1000;
+    last = now;
+    // Sahneye giriş (zoom) öncesi bekleme: açılış hemen oynar; site hazır değilse tablo I anında durur,
+    // hazır olunca kaldığı yerden sitenin içine girer.
+    if (!released && clock >= I) {
+      if (ready()) released = true;
+      else clock = I;
+    }
+    const t = Math.min(total, clock);
     NOW = t;
     reset();
     if (dark) intro1(Math.min(t, I));

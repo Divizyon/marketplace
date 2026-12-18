@@ -96,3 +96,27 @@
     scroll-padding: 0 var(--page-x);
   }
 }
+
+/* Liste rafının başlık satırı (koleksiyon rafıyla aynı): başlık bağlantısı + "Tümünü gör". */
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+.header_link {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: inherit;
+  text-decoration: none;
+}
+.header_link svg {
+  color: var(--color-text-muted);
+  transition: transform var(--duration-fast) var(--ease);
+}
+@media (hover: hover) and (pointer: fine) {
+  .header_link:hover svg {
+    transform: translateX(3px);
+  }
+}
