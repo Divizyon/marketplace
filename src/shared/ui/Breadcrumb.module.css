@@ -1,16 +1,52 @@
-/* Breadcrumb: --text-small, ikincil; önceki adımlar --color-brand bağlantı. */
+/* Konum çubuğu: önceki adımlar geri bağlantısı gibi okunur; son adım tek satırda kısalır. */
 .nav {
-  font-size: var(--text-small);
+  min-width: 0;
   color: var(--color-text-muted);
+  font-size: var(--text-small);
+  font-weight: 600;
 }
 .list {
   display: flex;
-  flex-wrap: wrap;
+  align-items: center;
   margin: 0;
   padding: 0;
   list-style: none;
+  min-width: 0;
+}
+.item {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.item:last-child {
+  overflow: hidden;
+}
+.item:last-child span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .item + .item::before {
-  content: "/";
-  padding: 0 var(--space-2);
+  content: "";
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin: 0 var(--space-3) 0 var(--space-2);
+  border-top: 1.5px solid currentColor;
+  border-right: 1.5px solid currentColor;
+  transform: rotate(45deg);
+  opacity: 0.6;
+}
+.item a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  color: var(--color-accent-text);
+  text-decoration: none;
+  white-space: nowrap;
+}
+@media (hover: hover) and (pointer: fine) {
+  .item a:hover {
+    text-decoration: underline;
+  }
 }

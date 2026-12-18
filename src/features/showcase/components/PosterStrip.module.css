@@ -1,0 +1,209 @@
+/* Poster rafı (DESIGN.md · Poster rafı): görsel ağırlıklı dikey kartlar + 1,5 sn sonra ayrıntı. */
+.strip {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: calc((100% - 5 * var(--space-4)) / 6);
+  gap: var(--space-4);
+  /* Hover'da büyüyen poster kaydırma kutusunun kenarında kırpılmasın: her yanda pay, eksi marjla hizalı. */
+  margin: calc(-1 * var(--space-3));
+  padding: var(--space-3);
+  scroll-padding: var(--space-3);
+  list-style: none;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+.strip > li {
+  min-width: 0;
+  scroll-snap-align: start;
+  animation: poster-in 480ms var(--ease) both;
+  animation-delay: calc(var(--i, 0) * 40ms);
+}
+@keyframes poster-in {
+  from {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+}
+
+.poster {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: inherit;
+  text-decoration: none;
+  transition: transform var(--duration-fast) var(--ease);
+}
+.poster:active {
+  transform: scale(0.97);
+}
+
+.art {
+  display: block;
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  margin-bottom: var(--space-2);
+  border-radius: var(--radius);
+  background: var(--color-fill);
+  box-shadow: inset 0 0 0 1px var(--color-hairline);
+  object-fit: cover;
+  transform-origin: center;
+  transition:
+    transform var(--duration-base) var(--ease),
+    opacity var(--duration-base) var(--ease);
+}
+.art[data-loaded="false"] {
+  opacity: 0;
+}
+@media (hover: hover) and (pointer: fine) {
+  .poster:hover .art {
+    transform: scale(1.04);
+  }
+}
+
+/* Kapaksız ürün: ürüne özgü tonda büyük baş harf (ortak dolgu değil, ton zemini; okunur kontrast). */
+.art.letter {
+  background: var(--tone-bg);
+}
+.letter {
+  display: grid;
+  place-items: center;
+  font-family: var(--font-display);
+  font-size: clamp(48px, 5vw, 72px);
+  font-weight: 800;
+  letter-spacing: -0.04em;
+}
+
+.name {
+  overflow: hidden;
+  font-family: var(--font-display);
+  font-weight: 800;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.category {
+  overflow: hidden;
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Ayrıntı kartı: posterin yerinden büyür, sayfanın üstünde yüzer. */
+.preview {
+  position: fixed;
+  z-index: 60;
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  background: var(--color-card);
+  box-shadow: var(--shadow-lift);
+  animation: preview-in var(--duration-slow) var(--ease-drawer) both;
+}
+@keyframes preview-in {
+  from {
+    opacity: 0.4;
+    transform: scale(var(--from, 0.5));
+  }
+}
+
+.preview_link {
+  display: flex;
+  flex-direction: column;
+  color: inherit;
+  text-decoration: none;
+}
+.preview_link:active {
+  transform: scale(0.99);
+}
+.preview_art {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+}
+.preview_art.letter {
+  font-size: 96px;
+}
+
+.preview_body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5) var(--space-5);
+}
+.preview_head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.preview_titles {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.preview_name {
+  overflow: hidden;
+  font-family: var(--font-display);
+  font-size: var(--text-h3);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.preview_tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+}
+.pill {
+  padding: 1px var(--space-2);
+  border-radius: var(--radius-full);
+  background: var(--color-tint);
+  color: var(--color-accent-text);
+  font-size: var(--text-caption);
+  font-weight: 700;
+}
+.preview_summary {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+  line-height: 1.45;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .strip > li,
+  .preview {
+    animation-name: poster-fade;
+  }
+  @keyframes poster-fade {
+    from {
+      opacity: 0;
+    }
+  }
+  .poster:hover .art {
+    transform: none;
+  }
+}
+
+@media (max-width: 1100px) {
+  .strip {
+    grid-auto-columns: calc((100% - 3 * var(--space-4)) / 4.4);
+  }
+}
+@media (max-width: 680px) {
+  .strip {
+    grid-auto-columns: 42%;
+    gap: var(--space-3);
+    margin: calc(-1 * var(--space-3)) calc(-1 * var(--page-x));
+    padding: var(--space-3) var(--page-x);
+    scroll-padding: 0 var(--page-x);
+  }
+}

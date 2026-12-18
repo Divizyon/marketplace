@@ -1,25 +1,85 @@
-/* "Tümünü gör" ızgarası (DESIGN.md · Koleksiyon ızgarası). */
+/* "Tümünü gör": editoryal afiş duvarı. İlk koleksiyon iki sütun, iki satırlık büyük afiştir. */
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
-  gap: var(--space-4);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-5) var(--space-4);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 .grid > li {
   min-width: 0;
+  animation: enter 560ms var(--ease) both;
+  /* Azalan aralıklarla dalga: 0, 100, 141 … 283ms. */
+  animation-delay: calc(sqrt(var(--i, 0)) * 100ms);
 }
+.grid > li:first-child {
+  grid-column: span 2;
+  grid-row: span 2;
+  animation-duration: 720ms;
+}
+.grid > li:first-child > a {
+  height: 100%;
+  min-height: 420px;
+  aspect-ratio: auto;
+}
+.grid > li:first-child h2 {
+  font-size: clamp(28px, 3.2vw, 44px);
+  letter-spacing: -0.035em;
+}
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.98);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .grid > li {
+    animation-name: fade;
+  }
+  @keyframes fade {
+    from {
+      opacity: 0;
+    }
+  }
+}
+
 .pages {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
   gap: var(--space-3);
+  font-variant-numeric: tabular-nums;
 }
 
+@media (max-width: 1100px) {
+  .grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .grid > li:first-child {
+    grid-row: span 1;
+  }
+  .grid > li:first-child > a {
+    height: auto;
+    min-height: 0;
+    aspect-ratio: 3 / 2;
+  }
+}
+
+/* Mobil: büyük afiş tam genişlikte, gerisi iki sütun. */
 @media (max-width: 680px) {
   .grid {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-4) var(--space-3);
+  }
+  .grid > li:first-child > a {
+    aspect-ratio: 4 / 5;
+  }
+  .grid h2 {
+    font-size: 18px;
+  }
+  .grid > li:first-child h2 {
+    font-size: 30px;
   }
 }

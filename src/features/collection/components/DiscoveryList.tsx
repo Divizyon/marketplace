@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { CSSProperties } from "react";
 import { buttonClass } from "@/shared/ui/Button";
 import layout from "@/shared/ui/layout.module.css";
 import { DISCOVERY_PATH, discovery_page_href } from "../discovery-paths";
@@ -28,8 +29,8 @@ export function DiscoveryList({ items, page, has_next }: Props) {
   return (
     <div className={layout.stack}>
       <ul className={styles.grid}>
-        {items.map((collection) => (
-          <li key={collection.id}>
+        {items.map((collection, index) => (
+          <li key={collection.id} style={{ "--i": Math.min(index, 8) } as CSSProperties}>
             <CollectionCard collection={collection} heading="h2" />
           </li>
         ))}

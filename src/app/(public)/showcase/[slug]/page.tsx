@@ -67,6 +67,7 @@ async function ProductContent({ params, searchParams }: PageProps) {
           {selection ? <SelectionReturnLink selection={selection} /> : null}
           <ShowcaseProductDetail
             productId={result.data.productId}
+            slug={slug}
             product={result.data.product}
             platforms={result.data.platforms}
             partnerId={result.data.partnerId}

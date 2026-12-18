@@ -510,231 +510,240 @@ export function ProductForm({
         key={restore_key}
         locked={isRevision ? locked : draft_owner_id ? recovery_blocked : null}
       >
-        <CountedField
-          label="Ad"
-          name="name"
-          value={name}
-          onValueChange={(value) => edit_controlled_field("name", value, setName)}
-          {...PRODUCT_TEXT_LIMITS.name}
-          error={errorFor("name")}
-        />
-        <CountedField
-          label="Özet"
-          name="summary"
-          value={summary}
-          onValueChange={(value) => edit_controlled_field("summary", value, setSummary)}
-          {...PRODUCT_TEXT_LIMITS.summary}
-          error={errorFor("summary")}
-        />
-
-        <div className={layout.stack_tight}>
+        <div className={styles.card}>
+          <h2 className={styles.card_title}>Temel bilgiler</h2>
           <CountedField
-            label="Açıklama"
-            name="description"
-            value={description}
-            onValueChange={(value) => edit_controlled_field("description", value, setDescription)}
-            {...PRODUCT_TEXT_LIMITS.description}
-            error={errorFor("description")}
-            multiline
-            hidden={preview}
+            label="Ad"
+            name="name"
+            value={name}
+            onValueChange={(value) => edit_controlled_field("name", value, setName)}
+            {...PRODUCT_TEXT_LIMITS.name}
+            error={errorFor("name")}
           />
-          {preview ? (
-            <div className={formStyles.field}>
-              <span className={formStyles.label}>Açıklama önizlemesi</span>
-              {/* Vitrinle aynı bileşen ve güvenli alt küme (docs/kararlar.md · B-17). */}
-              <div data-testid="description-preview" className={styles.preview}>
-                {description.trim() ? (
-                  <MarkdownDescription source={description} />
-                ) : (
-                  <span className={layout.muted}>Açıklama boş.</span>
-                )}
+          <CountedField
+            label="Özet"
+            name="summary"
+            value={summary}
+            onValueChange={(value) => edit_controlled_field("summary", value, setSummary)}
+            {...PRODUCT_TEXT_LIMITS.summary}
+            error={errorFor("summary")}
+          />
+
+          <div className={layout.stack_tight}>
+            <CountedField
+              label="Açıklama"
+              name="description"
+              value={description}
+              onValueChange={(value) => edit_controlled_field("description", value, setDescription)}
+              {...PRODUCT_TEXT_LIMITS.description}
+              error={errorFor("description")}
+              multiline
+              hidden={preview}
+            />
+            {preview ? (
+              <div className={formStyles.field}>
+                <span className={formStyles.label}>Açıklama önizlemesi</span>
+                {/* Vitrinle aynı bileşen ve güvenli alt küme (docs/kararlar.md · B-17). */}
+                <div data-testid="description-preview" className={styles.preview}>
+                  {description.trim() ? (
+                    <MarkdownDescription source={description} />
+                  ) : (
+                    <span className={layout.muted}>Açıklama boş.</span>
+                  )}
+                </div>
+                {/* Alan önizlemede gizli olsa da hatası görünmeli. */}
+                {errorFor("description") ? (
+                  <p role="alert" className={formStyles.error}>
+                    <WarningIcon size={16} />
+                    <span>{errorFor("description")}</span>
+                  </p>
+                ) : null}
               </div>
-              {/* Alan önizlemede gizli olsa da hatası görünmeli. */}
-              {errorFor("description") ? (
-                <p role="alert" className={formStyles.error}>
-                  <WarningIcon size={16} />
-                  <span>{errorFor("description")}</span>
-                </p>
-              ) : null}
+            ) : null}
+            <div>
+              <Button variant="secondary" onClick={() => setPreview((p) => !p)}>
+                {preview ? "Düzenlemeye dön" : "Önizle"}
+              </Button>
             </div>
-          ) : null}
-          <div>
-            <Button variant="secondary" onClick={() => setPreview((p) => !p)}>
-              {preview ? "Düzenlemeye dön" : "Önizle"}
-            </Button>
           </div>
-        </div>
 
-        {/* Biçim ve benzersizlik sunucuda denetlenir (AC-1.1.1-06); hata slug alanına döner.
+          {/* Biçim ve benzersizlik sunucuda denetlenir (AC-1.1.1-06); hata slug alanına döner.
           Yayındaki üründe salt okunur; sunucu gelen değeri zaten yok sayar (saveRevision). */}
-        <div className={layout.stack_tight}>
-          <TextField
-            label="Sayfa adresi (slug)"
-            name="slug"
-            defaultValue={values?.slug ?? ""}
-            maxLength={SLUG_LIMITS.max}
-            error={errorFor("slug")}
-            // Taslakta hiçbir prop eklenmez: undefined bir aria-describedby hata bağlantısını ezerdi.
-            // Revizyonda not ve (varsa) hata birlikte okunur; TextField'ın hata bağlantısı ezilmez.
-            {...(isRevision
-              ? {
-                  readOnly: true,
-                  "aria-describedby": errorFor("slug")
-                    ? "slug-error slug-readonly-hint"
-                    : "slug-readonly-hint",
-                }
-              : {})}
-          />
-          {isRevision ? (
-            <p id="slug-readonly-hint" className={formStyles.help}>
-              Yayındaki ürünün sayfa adresi değiştirilemez.
-            </p>
-          ) : null}
+          <div className={layout.stack_tight}>
+            <TextField
+              label="Sayfa adresi (slug)"
+              name="slug"
+              defaultValue={values?.slug ?? ""}
+              maxLength={SLUG_LIMITS.max}
+              error={errorFor("slug")}
+              // Taslakta hiçbir prop eklenmez: undefined bir aria-describedby hata bağlantısını ezerdi.
+              // Revizyonda not ve (varsa) hata birlikte okunur; TextField'ın hata bağlantısı ezilmez.
+              {...(isRevision
+                ? {
+                    readOnly: true,
+                    "aria-describedby": errorFor("slug")
+                      ? "slug-error slug-readonly-hint"
+                      : "slug-readonly-hint",
+                  }
+                : {})}
+            />
+            {isRevision ? (
+              <p id="slug-readonly-hint" className={formStyles.help}>
+                Yayındaki ürünün sayfa adresi değiştirilemez.
+              </p>
+            ) : null}
+          </div>
         </div>
 
-        <SelectField
-          label="Kategori"
-          name="category"
-          defaultValue={values?.category ?? ""}
-          options={options.categories}
-          error={errorFor("category")}
-        />
-        {/* T-001 · AC-1.1.1-01/02: Platform çoklu seçim, en az 1 zorunlu. */}
-        <fieldset
-          id="platforms"
-          className={formStyles.field}
-          data-invalid={platformsError ? true : undefined}
-          aria-describedby={platformsError ? "platforms-error" : undefined}
-        >
-          <legend>Platform (en az bir tane seçin)</legend>
-          <div className={formStyles.options}>
-            {options.platforms.map((p) => {
-              const checked = platforms.includes(p.value);
-              return (
-                <label key={p.value} className={formStyles.check}>
-                  <input
-                    type="checkbox"
-                    name="platforms"
-                    value={p.value}
-                    checked={checked}
-                    onChange={(e) => togglePlatform(p.value, e.target.checked)}
-                  />
-                  {p.label}
-                </label>
-              );
-            })}
-          </div>
-          {platformsError ? (
-            <p id="platforms-error" className={formStyles.error}>
-              <WarningIcon size={16} />
-              <span>{platformsError}</span>
-            </p>
+        <div className={styles.card}>
+          <h2 className={styles.card_title}>Sınıflandırma</h2>
+          <SelectField
+            label="Kategori"
+            name="category"
+            defaultValue={values?.category ?? ""}
+            options={options.categories}
+            error={errorFor("category")}
+          />
+          {/* T-001 · AC-1.1.1-01/02: Platform çoklu seçim, en az 1 zorunlu. */}
+          <fieldset
+            id="platforms"
+            className={formStyles.field}
+            data-invalid={platformsError ? true : undefined}
+            aria-describedby={platformsError ? "platforms-error" : undefined}
+          >
+            <legend>Platform (en az bir tane seçin)</legend>
+            <div className={formStyles.options}>
+              {options.platforms.map((p) => {
+                const checked = platforms.includes(p.value);
+                return (
+                  <label key={p.value} className={formStyles.check}>
+                    <input
+                      type="checkbox"
+                      name="platforms"
+                      value={p.value}
+                      checked={checked}
+                      onChange={(e) => togglePlatform(p.value, e.target.checked)}
+                    />
+                    {p.label}
+                  </label>
+                );
+              })}
+            </div>
+            {platformsError ? (
+              <p id="platforms-error" className={formStyles.error}>
+                <WarningIcon size={16} />
+                <span>{platformsError}</span>
+              </p>
+            ) : null}
+          </fieldset>
+          <SelectField
+            label="Kaynak"
+            name="source"
+            defaultValue={values?.source ?? ""}
+            options={options.sources}
+            error={errorFor("source")}
+            onChange={changeSource}
+          />
+
+          {source === SPRINT_SOURCE ? (
+            <SprintField
+              sprints={options.sprints}
+              value={sprint}
+              onChange={setSprint}
+              error={errorFor("sprint_id")}
+            />
           ) : null}
-        </fieldset>
-        <SelectField
-          label="Kaynak"
-          name="source"
-          defaultValue={values?.source ?? ""}
-          options={options.sources}
-          error={errorFor("source")}
-          onChange={changeSource}
-        />
 
-        {source === SPRINT_SOURCE ? (
-          <SprintField
-            sprints={options.sprints}
-            value={sprint}
-            onChange={setSprint}
-            error={errorFor("sprint_id")}
+          {period ? <PeriodField period={period} /> : null}
+
+          <SelectField
+            label={partnerRequired ? "Partner" : "Partner (isteğe bağlı)"}
+            name="partner_id"
+            defaultValue={values?.partner_id ?? ""}
+            options={options.partners}
+            error={errorFor("partner_id")}
+            emptyLabel={partnerRequired ? "Seçin" : "Partner yok"}
+            hint={partnerRequired ? CHECKLIST_MESSAGES.partnerMissing : undefined}
+            ariaRequired={partnerRequired}
           />
-        ) : null}
 
-        {period ? <PeriodField period={period} /> : null}
+          {/* fieldset'te aria-invalid desteklenmez (ARIA 1.2); hata aria-describedby ile okunur. */}
+          <fieldset
+            className={formStyles.field}
+            data-invalid={technologiesError ? true : undefined}
+            aria-describedby={technologiesError ? "technologies-error" : undefined}
+          >
+            <legend>
+              Teknoloji etiketleri (isteğe bağlı, en fazla {MAX_TECHNOLOGIES}) ·{" "}
+              {technologies.length}/{MAX_TECHNOLOGIES}
+            </legend>
+            <div className={formStyles.options}>
+              {options.technologies.map((t) => {
+                const checked = technologies.includes(t.value);
+                return (
+                  <label key={t.value} className={formStyles.check}>
+                    <input
+                      type="checkbox"
+                      name="technologies"
+                      value={t.value}
+                      checked={checked}
+                      disabled={!checked && technologyLimitReached}
+                      onChange={(e) => toggleTechnology(t.value, e.target.checked)}
+                    />
+                    {t.label}
+                  </label>
+                );
+              })}
+            </div>
+            {technologiesError ? (
+              <p id="technologies-error" className={formStyles.error}>
+                <WarningIcon size={16} />
+                <span>{technologiesError}</span>
+              </p>
+            ) : null}
+          </fieldset>
+        </div>
 
-        <SelectField
-          label={partnerRequired ? "Partner" : "Partner (isteğe bağlı)"}
-          name="partner_id"
-          defaultValue={values?.partner_id ?? ""}
-          options={options.partners}
-          error={errorFor("partner_id")}
-          emptyLabel={partnerRequired ? "Seçin" : "Partner yok"}
-          hint={partnerRequired ? CHECKLIST_MESSAGES.partnerMissing : undefined}
-          ariaRequired={partnerRequired}
-        />
+        <div className={styles.card}>
+          <h2 className={styles.card_title}>Olgunluk ve iletişim</h2>
+          {/* Yayındaki üründe olgunluk ayrı ve incelemesiz kaydedilir (PublishedMaturityControl). */}
+          {isRevision ? null : (
+            <MaturityField
+              options={options.maturity_levels}
+              value={maturity}
+              onValueChange={(value) => edit_controlled_field("maturity", value, setMaturity)}
+              hasLiveEligibleLink={hasLiveEligibleLink}
+              error={errorFor("maturity")}
+            />
+          )}
 
-        {/* fieldset'te aria-invalid desteklenmez (ARIA 1.2); hata aria-describedby ile okunur. */}
-        <fieldset
-          className={formStyles.field}
-          data-invalid={technologiesError ? true : undefined}
-          aria-describedby={technologiesError ? "technologies-error" : undefined}
-        >
-          <legend>
-            Teknoloji etiketleri (isteğe bağlı, en fazla {MAX_TECHNOLOGIES}) · {technologies.length}
-            /{MAX_TECHNOLOGIES}
-          </legend>
-          <div className={formStyles.options}>
-            {options.technologies.map((t) => {
-              const checked = technologies.includes(t.value);
-              return (
-                <label key={t.value} className={formStyles.check}>
-                  <input
-                    type="checkbox"
-                    name="technologies"
-                    value={t.value}
-                    checked={checked}
-                    disabled={!checked && technologyLimitReached}
-                    onChange={(e) => toggleTechnology(t.value, e.target.checked)}
-                  />
-                  {t.label}
-                </label>
-              );
-            })}
-          </div>
-          {technologiesError ? (
-            <p id="technologies-error" className={formStyles.error}>
-              <WarningIcon size={16} />
-              <span>{technologiesError}</span>
+          {/* Uzunluk sınırı geniş (RFC 5321, Tech Lead onaylı); sayaç gösterilmez. Biçim sunucuda denetlenir. */}
+          <div className={layout.stack_tight}>
+            <TextField
+              label="Destek e-postası (isteğe bağlı)"
+              name="support_email"
+              defaultValue={values?.support_email ?? ""}
+              type="email"
+              autoComplete="email"
+              maxLength={SUPPORT_EMAIL_MAX}
+              aria-describedby={
+                errorFor("support_email")
+                  ? "support_email-error support_email-hint"
+                  : "support_email-hint"
+              }
+              error={errorFor("support_email")}
+            />
+            <p id="support_email-hint" className={formStyles.help}>
+              Ekibin ortak iletişim adresi girilmeli, bu adres herkese açık görünecek.
             </p>
-          ) : null}
-        </fieldset>
-
-        {/* Yayındaki üründe olgunluk ayrı ve incelemesiz kaydedilir (PublishedMaturityControl). */}
-        {isRevision ? null : (
-          <MaturityField
-            options={options.maturity_levels}
-            value={maturity}
-            onValueChange={(value) => edit_controlled_field("maturity", value, setMaturity)}
-            hasLiveEligibleLink={hasLiveEligibleLink}
-            error={errorFor("maturity")}
-          />
-        )}
-
-        {/* Uzunluk sınırı geniş (RFC 5321, Tech Lead onaylı); sayaç gösterilmez. Biçim sunucuda denetlenir. */}
-        <div className={layout.stack_tight}>
-          <TextField
-            label="Destek e-postası (isteğe bağlı)"
-            name="support_email"
-            defaultValue={values?.support_email ?? ""}
-            type="email"
-            autoComplete="email"
-            maxLength={SUPPORT_EMAIL_MAX}
-            aria-describedby={
-              errorFor("support_email")
-                ? "support_email-error support_email-hint"
-                : "support_email-hint"
-            }
-            error={errorFor("support_email")}
-          />
-          <p id="support_email-hint" className={formStyles.help}>
-            Ekibin ortak iletişim adresi girilmeli, bu adres herkese açık görünecek.
-          </p>
+          </div>
         </div>
       </LockedFields>
 
       {/* Kaydet ikincildir: sayfanın ana eylemi "İncelemeye Gönder"dir (DESIGN.md · Buton). */}
       {/* Kilitliyken (yalnızca revizyonda) kaydet ve tekrar dene çizilmez. */}
       {locked ? null : (
-        <div className={formStyles.actions}>
+        <div className={`${formStyles.actions} ${styles.action_bar}`}>
           <Button
             variant="secondary"
             type="submit"

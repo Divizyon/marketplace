@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { TeamsSection } from "@/features/review/teams/components/TeamsSection";
+import { ReviewPageHeader } from "@/features/review/components/ReviewPageHeader";
 import { LoadingBlock } from "@/shared/ui/LoadingBlock";
 import ui from "@/shared/ui/layout.module.css";
 
@@ -13,7 +14,9 @@ export const metadata: Metadata = { title: "Ekipler" };
 export default function TeamsPage() {
   return (
     <section className={ui.stack_loose}>
-      <h1>Ekipler</h1>
+      <ReviewPageHeader title="Ekipler"
+        description="Programdaki ekipleri ekle, düzenle ya da kaldır."
+      />
       <Suspense fallback={<LoadingBlock label="Ekipler yükleniyor…" />}>
         <TeamsSection />
       </Suspense>

@@ -1,48 +1,104 @@
-/* Vitrin (DESIGN.md · Sayfa şablonları · Liste). */
-.hero {
+.page {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: var(--space-10);
+  min-width: 0;
 }
 
-/* Yükleniyor: gelecek içeriğin yerine aynı ölçüde iskelet blokları. */
+/* Yükleniyor: gelecek içeriğin yerine aynı ölçüde iskelet (sakin nabız). */
 .loading {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
+  gap: var(--space-8);
 }
-.skeleton_bar {
-  width: 180px;
-  height: 42px;
+.loading span,
+.loading div {
+  animation: pulse 1.6s ease-in-out infinite;
+}
+@keyframes pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .loading span,
+  .loading div {
+    animation: none;
+  }
+}
+
+.skeleton_hero {
+  min-height: var(--hero-h, 460px);
+  border-radius: var(--radius-lg);
   background: var(--color-fill);
-  border-radius: var(--radius);
 }
-.skeleton_grid {
+
+.skeleton_story {
+  height: 360px;
+  border-radius: var(--radius-lg);
+  background: var(--color-fill);
+}
+
+.skeleton_chips {
+  display: flex;
+  gap: var(--space-2);
+  overflow: hidden;
+}
+.skeleton_chips span {
+  flex: none;
+  width: 96px;
+  height: 36px;
+  border-radius: var(--radius-full);
+  background: var(--color-fill);
+}
+
+.skeleton_rows {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: var(--space-5) var(--space-8);
+}
+.skeleton_row {
+  display: flex;
+  align-items: center;
   gap: var(--space-4);
 }
-.skeleton_card {
-  height: 280px;
+.skeleton_icon {
+  flex: none;
+  width: 64px;
+  height: 64px;
+  border-radius: var(--radius-icon);
   background: var(--color-fill);
-  border-radius: var(--radius);
+}
+.skeleton_lines {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  flex: 1;
+}
+.skeleton_lines span {
+  height: 12px;
+  border-radius: var(--radius-full);
+  background: var(--color-fill);
+}
+.skeleton_lines span:first-child {
+  width: 60%;
+  height: 14px;
 }
 
 @media (max-width: 680px) {
-  .hero {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
-    white-space: nowrap;
+  .page {
+    gap: var(--space-8);
   }
-  .skeleton_grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: var(--space-2);
+  .skeleton_hero {
+    min-height: var(--hero-h, 460px);
+    border-radius: var(--radius-lg);
+    background: var(--color-fill);
   }
-  .skeleton_card {
-    height: 140px;
-    border-radius: var(--radius-mobile-card);
+
+  .skeleton_story {
+    height: 240px;
+  }
+  .skeleton_rows {
+    grid-template-columns: 1fr;
   }
 }

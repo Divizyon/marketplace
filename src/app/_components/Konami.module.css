@@ -1,0 +1,66 @@
+/* Klavye kısayoluyla açılan bilgi katmanı: karartı üstünde harf harf yükselen yazı. */
+.veil {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  padding: var(--space-6);
+  background: rgb(0 0 0 / 0.72);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  cursor: pointer;
+  animation:
+    veil-in var(--duration-slow) var(--ease) both,
+    veil-out 600ms var(--ease) 4.6s forwards;
+}
+
+.text {
+  margin: 0;
+  max-width: 14em;
+  font-family: var(--font-display);
+  font-size: clamp(32px, 6vw, 72px);
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  text-align: center;
+  color: #e1a041;
+  text-shadow: 0 0 28px rgb(225 160 65 / 0.55);
+}
+
+.char {
+  display: inline-block;
+  animation:
+    rise 700ms var(--ease) calc(var(--i) * 45ms + 200ms) both,
+    glint 900ms var(--ease-in-out) calc(var(--i) * 55ms + 1800ms) both;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(0.6em) scale(0.7) rotate(-6deg);
+    filter: blur(8px);
+  }
+}
+@keyframes glint {
+  50% {
+    color: #fff1c4;
+    text-shadow: 0 0 36px rgb(255 241 196 / 0.9);
+  }
+}
+@keyframes veil-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes veil-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .char {
+    animation: none;
+  }
+}

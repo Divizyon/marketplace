@@ -1,51 +1,85 @@
-/*
- * Ürün detayı (DESIGN.md · Sayfa şablonları · Detay): başlık bloğu → eylem butonları → içerik +
- * sağda 300px bilgi kutusu. Mobilde tek sütun.
- */
+/* Ürün sayfası (DESIGN.md · Ürün sayfası): ikonlu baş, bilgi şeridi, raflar, bilgi ızgarası. */
 .detail {
   display: flex;
   flex-direction: column;
-  gap: var(--space-6);
   min-width: 0;
+}
+
+/* ---------- Baş ---------- */
+.hero {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--space-6);
+  padding-bottom: var(--space-8);
+}
+
+.icon {
+  box-shadow:
+    inset 0 0 0 1px var(--color-hairline),
+    var(--shadow-card);
 }
 
 .head {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-3);
+  gap: var(--space-2);
+  min-width: 0;
+  padding-top: var(--space-1);
+  animation: rise 560ms var(--ease) 80ms both;
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
 }
 
 .archived {
   align-self: flex-start;
 }
 
-/* Dönem satırı (US-6.3.3): adın altında, --text-small, ikincil; ad bağlantıdır (altı çizili). */
-.period {
-  margin: 0;
-  font-size: var(--text-small);
-  color: var(--color-text-muted);
+.name {
+  font-size: var(--text-h1);
+  letter-spacing: -0.035em;
+  overflow-wrap: anywhere;
 }
-.period a {
-  text-decoration: underline;
+
+.summary {
+  max-width: 60ch;
+  color: var(--color-text-muted);
+  font-size: var(--text-lead);
+  line-height: 1.45;
+}
+
+.byline {
+  font-size: var(--text-small);
+  font-weight: 600;
+}
+
+.period {
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
 }
 
 .actions {
   display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: var(--space-2);
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-3);
+  min-width: 0;
+  padding-top: var(--space-2);
+  animation: rise 560ms var(--ease) 160ms both;
 }
 
 .links {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
+  min-width: 0;
 }
 
 .link_list {
   display: flex;
   flex-wrap: wrap;
+  justify-content: flex-end;
   gap: var(--space-2);
   margin: 0;
   padding: 0;
@@ -55,43 +89,126 @@
 .link_item {
   display: flex;
   flex-direction: column;
+  align-items: center;
   gap: var(--space-1);
-}
-
-.link_note {
-  font-size: var(--text-caption);
-  color: var(--color-text-muted);
-}
-
-.body {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 300px;
-  align-items: start;
-  gap: var(--space-8);
-}
-
-.content {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-8);
   min-width: 0;
 }
 
+.link_note {
+  max-width: 22ch;
+  overflow: hidden;
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---------- Bilgi şeridi ---------- */
+.facts {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(120px, 1fr);
+  margin: 0 0 var(--space-4);
+  padding: var(--space-4) 0;
+  border-top: 1px solid var(--color-hairline);
+  border-bottom: 1px solid var(--color-hairline);
+  list-style: none;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.facts::-webkit-scrollbar {
+  display: none;
+}
+
+.fact {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--space-1);
+  min-width: 0;
+  padding: 0 var(--space-3);
+  text-align: center;
+  animation: rise 480ms var(--ease) both;
+}
+.fact:nth-child(2) {
+  animation-delay: 40ms;
+}
+.fact:nth-child(3) {
+  animation-delay: 75ms;
+}
+.fact:nth-child(4) {
+  animation-delay: 105ms;
+}
+.fact:nth-child(n + 5) {
+  animation-delay: 130ms;
+}
+.fact + .fact {
+  border-left: 1px solid var(--color-hairline);
+}
+
+.fact_label {
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+  font-weight: 700;
+}
+
+.fact_value {
+  max-width: 100%;
+  overflow: hidden;
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.fact_glyph {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  font-size: 15px;
+}
+
+.fact_sub {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---------- Bölümler ---------- */
 .section {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
   min-width: 0;
+  padding: var(--space-8) 0;
+  border-bottom: 1px solid var(--color-hairline);
+}
+.section:last-child {
+  border-bottom: 0;
+}
+
+.section_title {
+  font-size: var(--text-h2);
 }
 
 .plain {
-  max-width: 68ch;
-  white-space: pre-line;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .video {
   position: relative;
   width: 100%;
+  max-width: 880px;
   aspect-ratio: 16 / 9;
   overflow: hidden;
   border-radius: var(--radius);
@@ -105,11 +222,11 @@
   border: 0;
 }
 
-/* Katılımcı kartları (DESIGN.md · Avatar ve katılımcı); popup bu task'ta yok. */
+/* ---------- Ekip ---------- */
 .members {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-  gap: var(--space-2);
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: var(--space-2) var(--space-4);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -119,11 +236,9 @@
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  min-height: 46px;
-  padding: var(--space-2) var(--space-3);
-  background: var(--color-card);
-  border: 1px solid var(--color-border);
-  border-radius: calc(var(--radius) + 6px);
+  min-height: 60px;
+  padding: var(--space-2);
+  border-radius: var(--radius);
 }
 
 .avatar {
@@ -131,14 +246,15 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 34px;
-  height: 34px;
+  width: 44px;
+  height: 44px;
   overflow: hidden;
   border-radius: var(--radius-full);
   background: color-mix(in srgb, var(--color-accent) var(--avatar-mix, 30%), var(--color-card));
   color: var(--color-text);
-  font-size: var(--text-caption);
-  font-weight: 600;
+  font-family: var(--font-display);
+  font-size: var(--text-small);
+  font-weight: 800;
 }
 
 .member_text {
@@ -148,29 +264,26 @@
 }
 
 .member_name {
-  font-weight: 600;
+  font-weight: 700;
   overflow-wrap: anywhere;
 }
 
-/*
- * Profili açık üye (T-114 · AC-7.1.4): katılımcı kartı kalıbı, hover'da ve önizleme açıkken kenarlık
- * --color-brand + Carbon (DESIGN.md · Avatar ve katılımcı). Fare ve odak satırın tamamında izlensin
- * diye iç boşluk `.member_body`'dedir; Carbon çizgisi metne binmesin diye sol iç boşluk 16px.
- */
 .member_linked {
-  composes: carbon from "@/shared/ui/carbon.module.css";
   padding: 0;
   transition:
-    border-color var(--duration-fast) var(--ease),
-    background var(--duration-fast) var(--ease);
+    background-color var(--duration-fast) var(--ease),
+    transform var(--duration-fast) var(--ease);
 }
-.member_linked:hover,
+@media (hover: hover) and (pointer: fine) {
+  .member_linked:hover {
+    background: var(--color-pressed);
+  }
+}
 .member_linked:has([data-preview-open]) {
-  border-color: var(--color-brand);
-  background: var(--color-tint);
+  background: var(--color-pressed);
 }
-.member_linked:has([data-preview-open])::before {
-  transform: scaleY(1);
+.member_linked:active {
+  transform: scale(0.98);
 }
 
 .member_body {
@@ -181,86 +294,143 @@
   align-self: stretch;
   gap: var(--space-3);
   min-width: 0;
-  padding: var(--space-2) var(--space-3) var(--space-2) var(--space-4);
+  padding: var(--space-2);
 }
 
-/* Profili açık üyenin adı profile gider (DESIGN.md · Bağlantı: --color-brand, altı çizili). */
 .member_link {
-  color: var(--color-brand);
-  text-decoration: underline;
+  color: var(--color-text);
+  text-decoration: none;
 }
-
-.member_role {
-  font-size: var(--text-caption);
-  color: var(--color-text-muted);
-}
-
-/* Bilgi kutusu: card zemin, kenarlık, --radius, --space-6 iç boşluk, --space-4 aralık. */
-.info {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-  padding: var(--space-6);
-  background: var(--color-card);
-  border: 1px solid var(--color-border);
+.member_link::after {
+  content: "";
+  position: absolute;
+  inset: 0;
   border-radius: var(--radius);
 }
 
-.info_title {
-  font-size: var(--text-h3);
-  line-height: 1.25;
+.member_role {
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
 }
 
+/* ---------- Bilgi ızgarası ---------- */
 .list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0 var(--space-8);
   margin: 0;
 }
 
-/* Solda etiket (ikincil), sağda değer (500, sağa hizalı). */
 .row {
   display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: var(--space-1) var(--space-3);
-  font-size: var(--text-small);
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--color-hairline);
 }
 .row dt {
   color: var(--color-text-muted);
+  font-size: var(--text-caption);
+  font-weight: 700;
 }
 .row dd {
   margin: 0;
-  font-weight: 500;
-  text-align: right;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.row_wide {
+  grid-column: 1 / -1;
 }
 
 .tech {
-  justify-content: flex-end;
+  margin-top: var(--space-1);
 }
 
-/* İnceleme önizlemesinde değişen alan: sol amber çizgi + "Değişti" rozeti. */
+/* İnceleme önizlemesinde değişen alan: amber zemin halkası + "Değişti" rozeti. */
 .highlighted {
   position: relative;
-  padding-left: var(--space-4);
-}
-/* Çizgi tam yuvarlak uçlu: yuvarlak arayüzde düz köşeli çubuk gibi durmaz (Carbon çizgisiyle aynı). */
-.highlighted::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 0;
-  bottom: 0;
-  width: 3px;
-  border-radius: var(--radius-full);
-  background: var(--color-accent);
+  padding: var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--color-tint);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-accent) 60%, transparent);
 }
 .changed {
+  align-self: flex-start;
   margin-right: var(--space-2);
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .head,
+  .actions,
+  .fact {
+    animation-name: fade;
+  }
+  @keyframes fade {
+    from {
+      opacity: 0;
+    }
+  }
+}
+
+/* ---------- Mobil ---------- */
+@media (max-width: 1180px) {
+  .hero {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .actions {
+    grid-column: 2;
+    align-items: flex-start;
+    padding-top: 0;
+  }
+  .link_list {
+    justify-content: flex-start;
+  }
+  .link_item {
+    align-items: flex-start;
+  }
+}
+
+@media (max-width: 900px) {
+  .list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 @media (max-width: 680px) {
-  .body {
+  .hero {
+    gap: var(--space-4);
+    padding-bottom: var(--space-6);
+  }
+  .name {
+    font-size: 26px;
+  }
+  .summary {
+    font-size: var(--text-body);
+  }
+  .actions {
+    grid-column: 1 / -1;
+    align-items: stretch;
+  }
+  .link_list {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .link_item {
+    align-items: stretch;
+  }
+  .link_list a {
+    width: 100%;
+  }
+  .facts {
+    margin: 0 calc(-1 * var(--page-x)) var(--space-2);
+    padding: var(--space-3) var(--page-x);
+    grid-auto-columns: minmax(108px, max-content);
+  }
+  .section {
+    padding: var(--space-6) 0;
+  }
+  .list {
     grid-template-columns: minmax(0, 1fr);
   }
 }

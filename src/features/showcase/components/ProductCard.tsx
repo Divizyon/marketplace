@@ -48,6 +48,7 @@ export function ProductCard({ product, coverUrl, period }: Props) {
       categoryHref={product.category ? categoryHref(product.category) : undefined}
       period={period}
       product={coverUrl === undefined ? product : { ...product, coverUrl }}
+      iconTransitionName={`icon-${product.slug}`}
       overlay={
         <Link
           href={`/showcase/${product.slug}`}

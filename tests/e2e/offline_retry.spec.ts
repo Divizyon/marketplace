@@ -24,7 +24,7 @@ test("çevrimdışıyken Yeniden Dene sayfadan çıkarmaz, bağlantı dönünce 
   await expect(page.getByRole("status")).toContainText("Bağlantı yok");
   await expect(retry).toBeDisabled();
   await retry.click({ force: true });
-  await expect(page.getByRole("heading", { name: "Vitrin" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Marketplace" })).toBeVisible();
   expect(document_navigations).toEqual([]);
 
   const refetch = page.waitForRequest((request) => request.url().includes("_rsc"));
@@ -32,7 +32,7 @@ test("çevrimdışıyken Yeniden Dene sayfadan çıkarmaz, bağlantı dönünce 
   await refetch;
 
   await expect(page.getByText("Bağlantı yok")).toHaveCount(0);
-  await expect(page.getByRole("heading", { name: "Vitrin" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Marketplace" })).toBeVisible();
 });
 
 test("vitrin isteğinin yanıtı bağlantıda kaybolursa Yeniden Dene aynı belgede çalışır", async ({

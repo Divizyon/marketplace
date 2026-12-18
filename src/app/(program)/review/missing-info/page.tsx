@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { MissingInfoSection } from "@/features/review/missing-info/components/MissingInfoSection";
+import { ReviewPageHeader } from "@/features/review/components/ReviewPageHeader";
 import { LoadingBlock } from "@/shared/ui/LoadingBlock";
 import ui from "@/shared/ui/layout.module.css";
 
@@ -17,7 +18,9 @@ type MissingInfoPageProps = {
 export default function MissingInfoPage({ searchParams }: MissingInfoPageProps) {
   return (
     <section className={ui.stack_loose}>
-      <h1>Eksik bilgiler</h1>
+      <ReviewPageHeader title="Eksik bilgiler"
+        description="Ekibi, sprinti, dönemi ya da olgunluğu eksik ürünler. Tek tek ya da toplu ata."
+      />
       <Suspense fallback={<LoadingBlock label="Eksik bilgiler yükleniyor…" />}>
         <MissingInfoSection searchParams={searchParams} />
       </Suspense>

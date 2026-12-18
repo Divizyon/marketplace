@@ -8,18 +8,29 @@
   gap: var(--space-4);
 }
 
+/* Bağlantı olan segment parçaları: seçili parça kart zemininde yükselir (segmented ile aynı). */
 .segment_link {
   display: inline-flex;
   align-items: center;
+  min-height: 40px;
   text-decoration: none;
+  font-variant-numeric: tabular-nums;
 }
 
 .segment_link[aria-current="page"] {
-  background: var(--color-fill);
+  background: var(--color-card);
   color: var(--color-text);
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 0.12),
+    inset 0 0 0 1px var(--color-hairline);
 }
 
+/* Toplu atama çubuğu: tablonun üstünde sakin bir şerit. */
 .bulk_bar {
+  min-height: 56px;
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+  background: var(--color-fill);
+  border-radius: var(--radius);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -35,7 +46,7 @@
   width: 18px;
   height: 18px;
   margin: 0;
-  accent-color: var(--color-primary);
+  accent-color: var(--color-accent);
   cursor: pointer;
 }
 
@@ -66,6 +77,10 @@
 }
 
 @media (max-width: 680px) {
+  .toolbar > nav {
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
   .toolbar,
   .bulk_bar {
     align-items: flex-start;

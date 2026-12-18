@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { NewPastProductSection } from "@/features/review/past-products/components/NewPastProductSection";
+import { ReviewPageHeader } from "@/features/review/components/ReviewPageHeader";
 import { LoadingBlock } from "@/shared/ui/LoadingBlock";
 import ui from "@/shared/ui/layout.module.css";
 
@@ -10,7 +11,7 @@ export const metadata: Metadata = { title: "Geçmiş Dönem Ürünü Ekle" };
 export default function NewPastProductPage() {
   return (
     <section className={ui.stack_loose}>
-      <h1>Geçmiş Dönem Ürünü Ekle</h1>
+      <ReviewPageHeader title="Geçmiş Dönem Ürünü Ekle" />
       <Suspense fallback={<LoadingBlock label="Form yükleniyor…" />}>
         <NewPastProductSection />
       </Suspense>

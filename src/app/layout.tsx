@@ -1,15 +1,27 @@
-import type { Metadata } from "next";
-import { Manrope } from "next/font/google";
+import type { Metadata, Viewport } from "next";
+import { Gabarito, Manrope } from "next/font/google";
+import { Suspense } from "react";
+import { UserMenu } from "@/features/auth/components/UserMenu";
 import { THEME_SCRIPT } from "@/shared/ui/theme";
-import { SiteFooter } from "./_components/SiteFooter";
-import { SiteHeader } from "./_components/SiteHeader";
+import { AppSidebar } from "./_components/AppSidebar";
+import { INTRO_HOLD_SCRIPT, SiteIntro } from "./_components/SiteIntro";
+import { Konami } from "./_components/Konami";
+import { TabBar } from "./_components/TabBar";
 import styles from "./layout.module.css";
 import "./globals.css";
+
+// Tab ile gezinme sitede kapalı (ürün sahibi kararı, 18 Ara 2026; DESIGN.md · Erişilebilirlik).
+const NO_TAB_SCRIPT = `document.addEventListener("keydown",function(e){if(e.key==="Tab")e.preventDefault()},true)`;
 
 // Türkçe karakterler için latin-ext şart (DESIGN.md · Tipografi).
 const manrope = Manrope({
   subsets: ["latin", "latin-ext"],
   variable: "--font-sans",
+  display: "swap",
+});
+const gabarito = Gabarito({
+  subsets: ["latin", "latin-ext"],
+  variable: "--font-gabarito",
   display: "swap",
 });
 
@@ -18,17 +30,43 @@ export const metadata: Metadata = {
   description: "021 x Divizyon ürün vitrini",
 };
 
+export const viewport: Viewport = {
+  viewportFit: "cover",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f7f8f9" },
+    { media: "(prefers-color-scheme: dark)", color: "#000000" },
+  ],
+};
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     // data-theme sunucuda yoktur, boyamadan önce istemcide eklenir (DESIGN.md · Tema).
-    <html lang="tr" className={manrope.variable} suppressHydrationWarning>
+    <html lang="tr" className={`${manrope.variable} ${gabarito.variable}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+        <script dangerouslySetInnerHTML={{ __html: NO_TAB_SCRIPT }} />
+        <script dangerouslySetInnerHTML={{ __html: INTRO_HOLD_SCRIPT }} />
       </head>
       <body className={styles.body}>
-        <SiteHeader />
-        <main className={styles.main}>{children}</main>
-        <SiteFooter />
+        <div className={styles.shell}>
+          <AppSidebar />
+          <div className={styles.column}>
+            <main id="icerik" className={styles.main}>
+              {children}
+            </main>
+          </div>
+        </div>
+        <Suspense fallback={null}>
+          <TabBar
+            account={
+              <Suspense fallback={null}>
+                <UserMenu variant="sheet" />
+              </Suspense>
+            }
+          />
+        </Suspense>
+        <SiteIntro />
+        <Konami />
       </body>
     </html>
   );

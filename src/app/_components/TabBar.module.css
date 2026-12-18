@@ -1,0 +1,82 @@
+.bar {
+  display: none;
+}
+
+@media (max-width: 680px) {
+  .bar {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 50;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    padding: var(--space-1) var(--space-2);
+    padding-bottom: max(var(--space-1), env(safe-area-inset-bottom));
+    border-top: 1px solid var(--color-hairline);
+    background: var(--material);
+    -webkit-backdrop-filter: blur(20px) saturate(180%);
+    backdrop-filter: blur(20px) saturate(180%);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .bar {
+    background: var(--color-bg);
+    backdrop-filter: none;
+  }
+}
+
+.tab {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 52px;
+  padding: var(--space-1) 0;
+  background: none;
+  border: 0;
+  color: var(--color-text-muted);
+  text-decoration: none;
+  cursor: pointer;
+  user-select: none;
+  transition: transform var(--duration-fast) var(--ease);
+}
+.tab:active {
+  transform: scale(0.92);
+}
+.tab[aria-current="page"],
+.tab[aria-expanded="true"] {
+  color: var(--color-text);
+}
+
+.icon,
+.label {
+  position: relative;
+}
+.tab[aria-current="page"] .icon,
+.tab[aria-expanded="true"] .icon {
+  color: var(--color-accent-text);
+}
+
+.label {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Seçili sekmenin arkasındaki hap; sekmeler arasında yayla kayar. */
+.indicator {
+  position: absolute;
+  top: 2px;
+  left: 50%;
+  width: 52px;
+  height: 30px;
+  margin-left: -26px;
+  border-radius: var(--radius-full);
+  background: var(--color-tint);
+}

@@ -1,6 +1,5 @@
 import badge from "@/shared/ui/badge.module.css";
 import ui from "@/shared/ui/layout.module.css";
-import panel from "@/shared/ui/panel.module.css";
 import type { PastProductChecklistResult } from "../types";
 
 /**
@@ -9,7 +8,7 @@ import type { PastProductChecklistResult } from "../types";
  */
 export function PastProductChecklist({ checklist }: { checklist: PastProductChecklistResult }) {
   return (
-    <section className={panel.card} aria-labelledby="past-publish-checklist-title">
+    <section className={ui.box} aria-labelledby="past-publish-checklist-title">
       <div className={ui.stack}>
         <div className={ui.row}>
           <h3 id="past-publish-checklist-title">Yayımlama kontrol listesi</h3>

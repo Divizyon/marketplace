@@ -2,6 +2,7 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { formatDate } from "@/shared/format";
 import { MATURITY_LABELS, type Maturity } from "@/shared/product-status";
+import { AppIcon } from "@/shared/product-card/AppIcon";
 import badge from "@/shared/ui/badge.module.css";
 import { Button } from "@/shared/ui/Button";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
@@ -89,7 +90,8 @@ export async function PublishedProducts() {
         const reason_id = product.is_own_team ? own_team_notice_id(product) : null;
         const is_program_managed = managed_ids.has(product.id);
         return (
-          <li className={ui.box} key={product.id}>
+          <li className={styles.row} key={product.id}>
+            <AppIcon name={product_display_name(product)} size="sm" className={styles.icon} />
             <ProductSummary product={product} last_published_at={product.last_published_at} />
             {product.maturity === "discontinued" || product.is_own_team ? (
               <div className={badge.badges}>
@@ -99,7 +101,7 @@ export async function PublishedProducts() {
                 {product.is_own_team ? <OwnTeamBadge /> : null}
               </div>
             ) : null}
-            <div className={ui.row}>
+            <div className={styles.actions}>
               <UnpublishProductDialog
                 product_name={product_name}
                 status="published"

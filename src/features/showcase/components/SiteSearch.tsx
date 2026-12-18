@@ -15,6 +15,8 @@ const SHOWCASE_PATH = "/";
  * `search-bridge` ile vitrin formuna gider, gezinmeyi form yapar (AC-3.4.2-01, -03). Başka sayfada
  * Enter vitrine `?q=` ile gider. Betik kapalıyken form vitrine yerel GET isteği gönderir.
  *
+ * Masaüstünde kapalıyken yalnız büyüteç kadar küçük bir kutudur; tıklayınca sağa doğru açılır, boşken
+ * odak gidince kapanır (CSS `:focus-within`; arama metni varsa açık kalır). Alanda yazı yoktur.
  * Mobilde yalnızca ikon buton görünür; basınca menünün altında tam genişlikte arama alanı açılır.
  * Kapatınca (× ya da Esc) arama temizlenir.
  */
@@ -66,6 +68,8 @@ export function SiteSearch() {
     if (event.key === "Escape" && open) {
       event.preventDefault();
       close();
+    } else if (event.key === "Escape") {
+      event.currentTarget.blur();
     }
   }
 
@@ -90,6 +94,7 @@ export function SiteSearch() {
         aria-label="Ürün ara"
         className={styles.form}
         data-open={open}
+        data-filled={value !== ""}
         onSubmit={onSubmit}
       >
         <label htmlFor="site-search-input" className="visually_hidden">
@@ -105,7 +110,6 @@ export function SiteSearch() {
           onChange={(event) => onChange(event.target.value)}
           onKeyDown={onKeyDown}
           maxLength={SEARCH_MAX_LENGTH}
-          placeholder="Ürün adı, özet, açıklama veya teknoloji"
           autoComplete="off"
           enterKeyHint="search"
           className={styles.input}
@@ -138,7 +142,6 @@ export function SiteSearchFallback() {
           type="search"
           name={SEARCH_PARAM}
           maxLength={SEARCH_MAX_LENGTH}
-          placeholder="Ürün adı, özet, açıklama veya teknoloji"
           autoComplete="off"
           enterKeyHint="search"
           className={styles.input}

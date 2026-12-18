@@ -13,7 +13,6 @@ import { isProgramTeam } from "@/lib/auth/permissions";
 import { createClient } from "@/lib/supabase/server";
 import { LoadingBlock } from "@/shared/ui/LoadingBlock";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
-import ui from "@/shared/ui/layout.module.css";
 
 /** Önizleme indekslenmez; ürünü herkese açık yapmaz (AC-2.2.1-02). */
 const METADATA: Metadata = { title: "İnceleme önizlemesi", robots: { index: false } };
@@ -61,16 +60,20 @@ async function Content({ params }: Params) {
       : null;
 
   return (
-    <div className={ui.stack_loose}>
-      {resubmission?.ok ? <ResubmissionNotice info={resubmission.data} /> : null}
-      <Suspense fallback={<LoadingBlock label="Geçmiş dönem işareti yükleniyor…" />}>
-        <PastPeriod productId={preview.product.id} />
-      </Suspense>
-      <Suspense fallback={<LoadingBlock label="Dönem yükleniyor…" />}>
-        <ProductPeriod productId={preview.product.id} />
-      </Suspense>
-      <ReviewPreview preview={preview} />
-    </div>
+    <ReviewPreview
+      preview={preview}
+      notice={resubmission?.ok ? <ResubmissionNotice info={resubmission.data} /> : null}
+      settings={
+        <>
+          <Suspense fallback={<LoadingBlock label="Geçmiş dönem işareti yükleniyor…" />}>
+            <PastPeriod productId={preview.product.id} />
+          </Suspense>
+          <Suspense fallback={<LoadingBlock label="Dönem yükleniyor…" />}>
+            <ProductPeriod productId={preview.product.id} />
+          </Suspense>
+        </>
+      }
+    />
   );
 }
 

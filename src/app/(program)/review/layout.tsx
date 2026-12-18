@@ -1,5 +1,5 @@
-import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
+import { ReviewNav } from "@/features/review/components/ReviewNav";
 import { isProgramTeam, PROGRAM_TEAM_REQUIRED } from "@/lib/auth/permissions";
 import { LoadingBlock } from "@/shared/ui/LoadingBlock";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
@@ -24,16 +24,7 @@ async function ReviewPanel({ children }: { children: ReactNode }) {
   }
   return (
     <div className={styles.panel}>
-      <nav aria-label="İnceleme paneli" className={styles.nav}>
-        <Link href="/review">İnceleme kuyruğu</Link>
-        <Link href="/review/published">Yayındaki ürünler</Link>
-        <Link href="/review/missing-info">Eksik bilgiler</Link>
-        <Link href="/review/selections">Seçkiler</Link>
-        <Link href="/review/collections">Koleksiyonlar</Link>
-        <Link href="/review/periods">Dönemler</Link>
-        <Link href="/review/teams">Ekipler</Link>
-        <Link href="/review/past-products">Geçmiş ürünler</Link>
-      </nav>
+      <ReviewNav />
       {children}
     </div>
   );

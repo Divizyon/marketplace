@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { PeriodsSection } from "@/features/review/periods/components/PeriodsSection";
+import { ReviewPageHeader } from "@/features/review/components/ReviewPageHeader";
 import { LoadingBlock } from "@/shared/ui/LoadingBlock";
 import ui from "@/shared/ui/layout.module.css";
 
@@ -13,7 +14,9 @@ export const metadata: Metadata = { title: "Dönemler" };
 export default function PeriodsPage() {
   return (
     <section className={ui.stack_loose}>
-      <h1>Dönemler</h1>
+      <ReviewPageHeader title="Dönemler"
+        description="Ürünlerin bağlandığı program dönemlerini tanımla ve düzenle."
+      />
       <Suspense fallback={<LoadingBlock label="Dönemler yükleniyor…" />}>
         <PeriodsSection />
       </Suspense>

@@ -1,66 +1,154 @@
-/* Katılımcı profili (T-111). Detay şablonu; avatar ve ızgara değerleri DESIGN.md · Avatar ve katılımcı,
-   Koleksiyon ızgarası kalıbıyla aynıdır. */
+/* Katılımcı profili (T-111): avatarlı baş, segment sekmeler, kıl çizgisiyle ayrılan bölümler. */
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  min-width: 0;
+}
+
+/* ---------- Baş ---------- */
 .header {
   display: flex;
   align-items: center;
-  gap: var(--space-4);
+  gap: var(--space-6);
   min-width: 0;
+  padding-bottom: var(--space-2);
+}
+
+.avatar {
+  display: flex;
+  flex: none;
+  animation: pop 560ms var(--ease-drawer) both;
+}
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: scale(0.88);
+  }
 }
 
 .identity {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
+  gap: var(--space-2);
   min-width: 0;
+  animation: rise 560ms var(--ease) 80ms both;
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
 }
 
 .name {
   margin: 0;
+  font-size: var(--text-h1);
+  letter-spacing: -0.035em;
   overflow-wrap: anywhere;
 }
 
-.headline,
-.bio {
+.headline {
   margin: 0;
   color: var(--color-text-muted);
+  font-size: var(--text-lead);
+  font-weight: 600;
+  line-height: 1.4;
   overflow-wrap: anywhere;
 }
 
 .bio {
-  max-width: 680px;
+  max-width: 62ch;
+  margin: 0;
   line-height: 1.6;
+  overflow-wrap: anywhere;
 }
 
+.tabs {
+  animation: rise 480ms var(--ease) 140ms both;
+}
+
+/* ---------- Bölümler ---------- */
+.body {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  animation: rise 520ms var(--ease) 160ms both;
+}
+.body > section {
+  padding: var(--space-6) 0;
+  border-top: 1px solid var(--color-hairline);
+}
+.body > section:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+.body > section > h2,
+.body > section > div > h2 {
+  font-size: var(--text-h2);
+}
+
+/* Ürünler: uygulama satırları, ikondan sonra başlayan kıl çizgisi (vitrin ızgarası). */
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
-  gap: var(--space-6) var(--space-4);
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  column-gap: var(--space-8);
   margin: 0;
   padding: 0;
   list-style: none;
+}
+.grid > .item {
+  position: relative;
+  padding-bottom: var(--space-2);
+}
+.grid > .item::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 80px;
+  border-bottom: 1px solid var(--color-hairline);
 }
 
 .item {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
   min-width: 0;
 }
 
-/* Kart satırdaki boşluğu doldurur; rol ve rozet altında kalır. */
-.item > [data-card] {
-  flex: 1 0 auto;
-  height: auto;
-}
-
+/* Rol ve "Arşiv": satırın metin sütunu hizasında. */
 .meta {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
-  margin: 0;
-  font-size: var(--text-small);
+  margin: 0 0 var(--space-1);
+  padding-left: 80px;
   color: var(--color-text-muted);
+  font-size: var(--text-caption);
+  font-weight: 600;
+}
+
+/* Öne çıkanlar: vitrin büyük kartları; ürün sayısına göre sütun. */
+.featured {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.featured[data-count="1"] {
+  grid-template-columns: minmax(0, 420px);
+}
+.featured[data-count="2"] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.featured > .item {
+  gap: var(--space-2);
+}
+.featured .meta {
+  padding-left: var(--space-2);
 }
 
 /* "Ürünler" başlığı; filtre etkinken yanında özet ve "Filtreyi temizle", sığmazsa alta kayar. */
@@ -70,14 +158,18 @@
   align-items: baseline;
   gap: var(--space-2) var(--space-4);
 }
+.products_head h2 {
+  font-size: var(--text-h2);
+}
 
 .filter_summary {
   margin: 0;
   color: var(--color-text-muted);
   font-size: var(--text-small);
+  font-weight: 600;
 }
 
-/* Boş sonuç: tek cümle ve yanında "Filtreyi temizle" (DESIGN.md · Boş durum). */
+/* Boş sonuç: tek cümle ve yanında "Filtreyi temizle". */
 .empty {
   display: flex;
   flex-wrap: wrap;
@@ -86,112 +178,55 @@
   margin: 0;
 }
 
-/*
- * Öne çıkanlar: vitrin bento kalıbı (AC-7.1.1-04, tasarımcı kararı 17 Ara; DESIGN.md · Katılımcı
- * profili). 3 ürün: 2fr 1fr, ilk kart iki satır; 2 ürün: 1fr 1fr, ikisi de büyük; 1 ürün: büyük kart
- * 2fr genişliğinde, tam genişliğe yayılmaz. Büyük kart: görsel en az 220px ve kartı doldurur, ad
- * --text-h2. Küçük kart: görsel 90px, özet gizli.
- */
-.featured {
-  display: grid;
-  grid-template-columns: 2fr 1fr;
-  gap: var(--space-4);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.featured[data-count="2"] {
-  grid-template-columns: 1fr 1fr;
-}
-
-.featured[data-count="3"] > li:first-child {
-  grid-row: span 2;
-}
-
-.featured > li:first-child [data-card-media],
-.featured[data-count="2"] > li [data-card-media] {
-  flex: 1 0 auto;
-  height: auto;
-  min-height: 220px;
-}
-
-.featured > li:first-child [data-card-name],
-.featured[data-count="2"] > li [data-card-name] {
-  font-size: var(--text-h2);
-}
-
-.featured[data-count="3"] > li:not(:first-child) [data-card-media] {
-  height: 90px;
-}
-
-/* Özet, addan hemen sonra gelen satırdır. */
-.featured[data-count="3"] > li:not(:first-child) [data-card-name] + [data-card-meta] {
-  display: none;
-}
-
 @media (max-width: 680px) {
+  .header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-4);
+  }
   .grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
-
-  /* Vitrin mobil ızgarası (DESIGN.md · Ürün ızgarası: mobil): 3 sütun, ilk kart 2×2. */
+  .grid > .item::after {
+    left: 76px;
+  }
+  .meta {
+    padding-left: 76px;
+  }
+  /* Öne çıkanlar mobilde yatay kayan raf. */
   .featured,
-  .featured[data-count="2"] {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: var(--space-2);
-  }
-  .featured > li:first-child {
-    grid-column: span 2;
-    grid-row: span 2;
-  }
-  .featured [data-card] {
-    border-radius: var(--radius-mobile-card);
-  }
-  .featured [data-card-meta] {
-    display: none;
-  }
-  .featured [data-card-meta]:has([data-card-period]) {
+  .featured[data-count] {
     display: flex;
-    min-width: 0;
+    gap: var(--space-3);
+    margin: 0 calc(-1 * var(--page-x));
+    padding: 0 var(--page-x) var(--space-2);
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scroll-padding: 0 var(--page-x);
+    scrollbar-width: none;
   }
-  .featured [data-card-meta]:has([data-card-period]) > :not([data-card-period]) {
+  .featured::-webkit-scrollbar {
     display: none;
   }
-  .featured [data-card-period] {
-    display: block;
-    max-width: 100%;
-    overflow: hidden;
-    text-overflow: ellipsis;
+  .featured > .item {
+    flex: 0 0 86%;
+    scroll-snap-align: start;
   }
-  .featured [data-card-body] {
-    padding: 10px;
+  .featured[data-count="1"] > .item {
+    flex-basis: 100%;
   }
-  .featured > li [data-card-media],
-  .featured[data-count="2"] > li [data-card-media],
-  .featured[data-count="3"] > li:not(:first-child) [data-card-media] {
-    flex: none;
-    height: 100px;
-    min-height: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .avatar,
+  .identity,
+  .tabs,
+  .body {
+    animation-name: fade;
   }
-  .featured > li:first-child [data-card-media] {
-    flex: 1;
-    height: auto;
-    min-height: 100px;
-  }
-  /* Küçük kart: ad 15px/600, en fazla 2 satır. Büyük kart: ad 22px. */
-  .featured [data-card-name],
-  .featured[data-count="2"] > li [data-card-name] {
-    display: -webkit-box;
-    overflow: hidden;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
-    font-size: var(--text-body);
-    font-weight: 600;
-  }
-  .featured > li:first-child [data-card-name] {
-    font-size: 22px;
-    font-weight: 800;
+  @keyframes fade {
+    from {
+      opacity: 0;
+    }
   }
 }

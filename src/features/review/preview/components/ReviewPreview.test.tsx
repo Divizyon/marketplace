@@ -109,7 +109,8 @@ const NOT_ON_PAGE_NOTE = "Bazı değişen alanlar ürün sayfasında görünmüy
 const panel = () => screen.getByRole("complementary", { name: "İnceleme kontrolleri" });
 // İnceleme bildirimi (ReviewActions) başlık alanındadır. Sorgu oraya daraltılır: ürün sayfasındaki
 // diğer role="status" öğeleri (ör. destek e-postası kopyalama sonucu) bildirimle karışmaz.
-const header = () => screen.getByRole("banner");
+// İlk banner önizlemenin başıdır; ürün sayfası önizlemesinin kendi başı da banner sayılır.
+const header = () => screen.getAllByRole("banner")[0];
 
 describe("ReviewPreview", () => {
   it("kuyruğa dönüş linki ve incelemedeki başvuruda etkin onay/ret butonları (T-020/T-021) gösterir", () => {
@@ -236,9 +237,11 @@ describe("ReviewPreview", () => {
       />,
     );
     // Bilgi kutusu tanım listesidir; kategori de "Web" olduğu için platform satırına bakılır.
-    expect(within(detailSection()).getByText("Platform").nextElementSibling).toHaveTextContent(
-      "Web",
-    );
+    // "Platform" bilgi şeridinde de yazar; tanım satırı (<dt>) seçilir.
+    const platformTerm = within(detailSection())
+      .getAllByText("Platform")
+      .find((el) => el.tagName === "DT");
+    expect(platformTerm?.nextElementSibling).toHaveTextContent("Web");
     expect(within(detailSection()).getByText("Program")).toBeInTheDocument();
     expect(within(detailSection()).getByText("Örnek Partner")).toBeInTheDocument();
     expect(

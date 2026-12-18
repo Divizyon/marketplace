@@ -1,7 +1,9 @@
 import Link from "next/link";
+import type { CSSProperties } from "react";
+import { ChevronRight, PackagePlus, Plus } from "lucide-react";
 import { formatDate } from "@/shared/format";
+import { AppIcon } from "@/shared/product-card/AppIcon";
 import { PRODUCT_STATUS_LABELS, type ProductStatus } from "@/shared/product-status";
-import badge from "@/shared/ui/badge.module.css";
 import { buttonClass } from "@/shared/ui/Button";
 import { Notice } from "@/shared/ui/Notice";
 import layout from "@/shared/ui/layout.module.css";
@@ -31,15 +33,23 @@ function href({ status, page }: ListParams): string {
 function NewProductLink({ canCreate }: { canCreate: boolean }) {
   if (!canCreate) return null;
   return (
-    <div>
-      <Link href="/products/new" className={buttonClass({ variant: "primary" })}>
-        Yeni Ürün Oluştur
-      </Link>
-    </div>
+    <Link href="/products/new" className={buttonClass({ variant: "primary" })}>
+      <Plus size={18} strokeWidth={2.5} aria-hidden />
+      Yeni Ürün Oluştur
+    </Link>
   );
 }
 
 const nameId = (id: string) => `product-${id}-name`;
+
+/** Durum hapının tonu: yayında yeşil, incelemede amber, kaldırılmış kırmızı, gerisi nötr. */
+const STATUS_TONE: Record<ProductStatus, string> = {
+  draft: styles.pill,
+  pending_review: `${styles.pill} ${styles.pill_accent}`,
+  published: `${styles.pill} ${styles.pill_success}`,
+  unpublished: `${styles.pill} ${styles.pill_danger}`,
+  archived: styles.pill,
+};
 
 /** Saf bileşen: veri çekmez; liste, filtre ve sayfalama (AC-1.1.3-01…05). */
 export function MyProductsList({ items, total, status, page, canCreate, deleted }: Props) {
@@ -51,8 +61,16 @@ export function MyProductsList({ items, total, status, page, canCreate, deleted 
     return (
       <div className={layout.stack}>
         {notice}
-        <p className={layout.muted}>Henüz bir ürününüz yok</p>
-        <NewProductLink canCreate={canCreate} />
+        <div className={styles.empty}>
+          <span className={styles.empty_mark} aria-hidden>
+            <PackagePlus size={30} strokeWidth={1.75} />
+          </span>
+          <p className={styles.empty_title}>Henüz bir ürününüz yok</p>
+          <p className={styles.empty_text}>
+            Ekibinizin ürününü ekleyin; incelemeden geçince vitrinde görünür.
+          </p>
+          <NewProductLink canCreate={canCreate} />
+        </div>
       </div>
     );
   }
@@ -60,92 +78,80 @@ export function MyProductsList({ items, total, status, page, canCreate, deleted 
   const pageCount = getPageCount(total);
 
   return (
-    <div className={layout.stack_loose}>
+    <div className={styles.root}>
       {notice}
-      <NewProductLink canCreate={canCreate} />
-      <nav aria-label="Durum filtresi" className={styles.filter}>
-        <ul className={styles.filter_list}>
-          <li>
-            <Link
-              className={styles.filter_link}
-              href={href({ status: null, page: 1 })}
-              aria-current={!status ? "true" : undefined}
-            >
-              Tümü
-            </Link>
-          </li>
-          {(Object.keys(PRODUCT_STATUS_LABELS) as ProductStatus[]).map((code) => (
-            <li key={code}>
+      <div className={styles.toolbar}>
+        <nav aria-label="Durum filtresi" className={styles.filter}>
+          <ul className={styles.filter_list}>
+            <li>
               <Link
                 className={styles.filter_link}
-                href={href({ status: code, page: 1 })}
-                aria-current={status === code ? "true" : undefined}
+                href={href({ status: null, page: 1 })}
+                aria-current={!status ? "true" : undefined}
               >
-                {PRODUCT_STATUS_LABELS[code]}
+                Tümü
               </Link>
             </li>
-          ))}
-        </ul>
-      </nav>
+            {(Object.keys(PRODUCT_STATUS_LABELS) as ProductStatus[]).map((code) => (
+              <li key={code}>
+                <Link
+                  className={styles.filter_link}
+                  href={href({ status: code, page: 1 })}
+                  aria-current={status === code ? "true" : undefined}
+                >
+                  {PRODUCT_STATUS_LABELS[code]}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
+        <NewProductLink canCreate={canCreate} />
+      </div>
 
       {items.length === 0 ? (
-        <p className={layout.muted}>Bu filtreyle ürün bulunamadı.</p>
+        <p className={styles.no_match}>Bu filtreyle ürün bulunamadı.</p>
       ) : (
-        <ul className={styles.grid}>
-          {items.map((p) => (
-            <li key={p.id} className={styles.card}>
-              <Link href={`/products/${p.id}`} className={styles.card_link}>
-                {/* Sabit 140px görsel alanı: kapaklı ve kapaksız kart aynı yeri tutar, düzen kaymaz. */}
-                {p.cover_url ? (
-                  // İmzalı URL kısa ömürlü ve dış kaynaklı: next/image optimizasyonu kullanılmaz.
-                  // Ürün adı başlıkta okunduğu için görsel süs olarak işaretlenir.
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={p.cover_url} alt="" loading="lazy" className={styles.thumb} />
-                ) : (
-                  <div
-                    aria-hidden="true"
-                    data-testid="cover-placeholder"
-                    data-initial={(p.name || "Adsız Taslak").trim().charAt(0)}
-                    className={`${styles.thumb} ${styles.placeholder}`}
-                  />
-                )}
-                <div className={styles.body}>
+        <ul className={styles.list}>
+          {items.map((p, index) => (
+            <li
+              key={p.id}
+              className={styles.row}
+              style={{ "--i": Math.min(index, 10) } as CSSProperties}
+            >
+              <Link href={`/products/${p.id}`} className={styles.row_link}>
+                <AppIcon name={p.name || "Adsız Taslak"} coverUrl={p.cover_url} />
+                <span className={styles.body}>
                   <h3 id={nameId(p.id)} className={styles.name}>
                     {p.name || "Adsız Taslak"}
                   </h3>
-                  <p className={styles.meta}>
-                    {p.category}
-                    {p.category ? " · " : ""}
-                    <span className={badge.badge}>{PRODUCT_STATUS_LABELS[p.status]}</span>
+                  {p.category ? <span className={styles.category}>{p.category}</span> : null}
+                  <span className={styles.meta}>
+                    <span className={STATUS_TONE[p.status]}>{PRODUCT_STATUS_LABELS[p.status]}</span>
                     {p.isRejected ? (
-                      <>
-                        {" "}
-                        <span className={badge.badge}>Geri Çevrildi</span>
-                      </>
+                      <span className={`${styles.pill} ${styles.pill_danger}`}>Geri Çevrildi</span>
                     ) : null}
                     {p.hasPendingRevision ? (
-                      <>
-                        {" "}
-                        <span className={badge.badge}>Güncelleme incelemede</span>
-                      </>
+                      <span className={`${styles.pill} ${styles.pill_accent}`}>
+                        Güncelleme incelemede
+                      </span>
                     ) : null}
-                    {" · "}
-                    Son güncelleme: {formatDate(p.updated_at)}
-                  </p>
-                </div>
+                    <span className={styles.date}>Son güncelleme {formatDate(p.updated_at)}</span>
+                  </span>
+                </span>
+                {p.status === "published" ? null : (
+                  <ChevronRight className={styles.chevron} size={20} aria-hidden />
+                )}
               </Link>
-              {/* Yayındaki ürünün güncelleme ekranına doğrudan geçiş (T-006). Kart da aynı adrese
+              {/* Yayındaki ürünün güncelleme ekranına doğrudan geçiş (T-006). Satır da aynı adrese
                   gider; iç içe bağlantı olamayacağı için ayrı bağlantı, ürün adıyla açıklanır. */}
               {p.status === "published" ? (
-                <div className={styles.footer}>
-                  <Link
-                    href={`/products/${p.id}`}
-                    aria-describedby={nameId(p.id)}
-                    className={buttonClass({ variant: "text" })}
-                  >
-                    Güncelle
-                  </Link>
-                </div>
+                <Link
+                  href={`/products/${p.id}`}
+                  aria-describedby={nameId(p.id)}
+                  className={`${buttonClass({ variant: "get" })} ${styles.update}`}
+                >
+                  Güncelle
+                </Link>
               ) : null}
             </li>
           ))}
@@ -153,7 +159,7 @@ export function MyProductsList({ items, total, status, page, canCreate, deleted 
       )}
 
       {pageCount > 1 ? (
-        <nav aria-label="Sayfalama" className={layout.row}>
+        <nav aria-label="Sayfalama" className={styles.pager}>
           {page > 1 ? (
             <Link
               href={href({ status, page: page - 1 })}
@@ -162,7 +168,7 @@ export function MyProductsList({ items, total, status, page, canCreate, deleted 
               Önceki
             </Link>
           ) : null}{" "}
-          <span className={`${layout.muted} ${layout.small}`}>
+          <span className={styles.page_count}>
             Sayfa {page} / {pageCount}
           </span>{" "}
           {page < pageCount ? (

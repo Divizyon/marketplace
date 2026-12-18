@@ -1,6 +1,9 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { ProductDetail, isHttpsUrl, type ProductDetailData } from "./ProductDetail";
+
+// Bilgi listesi: üstteki özet şerit (aria-hidden) aynı etiketleri tekrarlar, sorgular listeye daraltılır.
+const info = () => within(screen.getByRole("region", { name: "Ürün bilgileri" }));
 
 // Sentetik veri (repo public, gerçek kişi/ürün verisi kullanılmaz).
 const base: ProductDetailData = {
@@ -17,7 +20,7 @@ describe("ProductDetail", () => {
   it("ürün bilgilerini ve olgunluk etiketini gösterir", () => {
     render(<ProductDetail product={base} />);
     expect(screen.getByRole("heading", { name: "Örnek Ürün" })).toBeInTheDocument();
-    expect(screen.getByText(/Beta/)).toBeInTheDocument();
+    expect(info().getByText(/Beta/)).toBeInTheDocument();
     expect(screen.queryByText("Arşiv")).not.toBeInTheDocument();
   });
 
@@ -37,6 +40,7 @@ describe("ProductDetail", () => {
     // Bilgi kutusunun başlığı her zaman vardır (DESIGN.md · Detay şablonu); ek bölüm başlığı yok.
     expect(screen.getAllByRole("heading").map((h) => h.textContent)).toEqual([
       "Örnek Ürün",
+      "Hakkında",
       "Ürün bilgileri",
     ]);
     expect(container.querySelector("[data-field]")).toBeNull();
@@ -207,8 +211,8 @@ describe("ProductDetail", () => {
       <ProductDetail product={base} platform_label="Web" partner_name="Örnek Partner" />,
     );
     // Bilgi kutusu tanım listesidir: etiket <dt>, değer <dd> (DESIGN.md · Bilgi kutusu).
-    expect(screen.getByText("Platform").nextElementSibling).toHaveTextContent("Web");
-    expect(screen.getByText("Partner").nextElementSibling).toHaveTextContent("Örnek Partner");
+    expect(info().getByText("Platform").nextElementSibling).toHaveTextContent("Web");
+    expect(info().getByText("Partner").nextElementSibling).toHaveTextContent("Örnek Partner");
 
     rerender(<ProductDetail product={base} platform_label={null} partner_name={null} />);
     expect(screen.queryByText("Platform")).not.toBeInTheDocument();
@@ -228,7 +232,7 @@ describe("ProductDetail", () => {
       el.getAttribute("data-field"),
     );
     expect(highlighted).toEqual(["platforms", "partner_id"]);
-    expect(screen.getByText("Platform").nextElementSibling).toHaveTextContent("Web · Mobil");
+    expect(info().getByText("Platform").nextElementSibling).toHaveTextContent("Web · Mobil");
   });
 
   it("kaynak verilince satırını gösterir ve vurgulanabilir; verilmezse çizmez (AC-2.2.1-03)", () => {

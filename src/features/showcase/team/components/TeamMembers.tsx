@@ -13,14 +13,18 @@ export function TeamMembers({ list: { members, hidden_count } }: { list: TeamMem
   if (members.length === 0 && hidden_count === 0) return null;
   return (
     <section aria-labelledby="team-members-title" className={layout.stack}>
-      <h2 id="team-members-title">Ekip</h2>
+      <h2 id="team-members-title" className={styles.title}>
+        Ekip
+      </h2>
       {members.length > 0 ? (
         <ul className={styles.members}>
           {members.map((member, index) => (
             <li key={member.profile_id ?? index} className={styles.member}>
               <Avatar name={member.name} url={member.avatar_url} />
               {member.profile_id ? (
-                <Link href={`/profiles/${member.profile_id}`}>{member.name}</Link>
+                <Link href={`/profiles/${member.profile_id}`} className={styles.link}>
+                  {member.name}
+                </Link>
               ) : (
                 <span>{member.name}</span>
               )}
