@@ -11,6 +11,7 @@ import {
   Shapes,
   Sparkles,
   Store,
+  ThumbsUp,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
@@ -36,6 +37,12 @@ const LINKS = [
     group: true,
   },
   { href: "/top?chart=bakilan", label: "En çok bakılanlar", Icon: Eye, match: chart("bakilan") },
+  {
+    href: "/top?chart=begenilen",
+    label: "En çok beğenilenler",
+    Icon: ThumbsUp,
+    match: chart("begenilen"),
+  },
   {
     href: "/top?chart=secilen",
     label: "Koleksiyonların gözdesi",

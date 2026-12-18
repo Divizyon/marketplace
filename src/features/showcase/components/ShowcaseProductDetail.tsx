@@ -14,9 +14,11 @@ import {
   listPublicProductMembers,
   listPublicProductTechnologies,
 } from "../queries";
+import { getLikeState } from "../likes";
 import { listProductPeriods } from "../periods";
 import { team_href } from "../team/links";
 import { CopyLinkButton } from "./CopyLinkButton";
+import { LikeButton } from "./LikeButton";
 import { RecordVisit, SaveButton } from "./SaveButton";
 import styles from "./ShowcaseProductDetail.module.css";
 
@@ -51,6 +53,8 @@ type Props = {
  * Geliştiren ekibin adı ekip sayfasına bağlanır (T-118 · AC-7.3.1-04).
  * Ekip rol etiketiyle gösterilir; profili açık üyede ad-soyadı profil bağlantısıyla gelir, kapalı olan
  * "Ekip üyesi · rol" kalır (AC-3.2.1-03, profil gizliliği #155).
+ * "Beğen" Kaydet'in solundadır; beğeni sayısı bilgi şeridinde Güncelleme'den önce durur (T-152).
+ * Sayı ve beğeni yalnız Yayında üründe vardır: arşivlenmiş üründe görünüm satır döndürmez.
  */
 export async function ShowcaseProductDetail({
   productId,
@@ -64,18 +68,29 @@ export async function ShowcaseProductDetail({
   tags,
   related,
 }: Props) {
-  const [gallery, labels, links, members, technologies, periods, team, sprintName, covers] =
-    await Promise.all([
-      listPublicGallery(productId),
-      getProductLabels(product.category || null, platforms, partnerId),
-      listPublicProductLinks(productId),
-      listPublicProductMembers(productId),
-      listPublicProductTechnologies(productId),
-      listProductPeriods([productId]),
-      getPublicProductTeam(productId),
-      getPublicSprintName(productId),
-      listPublicCoverUrls([productId]),
-    ]);
+  const [
+    gallery,
+    labels,
+    links,
+    members,
+    technologies,
+    periods,
+    team,
+    sprintName,
+    covers,
+    likeState,
+  ] = await Promise.all([
+    listPublicGallery(productId),
+    getProductLabels(product.category || null, platforms, partnerId),
+    listPublicProductLinks(productId),
+    listPublicProductMembers(productId),
+    listPublicProductTechnologies(productId),
+    listProductPeriods([productId]),
+    getPublicProductTeam(productId),
+    getPublicSprintName(productId),
+    listPublicCoverUrls([productId]),
+    getLikeState(productId, signedIn),
+  ]);
 
   const personal = {
     slug,
@@ -115,8 +130,17 @@ export async function ShowcaseProductDetail({
         sprint_name={sprintName}
         technology_labels={technologies.ok ? technologies.data : undefined}
         period={periods.ok ? periods.data.get(productId) : undefined}
+        likes={product.isArchived ? undefined : likeState.likes}
         actions={
           <div className={styles.share}>
+            {product.isArchived ? null : (
+              <LikeButton
+                productId={productId}
+                slug={slug}
+                signedIn={signedIn}
+                liked={likeState.liked}
+              />
+            )}
             <SaveButton product={personal} signedIn={signedIn} />
             <CopyLinkButton />
           </div>
