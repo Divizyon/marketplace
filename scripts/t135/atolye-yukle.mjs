@@ -146,52 +146,87 @@ async function createProduct(db, p, teamId) {
   throw new Error("ürün: sayfa adresi için boş ek bulunamadı");
 }
 
+/** Geçici ağ ya da veritabanı hatası: statement timeout, bağlantı kopması. */
+const TRANSIENT = /fetch failed|57014|timeout|ECONN|ETIMEDOUT/i;
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
 async function load(planned) {
   if (planned.some((p) => p.product.includes("[")))
     throw new Error("Onay bekleyen ad var (köşeli parantez); yazılmaz.");
   const db = await connect();
-  const past = new Set(check(await db.rpc("list_past_period_product_ids"), "geçmiş ürün listesi"));
-  const products = await readProducts(db);
+  const state = { past: new Set(), products: [] };
+  const refresh = async () => {
+    state.past = new Set(
+      check(await db.rpc("list_past_period_product_ids"), "geçmiş ürün listesi"),
+    );
+    state.products = await readProducts(db);
+  };
+  await refresh();
   const ledger = JSON.parse(await readFile(ledgerFile, "utf8"));
   await copyFile(ledgerFile, `${ledgerFile}.bak`);
-  for (const p of planned) {
-    try {
-      const mine =
-        products.find((x) => x.id === ledger.products[p.ledger]) ??
-        products.find((x) => past.has(x.id) && sameSource(x.slug, p.slug));
-      let id = mine?.id;
-      if (id) {
-        p.result = "zaten vardı";
-      } else if (products.some((x) => x.name && nameKey(x.name) === nameKey(p.product))) {
-        p.result = "atlandı: aynı adlı kayıt var, dokunulmadı";
-        continue;
-      } else {
-        const [team] = check(
-          await db.rpc("create_team", { p_name: p.name, p_is_active: false, p_period_ids: [] }),
-          "ekip",
-        );
-        if (!team.already_exists) ledger.teams.push(team.id);
-        id = (await createProduct(db, p, team.id)).id;
-        products.push({ id, name: p.product, slug: p.slug });
-        p.result = "taslak oluşturuldu";
-      }
-      ledger.products[p.ledger] = id;
-      await writeFile(ledgerFile, JSON.stringify(ledger, null, 2));
-      const guests = check(
-        await db.from("product_guest_members").select("full_name").eq("product_id", id),
-        "üye listesi",
+
+  async function one(p) {
+    const { past, products } = state;
+    const mine =
+      products.find((x) => x.id === ledger.products[p.ledger]) ??
+      products.find((x) => past.has(x.id) && sameSource(x.slug, p.slug));
+    let id = mine?.id;
+    if (id) {
+      p.result = "zaten vardı";
+    } else if (products.some((x) => x.name && nameKey(x.name) === nameKey(p.product))) {
+      p.result = "atlandı: aynı adlı kayıt var, dokunulmadı";
+      return;
+    } else {
+      const [team] = check(
+        await db.rpc("create_team", { p_name: p.name, p_is_active: false, p_period_ids: [] }),
+        "ekip",
       );
-      const known = new Set(guests.map((g) => nameKey(g.full_name)));
-      for (const member of p.members) {
-        if (known.has(nameKey(member))) continue;
-        check(
-          await db.rpc("upsert_guest_member", { p_product_id: id, p_full_name: member }),
-          "hesapsız üye",
-        );
-      }
-    } catch (error) {
-      p.result = `HATA: ${error.message}`;
+      if (!team.already_exists) ledger.teams.push(team.id);
+      id = (await createProduct(db, p, team.id)).id;
+      products.push({ id, name: p.product, slug: p.slug });
+      p.result = "taslak oluşturuldu";
     }
+    ledger.products[p.ledger] = id;
+    await writeFile(ledgerFile, JSON.stringify(ledger, null, 2));
+    const guests = check(
+      await db.from("product_guest_members").select("full_name").eq("product_id", id),
+      "üye listesi",
+    );
+    const known = new Set(guests.map((g) => nameKey(g.full_name)));
+    for (const member of p.members) {
+      if (known.has(nameKey(member))) continue;
+      check(
+        await db.rpc("upsert_guest_member", { p_product_id: id, p_full_name: member }),
+        "hesapsız üye",
+      );
+    }
+  }
+
+  let streak = 0;
+  for (const p of planned) {
+    for (let attempt = 1; attempt <= 3; attempt += 1) {
+      try {
+        await one(p);
+        streak = 0;
+        break;
+      } catch (error) {
+        if (attempt === 3 || !TRANSIENT.test(error.message)) {
+          p.result = `HATA: ${error.message}`;
+          streak += 1;
+          break;
+        }
+        await sleep(5000 * attempt);
+        // Yazma sunucuda olmuş, yanıt kaybolmuş olabilir: tekrar denemeden önce güncel listeyi oku.
+        await refresh().catch(() => {});
+      }
+    }
+    if (streak >= 3) {
+      console.log(
+        "Üst üste 3 ürün hata verdi: veritabanı yanıt vermiyor, duruyorum. Tekrar çalıştırın.",
+      );
+      break;
+    }
+    await sleep(700);
   }
 }
 
