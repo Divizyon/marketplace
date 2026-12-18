@@ -30,6 +30,8 @@ type Props = {
   /** Tek tip YouTube/Loom adresi (`toLookup`); yoksa `null`. */
   videoUrl: string | null;
   supportEmail: string | null;
+  /** Oturum açık mı: girişsizde "Kaydet" girişe yönlendirir (T-153). */
+  signedIn: boolean;
   /** Ürün başlığının üstündeki etiketler ve sayfa sonundaki öneriler (koleksiyonlar, T-130). */
   tags?: ReactNode;
   related?: ReactNode;
@@ -58,6 +60,7 @@ export async function ShowcaseProductDetail({
   partnerId,
   videoUrl,
   supportEmail,
+  signedIn,
   tags,
   related,
 }: Props) {
@@ -114,7 +117,7 @@ export async function ShowcaseProductDetail({
         period={periods.ok ? periods.data.get(productId) : undefined}
         actions={
           <div className={styles.share}>
-            <SaveButton product={personal} />
+            <SaveButton product={personal} signedIn={signedIn} />
             <CopyLinkButton />
           </div>
         }

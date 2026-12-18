@@ -124,4 +124,54 @@ describe("SidebarNav", () => {
     fireEvent.pointerEnter(vitrin.closest("li")!, { pointerType: "touch" });
     expect(vitrin).not.toHaveAttribute("data-hovered");
   });
+
+  describe("kişisel listeler (T-153)", () => {
+    const labels = () => screen.getAllByRole("link").map((link) => link.textContent);
+
+    it("varsayılan (girişsiz): Kaydettiklerin ve Son baktıkların çizilmez", () => {
+      render(<SidebarNav />);
+
+      expect(screen.queryByRole("link", { name: "Kaydettiklerin" })).toBeNull();
+      expect(screen.queryByRole("link", { name: "Son baktıkların" })).toBeNull();
+    });
+
+    it("recent açık, saved kapalı: yalnız Son baktıkların görünür", () => {
+      render(<SidebarNav recent />);
+
+      expect(screen.queryByRole("link", { name: "Kaydettiklerin" })).toBeNull();
+      expect(screen.getByRole("link", { name: "Son baktıkların" })).toBeInTheDocument();
+    });
+
+    it("ikisi açık: listelerin sonunda Kaydettiklerin, Son baktıkların sırasıyla durur", () => {
+      render(<SidebarNav saved recent />);
+
+      expect(labels().slice(-2)).toEqual(["Kaydettiklerin", "Son baktıkların"]);
+    });
+
+    it.each([
+      ["girişsiz", {}],
+      ["iki liste açık", { saved: true, recent: true }],
+    ])(
+      "Listeler başlığı satır sayısından bağımsız olarak Yeni çıkanlar'ın önünde (%s)",
+      (_, props) => {
+        render(<SidebarNav {...props} />);
+
+        const title = screen.getByText("Listeler");
+        expect(title.nextElementSibling).toContainElement(
+          screen.getByRole("link", { name: "Yeni çıkanlar" }),
+        );
+        expect(screen.getAllByText("Listeler")).toHaveLength(1);
+      },
+    );
+
+    it("seçili satır süzülmüş listeye göre bulunur", () => {
+      usePathname.mockReturnValue("/recent");
+      render(<SidebarNav recent />);
+
+      expect(screen.getByRole("link", { name: "Son baktıkların" })).toHaveAttribute(
+        "aria-current",
+        "page",
+      );
+    });
+  });
 });

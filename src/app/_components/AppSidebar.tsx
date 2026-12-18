@@ -3,10 +3,12 @@ import { Suspense } from "react";
 import { UserMenu } from "@/features/auth/components/UserMenu";
 import { SiteSearch, SiteSearchFallback } from "@/features/showcase/components/SiteSearch";
 import { RareText } from "@/shared/ui/RareText";
-import { SidebarNav, SidebarNavFallback } from "@/shared/ui/SidebarNav";
+import { SidebarNavFallback } from "@/shared/ui/SidebarNav";
 import { ThemeCycle } from "@/shared/ui/ThemeSwitcher";
 import { AddProductLink } from "./AddProductLink";
 import styles from "./AppSidebar.module.css";
+import { isSignedIn } from "./session";
+import { SidebarLinks } from "./SidebarLinks";
 
 /**
  * "Marketplace" yazısı + küçük "by Divizyon": marka dosyasındaki iki sürümden tema uygun olanı
@@ -49,9 +51,14 @@ export function BrandLockup() {
   );
 }
 
+/** Ana bağlantılar; kişisel listeler oturuma göre (T-153). <Suspense> içinde kullanılır. */
+async function SidebarNavForSession() {
+  return <SidebarLinks signedIn={await isSignedIn()} />;
+}
+
 /**
- * Masaüstü kenar çubuğu (DESIGN.md · Kenar çubuğu): marka, arama, ana bağlantılar, "Ürün ekle"
- * (yalnız oturumla); en altta tek düğmeli tema seçici ve hesap yan yana. Mobilde yalnız marka ve arama kalır (üst çubuk); gezinme alttaki
+ * Masaüstü kenar çubuğu (DESIGN.md · Kenar çubuğu): marka, arama, ana bağlantılar (Kaydettiklerin
+ * ve Son baktıkların yalnız oturumla), "Ürün ekle" (yalnız oturumla); en altta tek düğmeli tema seçici ve hesap yan yana. Mobilde yalnız marka ve arama kalır (üst çubuk); gezinme alttaki
  * sekme çubuğundadır. Oturum, adres ve veri okuyan parçalar kendi <Suspense> sınırındadır.
  */
 export function AppSidebar() {
@@ -65,7 +72,7 @@ export function AppSidebar() {
       </div>
       <nav aria-label="Ana menü" className={styles.nav}>
         <Suspense fallback={<SidebarNavFallback />}>
-          <SidebarNav />
+          <SidebarNavForSession />
         </Suspense>
       </nav>
       <div className={styles.bottom}>
