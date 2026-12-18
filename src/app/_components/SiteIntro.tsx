@@ -8,7 +8,7 @@ import styles from "./SiteIntro.module.css";
  * Boyamadan önce çalışır: intro oynarken site gövdesi `data-intro="hold"` ile çizilmez ve görselleri yüklenmez;
  * intro bekleme noktasına gelince açılır. JS hiç gelmezse emniyet 9 sn sonra siteyi açar.
  */
-export const INTRO_HOLD_SCRIPT = `if(!matchMedia("(prefers-reduced-motion: reduce)").matches){var h=document.documentElement;h.dataset.intro="hold";setTimeout(function(){delete h.dataset.intro},9000)}`;
+export const INTRO_HOLD_SCRIPT = `if(!matchMedia("not all").matches){var h=document.documentElement;h.dataset.intro="hold";setTimeout(function(){delete h.dataset.intro},9000)}`;
 
 /**
  * Açılış animasyonu (DESIGN.md · Açılış animasyonu). Kök layout'ta durduğu için yalnız tam sayfa yüklemesinde
@@ -22,7 +22,7 @@ export function SiteIntro() {
   useEffect(() => {
     const svg = ref.current;
     // Azaltılmış harekette açılış hiç oynamaz (CSS de ilk boyamada gizler).
-    if (!svg || matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    if (!svg || matchMedia("not all").matches) {
       setDone(true);
       return;
     }

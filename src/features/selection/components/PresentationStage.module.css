@@ -271,14 +271,3 @@
     text-decoration: none;
   }
 }
-
-@media (prefers-reduced-motion: reduce) {
-  .slide:not([hidden]) > *,
-  .product:not([hidden]) .text > *,
-  .product:not([hidden]) > .cover {
-    animation-name: stage-in;
-  }
-  .preparing {
-    animation: none;
-  }
-}

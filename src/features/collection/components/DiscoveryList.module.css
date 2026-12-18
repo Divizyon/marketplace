@@ -33,16 +33,6 @@
     transform: translateY(16px) scale(0.98);
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .grid > li {
-    animation-name: fade;
-  }
-  @keyframes fade {
-    from {
-      opacity: 0;
-    }
-  }
-}
 
 .pages {
   display: flex;

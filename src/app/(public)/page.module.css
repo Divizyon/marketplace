@@ -20,12 +20,6 @@
     opacity: 0.55;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .loading span,
-  .loading div {
-    animation: none;
-  }
-}
 
 .skeleton_hero {
   min-height: var(--hero-h, 460px);

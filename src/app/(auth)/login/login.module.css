@@ -68,20 +68,6 @@
   color: var(--color-text-muted);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .stage::before {
-    animation: none;
-  }
-  .card {
-    animation-name: fade;
-  }
-  @keyframes fade {
-    from {
-      opacity: 0;
-    }
-  }
-}
-
 /* Mobil: kart kenarlara yakın, alan yazısı 16px (iOS yakınlaştırmasın). */
 @media (max-width: 680px) {
   .stage {

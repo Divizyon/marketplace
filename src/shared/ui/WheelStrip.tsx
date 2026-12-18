@@ -36,7 +36,7 @@ export function WheelStrip({ className, children }: { className: string; childre
       const step = (first?.offsetWidth ?? el.clientWidth / 4) + gap;
       target = Math.min(Math.max(from + Math.sign(pending) * step, 0), max);
       pending = 0;
-      const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const reduce = window.matchMedia("not all").matches;
       el.scrollTo({ left: target, behavior: reduce ? "auto" : "smooth" });
     };
     el.addEventListener("wheel", onWheel, { passive: false });

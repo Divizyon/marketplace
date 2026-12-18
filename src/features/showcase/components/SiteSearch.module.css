@@ -73,11 +73,6 @@
     color: var(--color-text);
   }
 }
-@media (min-width: 681px) and (prefers-reduced-motion: reduce) {
-  .form {
-    transition: none;
-  }
-}
 
 @media (max-width: 680px) {
   .toggle {

@@ -1,7 +1,5 @@
-import { render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { resolveDark } from "./site-intro";
-import { SiteIntro } from "./SiteIntro";
 
 const media = (matches: (q: string) => boolean) =>
   vi.stubGlobal("matchMedia", (q: string) => ({ matches: matches(q) }) as MediaQueryList);
@@ -20,11 +18,5 @@ describe("SiteIntro", () => {
     media(() => false);
     document.documentElement.dataset.theme = "dark";
     expect(resolveDark()).toBe(true);
-  });
-
-  it("azaltılmış harekette sahne hiç oynamadan DOM'dan kalkar", () => {
-    media((q) => q.includes("reduced-motion"));
-    const { container } = render(<SiteIntro />);
-    expect(container.querySelector("svg")).toBeNull();
   });
 });

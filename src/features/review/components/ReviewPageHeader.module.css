@@ -13,16 +13,6 @@
     transform: translateY(8px);
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .header {
-    animation-name: fade;
-  }
-  @keyframes fade {
-    from {
-      opacity: 0;
-    }
-  }
-}
 
 .text {
   display: flex;

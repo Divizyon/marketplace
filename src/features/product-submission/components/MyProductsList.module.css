@@ -285,20 +285,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .row {
-    animation-name: fade;
-  }
-  .empty_mark {
-    animation: none;
-  }
-  @keyframes fade {
-    from {
-      opacity: 0;
-    }
-  }
-}
-
 @media (max-width: 680px) {
   /* Filtre kenara kadar kayar; araç satırında buton alta iner. */
   .filter {

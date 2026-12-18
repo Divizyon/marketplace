@@ -161,7 +161,7 @@ function resolveEffectiveTheme(choice: ThemeChoice): "light" | "dark" {
 
 function prefersReducedMotion(): boolean {
   if (typeof window === "undefined" || typeof window.matchMedia !== "function") return false;
-  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  return window.matchMedia("not all").matches;
 }
 
 /** İki tam dairesel yayla güneş diskinden hilale dönüşen SVG yolu (THEME_TOGGLE_RULE §2). */

@@ -108,13 +108,3 @@
     border-radius: var(--radius);
   }
 }
-
-@media (prefers-reduced-motion: reduce) {
-  .cover,
-  .logo,
-  .text,
-  .actions,
-  .story {
-    animation-name: fade;
-  }
-}

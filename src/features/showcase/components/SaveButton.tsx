@@ -1,7 +1,7 @@
 "use client";
 
 import { Heart } from "lucide-react";
-import { motion, useReducedMotion } from "motion/react";
+import { motion } from "motion/react";
 import { useEffect } from "react";
 import { buttonClass } from "@/shared/ui/Button";
 import { forget, remember, usePersonalList, type PersonalProduct } from "../personal-store";
@@ -10,7 +10,7 @@ import styles from "./SaveButton.module.css";
 /** Ürünü ziyaretçinin "Kaydettiklerin" listesine ekler ya da çıkarır (yalnız bu tarayıcıda). */
 export function SaveButton({ product }: { product: PersonalProduct }) {
   const saved = usePersonalList("saved").some((p) => p.slug === product.slug);
-  const reduce = useReducedMotion();
+  const reduce = false as boolean;
 
   return (
     <button

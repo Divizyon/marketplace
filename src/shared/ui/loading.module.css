@@ -17,11 +17,6 @@
   width: 60%;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .bar {
-    animation: none;
-  }
-}
 @keyframes pulse {
   50% {
     opacity: 0.55;

@@ -79,16 +79,6 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-@media (prefers-reduced-motion: reduce) {
-  .strip > li {
-    animation-name: shelf-fade;
-  }
-  @keyframes shelf-fade {
-    from {
-      opacity: 0;
-    }
-  }
-}
 @media (max-width: 680px) {
   .strip {
     grid-auto-columns: 72%;
@@ -153,10 +143,5 @@
 @media (max-width: 680px) {
   .grid {
     grid-template-columns: minmax(0, 1fr);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .grid > li {
-    animation-name: shelf-fade;
   }
 }

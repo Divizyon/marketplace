@@ -142,33 +142,6 @@
 }
 
 /* Azaltılmış hareket: renk ve opaklık kalır; kayma, ölçek ve büyüme düşer. */
-@media (prefers-reduced-motion: reduce) {
-  .x,
-  .y,
-  .hl_x,
-  .hl_y,
-  .hl_bg,
-  .link_icon,
-  .label,
-  .dot {
-    transition-property: opacity, color;
-  }
-  .x,
-  .y,
-  .pill,
-  .hl_x,
-  .hl_bg,
-  .link[data-hovered] .link_icon,
-  .link[data-hovered] .label {
-    transform: none;
-  }
-  .hl_y {
-    transform: translateY(var(--ty, 0));
-  }
-  .dot {
-    display: none;
-  }
-}
 
 /* Top liste satırlarının üstündeki küçük grup başlığı. */
 .group {

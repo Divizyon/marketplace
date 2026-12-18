@@ -155,12 +155,6 @@
     transform: translateX(-48px);
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .fromRight,
-  .fromLeft {
-    animation: none;
-  }
-}
 
 .controls {
   display: flex;
