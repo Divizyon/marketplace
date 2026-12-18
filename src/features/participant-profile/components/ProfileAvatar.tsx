@@ -10,7 +10,7 @@ type Props = {
   surname: string;
   /** İmzalı fotoğraf adresi; yoksa baş harfler çizilir. */
   src: string | null;
-  /** `large` profil başlığı (48px), `small` kişi kartı (34px). DESIGN.md · Avatar ve katılımcı. */
+  /** `large` profil başlığı (112px, mobilde 88px), `small` kişi kartı (44px). */
   size?: "large" | "small";
 };
 

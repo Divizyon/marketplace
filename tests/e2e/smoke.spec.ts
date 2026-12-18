@@ -4,7 +4,7 @@ import { expect, test } from "@playwright/test";
 
 test("vitrin girişsiz açılır", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Vitrin" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Marketplace" })).toBeVisible();
 });
 
 test("oturumsuz kullanıcı Ürünlerim'e girince giriş ekranına yönlenir", async ({ page }) => {

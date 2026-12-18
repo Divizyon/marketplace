@@ -3,6 +3,8 @@
 import { startTransition, useActionState, useRef, type FormEvent } from "react";
 import badge from "@/shared/ui/badge.module.css";
 import { Button } from "@/shared/ui/Button";
+import { initialOf, toneOf } from "@/shared/ui/CategoryGlyph";
+import tone from "@/shared/ui/tone.module.css";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
 import form from "@/shared/ui/form.module.css";
 import { WarningIcon } from "@/shared/ui/icons";
@@ -12,6 +14,7 @@ import { changeTeamMemberRole, removeTeamMember } from "../team-actions";
 import { TEAM_FIELDS } from "../team-schemas";
 import type { ProductTeamMember, TeamActionState } from "../team-types";
 import type { SelectOption } from "../types";
+import styles from "./ProductTeam.module.css";
 
 const INITIAL_STATE: TeamActionState = {};
 
@@ -79,10 +82,15 @@ export function ProductTeamMemberRow({
   const roleError = roleState.fieldErrors?.project_role;
 
   return (
-    <li className={layout.box} aria-label={name}>
-      <p className={layout.row}>
-        <strong>{name}</strong>{" "}
-        {member.is_owner ? <span className={badge.badge}>Ürün Sahibi</span> : null}
+    <li className={`${layout.box} ${styles.member}`} aria-label={name}>
+      <p className={styles.head}>
+        <span aria-hidden className={`${styles.avatar} ${tone.tone}`} data-tone={toneOf(name)}>
+          {initialOf(name)}
+        </span>
+        <strong className={styles.name}>{name}</strong>{" "}
+        {member.is_owner ? (
+          <span className={`${badge.badge} ${badge.accent}`}>Ürün Sahibi</span>
+        ) : null}
       </p>
 
       <form onSubmit={submitRole} className={form.field} noValidate>

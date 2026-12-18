@@ -88,9 +88,9 @@ describe("PublicProfile (T-111 · AC-7.1.1)", () => {
     expect(list).toHaveAttribute("data-count", "3");
     expect(
       within(list)
-        .getAllByRole("heading")
-        .map((h) => h.textContent),
-    ).toEqual(["Ürün f", "Ürün g", "Ürün h"]);
+        .getAllByRole("link")
+        .map((a) => a.getAttribute("aria-label")),
+    ).toEqual(["Ürün f ürününü incele", "Ürün g ürününü incele", "Ürün h ürününü incele"]);
     const products = screen.getByRole("region", { name: "Ürünler" });
     expect(within(products).getByRole("list")).not.toHaveAttribute("data-count");
   });

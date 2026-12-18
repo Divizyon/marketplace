@@ -1,0 +1,75 @@
+/* İnceleme bölüm çubuğu (DESIGN.md · Segment kontrolü): dolgu kanal, seçili parça kartta yükselir. */
+.nav {
+  min-width: 0;
+  /* Dar ekranda kanal sayfa kenarına kadar kayar; kaydırma çubuğu gizli. */
+  margin: 0 calc(-1 * var(--page-x));
+  padding: 0 var(--page-x);
+  overflow-x: auto;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+}
+.nav::-webkit-scrollbar {
+  display: none;
+}
+
+.track {
+  display: flex;
+  gap: 2px;
+  width: max-content;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  background: var(--color-fill);
+  border-radius: var(--radius-full);
+}
+
+.link {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-full);
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+  transition:
+    color var(--duration-base) var(--ease),
+    transform var(--duration-fast) var(--ease);
+}
+.link:focus-visible {
+  outline-offset: -2px;
+}
+.link:active {
+  transform: scale(0.97);
+}
+@media (hover: hover) and (pointer: fine) {
+  .link:hover {
+    color: var(--color-text);
+  }
+}
+.link[aria-current="page"] {
+  color: var(--color-text);
+}
+
+.indicator {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--color-card);
+  box-shadow:
+    0 1px 3px rgb(0 0 0 / 0.12),
+    inset 0 0 0 1px var(--color-hairline);
+}
+
+.label {
+  position: relative;
+}
+
+@media (max-width: 680px) {
+  .link {
+    min-height: 44px;
+  }
+}

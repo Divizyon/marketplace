@@ -1,11 +1,126 @@
-/* Durum şablonu (DESIGN.md · Sayfa şablonları · Durum): ortada başlık + tek cümle + tek ana buton. */
+/* Durum şablonu (404, hata): ortada oynak ikon işareti, başlık, tek cümle, ana eylem. */
 .status {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: var(--space-4);
   justify-content: center;
-  min-height: 50dvh;
+  gap: var(--space-6);
+  min-height: 60dvh;
   padding: var(--space-12) 0;
   text-align: center;
+}
+.text {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  animation: rise var(--duration-slow) var(--ease) 80ms both;
+}
+.lead {
+  max-width: 42ch;
+  color: var(--color-text-muted);
+  font-size: var(--text-lead);
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+}
+.status > a,
+.actions {
+  animation: rise var(--duration-slow) var(--ease) 160ms both;
+}
+
+/* İşaret: üç ikonluk raf; ortadaki amber ikon eğik durur ve süzülür, gölgesi onunla nefes alır. */
+.mark {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 220px;
+  height: 140px;
+}
+.tile {
+  position: absolute;
+  width: 72px;
+  aspect-ratio: 1;
+  border-radius: var(--radius-icon);
+  background: var(--color-fill);
+  box-shadow: inset 0 0 0 1px var(--color-hairline);
+}
+.tile_left {
+  transform: translateX(-74px) rotate(-8deg) scale(0.82);
+  animation: side-in var(--duration-slow) var(--ease) both;
+  --from: translateX(-40px) rotate(0) scale(0.7);
+}
+.tile_right {
+  transform: translateX(74px) rotate(7deg) scale(0.82);
+  animation: side-in var(--duration-slow) var(--ease) 60ms both;
+  --from: translateX(40px) rotate(0) scale(0.7);
+}
+.tile_main {
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 96px;
+  background: var(--color-accent);
+  color: var(--color-on-primary);
+  font-family: var(--font-display);
+  font-size: 52px;
+  font-weight: 800;
+  line-height: 1;
+  box-shadow:
+    inset 0 0 0 1px var(--color-hairline),
+    var(--shadow-lift);
+  animation:
+    pop var(--duration-slow) var(--ease-drawer) both,
+    float 4.2s var(--ease-in-out) var(--duration-slow) infinite;
+}
+.shadow {
+  position: absolute;
+  bottom: 0;
+  width: 84px;
+  height: 10px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--color-text) 14%, transparent);
+  filter: blur(4px);
+  animation: breathe 4.2s var(--ease-in-out) var(--duration-slow) infinite;
+}
+
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: translateY(16px) rotate(0) scale(0.6);
+  }
+  to {
+    transform: rotate(-6deg);
+  }
+}
+@keyframes float {
+  0%,
+  100% {
+    transform: rotate(-6deg);
+  }
+  50% {
+    transform: translateY(-8px) rotate(4deg);
+  }
+}
+@keyframes breathe {
+  50% {
+    opacity: 0.55;
+    transform: scaleX(0.82);
+  }
+}
+@keyframes side-in {
+  from {
+    opacity: 0;
+    transform: var(--from);
+  }
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
 }

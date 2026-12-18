@@ -99,10 +99,12 @@ describe("ShowcaseFilters", () => {
   it("filtre çubuğu kapalı başlar, Filtreler düğmesi etkin filtre sayısını gösterir", () => {
     render(<Showcase options={options} query={{ ...empty, category: ["web"], sprint: ["7"] }} />);
 
-    expect(screen.getByRole("group", { name: "Kategori" })).not.toBeVisible();
-    expect(screen.getByText("Filtreler")).toHaveTextContent("Filtreler, etkin filtre: 2");
-    openFilters();
+    // Kategori hapları panelin dışında, her zaman görünür; sayaç panel içindeki filtreleri sayar.
     expect(screen.getByRole("group", { name: "Kategori" })).toBeVisible();
+    expect(screen.getByRole("group", { name: "Olgunluk Seviyesi" })).not.toBeVisible();
+    expect(screen.getByText("Filtreler")).toHaveTextContent("Filtreler, etkin filtre: 1");
+    openFilters();
+    expect(screen.getByRole("group", { name: "Olgunluk Seviyesi" })).toBeVisible();
   });
 
   it("adresteki seçimleri işaretli gösterir", () => {

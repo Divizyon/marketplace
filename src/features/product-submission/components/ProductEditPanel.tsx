@@ -25,6 +25,7 @@ import { ProductForm, type ProductFormInitial } from "./ProductForm";
 import { ProductImages } from "./ProductImages";
 import { SubmissionChecklist } from "./SubmissionChecklist";
 import { SubmitProductForm } from "./SubmitProductForm";
+import styles from "./ProductEditPanel.module.css";
 
 /**
  * Düzenleme ekranı: form ve silme düğmesi aynı ürün sürümünü (`updated_at`) paylaşır. "Taslak
@@ -171,23 +172,27 @@ export function ProductEditPanel({
         </div>
       ) : null}
       {showSubmission ? (
-        <SubmitProductForm
-          productId={productId}
-          resubmit={status === "unpublished"}
-          updatedAt={updatedAt}
-          submittable={isSubmittable(items)}
-          unsavedChanges={dirty}
-          uploading={uploading}
-          action={submitAction}
-          onResult={onSubmitResult}
-        />
+        <div className={styles.submit}>
+          <SubmitProductForm
+            productId={productId}
+            resubmit={status === "unpublished"}
+            updatedAt={updatedAt}
+            submittable={isSubmittable(items)}
+            unsavedChanges={dirty}
+            uploading={uploading}
+            action={submitAction}
+            onResult={onSubmitResult}
+          />
+        </div>
       ) : null}
-      <DeleteProductDialog
-        productName={initial.values.name}
-        status={status}
-        isOwner={isOwner}
-        action={() => deleteAction(productId, updatedAt)}
-      />
+      <div className={styles.delete}>
+        <DeleteProductDialog
+          productName={initial.values.name}
+          status={status}
+          isOwner={isOwner}
+          action={() => deleteAction(productId, updatedAt)}
+        />
+      </div>
     </>
   );
 }

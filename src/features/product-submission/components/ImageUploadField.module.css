@@ -1,14 +1,44 @@
-/* Yükleme satırı: dosya adı, ilerleme çubuğu ve durum ya da hata. */
+/* Yükleme satırı: dolgu kutu; dosya adı, ilerleme çubuğu ve durum ya da hata. */
 .item {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
+  gap: var(--space-2);
   min-width: 0;
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-fill);
+  border-radius: var(--radius-sm);
+  animation: item-in var(--duration-base) var(--ease) both;
+}
+@keyframes item-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
 }
 .name {
+  font-size: var(--text-small);
+  font-weight: 700;
   overflow-wrap: anywhere;
 }
+/* İlerleme: ince amber hap. */
 .progress {
   width: 100%;
-  accent-color: var(--color-primary);
+  height: 6px;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--color-text) 10%, transparent);
+  accent-color: var(--color-accent);
+  appearance: none;
+}
+.progress::-webkit-progress-bar {
+  background: color-mix(in srgb, var(--color-text) 10%, transparent);
+}
+.progress::-webkit-progress-value {
+  background: var(--color-accent);
+  border-radius: var(--radius-full);
+}
+.progress::-moz-progress-bar {
+  background: var(--color-accent);
+  border-radius: var(--radius-full);
 }

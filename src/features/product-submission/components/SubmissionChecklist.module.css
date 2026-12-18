@@ -1,27 +1,51 @@
 /*
- * Gönderim kontrol listesi: bilgi kutusu yüzeyinde açılır-kapanır liste. DESIGN.md'de kontrol
- * listesi yok; durum işareti renk + simge + metinle verilir (renk tek başına anlam taşımaz).
+ * Gönderim kontrol listesi: kart yüzeyinde açılır-kapanır liste. Durum işareti renk + simge +
+ * metinle verilir (renk tek başına anlam taşımaz).
  */
 .checklist {
   max-width: 680px;
-  padding: var(--space-4);
+  padding: var(--space-2) var(--space-5) var(--space-4);
   background: var(--color-card);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-lg);
+  box-shadow:
+    inset 0 0 0 1px var(--color-hairline),
+    var(--shadow-card);
 }
 .summary {
-  font-weight: 600;
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  font-family: var(--font-display);
+  font-size: var(--text-h3);
+  font-weight: 800;
+  letter-spacing: -0.01em;
   cursor: pointer;
+  list-style: none;
+}
+.summary::-webkit-details-marker {
+  display: none;
+}
+/* Açılır ok: kapalıyken sağa, açıkken aşağı döner. */
+.summary::after {
+  content: "";
+  width: 8px;
+  height: 8px;
+  margin-left: auto;
+  border-right: 2px solid var(--color-text-muted);
+  border-bottom: 2px solid var(--color-text-muted);
+  transform: rotate(-45deg);
+  transition: transform var(--duration-base) var(--ease);
+}
+.checklist[open] .summary::after {
+  transform: rotate(45deg);
 }
 .state_text {
-  margin-top: var(--space-2);
   font-size: var(--text-small);
   color: var(--color-text-muted);
 }
 .list {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
   margin: var(--space-3) 0 0;
   padding: 0;
   list-style: none;
@@ -29,31 +53,64 @@
 .item {
   display: flex;
   align-items: flex-start;
-  gap: var(--space-2);
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
 }
+.item + .item {
+  border-top: 1px solid var(--color-hairline);
+}
+/* Durum işareti: küçük yuvarlak rozet. */
 .mark {
   flex: none;
-  width: var(--space-4);
-  text-align: center;
-  font-weight: 600;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin-top: 10px;
+  border-radius: 50%;
+  background: var(--color-fill);
+  font-size: var(--text-caption);
+  font-weight: 800;
   color: var(--color-text-muted);
 }
 .item[data-state="done"] .mark {
+  background: color-mix(in srgb, var(--color-success) 14%, transparent);
   color: var(--color-success);
 }
 .item[data-state="invalid"] .mark {
+  background: color-mix(in srgb, var(--color-danger) 12%, transparent);
   color: var(--color-danger);
 }
 .content {
+  flex: 1;
   min-width: 0;
+  padding-top: 11px;
+}
+.item[data-state="done"] .content {
+  color: var(--color-text-muted);
 }
 /* Madde düğmesi satır içinde metin butonu gibi durur. */
 .item .item_button {
-  min-height: 0;
+  min-height: 44px;
+  margin: -11px 0;
   white-space: normal;
   text-align: left;
+}
+.content > a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin: -11px 0;
+  font-weight: 700;
 }
 .state_label {
   font-size: var(--text-small);
   color: var(--color-text-muted);
+}
+
+@media (max-width: 680px) {
+  .checklist {
+    padding: var(--space-2) var(--space-4) var(--space-3);
+    border-radius: var(--radius-mobile-card);
+  }
 }

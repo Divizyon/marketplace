@@ -4,7 +4,6 @@ import { useId, useState } from "react";
 import type { Result } from "@/shared/result";
 import { buttonClass } from "@/shared/ui/Button";
 import ui from "@/shared/ui/layout.module.css";
-import panel from "@/shared/ui/panel.module.css";
 import styles from "./ProductChangeHistory.module.css";
 import type {
   ProductHistoryActorRef,
@@ -95,7 +94,7 @@ export function ProductChangeHistory(props: ProductChangeHistoryProps) {
   }
 
   return (
-    <section className={panel.card} aria-labelledby={headingId}>
+    <section className={ui.box} aria-labelledby={headingId}>
       <div className={ui.stack}>
         <h2 id={headingId}>İşlem geçmişi</h2>
         <p className={`${ui.small} ${ui.muted}`}>Geçmiş kayıtları değiştirilemez ve silinemez.</p>

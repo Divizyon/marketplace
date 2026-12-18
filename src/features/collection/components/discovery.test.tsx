@@ -41,9 +41,9 @@ describe("HomeCollections", () => {
     render(await HomeCollections({ data: Promise.resolve(data) }));
 
     const area = screen.getByRole("region", { name: "iklim ürünleri" });
-    expect(within(area).getByText("Öne çıkan")).toBeVisible();
+    expect(within(area).getByText("Öne çıkan koleksiyon")).toBeVisible();
     expect(within(area).getByText("Sentetik kısa açıklama.")).toBeVisible();
-    expect(within(area).getByRole("link", { name: "Koleksiyonu incele" })).toHaveAttribute(
+    expect(within(area).getByRole("link", { name: /Koleksiyonu incele$/ })).toHaveAttribute(
       "href",
       "/collections/iklim-1a2b3c4d",
     );

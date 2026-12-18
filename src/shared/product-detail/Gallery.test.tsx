@@ -43,7 +43,7 @@ describe("Gallery", () => {
     await user.click(screen.getByRole("button", { name: "Önceki" }));
     expect(dialog.querySelector("img")).toHaveAttribute("src", "https://depo.ornek.com/2");
 
-    await user.click(screen.getByRole("button", { name: "Kapat" }));
+    await user.click(dialog); // karartıya tıklama
     expect(dialog).not.toHaveAttribute("open");
     expect(dialog.querySelector("img")).toBeNull();
   });

@@ -28,7 +28,7 @@
 .label {
   padding: 0;
   font-size: var(--text-small);
-  font-weight: 600;
+  font-weight: 700;
   color: var(--color-text);
 }
 
@@ -37,12 +37,31 @@
 .field textarea,
 .control {
   width: 100%;
-  min-height: 44px;
-  padding: 10px 12px;
-  background: var(--color-card);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius);
+  min-height: 48px;
+  padding: 12px 14px;
+  background: var(--color-fill);
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
   font-size: var(--text-body);
+  transition:
+    background-color var(--duration-fast) var(--ease),
+    border-color var(--duration-fast) var(--ease),
+    box-shadow var(--duration-fast) var(--ease);
+}
+.field input:not([type="checkbox"], [type="radio"], [type="file"]):focus,
+.field select:focus,
+.field textarea:focus,
+.control:focus {
+  background: var(--color-card);
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 4px var(--color-tint);
+  outline: none;
+}
+.field input:disabled,
+.field select:disabled,
+.field textarea:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
 .field textarea {
@@ -86,14 +105,17 @@
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  min-height: 32px;
+  min-height: 40px;
   font-size: var(--text-body);
   font-weight: 400;
   color: var(--color-text);
 }
 .check input {
   flex: none;
+  width: 18px;
+  height: 18px;
   margin: 0;
+  accent-color: var(--color-accent);
 }
 
 /* Onay kutusu / radyo grubu. */

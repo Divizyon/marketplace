@@ -1,5 +1,4 @@
 import ui from "@/shared/ui/layout.module.css";
-import panel from "@/shared/ui/panel.module.css";
 import table from "@/shared/ui/table.module.css";
 import type { DeletedDraftEntry } from "../deleted-drafts-queries";
 
@@ -21,7 +20,7 @@ export function DeletedDraftsSection({ entries }: { entries: DeletedDraftEntry[]
   if (entries.length === 0) return null;
 
   return (
-    <section className={panel.card} aria-labelledby="deleted-drafts-title">
+    <section className={ui.box} aria-labelledby="deleted-drafts-title">
       <div className={ui.stack}>
         <h2 id="deleted-drafts-title">Silinen taslaklar</h2>
         <p className={`${ui.small} ${ui.muted}`}>

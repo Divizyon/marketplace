@@ -146,28 +146,35 @@ export function PresenterView({ data }: { data: PresenterData }) {
         <Notice key={i} tone="error" role="status" title={warning} />
       ))}
 
-      <section aria-labelledby="presenter-current" className={layout.box}>
-        <h2 id="presenter-current" className={styles.label}>
-          Şu an sahnede
-        </h2>
-        <p className={styles.current}>{slide_name(slide, deck)}</p>
-        {current ? (
-          <p className={styles.note} data-testid="presenter-note">
-            {current.note?.trim() ? current.note : NO_NOTE}
+      <div className={styles.now}>
+        <section
+          aria-labelledby="presenter-current"
+          className={`${layout.box} ${styles.current_box}`}
+        >
+          <h2 id="presenter-current" className={styles.label}>
+            Şu an sahnede
+          </h2>
+          <p key={slide_name(slide, deck)} className={styles.current}>
+            {slide_name(slide, deck)}
           </p>
-        ) : null}
-      </section>
+          {current ? (
+            <p className={styles.note} data-testid="presenter-note">
+              {current.note?.trim() ? current.note : NO_NOTE}
+            </p>
+          ) : null}
+        </section>
 
-      <section aria-labelledby="presenter-next" className={layout.box}>
-        <h2 id="presenter-next" className={styles.label}>
-          Sıradaki
-        </h2>
-        <p className={styles.next}>
-          {slide.kind === "closing" ? "Sunumun sonu" : slide_name(next, deck)}
-        </p>
-      </section>
+        <section aria-labelledby="presenter-next" className={`${layout.box} ${styles.next_box}`}>
+          <h2 id="presenter-next" className={styles.label}>
+            Sıradaki
+          </h2>
+          <p className={styles.next}>
+            {slide.kind === "closing" ? "Sunumun sonu" : slide_name(next, deck)}
+          </p>
+        </section>
+      </div>
 
-      <div className={layout.row}>
+      <div className={styles.nav}>
         <Button variant="secondary" onClick={() => send("prev")} disabled={disabled}>
           Önceki
         </Button>

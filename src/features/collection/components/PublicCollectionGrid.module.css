@@ -1,33 +1,67 @@
-/* Koleksiyon ızgarası (DESIGN.md · Koleksiyon ızgarası). */
+/* Koleksiyonun ürünleri: uygulama satırları, iki sütun, satır arası kıl çizgi (DESIGN.md · Uygulama satırı). */
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
-  gap: var(--space-6) var(--space-4);
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  column-gap: var(--space-8);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 .item {
+  position: relative;
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
   min-width: 0;
+  padding-bottom: var(--space-1);
+  animation: enter 520ms var(--ease) both;
+  /* Azalan aralıklarla dalga: toplam ~280ms. */
+  animation-delay: calc(sqrt(var(--i, 0)) * 95ms);
 }
-/* Kart satırdaki boşluğu doldurur; rozet ve not altında kalır. */
+.item::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 80px;
+  border-bottom: 1px solid var(--color-hairline);
+}
+/* Not ya da rozet olan satır uzasa da kart kendi yüksekliğinde kalır. */
 .item > [data-card] {
-  flex: 1 0 auto;
   height: auto;
 }
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+
+/* Rozet ve not ikonun hizasından değil, metnin hizasından başlar. */
+.extra,
 .note {
+  margin-left: 80px;
+}
+.extra {
+  margin-bottom: var(--space-2);
+}
+
+/* Küratörün notu: küçük konuşma balonu, ürün satırının altında. */
+.note {
+  position: relative;
+  margin-bottom: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  background: var(--color-fill);
+  border-radius: 4px var(--radius-sm) var(--radius-sm) var(--radius-sm);
   font-size: var(--text-small);
   line-height: 1.5;
   color: var(--color-text-muted);
   overflow-wrap: anywhere;
 }
 .note > strong {
-  font-weight: 600;
+  font-weight: 700;
   color: var(--color-text);
 }
+
 .pages {
   display: flex;
   flex-wrap: wrap;
@@ -35,10 +69,22 @@
   justify-content: center;
   gap: var(--space-3);
 }
+.page_number {
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
 
-/* Mobilde tek sütun: küratör notu üç sütunlu ızgarada okunmaz. */
 @media (max-width: 680px) {
   .grid {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .item::after {
+    left: 76px;
+  }
+  .extra,
+  .note {
+    margin-left: 76px;
   }
 }

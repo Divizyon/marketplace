@@ -52,10 +52,19 @@ describe("ProductCard (shared)", () => {
   });
 
   it("platformu ekran okuyucu ve üzerine gelme açıklamasıyla metin olarak gösterir", () => {
-    render(<ProductCard product={{ ...product, platform: { code: "web", label: "Web" } }} />);
+    render(
+      <ProductCard
+        product={{ ...product, category: "Araçlar", platform: { code: "web", label: "Web" } }}
+      />,
+    );
 
     const label = screen.getByTitle("Platform: Web");
     expect(label).toHaveTextContent("Platform: Web");
+  });
+
+  it("platform kategoriyle aynıysa tekrar yazılmaz", () => {
+    render(<ProductCard product={{ ...product, platform: { code: "web", label: "Web" } }} />);
+    expect(screen.queryByTitle(/Platform/)).not.toBeInTheDocument();
   });
 
   it("platform null ise gösterilmez", () => {

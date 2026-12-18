@@ -1,3 +1,6 @@
+import { ChevronLeft } from "lucide-react";
+import Link from "next/link";
+import type { ReactNode } from "react";
 import { formatDate } from "@/shared/format";
 import { ProductCard } from "@/shared/product-card/ProductCard";
 import { ProductDetail } from "@/shared/product-detail/ProductDetail";
@@ -13,15 +16,29 @@ import { ReviewSidePanel } from "./ReviewSidePanel";
  * İnceleme önizlemesi (US-2.2.1). Saf bileşen: veri çekmez, yetki bilmez (yetki queries.ts'te).
  * Kart ve ürün sayfası vitrinle aynı ortak bileşenlerdir (shared/product-card, shared/product-detail).
  */
-export function ReviewPreview({ preview }: { preview: ReviewPreviewData }) {
+export function ReviewPreview({
+  preview,
+  notice,
+  settings,
+}: {
+  preview: ReviewPreviewData;
+  /** Başlığın altında gösterilen bildirim (yeniden gönderim). */
+  notice?: ReactNode;
+  /** Yan sütunun üstündeki Program Ekibi ayarları (geçmiş dönem, dönem). */
+  settings?: ReactNode;
+}) {
   const { product, content, state, revision } = preview;
   const hasVisibleImages = preview.images.some(({ url }) => Boolean(url));
 
   return (
     <div className={ui.stack_loose}>
-      <header className={ui.stack}>
-        <h1>İnceleme önizlemesi{product.name ? `: ${product.name}` : null}</h1>
-        <p className={ui.lead}>
+      <header className={styles.header}>
+        <Link href="/review" className={styles.back}>
+          <ChevronLeft size={18} strokeWidth={2.4} aria-hidden />
+          İnceleme kuyruğuna dön
+        </Link>
+        <h1 className={styles.title}>İnceleme önizlemesi{product.name ? `: ${product.name}` : null}</h1>
+        <p className={styles.lead}>
           {state.kind === "revision" ? "Yayındaki ürünün güncellemesi" : "İlk yayın başvurusu"} ·{" "}
           {PRODUCT_STATUS_LABELS[product.status]}
           {revision?.submitted_at ? ` · Gönderim ${formatDate(revision.submitted_at)}` : null}
@@ -33,10 +50,12 @@ export function ReviewPreview({ preview }: { preview: ReviewPreviewData }) {
         />
       </header>
 
+      {notice}
+
       <div className={styles.layout}>
         <div className={ui.stack_loose}>
           <section aria-labelledby="preview-card-heading" className={ui.stack}>
-            <h2 id="preview-card-heading">Vitrin kartı</h2>
+            <h2 id="preview-card-heading" className={styles.section_title}>Vitrin kartı</h2>
             {/* Vitrinde kart bir bağlantıdır; önizlemede bağlantısız kapsayıcı kullanılır. */}
             <div className={styles.card_frame}>
               <ProductCard
@@ -51,10 +70,11 @@ export function ReviewPreview({ preview }: { preview: ReviewPreviewData }) {
           </section>
 
           <section aria-labelledby="preview-detail-heading" className={ui.stack}>
-            <h2 id="preview-detail-heading">Ziyaretçinin göreceği sayfa</h2>
+            <h2 id="preview-detail-heading" className={styles.section_title}>Ziyaretçinin göreceği sayfa</h2>
             {/* Ürün ekibi (members) verilmez: ekip adlarının ziyaretçiye görünürlüğü açık konu
                 (Profil görünürlük izni, AGENTS.md · Açık konular). */}
-            <ProductDetail
+            <div className={styles.page_frame}>
+              <ProductDetail
               product={{
                 name: content.name ?? "",
                 summary: content.summary ?? "",
@@ -79,11 +99,14 @@ export function ReviewPreview({ preview }: { preview: ReviewPreviewData }) {
               partner_name={content.partner_name}
               technology_labels={content.technology_labels}
               highlightedFields={preview.changed_fields}
-            />
+              />
+            </div>
           </section>
         </div>
 
-        <ReviewSidePanel
+        <div className={styles.aside}>
+          {settings}
+          <ReviewSidePanel
           state={state}
           links={preview.links}
           changedFields={preview.changed_fields}
@@ -98,7 +121,8 @@ export function ReviewPreview({ preview }: { preview: ReviewPreviewData }) {
           })}
           hasPartiallyVisibleImages={hasVisibleImages && preview.images.some(({ url }) => !url)}
           checklist={preview.checklist}
-        />
+          />
+        </div>
       </div>
     </div>
   );

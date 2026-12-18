@@ -1,4 +1,4 @@
-/* Avatar (DESIGN.md · Avatar ve katılımcı): daire, baş harfler --text-caption 600, kişiye göre zemin. */
+/* Avatar: daire, baş harfler Gabarito, kişiye göre amber karışımı zemin. */
 .avatar {
   flex: none;
   display: inline-flex;
@@ -8,24 +8,38 @@
   border-radius: var(--radius-full);
   background: color-mix(in srgb, var(--color-accent) var(--avatar-mix, 30%), var(--color-card));
   color: var(--color-text);
-  font-size: var(--text-caption);
-  font-weight: 600;
+  font-family: var(--font-display);
+  font-weight: 800;
+  letter-spacing: -0.02em;
 }
 
-/* Profil başlığı: büyük avatar 48px. */
+/* Profil başlığı. */
 .large {
-  width: 48px;
-  height: 48px;
+  width: 112px;
+  height: 112px;
+  font-size: 40px;
+  box-shadow:
+    inset 0 0 0 1px var(--color-hairline),
+    var(--shadow-card);
 }
 
-/* Kişi kartı: 34px. */
+/* Kişi satırı. */
 .small {
-  width: 34px;
-  height: 34px;
+  width: 44px;
+  height: 44px;
+  font-size: var(--text-small);
 }
 
 .photo {
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+
+@media (max-width: 680px) {
+  .large {
+    width: 88px;
+    height: 88px;
+    font-size: 32px;
+  }
 }

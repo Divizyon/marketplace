@@ -1,14 +1,16 @@
 import type { Result } from "@/shared/result";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
+import { RareText } from "@/shared/ui/RareText";
 import { buttonClass } from "@/shared/ui/Button";
 import layout from "@/shared/ui/layout.module.css";
 import { SafeLink as Link } from "../safe-navigation";
-import type { ShowcasePeriod } from "../periods";
 import type { ShowcasePage } from "../types";
+import { CategoryRows } from "./CategoryRows";
 import { Pagination } from "./Pagination";
-import { ProductCard } from "./ProductCard";
 import { RetryButton } from "./RetryButton";
+import { ProductTile } from "@/shared/product-card/ProductTile";
 import styles from "./ProductGridView.module.css";
+import type { CSSProperties } from "react";
 
 /** Sayfa gezinmesi için adresler; filtre, arama ve sıralama korunur (filters.ts · pageHref). */
 export type PageLinks = {
@@ -39,9 +41,13 @@ type Props = {
    * kart nötr yer tutucu çizer. Verilmezse kartlarda kapak alanı yoktur.
    */
   covers?: ReadonlyMap<string, string | null>;
-  /** Ürün kimliğine göre dönem (AC-6.3.3-01). Haritada olmayan üründe dönem etiketi çizilmez. */
-  periods?: ReadonlyMap<string, ShowcasePeriod>;
+  /** Aramasız, filtresiz ilk sayfa: ilk üç ürün büyük kartla açılır (DESIGN.md · Vitrin kartı). */
+  featured?: boolean;
+  /** Kategori kodu → görünen ad; satırlar olgunluğa göre küçük bölümlerde, sade (CategoryRows). */
+  categoryLabels?: ReadonlyMap<string, string>;
 };
+
+const FEATURED_COUNT = 3;
 
 export function ProductGridView({
   result,
@@ -50,7 +56,8 @@ export function ProductGridView({
   searched = false,
   resetHref = "/",
   covers,
-  periods,
+  featured = false,
+  categoryLabels = new Map(),
 }: Props) {
   if (!result.ok) {
     return (
@@ -97,23 +104,34 @@ export function ProductGridView({
         Seçilen filtrelerle eşleşen ürün bulunamadı.
       </p>
     ) : (
-      <p className={layout.muted}>Henüz yayımlanmış ürün yok.</p>
+      <p className={layout.muted}>
+        <RareText
+          text="Henüz yayımlanmış ürün yok."
+          rare="tinsinhan buraya henüz uğramadı."
+          p={0.1}
+        />
+      </p>
     );
   }
 
+  const products = result.data.products;
+  const tiles =
+    featured && products.length > FEATURED_COUNT ? products.slice(0, FEATURED_COUNT) : [];
+  const rows = products.slice(tiles.length);
+  const cover = (id: string) => (covers ? (covers.get(id) ?? null) : undefined);
+
   return (
-    <div className={layout.stack}>
-      <ul className={styles.grid}>
-        {result.data.products.map((product) => (
-          <li key={product.id}>
-            <ProductCard
-              product={product}
-              coverUrl={covers ? (covers.get(product.id) ?? null) : undefined}
-              period={periods?.get(product.id)}
-            />
-          </li>
-        ))}
-      </ul>
+    <div className={styles.root}>
+      {tiles.length > 0 ? (
+        <ul className={styles.tiles} aria-label="Öne çıkan ürünler">
+          {tiles.map((product, index) => (
+            <li key={product.id} style={{ "--i": index } as CSSProperties}>
+              <ProductTile product={product} coverUrl={cover(product.id)} />
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      <CategoryRows products={rows} covers={covers} categoryLabels={categoryLabels} />
       <Pagination page={pages.page} previousHref={pages.previousHref} nextHref={pages.nextHref} />
     </div>
   );

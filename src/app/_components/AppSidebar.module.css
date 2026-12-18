@@ -1,0 +1,198 @@
+/* Kenar çubuğu (masaüstü) · üst çubuk (mobil). */
+.sidebar {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  height: 100dvh;
+  padding: var(--space-5) var(--space-4) var(--space-4);
+  border-right: 1px solid var(--color-hairline);
+  background: var(--color-card);
+}
+:root[data-theme="dark"] .sidebar {
+  background: var(--color-panel);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .sidebar {
+    background: var(--color-panel);
+  }
+}
+
+.top {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.lockup {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: fit-content;
+  min-height: 44px;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-sm);
+  color: var(--color-logo);
+  text-decoration: none;
+  transition: transform var(--duration-fast) var(--ease);
+}
+
+/*
+ * Vitrin: büyük başlık yerindeyken marka gizli, kenar çubuğu öğeleri onun yerine kadar yukarıda durur.
+ * Uçuş başlarken öğeler birlikte aşağı kayıp yer açar; yazı varınca marka anında görünür (uçan
+ * kopyayla aynı pikseller). Geri dönüşte tersi.
+ * Çalışma zamanında doğrudan :root[data-hero-brand] kullanılır (:has() geçersizleştirme gecikmesi olmaz);
+ * :has() yalnız istemci betiği çalışmadan önceki ilk SSR boyaması içindir.
+ */
+:root:is([data-hero-brand="visible"], [data-hero-brand="docking"], [data-hero-brand="undocking"])
+  .lockup,
+:root:not([data-hero-brand]):has([data-hero-brand="visible"]) .lockup {
+  visibility: hidden;
+}
+/* "by Divizyon" yazı köşeye vardığında soldan sağa açılan perdeyle gelir. */
+.by {
+  transition: clip-path var(--duration-slow) var(--ease);
+}
+:root:is([data-hero-brand="visible"], [data-hero-brand="docking"], [data-hero-brand="undocking"])
+  .by,
+:root:not([data-hero-brand]):has([data-hero-brand="visible"]) .by,
+:root[data-brand-flight] .by {
+  clip-path: inset(0 100% 0 0);
+}
+/* Vitrin'den başka menüye geçiş: yazının kopyası köşeye uçarken gerçek marka gizli. */
+:root[data-brand-flight] .brand {
+  visibility: hidden;
+}
+@media (min-width: 681px) {
+  /*
+   * Uçuşla aynı hızlı başlayan eğri: yazı gelmeden yer açılır. Geçiş hep açık; öğeler yalnız Vitrin
+   * durumları değişince yer değiştirir. Koşula bağlıyken butonla Vitrin'den çıkışta koşul ve konum
+   * aynı karede değişip öğeler zıplıyordu.
+   */
+  :is(.top > :not(.lockup), .nav) {
+    transition: transform var(--duration-base) var(--ease);
+  }
+  :root:has([data-hero-brand="visible"], [data-hero-brand="undocking"])
+    :is(.top > :not(.lockup), .nav) {
+    transform: translateY(calc(-44px - var(--space-4)));
+  }
+}
+.lockup:active {
+  transform: scale(0.97);
+}
+.brand {
+  display: inline-flex;
+}
+.brand img {
+  width: 112px;
+  height: auto;
+}
+.by {
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  /* Perde geçişinin bitiş değeri (none'a geçiş canlanmaz). */
+  clip-path: inset(0 0 0 0);
+  /* Görseldeki "p" kuyruğu ortayı aşağı çeker; yazı "Marketplace" taban çizgisine oturur. */
+  padding-top: 2px;
+}
+.brand_dark {
+  display: none;
+}
+:root[data-theme="dark"] .brand_light {
+  display: none;
+}
+:root[data-theme="dark"] .brand_dark {
+  display: block;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .brand_light {
+    display: none;
+  }
+  :root:not([data-theme="light"]) .brand_dark {
+    display: block;
+  }
+}
+
+.nav {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-height: 0;
+  margin: 0 calc(-1 * var(--space-2));
+  padding: 0 var(--space-2);
+  /* Tekerlekte kayan satır kutusu sağa taşar; görünen zemin yalnız ~2px kayar, kaydırma çubuğu açılmasın. */
+  overflow-x: hidden;
+  overflow-y: auto;
+  /* Menü kısa; kaydırma çubuğu yalnız tekerlek hareketinden çıkıyordu, gizli. */
+  scrollbar-width: none;
+}
+
+/* En alt satır: solda tema düğmesi, sağda hesap (Giriş yap ya da Hesabım menüsü). */
+.account {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.account > :last-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.account_skeleton {
+  border-radius: var(--radius-sm);
+  background: var(--color-fill);
+  height: 44px;
+}
+
+.bottom {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-top: auto;
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--color-hairline);
+}
+
+/* Mobil: yalnız marka + arama, yarı saydam yüzen üst çubuk. */
+@media (max-width: 680px) {
+  .sidebar {
+    flex-direction: row;
+    align-items: center;
+    height: auto;
+    padding: var(--space-2) var(--page-x);
+    padding-top: max(var(--space-2), env(safe-area-inset-top));
+    border-right: 0;
+    border-bottom: 1px solid var(--color-hairline);
+    background: var(--material) !important;
+    -webkit-backdrop-filter: blur(20px) saturate(180%);
+    backdrop-filter: blur(20px) saturate(180%);
+  }
+  .top {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+  }
+  .lockup {
+    padding: 0;
+  }
+  .brand img {
+    width: 96px;
+  }
+  .nav,
+  .bottom {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .sidebar {
+    background: var(--color-bg) !important;
+    backdrop-filter: none;
+  }
+}

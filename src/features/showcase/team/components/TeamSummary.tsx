@@ -13,8 +13,10 @@ export function TeamSummary({
 }) {
   return (
     <section aria-labelledby="team-summary-title" className={layout.stack}>
-      <h2 id="team-summary-title">Özet</h2>
-      <dl className={`${layout.box} ${styles.summary}`}>
+      <h2 id="team-summary-title" className="visually_hidden">
+        Özet
+      </h2>
+      <dl className={styles.summary}>
         <div>
           <dt>Toplam ürün</dt>
           <dd className={styles.total}>{product_count}</dd>
