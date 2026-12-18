@@ -6,7 +6,7 @@ import { PRODUCT_STATUS_LABELS, type ProductStatus } from "@/shared/product-stat
 import { fail, ok, type Result } from "@/shared/result";
 import { listStartedSprints } from "@/shared/sprints/queries";
 import { evaluatePastProductPublishChecklist } from "./checklist";
-import { buildProductHistorySummary } from "./history";
+import { buildProductHistorySummary } from "@/shared/activity-log/history";
 import { listPastPeriodProductIdsRpc } from "./rpc";
 import { E6_SCOPE_REQUIRED_ERROR, checkProductE6Scope } from "./scope";
 import type {

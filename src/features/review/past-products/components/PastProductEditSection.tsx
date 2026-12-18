@@ -12,7 +12,7 @@ import { TransferManagementPanel } from "../transfer/components/TransferManageme
 import { loadTransferPanelData } from "../transfer/queries";
 import { PastProductForm } from "./PastProductForm";
 import { PastProductLifecycleActions } from "./PastProductLifecycleActions";
-import { ProductChangeHistory } from "./ProductChangeHistory";
+import { ProductChangeHistory } from "@/shared/activity-log/ProductChangeHistory";
 
 /** Program Ekibinin yönettiği ürünü düzenleme ve yaşam döngüsü bölümü (T-087 · US-6.1.2). */
 export async function PastProductEditSection({ product_id }: { product_id: string }) {
