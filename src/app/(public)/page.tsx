@@ -4,7 +4,6 @@ import { load_home_collections } from "@/features/collection/discovery-queries";
 import { ChartShelves } from "@/features/showcase/components/ChartShelves";
 import { PersonalShelves } from "@/features/showcase/components/PersonalShelves";
 import { ProductGrid } from "@/features/showcase/components/ProductGrid";
-import { StatsShelf } from "@/features/showcase/components/StatsShelf";
 import { ShowcaseTitle } from "@/features/showcase/components/ShowcaseTitle";
 import styles from "./page.module.css";
 

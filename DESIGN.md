@@ -22,20 +22,20 @@ Açık, koyu ve sistem. Değerler `:root` (açık), `prefers-color-scheme: dark`
 
 ## 3. Renk tokenları
 
-| Token | Açık | Koyu | Kullanım |
-|---|---|---|---|
-| `--color-bg` | #f7f8f9 | #000000 | Sayfa zemini |
-| `--color-card` | #ffffff | #151515 | Kart, pencere, açılır panel |
-| `--color-fill` | #eef0f2 | #202020 | Form alanı, ikincil düğme, iskelet, segment kanalı |
-| `--color-text` / `--color-text-muted` | #111317 / #4a4e55 | #fff / #b8b8b8 | Metin |
-| `--color-accent` | #e1a041 | #e1a041 | Birincil düğme zemini, seçili durum |
-| `--color-accent-text` | amber %55 + siyah | amber | Zemin üstünde amber metin (AA) |
-| `--color-tint` | amber %13 | amber %13 | Seçili satır, bilgi kutusu, odak halkası |
-| `--color-hairline` | metin %9 | metin %9 | Ayırıcı ve yüzey kenarı |
-| `--color-pressed` | metin %6 | metin %6 | Hover/basılı satır |
-| `--material` | zemin %78 | zemin %78 | Bulanık yüzen katman (sekme çubuğu, mobil üst çubuk) |
-| `--scrim` | siyah .42 | siyah .66 | Pencere/sheet arkası |
-| `--color-danger` / `--color-success` | #b42318 / #1a7f37 | #ff8a80 / #56d364 | Durum |
+| Token                                 | Açık              | Koyu              | Kullanım                                             |
+| ------------------------------------- | ----------------- | ----------------- | ---------------------------------------------------- |
+| `--color-bg`                          | #f7f8f9           | #000000           | Sayfa zemini                                         |
+| `--color-card`                        | #ffffff           | #151515           | Kart, pencere, açılır panel                          |
+| `--color-fill`                        | #eef0f2           | #202020           | Form alanı, ikincil düğme, iskelet, segment kanalı   |
+| `--color-text` / `--color-text-muted` | #111317 / #4a4e55 | #fff / #b8b8b8    | Metin                                                |
+| `--color-accent`                      | #e1a041           | #e1a041           | Birincil düğme zemini, seçili durum                  |
+| `--color-accent-text`                 | amber %55 + siyah | amber             | Zemin üstünde amber metin (AA)                       |
+| `--color-tint`                        | amber %13         | amber %13         | Seçili satır, bilgi kutusu, odak halkası             |
+| `--color-hairline`                    | metin %9          | metin %9          | Ayırıcı ve yüzey kenarı                              |
+| `--color-pressed`                     | metin %6          | metin %6          | Hover/basılı satır                                   |
+| `--material`                          | zemin %78         | zemin %78         | Bulanık yüzen katman (sekme çubuğu, mobil üst çubuk) |
+| `--scrim`                             | siyah .42         | siyah .66         | Pencere/sheet arkası                                 |
+| `--color-danger` / `--color-success`  | #b42318 / #1a7f37 | #ff8a80 / #56d364 | Durum                                                |
 
 Amber üstündeki metin siyahtır (`--color-on-primary`). Açık temada amber metin her zaman `--color-accent-text`.
 
@@ -60,26 +60,27 @@ Amber üstündeki metin siyahtır (`--color-on-primary`). Açık temada amber me
 
 ## 7. Hareket
 
-| Token | Değer | Kullanım |
-|---|---|---|
-| `--duration-theme-hover` | 100ms | Tema düğmesi hover zemini ve ikon rengi |
-| `--duration-hover` | 130ms | Menü hover hapı, tema düğmesi basma ölçeği, renk |
-| `--duration-theme-reduced` | 150ms | Azaltılmış harekette tema opaklık geçişi |
-| `--duration-fast` | 160ms | Basma, hover, renk |
-| `--duration-dot` | 180ms | Menü yer tutucu nokta opaklığı |
-| `--duration-icon` | 230ms | Menü ikon büyümesi, etiket kayması |
-| `--duration-base` | 240ms | Açılır menü, segment, satır |
-| `--duration-wheel-y` | 260ms | Menü tekerleği dikey itme, ölçek, basma, seçili zemin y, nokta ölçeği |
-| `--duration-slow` | 420ms | Pencere, sheet, sayfa geçişi, menü yatay kayma |
-| `--duration-theme-icon` | 720ms | Tema düğmesi ikon dönüşümü (güneş ↔ ay ↔ monitör) |
-| `--duration-theme-page` | 860ms | Tema geçişi organik dalga yayılımı + referans çizgisi geri dolumu |
-| `--ease` | cubic-bezier(.23,1,.32,1) | Giriş/çıkış (varsayılan) |
-| `--ease-in-out` | cubic-bezier(.77,0,.175,1) | Ekranda yer değiştirme |
-| `--ease-drawer` | cubic-bezier(.32,.72,0,1) | Sheet, ikon dönüşümü |
-| `--ease-spring` | cubic-bezier(.34,1.56,.64,1) | Menü tekerleği yatay kayma, nokta ölçeği (yay) |
-| `--ease-theme` | cubic-bezier(.45,0,.55,1) | Tema ikonu dönüşümü |
+| Token                      | Değer                        | Kullanım                                                              |
+| -------------------------- | ---------------------------- | --------------------------------------------------------------------- |
+| `--duration-theme-hover`   | 100ms                        | Tema düğmesi hover zemini ve ikon rengi                               |
+| `--duration-hover`         | 130ms                        | Menü hover hapı, tema düğmesi basma ölçeği, renk                      |
+| `--duration-theme-reduced` | 150ms                        | Azaltılmış harekette tema opaklık geçişi                              |
+| `--duration-fast`          | 160ms                        | Basma, hover, renk                                                    |
+| `--duration-dot`           | 180ms                        | Menü yer tutucu nokta opaklığı                                        |
+| `--duration-icon`          | 230ms                        | Menü ikon büyümesi, etiket kayması                                    |
+| `--duration-base`          | 240ms                        | Açılır menü, segment, satır                                           |
+| `--duration-wheel-y`       | 260ms                        | Menü tekerleği dikey itme, ölçek, basma, seçili zemin y, nokta ölçeği |
+| `--duration-slow`          | 420ms                        | Pencere, sheet, sayfa geçişi, menü yatay kayma                        |
+| `--duration-theme-icon`    | 720ms                        | Tema düğmesi ikon dönüşümü (güneş ↔ ay ↔ monitör)                     |
+| `--duration-theme-page`    | 860ms                        | Tema geçişi organik dalga yayılımı + referans çizgisi geri dolumu     |
+| `--ease`                   | cubic-bezier(.23,1,.32,1)    | Giriş/çıkış (varsayılan)                                              |
+| `--ease-in-out`            | cubic-bezier(.77,0,.175,1)   | Ekranda yer değiştirme                                                |
+| `--ease-drawer`            | cubic-bezier(.32,.72,0,1)    | Sheet, ikon dönüşümü                                                  |
+| `--ease-spring`            | cubic-bezier(.34,1.56,.64,1) | Menü tekerleği yatay kayma, nokta ölçeği (yay)                        |
+| `--ease-theme`             | cubic-bezier(.45,0,.55,1)    | Tema ikonu dönüşümü                                                   |
 
 Kurallar:
+
 - Yalnız `transform`, `opacity` (gerekirse `clip-path`, `filter`). `transition: all` yok.
 - Basılabilen her öğe `:active { transform: scale(.97) }`.
 - Hover yalnız `@media (hover:hover) and (pointer:fine)` içinde.
@@ -88,6 +89,7 @@ Kurallar:
 - `prefers-reduced-motion: reduce`: hareket düşer, yalnız opaklık kalır.
 
 İmza hareketleri:
+
 1. **İkon dönüşümü:** listedeki ürün ikonu ürün sayfasının ikonuna dönüşür (`<ViewTransition name="icon-<slug>" share="icon-morph">`, 420ms drawer eğrisi).
 2. **Sayfa yükleme:** iskelet aşağı kayıp çıkar, içerik yukarı kayarak girer (`exit="slide-down"`, `enter="slide-up"`).
 3. **Seçili göstergesi:** sekme çubuğundaki seçili zemin motion `layoutId` yayıyla kayar; kenar çubuğunda tek parça CSS katmanı dikeyde 260ms `--ease` ile kayar, yatayda tekerleğe uyar.
