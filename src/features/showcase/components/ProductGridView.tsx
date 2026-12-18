@@ -8,7 +8,9 @@ import type { ShowcasePage } from "../types";
 import { Pagination } from "./Pagination";
 import { ProductCard } from "./ProductCard";
 import { RetryButton } from "./RetryButton";
+import { ProductTile } from "@/shared/product-card/ProductTile";
 import styles from "./ProductGridView.module.css";
+import type { CSSProperties } from "react";
 
 /** Sayfa gezinmesi için adresler; filtre, arama ve sıralama korunur (filters.ts · pageHref). */
 export type PageLinks = {
@@ -41,7 +43,11 @@ type Props = {
   covers?: ReadonlyMap<string, string | null>;
   /** Ürün kimliğine göre dönem (AC-6.3.3-01). Haritada olmayan üründe dönem etiketi çizilmez. */
   periods?: ReadonlyMap<string, ShowcasePeriod>;
+  /** Aramasız, filtresiz ilk sayfa: ilk üç ürün büyük kartla açılır (DESIGN.md · Vitrin kartı). */
+  featured?: boolean;
 };
+
+const FEATURED_COUNT = 3;
 
 export function ProductGridView({
   result,
@@ -51,6 +57,7 @@ export function ProductGridView({
   resetHref = "/",
   covers,
   periods,
+  featured = false,
 }: Props) {
   if (!result.ok) {
     return (
@@ -101,14 +108,32 @@ export function ProductGridView({
     );
   }
 
+  const products = result.data.products;
+  const tiles =
+    featured && products.length > FEATURED_COUNT ? products.slice(0, FEATURED_COUNT) : [];
+  const rows = products.slice(tiles.length);
+  const cover = (id: string) => (covers ? (covers.get(id) ?? null) : undefined);
+
   return (
-    <div className={layout.stack}>
+    <div className={styles.root}>
+      {tiles.length > 0 ? (
+        <ul className={styles.tiles} aria-label="Öne çıkan ürünler">
+          {tiles.map((product, index) => (
+            <li key={product.id} style={{ "--i": index } as CSSProperties}>
+              <ProductTile product={product} coverUrl={cover(product.id)} />
+            </li>
+          ))}
+        </ul>
+      ) : null}
       <ul className={styles.grid}>
-        {result.data.products.map((product) => (
-          <li key={product.id}>
+        {rows.map((product, index) => (
+          <li
+            key={product.id}
+            style={{ "--i": Math.min(index, 8) + tiles.length } as CSSProperties}
+          >
             <ProductCard
               product={product}
-              coverUrl={covers ? (covers.get(product.id) ?? null) : undefined}
+              coverUrl={cover(product.id)}
               period={periods?.get(product.id)}
             />
           </li>

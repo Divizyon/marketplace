@@ -1,7 +1,6 @@
 import Link from "next/link";
-import badge from "@/shared/ui/badge.module.css";
+import { ChevronRight } from "lucide-react";
 import { buttonClass } from "@/shared/ui/Button";
-import layout from "@/shared/ui/layout.module.css";
 import { DISCOVERY_PATH } from "../discovery-paths";
 import type {
   CountedCollection,
@@ -28,43 +27,59 @@ export async function HomeCollections({ data }: { data: Promise<HomeCollectionsD
   );
 }
 
-/** Öne çıkan koleksiyon (AC-8.2.2-01): büyük kapak, başlık, kısa açıklama ve ilk 4 ürün. */
+/**
+ * Öne çıkan koleksiyon (AC-8.2.2-01): hikâye kartı. Üstte kapak ve başlık (koleksiyona giden tek
+ * bağlantı), altta aynı kartın içinde ilk 4 ürün uygulama satırı olarak.
+ */
 export function FeaturedCollection({ collection }: { collection: FeaturedCollectionData }) {
   return (
-    <section aria-labelledby="featured-collection-title" className={styles.featured}>
-      <div
-        className={
-          collection.color_theme ? `${styles.intro} ${theme[collection.color_theme]}` : styles.intro
-        }
-      >
-        <CollectionCover title={collection.title} url={collection.cover_url} large />
-        <div className={styles.text}>
-          <span className={`${badge.badge} ${badge.accent}`}>Öne çıkan</span>
-          <h2 id="featured-collection-title" className={styles.title}>
+    <section
+      aria-labelledby="featured-collection-title"
+      className={
+        collection.color_theme ? `${styles.story} ${theme[collection.color_theme]}` : styles.story
+      }
+    >
+      <Link href={PUBLIC_COLLECTION_PATH(collection.slug)} className={styles.hero}>
+        <CollectionCover
+          title={collection.title}
+          url={collection.cover_url}
+          className={styles.hero_cover}
+        />
+        <span className={styles.hero_shade} aria-hidden />
+        <span className={styles.hero_text}>
+          <span className={styles.flag}>Öne çıkan koleksiyon</span>
+          <h2 id="featured-collection-title" className={styles.hero_title}>
             {collection.title}
           </h2>
-          {collection.description ? <p className={layout.muted}>{collection.description}</p> : null}
-          <Link
-            href={PUBLIC_COLLECTION_PATH(collection.slug)}
-            className={buttonClass({ variant: "secondary" })}
-          >
+          {collection.description ? (
+            <span className={styles.hero_description}>{collection.description}</span>
+          ) : null}
+          <span className={styles.hero_action}>
             Koleksiyonu incele
-          </Link>
-        </div>
-      </div>
+            <ChevronRight size={18} aria-hidden />
+          </span>
+        </span>
+      </Link>
       {collection.products.length > 0 ? (
-        <CollectionProductCards products={collection.products} />
+        <div className={styles.products}>
+          <CollectionProductCards products={collection.products} />
+        </div>
       ) : null}
     </section>
   );
 }
 
-/** "Koleksiyonlar" şeridi (AC-8.2.2-02): yatay kaydırılan kartlar ve "Tümünü gör". */
+/** "Koleksiyonlar" rafı (AC-8.2.2-02): yatay kayan afişler ve "Tümünü gör". */
 export function CollectionStrip({ collections }: { collections: readonly CountedCollection[] }) {
   return (
-    <section aria-labelledby="collections-title" className={layout.stack}>
-      <div className={styles.strip_header}>
-        <h2 id="collections-title">Koleksiyonlar</h2>
+    <section aria-labelledby="collections-title" className={styles.shelf}>
+      <div className={styles.shelf_header}>
+        <h2 id="collections-title">
+          <Link href={DISCOVERY_PATH} className={styles.shelf_link}>
+            Koleksiyonlar
+            <ChevronRight size={22} strokeWidth={2.5} aria-hidden />
+          </Link>
+        </h2>
         <Link
           href={DISCOVERY_PATH}
           className={buttonClass({ variant: "text" })}

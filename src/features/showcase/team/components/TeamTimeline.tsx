@@ -19,7 +19,9 @@ export function TeamTimeline({
 
   return (
     <section aria-labelledby="team-timeline-title" className={layout.stack}>
-      <h2 id="team-timeline-title">Zaman çizelgesi</h2>
+      <h2 id="team-timeline-title" className={styles.title}>
+        Zaman çizelgesi
+      </h2>
       <ol className={styles.timeline}>
         {periods.map(({ id, name, product_count: products, member_count }) => (
           <li key={id}>

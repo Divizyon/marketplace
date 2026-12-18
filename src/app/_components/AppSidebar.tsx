@@ -1,0 +1,83 @@
+import Link from "next/link";
+import { Suspense } from "react";
+import { UserMenu } from "@/features/auth/components/UserMenu";
+import { SiteSearch, SiteSearchFallback } from "@/features/showcase/components/SiteSearch";
+import { SidebarNav, SidebarNavFallback } from "@/shared/ui/SidebarNav";
+import { ThemeCycle } from "@/shared/ui/ThemeSwitcher";
+import { AddProductLink } from "./AddProductLink";
+import styles from "./AppSidebar.module.css";
+
+/**
+ * "Marketplace" yazısı + küçük "by Divizyon": marka dosyasındaki iki sürümden tema uygun olanı
+ * görünür. Vitrinin büyük başlığı köşeye uçup varana kadar gizlidir (DESIGN.md · Vitrin).
+ */
+export function BrandLockup() {
+  return (
+    <Link
+      href="/"
+      aria-label="Divizyon Marketplace ana sayfa"
+      className={styles.lockup}
+      draggable={false}
+    >
+      <span className={styles.brand} aria-hidden data-brand-target>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src="/brand/marketplace-light.svg"
+          alt=""
+          width={112}
+          height={18}
+          decoding="sync"
+          draggable={false}
+          className={styles.brand_light}
+        />
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src="/brand/marketplace-dark.svg"
+          alt=""
+          width={112}
+          height={18}
+          decoding="sync"
+          draggable={false}
+          className={styles.brand_dark}
+        />
+      </span>
+      <span className={styles.by} aria-hidden>
+        by Divizyon
+      </span>
+    </Link>
+  );
+}
+
+/**
+ * Masaüstü kenar çubuğu (DESIGN.md · Kenar çubuğu): marka, arama, ana bağlantılar, "Ürün ekle"
+ * (yalnız oturumla); en altta tek düğmeli tema seçici ve hesap yan yana. Mobilde yalnız marka ve arama kalır (üst çubuk); gezinme alttaki
+ * sekme çubuğundadır. Oturum, adres ve veri okuyan parçalar kendi <Suspense> sınırındadır.
+ */
+export function AppSidebar() {
+  return (
+    <aside className={styles.sidebar}>
+      <div className={styles.top}>
+        <BrandLockup />
+        <Suspense fallback={<SiteSearchFallback />}>
+          <SiteSearch />
+        </Suspense>
+      </div>
+      <nav aria-label="Ana menü" className={styles.nav}>
+        <Suspense fallback={<SidebarNavFallback />}>
+          <SidebarNav />
+        </Suspense>
+      </nav>
+      <div className={styles.bottom}>
+        <Suspense fallback={null}>
+          <AddProductLink />
+        </Suspense>
+        <div className={styles.account}>
+          <ThemeCycle />
+          <Suspense fallback={<div className={styles.account_skeleton} aria-hidden />}>
+            <UserMenu />
+          </Suspense>
+        </div>
+      </div>
+    </aside>
+  );
+}

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { CSSProperties } from "react";
 import badge from "@/shared/ui/badge.module.css";
 import { buttonClass } from "@/shared/ui/Button";
 import layout from "@/shared/ui/layout.module.css";
@@ -26,9 +27,11 @@ export function TeamProducts({ slug, query, periods, page }: Props) {
 
   return (
     <section aria-labelledby="team-products-title" className={layout.stack}>
-      <h2 id="team-products-title">Ürünler</h2>
+      <h2 id="team-products-title" className={styles.title}>
+        Ürünler
+      </h2>
       {options.length > 0 ? (
-        <nav aria-label="Dönem filtresi" className={layout.row}>
+        <nav aria-label="Dönem filtresi" className={styles.filters}>
           <FilterLink href={team_href(slug)} active={query.period === null}>
             Tümü
           </FilterLink>
@@ -45,15 +48,19 @@ export function TeamProducts({ slug, query, periods, page }: Props) {
       ) : null}
       {page.products.length > 0 ? (
         <ul className={styles.grid}>
-          {page.products.map(({ archived, cover_url, period, ...product }) => (
-            <li key={product.id} className={styles.item}>
+          {page.products.map(({ archived, cover_url, period, ...product }, index) => (
+            <li
+              key={product.id}
+              className={styles.item}
+              style={{ "--i": Math.min(index, 6) } as CSSProperties}
+            >
               <ProductCard
                 product={product}
                 coverUrl={cover_url}
                 period={period?.href ? { name: period.name, href: period.href } : undefined}
               />
               {archived ? (
-                <p className={badge.badges}>
+                <p className={styles.archived}>
                   <span className={badge.badge}>Arşiv</span>
                 </p>
               ) : null}
@@ -97,7 +104,7 @@ function FilterLink({
       href={href}
       scroll={false}
       aria-current={active ? "true" : undefined}
-      className={buttonClass({ variant: "secondary", compact: true, className: styles.filter })}
+      className={styles.filter}
     >
       {children}
     </Link>

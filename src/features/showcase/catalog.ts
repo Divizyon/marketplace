@@ -1,0 +1,219 @@
+import "server-only";
+import { cache } from "react";
+import { createClient } from "@/lib/supabase/server";
+import { MATURITY_LABELS, type Maturity } from "@/shared/product-status";
+import { fail, ok, type Result } from "@/shared/result";
+import { listPublicCoverUrls, listShowcaseCategories } from "./queries";
+import type { ShowcaseProduct } from "./types";
+
+/**
+ * Kategoriler, İstatistikler ve Top listeler ekranlarının verisi. Yalnız vitrin görünümlerinden
+ * okur (`public_products`, `public_collection_products`): yeni tablo ya da yetki gerektirmez.
+ * Bütün Yayında ürünler tek turda okunur; sayılar uygulamada hesaplanır (ürün sayısı yüzlerle
+ * sınırlı). shortcut: ürün sayısı binleri geçerse sayımlar bir veritabanı görünümüne taşınmalı.
+ */
+const ROW_LIMIT = 5000;
+
+export type CatalogProduct = ShowcaseProduct & {
+  publishedAt: string | null;
+  updatedAt: string | null;
+  teamSlug: string | null;
+  collectionCount: number;
+  /** Son 30 günün görüntülenmesi; sayaç okunamazsa 0. Vitrin önerisidir, ödül ya da puan değil. */
+  views30d: number;
+};
+
+export type Catalog = {
+  products: CatalogProduct[];
+  categories: { value: string; label: string; count: number }[];
+};
+
+type Row = {
+  id: string | null;
+  slug: string | null;
+  name: string | null;
+  summary: string | null;
+  category: string | null;
+  maturity: string | null;
+  published_at: string | null;
+  updated_at: string | null;
+  team_slug: string | null;
+};
+
+export const loadCatalog = cache(async (): Promise<Result<Catalog>> => {
+  const supabase = await createClient();
+  const db = supabase.schema("marketplace");
+  const [products, memberships, views, categories] = await Promise.all([
+    db
+      .from("public_products")
+      .select("id, slug, name, summary, category, maturity, published_at, updated_at, team_slug")
+      .eq("status", "published")
+      .limit(ROW_LIMIT),
+    db
+      .from("public_collection_products")
+      .select("product_id")
+      .eq("product_status", "published")
+      .limit(ROW_LIMIT),
+    db.from("public_product_views_30d").select("product_id, views_30d").limit(ROW_LIMIT),
+    listShowcaseCategories(),
+  ]);
+
+  if (products.error) {
+    console.error("[showcase] loadCatalog:", products.error.message);
+    return fail("Ürün bilgileri şu an yüklenemiyor.");
+  }
+  // Koleksiyon sayısı okunamazsa sıralama yalnız onu kaybeder; sayfa çalışır.
+  if (memberships.error)
+    console.error("[showcase] loadCatalog koleksiyon:", memberships.error.message);
+
+  // Görüntülenme okunamazsa yalnız "En çok bakılanlar" boş kalır; sayfa çalışır.
+  if (views.error) console.error("[showcase] loadCatalog görüntülenme:", views.error.message);
+  const viewCounts = new Map<string, number>();
+  for (const v of views.data ?? []) {
+    if (v.product_id) viewCounts.set(v.product_id, v.views_30d ?? 0);
+  }
+
+  const inCollections = new Map<string, number>();
+  for (const m of memberships.data ?? []) {
+    if (m.product_id) inCollections.set(m.product_id, (inCollections.get(m.product_id) ?? 0) + 1);
+  }
+
+  const labels = new Map((categories.ok ? categories.data : []).map((c) => [c.value, c.label]));
+  const list: CatalogProduct[] = ((products.data ?? []) as Row[]).flatMap((p) =>
+    p.id && p.slug
+      ? [
+          {
+            id: p.id,
+            slug: p.slug,
+            name: p.name ?? "",
+            summary: p.summary ?? "",
+            category: labels.get(p.category ?? "") ?? p.category ?? "",
+            maturity: (p.maturity as Maturity | null) ?? null,
+            publishedAt: p.published_at,
+            updatedAt: p.updated_at,
+            teamSlug: p.team_slug,
+            collectionCount: inCollections.get(p.id) ?? 0,
+            views30d: viewCounts.get(p.id) ?? 0,
+          },
+        ]
+      : [],
+  );
+
+  const perCategory = new Map<string, number>();
+  for (const p of products.data ?? []) {
+    if (p.category) perCategory.set(p.category, (perCategory.get(p.category) ?? 0) + 1);
+  }
+
+  return ok({
+    products: list,
+    categories: (categories.ok ? categories.data : []).map((c) => ({
+      ...c,
+      count: perCategory.get(c.value) ?? 0,
+    })),
+  });
+});
+
+// ---------- Top listeler ----------
+
+export const CHARTS = {
+  yeni: "Yeni çıkanlar",
+  secilen: "Koleksiyonların gözdesi",
+  guncel: "Son güncellenenler",
+  bakilan: "En çok bakılanlar",
+} as const;
+export type ChartKey = keyof typeof CHARTS;
+export const CHART_SIZE = 20;
+
+export function isChartKey(value: unknown): value is ChartKey {
+  return typeof value === "string" && Object.hasOwn(CHARTS, value);
+}
+
+const time = (value: string | null) => (value ? Date.parse(value) || 0 : 0);
+
+/** Bir listenin sırası. Eşitlikte yeni yayımlanan önce, sonra ada göre (kararlı sıra). */
+export function rankChart(
+  products: readonly CatalogProduct[],
+  chart: ChartKey,
+  category?: string,
+): CatalogProduct[] {
+  const pool = category ? products.filter((p) => p.category === category) : [...products];
+  const byNewest = (a: CatalogProduct, b: CatalogProduct) =>
+    time(b.publishedAt) - time(a.publishedAt) || a.name.localeCompare(b.name, "tr");
+  const sorted =
+    chart === "bakilan"
+      ? pool.filter((p) => p.views30d > 0).sort((a, b) => b.views30d - a.views30d || byNewest(a, b))
+      : chart === "secilen"
+        ? pool
+            .filter((p) => p.collectionCount > 0)
+            .sort((a, b) => b.collectionCount - a.collectionCount || byNewest(a, b))
+        : chart === "guncel"
+          ? pool.sort((a, b) => time(b.updatedAt) - time(a.updatedAt) || byNewest(a, b))
+          : pool.sort(byNewest);
+  return sorted.slice(0, CHART_SIZE);
+}
+
+/** Liste ürünlerinin ikon kapakları; okunamazsa ikonlar baş harfle çizilir. */
+export async function chartCovers(products: readonly CatalogProduct[]) {
+  const covers = await listPublicCoverUrls(products.map((p) => p.id));
+  return covers.ok ? covers.data : new Map<string, string | null>();
+}
+
+// ---------- İstatistikler ----------
+
+export type CatalogStats = {
+  total: number;
+  recent: number;
+  recentMonths: number;
+  teams: number;
+  activeCategories: number;
+  inCollections: number;
+  months: { key: string; label: string; count: number }[];
+  categories: { label: string; count: number }[];
+  maturity: { label: string; count: number }[];
+};
+
+const RECENT_MONTHS = 6;
+
+export function computeStats(catalog: Catalog, now: Date): CatalogStats {
+  const { products } = catalog;
+  const start = new Date(now.getFullYear(), now.getMonth() - (RECENT_MONTHS - 1), 1);
+  const months = Array.from({ length: RECENT_MONTHS }, (_, i) => {
+    const d = new Date(start.getFullYear(), start.getMonth() + i, 1);
+    return {
+      key: `${d.getFullYear()}-${d.getMonth()}`,
+      label: d.toLocaleDateString("tr-TR", { month: "short" }),
+      count: 0,
+    };
+  });
+  const monthIndex = new Map(months.map((m, i) => [m.key, i]));
+  let recent = 0;
+  for (const p of products) {
+    if (!p.publishedAt) continue;
+    const d = new Date(p.publishedAt);
+    const i = monthIndex.get(`${d.getFullYear()}-${d.getMonth()}`);
+    if (i !== undefined && d >= start) {
+      months[i].count += 1;
+      recent += 1;
+    }
+  }
+
+  const maturity = (Object.keys(MATURITY_LABELS) as Maturity[]).map((key) => ({
+    label: MATURITY_LABELS[key],
+    count: products.filter((p) => p.maturity === key).length,
+  }));
+
+  return {
+    total: products.length,
+    recent,
+    recentMonths: RECENT_MONTHS,
+    teams: new Set(products.map((p) => p.teamSlug).filter(Boolean)).size,
+    activeCategories: catalog.categories.filter((c) => c.count > 0).length,
+    inCollections: products.filter((p) => p.collectionCount > 0).length,
+    months,
+    categories: catalog.categories
+      .filter((c) => c.count > 0)
+      .sort((a, b) => b.count - a.count)
+      .map(({ label, count }) => ({ label, count })),
+    maturity,
+  };
+}

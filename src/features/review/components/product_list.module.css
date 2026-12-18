@@ -1,19 +1,110 @@
 /*
- * Yayındaki ve arşivdeki ürün listeleri: her ürün bir bilgi kutusu (layout.box), kutular dikey
- * dizilir.
+ * Yayındaki ve arşivdeki ürün listeleri (DESIGN.md · Yönetim ekranları): tek kart içinde satırlar,
+ * satırlar arasında ikondan sonra başlayan kıl çizgisi. Satır: ikon · bilgi · eylemler.
  */
 .list {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
   margin: 0;
-  padding: 0;
+  padding: var(--space-1) var(--space-5);
   list-style: none;
+  background: var(--color-card);
+  border-radius: var(--radius);
+  box-shadow: inset 0 0 0 1px var(--color-hairline);
 }
 
-/* Ürün adı: kutu başlığı ölçüsünde. */
+.row {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--space-2) var(--space-4);
+  padding: var(--space-4) 0;
+  animation: enter 420ms var(--ease) both;
+}
+.row:nth-child(2) {
+  animation-delay: 40ms;
+}
+.row:nth-child(3) {
+  animation-delay: 70ms;
+}
+.row:nth-child(4) {
+  animation-delay: 95ms;
+}
+.row:nth-child(n + 5) {
+  animation-delay: 115ms;
+}
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+.row + .row::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: calc(44px + var(--space-4));
+  border-top: 1px solid var(--color-hairline);
+}
+.row > * {
+  grid-column: 2;
+}
+.row > .icon {
+  grid-column: 1;
+  grid-row: 1 / span 3;
+}
+.row > .actions {
+  grid-column: 3;
+  grid-row: 1 / span 3;
+  align-self: center;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+/* Ürün adı: uygulama satırı adı ölçüsünde. */
 .name {
+  font-family: var(--font-display);
   font-size: var(--text-h3);
   font-weight: 800;
+  letter-spacing: -0.02em;
   line-height: 1.25;
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+}
+a.name {
+  text-decoration: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  a.name:hover {
+    text-decoration: underline;
+  }
+}
+
+@media (max-width: 680px) {
+  .list {
+    padding: var(--space-1) var(--space-4);
+  }
+  .row > .actions {
+    grid-column: 2;
+    grid-row: auto;
+    justify-content: flex-start;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .row {
+    animation-name: fade;
+  }
+  @keyframes fade {
+    from {
+      opacity: 0;
+    }
+  }
 }

@@ -1,0 +1,153 @@
+/* Kategoriler: App Store'un kategori listesi gibi sade satırlar (DESIGN.md · Kategoriler). */
+.list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+  column-gap: var(--space-8);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.list > li {
+  min-width: 0;
+  animation: enter 360ms var(--ease) calc(var(--i, 0) * 22ms) both;
+}
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+.row {
+  --glyph: 44px;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-height: 68px;
+  padding: var(--space-3);
+  margin: 0 calc(-1 * var(--space-3));
+  border-radius: var(--radius);
+  color: var(--color-text);
+  text-decoration: none;
+  transition:
+    background-color var(--duration-fast) var(--ease),
+    transform var(--duration-fast) var(--ease);
+}
+/* Kıl çizgisi ikondan sonra başlar; basılı/hover satırda gizlenir. */
+.row::after {
+  content: "";
+  position: absolute;
+  right: var(--space-3);
+  bottom: 0;
+  left: calc(var(--space-3) + var(--glyph) + var(--space-4));
+  border-bottom: 1px solid var(--color-hairline);
+  transition: opacity var(--duration-fast) var(--ease);
+}
+@media (hover: hover) and (pointer: fine) {
+  .row:hover {
+    background: var(--color-pressed);
+  }
+  .row:hover::after {
+    opacity: 0;
+  }
+  .row:hover .chevron {
+    transform: translateX(2px);
+    color: var(--color-text);
+  }
+}
+.row:active {
+  transform: scale(0.98);
+}
+
+.glyph {
+  width: var(--glyph);
+  height: var(--glyph);
+  border-radius: 12px;
+  font-size: 19px;
+}
+
+.text {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+
+.name {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  font-family: var(--font-display);
+  font-size: var(--text-h3);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.count {
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+  font-variant-numeric: tabular-nums;
+}
+
+.chevron {
+  flex: none;
+  color: var(--color-text-muted);
+  transition:
+    transform var(--duration-fast) var(--ease),
+    color var(--duration-fast) var(--ease);
+}
+
+.empty {
+  color: var(--color-text-muted);
+}
+
+/* İskelet */
+.skeleton {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-height: 68px;
+  animation: pulse 1.6s ease-in-out infinite !important;
+}
+.skeleton_glyph {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: var(--color-fill);
+}
+.skeleton_line {
+  width: 55%;
+  height: 14px;
+  border-radius: var(--radius-full);
+  background: var(--color-fill);
+}
+@keyframes pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeleton {
+    animation: none !important;
+  }
+}
+
+@media (max-width: 680px) {
+  .row {
+    --glyph: 40px;
+    min-height: 60px;
+    gap: var(--space-3);
+  }
+  .row::after {
+    left: calc(var(--space-3) + var(--glyph) + var(--space-3));
+  }
+  .name {
+    font-size: 16px;
+  }
+}

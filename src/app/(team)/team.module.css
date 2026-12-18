@@ -1,0 +1,31 @@
+/* Atölye ekranları: sayfa başlığı, form sütunu ve mobil alan yazı boyu. */
+.area {
+  min-width: 0;
+  animation: page-in var(--duration-slow) var(--ease) both;
+}
+.area h1 {
+  max-width: 680px;
+}
+@keyframes page-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .area {
+    animation-name: page-fade;
+  }
+  @keyframes page-fade {
+    from {
+      opacity: 0;
+    }
+  }
+}
+
+/* Mobil: iOS odakta yakınlaştırmasın diye form alanı yazısı en az 16px (DESIGN.md §4). */
+@media (max-width: 680px) {
+  .area :is(input:not([type="checkbox"], [type="radio"], [type="file"]), select, textarea) {
+    font-size: 16px;
+  }
+}

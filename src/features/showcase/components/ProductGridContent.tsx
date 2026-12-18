@@ -8,9 +8,10 @@ import { hasActiveFilters, pageHref, selectionKey, withoutSearchAndFilters } fro
 import { load_showcase_grid, type ShowcaseGridData } from "../grid-actions";
 import { ShowcaseNavigation } from "../safe-navigation";
 import { ActiveFilters } from "./ActiveFilters";
-import { PRODUCTS_ANCHOR } from "./CategoryPanel";
+import { PRODUCTS_ANCHOR } from "@/shared/ui/category-href";
 import { ProductGridView } from "./ProductGridView";
 import { ShowcaseFilters } from "./ShowcaseFilters";
+import styles from "./ProductGridContent.module.css";
 
 type Navigation = { href: string; push: boolean; scroll: boolean };
 
@@ -131,10 +132,14 @@ export function ProductGridContent({
       <section
         id={PRODUCTS_ANCHOR}
         aria-labelledby="showcase-results-title"
-        className={layout.stack}
+        className={styles.section}
         data-showcase-content
       >
-        <h2 id="showcase-results-title">{resultsTitle}</h2>
+        <div className={styles.head}>
+          <h2 id="showcase-results-title" className={styles.title}>
+            {resultsTitle}
+          </h2>
+        </div>
         <ShowcaseNavigation.Provider value={navigate}>
           {message && (
             <div className={layout.stack}>
@@ -161,6 +166,7 @@ export function ProductGridContent({
               resetHref={withoutSearchAndFilters(query)}
               covers={covers}
               periods={periods}
+              featured={show_intro}
             />
           )}
         </ShowcaseNavigation.Provider>

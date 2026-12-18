@@ -1,0 +1,89 @@
+import Link from "next/link";
+import type { CSSProperties } from "react";
+import { AppIcon } from "@/shared/product-card/AppIcon";
+import { formatDate } from "@/shared/format";
+import type { CatalogProduct, ChartKey } from "../catalog";
+import styles from "./TopChart.module.css";
+
+/** Satırın ikinci bilgisi: listenin neye göre sıralandığı. */
+function detail(product: CatalogProduct, chart: ChartKey) {
+  if (chart === "bakilan") return `Son 30 günde ${product.views30d} görüntülenme`;
+  if (chart === "secilen") return `${product.collectionCount} koleksiyonda`;
+  const date = chart === "guncel" ? product.updatedAt : product.publishedAt;
+  if (!date) return null;
+  return `${chart === "guncel" ? "Güncellendi" : "Yayımlandı"} ${formatDate(date)}`;
+}
+
+/**
+ * Top liste (DESIGN.md · Top listeler): numaralı sıra, ikon, ad, kategori ve "İncele". Masaüstünde
+ * sıra iki sütunda yukarıdan aşağı akar. Satırın tamamı ürün sayfasına gider; ikon ürün
+ * sayfasındaki ikona dönüşür.
+ */
+export function TopChart({
+  products,
+  chart,
+  covers,
+}: {
+  products: readonly CatalogProduct[];
+  chart: ChartKey;
+  covers: ReadonlyMap<string, string | null>;
+}) {
+  const half = Math.ceil(products.length / 2);
+  return (
+    <ol role="list" className={styles.list} style={{ "--rows": half } as CSSProperties}>
+      {products.map((product, index) => {
+        const info = detail(product, chart);
+        return (
+          <li
+            key={product.id}
+            className={styles.item}
+            style={{ "--i": Math.min(index, 10) } as CSSProperties}
+          >
+            <Link
+              href={`/showcase/${product.slug}`}
+              className={styles.row}
+              aria-label={`${index + 1}. ${product.name} ürününü incele`}
+            >
+              <span className={styles.rank} data-top={index < 3 ? "" : undefined} aria-hidden>
+                {index + 1}
+              </span>
+              <AppIcon
+                name={product.name}
+                coverUrl={covers.has(product.id) ? covers.get(product.id) : undefined}
+                transitionName={`icon-${product.slug}`}
+              />
+              <span className={styles.text}>
+                <span className={styles.name}>{product.name}</span>
+                {product.category ? (
+                  <span className={styles.category}>{product.category}</span>
+                ) : null}
+                {info ? <span className={styles.detail}>{info}</span> : null}
+              </span>
+              <span className={styles.get} aria-hidden>
+                İncele
+              </span>
+            </Link>
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+/** Yükleniyor: satırların yerinde aynı ölçüde iskelet. */
+export function TopChartSkeleton() {
+  return (
+    <div role="status" aria-busy="true" className={styles.skeleton}>
+      <span className="visually_hidden">Liste yükleniyor…</span>
+      <div className={styles.skeleton_controls} aria-hidden />
+      <ul className={styles.list} style={{ "--rows": 5 } as CSSProperties} aria-hidden>
+        {Array.from({ length: 10 }, (_, index) => (
+          <li key={index} className={styles.skeleton_row}>
+            <span className={styles.skeleton_icon} />
+            <span className={styles.skeleton_line} />
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}

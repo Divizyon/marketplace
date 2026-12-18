@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { participantProfilePath } from "../paths";
+import { ProfileTabIndicator } from "./ProfileTabIndicator";
 import styles from "./ProfileTabs.module.css";
 
 /** Profil sekmeleri (T-112). Seçili sekme adreste tutulur: `?tab=journey`. */
@@ -37,7 +38,8 @@ export function ProfileTabs({ user_id, active }: { user_id: string; active: Prof
               aria-current={tab === active ? "page" : undefined}
               scroll={false}
             >
-              {label}
+              {tab === active ? <ProfileTabIndicator className={styles.indicator} /> : null}
+              <span className={styles.label}>{label}</span>
             </Link>
           </li>
         ))}

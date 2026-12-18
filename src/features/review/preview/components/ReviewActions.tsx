@@ -1,4 +1,3 @@
-import Link from "next/link";
 import ui from "@/shared/ui/layout.module.css";
 import { Notice } from "@/shared/ui/Notice";
 import {
@@ -23,7 +22,7 @@ export type DecisionSubject = {
 };
 
 /**
- * Üst bar (AC-2.2.1-01, AC-2.2.1-04): kuyruğa dönüş, onay/ret ve geri çekilme bildirimi.
+ * Üst bar (AC-2.2.1-01, AC-2.2.1-04): onay/ret ve geri çekilme bildirimi.
  * Karar action'ları (review/decision, T-020/T-021) burada sunucuda kimlik ve sürümle bağlanır:
  *  - ilk başvuru → `publish_product` / `reject_product`
  *  - bekleyen revizyon → `approve_product_revision` / `reject_product_revision`
@@ -42,9 +41,6 @@ export function ReviewActions({
 }) {
   return (
     <div className={ui.stack}>
-      <Link href="/review" className={ui.small}>
-        ← İnceleme kuyruğuna dön
-      </Link>
       <DecisionPanel target={subject ? bind(subject) : null} own_team={own_team} />
       {!subject && !own_team && notice ? <Notice tone="info" role="status" title={notice} /> : null}
     </div>

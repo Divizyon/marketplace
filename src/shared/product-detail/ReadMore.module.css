@@ -1,0 +1,42 @@
+.root {
+  position: relative;
+}
+
+.content {
+  max-width: 70ch;
+}
+.content[data-state="unknown"],
+.content[data-state="clamped"] {
+  max-height: 15lh;
+  overflow: hidden;
+}
+.content[data-state="clamped"] {
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 4lh), transparent);
+}
+.content[data-state="open"] {
+  animation: open var(--duration-slow) var(--ease);
+}
+@keyframes open {
+  from {
+    opacity: 0.6;
+  }
+}
+
+.more {
+  min-height: 44px;
+  padding: 0;
+  background: none;
+  border: 0;
+  color: var(--color-accent-text);
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform var(--duration-fast) var(--ease);
+}
+.more:active {
+  transform: scale(0.97);
+}
+@media (hover: hover) and (pointer: fine) {
+  .more:hover {
+    text-decoration: underline;
+  }
+}

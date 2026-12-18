@@ -1,8 +1,6 @@
 /*
- * "Birlikte çalıştıkları" (T-113). Tasarımcı kararı (17 Ara): katılımcı kartı kalıbı (DESIGN.md ·
- * Avatar ve katılımcı), kart profile giden bağlantıdır, popup yok; hover'da kenarlık --color-brand +
- * Carbon. Tek kırılma noktası (680px): üstünde auto-fill ile genişliğe göre 4, 3 ya da 2 sütun,
- * altında tek sütun.
+ * "Birlikte çalıştıkları" (T-113): ürün sayfasındaki ekip satırı kalıbı (avatar, ad, alt satır);
+ * satırın tamamı profile giden bağlantıdır. Geniş ekranda auto-fill sütunlar, dar ekranda tek sütun.
  */
 .section {
   composes: stack from "@/shared/ui/layout.module.css";
@@ -10,38 +8,34 @@
 
 .list {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-  gap: var(--space-3);
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: var(--space-1) var(--space-4);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-/* Carbon çizgisi metne binmesin diye sol iç boşluk 16px (DESIGN.md · Carbon etkisi). */
 .card {
-  composes: carbon from "@/shared/ui/carbon.module.css";
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  min-height: 46px;
+  min-height: 60px;
   height: 100%;
-  padding: var(--space-2) var(--space-3) var(--space-2) var(--space-4);
-  background: var(--color-card);
-  border: 1px solid var(--color-border);
-  border-radius: calc(var(--radius) + 6px);
+  padding: var(--space-2);
+  border-radius: var(--radius);
   color: var(--color-text);
   text-decoration: none;
   transition:
-    border-color var(--duration-fast) var(--ease),
-    background var(--duration-fast) var(--ease);
+    background-color var(--duration-fast) var(--ease),
+    transform var(--duration-fast) var(--ease);
 }
-.card:hover {
-  border-color: var(--color-brand);
-  background: var(--color-tint);
+@media (hover: hover) and (pointer: fine) {
+  .card:hover {
+    background: var(--color-pressed);
+  }
 }
-.card:focus-visible {
-  outline: 2px solid var(--color-brand);
-  outline-offset: 2px;
+.card:active {
+  transform: scale(0.98);
 }
 
 .text {
@@ -51,7 +45,7 @@
 }
 
 .name {
-  font-weight: 600;
+  font-weight: 700;
   overflow-wrap: anywhere;
 }
 

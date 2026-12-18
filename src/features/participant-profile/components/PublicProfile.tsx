@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ProductTile } from "@/shared/product-card/ProductTile";
 import { ProductCard, productCardOverlayClass } from "@/shared/product-card/ProductCard";
 import badge from "@/shared/ui/badge.module.css";
 import { Breadcrumb } from "@/shared/ui/Breadcrumb";
@@ -37,28 +38,33 @@ export function PublicProfile({
   const active: ProfileTab = timeline && tab === "journey" ? "journey" : "profile";
 
   return (
-    <article className={layout.stack_loose}>
+    <article className={styles.page}>
       <Breadcrumb items={[{ label: "Vitrin", href: "/" }, { label: full_name }]} />
 
       <header className={styles.header}>
-        <ProfileAvatar
-          user_id={profile.user_id}
-          name={profile.name}
-          surname={profile.surname}
-          src={page.photo_url}
-        />
+        <span className={styles.avatar}>
+          <ProfileAvatar
+            user_id={profile.user_id}
+            name={profile.name}
+            surname={profile.surname}
+            src={page.photo_url}
+          />
+        </span>
         <div className={styles.identity}>
           <h1 className={styles.name}>{full_name}</h1>
           {profile.headline ? <p className={styles.headline}>{profile.headline}</p> : null}
+          {profile.bio ? <p className={styles.bio}>{profile.bio}</p> : null}
         </div>
       </header>
 
-      {profile.bio ? <p className={styles.bio}>{profile.bio}</p> : null}
-
-      {timeline ? <ProfileTabs user_id={profile.user_id} active={active} /> : null}
+      {timeline ? (
+        <div className={styles.tabs}>
+          <ProfileTabs user_id={profile.user_id} active={active} />
+        </div>
+      ) : null}
 
       {active === "journey" && timeline ? (
-        <section aria-labelledby="profile-journey-title" className={layout.stack}>
+        <section aria-labelledby="profile-journey-title" className={styles.body}>
           <h2 id="profile-journey-title">Yolculuk</h2>
           <ContributionTimeline groups={timeline} />
         </section>
@@ -87,7 +93,7 @@ function ProfileSections({ page }: { page: PublicProfilePage }) {
   const clear_href = profileBadgeHref(page.profile.user_id, null);
 
   return (
-    <div className={layout.stack_loose}>
+    <div className={styles.body}>
       {periods.length > 0 ? (
         <section aria-labelledby="profile-periods-title" className={layout.stack_tight}>
           <h2 id="profile-periods-title">Dönemler</h2>
@@ -147,11 +153,10 @@ function ClearFilter({ href }: { href: string }) {
 }
 
 /**
- * Ortak ürün kartı değişmez: rol ve "Arşiv" rozeti kartın altındadır (koleksiyon kalıbı).
+ * Ürünler uygulama satırıdır; rol ve "Arşiv" rozeti satırın altındadır.
  *
- * `featured`: öne çıkanlar vitrin bento kalıbıyla dizilir (AC-7.1.1-04, tasarımcı kararı 17 Ara;
- * DESIGN.md · Katılımcı profili). Düzen ürün sayısına göre CSS'tedir (`data-count`): 3 üründe ilk kart
- * iki satır kaplar, 2 üründe ikisi de büyük, tek üründe büyük kart ızgaranın 2fr genişliğinde kalır.
+ * `featured`: öne çıkanlar vitrinin büyük kartlarıyla (ProductTile) dizilir (AC-7.1.1-04). Sütun
+ * sayısı ürün sayısına göre CSS'tedir (`data-count`); mobilde yatay kayan raftır.
  */
 function ProductList({
   items,
@@ -167,17 +172,24 @@ function ProductList({
     >
       {items.map((item) => (
         <li key={item.product_id} className={styles.item}>
-          <ProductCard
-            product={item.card}
-            period={item.period}
-            overlay={
-              <Link
-                href={`/showcase/${item.slug}`}
-                className={productCardOverlayClass}
-                aria-label={`${item.card.name} ürününü incele`}
-              />
-            }
-          />
+          {featured ? (
+            <ProductTile
+              product={{ ...item.card, slug: item.slug }}
+              coverUrl={item.card.coverUrl}
+            />
+          ) : (
+            <ProductCard
+              product={item.card}
+              period={item.period}
+              overlay={
+                <Link
+                  href={`/showcase/${item.slug}`}
+                  className={productCardOverlayClass}
+                  aria-label={`${item.card.name} ürününü incele`}
+                />
+              }
+            />
+          )}
           {item.role_label || item.archived ? (
             <p className={styles.meta}>
               {item.role_label ? (

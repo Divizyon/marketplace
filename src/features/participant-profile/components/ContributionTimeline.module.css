@@ -18,6 +18,7 @@
 }
 
 .period {
+  animation: rise 480ms var(--ease) both;
   position: relative;
   display: flex;
   flex-direction: column;
@@ -33,7 +34,7 @@
   top: var(--space-3);
   bottom: calc(var(--space-8) * -1);
   left: calc(var(--space-3) / 2 - 0.5px);
-  border-left: 1px solid var(--color-border);
+  border-left: 2px solid var(--color-hairline);
 }
 
 .period:last-child::before {
@@ -48,6 +49,7 @@
 }
 
 .period_marker {
+  box-shadow: 0 0 0 4px var(--color-tint);
   position: absolute;
   left: 0;
   top: calc(var(--space-1) + 1px);
@@ -67,6 +69,8 @@
 
 .period_name {
   margin: 0;
+  font-family: var(--font-display);
+  letter-spacing: -0.02em;
   font-size: var(--text-h3);
   overflow-wrap: anywhere;
 }
@@ -99,12 +103,14 @@
   min-width: 0;
   padding: var(--space-4);
   background: var(--color-card);
-  border: 1px solid var(--color-border);
   border-radius: var(--radius);
+  box-shadow: inset 0 0 0 1px var(--color-hairline);
 }
 
 .product_name {
   margin: 0;
+  font-family: var(--font-display);
+  font-weight: 700;
   font-size: var(--text-body);
   overflow-wrap: anywhere;
 }
@@ -141,7 +147,7 @@
   left: calc(var(--space-2) / 2 - 0.5px);
   bottom: calc(100% - var(--space-1));
   height: var(--space-4);
-  border-left: 1px solid var(--color-border);
+  border-left: 1px solid var(--color-hairline);
 }
 
 .step_dot {
@@ -176,5 +182,28 @@
 @media (max-width: 680px) {
   .nodes {
     grid-template-columns: 1fr;
+  }
+}
+
+.period:nth-child(2) {
+  animation-delay: 60ms;
+}
+.period:nth-child(n + 3) {
+  animation-delay: 100ms;
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .period {
+    animation-name: fade;
+  }
+  @keyframes fade {
+    from {
+      opacity: 0;
+    }
   }
 }

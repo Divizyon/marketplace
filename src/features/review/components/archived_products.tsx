@@ -1,4 +1,5 @@
 import { connection } from "next/server";
+import { AppIcon } from "@/shared/product-card/AppIcon";
 import badge from "@/shared/ui/badge.module.css";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
 import ui from "@/shared/ui/layout.module.css";
@@ -21,14 +22,15 @@ export async function ArchivedProducts() {
         // PO 10 Ara: kendi ekibinin ürünü için "Yayına Al" pasif.
         const reason_id = product.is_own_team ? own_team_notice_id(product) : null;
         return (
-          <li className={ui.box} key={product.id}>
+          <li className={styles.row} key={product.id}>
+            <AppIcon name={product_display_name(product)} size="sm" className={styles.icon} />
             <ProductSummary product={product} />
             {product.is_own_team ? (
               <div className={badge.badges}>
                 <OwnTeamBadge />
               </div>
             ) : null}
-            <div className={ui.row}>
+            <div className={styles.actions}>
               <ArchiveProductDialog
                 mode="unarchive"
                 product_name={product_display_name(product)}

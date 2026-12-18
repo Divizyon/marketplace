@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { CSSProperties } from "react";
 import { ProductCard, productCardOverlayClass } from "@/shared/product-card/ProductCard";
 import badge from "@/shared/ui/badge.module.css";
 import { buttonClass } from "@/shared/ui/Button";
@@ -22,8 +23,12 @@ export function PublicCollectionGrid({ slug, page }: Props) {
   return (
     <div className={layout.stack}>
       <ul className={styles.grid}>
-        {products.map(({ cover_url, curator_note, archived, ...product }) => (
-          <li key={product.id} className={styles.item}>
+        {products.map(({ cover_url, curator_note, archived, ...product }, index) => (
+          <li
+            key={product.id}
+            className={styles.item}
+            style={{ "--i": Math.min(index, 8) } as CSSProperties}
+          >
             <ProductCard
               product={{ ...product, coverUrl: cover_url }}
               overlay={
@@ -35,7 +40,7 @@ export function PublicCollectionGrid({ slug, page }: Props) {
               }
             />
             {archived ? (
-              <p className={badge.badges}>
+              <p className={`${badge.badges} ${styles.extra}`}>
                 <span className={badge.badge}>Arşiv</span>
               </p>
             ) : null}
@@ -58,7 +63,7 @@ export function PublicCollectionGrid({ slug, page }: Props) {
               Önceki
             </Link>
           ) : null}
-          <span className={`${layout.muted} ${layout.small}`} aria-current="page">
+          <span className={styles.page_number} aria-current="page">
             {`Sayfa ${query.page} / ${page_count}`}
           </span>
           {query.page < page_count ? (

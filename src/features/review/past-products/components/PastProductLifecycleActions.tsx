@@ -4,7 +4,6 @@ import { buttonClass } from "@/shared/ui/Button";
 import { Notice } from "@/shared/ui/Notice";
 import badge from "@/shared/ui/badge.module.css";
 import ui from "@/shared/ui/layout.module.css";
-import panel from "@/shared/ui/panel.module.css";
 import { unarchive_product, unpublish_product } from "../../actions";
 import { ArchiveProductDialog } from "../../components/archive_product_dialog";
 import { UnpublishProductDialog } from "../../components/unpublish_product_dialog";
@@ -39,7 +38,7 @@ export function PastProductLifecycleActions({
   checklist: PastProductChecklistResult;
 }) {
   return (
-    <section className={panel.card} aria-labelledby="past-lifecycle-title">
+    <section className={ui.box} aria-labelledby="past-lifecycle-title">
       <div className={ui.stack}>
         <div className={ui.row}>
           <h2 id="past-lifecycle-title">Yayın durumu</h2>

@@ -71,7 +71,9 @@ describe("Seçki listesi sayfası (T-067)", () => {
 
     expect(onError).not.toHaveBeenCalled();
     expect(html).toContain("<h1>Seçkiler</h1>");
-    expect(html).toMatch(/<a href="\/review\/selections">Seçkiler<\/a>/);
+    expect(html).toMatch(
+      /<a[^>]*href="\/review\/selections"[^>]*>(?:<span[^>]*>)?Seçkiler(?:<\/span>)?<\/a>/,
+    );
     expect(html).toMatch(/<a[^>]*href="\/review\/selections\/new"[^>]*>Yeni seçki<\/a>/);
   });
 

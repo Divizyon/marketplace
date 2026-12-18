@@ -1,6 +1,18 @@
 /* Bağlantıyla gelinip odaklanılan form (?ekle): görünür odak halkası (DESIGN.md · Odak). */
 .add_form[data-focused="true"] {
-  outline: 2px solid var(--color-brand);
+  outline: 2px solid var(--color-accent);
   outline-offset: var(--space-2);
   border-radius: var(--radius);
+}
+.add_form {
+  composes: box from "@/shared/ui/layout.module.css";
+}
+.add_form > h2 {
+  font-size: var(--text-h3);
+}
+@media (max-width: 680px) {
+  .add_form {
+    padding: var(--space-5) var(--space-4);
+    border-radius: var(--radius-mobile-card);
+  }
 }

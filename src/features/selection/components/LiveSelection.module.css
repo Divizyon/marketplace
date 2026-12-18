@@ -1,45 +1,207 @@
-.status {
+/* Seçkiyi telefondan canlı takip (US-4.3.2): büyük başlık, sahnedeki ürün kartı, sunum sırası. */
+.page {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-6);
+  gap: var(--space-8);
+  max-width: 760px;
+  min-width: 0;
 }
+
+.header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  animation: rise 520ms var(--ease) both;
+}
+.title {
+  font-size: var(--text-hero);
+  letter-spacing: -0.04em;
+  overflow-wrap: anywhere;
+}
+.date {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-text-muted);
+  font-weight: 600;
+}
+/* Sunum sürüyor: nefes alan amber nokta. */
+.live {
+  width: 10px;
+  height: 10px;
+  border-radius: var(--radius-full);
+  background: var(--color-accent);
+  animation: breathe 2.4s var(--ease-in-out) infinite;
+}
+@keyframes breathe {
+  50% {
+    transform: scale(0.7);
+    opacity: 0.55;
+  }
+}
+
+/* ---------- Şu an sahnede ---------- */
 .on_stage {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
+  padding: var(--space-5);
+  background: var(--color-card);
+  border-radius: var(--radius-lg);
+  box-shadow:
+    inset 0 0 0 1px var(--color-hairline),
+    var(--shadow-card);
+  animation: rise 560ms var(--ease) 90ms both;
+}
+.stage_title {
+  font-size: var(--text-h3);
 }
 .current {
   display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   align-items: center;
-  gap: var(--space-4);
-}
-@media (max-width: 680px) {
-  .current {
-    grid-template-columns: minmax(0, 1fr);
-  }
+  gap: var(--space-5);
+  animation: swap 480ms var(--ease) both;
 }
 .cover {
+  display: block;
   width: 100%;
-  aspect-ratio: 16 / 9;
+  aspect-ratio: 16 / 10;
   object-fit: cover;
   border-radius: var(--radius);
   background: var(--color-fill);
 }
-.name {
+.placeholder {
+  display: grid;
+  place-items: center;
+  font-family: var(--font-display);
+  font-size: 88px;
+  font-weight: 800;
+  line-height: 1;
+}
+.current_text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.current_name {
+  font-family: var(--font-display);
+  font-size: var(--text-h2);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+.current_text > a {
+  margin-top: var(--space-2);
+}
+.team {
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+  overflow-wrap: anywhere;
+}
+.empty {
+  color: var(--color-text-muted);
+}
+
+/* ---------- Sunum sırası ---------- */
+.products {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.list {
   margin: 0;
-  font-weight: 600;
+  padding: 0;
+  list-style: none;
 }
 .item {
+  position: relative;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
   gap: var(--space-3);
-  padding-bottom: var(--space-4);
-  border-bottom: 1px solid var(--color-border);
+  min-height: 68px;
+  padding: var(--space-3) 0;
+  animation: rise 480ms var(--ease) both;
+  animation-delay: calc(sqrt(var(--i, 0)) * 90ms);
 }
-.item p {
-  margin: 0;
+.item:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 56px;
+  border-bottom: 1px solid var(--color-hairline);
+}
+.item_text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.name {
+  font-family: var(--font-display);
+  font-weight: 700;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.remaining {
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+  font-weight: 600;
+}
+
+/* ---------- Kapalı / bulunamadı ---------- */
+.status {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-6);
+  min-height: 50dvh;
+  text-align: center;
+  animation: rise 520ms var(--ease) both;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+@keyframes swap {
+  from {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .header,
+  .on_stage,
+  .current,
+  .item,
+  .status {
+    animation-name: fade;
+  }
+  .live {
+    animation: none;
+  }
+  @keyframes fade {
+    from {
+      opacity: 0;
+    }
+  }
+}
+
+@media (max-width: 680px) {
+  .current {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-4);
+  }
+  .on_stage {
+    padding: var(--space-4);
+  }
 }

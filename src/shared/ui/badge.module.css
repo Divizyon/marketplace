@@ -1,8 +1,8 @@
-/* Rozet (DESIGN.md · Bileşenler · Rozet). Satır kırmaz; grup aralığı 6px. */
+/* Rozet (DESIGN.md · Rozet): küçük hap. Satır kırmaz. */
 .badges {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: var(--space-1) 6px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -10,27 +10,27 @@
 .badge {
   display: inline-flex;
   align-items: center;
-  padding: 2px 9px;
+  min-height: 24px;
+  padding: 0 10px;
   background: var(--color-fill);
   color: var(--color-text-muted);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-full);
   font-size: var(--text-caption);
-  font-weight: 500;
+  font-weight: 700;
   line-height: 1.4;
   white-space: nowrap;
 }
-/* Vurgulu rozet: zemin yok, amber kenar ve metin. */
+/* Vurgulu rozet: amber çerçeve, okunur amber yazı. */
 .accent {
-  background: none;
-  box-shadow: inset 0 0 0 1px var(--color-accent);
-  color: var(--color-accent);
+  background: var(--color-tint);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-accent) 55%, transparent);
+  color: var(--color-accent-text);
 }
-/* Hata rengindeki rozet (Yayından Kaldırıldı, Geri Çevrildi): accent gibi zemin yok, hata renginde kenar. */
+/* Hata rozeti (Yayından Kaldırıldı, Geri Çevrildi). */
 .danger {
-  background: none;
-  box-shadow: inset 0 0 0 1px var(--color-danger);
+  background: color-mix(in srgb, var(--color-danger) 10%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-danger) 55%, transparent);
   color: var(--color-danger);
-  font-weight: 600;
 }
 /* Sayaç rozeti (etkin filtre sayısı). */
 .count {
@@ -40,9 +40,10 @@
   min-width: 20px;
   padding: 0 6px;
   background: var(--color-accent);
-  color: var(--color-bg);
+  color: var(--color-on-primary);
   border-radius: var(--radius-full);
   font-size: var(--text-caption);
-  font-weight: 600;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
   line-height: 20px;
 }

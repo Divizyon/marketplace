@@ -1,68 +1,89 @@
 /*
- * Ürün durum çubuğu. DESIGN.md'de adım göstergesi yok: bilgi kutusu yüzeyi (card, kenarlık,
- * --radius) içinde aşama kutuları; aktif aşama vurgu kenarlığıyla, geri çevrilen aşama hata rengiyle.
+ * Ürün durum çubuğu: kart yüzeyinde üç aşamalı iz (Taslak, İnceleme, Yayında). Aktif aşama amber
+ * tint üstünde yükselir; geri çevrilen aşama kırmızı. Durum her zaman metin + simgeyle de verilir.
  */
 .status_bar {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
   min-width: 0;
-  padding: var(--space-4);
+  max-width: 680px;
+  padding: var(--space-3);
   background: var(--color-card);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius);
+  border-radius: var(--radius-lg);
+  box-shadow:
+    inset 0 0 0 1px var(--color-hairline),
+    var(--shadow-card);
 }
-/* Yayından kaldırılınca çerçeve hata rengine döner (alan hatasıyla aynı kalınlık). */
+/* Yayından kaldırılınca çerçeve hata rengine döner. */
 .status_bar[data-unpublished="true"] {
-  border-color: var(--color-danger);
-  box-shadow: 0 0 0 1px var(--color-danger);
+  box-shadow:
+    inset 0 0 0 1.5px var(--color-danger),
+    var(--shadow-card);
 }
 
 .flow {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-1);
   margin: 0;
-  padding: 0;
+  padding: 3px;
   list-style: none;
+  background: var(--color-fill);
+  border-radius: var(--radius);
 }
 .stage {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
+  gap: 2px;
+  min-width: 0;
   padding: var(--space-2) var(--space-3);
-  background: var(--color-card);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius);
+  border-radius: calc(var(--radius) - 3px);
 }
 .stage[data-state="upcoming"] {
   color: var(--color-text-muted);
 }
+.stage[data-state="done"] .stage_label > span:first-child {
+  color: var(--color-success);
+}
 .stage[data-state="active"] {
-  background: var(--color-fill);
-  border-color: var(--color-accent);
-  box-shadow: inset 0 0 0 1px var(--color-accent);
+  background: var(--color-card);
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 0.12),
+    inset 0 0 0 1px color-mix(in srgb, var(--color-accent) 60%, transparent);
+  animation: lift var(--duration-slow) var(--ease) both;
+}
+.stage[data-state="active"] .stage_label > span:first-child {
+  color: var(--color-accent-text);
 }
 .stage[data-rejected="true"] {
-  border-color: var(--color-danger);
-  box-shadow: inset 0 0 0 1px var(--color-danger);
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 0.12),
+    inset 0 0 0 1.5px var(--color-danger);
+}
+.stage[data-rejected="true"] .stage_label > span:first-child {
+  color: var(--color-danger);
+}
+@keyframes lift {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
 }
 .stage_label {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-1);
-  font-weight: 500;
+  font-size: var(--text-small);
+  font-weight: 700;
 }
 .stage[data-state="active"] .stage_label {
-  font-weight: 600;
+  font-weight: 800;
 }
 .stage_meta {
-  font-size: var(--text-small);
+  font-size: var(--text-caption);
   color: var(--color-text-muted);
-}
-.stage[data-state="active"] .stage_meta {
-  color: var(--color-text);
 }
 
 .side {
@@ -70,6 +91,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-1);
+  padding: 0 var(--space-2);
 }
 .side_meta {
   font-size: var(--text-small);
@@ -80,14 +102,24 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
+  padding: 0 var(--space-1) var(--space-1);
 }
 .section_title {
   font-size: var(--text-h3);
   line-height: 1.25;
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .stage[data-state="active"] {
+    animation: none;
+  }
+}
+
 @media (max-width: 680px) {
+  .status_bar {
+    border-radius: var(--radius-mobile-card);
+  }
   .flow {
-    flex-direction: column;
+    grid-template-columns: 1fr;
   }
 }

@@ -1,26 +1,23 @@
-import { Suspense } from "react";
+import { Suspense, ViewTransition } from "react";
 import { HomeCollections } from "@/features/collection/components/HomeCollections";
 import { load_home_collections } from "@/features/collection/discovery-queries";
+import { PersonalShelves } from "@/features/showcase/components/PersonalShelves";
 import { ProductGrid } from "@/features/showcase/components/ProductGrid";
-import layout from "@/shared/ui/layout.module.css";
+import { StatsShelf } from "@/features/showcase/components/StatsShelf";
+import { ShowcaseTitle } from "@/features/showcase/components/ShowcaseTitle";
 import styles from "./page.module.css";
 
 type Props = { searchParams: Promise<{ [key: string]: string | string[] | undefined }> };
 
 /**
- * SAYFA KALIBI: app/ incedir — yalnızca route, layout, metadata (AGENTS.md · Klasör yapısı).
- * İş mantığı ve veri çekme feature'dadır. Veri okuyan bileşen kendi <Suspense> sınırındadır.
- * Build sırasında veri çekilmez: ProductGrid istek anında çalışır (AGENTS.md · Mimari ve güvenlik).
- * Filtre ve sıralama adresten okunur; searchParams Promise olarak Suspense içine iletilir (B-06).
+ * Vitrin (DESIGN.md · Vitrin): büyük başlık, koleksiyon hikâye kartları, ilk üç ürünün büyük
+ * kartları ve uygulama satırları. Veri okuyan bölüm kendi <Suspense> sınırındadır; iskelet aşağı
+ * çekilir, içerik yukarı gelir (View Transition). Filtre ve sıralama adresten okunur.
  */
 export default function ShowcasePage({ searchParams }: Props) {
   return (
-    <div className={layout.stack_loose}>
-      {/* Hero yalnızca masaüstünde; mobilde sayfa doğrudan ürünlerle açılır (DESIGN.md · Kırılma noktası). */}
-      <header className={styles.hero}>
-        <h1>Vitrin</h1>
-        <p className={layout.lead}>021 x Divizyon ürün vitrini</p>
-      </header>
+    <div className={styles.page}>
+      <ShowcaseTitle />
       {/* Betik çalışmadığında React akışla gelen vitrin içeriğini kendi taşıyamaz. */}
       <noscript>
         <style>{`
@@ -30,18 +27,33 @@ export default function ShowcasePage({ searchParams }: Props) {
       </noscript>
       <Suspense
         fallback={
-          <div className={styles.loading} role="status" aria-busy="true" data-showcase-loading>
-            <span className="visually_hidden">Ürünler yükleniyor…</span>
-            <div className={styles.skeleton_bar} aria-hidden="true" />
-            <div className={styles.skeleton_grid} aria-hidden="true">
-              {Array.from({ length: 8 }, (_, index) => (
-                <div key={index} className={styles.skeleton_card} />
-              ))}
+          <ViewTransition exit="slide-down" default="none">
+            <div className={styles.loading} role="status" aria-busy="true" data-showcase-loading>
+              <span className="visually_hidden">Ürünler yükleniyor…</span>
+              <div className={styles.skeleton_story} aria-hidden="true" />
+              <div className={styles.skeleton_chips} aria-hidden="true">
+                {Array.from({ length: 6 }, (_, index) => (
+                  <span key={index} />
+                ))}
+              </div>
+              <div className={styles.skeleton_rows} aria-hidden="true">
+                {Array.from({ length: 9 }, (_, index) => (
+                  <div key={index} className={styles.skeleton_row}>
+                    <span className={styles.skeleton_icon} />
+                    <span className={styles.skeleton_lines}>
+                      <span />
+                      <span />
+                    </span>
+                  </div>
+                ))}
+              </div>
             </div>
-          </div>
+          </ViewTransition>
         }
       >
-        <ShowcaseContent searchParams={searchParams} />
+        <ViewTransition enter="slide-up" default="none">
+          <ShowcaseContent searchParams={searchParams} />
+        </ViewTransition>
       </Suspense>
     </div>
   );
@@ -52,5 +64,16 @@ function ShowcaseContent({ searchParams }: Props) {
   const collections = load_home_collections();
   // Liste hata verip koleksiyonları hiç beklemezse reddi sahipsiz kalmasın (grid-actions kalıbı).
   collections.catch(() => undefined);
-  return <ProductGrid searchParams={searchParams} intro={<HomeCollections data={collections} />} />;
+  return (
+    <ProductGrid
+      searchParams={searchParams}
+      intro={
+        <>
+          <HomeCollections data={collections} />
+          <PersonalShelves />
+          <StatsShelf />
+        </>
+      }
+    />
+  );
 }
