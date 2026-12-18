@@ -1,5 +1,5 @@
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 import { MarkdownDescription } from "@/shared/product-detail/MarkdownDescription";
 import { ProductDetail, type ProductDetailData } from "@/shared/product-detail/ProductDetail";
 import { Breadcrumb } from "@/shared/ui/Breadcrumb";
@@ -19,6 +19,7 @@ import { listProductPeriods } from "../periods";
 import { team_href } from "../team/links";
 import { CopyLinkButton } from "./CopyLinkButton";
 import { LikeButton } from "./LikeButton";
+import { ProductComments } from "./ProductComments";
 import { RecordVisit, SaveButton } from "./SaveButton";
 import styles from "./ShowcaseProductDetail.module.css";
 
@@ -55,6 +56,8 @@ type Props = {
  * "Ekip üyesi · rol" kalır (AC-3.2.1-03, profil gizliliği #155).
  * "Beğen" Kaydet'in solundadır; beğeni sayısı bilgi şeridinde Güncelleme'den önce durur (T-152).
  * Sayı ve beğeni yalnız Yayında üründe vardır: arşivlenmiş üründe görünüm satır döndürmez.
+ * "Yorumlar" Ürün ekibi'nin altındadır ve yalnız Yayında üründe çizilir (T-154); kendi sınırında
+ * yüklenir, sayfanın geri kalanını bekletmez.
  */
 export async function ShowcaseProductDetail({
   productId,
@@ -131,6 +134,13 @@ export async function ShowcaseProductDetail({
         technology_labels={technologies.ok ? technologies.data : undefined}
         period={periods.ok ? periods.data.get(productId) : undefined}
         likes={product.isArchived ? undefined : likeState.likes}
+        comments={
+          product.isArchived ? undefined : (
+            <Suspense fallback={null}>
+              <ProductComments productId={productId} slug={slug} signedIn={signedIn} />
+            </Suspense>
+          )
+        }
         actions={
           <div className={styles.share}>
             {product.isArchived ? null : (
