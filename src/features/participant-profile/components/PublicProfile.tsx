@@ -12,6 +12,9 @@ import { CompetencyBadges } from "./CompetencyBadges";
 import { ContributionTimeline } from "./ContributionTimeline";
 import { ProfileAvatar } from "./ProfileAvatar";
 import { type ProfileTab, ProfileTabs } from "./ProfileTabs";
+import { ContactRequestForm } from "../contact/components/ContactRequestForm";
+import type { SendContactRequestAction } from "../contact/types";
+import { ProfileShareCardActions } from "../share-kit/components/ProfileShareCardActions";
 import styles from "./PublicProfile.module.css";
 
 export const NO_PRODUCTS_TEXT = "Henüz vitrinde ürünü yok.";
@@ -29,9 +32,15 @@ export const NO_FILTERED_PRODUCTS_TEXT = "Bu yetkinlikle eşleşen ürün yok.";
 export function PublicProfile({
   page,
   tab = "profile",
+  is_owner = false,
+  short_code = null,
+  contact_action,
 }: {
   page: PublicProfilePage;
   tab?: ProfileTab;
+  is_owner?: boolean;
+  short_code?: string | null;
+  contact_action?: SendContactRequestAction;
 }) {
   const { profile, timeline } = page;
   const full_name = `${profile.name} ${profile.surname}`.trim();
@@ -57,6 +66,10 @@ export function PublicProfile({
         </div>
       </header>
 
+      {is_owner ? (
+        <ProfileShareCardActions user_id={profile.user_id} short_code={short_code} />
+      ) : null}
+
       {timeline ? (
         <div className={styles.tabs}>
           <ProfileTabs user_id={profile.user_id} active={active} />
@@ -69,7 +82,7 @@ export function PublicProfile({
           <ContributionTimeline groups={timeline} />
         </section>
       ) : (
-        <ProfileSections page={page} />
+        <ProfileSections page={page} contact_action={contact_action} />
       )}
     </article>
   );
@@ -84,7 +97,13 @@ export function PublicProfile({
  * yanında "Frontend · 3 ürün" özeti (`aria-live="polite"`, sayı değişince duyurulur) ve "Filtreyi
  * temizle" metin butonu gelir. Üstteki bölümler yerinde kalır; rozete basınca sayfa kaymaz.
  */
-function ProfileSections({ page }: { page: PublicProfilePage }) {
+function ProfileSections({
+  page,
+  contact_action,
+}: {
+  page: PublicProfilePage;
+  contact_action?: SendContactRequestAction;
+}) {
   const { featured, products, archived, periods, active_badge, filtered } = page;
   const has_products = featured.length + products.length + archived.length > 0;
   const listed = active_badge && filtered ? filtered : [...products, ...archived];
@@ -139,7 +158,13 @@ function ProfileSections({ page }: { page: PublicProfilePage }) {
 
       <Collaborators people={page.collaborators} />
 
-      {/* T-115: iletişim isteği (accepts_contact_requests) bu bölümden sonra gelir. */}
+      {page.profile.accepts_contact_requests && contact_action ? (
+        <ContactRequestForm
+          recipient_id={page.profile.user_id}
+          recipient_name={`${page.profile.name} ${page.profile.surname}`.trim()}
+          action={contact_action}
+        />
+      ) : null}
     </div>
   );
 }

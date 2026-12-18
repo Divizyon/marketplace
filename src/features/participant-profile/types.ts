@@ -67,8 +67,10 @@ export type SetProfileVisibilityAction = (
   form_data: FormData,
 ) => Promise<ProfileVisibilityState>;
 
-/** Bir kayıtta değiştirilebilen profil ayarları: görünürlük ya da tek bir bölüm (T-109, T-110). */
-export type ProfileSettingsPatch = Partial<Pick<ProfileSettings, "is_public" | ProfileSection>>;
+/** Bir kayıtta değiştirilebilen profil ayarları: görünürlük, iletişim ya da tek bir bölüm (T-109, T-110, T-115). */
+export type ProfileSettingsPatch = Partial<
+  Pick<ProfileSettings, "is_public" | "accepts_contact_requests" | ProfileSection>
+>;
 
 /** Profil ayarlarında üyesi olunan ürün (T-110 · AC-7.2.2-02). `name` taslakta boş olabilir. */
 export type MemberProduct = {
