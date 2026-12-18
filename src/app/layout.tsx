@@ -5,6 +5,7 @@ import { UserMenu } from "@/features/auth/components/UserMenu";
 import { THEME_SCRIPT } from "@/shared/ui/theme";
 import { AppSidebar } from "./_components/AppSidebar";
 import { INTRO_HOLD_SCRIPT, SiteIntro } from "./_components/SiteIntro";
+import { Konami } from "./_components/Konami";
 import { TabBar } from "./_components/TabBar";
 import styles from "./layout.module.css";
 import "./globals.css";
@@ -65,6 +66,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           />
         </Suspense>
         <SiteIntro />
+        <Konami />
       </body>
     </html>
   );

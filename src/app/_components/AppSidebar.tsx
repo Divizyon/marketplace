@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { UserMenu } from "@/features/auth/components/UserMenu";
 import { SiteSearch, SiteSearchFallback } from "@/features/showcase/components/SiteSearch";
+import { RareText } from "@/shared/ui/RareText";
 import { SidebarNav, SidebarNavFallback } from "@/shared/ui/SidebarNav";
 import { ThemeCycle } from "@/shared/ui/ThemeSwitcher";
 import { AddProductLink } from "./AddProductLink";
@@ -42,7 +43,7 @@ export function BrandLockup() {
         />
       </span>
       <span className={styles.by} aria-hidden>
-        by Divizyon
+        by <RareText text="Divizyon" rare="tinsinhan" p={0.001} />
       </span>
     </Link>
   );

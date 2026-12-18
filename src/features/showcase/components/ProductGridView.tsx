@@ -1,5 +1,6 @@
 import type { Result } from "@/shared/result";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
+import { RareText } from "@/shared/ui/RareText";
 import { buttonClass } from "@/shared/ui/Button";
 import layout from "@/shared/ui/layout.module.css";
 import { SafeLink as Link } from "../safe-navigation";
@@ -103,7 +104,13 @@ export function ProductGridView({
         Seçilen filtrelerle eşleşen ürün bulunamadı.
       </p>
     ) : (
-      <p className={layout.muted}>Henüz yayımlanmış ürün yok.</p>
+      <p className={layout.muted}>
+        <RareText
+          text="Henüz yayımlanmış ürün yok."
+          rare="tinsinhan buraya henüz uğramadı."
+          p={0.1}
+        />
+      </p>
     );
   }
 
