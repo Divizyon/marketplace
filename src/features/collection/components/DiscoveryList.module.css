@@ -24,7 +24,7 @@
   aspect-ratio: auto;
 }
 .grid > li:first-child h2 {
-  font-size: clamp(28px, 3.2vw, 44px);
+  font-size: var(--text-h1);
   letter-spacing: -0.035em;
 }
 @keyframes enter {
@@ -65,11 +65,5 @@
   }
   .grid > li:first-child > a {
     aspect-ratio: 4 / 5;
-  }
-  .grid h2 {
-    font-size: 18px;
-  }
-  .grid > li:first-child h2 {
-    font-size: 30px;
   }
 }
