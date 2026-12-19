@@ -60,6 +60,7 @@ describe("parseVideoUrl (AC-1.2.2-04, AC-3.2.1-02)", () => {
     "https://vimeo.com.kotu.example/123456",
     "https://vimeo.com/123456/abcdef1234",
     "https://player.vimeo.com/video/123456?h=abcdef1234",
+    "https://vimeo.com/123456?h=abcdef1234",
     "http://vimeo.com/123456",
   ])("%s → reddedilir", (input) => {
     expect(parseVideoUrl(input)).toBeNull();

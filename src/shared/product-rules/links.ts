@@ -108,7 +108,9 @@ export function parseVideoUrl(raw: string): VideoReference | null {
   }
 
   let vimeoId: string | null = null;
-  if (VIMEO_HOSTS.includes(host) && segments.length === 1) vimeoId = segments[0];
+  if (VIMEO_HOSTS.includes(host) && segments.length === 1 && !url.searchParams.has("h")) {
+    vimeoId = segments[0];
+  }
   if (
     host === VIMEO_PLAYER_HOST &&
     segments.length === 2 &&
