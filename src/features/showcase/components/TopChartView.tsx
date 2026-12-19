@@ -47,7 +47,8 @@ export function TopChartView({
   covers: ReadonlyMap<string, string | null>;
 }) {
   const ranked = rankChart(catalog.products, chart, category);
-  const categories = catalog.categories.filter((c) => c.count > 0);
+  // Yalnız aktif ve ürünü olan kategoriler (T-145); birim seçiliyse katalog zaten daraltılmıştır.
+  const categories = catalog.categories.filter((c) => c.count > 0 && c.isActive !== false);
   return (
     <>
       <TopChartControls

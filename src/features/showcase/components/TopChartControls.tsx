@@ -4,6 +4,7 @@ import { motion } from "motion/react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTransition } from "react";
+import { groupByUnit } from "@/shared/units/units";
 import { chartHref } from "../top-chart-href";
 import styles from "./TopChart.module.css";
 
@@ -24,7 +25,8 @@ export function TopChartControls({
   base?: string;
   charts: readonly Option[];
   chart: string;
-  categories: readonly { value: string; label: string }[];
+  /** Kategori kodları; birimliyse birim başlıklarıyla gruplanır (T-145). */
+  categories: readonly { value: string; label: string; unit?: string | null }[];
   category?: string;
 }) {
   const router = useRouter();
@@ -75,11 +77,20 @@ export function TopChartControls({
           }
         >
           <option value="">Tüm kategoriler</option>
-          {categories.map((c) => (
-            <option key={c.value} value={c.label}>
-              {c.label}
-            </option>
-          ))}
+          {groupByUnit(categories.map((c) => ({ ...c, unit: c.unit ?? null }))).map((group) => {
+            const options = group.items.map((c) => (
+              <option key={c.value} value={c.value}>
+                {c.label}
+              </option>
+            ));
+            return group.label ? (
+              <optgroup key={group.label} label={group.label}>
+                {options}
+              </optgroup>
+            ) : (
+              options
+            );
+          })}
         </select>
         <noscript>
           <button type="submit" className={styles.apply}>

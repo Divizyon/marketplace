@@ -2,10 +2,15 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
-vi.mock("./queries", () => ({ listPublicCoverUrls: vi.fn(), listShowcaseCategories: vi.fn() }));
+vi.mock("./queries", () => ({ listPublicCoverUrls: vi.fn() }));
+vi.mock("@/shared/units/server", () => ({
+  listUnitCategories: vi.fn(),
+  unitCategoryCodes: vi.fn(),
+}));
 vi.mock("./likes", () => ({ listLikeCounts: vi.fn() }));
 
-const { CHART_SIZE, computeStats, isChartKey, rankChart } = await import("./catalog");
+const { CHART_SIZE, computeStats, isChartKey, narrowCatalog, rankChart } =
+  await import("./catalog");
 type CatalogProduct = import("./catalog").CatalogProduct;
 
 function product(over: Partial<CatalogProduct> & { name: string }): CatalogProduct {
@@ -14,6 +19,7 @@ function product(over: Partial<CatalogProduct> & { name: string }): CatalogProdu
     slug: over.name.toLowerCase(),
     summary: "",
     category: "Sağlık",
+    categoryCode: "saglik",
     maturity: "beta",
     publishedAt: "2026-06-01T00:00:00Z",
     updatedAt: "2026-06-01T00:00:00Z",
@@ -39,6 +45,7 @@ describe("rankChart", () => {
       updatedAt: "2026-05-02T00:00:00Z",
       collectionCount: 5,
       category: "Tarım",
+      categoryCode: "tarim",
     }),
     product({
       name: "Can",
@@ -79,9 +86,17 @@ describe("rankChart", () => {
     expect(rankChart(list, "guncel").map((p) => p.name)).toEqual(["Ada", "Can", "Bal", "Dal"]);
   });
 
-  it("kategori süzgeci yalnız o kategorideki ürünleri sıralar", () => {
-    expect(rankChart(list, "yeni", "Tarım").map((p) => p.name)).toEqual(["Bal"]);
-    expect(rankChart(list, "yeni", "Yok")).toEqual([]);
+  it("kategori süzgeci (kod) yalnız o kategorideki ürünleri sıralar", () => {
+    expect(rankChart(list, "yeni", "tarim").map((p) => p.name)).toEqual(["Bal"]);
+    expect(rankChart(list, "yeni", "Tarım")).toEqual([]);
+  });
+
+  it("aynı adlı kategoriler (üç Diğer) koda göre ayrılır (T-145)", () => {
+    const others = [
+      product({ name: "Yaz", category: "Diğer", categoryCode: "other" }),
+      product({ name: "Med", category: "Diğer", categoryCode: "new_media_other" }),
+    ];
+    expect(rankChart(others, "yeni", "new_media_other").map((p) => p.name)).toEqual(["Med"]);
   });
 
   it("en fazla CHART_SIZE ürün döner ve girdiyi değiştirmez", () => {
@@ -160,5 +175,29 @@ describe("computeStats", () => {
     const counts = Object.fromEntries(stats.maturity.map((m) => [m.label, m.count]));
     expect(Object.values(counts).reduce((a, b) => a + b, 0)).toBe(4);
     expect(stats.maturity.length).toBeGreaterThanOrEqual(3);
+  });
+});
+
+describe("narrowCatalog (T-145)", () => {
+  const catalog = {
+    products: [
+      product({ name: "Web", categoryCode: "web" }),
+      product({ name: "Film", categoryCode: "animation_2d" }),
+    ],
+    categories: [
+      { value: "web", label: "Web", count: 1, unit: "yazilim" },
+      { value: "animation_2d", label: "2D animasyon", count: 1, unit: "animasyon" },
+    ],
+  };
+
+  it("birimin kategorilerindeki ürünleri ve kategorileri bırakır", () => {
+    const narrowed = narrowCatalog(catalog, ["animation_2d", "animation_other"]);
+    expect(narrowed.products.map((p) => p.name)).toEqual(["Film"]);
+    expect(narrowed.categories.map((c) => c.value)).toEqual(["animation_2d"]);
+    expect(rankChart(narrowed.products, "yeni").map((p) => p.name)).toEqual(["Film"]);
+  });
+
+  it("birim yokken katalog aynen döner", () => {
+    expect(narrowCatalog(catalog, null)).toBe(catalog);
   });
 });

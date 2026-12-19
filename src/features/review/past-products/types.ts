@@ -26,7 +26,8 @@ export type PastProductTeamOption = {
 };
 
 export type PastProductFormOptions = {
-  categories: DictionaryOption[];
+  /** Birimi ve aktifliğiyle (T-145); formda yalnız aktifler, birim başlıklarıyla. */
+  categories: (DictionaryOption & { unit?: string | null; isActive?: boolean })[];
   platforms: DictionaryOption[];
   sources: DictionaryOption[];
   maturity_levels: DictionaryOption[];

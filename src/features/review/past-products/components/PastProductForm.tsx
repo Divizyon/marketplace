@@ -7,6 +7,7 @@ import { Button, buttonClass } from "@/shared/ui/Button";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
 import { Notice } from "@/shared/ui/Notice";
 import { TextField } from "@/shared/ui/TextField";
+import { groupByUnit } from "@/shared/units/units";
 import form from "@/shared/ui/form.module.css";
 import ui from "@/shared/ui/layout.module.css";
 import { evaluatePastProductPublishChecklist } from "../checklist";
@@ -228,11 +229,25 @@ export function PastProductForm({
               aria-invalid={state.fieldErrors?.category ? true : undefined}
             >
               <option value="">Kategori seçin</option>
-              {options.categories.map((c) => (
-                <option key={c.code} value={c.code}>
-                  {c.label}
-                </option>
-              ))}
+              {/* Yalnız aktif kategoriler, birim başlıklarıyla (T-145); kayıtlı pasif değer korunur. */}
+              {groupByUnit(
+                options.categories
+                  .filter((c) => c.isActive !== false || c.code === seed?.category)
+                  .map((c) => ({ ...c, unit: c.unit ?? null })),
+              ).map((group) => {
+                const items = group.items.map((c) => (
+                  <option key={c.code} value={c.code}>
+                    {c.label}
+                  </option>
+                ));
+                return group.label ? (
+                  <optgroup key={group.label} label={group.label}>
+                    {items}
+                  </optgroup>
+                ) : (
+                  items
+                );
+              })}
             </select>
             {state.fieldErrors?.category ? (
               <p className={form.error}>{state.fieldErrors.category}</p>

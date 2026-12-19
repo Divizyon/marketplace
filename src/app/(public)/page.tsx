@@ -79,7 +79,7 @@ function ShowcaseContent({ searchParams }: Props) {
             data={collections}
             lead={
               <Suspense fallback={<div className={styles.skeleton_hero} aria-hidden="true" />}>
-                <NewestHero />
+                <NewestHero searchParams={searchParams} />
               </Suspense>
             }
           >
@@ -90,7 +90,7 @@ function ShowcaseContent({ searchParams }: Props) {
               </SignedInOnly>
             </Suspense>
             <Suspense fallback={null}>
-              <ChartShelves />
+              <ChartShelves searchParams={searchParams} />
             </Suspense>
           </HomeCollections>
         </>
