@@ -26,6 +26,7 @@ const DRAFT: CollectionDetail = {
   description: null,
   story_markdown: null,
   color_theme: null,
+  area: null,
   kind: "theme",
   status: "draft",
   sprint_id: null,

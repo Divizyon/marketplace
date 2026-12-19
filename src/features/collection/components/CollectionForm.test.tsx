@@ -46,6 +46,7 @@ const INITIAL = {
   description: "",
   story_markdown: "",
   color_theme: "",
+  area: "",
   kind: "theme",
   sprint_id: "",
   period_id: "",
@@ -224,6 +225,23 @@ describe("CollectionForm · düzenleme", () => {
   it("kayıtlı sprint listede yoksa seçim boş görünmez", () => {
     render_edit({ ...INITIAL, kind: "sprint", sprint_id: "2" });
     expect(screen.getByRole("combobox")).toHaveDisplayValue(/artık listede yok/);
+  });
+});
+
+describe("CollectionForm · alan (T-137)", () => {
+  const area = (name: string) => screen.getByRole("radio", { name });
+
+  it("varsayılan Yok; seçilen alan formla gönderilir, kayıtlı alan seçili gelir", async () => {
+    actions.update_collection.mockResolvedValue({});
+    const { unmount } = render_edit();
+    expect(area("Yok")).toBeChecked();
+    fireEvent.click(area("Animasyon"));
+    await act(async () => click("Kaydet"));
+    expect(sent(actions.update_collection).area).toBe("animasyon");
+    unmount();
+
+    render_edit({ ...INITIAL, area: "yeni_medya" });
+    expect(area("Yeni Medya")).toBeChecked();
   });
 });
 

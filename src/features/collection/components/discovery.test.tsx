@@ -37,7 +37,7 @@ beforeEach(() => vi.clearAllMocks());
 
 describe("HomeCollections", () => {
   it("öne çıkanı başlık, açıklama ve ürünleriyle gösterir (AC-8.2.2-01)", async () => {
-    const data = { featured: { ...collection, products: [product] }, strip: [] };
+    const data = { featured: { ...collection, products: [product] }, areas: [], strip: [] };
     render(await HomeCollections({ data: Promise.resolve(data) }));
 
     const area = screen.getByRole("region", { name: "iklim ürünleri" });
@@ -57,6 +57,7 @@ describe("HomeCollections", () => {
     const dark = { ...collection, color_theme: "dark" as const };
     const data = {
       featured: { ...dark, products: [] },
+      areas: [],
       strip: [dark, { ...collection, id: "c2" }],
     };
     const { container } = render(await HomeCollections({ data: Promise.resolve(data) }));
@@ -65,14 +66,30 @@ describe("HomeCollections", () => {
     expect(container.querySelectorAll(`.${theme.dark}`)).toHaveLength(2);
   });
 
+  it("alanı seçilmiş koleksiyon varsa sağ kartta öne çıkan yerine alanlar döner (T-137)", async () => {
+    const data = {
+      featured: { ...collection, products: [product] },
+      areas: [
+        { ...collection, id: "a1", title: "Kod atölyesi", area: "yazilim" as const, products: [] },
+      ],
+      strip: [],
+    };
+    render(await HomeCollections({ data: Promise.resolve(data) }));
+
+    const side = screen.getByRole("region", { name: "Alanların koleksiyonları" });
+    expect(within(side).getByText("Yazılım")).toBeVisible();
+    expect(within(side).getByRole("heading", { name: "Kod atölyesi" })).toBeVisible();
+    expect(screen.queryByText("Öne çıkan koleksiyon")).toBeNull();
+  });
+
   it("öne çıkan ve koleksiyon yoksa hiçbir alan çizmez (AC-8.2.2-01)", async () => {
-    const data = Promise.resolve({ featured: null, strip: [] });
+    const data = Promise.resolve({ featured: null, areas: [], strip: [] });
     const { container } = render(await HomeCollections({ data }));
     expect(container).toBeEmptyDOMElement();
   });
 
   it("şeritte başlık, ürün sayısı ve Tümünü gör bağlantısı vardır (AC-8.2.2-02)", async () => {
-    const data = Promise.resolve({ featured: null, strip: [collection] });
+    const data = Promise.resolve({ featured: null, areas: [], strip: [collection] });
     render(await HomeCollections({ data }));
 
     const strip = screen.getByRole("region", { name: "Koleksiyonlar" });

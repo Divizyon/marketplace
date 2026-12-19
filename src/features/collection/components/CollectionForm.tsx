@@ -16,6 +16,7 @@ import { WarningIcon } from "@/shared/ui/icons";
 import { Notice } from "@/shared/ui/Notice";
 import form from "@/shared/ui/form.module.css";
 import { check_same_title, create_collection, update_collection } from "../actions";
+import { COLLECTION_AREAS, COLLECTION_AREA_LABELS } from "../area";
 import { COLLECTION_COLOR_THEMES, COLOR_THEME_LABELS } from "../color-theme";
 import { COLLECTION_COVER_RULE, WITH_COVER_FIELD } from "../cover-rules";
 import { is_network_error } from "../network";
@@ -51,6 +52,7 @@ const EMPTY_VALUES: CollectionFormValues = {
   description: "",
   story_markdown: "",
   color_theme: "",
+  area: "",
   kind: "",
   sprint_id: "",
   period_id: "",
@@ -60,6 +62,7 @@ const FIELD_ORDER: readonly CollectionField[] = [
   "description",
   "story_markdown",
   "color_theme",
+  "area",
   "kind",
   "sprint_id",
   "period_id",
@@ -323,6 +326,32 @@ export function CollectionForm(props: Props) {
           görünür.
         </p>
         <FieldError id="color-theme-error" message={errors.color_theme} />
+      </fieldset>
+
+      <fieldset
+        className={form.field}
+        role="radiogroup"
+        aria-invalid={errors.area ? true : undefined}
+        aria-describedby={errors.area ? "area-error" : "area-help"}
+      >
+        <legend>Alan</legend>
+        {(["", ...COLLECTION_AREAS] as const).map((area) => (
+          <label key={area} className={form.check}>
+            <input
+              type="radio"
+              name="area"
+              value={area}
+              checked={values.area === area}
+              onChange={() => update("area", area)}
+            />
+            {COLLECTION_AREA_LABELS[area]}
+          </label>
+        ))}
+        <p id="area-help" className={form.help}>
+          Alan seçersen koleksiyon yayındayken vitrinin üst satırında, Editörün seçtiklerinin
+          yanındaki kartta o alanın koleksiyonu olarak sırayla gösterilir.
+        </p>
+        <FieldError id="area-error" message={errors.area} />
       </fieldset>
 
       {editing ? null : (

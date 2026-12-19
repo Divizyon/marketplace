@@ -149,7 +149,38 @@ describe("load_home_collections", () => {
 
   it("okuma hatasında vitrini bozmaz: alanlar boş döner", async () => {
     answer = () => ({ error: { message: "kapalı" } });
-    await expect(load_home_collections()).resolves.toEqual({ featured: null, strip: [] });
+    await expect(load_home_collections()).resolves.toEqual({
+      featured: null,
+      areas: [],
+      strip: [],
+    });
+  });
+
+  it("alanı seçilmiş koleksiyonları Yazılım, Yeni Medya, Animasyon sırasıyla verir (T-137)", async () => {
+    answer = (table, calls) => {
+      if (table !== "public_collections") return { data: [] };
+      if (!has(calls, "not", "area", "is", null)) return { data: [] };
+      return {
+        data: [
+          { ...collection("a1"), area: "animasyon" },
+          { ...collection("y1"), area: "yeni_medya" },
+          { ...collection("s1"), area: "yazilim" },
+          { ...collection("x1"), area: "bilinmeyen" },
+          { ...collection("s2"), area: "yazilim" },
+        ],
+      };
+    };
+    const { areas } = await load_home_collections();
+    expect(areas.map(({ id, area }) => [id, area])).toEqual([
+      ["s1", "yazilim"],
+      ["s2", "yazilim"],
+      ["y1", "yeni_medya"],
+      ["a1", "animasyon"],
+    ]);
+    const query = queries.find(({ calls }) => has(calls, "not", "area", "is", null))!.calls;
+    expect(
+      has(query, "select", "id, slug, title, description, color_theme, cover_path, area"),
+    ).toBe(true);
   });
 
   it("sayı okunamazsa kart kalır, sayı null olur", async () => {

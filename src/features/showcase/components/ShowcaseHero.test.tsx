@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { PosterProduct } from "./PosterStrip";
-import { ShowcaseHero } from "./ShowcaseHero";
+import { HERO_AUTOPLAY_MS, ShowcaseHero } from "./ShowcaseHero";
 
 const products: PosterProduct[] = ["Bir", "İki", "Üç"].map((name, i) => ({
   id: `p${i}`,
@@ -78,5 +78,53 @@ describe("ShowcaseHero", () => {
     expect(current()).toBe(2);
     const slides = screen.getAllByRole("link", { hidden: true });
     expect(slides.map((slide) => slide.hasAttribute("inert"))).toEqual([true, true, false]);
+  });
+
+  describe("kendiliğinden geçiş", () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+    const tick = () => act(async () => void vi.advanceTimersByTime(HERO_AUTOPLAY_MS));
+
+    it("5 saniyede bir sonraki afişe kayar, sondan başa döner (T-137)", async () => {
+      vi.useFakeTimers();
+      render(<ShowcaseHero products={products} />);
+      await tick();
+      expect(current()).toBe(1);
+      await tick();
+      expect(current()).toBe(2);
+      await tick();
+      expect(current()).toBe(0);
+    });
+
+    it("fare üstündeyken ve klavye odağı içindeyken durur", async () => {
+      vi.useFakeTimers();
+      render(<ShowcaseHero products={products} />);
+      const region = screen.getByRole("region", { name: "Yeni çıkanlar" });
+
+      fireEvent.mouseEnter(region);
+      await tick();
+      await tick();
+      expect(current()).toBe(0);
+      fireEvent.mouseLeave(region);
+      await tick();
+      expect(current()).toBe(1);
+
+      act(() => screen.getByRole("button", { name: "1. ürüne git: Bir" }).focus());
+      await tick();
+      expect(current()).toBe(1);
+      act(() => (document.activeElement as HTMLElement).blur());
+      await tick();
+      expect(current()).toBe(2);
+    });
+
+    it("tek afişte kaymaz", async () => {
+      vi.useFakeTimers();
+      render(<ShowcaseHero products={products.slice(0, 1)} />);
+      await tick();
+      expect(Element.prototype.scrollTo).not.toHaveBeenCalledWith(
+        expect.objectContaining({ left: WIDTH }),
+      );
+    });
   });
 });
