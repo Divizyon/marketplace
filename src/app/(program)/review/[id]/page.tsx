@@ -3,6 +3,9 @@ import { notFound } from "next/navigation";
 import { cache, Suspense } from "react";
 import { set_product_past_period, set_product_period } from "@/features/review/actions";
 import { loadMoreReviewProductActivity } from "@/features/review/activity-actions";
+import { set_editors_pick } from "@/features/review/editors_pick/actions";
+import { EditorsPickForm } from "@/features/review/editors_pick/components/editors_pick_form";
+import { get_editors_pick } from "@/features/review/editors_pick/queries";
 import { PastPeriodForm } from "@/features/review/components/past_period_form";
 import { ReviewPreview } from "@/features/review/preview/components/ReviewPreview";
 import { ProductPeriodForm } from "@/features/review/product_period/components/product_period_form";
@@ -76,6 +79,11 @@ async function Content({ params }: Params) {
             <Suspense fallback={<LoadingBlock label="Dönem yükleniyor…" />}>
               <ProductPeriod productId={preview.product.id} />
             </Suspense>
+            {preview.product.status === "published" ? (
+              <Suspense fallback={<LoadingBlock label="Editörün seçimi yükleniyor…" />}>
+                <EditorsPick productId={preview.product.id} />
+              </Suspense>
+            ) : null}
           </>
         }
       />
@@ -122,6 +130,13 @@ async function ProductPeriod({ productId }: { productId: string }) {
       action={set_product_period.bind(null, productId, updated_at)}
     />
   );
+}
+
+/** Editörün seçimi (T-137): yalnız Yayında üründe; Program Ekibi ana sayfanın en üstüne alır. */
+async function EditorsPick({ productId }: { productId: string }) {
+  const result = await get_editors_pick(productId);
+  if (!result.ok) return <ErrorMessage message={result.error} />;
+  return <EditorsPickForm isPick={result.data} action={set_editors_pick.bind(null, productId)} />;
 }
 
 /** Ürün işlem geçmişi (CU-z8r3fed2vj): Program Ekibi tam geçmişi görür, sayfalama "Daha fazla" ile. */

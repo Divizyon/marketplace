@@ -43,6 +43,18 @@ const wheel = (track: Element, deltaY: number) => {
 const flush = () => act(async () => {});
 
 describe("ShowcaseHero", () => {
+  it("varsayılan olarak Yeni çıkanlar; Editörün seçtiklerinde bölüm adı ve etiket değişir (T-137)", () => {
+    const { unmount } = render(<ShowcaseHero products={products} />);
+    expect(screen.getByRole("region", { name: "Yeni çıkanlar" })).toBeTruthy();
+    expect(screen.getAllByText("Yeni çıkan")).toHaveLength(3);
+    unmount();
+
+    render(<ShowcaseHero products={products} label="Editörün seçtikleri" flag="Editörün seçimi" />);
+    expect(screen.getByRole("region", { name: "Editörün seçtikleri" })).toBeTruthy();
+    expect(screen.getAllByText("Editörün seçimi")).toHaveLength(3);
+    expect(screen.queryByText("Yeni çıkan")).toBeNull();
+  });
+
   it("tekerlek afişler arasında birer geçer; uçlarda sayfa kaydırmasına izin verir", async () => {
     const { container } = render(<ShowcaseHero products={products} />);
     const track = container.querySelector("section > div")!;

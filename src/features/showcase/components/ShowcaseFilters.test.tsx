@@ -314,3 +314,64 @@ describe("ShowcaseFilters", () => {
     expect(screen.getByRole("searchbox", { name: "Ara" })).toHaveValue("harita");
   });
 });
+
+describe("ShowcaseFilters · vitrin dönem sekmeleri (T-139)", () => {
+  const A1 = "00000000-0000-4000-8000-0000000000a1";
+  const A2 = "00000000-0000-4000-8000-0000000000a2";
+
+  it("filtre paneli, kategori hapları ve sıralama yok; Tümü ve dönemler en yeni solda", () => {
+    render(<ShowcaseFilters options={options} query={empty} periodOnly />);
+    expect(screen.queryByText("Filtreler")).not.toBeInTheDocument();
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+    expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
+    expect(screen.getAllByRole("radio").map((radio) => radio.parentElement?.textContent)).toEqual([
+      "Tümü",
+      "2026",
+      "2025",
+    ]);
+    expect(screen.getByRole("radio", { name: "Tümü" })).toBeChecked();
+  });
+
+  it("sekmeye basınca tek döneme iner; arama, diğer seçimler ve sıralama korunur", () => {
+    render(
+      <ShowcaseFilters
+        options={options}
+        query={{ ...empty, q: "harita", category: ["web"], period: [A2], sort: "name" }}
+        periodOnly
+      />,
+    );
+    expect(screen.getByRole("radio", { name: "2025" })).toBeChecked();
+
+    fireEvent.click(screen.getByRole("radio", { name: "2026" }));
+    expect(push).toHaveBeenCalledExactlyOnceWith(`/?q=harita&category=web&period=${A1}&sort=name`, {
+      scroll: false,
+    });
+  });
+
+  it("Tümü dönemi kaldırır", () => {
+    render(<ShowcaseFilters options={options} query={{ ...empty, period: [A1] }} periodOnly />);
+    fireEvent.click(screen.getByRole("radio", { name: "Tümü" }));
+    expect(push).toHaveBeenCalledExactlyOnceWith("/", { scroll: false });
+  });
+
+  it("adreste birden çok dönem varsa hiçbir sekme seçili görünmez", () => {
+    render(<ShowcaseFilters options={options} query={{ ...empty, period: [A1, A2] }} periodOnly />);
+    for (const radio of screen.getAllByRole("radio")) expect(radio).not.toBeChecked();
+  });
+
+  it("ürünü olan dönem yoksa sekmeler çizilmez, arama yine çalışır", () => {
+    vi.useFakeTimers();
+    render(
+      <>
+        <SiteSearch />
+        <ShowcaseFilters options={{ ...options, period: [] }} query={empty} periodOnly />
+      </>,
+    );
+    expect(screen.queryByRole("radio")).not.toBeInTheDocument();
+    fireEvent.change(screen.getByRole("searchbox", { name: "Ara" }), {
+      target: { value: "harita" },
+    });
+    fireEvent.submit(screen.getByRole("search"));
+    expect(push).toHaveBeenCalledExactlyOnceWith("/?q=harita", { scroll: false });
+  });
+});

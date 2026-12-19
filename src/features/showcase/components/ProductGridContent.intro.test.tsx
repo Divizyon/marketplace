@@ -24,6 +24,7 @@ function grid(query: Partial<ShowcaseQuery>): ShowcaseGridData {
     result: ok({ products: [], hasNextPage: false }),
     covers: new Map(),
     periods: new Map(),
+    views: null,
   };
 }
 

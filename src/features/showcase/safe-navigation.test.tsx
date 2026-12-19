@@ -39,6 +39,7 @@ function grid(period: string[] = []): ShowcaseGridData {
     result: ok({ products: [], hasNextPage: false }),
     covers: new Map(),
     periods: new Map(),
+    views: null,
   };
 }
 
@@ -57,12 +58,12 @@ describe("vitrin bağlantı kesintisi", () => {
     const push = vi.spyOn(window.history, "pushState");
     render(<ProductGridContent initial={grid()} />);
 
-    fireEvent.click(screen.getByRole("checkbox", { name: /^2026 Güz/ }));
+    fireEvent.click(screen.getByRole("radio", { name: /^2026 Güz/ }));
     expect(fetch_grid).toHaveBeenCalledExactlyOnceWith(`?period=${PERIOD}`);
     await act(async () => first.reject(new TypeError("Failed to fetch")));
 
     expect(screen.getByRole("alert")).toHaveTextContent("Bağlantı kesildi");
-    expect(screen.getByRole("checkbox", { name: /^2026 Güz/ })).toBeChecked();
+    expect(screen.getByRole("radio", { name: /^2026 Güz/ })).toBeChecked();
     expect(push).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole("button", { name: "Yeniden Dene" }));
@@ -77,7 +78,7 @@ describe("vitrin bağlantı kesintisi", () => {
     fetch_grid.mockResolvedValueOnce(ok(grid([PERIOD])));
     render(<ProductGridContent initial={grid()} />);
 
-    fireEvent.click(screen.getByRole("checkbox", { name: /^2026 Güz/ }));
+    fireEvent.click(screen.getByRole("radio", { name: /^2026 Güz/ }));
     expect(fetch_grid).not.toHaveBeenCalled();
     expect(await screen.findByRole("button", { name: "Yeniden Dene" })).toBeVisible();
 
@@ -93,13 +94,13 @@ describe("vitrin bağlantı kesintisi", () => {
     const push = vi.spyOn(window.history, "pushState");
     render(<ProductGridContent initial={grid()} />);
 
-    fireEvent.click(screen.getByRole("checkbox", { name: /^2026 Güz/ }));
+    fireEvent.click(screen.getByRole("radio", { name: /^2026 Güz/ }));
     await act(async () => window.dispatchEvent(new PopStateEvent("popstate")));
     await act(async () => first.reject(new TypeError("Failed to fetch")));
     await act(async () => window.dispatchEvent(new Event("online")));
 
     expect(fetch_grid.mock.calls).toEqual([[`?period=${PERIOD}`], [""]]);
-    expect(screen.getByRole("checkbox", { name: /^2026 Güz/ })).not.toBeChecked();
+    expect(screen.getByRole("radio", { name: /^2026 Güz/ })).not.toBeChecked();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     expect(push).not.toHaveBeenCalled();
   });

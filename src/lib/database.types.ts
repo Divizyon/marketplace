@@ -580,6 +580,25 @@ export type Database = {
         }
         Relationships: []
       }
+      editors_picks: {
+        Row: {
+          picked_at: string
+          picked_by: string
+          product_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          picked_at?: string
+          picked_by: string
+          product_id: string
+        }
+        Update: {
+          picked_at?: string
+          picked_by?: string
+          product_id?: string
+        }
+        Relationships: []
+      }
       link_types: {
         Row: {
           code: string
@@ -2314,6 +2333,14 @@ export type Database = {
         }
         Relationships: []
       }
+      public_editors_picks: {
+        Row: {
+          picked_at: string | null
+          product_id: string | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
       public_periods: {
         Row: {
           ends_on: string | null
@@ -3571,6 +3598,10 @@ export type Database = {
       }
       set_guest_member_visibility: {
         Args: { p_guest_id: string; p_product_id: string; p_show_name: boolean }
+        Returns: boolean
+      }
+      set_product_editors_pick: {
+        Args: { p_is_pick: boolean; p_product_id: string }
         Returns: boolean
       }
       set_product_maturity: {

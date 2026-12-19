@@ -468,7 +468,7 @@ describe("loadShowcaseDictionaries", () => {
         "u1",
         {
           name: "2026 Güz",
-          href: "/?period=00000000-0000-4000-8000-0000000000a1",
+          href: "/?period=00000000-0000-4000-8000-0000000000a1#urunler",
         },
       ],
     ]);

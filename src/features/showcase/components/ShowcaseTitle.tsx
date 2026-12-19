@@ -7,7 +7,10 @@ import styles from "./ShowcaseTitle.module.css";
 const DOCK_AT = 48;
 const UNDOCK_AT = 16;
 /** Uçuş: --ease eğrisi (DESIGN.md · Hareket), yavaş süreye yakın. */
-const FLIGHT: KeyframeAnimationOptions = { duration: 560, easing: "cubic-bezier(0.23, 1, 0.32, 1)" };
+const FLIGHT: KeyframeAnimationOptions = {
+  duration: 560,
+  easing: "cubic-bezier(0.23, 1, 0.32, 1)",
+};
 
 type State = "visible" | "docking" | "docked" | "undocking";
 
@@ -77,7 +80,10 @@ function handoffToCorner(from: DOMRect, image: HTMLImageElement | undefined, tar
 
 /** "matrix(a, b, c, d, e, f)" ya da "none" → çeviri ve ölçek (yalnız translate + scale kullanılır). */
 export function parseMatrix(value: string) {
-  const n = value.match(/^matrix\((.+)\)$/)?.[1].split(",").map(Number);
+  const n = value
+    .match(/^matrix\((.+)\)$/)?.[1]
+    .split(",")
+    .map(Number);
   return n ? { x: n[4], y: n[5], scale: n[0] } : { x: 0, y: 0, scale: 1 };
 }
 
@@ -139,7 +145,11 @@ export function ShowcaseTitle() {
       // Görsel konum = taban + çeviri; taban değişince çeviriyi o kadar kaydır.
       const baseX = was.left - m.x;
       const baseY = was.top - m.y;
-      Object.assign(flier!.style, { left: `${a.left}px`, top: `${a.top}px`, width: `${a.width}px` });
+      Object.assign(flier!.style, {
+        left: `${a.left}px`,
+        top: `${a.top}px`,
+        width: `${a.width}px`,
+      });
       flier!.style.transform = `translate(${m.x + baseX - a.left}px, ${m.y + baseY - a.top}px) scale(${m.scale})`;
       corner = `translate(${b.left - a.left}px, ${b.top - a.top}px) scale(${b.width / a.width})`;
     }
@@ -163,16 +173,23 @@ export function ShowcaseTitle() {
         requestAnimationFrame(tick);
       };
       requestAnimationFrame(tick);
-      flight.finished.then(() => {
-        if (id === flightId) done(id);
-      }, () => {}); // iptal: yeni uçuş devraldı
+      flight.finished.then(
+        () => {
+          if (id === flightId) done(id);
+        },
+        () => {},
+      ); // iptal: yeni uçuş devraldı
     }
 
     /** Dururken: kopyayı başlığın tam yerine koyar, köşe ya da başlık hâlinde. */
     function placeAtHero(atCorner: boolean) {
       const a = hero!.getBoundingClientRect();
       const b = target!.getBoundingClientRect();
-      Object.assign(flier!.style, { left: `${a.left}px`, top: `${a.top}px`, width: `${a.width}px` });
+      Object.assign(flier!.style, {
+        left: `${a.left}px`,
+        top: `${a.top}px`,
+        width: `${a.width}px`,
+      });
       corner = `translate(${b.left - a.left}px, ${b.top - a.top}px) scale(${b.width / a.width})`;
       flier!.style.transform = atCorner ? corner : "none";
     }

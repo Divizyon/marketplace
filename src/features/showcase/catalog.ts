@@ -28,6 +28,9 @@ export type CatalogProduct = ShowcaseProduct & {
   views30d: number;
   /** Beğeni sayısı (`public_product_likes`, T-152); okunamazsa 0. */
   likes: number;
+
+  /** Editörün seçimi işaret zamanı (T-137); işaretsiz ya da okunamazsa `null`. */
+  editorsPickAt: string | null;
 };
 
 export type CatalogCategory = {
@@ -60,7 +63,7 @@ type Row = {
 export const loadCatalog = cache(async (): Promise<Result<Catalog>> => {
   const supabase = await createClient();
   const db = supabase.schema("marketplace");
-  const [products, memberships, views, categories, likeCounts] = await Promise.all([
+  const [products, memberships, views, picks, categories, likeCounts] = await Promise.all([
     db
       .from("public_products")
       .select("id, slug, name, summary, category, maturity, published_at, updated_at, team_slug")
@@ -72,6 +75,7 @@ export const loadCatalog = cache(async (): Promise<Result<Catalog>> => {
       .eq("product_status", "published")
       .limit(ROW_LIMIT),
     db.from("public_product_views_30d").select("product_id, views_30d").limit(ROW_LIMIT),
+    db.from("public_editors_picks").select("product_id, picked_at").limit(ROW_LIMIT),
     listUnitCategories(),
     // Beğeni okunamazsa yalnız "En çok beğenilenler" boş kalır; sayfa çalışır.
     listLikeCounts(ROW_LIMIT),
@@ -90,6 +94,13 @@ export const loadCatalog = cache(async (): Promise<Result<Catalog>> => {
   const viewCounts = new Map<string, number>();
   for (const v of views.data ?? []) {
     if (v.product_id) viewCounts.set(v.product_id, v.views_30d ?? 0);
+  }
+
+  // Editörün seçimi okunamazsa (görünüm henüz yoksa da) yalnız o bölüm çizilmez; sayfa çalışır.
+  if (picks.error) console.error("[showcase] loadCatalog editörün seçimi:", picks.error.message);
+  const pickedAt = new Map<string, string>();
+  for (const p of picks.data ?? []) {
+    if (p.product_id && p.picked_at) pickedAt.set(p.product_id, p.picked_at);
   }
 
   const inCollections = new Map<string, number>();
@@ -115,6 +126,7 @@ export const loadCatalog = cache(async (): Promise<Result<Catalog>> => {
             collectionCount: inCollections.get(p.id) ?? 0,
             views30d: viewCounts.get(p.id) ?? 0,
             likes: likeCounts.get(p.id) ?? 0,
+            editorsPickAt: pickedAt.get(p.id) ?? null,
           },
         ]
       : [],
@@ -199,6 +211,15 @@ export function rankChart(
             ? pool.sort((a, b) => time(b.updatedAt) - time(a.updatedAt) || byNewest(a, b))
             : pool.sort(byNewest);
   return sorted.slice(0, CHART_SIZE);
+}
+
+/** Editörün seçtikleri (T-137): yalnız işaretli ürünler, en yeni işaret önce. */
+export function editorsPicks(products: readonly CatalogProduct[]): CatalogProduct[] {
+  return products
+    .filter((p) => p.editorsPickAt !== null)
+    .sort(
+      (a, b) => time(b.editorsPickAt) - time(a.editorsPickAt) || a.name.localeCompare(b.name, "tr"),
+    );
 }
 
 /** Liste ürünlerinin ikon kapakları; okunamazsa ikonlar baş harfle çizilir. */

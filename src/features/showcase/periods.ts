@@ -1,5 +1,6 @@
 import "server-only";
 import { createClient } from "@/lib/supabase/server";
+import { PRODUCTS_ANCHOR } from "@/shared/ui/category-href";
 import { fail, ok, type Result } from "@/shared/result";
 
 /** Vitrinde ürünün yanında gösterilen dönem (US-6.3.3): ad ve filtre adresi. */
@@ -8,10 +9,11 @@ export type ShowcasePeriod = { name: string; href: string };
 /**
  * Dönem etiketinin adresi (AC-6.3.3-02): vitrin yalnızca bu dönem seçili açılır; arama ve diğer
  * filtreler temizdir. Parametre adı T-095'in dönem filtresiyle aynıdır (`period`, değer
- * `public_periods.id`). Ad değişirse yalnızca bu satır değişir.
+ * `public_periods.id`). Ad değişirse yalnızca bu satır değişir. Dönem sekmesi (T-139) vitrinin üst
+ * alanını gizlemediği için bağlantı ürün listesine iner (`#urunler`).
  */
 export function periodHref(periodId: string): string {
-  return `/?period=${encodeURIComponent(periodId)}`;
+  return `/?period=${encodeURIComponent(periodId)}#${PRODUCTS_ANCHOR}`;
 }
 
 /**

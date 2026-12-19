@@ -22,6 +22,7 @@ vi.mock("../queries", () => {
   };
 });
 vi.mock("../likes", () => ({ getLikeState: async () => ({ likes: 3, liked: false }) }));
+vi.mock("../views", () => ({ listProductViews: async () => new Map() }));
 vi.mock("../periods", () => ({ listProductPeriods: async () => ({ ok: true, data: new Map() }) }));
 vi.mock("@/shared/product-detail/MarkdownDescription", () => ({ MarkdownDescription: () => null }));
 vi.mock("@/shared/product-detail/ProductDetail", () => ({

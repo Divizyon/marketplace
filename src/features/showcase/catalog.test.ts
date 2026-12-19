@@ -27,6 +27,7 @@ function product(over: Partial<CatalogProduct> & { name: string }): CatalogProdu
     collectionCount: 0,
     views30d: 0,
     likes: 0,
+    editorsPickAt: null,
     ...over,
   };
 }
@@ -199,5 +200,18 @@ describe("narrowCatalog (T-145)", () => {
 
   it("birim yokken katalog aynen döner", () => {
     expect(narrowCatalog(catalog, null)).toBe(catalog);
+  });
+});
+
+describe("editorsPicks (T-137)", () => {
+  it("yalnız işaretli ürünler, en yeni işaret önce; eşitlikte ada göre", async () => {
+    const { editorsPicks } = await import("./catalog");
+    const list = [
+      product({ name: "Eski", editorsPickAt: "2026-12-01T00:00:00Z" }),
+      product({ name: "İşaretsiz" }),
+      product({ name: "Yeni", editorsPickAt: "2026-12-10T00:00:00Z" }),
+      product({ name: "Aynı", editorsPickAt: "2026-12-01T00:00:00Z" }),
+    ];
+    expect(editorsPicks(list).map((p) => p.name)).toEqual(["Yeni", "Aynı", "Eski"]);
   });
 });

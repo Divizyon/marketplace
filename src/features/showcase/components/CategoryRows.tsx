@@ -3,6 +3,7 @@ import type { CSSProperties } from "react";
 import { AppIcon } from "@/shared/product-card/AppIcon";
 import type { Maturity } from "@/shared/product-status";
 import type { ShowcaseProduct } from "../types";
+import { ViewCount } from "./ViewCount";
 import styles from "./CategoryRows.module.css";
 
 /** Kategori sayfasının küçük bölümleri: olgunluğa göre, bu sırayla. */
@@ -28,9 +29,12 @@ export function CategoryRows({
   products,
   covers,
   categoryLabels,
+  views,
 }: {
   products: readonly ShowcaseProduct[];
   covers?: ReadonlyMap<string, string | null>;
+  /** Son 30 günün görüntülenmesi (T-140); verilmezse göz ikonu çizilmez. */
+  views?: ReadonlyMap<string, number> | null;
   /** Kategori kodu → görünen ad (satırda ham kod yerine); bilinmeyen kod olduğu gibi yazılır. */
   categoryLabels: ReadonlyMap<string, string>;
 }) {
@@ -67,7 +71,7 @@ export function CategoryRows({
                   <Link
                     href={`/showcase/${product.slug}`}
                     className={styles.row}
-                    aria-label={`${product.name}, ${labelOf(product)}${product.maturity === "beta" ? ", Beta" : ""}: ürünü incele`}
+                    aria-label={`${product.name}, ${labelOf(product)}${product.maturity === "beta" ? ", Beta" : ""}${views ? `, son 30 günde ${views.get(product.id) ?? 0} görüntülenme` : ""}: ürünü incele`}
                   >
                     <AppIcon
                       name={product.name}
@@ -82,6 +86,7 @@ export function CategoryRows({
                         {product.maturity === "beta" ? (
                           <span className={styles.beta}>Beta</span>
                         ) : null}
+                        {views ? <ViewCount count={views.get(product.id) ?? 0} /> : null}
                       </span>
                     </span>
                     <span className={styles.action}>İncele</span>

@@ -2,7 +2,7 @@ import { MATURITY_LABELS, PRODUCT_STATUS_LABELS } from "@/shared/product-status"
 
 /**
  * `marketplace.activity_log.action` değerlerinin Türkçe karşılıkları
- * (divizyon-veri `activity_log_action_check`, 29 işlem).
+ * (divizyon-veri `activity_log_action_check`, 30 işlem).
  */
 export const ACTIVITY_ACTION_LABELS: Record<string, string> = {
   // Ürün durumu
@@ -28,6 +28,7 @@ export const ACTIVITY_ACTION_LABELS: Record<string, string> = {
   sprint_changed: "Sprint değişti",
   period_changed: "Dönem değişti",
   product_updated: "Ürün alanları güncellendi",
+  editors_pick_changed: "Editörün seçimi değişti",
   // Ürün ekibi ve hesapsız üyeler
   member_added: "Üye eklendi",
   member_removed: "Üye çıkarıldı",
