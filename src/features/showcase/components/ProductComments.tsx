@@ -49,11 +49,13 @@ export async function ProductComments({
         <CommentForm productId={productId} />
       ) : (
         <Notice tone="info">
-          Yorum yazmak için{" "}
-          <Link href={login} className={styles.login}>
-            giriş yap
-          </Link>
-          .
+          <span>
+            Yorum yazmak için{" "}
+            <Link href={login} className={styles.login}>
+              giriş yap
+            </Link>
+            .
+          </span>
         </Notice>
       )}
       {result.ok ? (
