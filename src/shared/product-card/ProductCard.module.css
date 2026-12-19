@@ -106,6 +106,15 @@
     text-decoration: underline;
   }
 }
+/* Beğeni sayısı (T-152): küçük başparmak + sayı, kısalmaz. */
+.likes {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  white-space: nowrap;
+}
+
 .maturity {
   flex: none;
   color: var(--color-accent-text);

@@ -5,6 +5,8 @@ import { ChartShelves, HeroCarousel } from "@/features/showcase/components/Chart
 import { PersonalShelves } from "@/features/showcase/components/PersonalShelves";
 import { ProductGrid } from "@/features/showcase/components/ProductGrid";
 import { ShowcaseTitle } from "@/features/showcase/components/ShowcaseTitle";
+import { UnitBar } from "@/features/showcase/components/UnitBar";
+import { SignedInOnly } from "@/app/_components/session";
 import styles from "./page.module.css";
 
 type Props = { searchParams: Promise<{ [key: string]: string | string[] | undefined }> };
@@ -18,6 +20,10 @@ export default function ShowcasePage({ searchParams }: Props) {
   return (
     <div className={styles.page}>
       <ShowcaseTitle />
+      {/* Mobil birim seçimi (T-145); masaüstünde kenar çubuğunda. */}
+      <Suspense fallback={null}>
+        <UnitBar />
+      </Suspense>
       {/* Betik çalışmadığında React akışla gelen vitrin içeriğini kendi taşıyamaz. */}
       <noscript>
         <style>{`
@@ -73,13 +79,18 @@ function ShowcaseContent({ searchParams }: Props) {
             data={collections}
             lead={
               <Suspense fallback={<div className={styles.skeleton_hero} aria-hidden="true" />}>
-                <HeroCarousel />
+                <HeroCarousel searchParams={searchParams} />
               </Suspense>
             }
           >
-            <PersonalShelves />
+            {/* Kişisel raflar yalnız girişte (T-153). */}
             <Suspense fallback={null}>
-              <ChartShelves />
+              <SignedInOnly>
+                <PersonalShelves />
+              </SignedInOnly>
+            </Suspense>
+            <Suspense fallback={null}>
+              <ChartShelves searchParams={searchParams} />
             </Suspense>
           </HomeCollections>
         </>

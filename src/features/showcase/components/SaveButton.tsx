@@ -2,21 +2,34 @@
 
 import { Heart } from "lucide-react";
 import { motion } from "motion/react";
+import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { buttonClass } from "@/shared/ui/Button";
 import { forget, remember, usePersonalList, type PersonalProduct } from "../personal-store";
 import styles from "./SaveButton.module.css";
 
-/** Ürünü ziyaretçinin "Kaydettiklerin" listesine ekler ya da çıkarır (yalnız bu tarayıcıda). */
-export function SaveButton({ product }: { product: PersonalProduct }) {
-  const saved = usePersonalList("saved").some((p) => p.slug === product.slug);
+/**
+ * Ürünü kişinin "Kaydettiklerin" listesine ekler ya da çıkarır (yalnız bu tarayıcıda). Girişsizde
+ * düğme görünür ama listeye yazmaz; basınca girişe, sonra bu ürün sayfasına döner (PO kararı 18 Ara, T-153).
+ */
+export function SaveButton({ product, signedIn }: { product: PersonalProduct; signedIn: boolean }) {
+  const router = useRouter();
+  const saved = usePersonalList("saved").some((p) => p.slug === product.slug) && signedIn;
   const reduce = false as boolean;
+  const toggle = () => {
+    if (!signedIn) {
+      router.push(`/login?next=${encodeURIComponent(`/showcase/${product.slug}`)}`);
+      return;
+    }
+    if (saved) forget("saved", product.slug);
+    else remember("saved", product);
+  };
 
   return (
     <button
       type="button"
       aria-pressed={saved}
-      onClick={() => (saved ? forget("saved", product.slug) : remember("saved", product))}
+      onClick={toggle}
       className={`${buttonClass({ variant: "secondary" })} ${styles.save}`}
     >
       <motion.span
@@ -34,14 +47,24 @@ export function SaveButton({ product }: { product: PersonalProduct }) {
   );
 }
 
-/** Ürün sayfası açılınca ürünü "Son baktıkların" listesinin başına yazar. */
-export function RecordVisit({ product }: { product: PersonalProduct }) {
+/**
+ * Ürün sayfası açılınca bakılma sayacına bildirir ve girişte ürünü "Son baktıkların" listesinin
+ * başına yazar. Girişsizde listeye yazmaz: liste girişsizde görünmez, girişten sonra misafir
+ * geçmişi gelmemeli (T-153).
+ */
+export function RecordVisit({
+  product,
+  signedIn,
+}: {
+  product: PersonalProduct;
+  signedIn: boolean;
+}) {
   const { slug, name, summary, category } = product;
   useEffect(() => {
-    remember("recent", { slug, name, summary, category });
+    if (signedIn) remember("recent", { slug, name, summary, category });
     void fetch("/api/product-view", { method: "POST", body: JSON.stringify({ slug }) }).catch(
       () => undefined,
     );
-  }, [slug, name, summary, category]);
+  }, [slug, name, summary, category, signedIn]);
   return null;
 }

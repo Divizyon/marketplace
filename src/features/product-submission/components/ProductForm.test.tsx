@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -8,7 +8,7 @@ import {
   write_draft_nav,
 } from "../draft_backup";
 import type { ProductDraft, ProductFormOptions, SaveDraftState } from "../types";
-import { PERIOD_TEXT, ProductForm } from "./ProductForm";
+import { PERIOD_TEXT, ProductForm, categoryChoices } from "./ProductForm";
 
 const saveDraft = vi.fn<(prev: SaveDraftState, fd: FormData) => Promise<SaveDraftState>>();
 const check_draft_target = vi.fn<(id: string) => Promise<"editable" | "gone" | "unknown">>();
@@ -52,6 +52,39 @@ beforeEach(() => {
 });
 
 describe("ProductForm", () => {
+  it("kategoriler yalnız aktif, birim başlıklarıyla gruplu (T-145)", () => {
+    const options: ProductFormOptions = {
+      ...OPTIONS,
+      categories: [
+        { value: "cat_web", label: "Kategori Web", unit: "yazilim", isActive: true },
+        { value: "cat_eski", label: "Kategori Eski", unit: "yazilim", isActive: false },
+        { value: "cat_video", label: "Kategori Video", unit: "yeni_medya", isActive: true },
+      ],
+    };
+    render(<ProductForm options={options} newProductId={NEW_ID} />);
+    const select = screen.getByLabelText("Kategori");
+    const groups = [...select.querySelectorAll("optgroup")];
+    expect(groups.map((g) => g.label)).toEqual(["Yazılım", "Yeni Medya"]);
+    expect(
+      within(groups[0])
+        .getAllByRole("option")
+        .map((o) => o.textContent),
+    ).toEqual(["Kategori Web"]);
+    expect(screen.queryByRole("option", { name: "Kategori Eski" })).toBeNull();
+  });
+
+  it("üründe kayıtlı pasif kategori formda değerini korur (T-145)", () => {
+    const categories = [
+      { value: "cat_web", label: "Web", unit: "yazilim", isActive: true },
+      { value: "cat_eski", label: "Eski", unit: "yazilim", isActive: false },
+    ];
+    expect(categoryChoices(categories, "cat_eski").map((c) => c.value)).toEqual([
+      "cat_web",
+      "cat_eski",
+    ]);
+    expect(categoryChoices(categories, "cat_web").map((c) => c.value)).toEqual(["cat_web"]);
+  });
+
   it("seçenekleri prop'tan gösterir (AC-1.1.1-02)", () => {
     render(<ProductForm options={OPTIONS} newProductId={NEW_ID} />);
     expect(screen.getByRole("option", { name: "Kategori A" })).toBeInTheDocument();

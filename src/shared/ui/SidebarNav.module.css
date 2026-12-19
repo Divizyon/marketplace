@@ -22,10 +22,12 @@
   transition: color var(--duration-hover) var(--ease);
 }
 .link[aria-current="page"],
+.link[aria-current="true"],
 .link[data-hovered] {
   color: var(--color-text);
 }
-.link[aria-current="page"] {
+.link[aria-current="page"],
+.link[aria-current="true"] {
   font-weight: 600;
 }
 
@@ -67,6 +69,12 @@
 .link[data-hovered] .pill {
   opacity: 1;
 }
+/* Seçili birim (T-145): sayfa seçimiyle aynı tint zemin, ama kendi satırında sabit durur. */
+.link[aria-current="true"] .pill {
+  opacity: 1;
+  background: var(--color-tint);
+  box-shadow: none;
+}
 
 .link_icon,
 .label {
@@ -80,6 +88,7 @@
     color var(--duration-hover) var(--ease);
 }
 .link[aria-current="page"] .link_icon,
+.link[aria-current="true"] .link_icon,
 .link[data-hovered] .link_icon {
   color: var(--color-accent-text);
 }
@@ -143,7 +152,7 @@
 
 /* Azaltılmış hareket: renk ve opaklık kalır; kayma, ölçek ve büyüme düşer. */
 
-/* Top liste satırlarının üstündeki küçük grup başlığı. */
+/* Grupların (Birimler, Keşfet, Listeler) üstündeki küçük başlık; ilk başlığın üst payı yok. */
 .group {
   margin: var(--space-4) 0 var(--space-1);
   padding: 0 var(--space-3);
@@ -151,4 +160,7 @@
   font-size: var(--text-small);
   font-weight: 600;
   letter-spacing: 0.02em;
+}
+.group[data-first] {
+  margin-top: 0;
 }

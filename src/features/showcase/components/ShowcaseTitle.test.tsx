@@ -26,7 +26,11 @@ function scrollTo(y: number) {
 
 describe("parseMatrix", () => {
   it("çeviri ve ölçeği okur, none kimliktir", () => {
-    expect(parseMatrix("matrix(0.25, 0, 0, 0.25, -300, -12.5)")).toEqual({ x: -300, y: -12.5, scale: 0.25 });
+    expect(parseMatrix("matrix(0.25, 0, 0, 0.25, -300, -12.5)")).toEqual({
+      x: -300,
+      y: -12.5,
+      scale: 0.25,
+    });
     expect(parseMatrix("none")).toEqual({ x: 0, y: 0, scale: 1 });
   });
 });
@@ -140,9 +144,19 @@ describe("ShowcaseTitle", () => {
     vi.stubGlobal("cancelAnimationFrame", () => {});
     Object.defineProperty(window, "scrollY", { value: 0, configurable: true });
     const target = <span data-brand-target />;
-    const first = render(<>{target}<ShowcaseTitle /></>);
+    const first = render(
+      <>
+        {target}
+        <ShowcaseTitle />
+      </>,
+    );
     first.unmount();
-    render(<>{target}<ShowcaseTitle /></>);
+    render(
+      <>
+        {target}
+        <ShowcaseTitle />
+      </>,
+    );
     const header = screen.getByRole("heading", { level: 1 }).closest("header")!;
     expect(header.dataset.heroBrand).toBe("undocking");
     await act(async () => {});

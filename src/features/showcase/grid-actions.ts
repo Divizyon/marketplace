@@ -1,6 +1,8 @@
 "use server";
 
 import { fail, ok, type Result } from "@/shared/result";
+import { listUnitCategories, readUnit, unitCategoryCodes } from "@/shared/units/server";
+import { UNIT_PARAM } from "@/shared/units/units";
 import { parseShowcaseQuery, parseUncheckedShowcaseQuery, sameFilters } from "./filters";
 import {
   fetchPublishedRows,
@@ -35,6 +37,21 @@ type RowsAndCovers = {
 };
 
 /**
+ * Seçili birime daraltılmış sorgu (T-145). Birim yoksa (`codes` null) sorgu aynen gider. Kategori
+ * seçimi yoksa birimin bütün kategorileri, varsa birimdekilerle kesişimi istenir. Kesişim boşsa
+ * null: boş kategori dizisi "süzgeç yok" demektir, bütün ürünler gelirdi; liste boş döner.
+ */
+async function restrictToUnit(
+  query: ShowcaseQuery,
+  codes: readonly string[] | null,
+): Promise<ShowcaseQuery | null> {
+  if (!codes) return query;
+  const category =
+    query.category.length > 0 ? query.category.filter((c) => codes.includes(c)) : [...codes];
+  return category.length > 0 ? { ...query, category } : null;
+}
+
+/**
  * Liste satırları ve o satırların kapakları. Kapak anahtarları listeyle aynı anda ön okunur
  * (`coverKeys`); liste dönünce yalnızca imzalama kalır. Ön okuma başarısızsa ya da eksikse sayfadaki
  * ürünlerin kapakları ayrıca okunur. Kapak okunamazsa kartlar yer tutucuyla çizilir.
@@ -43,8 +60,11 @@ type RowsAndCovers = {
 async function loadRowsAndCovers(
   query: ShowcaseQuery,
   coverKeys: Promise<Result<CoverKeys>>,
+  unitCodes: Promise<string[] | null>,
 ): Promise<RowsAndCovers> {
-  const rows = await fetchPublishedRows(query);
+  const narrowed = await restrictToUnit(query, await unitCodes);
+  if (!narrowed) return { rows: ok([]), ids: [], covers: new Map(), views: null };
+  const rows = await fetchPublishedRows(narrowed);
   if (!rows.ok) return { rows, ids: [], covers: new Map(), views: null };
   const ids = toShowcasePage(rows.data).products.map((product) => product.id);
   const [covers, views] = await Promise.all([loadCovers(ids, coverKeys), listProductViews(ids)]);
@@ -70,6 +90,9 @@ async function loadCovers(
  *   her değer sözlükte varsa (olağan durum) sonuç olduğu gibi kullanılır. Bilinmeyen bir değer
  *   atıldıysa liste doğrulanmış seçimle yeniden sorgulanır: ekranda yine yalnız doğrulanmış seçimin
  *   sonucu görünür.
+ * - Seçili birim (T-145; adres, yoksa çerez) listeyi birimin kategorileriyle süzer; site araması da
+ *   vitrine geldiği için aynı süzgeçten geçer. Kategori seçenekleri yalnız aktif ve birimdeki
+ *   kategorilerdir. Ekrandaki seçim (`query`) kullanıcının seçimidir, birim kodları eklenmez.
  * - Dönem etiketleri sözlük okumasından gelir, ayrı tur yoktur. Liste dönünce yalnızca kapak imzası
  *   kalır.
  */
@@ -82,21 +105,38 @@ export async function load_showcase_grid(search: string): Promise<Result<Showcas
   );
 
   const coverKeys = listPublishedCoverKeys();
+  const unit = readUnit(params.get(UNIT_PARAM));
+  const unitCodes = unit.then(unitCategoryCodes);
   const unchecked = parseUncheckedShowcaseQuery(raw);
-  const early = unchecked ? loadRowsAndCovers(unchecked, coverKeys) : null;
+  const early = unchecked ? loadRowsAndCovers(unchecked, coverKeys, unitCodes) : null;
   // Sözlük hatasında erken başlayan okumaların reddi sahipsiz kalmasın (hatalar Result döner; önlem).
   coverKeys.catch(() => undefined);
+  unitCodes.catch(() => undefined);
   early?.catch(() => undefined);
 
-  const dictionaries = await loadShowcaseDictionaries();
+  const [dictionaries, categories, codes] = await Promise.all([
+    loadShowcaseDictionaries(),
+    listUnitCategories(),
+    unitCodes,
+  ]);
   if (!dictionaries.ok) return dictionaries;
-  const { options, productPeriods } = dictionaries.data;
+  const { productPeriods } = dictionaries.data;
+  // Kategori seçenekleri: yalnız aktif ve (birim seçiliyse) birimdeki kategoriler (T-145).
+  const inactive = new Set(
+    (categories.ok ? categories.data : []).filter((c) => !c.isActive).map((c) => c.code),
+  );
+  const options: FilterOptions = {
+    ...dictionaries.data.options,
+    category: dictionaries.data.options.category.filter(
+      (c) => !inactive.has(c.value) && (!codes || codes.includes(c.value)),
+    ),
+  };
 
   const query = parseShowcaseQuery(raw, options);
   const loaded =
     early && unchecked && sameFilters(unchecked, query)
       ? await early
-      : await loadRowsAndCovers(query, coverKeys);
+      : await loadRowsAndCovers(query, coverKeys, unitCodes);
 
   const periods = new Map<string, ShowcasePeriod>();
   for (const id of loaded.ids) {

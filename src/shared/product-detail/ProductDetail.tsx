@@ -116,6 +116,13 @@ export type ProductDetailProps = {
   icon_transition_name?: string;
   /** Ad altındaki satır (ör. "Geliştiren ekip"). */
   byline?: ReactNode;
+  /**
+   * Beğeni sayısı (T-152): bilgi şeridinde Güncelleme'den önce "Beğeni / N / kişi beğendi" hücresi.
+   * Verilmezse (inceleme önizlemesi, sayı okunamadı) hücre çizilmez.
+   */
+  likes?: number | null;
+  /** Ürün ekibi bölümünün altında çizilen bölüm (vitrinde "Yorumlar", T-154). */
+  comments?: ReactNode;
 };
 
 /**
@@ -227,6 +234,8 @@ export function ProductDetail({
   icon_url,
   icon_transition_name,
   byline,
+  likes,
+  comments,
 }: ProductDetailProps) {
   const highlighted = new Set(highlightedFields ?? []);
   const visibleImages =
@@ -354,6 +363,13 @@ export function ProductDetail({
             <span className={styles.fact_sub}>{technology_labels.slice(0, 2).join(", ")}</span>
           </li>
         ) : null}
+        {typeof likes === "number" ? (
+          <li className={styles.fact}>
+            <span className={styles.fact_label}>Beğeni</span>
+            <span className={styles.fact_value}>{likes}</span>
+            <span className={styles.fact_sub}>kişi beğendi</span>
+          </li>
+        ) : null}
         <li className={styles.fact}>
           <span className={styles.fact_label}>Güncelleme</span>
           <span className={styles.fact_value}>{updated.split(" ").slice(0, 2).join(" ")}</span>
@@ -402,7 +418,12 @@ export function ProductDetail({
       ) : null}
 
       {members && members.length > 0 ? (
-        <Highlight field="members" highlighted={highlighted} as="section" className={styles.section}>
+        <Highlight
+          field="members"
+          highlighted={highlighted}
+          as="section"
+          className={styles.section}
+        >
           <h2 className={styles.section_title}>Ürün ekibi</h2>
           <ul className={styles.members}>
             {members.map((member, index) => {
@@ -466,6 +487,8 @@ export function ProductDetail({
           </ul>
         </Highlight>
       ) : null}
+
+      {comments}
 
       <section className={styles.section} aria-labelledby="product-info-title">
         <h2 id="product-info-title" className={styles.section_title}>

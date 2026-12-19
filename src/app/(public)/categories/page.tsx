@@ -1,35 +1,51 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { loadCatalog } from "@/features/showcase/catalog";
+import { loadUnitCatalog } from "@/features/showcase/catalog";
 import page from "@/features/showcase/components/CatalogPage.module.css";
 import {
   CategoryDirectory,
   CategoryDirectorySkeleton,
 } from "@/features/showcase/components/CategoryDirectory";
+import { UnitBar } from "@/features/showcase/components/UnitBar";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
+import { readUnit } from "@/shared/units/server";
 
 export const metadata: Metadata = {
   title: "Kategoriler",
   description: "021 x Divizyon ürünlerini kategoriye göre gez.",
 };
 
-/** Kategoriler (DESIGN.md · Kategoriler): bütün kategoriler, ürün sayılarıyla. Oturumsuz. */
-export default function CategoriesPage() {
+type SearchParams = Promise<{ birim?: string | string[] }>;
+
+/**
+ * Kategoriler (DESIGN.md · Kategoriler): aktif kategoriler, ürün sayılarıyla. Birim seçiliyse
+ * yalnız o birimin kategorileri, "Tümü"de birim başlıklarıyla gruplu (T-145). Oturumsuz.
+ */
+export default function CategoriesPage({ searchParams }: { searchParams: SearchParams }) {
   return (
     <section className={page.page}>
       <header className={page.header}>
         <h1>Kategoriler</h1>
         <p className={page.lead}>Bir kategori seç, vitrin yalnız o alandaki ürünleri göstersin.</p>
+        <Suspense fallback={null}>
+          <UnitBar />
+        </Suspense>
       </header>
       <Suspense fallback={<CategoryDirectorySkeleton />}>
-        <Content />
+        <Content searchParams={searchParams} />
       </Suspense>
     </section>
   );
 }
 
-async function Content() {
-  const catalog = await loadCatalog();
+async function Content({ searchParams }: { searchParams: SearchParams }) {
+  const unit = await readUnit((await searchParams).birim);
+  const catalog = await loadUnitCatalog(unit);
   if (!catalog.ok) return <ErrorMessage message={catalog.error} />;
-  return <CategoryDirectory categories={catalog.data.categories} />;
+  return (
+    <CategoryDirectory
+      categories={catalog.data.categories.filter((c) => c.isActive !== false)}
+      grouped={unit === null}
+    />
+  );
 }

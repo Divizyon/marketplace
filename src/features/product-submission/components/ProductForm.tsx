@@ -20,6 +20,7 @@ import { WarningIcon } from "@/shared/ui/icons";
 import layout from "@/shared/ui/layout.module.css";
 import { Notice } from "@/shared/ui/Notice";
 import { TextField } from "@/shared/ui/TextField";
+import { groupByUnit } from "@/shared/units/units";
 import { checkDraftTarget, saveDraft } from "../actions";
 import { useDraftRecovery } from "../draft_backup";
 import { REVISION_VERSION_FIELDS } from "../revision-schemas";
@@ -40,6 +41,7 @@ import {
   toChecklistFields,
 } from "../submission-checklist";
 import type {
+  CategoryOption,
   DraftVersion,
   ProductDraft,
   ProductDraftField,
@@ -47,7 +49,6 @@ import type {
   ProductFormOptions,
   ProductPeriodView,
   SaveDraftState,
-  SelectOption,
 } from "../types";
 import { isNetworkError, useDraftAutosave } from "../useDraftAutosave";
 import { useUnsavedChangesGuard } from "../useUnsavedChangesGuard";
@@ -601,8 +602,9 @@ export function ProductForm({
             label="Kategori"
             name="category"
             defaultValue={values?.category ?? ""}
-            options={options.categories}
+            options={categoryChoices(options.categories, values?.category)}
             error={errorFor("category")}
+            groupByUnit
           />
           {/* T-001 · AC-1.1.1-01/02: Platform çoklu seçim, en az 1 zorunlu. */}
           <fieldset
@@ -940,6 +942,37 @@ function periodText(period: ProductPeriodView): { value: string; hint: string } 
 const SPRINT_EMPTY_OPTION = "Sprint seçin";
 const SPRINT_LIST_EMPTY = "Başlamış sprint yok.";
 
+/**
+ * Kategori seçenekleri (T-145): yalnız aktif kategoriler; üründe kayıtlı pasif kategori değerini
+ * korumak için listede kalır (yeni seçimde görünmez).
+ */
+export function categoryChoices(
+  categories: readonly CategoryOption[],
+  current: string | null | undefined,
+): CategoryOption[] {
+  return categories.filter((c) => c.isActive !== false || c.value === current);
+}
+
+function OptionList({ options, grouped }: { options: CategoryOption[]; grouped: boolean }) {
+  const groups = grouped
+    ? groupByUnit(options.map((o) => ({ ...o, unit: o.unit ?? null })))
+    : [{ unit: null, label: null, items: options }];
+  return groups.map((group) => {
+    const items = group.items.map((o) => (
+      <option key={o.value} value={o.value}>
+        {o.label}
+      </option>
+    ));
+    return group.label ? (
+      <optgroup key={group.label} label={group.label}>
+        {items}
+      </optgroup>
+    ) : (
+      items
+    );
+  });
+}
+
 function SelectField({
   label,
   name,
@@ -950,10 +983,13 @@ function SelectField({
   hint,
   ariaRequired = false,
   onChange,
+  groupByUnit: grouped = false,
 }: {
   label: string;
   name: string;
-  options: SelectOption[];
+  options: CategoryOption[];
+  /** Seçenekler birim başlıklarıyla (`optgroup`) gruplanır (T-145, kategori). */
+  groupByUnit?: boolean;
   error?: string;
   emptyLabel?: string;
   defaultValue?: string;
@@ -981,11 +1017,7 @@ function SelectField({
         onChange={onChange ? (event) => onChange(event.target.value) : undefined}
       >
         <option value="">{emptyLabel}</option>
-        {options.map((o) => (
-          <option key={o.value} value={o.value}>
-            {o.label}
-          </option>
-        ))}
+        <OptionList options={options} grouped={grouped} />
       </select>
       {hint ? (
         <p id={hintId} className={formStyles.help}>

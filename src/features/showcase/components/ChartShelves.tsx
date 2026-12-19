@@ -5,10 +5,12 @@ import {
   chartCovers,
   editorsPicks,
   isChartKey,
-  loadCatalog,
+  loadUnitCatalog,
   rankChart,
   type CatalogProduct,
 } from "../catalog";
+import { readUnit } from "@/shared/units/server";
+import { UNIT_PARAM } from "@/shared/units/units";
 import { chartHref } from "../top-chart-href";
 import { PosterStrip, type PosterProduct } from "./PosterStrip";
 import { ShowcaseHero } from "./ShowcaseHero";
@@ -21,6 +23,13 @@ import styles from "./PersonalShelves.module.css";
 const SHELVES = ["yeni", "bakilan", "secilen", "guncel"].filter(isChartKey);
 const SHELF_SIZE = 10;
 const HERO_SIZE = 5;
+
+type SearchParams = Promise<{ [key: string]: string | string[] | undefined }>;
+
+/** Seçili birimin katalogu (T-145): adres, yoksa çerez. */
+async function unitCatalog(searchParams: SearchParams) {
+  return loadUnitCatalog(await readUnit((await searchParams)[UNIT_PARAM]));
+}
 
 async function withCovers(products: readonly CatalogProduct[]): Promise<PosterProduct[]> {
   const covers = await chartCovers(products);
@@ -38,10 +47,10 @@ async function withCovers(products: readonly CatalogProduct[]): Promise<PosterPr
 /**
  * Vitrin karuseli (T-137, DESIGN.md · Vitrin karuseli): Program Ekibi'nin işaretlediği Editörün
  * seçtikleri, en son işaretlenen önde. İşaretli ürün yoksa en yeni ürünler gösterilir. Katalog
- * okunamazsa ya da ürün yoksa hiç çizilmez (yanındaki öne çıkan koleksiyon tüm genişliği alır).
+ * okunamazsa ya da ürün yoksa hiç çizilmez (seçili birimle süzülür; yanındaki öne çıkan koleksiyon tüm genişliği alır).
  */
-export async function HeroCarousel() {
-  const catalog = await loadCatalog();
+export async function HeroCarousel({ searchParams }: { searchParams: SearchParams }) {
+  const catalog = await unitCatalog(searchParams);
   if (!catalog.ok) return null;
   const picks = editorsPicks(catalog.data.products).slice(0, HERO_SIZE);
   if (picks.length > 0) {
@@ -59,11 +68,11 @@ export async function HeroCarousel() {
 }
 
 /**
- * Vitrin rafları (uygulama mağazası düzeni): her top liste için ilk ürünlerin poster şeridi ve
+ * Vitrin rafları (uygulama mağazası düzeni): seçili birimde her top liste için ilk ürünlerin poster şeridi ve
  * "Tümünü gör". Boş liste çizilmez; katalog okunamazsa raflar sessizce düşer (vitrin yine açılır).
  */
-export async function ChartShelves() {
-  const catalog = await loadCatalog();
+export async function ChartShelves({ searchParams }: { searchParams: SearchParams }) {
+  const catalog = await unitCatalog(searchParams);
   if (!catalog.ok) return null;
   const lists = SHELVES.map((key) => ({
     key,

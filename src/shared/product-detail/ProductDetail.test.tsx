@@ -385,4 +385,35 @@ describe("ProductDetail", () => {
     render(<ProductDetail product={base} period={null} />);
     expect(screen.queryByText(/Dönem:/)).not.toBeInTheDocument();
   });
+
+  it("beğeni verilirse bilgi şeridinde Güncelleme'den önce 'Beğeni / N / kişi beğendi' hücresi çizer (T-152)", () => {
+    render(<ProductDetail product={base} likes={5} />);
+    const label = screen.getByText("Beğeni");
+    const cell = label.closest("li");
+    expect(cell).toHaveTextContent("Beğeni5kişi beğendi");
+    expect(cell?.nextElementSibling).toHaveTextContent(/Güncelleme/);
+  });
+
+  it("beğeni verilmezse ya da null ise hücre çizilmez (inceleme önizlemesi)", () => {
+    const { rerender } = render(<ProductDetail product={base} />);
+    expect(screen.queryByText("kişi beğendi")).not.toBeInTheDocument();
+    rerender(<ProductDetail product={base} likes={null} />);
+    expect(screen.queryByText("kişi beğendi")).not.toBeInTheDocument();
+  });
+
+  it("yorum bölümü Ürün ekibi'nin altına, Ürün bilgileri'nin üstüne çizilir (T-154)", () => {
+    render(
+      <ProductDetail
+        product={base}
+        members={[{ name: "Ada Deneme", project_role_label: "Frontend" }]}
+        comments={<section aria-label="Yorumlar" />}
+      />,
+    );
+    const team = screen.getByRole("heading", { name: "Ürün ekibi" }).closest("section");
+    const comments = screen.getByRole("region", { name: "Yorumlar" });
+    expect(team?.nextElementSibling).toBe(comments);
+    expect(comments.nextElementSibling).toBe(
+      screen.getByRole("region", { name: "Ürün bilgileri" }),
+    );
+  });
 });

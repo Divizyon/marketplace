@@ -1,0 +1,53 @@
+tr > th.product {
+  font-size: var(--text-body);
+  font-weight: 600;
+  color: var(--color-text);
+  white-space: nowrap;
+  background: transparent;
+}
+.product a {
+  text-decoration: none;
+}
+
+/* Yorum düz metindir: satır sonları korunur, uzun sözcük taşmaz. */
+.body {
+  min-width: 240px;
+  max-width: 420px;
+}
+.body p {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.reason {
+  margin-top: var(--space-3);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+.date {
+  color: var(--color-text-muted);
+  white-space: nowrap;
+}
+.decision {
+  white-space: nowrap;
+  text-align: right;
+}
+.decision .actions {
+  justify-content: flex-end;
+  flex-wrap: nowrap;
+}
+
+/* Gerekçeli ret kararı: kırmızı zemin, birincil düğme biçimi (DESIGN.md · Renk, durum). */
+.reject {
+  background: var(--color-danger);
+  color: var(--color-card);
+}

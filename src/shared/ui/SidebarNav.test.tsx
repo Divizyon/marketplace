@@ -124,4 +124,127 @@ describe("SidebarNav", () => {
     fireEvent.pointerEnter(vitrin.closest("li")!, { pointerType: "touch" });
     expect(vitrin).not.toHaveAttribute("data-hovered");
   });
+
+  it("Listeler'de 'En çok beğenilenler' 'En çok bakılanlar'ın hemen altındadır (T-152)", () => {
+    useSearchParams.mockReturnValue(new URLSearchParams("chart=begenilen"));
+    usePathname.mockReturnValue("/top");
+    render(<SidebarNav />);
+
+    const liked = screen.getByRole("link", { name: "En çok beğenilenler" });
+    expect(liked).toHaveAttribute("href", "/top?chart=begenilen");
+    expect(liked).toHaveAttribute("aria-current", "page");
+    const viewed = screen.getByRole("link", { name: "En çok bakılanlar" });
+    expect(viewed.closest("li")?.nextElementSibling).toBe(liked.closest("li"));
+  });
+
+  describe("kişisel listeler (T-153)", () => {
+    const labels = () => screen.getAllByRole("link").map((link) => link.textContent);
+
+    it("varsayılan (girişsiz): Kaydettiklerin ve Son baktıkların çizilmez", () => {
+      render(<SidebarNav />);
+
+      expect(screen.queryByRole("link", { name: "Kaydettiklerin" })).toBeNull();
+      expect(screen.queryByRole("link", { name: "Son baktıkların" })).toBeNull();
+    });
+
+    it("girişli: kayıt sayısına bakmadan ikisi de listelerin sonunda, bu sırayla durur", () => {
+      render(<SidebarNav signedIn />);
+
+      expect(labels().slice(-2)).toEqual(["Kaydettiklerin", "Son baktıkların"]);
+    });
+
+    it.each([
+      ["girişsiz", {}],
+      ["girişli", { signedIn: true }],
+    ])(
+      "Listeler başlığı satır sayısından bağımsız olarak Yeni çıkanlar'ın önünde (%s)",
+      (_, props) => {
+        render(<SidebarNav {...props} />);
+
+        const title = screen.getByText("Listeler");
+        expect(title.nextElementSibling).toContainElement(
+          screen.getByRole("link", { name: "Yeni çıkanlar" }),
+        );
+        expect(screen.getAllByText("Listeler")).toHaveLength(1);
+      },
+    );
+
+    it("seçili satır süzülmüş listeye göre bulunur", () => {
+      usePathname.mockReturnValue("/recent");
+      render(<SidebarNav signedIn />);
+
+      expect(screen.getByRole("link", { name: "Son baktıkların" })).toHaveAttribute(
+        "aria-current",
+        "page",
+      );
+    });
+  });
+
+  describe("Birimler grubu (T-145)", () => {
+    afterEach(() => {
+      document.cookie = "birim=; max-age=0; path=/";
+    });
+
+    it("ana bağlantıların üstünde Birimler, Vitrin'in üstünde Keşfet başlığı durur", () => {
+      render(<SidebarNav />);
+
+      const links = screen.getAllByRole("link").map((link) => link.textContent);
+      expect(links.slice(0, 5)).toEqual(["Tümü", "Yazılım", "Yeni Medya", "Animasyon", "Vitrin"]);
+      expect(screen.getByText("Birimler").nextElementSibling).toContainElement(
+        screen.getByRole("link", { name: "Tümü" }),
+      );
+      expect(screen.getByText("Keşfet").nextElementSibling).toContainElement(
+        screen.getByRole("link", { name: "Vitrin" }),
+      );
+    });
+
+    it("birim seçili değilken Tümü seçilidir; sayfa seçimi ayrı kalır", () => {
+      render(<SidebarNav />);
+
+      expect(screen.getByRole("link", { name: "Tümü" })).toHaveAttribute("aria-current", "true");
+      expect(screen.getByRole("link", { name: "Yazılım" })).not.toHaveAttribute("aria-current");
+      expect(screen.getByRole("link", { name: "Koleksiyonlar" })).toHaveAttribute(
+        "aria-current",
+        "page",
+      );
+    });
+
+    it("adresteki birim seçilir; bağlantılar süzülen sayfada kalır", () => {
+      usePathname.mockReturnValue("/top");
+      useSearchParams.mockReturnValue(new URLSearchParams("chart=bakilan&birim=animasyon"));
+      render(<SidebarNav />);
+
+      expect(screen.getByRole("link", { name: "Animasyon" })).toHaveAttribute(
+        "aria-current",
+        "true",
+      );
+      expect(screen.getByRole("link", { name: "Tümü" })).not.toHaveAttribute("aria-current");
+      expect(screen.getByRole("link", { name: "Yazılım" })).toHaveAttribute(
+        "href",
+        "/top?chart=bakilan&birim=yazilim",
+      );
+      expect(screen.getByRole("link", { name: "Tümü" })).toHaveAttribute(
+        "href",
+        "/top?chart=bakilan&birim=tumu",
+      );
+      expect(screen.getByRole("link", { name: "En çok bakılanlar" })).toHaveAttribute(
+        "aria-current",
+        "page",
+      );
+    });
+
+    it("adreste birim yokken çerezdeki birim seçilir; başka sayfadan vitrine gider", () => {
+      document.cookie = "birim=yeni_medya; path=/";
+      render(<SidebarNav />);
+
+      expect(screen.getByRole("link", { name: "Yeni Medya" })).toHaveAttribute(
+        "aria-current",
+        "true",
+      );
+      expect(screen.getByRole("link", { name: "Yazılım" })).toHaveAttribute(
+        "href",
+        "/?birim=yazilim",
+      );
+    });
+  });
 });

@@ -1,0 +1,47 @@
+/* Mobil birim hap satırı (DESIGN.md · Mobil, T-145): segment kanalı, seçili hap kart zemininde. */
+.chips {
+  display: flex;
+  gap: 2px;
+  max-width: 100%;
+  padding: 3px;
+  overflow-x: auto;
+  border-radius: var(--radius-full);
+  background: var(--color-fill);
+  scrollbar-width: none;
+}
+.chips::-webkit-scrollbar {
+  display: none;
+}
+
+.chip {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 40px;
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-full);
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: color var(--duration-fast) var(--ease);
+}
+.chip:active {
+  transform: scale(0.96);
+}
+.chip[aria-current="true"] {
+  background: var(--color-card);
+  color: var(--color-text);
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 0.12),
+    inset 0 0 0 1px var(--color-hairline);
+}
+
+/* Masaüstünde birim seçimi kenar çubuğundadır. */
+@media (min-width: 681px) {
+  .chips {
+    display: none;
+  }
+}

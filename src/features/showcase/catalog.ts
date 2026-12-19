@@ -3,7 +3,10 @@ import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { MATURITY_LABELS, type Maturity } from "@/shared/product-status";
 import { fail, ok, type Result } from "@/shared/result";
-import { listPublicCoverUrls, listShowcaseCategories } from "./queries";
+import { listUnitCategories, unitCategoryCodes } from "@/shared/units/server";
+import type { UnitCode } from "@/shared/units/units";
+import { listLikeCounts } from "./likes";
+import { listPublicCoverUrls } from "./queries";
 import type { ShowcaseProduct } from "./types";
 
 /**
@@ -15,19 +18,34 @@ import type { ShowcaseProduct } from "./types";
 const ROW_LIMIT = 5000;
 
 export type CatalogProduct = ShowcaseProduct & {
+  /** Kategori kodu (`category` ekranda görünen addır; üç birimde de "Diğer" var, süzme koda göre). */
+  categoryCode: string;
   publishedAt: string | null;
   updatedAt: string | null;
   teamSlug: string | null;
   collectionCount: number;
   /** Son 30 günün görüntülenmesi; sayaç okunamazsa 0. Vitrin önerisidir, ödül ya da puan değil. */
   views30d: number;
+  /** Beğeni sayısı (`public_product_likes`, T-152); okunamazsa 0. */
+  likes: number;
+
   /** Editörün seçimi işaret zamanı (T-137); işaretsiz ya da okunamazsa `null`. */
   editorsPickAt: string | null;
 };
 
+export type CatalogCategory = {
+  value: string;
+  label: string;
+  count: number;
+  /** Kategorinin birimi (T-145); migration uygulanmadan önce null. */
+  unit?: string | null;
+  /** Pasif kategori listelerde gösterilmez (T-145). */
+  isActive?: boolean;
+};
+
 export type Catalog = {
   products: CatalogProduct[];
-  categories: { value: string; label: string; count: number }[];
+  categories: CatalogCategory[];
 };
 
 type Row = {
@@ -45,7 +63,7 @@ type Row = {
 export const loadCatalog = cache(async (): Promise<Result<Catalog>> => {
   const supabase = await createClient();
   const db = supabase.schema("marketplace");
-  const [products, memberships, views, picks, categories] = await Promise.all([
+  const [products, memberships, views, picks, categories, likeCounts] = await Promise.all([
     db
       .from("public_products")
       .select("id, slug, name, summary, category, maturity, published_at, updated_at, team_slug")
@@ -58,7 +76,9 @@ export const loadCatalog = cache(async (): Promise<Result<Catalog>> => {
       .limit(ROW_LIMIT),
     db.from("public_product_views_30d").select("product_id, views_30d").limit(ROW_LIMIT),
     db.from("public_editors_picks").select("product_id, picked_at").limit(ROW_LIMIT),
-    listShowcaseCategories(),
+    listUnitCategories(),
+    // Beğeni okunamazsa yalnız "En çok beğenilenler" boş kalır; sayfa çalışır.
+    listLikeCounts(ROW_LIMIT),
   ]);
 
   if (products.error) {
@@ -88,7 +108,7 @@ export const loadCatalog = cache(async (): Promise<Result<Catalog>> => {
     if (m.product_id) inCollections.set(m.product_id, (inCollections.get(m.product_id) ?? 0) + 1);
   }
 
-  const labels = new Map((categories.ok ? categories.data : []).map((c) => [c.value, c.label]));
+  const labels = new Map((categories.ok ? categories.data : []).map((c) => [c.code, c.label]));
   const list: CatalogProduct[] = ((products.data ?? []) as Row[]).flatMap((p) =>
     p.id && p.slug
       ? [
@@ -98,12 +118,14 @@ export const loadCatalog = cache(async (): Promise<Result<Catalog>> => {
             name: p.name ?? "",
             summary: p.summary ?? "",
             category: labels.get(p.category ?? "") ?? p.category ?? "",
+            categoryCode: p.category ?? "",
             maturity: (p.maturity as Maturity | null) ?? null,
             publishedAt: p.published_at,
             updatedAt: p.updated_at,
             teamSlug: p.team_slug,
             collectionCount: inCollections.get(p.id) ?? 0,
             views30d: viewCounts.get(p.id) ?? 0,
+            likes: likeCounts.get(p.id) ?? 0,
             editorsPickAt: pickedAt.get(p.id) ?? null,
           },
         ]
@@ -118,11 +140,33 @@ export const loadCatalog = cache(async (): Promise<Result<Catalog>> => {
   return ok({
     products: list,
     categories: (categories.ok ? categories.data : []).map((c) => ({
-      ...c,
-      count: perCategory.get(c.value) ?? 0,
+      value: c.code,
+      label: c.label,
+      count: perCategory.get(c.code) ?? 0,
+      unit: c.unit,
+      isActive: c.isActive,
     })),
   });
 });
+
+/**
+ * Seçili birime daraltılmış katalog (T-145): yalnız birimin kategorilerindeki ürünler ve o
+ * kategoriler. `codes` null ise (birim yok ya da birim bilgisi okunamadı) katalog aynen döner.
+ */
+export function narrowCatalog(catalog: Catalog, codes: readonly string[] | null): Catalog {
+  if (!codes) return catalog;
+  const allowed = new Set(codes);
+  return {
+    products: catalog.products.filter((p) => allowed.has(p.categoryCode)),
+    categories: catalog.categories.filter((c) => allowed.has(c.value)),
+  };
+}
+
+/** Seçili birimin katalogu; Kategoriler, Top ve vitrin rafları kullanır. */
+export async function loadUnitCatalog(unit: UnitCode | null): Promise<Result<Catalog>> {
+  const [catalog, codes] = await Promise.all([loadCatalog(), unitCategoryCodes(unit)]);
+  return catalog.ok ? ok(narrowCatalog(catalog.data, codes)) : catalog;
+}
 
 // ---------- Top listeler ----------
 
@@ -131,6 +175,7 @@ export const CHARTS = {
   secilen: "Koleksiyonların gözdesi",
   guncel: "Son güncellenenler",
   bakilan: "En çok bakılanlar",
+  begenilen: "En çok beğenilenler",
 } as const;
 export type ChartKey = keyof typeof CHARTS;
 export const CHART_SIZE = 20;
@@ -141,25 +186,30 @@ export function isChartKey(value: unknown): value is ChartKey {
 
 const time = (value: string | null) => (value ? Date.parse(value) || 0 : 0);
 
-/** Bir listenin sırası. Eşitlikte yeni yayımlanan önce, sonra ada göre (kararlı sıra). */
+/**
+ * Bir listenin sırası. Eşitlikte yeni yayımlanan önce, sonra ada göre (kararlı sıra). `category`
+ * kategori kodudur.
+ */
 export function rankChart(
   products: readonly CatalogProduct[],
   chart: ChartKey,
   category?: string,
 ): CatalogProduct[] {
-  const pool = category ? products.filter((p) => p.category === category) : [...products];
+  const pool = category ? products.filter((p) => p.categoryCode === category) : [...products];
   const byNewest = (a: CatalogProduct, b: CatalogProduct) =>
     time(b.publishedAt) - time(a.publishedAt) || a.name.localeCompare(b.name, "tr");
   const sorted =
     chart === "bakilan"
       ? pool.filter((p) => p.views30d > 0).sort((a, b) => b.views30d - a.views30d || byNewest(a, b))
-      : chart === "secilen"
-        ? pool
-            .filter((p) => p.collectionCount > 0)
-            .sort((a, b) => b.collectionCount - a.collectionCount || byNewest(a, b))
-        : chart === "guncel"
-          ? pool.sort((a, b) => time(b.updatedAt) - time(a.updatedAt) || byNewest(a, b))
-          : pool.sort(byNewest);
+      : chart === "begenilen"
+        ? pool.filter((p) => p.likes > 0).sort((a, b) => b.likes - a.likes || byNewest(a, b))
+        : chart === "secilen"
+          ? pool
+              .filter((p) => p.collectionCount > 0)
+              .sort((a, b) => b.collectionCount - a.collectionCount || byNewest(a, b))
+          : chart === "guncel"
+            ? pool.sort((a, b) => time(b.updatedAt) - time(a.updatedAt) || byNewest(a, b))
+            : pool.sort(byNewest);
   return sorted.slice(0, CHART_SIZE);
 }
 
@@ -176,6 +226,17 @@ export function editorsPicks(products: readonly CatalogProduct[]): CatalogProduc
 export async function chartCovers(products: readonly CatalogProduct[]) {
   const covers = await listPublicCoverUrls(products.map((p) => p.id));
   return covers.ok ? covers.data : new Map<string, string | null>();
+}
+
+/**
+ * Adresteki Top kategori süzgeci: kategori kodu. Eski bağlantılar kategori adını taşıyordu; ad
+ * katalogda tek bir kategoriye denk geliyorsa koduna çevrilir. Bilinmeyen değer olduğu gibi kalır
+ * (liste boş görünür, "Tüm kategorileri göster" çıkar).
+ */
+export function topCategoryCode(catalog: Catalog, value: string | undefined): string | undefined {
+  if (!value || catalog.categories.some((c) => c.value === value)) return value;
+  const byLabel = catalog.categories.filter((c) => c.label === value);
+  return byLabel.length === 1 ? byLabel[0].value : value;
 }
 
 // ---------- İstatistikler ----------
