@@ -10,6 +10,7 @@ import {
   Music,
   Newspaper,
   PenTool,
+  Rotate3d,
   Smartphone,
   Store,
   Users,
@@ -46,6 +47,7 @@ describe("categoryIcon", () => {
         "3D animasyon",
         "Hareketli grafik",
         "Stop motion",
+        "İnteraktif / AR",
       ].map(categoryIcon),
     ).toEqual([
       Gamepad2,
@@ -58,6 +60,7 @@ describe("categoryIcon", () => {
       Box,
       WandSparkles,
       Images,
+      Rotate3d,
     ]);
   });
 
