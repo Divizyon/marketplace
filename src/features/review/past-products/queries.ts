@@ -3,6 +3,7 @@ import type { PostgrestError } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 import { listPeriods } from "@/shared/periods/queries";
 import { PRODUCT_STATUS_LABELS, type ProductStatus } from "@/shared/product-status";
+import { listUnitCategories } from "@/shared/units/server";
 import { fail, ok, type Result } from "@/shared/result";
 import { listStartedSprints } from "@/shared/sprints/queries";
 import { evaluatePastProductPublishChecklist } from "./checklist";
@@ -76,7 +77,8 @@ export async function loadPastProductFormOptions(): Promise<Result<PastProductFo
     periods_res,
     sprints_res,
   ] = await Promise.all([
-    mp.from("categories").select("code, label").order("position", { ascending: true }),
+    // Birimli kategori sözlüğü (T-145): pasifler de gelir, form süzer.
+    listUnitCategories(),
     mp.from("platforms").select("code, label").order("position", { ascending: true }),
     mp.from("sources").select("code, label").order("position", { ascending: true }),
     mp
@@ -95,7 +97,7 @@ export async function loadPastProductFormOptions(): Promise<Result<PastProductFo
   ]);
 
   if (
-    categories_res.error ||
+    !categories_res.ok ||
     platforms_res.error ||
     sources_res.error ||
     maturity_res.error ||
@@ -109,7 +111,7 @@ export async function loadPastProductFormOptions(): Promise<Result<PastProductFo
   }
 
   return ok({
-    categories: categories_res.data ?? [],
+    categories: categories_res.data,
     platforms: platforms_res.data ?? [],
     sources: sources_res.data ?? [],
     maturity_levels: maturity_res.data ?? [],

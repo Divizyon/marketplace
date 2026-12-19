@@ -4,10 +4,12 @@ import {
   CHARTS,
   chartCovers,
   isChartKey,
-  loadCatalog,
+  loadUnitCatalog,
   rankChart,
   type CatalogProduct,
 } from "../catalog";
+import { readUnit } from "@/shared/units/server";
+import { UNIT_PARAM } from "@/shared/units/units";
 import { chartHref } from "../top-chart-href";
 import { PosterStrip, type PosterProduct } from "./PosterStrip";
 import { ShowcaseHero } from "./ShowcaseHero";
@@ -17,6 +19,13 @@ import styles from "./PersonalShelves.module.css";
 const SHELVES = ["bakilan", "yeni", "secilen", "guncel"].filter(isChartKey);
 const SHELF_SIZE = 10;
 const HERO_SIZE = 5;
+
+type SearchParams = Promise<{ [key: string]: string | string[] | undefined }>;
+
+/** Seçili birimin katalogu (T-145): adres, yoksa çerez. */
+async function unitCatalog(searchParams: SearchParams) {
+  return loadUnitCatalog(await readUnit((await searchParams)[UNIT_PARAM]));
+}
 
 async function withCovers(products: readonly CatalogProduct[]): Promise<PosterProduct[]> {
   const covers = await chartCovers(products);
@@ -32,11 +41,11 @@ async function withCovers(products: readonly CatalogProduct[]): Promise<PosterPr
 }
 
 /**
- * Vitrin karuseli: en yeni ürünler, kapaklarıyla. Katalog okunamazsa ya da ürün yoksa hiç çizilmez
+ * Vitrin karuseli: seçili birimin en yeni ürünleri, kapaklarıyla. Katalog okunamazsa ya da ürün yoksa hiç çizilmez
  * (yanındaki öne çıkan koleksiyon tüm genişliği alır).
  */
-export async function NewestHero() {
-  const catalog = await loadCatalog();
+export async function NewestHero({ searchParams }: { searchParams: SearchParams }) {
+  const catalog = await unitCatalog(searchParams);
   if (!catalog.ok) return null;
   const items = rankChart(catalog.data.products, "yeni").slice(0, HERO_SIZE);
   if (items.length === 0) return null;
@@ -44,11 +53,11 @@ export async function NewestHero() {
 }
 
 /**
- * Vitrin rafları (uygulama mağazası düzeni): her top liste için ilk ürünlerin poster şeridi ve
+ * Vitrin rafları (uygulama mağazası düzeni): seçili birimde her top liste için ilk ürünlerin poster şeridi ve
  * "Tümünü gör". Boş liste çizilmez; katalog okunamazsa raflar sessizce düşer (vitrin yine açılır).
  */
-export async function ChartShelves() {
-  const catalog = await loadCatalog();
+export async function ChartShelves({ searchParams }: { searchParams: SearchParams }) {
+  const catalog = await unitCatalog(searchParams);
   if (!catalog.ok) return null;
   const lists = SHELVES.map((key) => ({
     key,

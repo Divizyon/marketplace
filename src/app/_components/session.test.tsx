@@ -11,6 +11,8 @@ const { getSessionUser } = vi.hoisted(() => ({ getSessionUser: vi.fn() }));
 vi.mock("server-only", () => ({}));
 vi.mock("next/server", () => ({ connection: async () => undefined }));
 vi.mock("@/lib/auth/session", () => ({ getSessionUser }));
+// Birim çerezi (T-145) bu testin konusu değil.
+vi.mock("@/shared/units/server", () => ({ readUnit: async () => null }));
 vi.mock("next/navigation", () => ({
   usePathname: () => "/",
   useSearchParams: () => new URLSearchParams(),

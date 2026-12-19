@@ -4,12 +4,20 @@ import { CoverImage } from "@/shared/product-card/CoverImage";
 import { categoryIcon, initialOf, toneOf } from "@/shared/ui/CategoryGlyph";
 import { category_href } from "@/shared/ui/category-href";
 import tone from "@/shared/ui/tone.module.css";
+import { groupByUnit } from "@/shared/units/units";
 import styles from "./CategoryDirectory.module.css";
 
-export type DirectoryCategory = { value: string; label: string; count: number };
+export type DirectoryCategory = {
+  value: string;
+  label: string;
+  count: number;
+  /** Kategorinin birimi (T-145); "Tümü"de kartlar birim başlıklarıyla gruplanır. */
+  unit?: string | null;
+};
 
 // Kategori adındaki kelimeye göre kart görseli (public/categories). Eşleşme CategoryGlyph gibi:
 // anahtar bir kelimenin başıyla eşleşir. Görseli olmayan kategori ton zeminde ikonla çizilir.
+// "Diğer" görseli üç birimin "Diğer"inde de kullanılır (T-145).
 const ART: [string, string][] = [
   ["yapay", "yapay"],
   ["blockchain", "blockchain"],
@@ -43,12 +51,44 @@ function CategoryArt({ label }: { label: string }) {
 /**
  * Kategoriler ekranı (DESIGN.md · Kategoriler): App Store kategori kartları gibi; görsel önde,
  * sol altta yalnız kategori adı. Masaüstünde 4, ortada 3, mobilde 2 sütun. Kart vitrini o
- * kategoriyle süzer. Sözlük sırası korunur.
+ * kategoriyle süzer. Sözlük sırası korunur. `grouped`: birim seçilmemişken (Tümü) kartlar birim
+ * başlıklarıyla gruplanır (T-145); birimsiz sözlükte (migration öncesi) tek liste kalır.
  */
-export function CategoryDirectory({ categories }: { categories: readonly DirectoryCategory[] }) {
+export function CategoryDirectory({
+  categories,
+  grouped = false,
+}: {
+  categories: readonly DirectoryCategory[];
+  grouped?: boolean;
+}) {
   if (categories.length === 0) {
     return <p className={styles.empty}>Henüz kategori tanımlanmadı.</p>;
   }
+  const groups = grouped
+    ? groupByUnit(categories.map((c) => ({ ...c, unit: c.unit ?? null })))
+    : [{ unit: null, label: null, items: [...categories] }];
+  if (groups.length === 1 && !groups[0].label) return <Tiles categories={groups[0].items} />;
+  return (
+    <div className={styles.groups}>
+      {groups.map((group) => (
+        <section
+          key={group.unit ?? "rest"}
+          aria-labelledby={`unit-${group.unit ?? "rest"}`}
+          className={styles.group}
+        >
+          {group.label ? (
+            <h2 id={`unit-${group.unit}`} className={styles.group_title}>
+              {group.label}
+            </h2>
+          ) : null}
+          <Tiles categories={group.items} />
+        </section>
+      ))}
+    </div>
+  );
+}
+
+function Tiles({ categories }: { categories: readonly DirectoryCategory[] }) {
   return (
     <ul role="list" className={styles.list}>
       {categories.map((category, index) => (

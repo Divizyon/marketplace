@@ -12,9 +12,15 @@ import {
   type ShowcaseDictionaries,
 } from "./queries";
 import type { FilterOptions } from "./types";
+import { listUnitCategories, readUnit, unitCategoryCodes } from "@/shared/units/server";
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
+vi.mock("@/shared/units/server", () => ({
+  readUnit: vi.fn(),
+  unitCategoryCodes: vi.fn(),
+  listUnitCategories: vi.fn(),
+}));
 vi.mock("./queries", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./queries")>()),
   fetchPublishedRows: vi.fn(),
@@ -80,6 +86,16 @@ beforeEach(() => {
   sign.mockResolvedValue(new Map([["p1", "https://imzali/kapak"]]));
   pageCovers.mockResolvedValue(ok(new Map([["p1", "https://imzali/yedek"]])));
   dictionaries.mockResolvedValue(ok(DICTIONARIES));
+  vi.mocked(readUnit).mockResolvedValue(null);
+  vi.mocked(unitCategoryCodes).mockResolvedValue(null);
+  vi.mocked(listUnitCategories).mockResolvedValue(
+    ok([
+      { code: "web", label: "Web", unit: "yazilim", isActive: true },
+      { code: "mobile", label: "Mobil", unit: "yazilim", isActive: true },
+      { code: "video", label: "Video", unit: "yeni_medya", isActive: true },
+      { code: "blockchain", label: "Blockchain", unit: "yazilim", isActive: false },
+    ]),
+  );
 });
 
 describe("load_showcase_grid · hız (AC-3.4.2-02, TS-F3.4-012)", () => {
@@ -196,5 +212,59 @@ describe("load_showcase_grid · hız (AC-3.4.2-02, TS-F3.4-012)", () => {
     const loaded = await load_showcase_grid("");
     expect(loaded.ok && loaded.data.result.ok).toBe(true);
     expect(loaded.ok && loaded.data.periods).toEqual(new Map());
+  });
+});
+
+describe("load_showcase_grid · birim (T-145)", () => {
+  it("birim seçiliyken liste ve arama birimin kategorileriyle süzülür; seçim aynen kalır", async () => {
+    vi.mocked(readUnit).mockResolvedValue("yazilim");
+    vi.mocked(unitCategoryCodes).mockResolvedValue(["web", "mobile", "blockchain"]);
+    const loaded = await load_showcase_grid("q=oyun&birim=yazilim");
+
+    expect(readUnit).toHaveBeenCalledWith("yazilim");
+    expect(rows).toHaveBeenCalledWith(
+      expect.objectContaining({ q: "oyun", category: ["web", "mobile", "blockchain"] }),
+    );
+    expect(loaded.ok && loaded.data.query.category).toEqual([]);
+  });
+
+  it("seçili kategori birimle kesiştirilir", async () => {
+    vi.mocked(unitCategoryCodes).mockResolvedValue(["web"]);
+    await load_showcase_grid("category=web&category=mobile");
+    expect(rows).toHaveBeenLastCalledWith(expect.objectContaining({ category: ["web"] }));
+  });
+
+  it("birim dışındaki kategori seçimi atılır; boş kesişimle tüm ürünler istenmez", async () => {
+    vi.mocked(unitCategoryCodes).mockResolvedValue(["video"]);
+    const loaded = await load_showcase_grid("category=web");
+    // Erken (doğrulanmamış) okuma boş kesişimde sorgu atmaz; doğrulanmış seçimle birim istenir.
+    expect(rows).toHaveBeenCalledTimes(1);
+    expect(rows).toHaveBeenCalledWith(expect.objectContaining({ category: ["video"] }));
+    expect(loaded.ok && loaded.data.query.category).toEqual([]);
+  });
+
+  it("kategori seçenekleri yalnız aktif ve birimdeki kategorilerdir", async () => {
+    vi.mocked(unitCategoryCodes).mockResolvedValue(["video"]);
+    dictionaries.mockResolvedValue(
+      ok({
+        ...DICTIONARIES,
+        options: {
+          ...OPTIONS,
+          category: [...OPTIONS.category, { value: "video", label: "Video" }],
+        },
+      }),
+    );
+    const loaded = await load_showcase_grid("");
+    expect(loaded.ok && loaded.data.options.category.map((c) => c.value)).toEqual(["video"]);
+
+    vi.mocked(unitCategoryCodes).mockResolvedValue(null);
+    dictionaries.mockResolvedValue(
+      ok({
+        ...DICTIONARIES,
+        options: { ...OPTIONS, category: [{ value: "blockchain", label: "Blockchain" }] },
+      }),
+    );
+    const all = await load_showcase_grid("");
+    expect(all.ok && all.data.options.category).toEqual([]);
   });
 });

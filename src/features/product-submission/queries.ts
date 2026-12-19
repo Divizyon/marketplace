@@ -6,6 +6,7 @@ import { listPeriods } from "@/shared/periods/queries";
 import { listStartedSprints } from "@/shared/sprints/queries";
 import { signStorageKeys } from "@/shared/product-images/signed-urls";
 import { fail, ok, type Result } from "@/shared/result";
+import { listUnitCategories } from "@/shared/units/server";
 import { isRejected, PAGE_SIZE, type ListParams } from "./my-products";
 import { getLatestRejectedRevision, getOpenRevision } from "./revision-queries";
 import { LIVE_ELIGIBLE_LINK_TYPES } from "./schemas";
@@ -130,12 +131,13 @@ export async function listProductFormOptions(): Promise<Result<ProductFormOption
   // Sprint listesi (T-001) ayrı okunur: okunamazsa form yine açılır, alan hata metni gösterir.
   const sprintsPromise = listStartedSprints(supabase);
   const db = supabase.schema("marketplace");
-  const dictionary = (table: "categories" | "platforms" | "sources" | "technologies") =>
+  const dictionary = (table: "platforms" | "sources" | "technologies") =>
     db.from(table).select("code, label").order("position");
 
   const [categories, platforms, sources, technologies, partners, maturityLevels] =
     await Promise.all([
-      dictionary("categories"),
+      // Birimli kategori sözlüğü (T-145): pasifler de gelir, form süzer.
+      listUnitCategories(),
       dictionary("platforms"),
       dictionary("sources"),
       dictionary("technologies"),
@@ -144,9 +146,8 @@ export async function listProductFormOptions(): Promise<Result<ProductFormOption
       db.from("maturity_levels").select("code, label, description").order("position"),
     ]);
 
-  const failed = [categories, platforms, sources, technologies, partners, maturityLevels].find(
-    (r) => r.error,
-  );
+  const failed = [platforms, sources, technologies, partners, maturityLevels].find((r) => r.error);
+  if (!categories.ok) return fail("Form seçenekleri şu an yüklenemiyor.");
   if (failed?.error) {
     console.error("[product-submission] listProductFormOptions:", failed.error.message);
     return fail("Form seçenekleri şu an yüklenemiyor.");
@@ -158,7 +159,12 @@ export async function listProductFormOptions(): Promise<Result<ProductFormOption
   const sprints = await sprintsPromise;
   return ok({
     sprints: sprints.ok ? sprints.data : null,
-    categories: toOptions(categories.data),
+    categories: categories.data.map((c) => ({
+      value: c.code,
+      label: c.label,
+      unit: c.unit,
+      isActive: c.isActive,
+    })),
     platforms: toOptions(platforms.data),
     sources: toOptions(sources.data),
     technologies: toOptions(technologies.data),

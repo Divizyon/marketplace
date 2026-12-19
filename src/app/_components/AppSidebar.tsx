@@ -5,6 +5,7 @@ import { SiteSearch, SiteSearchFallback } from "@/features/showcase/components/S
 import { RareText } from "@/shared/ui/RareText";
 import { SidebarNav, SidebarNavFallback } from "@/shared/ui/SidebarNav";
 import { ThemeCycle } from "@/shared/ui/ThemeSwitcher";
+import { readUnit } from "@/shared/units/server";
 import { AddProductLink } from "./AddProductLink";
 import styles from "./AppSidebar.module.css";
 import { isSignedIn } from "./session";
@@ -51,11 +52,12 @@ export function BrandLockup() {
 }
 
 /**
- * Ana bağlantılar; Kaydettiklerin ve Son baktıkların yalnız oturumla (T-153). <Suspense> içinde
- * kullanılır.
+ * Ana bağlantılar; Kaydettiklerin ve Son baktıkların yalnız oturumla (T-153). Birimler grubunun
+ * ilk çizimi çerezdeki birimle yapılır (T-145). <Suspense> içinde kullanılır.
  */
 export async function SidebarNavForSession() {
-  return <SidebarNav signedIn={await isSignedIn()} />;
+  const [signedIn, unit] = await Promise.all([isSignedIn(), readUnit(null)]);
+  return <SidebarNav signedIn={signedIn} unit={unit} />;
 }
 
 /**

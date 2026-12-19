@@ -130,3 +130,21 @@ span.art {
     font-size: 44px;
   }
 }
+
+/* Birim grupları ("Tümü", T-145): Kategori sayfasındaki bölüm düzeni (CategoryRows) gibi. */
+.groups {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-10);
+  min-width: 0;
+}
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.group_title {
+  font-size: var(--text-h3);
+  letter-spacing: -0.02em;
+}
