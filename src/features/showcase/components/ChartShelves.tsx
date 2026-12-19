@@ -3,6 +3,7 @@ import Link from "next/link";
 import {
   CHARTS,
   chartCovers,
+  editorsPicks,
   isChartKey,
   loadCatalog,
   rankChart,
@@ -14,8 +15,8 @@ import { ShowcaseHero } from "./ShowcaseHero";
 import styles from "./PersonalShelves.module.css";
 
 /**
- * Vitrinde gösterilen listeler, bu sırayla (T-137: Editörün seçtiklerinden sonra Yeni çıkanlar, sonra
- * En çok bakılanlar). Katalogda tanımlı olmayan liste atlanır.
+ * Vitrinde gösterilen listeler, bu sırayla (T-137: üstteki karuseldeki Editörün seçtiklerinden sonra
+ * Yeni çıkanlar, sonra En çok bakılanlar). Katalogda tanımlı olmayan liste atlanır.
  */
 const SHELVES = ["yeni", "bakilan", "secilen", "guncel"].filter(isChartKey);
 const SHELF_SIZE = 10;
@@ -35,12 +36,23 @@ async function withCovers(products: readonly CatalogProduct[]): Promise<PosterPr
 }
 
 /**
- * Vitrin karuseli: en yeni ürünler, kapaklarıyla. Katalog okunamazsa ya da ürün yoksa hiç çizilmez
- * (yanındaki öne çıkan koleksiyon tüm genişliği alır).
+ * Vitrin karuseli (T-137, DESIGN.md · Vitrin karuseli): Program Ekibi'nin işaretlediği Editörün
+ * seçtikleri, en son işaretlenen önde. İşaretli ürün yoksa en yeni ürünler gösterilir. Katalog
+ * okunamazsa ya da ürün yoksa hiç çizilmez (yanındaki öne çıkan koleksiyon tüm genişliği alır).
  */
-export async function NewestHero() {
+export async function HeroCarousel() {
   const catalog = await loadCatalog();
   if (!catalog.ok) return null;
+  const picks = editorsPicks(catalog.data.products).slice(0, HERO_SIZE);
+  if (picks.length > 0) {
+    return (
+      <ShowcaseHero
+        products={await withCovers(picks)}
+        label="Editörün seçtikleri"
+        flag="Editörün seçimi"
+      />
+    );
+  }
   const items = rankChart(catalog.data.products, "yeni").slice(0, HERO_SIZE);
   if (items.length === 0) return null;
   return <ShowcaseHero products={await withCovers(items)} />;

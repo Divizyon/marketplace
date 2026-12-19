@@ -9,13 +9,22 @@ import styles from "./ShowcaseHero.module.css";
 const GESTURE_GAP_MS = 180;
 
 /**
- * Vitrin karuseli (DESIGN.md · Vitrin karuseli): en yeni ürünler tam genişlik afişlerde. Fare
+ * Vitrin karuseli (DESIGN.md · Vitrin karuseli): Editörün seçtikleri ya da en yeni ürünler tam
+ * genişlik afişlerde; `label` bölümün adı, `flag` her afişteki amber etiket. Fare
  * tekerleği afişler arasında birer birer geçer; ilk ya da son afişte tekerlek sayfayı kaydırır.
  * Dokunmatikte kaydırarak, noktalarla doğrudan geçilir; noktalar kaçıncı üründe olunduğunu gösterir.
  * Görünen afişin noktası büyüyüp amber olur; kayma yarıyı geçince komşuya geçer. Seçili afiş
  * (etkileşime açık olan) yalnız kayma bitince değişir.
  */
-export function ShowcaseHero({ products }: { products: readonly PosterProduct[] }) {
+export function ShowcaseHero({
+  products,
+  label = "Yeni çıkanlar",
+  flag = "Yeni çıkan",
+}: {
+  products: readonly PosterProduct[];
+  label?: string;
+  flag?: string;
+}) {
   const track = useRef<HTMLDivElement>(null);
   const [index, setIndex] = useState(0);
   /** Noktalarda büyüyen: kaymada en çok görünen afiş. */
@@ -90,7 +99,7 @@ export function ShowcaseHero({ products }: { products: readonly PosterProduct[] 
   };
 
   return (
-    <section className={styles.hero} aria-roledescription="karusel" aria-label="Yeni çıkanlar">
+    <section className={styles.hero} aria-roledescription="karusel" aria-label={label}>
       <div ref={track} className={styles.track} onScroll={onScroll} onScrollEnd={onScrollEnd}>
         {products.map((product, i) => (
           <Link
@@ -104,7 +113,7 @@ export function ShowcaseHero({ products }: { products: readonly PosterProduct[] 
             <PosterArt product={product} className={styles.art} />
             <span className={styles.shade} aria-hidden />
             <span className={styles.text}>
-              <span className={styles.flag}>Yeni çıkan</span>
+              <span className={styles.flag}>{flag}</span>
               <span className={styles.title}>{product.name}</span>
               {product.summary ? <span className={styles.summary}>{product.summary}</span> : null}
               <span className={styles.action}>İncele</span>
