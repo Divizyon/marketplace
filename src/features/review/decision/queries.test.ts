@@ -22,6 +22,8 @@ function table(name: string) {
 }
 const createClient = vi.fn(async () => ({ schema: () => ({ from: table }) }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: () => createClient() }));
+const listUnitCategories = vi.fn();
+vi.mock("@/shared/units/server", () => ({ listUnitCategories: () => listUnitCategories() }));
 
 const { get_last_rejection, get_publish_candidate, get_revision_candidate } =
   await import("./queries");
@@ -36,12 +38,22 @@ beforeEach(() => {
   vi.spyOn(console, "error").mockImplementation(() => {});
   calls.length = 0;
   for (const key of Object.keys(responses)) delete responses[key];
+  listUnitCategories.mockResolvedValue({
+    ok: true,
+    data: [
+      { code: "web", label: "Web", unit: "yazilim", isActive: true },
+      { code: "film", label: "Film", unit: "animasyon", isActive: true },
+    ],
+  });
 });
 
 describe("get_publish_candidate", () => {
   it("silinmemiş ürünün durumunu, sürüm metnini ve bağlantılarını döndürür", async () => {
     responses.products = [
-      { data: { status: "pending_review", updated_at: V1, name: "Ürün", slug: "urun" }, error: null },
+      {
+        data: { status: "pending_review", updated_at: V1, name: "Ürün", slug: "urun" },
+        error: null,
+      },
     ];
     responses.product_links = [{ data: LINKS, error: null }];
     await expect(get_publish_candidate(PRODUCT_ID)).resolves.toEqual({
@@ -53,9 +65,40 @@ describe("get_publish_candidate", () => {
         name: "Ürün",
         slug: "urun",
         links: LINKS,
+        video: { unit: null },
       },
     });
     expect(calls).toContainEqual(["products", "eq", ["is_deleted", false]]);
+  });
+
+  it("video kanıtı için kategorinin birimini ve ürünün video adresini döndürür (T-157)", async () => {
+    responses.products = [
+      {
+        data: {
+          status: "pending_review",
+          updated_at: V1,
+          name: "Ürün",
+          slug: "urun",
+          category: "film",
+          video_url: "https://vimeo.com/123456",
+        },
+        error: null,
+      },
+    ];
+    responses.product_links = [{ data: [], error: null }];
+    await expect(get_publish_candidate(PRODUCT_ID)).resolves.toMatchObject({
+      ok: true,
+      data: { video: { unit: "animasyon", video_url: "https://vimeo.com/123456" } },
+    });
+  });
+
+  it("kategori sözlüğü okunamazsa aday okunamaz (T-157)", async () => {
+    listUnitCategories.mockResolvedValue({ ok: false, error: "x" });
+    responses.products = [
+      { data: { status: "pending_review", updated_at: V1, category: "film" }, error: null },
+    ];
+    responses.product_links = [{ data: [], error: null }];
+    await expect(get_publish_candidate(PRODUCT_ID)).resolves.toMatchObject({ ok: false });
   });
 
   it("ürün yoksa not_found; okuma hatasında fail", async () => {
@@ -92,7 +135,46 @@ describe("get_revision_candidate", () => {
         product_name: "Ürün",
         product_slug: "urun",
         links: LINKS,
+        video: { unit: null },
       },
+    });
+  });
+
+  it("video kanıtı revizyon uygulandıktan sonraki kategori ve videoyla hesaplanır (T-157)", async () => {
+    responses.product_revisions = [
+      {
+        data: {
+          product_id: PRODUCT_ID,
+          status: "pending",
+          updated_at: "R",
+          changes: { category: "film", video_url: "https://vimeo.com/999" },
+        },
+        error: null,
+      },
+      {
+        data: { product_id: PRODUCT_ID, status: "pending", updated_at: "R", changes: {} },
+        error: null,
+      },
+    ];
+    const published = {
+      status: "published",
+      updated_at: V1,
+      category: "web",
+      video_url: "https://vimeo.com/123456",
+    };
+    responses.products = [
+      { data: published, error: null },
+      { data: published, error: null },
+    ];
+    responses.product_links = [
+      { data: [], error: null },
+      { data: [], error: null },
+    ];
+    await expect(get_revision_candidate(REVISION_ID)).resolves.toMatchObject({
+      data: { video: { unit: "animasyon", video_url: "https://vimeo.com/999" } },
+    });
+    await expect(get_revision_candidate(REVISION_ID)).resolves.toMatchObject({
+      data: { video: { unit: "yazilim", video_url: "https://vimeo.com/123456" } },
     });
   });
 

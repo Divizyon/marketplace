@@ -97,3 +97,34 @@ export function groupByUnit<T extends { unit: string | null }>(
   if (rest.length > 0) groups.push({ unit: null, label: null, items: rest });
   return groups.filter((group) => group.items.length > 0);
 }
+
+/**
+ * Ürünün zorunlu alanlarını belirleyen birim (T-157). Birimi olmayan ya da bilinmeyen kategori
+ * (ör. migration öncesi `null`) ve seçilmemiş kategori Yazılım sayılır: kurallar eskisi gibi kalır.
+ * DB (`submit_product`, divizyon-veri T-157) aynı varsayımı kullanır.
+ */
+export function effectiveUnit(unit: string | null | undefined): UnitCode {
+  return isUnitCode(unit) ? unit : "yazilim";
+}
+
+/** Platform yalnız Yazılım biriminde gösterilir ve zorunludur (T-157). */
+export function requiresPlatform(unit: string | null | undefined): boolean {
+  return effectiveUnit(unit) === "yazilim";
+}
+
+/**
+ * Yeni Medya ve Animasyon'da geçerli tanıtım videosu, zorunlu demo/mağaza bağlantısının yerine
+ * geçer (T-157). Yazılım'da geçmez; DB de reddeder.
+ */
+export function acceptsVideoAsLink(unit: string | null | undefined): boolean {
+  return effectiveUnit(unit) !== "yazilim";
+}
+
+/** Kategori kodundan birim; kategori listede yoksa `null` (Yazılım sayılır). */
+export function categoryUnit(
+  categories: readonly { value: string; unit?: string | null }[],
+  category: string | null | undefined,
+): string | null {
+  if (!category) return null;
+  return categories.find((c) => c.value === category)?.unit ?? null;
+}

@@ -5,6 +5,7 @@ import {
   countChars,
   isMaturityAllowed,
   LIVE_MATURITY,
+  MATURITY_LIVE_LOCKED_VIDEO_ERROR,
   MATURITY_LIVE_LOCKED_ERROR,
   parseProductDraft,
   parseProductForSubmission,
@@ -537,5 +538,75 @@ describe("olgunluk seviyesi · “Yayında” kuralı (AC-1.4.1-02)", () => {
     const r = parseProductForSubmission(form({ maturity: "live" }), ALLOWED, NO_LINK);
     expect(r.ok).toBe(false);
     if (!r.ok) expect(r.fieldErrors.maturity).toBe(MATURITY_LIVE_LOCKED_ERROR);
+  });
+});
+
+describe("birime göre zorunlu alanlar (T-157)", () => {
+  // cat_a Yazılım, cat_b Animasyon; cat_c yalnızca listede (birimsiz → Yazılım).
+  const UNITS: AllowedCodes = {
+    ...ALLOWED,
+    category: [...ALLOWED.category, "cat_c"],
+    categoryUnits: { cat_a: "yazilim", cat_b: "animasyon", cat_c: null },
+  };
+  const FULL = {
+    name: "Ürün adı",
+    summary: chars(25),
+    description: chars(300),
+    source: "src_a",
+    slug: "urun-adi",
+  };
+
+  it.each([
+    ["cat_a", true],
+    ["cat_c", true],
+    ["cat_b", false],
+  ])("%s kategorisinde platform zorunlu: %s", (category, required) => {
+    const r = parseProductForSubmission(form({ ...FULL, category }), UNITS, NO_LINK);
+    expect(r.ok).toBe(!required);
+    if (!r.ok) expect(Object.keys(r.fieldErrors)).toEqual(["platforms"]);
+  });
+
+  it("checkProductSubmission birim verilmezse Yazılım sayar", () => {
+    const draft = { ...VALID_DRAFT, platforms: [] };
+    expect(checkProductSubmission(draft).platforms).toBeDefined();
+    expect(checkProductSubmission(draft, "yeni_medya").platforms).toBeUndefined();
+    expect(checkProductSubmission(draft, "animasyon").platforms).toBeUndefined();
+    expect(checkProductSubmission(draft, "yazilim").platforms).toBeDefined();
+  });
+
+  it("gizli kalan kayıtlı platformlar silinmez: formdan geldiği gibi taslağa geçer", () => {
+    const r = parseProductDraft(form({ category: "cat_b", platforms: ["plat_a"] }), UNITS, NO_LINK);
+    expect(r.ok && r.data.platforms).toEqual(["plat_a"]);
+  });
+
+  it("isMaturityAllowed: video yalnız Yeni Medya ve Animasyon'da live'ı açar", () => {
+    const video = { hasLiveEligibleLink: false, hasValidVideo: true };
+    expect(isMaturityAllowed(LIVE_MATURITY, { ...video, unit: "yeni_medya" })).toBe(true);
+    expect(isMaturityAllowed(LIVE_MATURITY, { ...video, unit: "animasyon" })).toBe(true);
+    expect(isMaturityAllowed(LIVE_MATURITY, { ...video, unit: "yazilim" })).toBe(false);
+    expect(isMaturityAllowed(LIVE_MATURITY, { ...video, unit: null })).toBe(false);
+    expect(isMaturityAllowed(LIVE_MATURITY, { ...NO_LINK, unit: "animasyon" })).toBe(false);
+  });
+
+  it("taslakta live kuralı formda seçilen kategorinin birimine göredir", () => {
+    const context = { hasLiveEligibleLink: false, hasValidVideo: true };
+    const animation = parseProductDraft(
+      form({ category: "cat_b", maturity: "live" }),
+      UNITS,
+      context,
+    );
+    expect(animation.ok).toBe(true);
+    const software = parseProductDraft(
+      form({ category: "cat_a", maturity: "live" }),
+      UNITS,
+      context,
+    );
+    expect(!software.ok && software.fieldErrors.maturity).toBe(MATURITY_LIVE_LOCKED_ERROR);
+    const noVideo = parseProductDraft(
+      form({ category: "cat_b", maturity: "live" }),
+      UNITS,
+      NO_LINK,
+    );
+    expect(!noVideo.ok && noVideo.fieldErrors.maturity).toBe(MATURITY_LIVE_LOCKED_VIDEO_ERROR);
   });
 });

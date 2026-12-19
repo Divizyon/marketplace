@@ -61,6 +61,15 @@ const EDIT_COLUMNS =
 const DRAFT_COLUMNS =
   "id, name, summary, description, category, platform, source, slug, sprint_id, period_id, team_id, published_at, updated_at" as const;
 
+/**
+ * Kategori kodu → birim (T-157): yayımlama listesinde platform yalnız Yazılım'da zorunludur.
+ * Sözlük okunamazsa boş: her kategori Yazılım sayılır (en sıkı kural).
+ */
+export async function loadCategoryUnits(): Promise<ReadonlyMap<string, string | null>> {
+  const categories = await listUnitCategories();
+  return new Map(categories.ok ? categories.data.map((c) => [c.code, c.unit]) : []);
+}
+
 /** Geçmiş dönem ürünü formu için sözlükler, dönemler (T-093), ekipler (pasif dahil) ve sprintler. */
 export async function loadPastProductFormOptions(): Promise<Result<PastProductFormOptions>> {
   const supabase = await createClient();
@@ -176,6 +185,7 @@ export async function listPastProductDrafts(): Promise<Result<PastDraftRow[]>> {
 
   const team_by_id = new Map((teams_res.data ?? []).map((t) => [t.id, t]));
   const period_by_id = new Map(periods_res.data.map((p) => [p.id, p]));
+  const units = await loadCategoryUnits();
 
   const rows: PastDraftRow[] = (products ?? []).map((p) => {
     const team = p.team_id ? team_by_id.get(p.team_id) : undefined;
@@ -197,7 +207,7 @@ export async function listPastProductDrafts(): Promise<Result<PastDraftRow[]>> {
       team_is_active: team ? team.is_active : null,
       published_at: p.published_at,
       updated_at: p.updated_at,
-      checklist: evaluatePastProductPublishChecklist(p),
+      checklist: evaluatePastProductPublishChecklist(p, units.get(p.category ?? "")),
     };
   });
 
@@ -393,7 +403,10 @@ export async function loadPastProductForEdit(
     is_past_period: scope.is_past_period,
     team_is_active: linked_team ? linked_team.is_active : null,
     values,
-    checklist: evaluatePastProductPublishChecklist(values),
+    checklist: evaluatePastProductPublishChecklist(
+      values,
+      options_res.data.categories.find((c) => c.code === values.category)?.unit,
+    ),
     options: options_res.data,
     history,
   });

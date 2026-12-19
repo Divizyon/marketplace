@@ -428,3 +428,91 @@ describe("withdrawSubmission (AC-1.5.2-05, 06)", () => {
     expect((await withdraw()).error).toMatch(/geri çekilemedi/);
   });
 });
+
+describe("submitProduct · birime göre video kanıtı (T-157, divizyon-veri #308)", () => {
+  const VIDEO = "https://vimeo.com/123456";
+  const DEMO = COMPLETE_PRODUCT.links[0];
+  const candidate = (patch: Record<string, unknown>) =>
+    getSubmissionCandidate.mockResolvedValueOnce({
+      ok: true,
+      data: {
+        kind: "found",
+        product: {
+          ...structuredClone(COMPLETE_PRODUCT),
+          fields: { ...COMPLETE_PRODUCT.fields, platforms: null },
+          links: [],
+          video_url: VIDEO,
+          ...patch,
+        },
+      },
+    });
+
+  it.each(["yeni_medya", "animasyon"])(
+    "%s: demo/mağaza bağlantısı yoksa video kontrol edilir, `video` türüyle imzalanır; platform gerekmez",
+    async (unit) => {
+      const now = 1_796_700_000_000;
+      vi.spyOn(Date, "now").mockReturnValue(now);
+      candidate({ unit });
+      expect(await redirectedTo(submit())).toBe(noticePath("submitted"));
+      expect(checkLink).toHaveBeenCalledWith("live_demo", VIDEO);
+      const parsed = JSON.parse(callSubmitProduct.mock.calls[0][1]);
+      const expiresAt = Math.floor(now / 1000) + 30;
+      expect(parsed).toMatchObject({ version: V1, linkType: "video", expiresAt });
+      const message = submissionProofMessage(
+        { userId: USER_ID, productId: PRODUCT_ID, version: V1, linkType: "video", url: VIDEO },
+        expiresAt,
+      );
+      expect(parsed.signature).toBe(createHmac("sha256", PROOF_KEY).update(message).digest("hex"));
+    },
+  );
+
+  it("Yazılım'da video kanıtı gönderilmez; bağlantı ve platform eksik döner", async () => {
+    candidate({ unit: "yazilim" });
+    const state = await submit();
+    expect(callSubmitProduct).not.toHaveBeenCalled();
+    expect(checkLink).not.toHaveBeenCalled();
+    expect(state.failed?.map((item) => item.id)).toEqual(["platforms", "links"]);
+  });
+
+  it("birimsiz kategori Yazılım sayılır", async () => {
+    candidate({ unit: null });
+    await submit();
+    expect(callSubmitProduct).not.toHaveBeenCalled();
+  });
+
+  it("çalışan demo bağlantısı varsa bugünkü kanıt gönderilir, video kontrol edilmez", async () => {
+    candidate({ unit: "animasyon", links: [structuredClone(DEMO)] });
+    expect(await redirectedTo(submit())).toBe(noticePath("submitted"));
+    expect(checkLink.mock.calls).toEqual([["live_demo", DEMO.url]]);
+    expect(JSON.parse(callSubmitProduct.mock.calls[0][1]).linkType).toBe("live_demo");
+  });
+
+  it("demo bağlantısı varsa çalışmasa da video yerine geçmez (DB product_video_only_link)", async () => {
+    candidate({ unit: "yeni_medya", links: [structuredClone(DEMO)] });
+    checkLink.mockResolvedValue("failed");
+    const state = await submit();
+    expect(checkLink.mock.calls).toEqual([["live_demo", DEMO.url]]);
+    expect(callSubmitProduct).not.toHaveBeenCalled();
+    expect(state.failed?.map((item) => item.id)).toEqual(["links"]);
+  });
+
+  it("videoya ulaşılamazsa gönderilmez; bağlantı maddesi hatalı döner", async () => {
+    candidate({ unit: "animasyon" });
+    checkLink.mockResolvedValue("failed");
+    const state = await submit();
+    expect(callSubmitProduct).not.toHaveBeenCalled();
+    expect(state.failed).toEqual([
+      expect.objectContaining({
+        id: "links",
+        message: expect.stringMatching(/^Tanıtım videosuna ulaşılamadı/),
+      }),
+    ]);
+  });
+
+  it("geçersiz biçimdeki video kontrol edilmez, sayılmaz", async () => {
+    candidate({ unit: "animasyon", video_url: "https://www.dailymotion.com/video/x7tgad0" });
+    await submit();
+    expect(checkLink).not.toHaveBeenCalled();
+    expect(callSubmitProduct).not.toHaveBeenCalled();
+  });
+});

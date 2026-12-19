@@ -4,7 +4,9 @@ import { useCallback, useMemo, useState } from "react";
 import type { FormState, Result } from "@/shared/result";
 import type { ProductStatus } from "@/shared/product-status";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
+import { categoryUnit } from "@/shared/units/units";
 import { canUploadImages } from "../image-rules";
+import { parseVideoUrl } from "../links-schemas";
 import { canSubmitFrom } from "../submit-rules";
 import type { ProductImageView } from "../image-types";
 import {
@@ -50,6 +52,7 @@ export function ProductEditPanel({
   isOwner,
   options,
   hasLiveEligibleLink,
+  videoUrl = null,
   period,
   initial,
   images,
@@ -65,6 +68,11 @@ export function ProductEditPanel({
   isOwner: boolean;
   options: ProductFormOptions;
   hasLiveEligibleLink: boolean;
+  /**
+   * Kayıtlı tanıtım videosu (T-157): Yeni Medya ve Animasyon'da bağlantı maddesini karşılar ve
+   * "Yayında" olgunluğunu açar. Video bağlantılar sayfasında düzenlenir.
+   */
+  videoUrl?: string | null;
   /** Salt okunur "Dönem" alanı (T-092). */
   period?: ProductPeriodView;
   initial: ProductFormInitial;
@@ -99,6 +107,8 @@ export function ProductEditPanel({
   const [highlighted, setHighlighted] = useState<ReadonlySet<ChecklistField>>(new Set());
 
   const showSubmission = canSubmitFrom(status);
+  // Birim formdaki o anki kategoriden (T-157): kategori değişince liste anında yeni birime göre.
+  const unit = categoryUnit(options.categories, fields.category);
   const items = useMemo(
     () =>
       buildSubmissionChecklist({
@@ -108,8 +118,10 @@ export function ProductEditPanel({
         images: currentImages,
         imagesUploading: uploading,
         team: team.ok ? team.data : null,
+        unit,
+        video: { url: videoUrl },
       }),
-    [productId, fields, linksForChecklist, currentImages, uploading, team],
+    [productId, fields, linksForChecklist, currentImages, uploading, team, unit, videoUrl],
   );
 
   const externalErrors: ProductFieldErrors = {};
@@ -148,6 +160,7 @@ export function ProductEditPanel({
         newProductId={productId}
         draft_owner_id={draft_owner_id}
         hasLiveEligibleLink={hasLiveEligibleLink}
+        hasValidVideo={videoUrl !== null && parseVideoUrl(videoUrl) !== null}
         period={period}
         initial={initial}
         onSaved={(version) => setUpdatedAt(version.updated_at)}

@@ -41,7 +41,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  *  1) gizli alanlardan ürün kimliği ve sürümü; geçersizse kayıt yok
  *  2) oturum + ürün ekibi üyeliği (lib/auth)
  *  3) doğrulama: türler `link_types`'tan, her türden en fazla 1, başlık + https adres zorunlu,
- *     video yalnızca YouTube/Loom (ekran atlansa da geçersiz kayıt yazılmaz)
+ *     video yalnızca YouTube/Loom/Vimeo (ekran atlansa da geçersiz kayıt yazılmaz)
  *  4) save_product_links: bağlantılar ve video tek çağrıda, sürüme ve duruma koşullu (draft ya da
  *     unpublished). Koşul tutmazsa "başka yerde daha yeni kaydedilmiş" (yayındaki ürün buraya
  *     gelmez: ekran revizyon notunu gösterir · AC-1.2.2-06)

@@ -7,7 +7,7 @@ import { Button, buttonClass } from "@/shared/ui/Button";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
 import { Notice } from "@/shared/ui/Notice";
 import { TextField } from "@/shared/ui/TextField";
-import { groupByUnit } from "@/shared/units/units";
+import { groupByUnit, requiresPlatform } from "@/shared/units/units";
 import form from "@/shared/ui/form.module.css";
 import ui from "@/shared/ui/layout.module.css";
 import { evaluatePastProductPublishChecklist } from "../checklist";
@@ -26,7 +26,8 @@ const INITIAL: PastProductFormState = {};
 /**
  * Geçmiş Dönem Ürünü Ekle formu (T-086 · US-6.1.1).
  * Taslakta yalnız ad zorunlu; yayımlamada ad, özet, açıklama (300 alt sınırı yok), kategori,
- * platform (tek seçim), kaynak, sayfa adresi, dönem ve ekip zorunlu.
+ * platform (tek seçim), kaynak, sayfa adresi, dönem ve ekip zorunlu. Platform yalnız kategorinin
+ * birimi Yazılım ise görünür ve zorunludur (T-157); gizliyken kayıtlı değer gizli alanla korunur.
  */
 export function PastProductForm({
   options,
@@ -59,19 +60,24 @@ export function PastProductForm({
   const [maturity, setMaturity] = useState(seed?.maturity ?? "");
 
   const selectedMaturity = options.maturity_levels.find((m) => m.code === maturity);
+  const unit = options.categories.find((c) => c.code === category)?.unit ?? null;
+  const showPlatform = requiresPlatform(unit);
 
-  const checklist = evaluatePastProductPublishChecklist({
-    name,
-    summary: summary || null,
-    description: description || null,
-    category: category || null,
-    platform: platform || null,
-    source: source || null,
-    slug: slug || null,
-    sprint_id: source === "sprint_case" && sprintId ? Number(sprintId) : null,
-    period_id: periodId || null,
-    team_id: teamId || null,
-  });
+  const checklist = evaluatePastProductPublishChecklist(
+    {
+      name,
+      summary: summary || null,
+      description: description || null,
+      category: category || null,
+      platform: platform || null,
+      source: source || null,
+      slug: slug || null,
+      sprint_id: source === "sprint_case" && sprintId ? Number(sprintId) : null,
+      period_id: periodId || null,
+      team_id: teamId || null,
+    },
+    unit,
+  );
 
   function handleNameBlur() {
     if (!checkSimilar) return;
@@ -254,29 +260,32 @@ export function PastProductForm({
             ) : null}
           </div>
 
-          <div
-            className={form.field}
-            data-invalid={state.fieldErrors?.platform ? "true" : undefined}
-          >
-            <label htmlFor="past-platform">Platform</label>
-            <select
-              id="past-platform"
-              name="platform"
-              value={platform}
-              onChange={(e) => setPlatform(e.target.value)}
-              aria-invalid={state.fieldErrors?.platform ? true : undefined}
+          {showPlatform ? null : <input type="hidden" name="platform" value={platform} />}
+          {showPlatform ? (
+            <div
+              className={form.field}
+              data-invalid={state.fieldErrors?.platform ? "true" : undefined}
             >
-              <option value="">Platform seçin</option>
-              {options.platforms.map((pl) => (
-                <option key={pl.code} value={pl.code}>
-                  {pl.label}
-                </option>
-              ))}
-            </select>
-            {state.fieldErrors?.platform ? (
-              <p className={form.error}>{state.fieldErrors.platform}</p>
-            ) : null}
-          </div>
+              <label htmlFor="past-platform">Platform</label>
+              <select
+                id="past-platform"
+                name="platform"
+                value={platform}
+                onChange={(e) => setPlatform(e.target.value)}
+                aria-invalid={state.fieldErrors?.platform ? true : undefined}
+              >
+                <option value="">Platform seçin</option>
+                {options.platforms.map((pl) => (
+                  <option key={pl.code} value={pl.code}>
+                    {pl.label}
+                  </option>
+                ))}
+              </select>
+              {state.fieldErrors?.platform ? (
+                <p className={form.error}>{state.fieldErrors.platform}</p>
+              ) : null}
+            </div>
+          ) : null}
         </div>
 
         <div className={form.pair}>

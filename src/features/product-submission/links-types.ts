@@ -33,7 +33,7 @@ export type ProductLinkInput = Pick<ProductLink, "link_type" | "title" | "url">;
 /** Bağlantı ekranının doğrulanmış verisi: her türden en fazla 1 bağlantı ve isteğe bağlı video. */
 export type ProductLinksDraft = {
   links: ProductLinkInput[];
-  /** Normalize edilmiş YouTube ya da Loom adresi; yoksa `null` (AC-1.2.2-04). */
+  /** Normalize edilmiş YouTube, Loom ya da Vimeo adresi; yoksa `null` (AC-1.2.2-04). */
   video_url: string | null;
 };
 

@@ -76,7 +76,7 @@ describe("ProductLinksForm", () => {
       expect(group(label).getByLabelText("Başlık")).toBeInTheDocument();
       expect(group(label).getByLabelText("Adres")).toBeInTheDocument();
     }
-    expect(screen.getByLabelText("YouTube ya da Loom bağlantısı")).toBeInTheDocument();
+    expect(screen.getByLabelText("YouTube, Loom ya da Vimeo bağlantısı")).toBeInTheDocument();
   });
 
   it("kayıtlı değerleri ve kontrol durumunu gösterir", () => {
@@ -85,7 +85,7 @@ describe("ProductLinksForm", () => {
     expect(screen.getByRole("status", { name: "Canlı Demo kontrol durumu" })).toHaveTextContent(
       /Hatalı: bağlantıya erişilemedi/,
     );
-    expect(screen.getByLabelText("YouTube ya da Loom bağlantısı")).toHaveValue(
+    expect(screen.getByLabelText("YouTube, Loom ya da Vimeo bağlantısı")).toHaveValue(
       "https://youtu.be/x",
     );
   });
@@ -203,11 +203,11 @@ describe("ProductLinksForm", () => {
   it("geçersiz videoda uyarır (AC-1.2.2-04)", async () => {
     renderForm();
     await userEvent.type(
-      screen.getByLabelText("YouTube ya da Loom bağlantısı"),
-      "https://vimeo.com/1",
+      screen.getByLabelText("YouTube, Loom ya da Vimeo bağlantısı"),
+      "https://www.dailymotion.com/video/x7tgad0",
     );
     await userEvent.click(screen.getByRole("button", { name: "Bağlantıları kaydet" }));
-    expect(screen.getByText(/yalnızca YouTube ya da Loom/)).toBeInTheDocument();
+    expect(screen.getByText(/yalnızca YouTube, Loom ya da Vimeo/)).toBeInTheDocument();
     expect(saveProductLinks).not.toHaveBeenCalled();
   });
 });

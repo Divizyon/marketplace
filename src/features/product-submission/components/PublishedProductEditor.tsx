@@ -4,6 +4,8 @@ import { ErrorMessage } from "@/shared/ui/ErrorMessage";
 import layout from "@/shared/ui/layout.module.css";
 import { Notice } from "@/shared/ui/Notice";
 import { listRevisionImageViews } from "../image-queries";
+import { categoryUnit } from "@/shared/units/units";
+import { parseVideoUrl } from "../links-schemas";
 import { getProductPeriod, hasLiveEligibleLink, listProductFormOptions } from "../queries";
 import {
   saveRevision,
@@ -105,6 +107,10 @@ export async function PublishedProductEditor({ productId }: { productId: string 
         options={options.data.maturity_levels}
         maturity={product.maturity}
         hasLiveEligibleLink={links.data}
+        hasValidVideo={
+          product.values.video_url !== null && parseVideoUrl(product.values.video_url) !== null
+        }
+        unit={categoryUnit(options.data.categories, product.values.category)}
         action={setPublishedMaturity}
       />
 
