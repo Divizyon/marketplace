@@ -1,12 +1,21 @@
+import { ThumbsUp } from "lucide-react";
 import Link from "next/link";
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { AppIcon } from "@/shared/product-card/AppIcon";
 import { formatDate } from "@/shared/format";
 import type { CatalogProduct, ChartKey } from "../catalog";
 import styles from "./TopChart.module.css";
 
 /** Satırın ikinci bilgisi: listenin neye göre sıralandığı. */
-function detail(product: CatalogProduct, chart: ChartKey) {
+function detail(product: CatalogProduct, chart: ChartKey): ReactNode {
+  if (chart === "begenilen") {
+    return (
+      <>
+        <ThumbsUp size={12} strokeWidth={2.4} className={styles.detail_icon} aria-hidden />
+        {product.likes} beğeni
+      </>
+    );
+  }
   if (chart === "bakilan") return `Son 30 günde ${product.views30d} görüntülenme`;
   if (chart === "secilen") return `${product.collectionCount} koleksiyonda`;
   const date = chart === "guncel" ? product.updatedAt : product.publishedAt;

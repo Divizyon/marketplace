@@ -125,6 +125,18 @@ describe("SidebarNav", () => {
     expect(vitrin).not.toHaveAttribute("data-hovered");
   });
 
+  it("Listeler'de 'En çok beğenilenler' 'En çok bakılanlar'ın hemen altındadır (T-152)", () => {
+    useSearchParams.mockReturnValue(new URLSearchParams("chart=begenilen"));
+    usePathname.mockReturnValue("/top");
+    render(<SidebarNav />);
+
+    const liked = screen.getByRole("link", { name: "En çok beğenilenler" });
+    expect(liked).toHaveAttribute("href", "/top?chart=begenilen");
+    expect(liked).toHaveAttribute("aria-current", "page");
+    const viewed = screen.getByRole("link", { name: "En çok bakılanlar" });
+    expect(viewed.closest("li")?.nextElementSibling).toBe(liked.closest("li"));
+  });
+
   describe("kişisel listeler (T-153)", () => {
     const labels = () => screen.getAllByRole("link").map((link) => link.textContent);
 

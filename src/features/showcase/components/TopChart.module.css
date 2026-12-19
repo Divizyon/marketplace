@@ -231,6 +231,11 @@
   font-size: var(--text-caption);
   font-variant-numeric: tabular-nums;
 }
+/* "En çok beğenilenler": sayının önündeki küçük başparmak (T-152). */
+.detail_icon {
+  margin-right: 3px;
+  vertical-align: -1px;
+}
 
 .get {
   flex: none;

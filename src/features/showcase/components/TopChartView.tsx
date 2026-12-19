@@ -12,6 +12,7 @@ const SHORT: Record<ChartKey, string> = {
   secilen: "Gözde",
   guncel: "Güncel",
   bakilan: "Bakılan",
+  begenilen: "Beğeni",
 };
 
 const CHART_OPTIONS = (Object.keys(CHARTS) as ChartKey[]).map((key) => ({
@@ -27,6 +28,8 @@ export const CHART_LEADS: Record<ChartKey, string> = {
   guncel: "Ekiplerin en son güncellediği ürünler.",
   bakilan:
     "Son 30 günde en çok görüntülenen ürünler. Bir vitrin önerisidir, puan ya da ödül değildir.",
+  begenilen:
+    "Giriş yapan katılımcıların en çok beğendiği ürünler. Bir vitrin önerisidir, puan ya da ödül değildir.",
 };
 
 /** Seçilen liste için kontroller + sıra ya da boş durum. Sayfa ve önizleme ortak kullanır. */
@@ -64,7 +67,9 @@ export function TopChartView({
               ? "Ürünler herkese açık bir koleksiyona eklendikçe burada sıralanır."
               : chart === "bakilan"
                 ? "Ürün sayfaları görüntülendikçe burada sıralanır."
-                : "Bu kategoride vitrinde yayında ürün bulunmuyor."}
+                : chart === "begenilen"
+                  ? "Ürünler beğenildikçe burada sıralanır."
+                  : "Bu kategoride vitrinde yayında ürün bulunmuyor."}
           </p>
           {category ? (
             <Link

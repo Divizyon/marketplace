@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ThumbsUp } from "lucide-react";
 import type { ReactNode } from "react";
 import { MATURITY_LABELS, type Maturity } from "@/shared/product-status";
 import { AppIcon } from "./AppIcon";
@@ -44,6 +45,7 @@ export function ProductCard({
   categoryHref,
   period,
   iconTransitionName,
+  likes,
 }: {
   product: ProductCardData;
   overlay?: ReactNode;
@@ -53,6 +55,11 @@ export function ProductCard({
   period?: ProductCardPeriod | null;
   /** İkonun ürün sayfasındaki ikona dönüşmesi için ortak geçiş adı. */
   iconTransitionName?: string;
+  /**
+   * Beğeni sayısı (T-152): meta satırının sonunda küçük başparmak + sayı; 0 ya da verilmezse çizilmez.
+   * Bu PR'da kartlara veri verilmiyor; takip işi koleksiyon, ekip ve profil kartları.
+   */
+  likes?: number;
 }) {
   const platformList =
     product.platforms && product.platforms.length > 0
@@ -64,7 +71,10 @@ export function ProductCard({
   // Kategori zaten platformu söylüyorsa ("web" / "Web") ikinci kez yazılmaz.
   const showPlatform =
     platformText !== "" && platformText.toLowerCase() !== product.category.trim().toLowerCase();
-  const hasMeta = Boolean(product.category || product.maturity || period || showPlatform);
+  const showLikes = typeof likes === "number" && likes > 0;
+  const hasMeta = Boolean(
+    product.category || product.maturity || period || showPlatform || showLikes,
+  );
 
   return (
     <div className={styles.card} data-card="">
@@ -119,6 +129,13 @@ export function ProductCard({
               <span className={styles.plain} title={`Platform: ${platformText}`}>
                 <span className="visually_hidden">Platform: </span>
                 {platformText}
+              </span>
+            ) : null}
+            {showLikes ? (
+              <span className={styles.likes} data-card-likes="">
+                <ThumbsUp size={12} strokeWidth={2.4} aria-hidden />
+                <span aria-hidden>{likes}</span>
+                <span className="visually_hidden">{likes} beğeni</span>
               </span>
             ) : null}
           </p>

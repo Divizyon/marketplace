@@ -3,6 +3,7 @@ import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { MATURITY_LABELS, type Maturity } from "@/shared/product-status";
 import { fail, ok, type Result } from "@/shared/result";
+import { listLikeCounts } from "./likes";
 import { listPublicCoverUrls, listShowcaseCategories } from "./queries";
 import type { ShowcaseProduct } from "./types";
 
@@ -21,6 +22,8 @@ export type CatalogProduct = ShowcaseProduct & {
   collectionCount: number;
   /** Son 30 günün görüntülenmesi; sayaç okunamazsa 0. Vitrin önerisidir, ödül ya da puan değil. */
   views30d: number;
+  /** Beğeni sayısı (`public_product_likes`, T-152); okunamazsa 0. */
+  likes: number;
 };
 
 export type Catalog = {
@@ -43,7 +46,7 @@ type Row = {
 export const loadCatalog = cache(async (): Promise<Result<Catalog>> => {
   const supabase = await createClient();
   const db = supabase.schema("marketplace");
-  const [products, memberships, views, categories] = await Promise.all([
+  const [products, memberships, views, categories, likeCounts] = await Promise.all([
     db
       .from("public_products")
       .select("id, slug, name, summary, category, maturity, published_at, updated_at, team_slug")
@@ -56,6 +59,8 @@ export const loadCatalog = cache(async (): Promise<Result<Catalog>> => {
       .limit(ROW_LIMIT),
     db.from("public_product_views_30d").select("product_id, views_30d").limit(ROW_LIMIT),
     listShowcaseCategories(),
+    // Beğeni okunamazsa yalnız "En çok beğenilenler" boş kalır; sayfa çalışır.
+    listLikeCounts(ROW_LIMIT),
   ]);
 
   if (products.error) {
@@ -94,6 +99,7 @@ export const loadCatalog = cache(async (): Promise<Result<Catalog>> => {
             teamSlug: p.team_slug,
             collectionCount: inCollections.get(p.id) ?? 0,
             views30d: viewCounts.get(p.id) ?? 0,
+            likes: likeCounts.get(p.id) ?? 0,
           },
         ]
       : [],
@@ -120,6 +126,7 @@ export const CHARTS = {
   secilen: "Koleksiyonların gözdesi",
   guncel: "Son güncellenenler",
   bakilan: "En çok bakılanlar",
+  begenilen: "En çok beğenilenler",
 } as const;
 export type ChartKey = keyof typeof CHARTS;
 export const CHART_SIZE = 20;
@@ -142,13 +149,15 @@ export function rankChart(
   const sorted =
     chart === "bakilan"
       ? pool.filter((p) => p.views30d > 0).sort((a, b) => b.views30d - a.views30d || byNewest(a, b))
-      : chart === "secilen"
-        ? pool
-            .filter((p) => p.collectionCount > 0)
-            .sort((a, b) => b.collectionCount - a.collectionCount || byNewest(a, b))
-        : chart === "guncel"
-          ? pool.sort((a, b) => time(b.updatedAt) - time(a.updatedAt) || byNewest(a, b))
-          : pool.sort(byNewest);
+      : chart === "begenilen"
+        ? pool.filter((p) => p.likes > 0).sort((a, b) => b.likes - a.likes || byNewest(a, b))
+        : chart === "secilen"
+          ? pool
+              .filter((p) => p.collectionCount > 0)
+              .sort((a, b) => b.collectionCount - a.collectionCount || byNewest(a, b))
+          : chart === "guncel"
+            ? pool.sort((a, b) => time(b.updatedAt) - time(a.updatedAt) || byNewest(a, b))
+            : pool.sort(byNewest);
   return sorted.slice(0, CHART_SIZE);
 }
 

@@ -1,0 +1,11 @@
+/* SaveButton ile aynı kalıp: basılı durumda amber metin (DESIGN.md · Düğme). */
+.like[aria-pressed="true"] {
+  color: var(--color-accent-text);
+}
+.icon {
+  display: inline-flex;
+}
+/* Hata kutusu paylaş satırının altına tam genişlikte iner. */
+.error {
+  flex-basis: 100%;
+}

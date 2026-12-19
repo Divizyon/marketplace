@@ -118,4 +118,19 @@ describe("ProductCard (shared)", () => {
     const { container } = render(<ProductCard product={product} />);
     expect(container.querySelector("[data-card-period]")).toBeNull();
   });
+
+  it("beğeni sayısını meta satırının sonunda, ekran okuyucuya 'N beğeni' olarak gösterir (T-152)", () => {
+    const { container } = render(<ProductCard product={product} likes={12} />);
+    const likes = container.querySelector("[data-card-likes]");
+    expect(likes).not.toBeNull();
+    expect(likes?.parentElement?.lastElementChild).toBe(likes);
+    expect(screen.getByText("12 beğeni")).toHaveClass("visually_hidden");
+  });
+
+  it("beğeni 0 ya da verilmezse sayı çizilmez (T-152)", () => {
+    const { container, rerender } = render(<ProductCard product={product} likes={0} />);
+    expect(container.querySelector("[data-card-likes]")).toBeNull();
+    rerender(<ProductCard product={product} />);
+    expect(container.querySelector("[data-card-likes]")).toBeNull();
+  });
 });

@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 vi.mock("./queries", () => ({ listPublicCoverUrls: vi.fn(), listShowcaseCategories: vi.fn() }));
+vi.mock("./likes", () => ({ listLikeCounts: vi.fn() }));
 
 const { CHART_SIZE, computeStats, isChartKey, rankChart } = await import("./catalog");
 type CatalogProduct = import("./catalog").CatalogProduct;
@@ -19,6 +20,7 @@ function product(over: Partial<CatalogProduct> & { name: string }): CatalogProdu
     teamSlug: "squad-1",
     collectionCount: 0,
     views30d: 0,
+    likes: 0,
     ...over,
   };
 }
@@ -63,6 +65,16 @@ describe("rankChart", () => {
     expect(rankChart(viewed, "bakilan").map((p) => p.name)).toEqual(["Bal", "Ada"]);
   });
 
+  it("En çok beğenilenler: beğeni sayısına göre, eşitlikte yeni yayımlanan önce; beğenisiz listelenmez (T-152)", () => {
+    const liked = [
+      product({ name: "Ada", likes: 4, publishedAt: "2026-03-01T00:00:00Z" }),
+      product({ name: "Bal", likes: 7 }),
+      product({ name: "Can", likes: 4, publishedAt: "2026-05-01T00:00:00Z" }),
+      product({ name: "Dal" }),
+    ];
+    expect(rankChart(liked, "begenilen").map((p) => p.name)).toEqual(["Bal", "Can", "Ada"]);
+  });
+
   it("Son güncellenenler: güncelleme tarihine göre", () => {
     expect(rankChart(list, "guncel").map((p) => p.name)).toEqual(["Ada", "Can", "Bal", "Dal"]);
   });
@@ -81,8 +93,10 @@ describe("rankChart", () => {
 
   it("adresten gelen liste adı doğrulanır", () => {
     expect(
-      ["yeni", "secilen", "guncel", "bakilan", "toString", "", undefined].map(isChartKey),
-    ).toEqual([true, true, true, true, false, false, false]);
+      ["yeni", "secilen", "guncel", "bakilan", "begenilen", "toString", "", undefined].map(
+        isChartKey,
+      ),
+    ).toEqual([true, true, true, true, true, false, false, false]);
   });
 });
 
