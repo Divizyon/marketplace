@@ -5,6 +5,7 @@ import { ChartShelves, NewestHero } from "@/features/showcase/components/ChartSh
 import { PersonalShelves } from "@/features/showcase/components/PersonalShelves";
 import { ProductGrid } from "@/features/showcase/components/ProductGrid";
 import { ShowcaseTitle } from "@/features/showcase/components/ShowcaseTitle";
+import { SignedInOnly } from "@/app/_components/session";
 import styles from "./page.module.css";
 
 type Props = { searchParams: Promise<{ [key: string]: string | string[] | undefined }> };
@@ -77,7 +78,12 @@ function ShowcaseContent({ searchParams }: Props) {
               </Suspense>
             }
           >
-            <PersonalShelves />
+            {/* Kişisel raflar yalnız girişte (T-153). */}
+            <Suspense fallback={null}>
+              <SignedInOnly>
+                <PersonalShelves />
+              </SignedInOnly>
+            </Suspense>
             <Suspense fallback={null}>
               <ChartShelves />
             </Suspense>

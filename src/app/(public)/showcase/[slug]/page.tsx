@@ -14,6 +14,7 @@ import { ShowcaseProductDetail } from "@/features/showcase/components/ShowcasePr
 import { getPublicProductBySlug } from "@/features/showcase/queries";
 import { LoadingBlock } from "@/shared/ui/LoadingBlock";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
+import { isSignedIn } from "@/app/_components/session";
 
 type Params = { params: Promise<{ slug: string }> };
 type PageProps = Params & { searchParams: Promise<{ selection?: string | string[] }> };
@@ -54,9 +55,10 @@ export default function ProductPage({ params, searchParams }: PageProps) {
 async function ProductContent({ params, searchParams }: PageProps) {
   const { slug } = await params;
   const { selection: selection_id } = await searchParams;
-  const [result, selection] = await Promise.all([
+  const [result, selection, signedIn] = await Promise.all([
     getPublicProductBySlug(slug),
     typeof selection_id === "string" ? get_return_selection(selection_id) : null,
+    isSignedIn(),
   ]);
 
   if (!result.ok) return <ErrorMessage message={result.error} />;
@@ -73,6 +75,7 @@ async function ProductContent({ params, searchParams }: PageProps) {
             partnerId={result.data.partnerId}
             videoUrl={result.data.videoUrl}
             supportEmail={result.data.supportEmail}
+            signedIn={signedIn}
             tags={
               <Suspense fallback={null}>
                 <ProductCollectionTags product_id={result.data.productId} />
