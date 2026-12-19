@@ -6,6 +6,7 @@ import {
   CategoryDirectory,
   CategoryDirectorySkeleton,
 } from "@/features/showcase/components/CategoryDirectory";
+import { UnitBar } from "@/features/showcase/components/UnitBar";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
 
 export const metadata: Metadata = {
@@ -20,6 +21,9 @@ export default function CategoriesPage() {
       <header className={page.header}>
         <h1>Kategoriler</h1>
         <p className={page.lead}>Bir kategori seç, vitrin yalnız o alandaki ürünleri göstersin.</p>
+        <Suspense fallback={null}>
+          <UnitBar />
+        </Suspense>
       </header>
       <Suspense fallback={<CategoryDirectorySkeleton />}>
         <Content />

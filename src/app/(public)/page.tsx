@@ -5,6 +5,7 @@ import { ChartShelves, NewestHero } from "@/features/showcase/components/ChartSh
 import { PersonalShelves } from "@/features/showcase/components/PersonalShelves";
 import { ProductGrid } from "@/features/showcase/components/ProductGrid";
 import { ShowcaseTitle } from "@/features/showcase/components/ShowcaseTitle";
+import { UnitBar } from "@/features/showcase/components/UnitBar";
 import { SignedInOnly } from "@/app/_components/session";
 import styles from "./page.module.css";
 
@@ -19,6 +20,10 @@ export default function ShowcasePage({ searchParams }: Props) {
   return (
     <div className={styles.page}>
       <ShowcaseTitle />
+      {/* Mobil birim seçimi (T-145); masaüstünde kenar çubuğunda. */}
+      <Suspense fallback={null}>
+        <UnitBar />
+      </Suspense>
       {/* Betik çalışmadığında React akışla gelen vitrin içeriğini kendi taşıyamaz. */}
       <noscript>
         <style>{`

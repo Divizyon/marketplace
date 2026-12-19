@@ -16,6 +16,8 @@ import {
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent } from "react";
+import { useSelectedUnit } from "@/shared/units/use-selected-unit";
+import { ALL_UNITS, UNITS, unitHref, type UnitCode } from "@/shared/units/units";
 import styles from "./SidebarNav.module.css";
 
 const under = (base: string) => (p: string) => p === base || p.startsWith(`${base}/`);
@@ -24,7 +26,8 @@ const chart = (key: string) => (p: string, q: URLSearchParams) =>
   p === "/top" && (q.get("chart") ?? "yeni") === key;
 
 const LINKS = [
-  { href: "/", label: "Vitrin", Icon: Store, match: (p: string) => p === "/" },
+  // "Keşfet" başlığı Vitrin'in üstünde, Birimler grubunun altında durur (T-145).
+  { href: "/", label: "Vitrin", Icon: Store, match: (p: string) => p === "/", group: "Keşfet" },
   { href: "/categories", label: "Kategoriler", Icon: Shapes, match: under("/categories") },
   { href: "/collections", label: "Koleksiyonlar", Icon: LibraryBig, match: under("/collections") },
   { href: "/stats", label: "İstatistikler", Icon: ChartNoAxesColumn, match: under("/stats") },
@@ -34,7 +37,7 @@ const LINKS = [
     Icon: Sparkles,
     match: chart("yeni"),
     // Bu satırdan itibaren satırlar "Listeler" başlığı altında durur.
-    group: true,
+    group: "Listeler",
   },
   { href: "/top?chart=bakilan", label: "En çok bakılanlar", Icon: Eye, match: chart("bakilan") },
   {
@@ -75,24 +78,80 @@ const LINKS = [
   label: string;
   Icon: typeof Store;
   match: (p: string, q: URLSearchParams) => boolean;
-  group?: boolean;
+  /** Satırın üstündeki küçük grup başlığı. */
+  group?: string;
   personal?: boolean;
 }[];
 
 type NavLink = (typeof LINKS)[number];
 
-/** Oturum açık mı; kişisel liste satırları yalnız o zaman görünür. Oturumu çağıran (sunucu) okur. */
-export type SidebarNavProps = { signedIn?: boolean };
+/** Menü satırı: sayfa bağlantısı ya da birim seçimi (birim satırı `unit` taşır). */
+type NavRow = {
+  id: string;
+  href: string;
+  label: string;
+  Icon: typeof Store;
+  group?: string;
+  unit?: UnitCode | "all";
+};
 
-/** Görünen satırlar. Satır sayısı değişse de "Listeler" başlığı `group` satırına bağlı kalır. */
+/**
+ * Oturum açık mı; kişisel liste satırları yalnız o zaman görünür. `unit`: sunucunun çerezden
+ * okuduğu birim (ilk çizim). Oturumu ve çerezi çağıran (sunucu) okur.
+ */
+export type SidebarNavProps = { signedIn?: boolean; unit?: UnitCode | null };
+
+/** Görünen sayfa satırları. Satır sayısı değişse de grup başlıkları kendi satırına bağlı kalır. */
 function visibleLinks({ signedIn = false }: SidebarNavProps): NavLink[] {
   return LINKS.filter((link) => !("personal" in link) || signedIn);
 }
 
-function GroupTitle({ link }: { link: NavLink }) {
-  return "group" in link && link.group ? (
-    <li key="lists" className={styles.group} aria-hidden>
-      Listeler
+/**
+ * Birimler grubu (T-145): Tümü + birimler, ana bağlantıların üstünde. Bağlantı süzülen sayfada
+ * kalır, başka sayfadan vitrine gider (`unitHref`).
+ */
+function unitRows(pathname: string, params: URLSearchParams | null): NavRow[] {
+  return [
+    {
+      id: "unit-all",
+      href: unitHref(pathname, params, null),
+      label: ALL_UNITS.label,
+      Icon: ALL_UNITS.Icon,
+      group: "Birimler",
+      unit: "all",
+    },
+    ...UNITS.map(({ code, label, Icon }) => ({
+      id: `unit-${code}`,
+      href: unitHref(pathname, params, code),
+      label,
+      Icon,
+      unit: code,
+    })),
+  ];
+}
+
+function rows(props: SidebarNavProps, pathname: string, params: URLSearchParams | null): NavRow[] {
+  return [
+    ...unitRows(pathname, params),
+    ...visibleLinks(props).map(({ href, label, Icon, ...rest }) => ({
+      id: href,
+      href,
+      label,
+      Icon,
+      group: "group" in rest ? rest.group : undefined,
+    })),
+  ];
+}
+
+function GroupTitle({ row, first }: { row: NavRow; first: boolean }) {
+  return row.group ? (
+    <li
+      key={`group-${row.group}`}
+      className={styles.group}
+      data-first={first || undefined}
+      aria-hidden
+    >
+      {row.group}
     </li>
   ) : null;
 }
@@ -146,12 +205,12 @@ function Row({
   current,
   hovered,
   offset,
-}: NavLink & { current: boolean; hovered: boolean; offset: WheelOffset }) {
+}: NavRow & { current: "page" | "true" | undefined; hovered: boolean; offset: WheelOffset }) {
   return (
     <Link
       href={href}
       className={styles.link}
-      aria-current={current ? "page" : undefined}
+      aria-current={current}
       data-hovered={hovered || undefined}
     >
       <span className={styles.dot} data-on={offset.dot || undefined} aria-hidden />
@@ -173,13 +232,19 @@ const REST: WheelOffset = { dx: 0, dy: 0, scale: 1, squeeze: 1, dot: false };
  * (kenarda titreme olmaz). Seçili zemin tek parçadır ve satırdan satıra kayar; içerik anında değişir.
  */
 export function SidebarNav(props: SidebarNavProps) {
-  const links = visibleLinks(props);
   const pathname = usePathname();
   const params = useSearchParams();
+  const links = rows(props, pathname, params);
+  const pages = visibleLinks(props);
+  const unit = useSelectedUnit(props.unit ?? null);
   const filtered = pathname === "/" && params.has("category");
-  const selected = links.findIndex(
+  // Sayfa seçimi (kayan zemin) birim satırlarından sonra sayılır; birim seçimi ayrı, sabit zemindir.
+  const page = pages.findIndex(
     ({ href, match }) => match(pathname, params) && !(href === "/" && filtered),
   );
+  const selected = page < 0 ? -1 : page + links.length - pages.length;
+  const unitCurrent = (row: NavRow) =>
+    row.unit !== undefined && row.unit === (unit ?? "all") ? ("true" as const) : undefined;
   const [hovered, setHovered] = useState(-1);
   const listRef = useRef<HTMLUListElement>(null);
   const [box, setBox] = useState<{ H: number; W: number; tops: number[] } | null>(null);
@@ -228,11 +293,11 @@ export function SidebarNav(props: SidebarNavProps) {
         </li>
       ) : null}
       {links.map((link, i) => [
-        <GroupTitle key="lists" link={link} />,
-        <li key={link.href} onPointerEnter={enter(i)}>
+        <GroupTitle key={`group-${link.id}`} row={link} first={i === 0} />,
+        <li key={link.id} onPointerEnter={enter(i)}>
           <Row
             {...link}
-            current={i === selected}
+            current={i === selected ? "page" : unitCurrent(link)}
             hovered={i === hovered && i !== selected}
             offset={offsets[i]}
           />
@@ -245,10 +310,15 @@ export function SidebarNav(props: SidebarNavProps) {
 export function SidebarNavFallback(props: SidebarNavProps) {
   return (
     <ul className={styles.list}>
-      {visibleLinks(props).map((link) => [
-        <GroupTitle key="lists" link={link} />,
-        <li key={link.href}>
-          <Row {...link} current={false} hovered={false} offset={REST} />
+      {rows(props, "/", null).map((link, i) => [
+        <GroupTitle key={`group-${link.id}`} row={link} first={i === 0} />,
+        <li key={link.id}>
+          <Row
+            {...link}
+            current={link.unit === (props.unit ?? "all") ? "true" : undefined}
+            hovered={false}
+            offset={REST}
+          />
         </li>,
       ])}
     </ul>

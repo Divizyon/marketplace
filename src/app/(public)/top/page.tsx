@@ -11,6 +11,7 @@ import {
 import page from "@/features/showcase/components/CatalogPage.module.css";
 import { TopChartSkeleton } from "@/features/showcase/components/TopChart";
 import { CHART_LEADS, TopChartView } from "@/features/showcase/components/TopChartView";
+import { UnitBar } from "@/features/showcase/components/UnitBar";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
 
 export const metadata: Metadata = {
@@ -48,6 +49,9 @@ export default function TopPage({ searchParams }: { searchParams: SearchParams }
           }
         >
           <Lead searchParams={searchParams} />
+        </Suspense>
+        <Suspense fallback={null}>
+          <UnitBar />
         </Suspense>
       </header>
       <Suspense fallback={<TopChartSkeleton />}>
