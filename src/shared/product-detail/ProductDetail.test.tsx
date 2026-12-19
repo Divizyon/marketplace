@@ -107,6 +107,14 @@ describe("ProductDetail", () => {
     expect(screen.getAllByText("Belgeler")).toHaveLength(1);
   });
 
+  it("Vimeo videosunu sayfa içinde oynatır (T-157)", () => {
+    render(<ProductDetail product={base} video_url="https://vimeo.com/123456" />);
+    expect(screen.getByTitle("Örnek Ürün tanıtım videosu")).toHaveAttribute(
+      "src",
+      "https://player.vimeo.com/video/123456?dnt=1",
+    );
+  });
+
   it("Loom videosunu sayfa içinde oynatır (AC-3.2.1-02)", () => {
     render(
       <ProductDetail product={base} video_url="https://www.loom.com/share/0123456789abcdef" />,
@@ -119,7 +127,11 @@ describe("ProductDetail", () => {
 
   it("YouTube/Loom kuralına uymayan videoyu ve boş e-postayı çizmez (AC-3.2.1-04)", () => {
     const { container } = render(
-      <ProductDetail product={base} video_url="https://vimeo.com/123456" support_email="   " />,
+      <ProductDetail
+        product={base}
+        video_url="https://www.dailymotion.com/video/x7tgad0"
+        support_email="   "
+      />,
     );
     expect(screen.queryByText("Tanıtım videosu")).not.toBeInTheDocument();
     expect(screen.queryByText("Destek")).not.toBeInTheDocument();

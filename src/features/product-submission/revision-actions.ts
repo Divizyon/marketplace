@@ -31,12 +31,15 @@ import type { MaturityActionState, RevisionActionState } from "./revision-types"
 import {
   isMaturityAllowed,
   MATURITY_LIVE_LOCKED_ERROR,
+  maturityLiveLockedError,
   parseProductForSubmission,
   SPRINT_INVALID_ERROR,
   SPRINT_REQUIRED_ERROR,
   sprintViolation,
   toAllowedCodes,
+  unitForCategory,
 } from "./schemas";
+import { parseVideoUrl } from "./links-schemas";
 
 // "use server" dosyası yalnızca async fonksiyon dışa açabilir; mesajlar bu yüzden yerel.
 // Çakışma mesajları AC-1.1.5-06: ne olduğu, üzerine yazılmadığı ve ne yapılacağı söylenir.
@@ -273,7 +276,8 @@ export async function withdrawRevision(_prev: FormState, formData: FormData): Pr
 /**
  * Yayındaki ürünün olgunluk seviyesi: incelemesiz, anında yansır (US-1.4.1). Sabit liste
  * `maturity_levels`'tan; "Yayında" yalnızca üründe canlı demo, App Store ya da Google Play
- * bağlantısı varsa (AC-1.4.1-02). Boş seçim seviyeyi kaldırır (olgunluk isteğe bağlı). Revizyona girmez.
+ * bağlantısı varsa (AC-1.4.1-02); Yeni Medya ve Animasyon'da yayındaki geçerli tanıtım videosu da
+ * yeter (T-157, birim yayındaki kategoriden). Boş seçim seviyeyi kaldırır (olgunluk isteğe bağlı). Revizyona girmez.
  * Ürünün `updated_at`'ine koşullu (Ö-2, Tech Lead): başka biri ürünü daha yeni kaydettiyse üzerine
  * yazılmaz, çakışma mesajı döner. Başarıda ürünün yeni `updated_at`'i döner; form onu taşır.
  */
@@ -306,8 +310,15 @@ export async function setPublishedMaturity(
 
     const links = await hasLiveEligibleLink(productId);
     if (!links.ok) return { error: links.error };
-    if (!isMaturityAllowed(maturity, { hasLiveEligibleLink: links.data })) {
-      return { fieldErrors: { maturity: MATURITY_LIVE_LOCKED_ERROR } };
+    const { category, video_url } = published.data.product.values;
+    const unit = unitForCategory(toAllowedCodes(options.data), category);
+    const context = {
+      hasLiveEligibleLink: links.data,
+      hasValidVideo: video_url !== null && parseVideoUrl(video_url) !== null,
+      unit,
+    };
+    if (!isMaturityAllowed(maturity, context)) {
+      return { fieldErrors: { maturity: maturityLiveLockedError(unit) } };
     }
   }
 

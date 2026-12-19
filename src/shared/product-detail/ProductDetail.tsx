@@ -241,7 +241,7 @@ export function ProductDetail({
   const visibleImages =
     images?.flatMap((image) => (image.url ? [{ id: image.id, url: image.url }] : [])) ?? [];
   const safeLinks = links?.filter((link) => isHttpsUrl(link.url)) ?? [];
-  // Oynatıcı adresi doğrulanmış YouTube/Loom kimliğinden üretilir; uymayan video çizilmez (AC-3.2.1-02/04).
+  // Oynatıcı adresi doğrulanmış YouTube/Loom/Vimeo kimliğinden üretilir; uymayan video çizilmez (AC-3.2.1-02/04).
   const videoEmbedUrl = toVideoEmbedUrl(video_url);
   const supportEmail = support_email?.trim() || null;
   const hasActions = safeLinks.length > 0 || Boolean(actions);

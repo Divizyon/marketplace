@@ -30,6 +30,13 @@ vi.mock("./scope", () => ({
   PAST_PERIOD_SCOPE_REQUIRED_ERROR: "Bu işlem yalnızca geçmiş dönem ürünlerinde yapılabilir.",
   checkProductE6Scope: (...a: unknown[]) => checkProductE6Scope(...a),
 }));
+vi.mock("./queries", () => ({
+  loadCategoryUnits: async () =>
+    new Map<string, string | null>([
+      ["productivity", "yazilim"],
+      ["short_film", "animasyon"],
+    ]),
+}));
 vi.mock("./rpc", () => ({
   createPastPeriodProductRpc: (...a: unknown[]) => createPastPeriodProductRpc(...a),
   updatePastPeriodProductRpc: (...a: unknown[]) => updatePastPeriodProductRpc(...a),
@@ -123,6 +130,28 @@ describe("past-products actions (T-086)", () => {
       p_product_id: "p-2",
       p_expected_updated_at: "2026-12-13T10:00:00Z",
     });
+  });
+
+  it("Animasyon kategorisinde platform olmadan yayımlanır; Yazılım'da platform zorunlu (T-157)", async () => {
+    createPastPeriodProductRpc.mockResolvedValue({
+      data: [{ id: "p-3", updated_at: "2026-12-13T10:00:00Z" }],
+      error: null,
+    });
+    publishPastPeriodProductRpc.mockResolvedValue({ data: "2026-12-13T10:00:01Z", error: null });
+
+    const animation = fullForm("publish");
+    animation.set("category", "short_film");
+    animation.delete("platform");
+    expect(await createPastProductAction({}, animation)).toEqual({
+      success: true,
+      published: true,
+      created_id: "p-3",
+    });
+
+    const software = fullForm("publish");
+    software.delete("platform");
+    const state = await createPastProductAction({}, software);
+    expect(state.fieldErrors?.platform).toBeDefined();
   });
 
   it("taslak listesinden yayımlama ve silme aksiyonları çalışır", async () => {

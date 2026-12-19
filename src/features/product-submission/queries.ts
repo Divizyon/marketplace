@@ -200,6 +200,26 @@ export async function hasLiveEligibleLink(productId: string): Promise<Result<boo
 }
 
 /**
+ * Ürünün kayıtlı tanıtım videosu (`products.video_url`, T-157): Yeni Medya ve Animasyon'da bağlantı
+ * maddesini karşılar ve "Yayında" olgunluğunu açar. Oturumla çalışır (RLS); yetki kontrolü
+ * çağıranda yapılır. Okuma hatası `fail` döner: kural belirsizken video sayılmaz.
+ */
+export async function getProductVideoUrl(productId: string): Promise<Result<string | null>> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .schema("marketplace")
+    .from("products")
+    .select("video_url")
+    .eq("id", productId)
+    .maybeSingle();
+  if (error) {
+    console.error("[product-submission] getProductVideoUrl:", error.message);
+    return fail("Ürün bilgileri şu an okunamadı.");
+  }
+  return ok(data?.video_url ?? null);
+}
+
+/**
  * Formdaki salt okunur "Dönem" alanı (T-092 · US-6.3.1 · AC-6.3.1-01/02). `productId` yoksa yeni
  * ürün: bugünü içeren "Güncel Dönem" gösterilir (atama kayıtta veritabanında yapılır). Varsa
  * `products.period_id` (RLS: üye okur) ve adı `public_periods`'tan okunur. Silinmiş döneme bağlı

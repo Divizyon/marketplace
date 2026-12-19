@@ -33,7 +33,7 @@ type Props = {
   product: ProductDetailData;
   platforms: readonly string[];
   partnerId: string | null;
-  /** Tek tip YouTube/Loom adresi (`toLookup`); yoksa `null`. */
+  /** Tek tip YouTube/Loom/Vimeo adresi (`toLookup`); yoksa `null`. */
   videoUrl: string | null;
   supportEmail: string | null;
   /** Oturum açık mı: girişsizde "Kaydet" girişe yönlendirir, ürün "Son baktıkların"a yazılmaz (T-153). */

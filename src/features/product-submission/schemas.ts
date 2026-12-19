@@ -19,6 +19,7 @@ import {
   SLUG_PATTERN,
 } from "@/shared/product-rules/fields";
 import { normalizeRaw, normalizeText } from "@/shared/text";
+import { acceptsVideoAsLink } from "@/shared/units/units";
 import type {
   DraftVersion,
   MaturityContext,
@@ -96,6 +97,15 @@ export const LIVE_ELIGIBLE_LINK_TYPES = ["live_demo", "app_store", "play_store"]
 export const MATURITY_LIVE_LOCKED_ERROR =
   "“Yayında” seviyesi için üründe canlı demo, App Store ya da Google Play bağlantısı olmalı. Bağlantı ekleyin ya da başka bir seviye seçin.";
 
+/** Yeni Medya ve Animasyon'da "Yayında" kilidinin metni: tanıtım videosu da yeter (T-157). */
+export const MATURITY_LIVE_LOCKED_VIDEO_ERROR =
+  "“Yayında” seviyesi için üründe canlı demo, App Store ya da Google Play bağlantısı ya da tanıtım videosu olmalı. Bağlantı ya da video ekleyin veya başka bir seviye seçin.";
+
+/** "Yayında" kilidinin birime göre metni (T-157). */
+export function maturityLiveLockedError(unit: string | null | undefined): string {
+  return acceptsVideoAsLink(unit) ? MATURITY_LIVE_LOCKED_VIDEO_ERROR : MATURITY_LIVE_LOCKED_ERROR;
+}
+
 /**
  * Olgunluk kuralı (AC-1.4.1-02), saf fonksiyon: "Yayında" yalnızca üründe uygun bağlantı varsa
  * seçilebilir; diğer seviyeler ve boş seçim her zaman geçer. Yeni (kaydedilmemiş) üründe bağlantı
@@ -103,9 +113,11 @@ export const MATURITY_LIVE_LOCKED_ERROR =
  */
 export function isMaturityAllowed(
   maturity: string | null,
-  { hasLiveEligibleLink }: MaturityContext,
+  { hasLiveEligibleLink, hasValidVideo = false, unit }: MaturityContext,
 ): boolean {
-  return maturity !== LIVE_MATURITY || hasLiveEligibleLink;
+  return (
+    maturity !== LIVE_MATURITY || hasLiveEligibleLink || (hasValidVideo && acceptsVideoAsLink(unit))
+  );
 }
 
 export type Validation<T> = { ok: true; data: T } | { ok: false; fieldErrors: ProductFieldErrors };
@@ -120,7 +132,17 @@ export type AllowedCodes = {
   maturity: readonly string[];
   /** Başlamış sprint kimlikleri; `null` liste okunamadı (yalnız biçim aranır, kural DB'de). */
   sprint_id: readonly number[] | null;
+  /**
+   * Kategori kodu → birim (`categories.unit`, T-157): platform zorunluluğu ve "Yayında" kuralı
+   * seçilen kategorinin birimine göredir. Verilmezse ya da birim yoksa Yazılım sayılır.
+   */
+  categoryUnits?: Readonly<Record<string, string | null>>;
 };
+
+/** Seçilen kategorinin birimi; bilinmiyorsa `null` (Yazılım sayılır · T-157). */
+export function unitForCategory(allowed: AllowedCodes, category: string | null): string | null {
+  return (category && allowed.categoryUnits?.[category]) || null;
+}
 
 export function toAllowedCodes(options: ProductFormOptions): AllowedCodes {
   const values = (list: { value: string }[]) => list.map((o) => o.value);
@@ -132,6 +154,7 @@ export function toAllowedCodes(options: ProductFormOptions): AllowedCodes {
     technologies: values(options.technologies),
     maturity: values(options.maturity_levels),
     sprint_id: options.sprints ? options.sprints.map((s) => s.id) : null,
+    categoryUnits: Object.fromEntries(options.categories.map((c) => [c.value, c.unit ?? null])),
   };
 }
 
@@ -183,7 +206,12 @@ export function parseProductDraft(
     return value;
   };
 
-  const choice = (field: Exclude<keyof AllowedCodes, "technologies" | "platforms" | "sprint_id">) => {
+  const choice = (
+    field: Exclude<
+      keyof AllowedCodes,
+      "technologies" | "platforms" | "sprint_id" | "categoryUnits"
+    >,
+  ) => {
     const value = readText(formData, field);
     if (value && !allowed[field].includes(value)) {
       fieldErrors[field] =
@@ -204,10 +232,11 @@ export function parseProductDraft(
   };
 
   // Sabit liste ve ardından "Yayında" kuralı; geçersiz kod için yalnızca liste hatası gösterilir.
-  const maturity = () => {
+  // Birim formda seçilen kategoriden gelir (T-157): video yalnız Yeni Medya ve Animasyon'da yeter.
+  const maturity = (unit: string | null) => {
     const value = choice("maturity");
-    if (!fieldErrors.maturity && !isMaturityAllowed(value, maturityContext)) {
-      fieldErrors.maturity = MATURITY_LIVE_LOCKED_ERROR;
+    if (!fieldErrors.maturity && !isMaturityAllowed(value, { ...maturityContext, unit })) {
+      fieldErrors.maturity = maturityLiveLockedError(unit);
     }
     return value;
   };
@@ -267,18 +296,22 @@ export function parseProductDraft(
   }
 
   const source = choice("source");
+  const name = text("name");
+  const summary = text("summary");
+  const description = text("description");
+  const category = choice("category");
   const data: ProductDraft = {
-    name: text("name"),
-    summary: text("summary"),
-    description: text("description"),
-    category: choice("category"),
+    name,
+    summary,
+    description,
+    category,
     platforms,
     source,
     sprint_id: sprint(source),
     slug: slug(),
     partner_id: choice("partner_id"),
     technologies,
-    maturity: maturity(),
+    maturity: maturity(unitForCategory(allowed, category)),
     support_email: supportEmail(),
   };
 
@@ -297,7 +330,10 @@ export function parseProductForSubmission(
 ): Validation<ProductDraft> {
   const draft = parseProductDraft(formData, allowed, maturityContext);
   if (!draft.ok) return draft;
-  const fieldErrors = checkProductSubmission(draft.data);
+  const fieldErrors = checkProductSubmission(
+    draft.data,
+    unitForCategory(allowed, draft.data.category),
+  );
   return Object.keys(fieldErrors).length ? { ok: false, fieldErrors } : draft;
 }
 

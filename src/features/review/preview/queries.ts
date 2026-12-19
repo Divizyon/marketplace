@@ -16,6 +16,7 @@ import {
 } from "@/shared/product-rules/submission-checklist";
 import { listStartedSprints } from "@/shared/sprints/queries";
 import { fail, ok, type Result } from "@/shared/result";
+import { listUnitCategories } from "@/shared/units/server";
 import { normalizeRevisionLinks } from "@/shared/revision/revision-diff";
 import type {
   RevisionField,
@@ -266,6 +267,12 @@ export async function getReviewPreview(productId: string): Promise<Result<Review
       : [],
   );
   const team = toTeamSummary(row.product_members ?? []);
+  // T-157: birim denetlenen kategoriden; Yeni Medya ve Animasyon'da tanıtım videosu bağlantı yerine
+  // geçer. Sözlük okunamazsa Yazılım sayılır (en sıkı kural); karar anında sunucu yeniden denetler.
+  const categories = await listUnitCategories();
+  const unit = categories.ok
+    ? (categories.data.find((c) => c.code === checked.category)?.unit ?? null)
+    : null;
   const checklist = toReviewChecklist(
     buildSubmissionChecklist({
       productId: row.id,
@@ -284,6 +291,8 @@ export async function getReviewPreview(productId: string): Promise<Result<Review
       images: checked.images,
       imagesUploading: false,
       team,
+      unit,
+      video: { url: checked.video_url },
     }),
     {
       galleryCount: checked.images.filter((image) => image.kind === "gallery").length,

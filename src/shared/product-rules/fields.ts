@@ -1,3 +1,5 @@
+import { requiresPlatform } from "@/shared/units/units";
+
 /**
  * Ürün alanlarının saf kuralları: alan tipleri, sınırlar, slug biçimi ve gönderim seviyesi kontrolü
  * (T-058). Ürün ekibi (kayıt, gönderim) ve Program Ekibi (önizleme, inceleme) aynı kuralları
@@ -89,17 +91,23 @@ export function charLength(value: string): number {
   return [...value].length;
 }
 
-/** Gönderim seviyesi: zorunlu alan, alt sınır ve slug uzunluğu. Taslak doğrulamasından geçmiş veriye uygulanır. */
-export function checkProductSubmission(draft: ProductDraft): ProductFieldErrors {
+/**
+ * Gönderim seviyesi: zorunlu alan, alt sınır ve slug uzunluğu. Taslak doğrulamasından geçmiş veriye
+ * uygulanır. `unit` seçili kategorinin birimidir (T-157): platform yalnız Yazılım'da zorunludur;
+ * birim verilmezse Yazılım sayılır.
+ */
+export function checkProductSubmission(
+  draft: ProductDraft,
+  unit?: string | null,
+): ProductFieldErrors {
   const fieldErrors: ProductFieldErrors = {};
 
   for (const field of REQUIRED_FOR_SUBMISSION) {
+    if (field === "platforms" && !requiresPlatform(unit)) continue;
     const value = draft[field];
     if (Array.isArray(value) ? value.length === 0 : !value) {
       fieldErrors[field] =
-        field === "platforms"
-          ? "En az bir platform seçin."
-          : `${FIELD_LABELS[field]} zorunludur.`;
+        field === "platforms" ? "En az bir platform seçin." : `${FIELD_LABELS[field]} zorunludur.`;
     }
   }
 

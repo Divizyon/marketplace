@@ -10,6 +10,11 @@
  * Kaynak "Partner projesi" ise partner zorunludur; ekipte en az 1 üye olmalı ve tüm üyelerin proje
  * rolü seçilmiş olmalı (PO, 7 Ara · AC-1.3.1-02). Ürün Sahibi'nin tek başına olması yeter.
  *
+ * Birime göre (T-157): seçili kategorinin birimi Yazılım değilse Platform maddesi listede olmaz;
+ * Yeni Medya ve Animasyon'da demo/mağaza bağlantısı hiç yoksa geçerli tanıtım videosu bağlantı
+ * maddesini karşılar; bağlantı varsa (çalışmasa da) karar bağlantınındır.
+ * Birimi bilinmeyen kategori Yazılım sayılır (`shared/units/units.ts` · effectiveUnit).
+ *
  * Ürün ekibi (düzenleme, gönderim) ve Program Ekibi (önizleme, inceleme) aynı değerlendirmeyi
  * kullanır (T-058). Forma özel parçalar `features/product-submission/submission-checklist.ts`'te.
  */
@@ -23,8 +28,9 @@ import {
   SLUG_PATTERN,
 } from "./fields";
 import { COVER_MISSING_MESSAGE, GALLERY_LIMITS } from "./images";
-import { isCheckedLinkType, type LinkType } from "./links";
+import { isCheckedLinkType, type LinkType, parseVideoUrl } from "./links";
 import { normalizeText } from "@/shared/text";
+import { acceptsVideoAsLink, requiresPlatform } from "@/shared/units/units";
 
 /** Her zaman zorunlu form alanları; sırası ekrandaki sıradır. */
 const REQUIRED_FIELDS = [
@@ -113,7 +119,20 @@ export type ChecklistInput = {
   imagesUploading: boolean;
   /** Ekip özeti; okunamadıysa `null`. */
   team: TeamSummary | null;
+  /**
+   * Seçili kategorinin birimi (`categories.unit`, T-157); verilmezse ya da bilinmiyorsa Yazılım
+   * sayılır. Ekranda formdaki o anki kategoriden gelir: kategori değişince liste anında güncellenir.
+   */
+  unit?: string | null;
+  /** Kayıtlı tanıtım videosu (T-157); Yeni Medya ve Animasyon'da bağlantı maddesini karşılayabilir. */
+  video?: ChecklistVideo | null;
 };
+
+/**
+ * Tanıtım videosu: kayıtlı adres ve (yalnız sunucuda, gönderim anında) erişim sonucu. Ekranda
+ * `check_status` verilmez; geçerli biçimdeki video maddeyi karşılar, son söz gönderimdeki kontroldür.
+ */
+export type ChecklistVideo = { url: string | null; check_status?: LinkCheckStatus | null };
 
 /** Bağlantı ve kontrol sonucu (`ProductLink`'in `link_type` ve `check_status` alanları). */
 export type ChecklistLink = { link_type: LinkType; check_status: LinkCheckStatus | null };
@@ -123,6 +142,9 @@ export type TeamSummary = { memberCount: number; missingRoleCount: number };
 
 export const CHECKLIST_MESSAGES = {
   linkMissing: "Canlı demo, App Store ya da Google Play bağlantısı ekleyin.",
+  linkOrVideoMissing:
+    "Canlı demo, App Store ya da Google Play bağlantısı ya da YouTube, Loom veya Vimeo tanıtım videosu ekleyin.",
+  videoFailed: "Tanıtım videosuna ulaşılamadı. Adresi düzeltin ya da tekrar kontrol edin.",
   linkPending: "Bağlantı kontrolü henüz sonuçlanmadı. Bağlantılar sayfasından kontrol edin.",
   linkFailed:
     "Canlı demo ya da mağaza bağlantısına ulaşılamadı. Adresi düzeltin ya da tekrar kontrol edin.",
@@ -159,9 +181,9 @@ function checkField(field: ChecklistField, raw: string | null | undefined): Chec
     };
   }
 
-  const draft = (
-    field === "platforms" ? { platforms: value.split(",").filter(Boolean) } : { [field]: value }
-  ) as Partial<ProductDraft> as ProductDraft;
+  const draft = (field === "platforms"
+    ? { platforms: value.split(",").filter(Boolean) }
+    : { [field]: value }) as Partial<ProductDraft> as ProductDraft;
   let message = checkProductSubmission(draft)[field] ?? null;
   if (!message && field in PRODUCT_TEXT_LIMITS) {
     const { max } = PRODUCT_TEXT_LIMITS[field as keyof typeof PRODUCT_TEXT_LIMITS];
@@ -176,16 +198,30 @@ function checkField(field: ChecklistField, raw: string | null | undefined): Chec
     : { ...base, state: "done", message: null };
 }
 
-/** En az bir çalışan Canlı Demo ya da mağaza bağlantısı (AC-1.2.2-01, B-15). */
+/** Bağlantı maddesinin etiketi; Yeni Medya ve Animasyon'da tanıtım videosu da sayılır (T-157). */
+export function linkChecklistLabel(unit: string | null | undefined): string {
+  return acceptsVideoAsLink(unit)
+    ? "Çalışan demo, mağaza bağlantısı ya da tanıtım videosu"
+    : "Çalışan demo ya da mağaza bağlantısı";
+}
+
+/**
+ * En az bir çalışan Canlı Demo ya da mağaza bağlantısı (AC-1.2.2-01, B-15). Yeni Medya ve
+ * Animasyon'da demo/mağaza bağlantısı hiç yoksa geçerli (YouTube, Loom, Vimeo) ve ulaşılabilir
+ * tanıtım videosu da yeter (T-157, divizyon-veri `product_video_only_link`).
+ */
 function checkLinks(input: ChecklistInput): ChecklistItem {
+  const videoAllowed = acceptsVideoAsLink(input.unit);
   const base = {
     id: "links",
-    label: "Çalışan demo ya da mağaza bağlantısı",
+    label: linkChecklistLabel(input.unit),
     target: { kind: "page", href: `/products/${input.productId}/links` },
   } as const;
   if (input.links === null) {
     return { ...base, state: "pending", message: CHECKLIST_MESSAGES.linksUnavailable };
   }
+  // Demo ya da mağaza bağlantısı varsa karar onundur: video yerine geçmez (DB
+  // `product_video_only_link`; kanıt bu bağlantı için alınır).
   const checked = input.links.filter((link) => isCheckedLinkType(link.link_type));
   if (checked.some((link) => link.check_status === "ok")) {
     return { ...base, state: "done", message: null };
@@ -193,9 +229,20 @@ function checkLinks(input: ChecklistInput): ChecklistItem {
   if (checked.some((link) => link.check_status === null)) {
     return { ...base, state: "pending", message: CHECKLIST_MESSAGES.linkPending };
   }
-  if (checked.length > 0)
+  if (checked.length > 0) {
     return { ...base, state: "invalid", message: CHECKLIST_MESSAGES.linkFailed };
-  return { ...base, state: "missing", message: CHECKLIST_MESSAGES.linkMissing };
+  }
+  // Birincil bağlantı yok: Yeni Medya ve Animasyon'da geçerli video yeter (T-157).
+  const video = videoAllowed && input.video?.url ? input.video : null;
+  if (video?.url && parseVideoUrl(video.url) !== null) {
+    return video.check_status === "failed"
+      ? { ...base, state: "invalid", message: CHECKLIST_MESSAGES.videoFailed }
+      : { ...base, state: "done", message: null };
+  }
+  const message = videoAllowed
+    ? CHECKLIST_MESSAGES.linkOrVideoMissing
+    : CHECKLIST_MESSAGES.linkMissing;
+  return { ...base, state: "missing", message };
 }
 
 /** Kapak zorunlu, galeride en az 2 görsel (AC-1.2.1-01, AC-1.2.1-05). Yükleme sürerken bekler. */
@@ -292,14 +339,17 @@ function checkMembers(input: ChecklistInput): ChecklistItem {
 }
 
 /**
- * Kontrol listesi (AC-1.5.1-01): form alanları (partner ve sprint, kaynağa göre), bağlantı,
- * görseller ve ürün ekibi, bu sırayla.
+ * Kontrol listesi (AC-1.5.1-01): form alanları (partner ve sprint, kaynağa göre; platform birime
+ * göre · T-157), bağlantı, görseller ve ürün ekibi, bu sırayla.
  */
 export function buildSubmissionChecklist(input: ChecklistInput): ChecklistItem[] {
   const partner = checkPartner(input);
   const sprint = checkSprint(input);
+  const fields = REQUIRED_FIELDS.filter(
+    (field) => field !== "platforms" || requiresPlatform(input.unit),
+  );
   return [
-    ...REQUIRED_FIELDS.map((field) => checkField(field, input.fields[field])),
+    ...fields.map((field) => checkField(field, input.fields[field])),
     ...(partner ? [partner] : []),
     ...(sprint ? [sprint] : []),
     checkLinks(input),

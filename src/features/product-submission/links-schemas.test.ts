@@ -57,6 +57,7 @@ describe("parseVideoUrl (AC-1.2.2-04)", () => {
       "https://loom.com/embed/0123456789abcdef0123456789abcdef",
       "https://www.loom.com/share/0123456789abcdef0123456789abcdef",
     ],
+    ["https://player.vimeo.com/video/123456", "https://vimeo.com/123456"],
   ])("%s → normalize edilir", (input, url) => {
     expect(parseVideoUrl(input)?.url).toBe(url);
   });
@@ -66,7 +67,7 @@ describe("parseVideoUrl (AC-1.2.2-04)", () => {
     "https://www.youtube.com/watch?v=kisa",
     "https://www.youtube.com/channel/UC123",
     "https://youtube.com.kotu.example/watch?v=dQw4w9WgXcQ",
-    "https://vimeo.com/123456",
+    "https://www.dailymotion.com/video/x7tgad0",
     "https://www.loom.com/looms/videos",
     "https://example.com/video.mp4",
   ])("%s → reddedilir", (input) => {
@@ -159,7 +160,9 @@ describe("parseProductLinks (AC-1.2.2-01, 02, 04)", () => {
   });
 
   it("geçersiz video", () => {
-    expect(parseProductLinks(form({ video_url: "https://vimeo.com/1" }), ALL)).toEqual({
+    expect(
+      parseProductLinks(form({ video_url: "https://www.dailymotion.com/video/x7tgad0" }), ALL),
+    ).toEqual({
       ok: false,
       fieldErrors: { video_url: LINK_MESSAGES.videoInvalid },
     });
