@@ -95,6 +95,10 @@
   justify-content: space-between;
   gap: var(--space-4);
 }
+/* Vitrinde ilk liste rafı öne çıkar, raflar aynı boyda görünmesin (T-142). */
+.shelves:not(.personal) > .shelf:first-child h2 {
+  font-size: var(--text-h1);
+}
 .header_link {
   display: inline-flex;
   align-items: center;
