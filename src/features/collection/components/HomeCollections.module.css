@@ -208,6 +208,70 @@
   min-width: 0;
 }
 
+/* Koleksiyon yelpazesi (T-141): ilk beş afiş alt merkezden açılır; gerisi "Tümünü gör"dedir.
+   Üzerine gelinen ya da odaklanan afiş öne çıkıp kalkar, tamamı görünür. Kartların açısı
+   değişmez: kutu yerinde kaldığı için imleç altındaki kart kaçmaz. Dokunmatikte, raf 720px'ten
+   darsa ve azaltılmış harekette düz raf kalır (container yalnız fareli ekranda kurulur). */
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .shelf {
+    container: collection-shelf / inline-size;
+  }
+}
+@container collection-shelf (min-width: 720px) {
+  .strip {
+    --fan-w: min(200px, 24cqw);
+    position: relative;
+    display: block;
+    height: calc(var(--fan-w) * 4 / 3 + 56px);
+    padding: 0;
+    overflow: visible;
+  }
+  .strip > li {
+    position: absolute;
+    bottom: var(--space-4);
+    left: 50%;
+    width: var(--fan-w);
+    margin-left: calc(var(--fan-w) / -2);
+    transform-origin: 50% 140%;
+    translate: calc(var(--k) * min(150px, 16cqw)) calc(var(--k) * var(--k) * 6px);
+    rotate: calc(var(--k) * 6deg);
+  }
+  .strip > li:nth-child(1) {
+    --k: -2;
+  }
+  .strip > li:nth-child(2) {
+    --k: -1;
+  }
+  .strip > li:nth-child(3) {
+    --k: 0;
+  }
+  .strip > li:nth-child(4) {
+    --k: 1;
+  }
+  .strip > li:nth-child(5) {
+    --k: 2;
+  }
+  .strip > li:nth-child(n + 6) {
+    display: none;
+  }
+  .strip > li > a {
+    box-shadow: var(--shadow-card);
+    transition:
+      transform var(--duration-base) var(--ease),
+      translate var(--duration-base) var(--ease),
+      scale var(--duration-base) var(--ease);
+  }
+  .strip > li:hover,
+  .strip > li:focus-within {
+    z-index: 1;
+  }
+  .strip > li:hover > a,
+  .strip > li:focus-within > a {
+    translate: 0 -22px;
+    scale: 1.05;
+  }
+}
+
 @media (max-width: 960px) {
   .top {
     --hero-h: 400px;
