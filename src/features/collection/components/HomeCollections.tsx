@@ -104,7 +104,10 @@ export function FeaturedCollection({ collection }: { collection: FeaturedCollect
   );
 }
 
-/** "Koleksiyonlar" rafı (AC-8.2.2-02): yatay kayan afişler ve "Tümünü gör". */
+/**
+ * "Koleksiyonlar" rafı (AC-8.2.2-02) ve "Tümünü gör". Fareli geniş ekranda ilk beş afiş yelpaze
+ * olarak açılır (T-141), dokunmatikte yatay kayan raftır; düzen yalnız CSS'tedir.
+ */
 export function CollectionStrip({ collections }: { collections: readonly CountedCollection[] }) {
   return (
     <section aria-labelledby="collections-title" className={styles.shelf}>
