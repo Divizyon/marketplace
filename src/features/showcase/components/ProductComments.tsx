@@ -10,6 +10,7 @@ import tone from "@/shared/ui/tone.module.css";
 import { listProductComments, type OwnComment, type PublicComment } from "../comments";
 import { CommentForm } from "./CommentForm";
 import { DeleteCommentButton } from "./DeleteCommentButton";
+import { RemoveCommentButton } from "./RemoveCommentButton";
 import styles from "./ProductComments.module.css";
 
 const OWN_NAME = "Sen";
@@ -20,15 +21,19 @@ const OWN_NAME = "Sen";
  * ona görünür), reddedilenleri ("Yayımlanmadı" + varsa gerekçe, yalnız ona), sonra onaylılar en
  * yeni üstte. Yazan kendi yorumunu her durumda silebilir. Yanıt ve düzenleme yoktur; ad yoksa
  * "Divizyon katılımcısı"; e-posta hiçbir yerde gösterilmez. Yalnız Yayında üründe çizilir.
+ * Program Ekibi (`canModerate`) onaylı her yorumda onay pencereli "Kaldır" görür (PO geri bildirimi).
  */
 export async function ProductComments({
   productId,
   slug,
   signedIn,
+  canModerate = false,
 }: {
   productId: string;
   slug: string;
   signedIn: boolean;
+  /** Oturumdaki kişi Program Ekibi mi; çağıran `lib/auth` ile belirler. */
+  canModerate?: boolean;
 }) {
   const result = await listProductComments(productId, signedIn);
   const own = result.ok ? result.data.own : [];
@@ -57,6 +62,7 @@ export async function ProductComments({
           rejected={own.filter((c) => c.status === "rejected")}
           approved={result.data.approved}
           ownIds={ownIds}
+          canModerate={canModerate}
         />
       ) : (
         <p className={`${layout.muted} ${layout.small}`}>{result.error}</p>
@@ -70,11 +76,13 @@ function CommentList({
   rejected,
   approved,
   ownIds,
+  canModerate,
 }: {
   pending: readonly OwnComment[];
   rejected: readonly OwnComment[];
   approved: readonly PublicComment[];
   ownIds: ReadonlySet<string>;
+  canModerate: boolean;
 }) {
   if (pending.length + rejected.length + approved.length === 0) return null;
   return (
@@ -111,6 +119,7 @@ function CommentList({
           body={c.body}
           createdAt={c.createdAt}
           deletable={ownIds.has(c.id)}
+          removable={canModerate}
         />
       ))}
     </ul>
@@ -126,6 +135,7 @@ function CommentItem({
   note,
   reason,
   deletable,
+  removable,
 }: {
   id: string;
   name: string;
@@ -135,6 +145,7 @@ function CommentItem({
   note?: string;
   reason?: string | null;
   deletable?: boolean;
+  removable?: boolean;
 }) {
   return (
     <li className={styles.item} data-comment-id={id}>
@@ -154,6 +165,7 @@ function CommentItem({
         {reason ? <p className={styles.reason}>Gerekçe: {reason}</p> : null}
       </div>
       {deletable ? <DeleteCommentButton commentId={id} /> : null}
+      {removable ? <RemoveCommentButton commentId={id} /> : null}
     </li>
   );
 }

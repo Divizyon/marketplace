@@ -1,16 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { getSessionUser, insert, rpc, from } = vi.hoisted(() => {
+const { getSessionUser, isProgramTeam, insert, rpc, from } = vi.hoisted(() => {
   const insert = vi.fn();
   const rpc = vi.fn();
   const from = vi.fn(() => ({ insert }));
-  return { getSessionUser: vi.fn(), insert, rpc, from };
+  return { getSessionUser: vi.fn(), isProgramTeam: vi.fn(), insert, rpc, from };
 });
 
 vi.mock("@/lib/auth/session", () => ({ getSessionUser }));
+vi.mock("@/lib/auth/permissions", () => ({ isProgramTeam }));
 vi.mock("./engagement-db", () => ({ engagementDb: async () => ({ from, rpc }) }));
 
-const { deleteOwnProductComment, submitProductComment } = await import("./comment-actions");
+const { deleteOwnProductComment, removeApprovedComment, submitProductComment } =
+  await import("./comment-actions");
 
 // Sentetik kimlikler (repo public).
 const PRODUCT_ID = "00000000-0000-4000-8000-000000000001";
@@ -22,6 +24,7 @@ beforeEach(() => {
   getSessionUser.mockResolvedValue({ id: "00000000-0000-4000-8000-0000000000aa" });
   insert.mockResolvedValue({ error: null });
   rpc.mockResolvedValue({ data: true, error: null });
+  isProgramTeam.mockResolvedValue(true);
 });
 
 describe("submitProductComment (T-154)", () => {
@@ -60,6 +63,24 @@ describe("submitProductComment (T-154)", () => {
       error: "Bu ürüne şu an yorum yazılamıyor.",
     });
   });
+
+  it("günlük sınır (#305: 54000, comment_daily_limit) formda gösterilecek mesajı döner", async () => {
+    insert.mockResolvedValue({
+      error: { code: "54000", hint: "comment_daily_limit", message: "limit" },
+    });
+    await expect(submitProductComment(PRODUCT_ID, "Güzel ürün")).resolves.toEqual({
+      ok: false,
+      error: "Bugün en fazla 10 yorum yazabilirsin.",
+    });
+  });
+
+  it("başka hint'li 54000 genel hata kalır", async () => {
+    insert.mockResolvedValue({ error: { code: "54000", hint: "other", message: "limit" } });
+    await expect(submitProductComment(PRODUCT_ID, "Güzel ürün")).resolves.toEqual({
+      ok: false,
+      error: "Yorum gönderilemedi. Tekrar dene.",
+    });
+  });
 });
 
 describe("deleteOwnProductComment (T-154)", () => {
@@ -89,5 +110,79 @@ describe("deleteOwnProductComment (T-154)", () => {
       ok: false,
       error: "Yorum silinemedi. Tekrar dene.",
     });
+  });
+});
+
+describe("removeApprovedComment (T-154, PO geri bildirimi)", () => {
+  it("Program Ekibi onaylı yorumu rejected yapar; gerekçe kırpılır", async () => {
+    rpc.mockResolvedValue({ data: "2026-12-19T10:00:00Z", error: null });
+    await expect(removeApprovedComment(COMMENT_ID, "  Kurallara aykırı  ")).resolves.toEqual({
+      ok: true,
+    });
+    expect(rpc).toHaveBeenCalledWith("review_product_comment", {
+      p_comment_id: COMMENT_ID,
+      p_decision: "rejected",
+      p_reason: "Kurallara aykırı",
+    });
+  });
+
+  it("boş gerekçe null gönderilir", async () => {
+    rpc.mockResolvedValue({ data: "2026-12-19T10:00:00Z", error: null });
+    await removeApprovedComment(COMMENT_ID, "   ");
+    expect(rpc).toHaveBeenCalledWith("review_product_comment", {
+      p_comment_id: COMMENT_ID,
+      p_decision: "rejected",
+      p_reason: null,
+    });
+  });
+
+  it("Program Ekibi değilse RPC çağrılmaz", async () => {
+    isProgramTeam.mockResolvedValue(false);
+    await expect(removeApprovedComment(COMMENT_ID)).resolves.toEqual({
+      ok: false,
+      error: "Yorum kaldırma yetkin yok.",
+    });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("girişsiz, geçersiz kimlik ya da 500'ü aşan gerekçede RPC çağrılmaz", async () => {
+    await expect(removeApprovedComment("x")).resolves.toMatchObject({ ok: false });
+    await expect(removeApprovedComment(COMMENT_ID, 5)).resolves.toMatchObject({ ok: false });
+    await expect(removeApprovedComment(COMMENT_ID, "a".repeat(501))).resolves.toEqual({
+      ok: false,
+      error: "Gerekçe en fazla 500 karakter olabilir.",
+    });
+    getSessionUser.mockResolvedValue(null);
+    await expect(removeApprovedComment(COMMENT_ID)).resolves.toEqual({
+      ok: false,
+      error: "Yorum için giriş yap.",
+    });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("yetki okunamazsa genel hata döner", async () => {
+    isProgramTeam.mockRejectedValue(new Error("db"));
+    await expect(removeApprovedComment(COMMENT_ID)).resolves.toEqual({
+      ok: false,
+      error: "Yorum kaldırılamadı. Tekrar dene.",
+    });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("yorum artık onaylı değilse (null) çakışma mesajı döner", async () => {
+    rpc.mockResolvedValue({ data: null, error: null });
+    await expect(removeApprovedComment(COMMENT_ID)).resolves.toEqual({
+      ok: false,
+      error: "Bu yorum artık yayında değil; sayfa yenilendi.",
+    });
+  });
+
+  it.each([
+    ["42501", "Yorum kaldırma yetkin yok."],
+    ["22023", "Yorum isteği geçersiz."],
+    ["XX000", "Yorum kaldırılamadı. Tekrar dene."],
+  ])("RPC %s hatası eşlenir", async (code, error) => {
+    rpc.mockResolvedValue({ data: null, error: { code, message: "x" } });
+    await expect(removeApprovedComment(COMMENT_ID)).resolves.toEqual({ ok: false, error });
   });
 });

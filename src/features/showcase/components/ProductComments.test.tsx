@@ -7,6 +7,7 @@ vi.mock("../comments", () => ({ listProductComments }));
 vi.mock("../comment-actions", () => ({
   submitProductComment: vi.fn(),
   deleteOwnProductComment: vi.fn(),
+  removeApprovedComment: vi.fn(),
 }));
 
 const { ProductComments } = await import("./ProductComments");
@@ -45,9 +46,15 @@ const OWN = [
   },
 ];
 
-async function show(signedIn: boolean, own: readonly OwnComment[] = signedIn ? OWN : []) {
+async function show(
+  signedIn: boolean,
+  own: readonly OwnComment[] = signedIn ? OWN : [],
+  canModerate?: boolean,
+) {
   listProductComments.mockResolvedValue({ ok: true, data: { approved: APPROVED, own } });
-  render(await ProductComments({ productId: PRODUCT_ID, slug: "ornek-urun", signedIn }));
+  render(
+    await ProductComments({ productId: PRODUCT_ID, slug: "ornek-urun", signedIn, canModerate }),
+  );
   return screen.getByRole("region", { name: "Yorumlar" });
 }
 
@@ -111,6 +118,22 @@ describe("ProductComments (T-154)", () => {
     expect(mine.dataset.commentId).toBe("c-new");
     expect(within(mine).getByRole("button", { name: "Sil" })).toBeInTheDocument();
     expect(within(other).queryByRole("button", { name: "Sil" })).not.toBeInTheDocument();
+  });
+
+  it("Program Ekibi: onaylı her yorumda Kaldır; bekleyen ve reddedilende yok", async () => {
+    const section = await show(true, OWN, true);
+    const [pending, rejected, ...approved] = items(section);
+
+    expect(within(pending).queryByRole("button", { name: "Kaldır" })).not.toBeInTheDocument();
+    expect(within(rejected).queryByRole("button", { name: "Kaldır" })).not.toBeInTheDocument();
+    for (const row of approved) {
+      expect(within(row).getByRole("button", { name: "Kaldır" })).toBeInTheDocument();
+    }
+  });
+
+  it("Program Ekibi değilse Kaldır yok", async () => {
+    const section = await show(true, OWN);
+    expect(within(section).queryByRole("button", { name: "Kaldır" })).not.toBeInTheDocument();
   });
 
   it("e-posta hiçbir yerde gösterilmez; yorum metni düz metindir", async () => {

@@ -64,4 +64,21 @@ describe("CommentForm (T-154)", () => {
     expect(screen.getByLabelText("Yorumun")).toHaveValue("Güzel ürün");
     expect(refresh).not.toHaveBeenCalled();
   });
+
+  it("günlük sınır hatası formun altında gösterilir", async () => {
+    submitProductComment.mockResolvedValue({
+      ok: false,
+      error: "Bugün en fazla 10 yorum yazabilirsin.",
+    });
+    const user = userEvent.setup();
+    render(<CommentForm productId={PRODUCT_ID} />);
+
+    const field = screen.getByLabelText("Yorumun");
+    await user.type(field, "On birinci yorum");
+    await user.click(screen.getByRole("button", { name: "Gönder" }));
+
+    const message = await screen.findByText("Bugün en fazla 10 yorum yazabilirsin.");
+    expect(field.getAttribute("aria-describedby")).toContain(message.parentElement!.id);
+    expect(field).toHaveValue("On birinci yorum");
+  });
 });

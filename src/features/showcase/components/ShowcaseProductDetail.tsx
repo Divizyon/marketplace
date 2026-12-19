@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
+import { isProductMember, isProgramTeam } from "@/lib/auth/permissions";
 import { MarkdownDescription } from "@/shared/product-detail/MarkdownDescription";
 import { ProductDetail, type ProductDetailData } from "@/shared/product-detail/ProductDetail";
 import { Breadcrumb } from "@/shared/ui/Breadcrumb";
@@ -58,6 +59,8 @@ type Props = {
  * Sayı ve beğeni yalnız Yayında üründe vardır: arşivlenmiş üründe görünüm satır döndürmez.
  * "Yorumlar" Ürün ekibi'nin altındadır ve yalnız Yayında üründe çizilir (T-154); kendi sınırında
  * yüklenir, sayfanın geri kalanını bekletmez.
+ * PO geri bildirimi: ürün ekibi üyesi kendi ürününde "Beğen"i görmez (sayı görünür); Program Ekibi
+ * onaylı yorumlarda "Kaldır" görür. İkisi de yalnız girişte ve Yayında üründe okunur (`lib/auth`).
  */
 export async function ShowcaseProductDetail({
   productId,
@@ -82,6 +85,7 @@ export async function ShowcaseProductDetail({
     sprintName,
     covers,
     likeState,
+    viewer,
   ] = await Promise.all([
     listPublicGallery(productId),
     getProductLabels(product.category || null, platforms, partnerId),
@@ -93,6 +97,7 @@ export async function ShowcaseProductDetail({
     getPublicSprintName(productId),
     listPublicCoverUrls([productId]),
     getLikeState(productId, signedIn),
+    signedIn && !product.isArchived ? readViewer(productId) : NO_VIEWER,
   ]);
 
   const personal = {
@@ -137,13 +142,18 @@ export async function ShowcaseProductDetail({
         comments={
           product.isArchived ? undefined : (
             <Suspense fallback={null}>
-              <ProductComments productId={productId} slug={slug} signedIn={signedIn} />
+              <ProductComments
+                productId={productId}
+                slug={slug}
+                signedIn={signedIn}
+                canModerate={viewer.programTeam}
+              />
             </Suspense>
           )
         }
         actions={
           <div className={styles.share}>
-            {product.isArchived ? null : (
+            {product.isArchived || viewer.member ? null : (
               <LikeButton
                 productId={productId}
                 slug={slug}
@@ -166,4 +176,26 @@ export async function ShowcaseProductDetail({
       {related}
     </div>
   );
+}
+
+type Viewer = { member: boolean; programTeam: boolean };
+const NO_VIEWER: Viewer = { member: false, programTeam: false };
+
+/**
+ * Oturumdaki kişinin ürün ekibi üyeliği ve Program Ekibi rolü. Okuma hatası sayfayı düşürmez:
+ * üyelik okunamazsa "Beğen" görünür (veritabanı üyenin beğenisine izin verir), rol okunamazsa
+ * "Kaldır" çizilmez (asıl yetki server action'da ve RPC'de denetlenir).
+ */
+async function readViewer(productId: string): Promise<Viewer> {
+  const [member, programTeam] = await Promise.all([
+    isProductMember(productId).catch((error: unknown) => {
+      console.error("[showcase] isProductMember:", error);
+      return false;
+    }),
+    isProgramTeam().catch((error: unknown) => {
+      console.error("[showcase] isProgramTeam:", error);
+      return false;
+    }),
+  ]);
+  return { member, programTeam };
 }

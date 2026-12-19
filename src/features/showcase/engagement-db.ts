@@ -31,6 +31,10 @@ type EngagementTables = {
       is_deleted: boolean;
     };
     ComputedFields: never;
+    /*
+     * #305 sözleşmesi: son 24 saatte 10 yorumu aşan ekleme SQLSTATE 54000, hint
+     * `comment_daily_limit` ile reddedilir (iletişim isteğindeki `recipient_daily_limit` kalıbı).
+     */
     Insert: { product_id: string; body: string };
     Update: Record<string, never>;
     Relationships: [];
@@ -61,6 +65,16 @@ type EngagementViews = {
 
 type EngagementFunctions = {
   delete_own_product_comment: { Args: { p_comment_id: string }; Returns: boolean };
+  /*
+   * #305 sözleşmesi: Program Ekibi kararı. `pending` ve `approved` yorumda çalışır; `approved` →
+   * `rejected` yorumu ürün sayfasından kaldırır. Dönüş `reviewed_at`; yorum artık bu durumlarda
+   * değilse ya da silinmişse `null`. 42501: `product_comments/moderate` izni yok; 22023: geçersiz
+   * karar, onayla gerekçe ya da 500 karakteri aşan gerekçe.
+   */
+  review_product_comment: {
+    Args: { p_comment_id: string; p_decision: string; p_reason?: string | null };
+    Returns: string | null;
+  };
 };
 
 type Marketplace = Database["marketplace"];
