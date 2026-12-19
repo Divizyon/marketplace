@@ -81,11 +81,14 @@ export async function ShowcaseProductDetail({
     category: labels.category ?? product.category ?? "",
   };
 
+  const cover_url = covers.ok ? (covers.data.get(productId) ?? null) : null;
+
   return (
     <div className={styles.page}>
       <Breadcrumb items={[{ label: "Vitrin", href: "/" }, { label: product.name }]} />
       <ProductDetail
-        icon_url={covers.ok ? (covers.data.get(productId) ?? null) : null}
+        icon_url={cover_url}
+        cover_url={cover_url}
         icon_transition_name={`icon-${slug}`}
         byline={
           team || tags ? (
