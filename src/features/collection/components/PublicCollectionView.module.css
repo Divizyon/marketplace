@@ -61,7 +61,7 @@
   padding: var(--space-10) var(--space-8) var(--space-8);
 }
 .title {
-  font-size: clamp(36px, 5.2vw, 64px);
+  font-size: var(--text-hero);
   letter-spacing: -0.04em;
   line-height: 0.98;
   overflow-wrap: anywhere;

@@ -85,7 +85,7 @@
 }
 
 .hero_title {
-  font-size: clamp(26px, 2.6vw, 34px);
+  font-size: var(--text-h2);
   letter-spacing: -0.035em;
   line-height: 1;
   overflow-wrap: anywhere;
