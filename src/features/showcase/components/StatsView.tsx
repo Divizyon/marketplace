@@ -46,7 +46,7 @@ function DataTable({
       </thead>
       <tbody>
         {rows.map((row) => (
-          <tr key={row.label}>
+          <tr key={row.href ?? row.label}>
             <th scope="row">{row.href ? <Link href={row.href}>{row.label}</Link> : row.label}</th>
             <td>{row.count}</td>
           </tr>
@@ -83,7 +83,7 @@ function PeriodChart({ periods }: { periods: CatalogStats["periods"] }) {
           const style = { "--i": index, "--h": period.count / max } as CSSProperties;
           return period.href ? (
             <Link
-              key={period.label}
+              key={period.href ?? period.label}
               href={period.href}
               className={styles.column}
               style={style}
@@ -92,7 +92,7 @@ function PeriodChart({ periods }: { periods: CatalogStats["periods"] }) {
               {column}
             </Link>
           ) : (
-            <div key={period.label} className={styles.column} style={style}>
+            <div key={period.href ?? period.label} className={styles.column} style={style}>
               {column}
             </div>
           );
@@ -150,7 +150,7 @@ function BarList({
       <DataTable caption={caption} head={head} rows={rows.flatMap((r) => r.group ?? [r])} />
       <ul className={styles.bars} aria-hidden>
         {rows.map((row, index) => (
-          <li key={row.label}>
+          <li key={row.href ?? row.label}>
             {row.group ? (
               <details className={styles.bar_group}>
                 <summary className={`${styles.bar_row} ${styles.bar_summary}`}>
@@ -163,7 +163,7 @@ function BarList({
                 </summary>
                 <ul className={`${styles.bars} ${styles.bars_nested}`}>
                   {row.group.map((child, i) => (
-                    <li key={child.label}>
+                    <li key={child.href ?? child.label}>
                       <BarRow row={child} index={i} max={max} />
                     </li>
                   ))}
