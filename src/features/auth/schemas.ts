@@ -31,8 +31,13 @@ const AFTER_SIGN_IN_PATH = "/products";
 
 export function safeRedirectPath(value: unknown): string {
   if (typeof value !== "string") return AFTER_SIGN_IN_PATH;
-  if (!value.startsWith("/") || value.startsWith("//") || value.startsWith("/\\")) {
+  if (!value.startsWith("/") || value.startsWith("//")) return AFTER_SIGN_IN_PATH;
+  // Tarayıcı tab ve satır sonlarını URL'den siler ("/\t/x" → "//x"); "\" da "/" sayılır. Boşluk ve
+  // kontrol karakterleri hiç kabul edilmez.
+  if (/[\\\s]/.test(value) || [...value].some((c) => c.charCodeAt(0) < 32 || c === "\x7f")) {
     return AFTER_SIGN_IN_PATH;
   }
+  // Giriş sayfasının kendisine dönmek döngü olur.
+  if (/^\/login(?:[/?#]|$)/.test(value)) return AFTER_SIGN_IN_PATH;
   return value;
 }

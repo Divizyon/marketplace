@@ -35,6 +35,28 @@ describe("safeRedirectPath", () => {
     expect(safeRedirectPath("/\\kotu.site")).toBe("/products");
   });
 
+  it("tarayıcının çift eğik çizgiye çevirdiği girdileri Ürünlerim'e çevirir", () => {
+    // Tarayıcı URL'deki tab ve satır sonlarını siler: "/\t/kotu.site" → "//kotu.site".
+    expect(safeRedirectPath("/\t/kotu.site")).toBe("/products");
+    expect(safeRedirectPath("/\n/kotu.site")).toBe("/products");
+    expect(safeRedirectPath("/\r/kotu.site")).toBe("/products");
+    expect(safeRedirectPath("/\u0000/kotu.site")).toBe("/products");
+    expect(safeRedirectPath("/ /kotu.site")).toBe("/products");
+    expect(safeRedirectPath("/urun\\kotu.site")).toBe("/products");
+  });
+
+  it("giriş sayfasının kendisine yönlendirmez (döngü)", () => {
+    expect(safeRedirectPath("/login")).toBe("/products");
+    expect(safeRedirectPath("/login?next=%2Freview")).toBe("/products");
+    expect(safeRedirectPath("/login/x")).toBe("/products");
+  });
+
+  it("sorgu ve parça içeren site içi yolları korur", () => {
+    expect(safeRedirectPath("/showcase/urun")).toBe("/showcase/urun");
+    expect(safeRedirectPath("/showcase/urun?yorum=1#yorumlar")).toBe("/showcase/urun?yorum=1#yorumlar");
+    expect(safeRedirectPath("/loginx")).toBe("/loginx");
+  });
+
   it("next yoksa Ürünlerim'e gider", () => {
     expect(safeRedirectPath(undefined)).toBe("/products");
     expect(safeRedirectPath(null)).toBe("/products");
