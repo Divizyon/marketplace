@@ -5,7 +5,7 @@ import { listPeriods } from "@/shared/periods/queries";
 import { MATURITY_LABELS, type Maturity } from "@/shared/product-status";
 import { fail, ok, type Result } from "@/shared/result";
 import { listUnitCategories, unitCategoryCodes } from "@/shared/units/server";
-import type { UnitCode } from "@/shared/units/units";
+import { UNIT_PARAM, UNITS, type UnitCode } from "@/shared/units/units";
 import { listLikeCounts } from "./likes";
 import { PRODUCTS_ANCHOR } from "@/shared/ui/category-href";
 import { OTHER_CATEGORY_LABEL } from "./other-category";
@@ -281,6 +281,7 @@ export type CatalogStats = {
   periods: StatRow[];
   categories: StatRow[];
   maturity: StatRow[];
+  units: StatRow[];
 };
 
 export function computeStats(catalog: Catalog): CatalogStats {
@@ -345,6 +346,13 @@ export function computeStats(catalog: Catalog): CatalogStats {
     });
   }
 
+  // Ürünün birimi kategorisinden gelir (`categories.unit`).
+  const units: StatRow[] = UNITS.map(({ code, label }) => ({
+    label,
+    count: catalog.categories.filter((c) => c.unit === code).reduce((sum, c) => sum + c.count, 0),
+    href: statHref(UNIT_PARAM, [code]),
+  }));
+
   return {
     total: products.length,
     teams: new Set(products.map((p) => p.teamSlug).filter(Boolean)).size,
@@ -353,5 +361,6 @@ export function computeStats(catalog: Catalog): CatalogStats {
     periods,
     categories,
     maturity,
+    units,
   };
 }

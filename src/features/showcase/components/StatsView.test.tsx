@@ -17,6 +17,7 @@ const stats: CatalogStats = {
   ],
   categories: [{ label: "Web", count: 3 }],
   maturity: [{ label: "Demo", count: 3 }],
+  units: [{ label: "Yazılım", count: 3, href: "/?birim=yazilim#urunler" }],
 };
 
 const missing: MissingRow[] = [

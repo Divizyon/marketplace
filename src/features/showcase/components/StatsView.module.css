@@ -28,6 +28,24 @@
   list-style: none;
 }
 
+/* Kategori kartı solda, olgunluk ve birim üst üste sağda; iki sütun aynı yüksekliğe uzar. */
+.pair {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+  gap: var(--space-5);
+}
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  min-width: 0;
+}
+.stack > .card {
+  flex: 1 1 auto;
+}
+
 .card_title {
   font-size: var(--text-h3);
 }
@@ -402,6 +420,13 @@ a.bar_link:active {
   }
   .card {
     padding: var(--space-5);
+  }
+  .pair {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-4);
+  }
+  .stack {
+    gap: var(--space-4);
   }
   .rhythm {
     padding: var(--space-6) var(--space-5);

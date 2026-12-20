@@ -269,27 +269,42 @@ export function StatsView({
         ))}
       </ul>
 
-      <section className={styles.card} aria-labelledby="stats-categories">
-        <h2 id="stats-categories" className={styles.card_title}>
-          Kategoriye göre
-        </h2>
-        <BarList
-          caption="Kategoriye göre ürün sayısı"
-          head={["Kategori", "Ürün"]}
-          rows={stats.categories}
-        />
-      </section>
+      <div className={styles.pair}>
+        <section className={styles.card} aria-labelledby="stats-categories">
+          <h2 id="stats-categories" className={styles.card_title}>
+            Kategoriye göre
+          </h2>
+          <BarList
+            caption="Kategoriye göre ürün sayısı"
+            head={["Kategori", "Ürün"]}
+            rows={stats.categories}
+          />
+        </section>
 
-      <section className={styles.card} aria-labelledby="stats-maturity">
-        <h2 id="stats-maturity" className={styles.card_title}>
-          Olgunluğa göre
-        </h2>
-        <BarList
-          caption="Olgunluğa göre ürün sayısı"
-          head={["Olgunluk", "Ürün"]}
-          rows={stats.maturity}
-        />
-      </section>
+        <div className={styles.stack}>
+          <section className={styles.card} aria-labelledby="stats-maturity">
+            <h2 id="stats-maturity" className={styles.card_title}>
+              Olgunluğa göre
+            </h2>
+            <BarList
+              caption="Olgunluğa göre ürün sayısı"
+              head={["Olgunluk", "Ürün"]}
+              rows={stats.maturity}
+            />
+          </section>
+
+          <section className={styles.card} aria-labelledby="stats-units">
+            <h2 id="stats-units" className={styles.card_title}>
+              Birime göre
+            </h2>
+            <BarList
+              caption="Birime göre ürün sayısı"
+              head={["Birim", "Ürün"]}
+              rows={stats.units}
+            />
+          </section>
+        </div>
+      </div>
 
       {missing ? <MissingInfoCard missing={missing} /> : null}
     </div>

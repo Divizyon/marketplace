@@ -239,6 +239,46 @@ describe("computeStats kategoriler (D3, D4)", () => {
   });
 });
 
+describe("computeStats birimler (K1)", () => {
+  const cat = (value: string, label: string, count: number, unit: string) => ({
+    value,
+    label,
+    count,
+    unit,
+  });
+  const categories = [
+    cat("web", "Web", 3, "yazilim"),
+    cat("game", "Oyun", 2, "yazilim"),
+    cat("video", "Video", 1, "yeni_medya"),
+    cat("animation_2d", "2D animasyon", 4, "animasyon"),
+    cat("stop_motion", "Stop motion", 0, "animasyon"),
+  ];
+  const catalog = {
+    products: categories.flatMap((c) =>
+      Array.from({ length: c.count }, (_, i) =>
+        product({ name: `${c.value}-${i}`, categoryCode: c.value, category: c.label }),
+      ),
+    ),
+    categories,
+    periods: [],
+  };
+
+  it("her birimin ürün sayısını, birimin vitrin adresiyle birlikte verir; toplam tutar", () => {
+    const { units, total } = computeStats(catalog);
+    expect(units).toEqual([
+      { label: "Yazılım", count: 5, href: "/?birim=yazilim#urunler" },
+      { label: "Yeni Medya", count: 1, href: "/?birim=yeni_medya#urunler" },
+      { label: "Animasyon", count: 4, href: "/?birim=animasyon#urunler" },
+    ]);
+    expect(units.reduce((sum, u) => sum + u.count, 0)).toBe(total);
+  });
+
+  it("boş veride her birim sıfırdır", () => {
+    const { units } = computeStats({ products: [], categories: [], periods: [] });
+    expect(units.map((u) => u.count)).toEqual([0, 0, 0]);
+  });
+});
+
 describe("narrowCatalog (T-145)", () => {
   const catalog = {
     products: [
