@@ -3,12 +3,7 @@ import { requireUser } from "@/lib/auth/session";
 import { buttonClass } from "@/shared/ui/Button";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
 import styles from "./profile_settings.module.css";
-import {
-  setFeaturedProductsAction,
-  setProductHiddenAction,
-  setProfileSectionAction,
-  setProfileVisibilityAction,
-} from "../actions";
+import { setFeaturedProductsAction, setProfileSectionAction } from "../actions";
 import { participantProfilePath, PROFILE_SETTINGS_PATH } from "../paths";
 import { getProfileSettings } from "../queries";
 import {
@@ -20,12 +15,11 @@ import { ContactInboxSection } from "../contact/components/ContactInboxSection";
 import { ContactSettingsForm } from "../contact/components/ContactSettingsForm";
 import { getContactInbox } from "../contact/queries";
 import { FeaturedProductsForm } from "./FeaturedProductsForm";
-import { ProductPrivacyForm } from "./ProductPrivacyForm";
 import { ProfileSectionsForm } from "./ProfileSectionsForm";
-import { ProfileVisibilityForm } from "./ProfileVisibilityForm";
 
 /**
- * Profil ayarlarının görünürlük (T-109) ve gizlilik (T-110) bölümleri. Oturum burada da doğrulanır
+ * Profil ayarlarının bölümleri: bölüm gizliliği (T-110), öne çıkanlar (T-111) ve iletişim (T-115).
+ * Profil tümden gizlenemez (T-150, PO kararı 19 Ara 2026). Oturum burada da doğrulanır
  * (proxy'ye tek başına güvenilmez); veri bir kez, kullanıcının oturumuyla okunur.
  */
 export async function ProfileVisibilitySection() {
@@ -35,17 +29,19 @@ export async function ProfileVisibilitySection() {
     getContactInbox(user.id),
   ]);
   if (!result.ok) return <ErrorMessage message={result.error} />;
-  const { visibility, privacy, featured } = result.data;
-  const accepts_contact_requests = visibility.preview.profile.accepts_contact_requests;
+  const { has_public_profile, accepts_contact_requests, privacy, featured } = result.data;
 
   return (
     <div className={styles.page}>
-      <section aria-labelledby="profile-visibility-title" className={styles.card}>
+      <section aria-labelledby="profile-sections-title" className={styles.card}>
         <div className={styles.head}>
-          <h2 id="profile-visibility-title">Görünürlük</h2>
+          <h2 id="profile-sections-title">Profil bölümleri</h2>
+          <p>
+            Profilinde hangi bölümlerin görüneceğini seç. Gizlediğin bölüm profilinde hiç görünmez.
+          </p>
         </div>
-        <ProfileVisibilityForm data={visibility} action={setProfileVisibilityAction} />
-        {visibility.is_public ? (
+        <ProfileSectionsForm sections={privacy.sections} action={setProfileSectionAction} />
+        {has_public_profile ? (
           <div>
             <Link
               href={participantProfilePath(user.id)}
@@ -55,24 +51,6 @@ export async function ProfileVisibilitySection() {
             </Link>
           </div>
         ) : null}
-      </section>
-
-      <section aria-labelledby="profile-sections-title" className={styles.card}>
-        <div className={styles.head}>
-          <h2 id="profile-sections-title">Profil bölümleri</h2>
-          <p>
-            Profilin herkese açıkken hangi bölümlerin görüneceğini seç. Gizlediğin bölüm profilinde
-            hiç görünmez.
-          </p>
-        </div>
-        <ProfileSectionsForm sections={privacy.sections} action={setProfileSectionAction} />
-      </section>
-
-      <section aria-labelledby="profile-products-title" className={styles.card}>
-        <div className={styles.head}>
-          <h2 id="profile-products-title">Ürünlerde adın</h2>
-        </div>
-        <ProductPrivacyForm products={privacy.products} action={setProductHiddenAction} />
       </section>
 
       <section aria-labelledby="profile-featured-title" className={styles.card}>
@@ -88,7 +66,6 @@ export async function ProfileVisibilitySection() {
         </div>
         <ContactSettingsForm
           accepts_contact_requests={accepts_contact_requests}
-          is_public={visibility.is_public}
           action={setContactRequestsEnabledAction}
         />
         {inboxResult.ok ? (

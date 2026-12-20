@@ -33,7 +33,7 @@ function logError(source: string, message: string): void {
 
 /**
  * Herkese açık profil (T-111 · AC-7.1.1-01). Ziyaretçinin oturumuyla `public_profiles`'tan okunur.
- * Kapalı profil (AC-7.2.1-03) ve pasif hesap (PO 15 Ara; divizyon-veri #282) satır döndürmez:
+ * Vitrine açık ürünü olmayan kişi (T-150) ve pasif hesap (PO 15 Ara; divizyon-veri #282) satır döndürmez:
  * sonuç `null`, sayfa 404 verir. Pasif hesap filtresi uygulamada tekrar yazılmaz.
  * Geçersiz kimlik veritabanına gitmeden `null` döner. Sayfa, metadata ve paylaşım görseli aynı
  * istekte sorguyu paylaşır (`cache`).
