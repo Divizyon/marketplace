@@ -97,16 +97,130 @@ function to_collections(
   );
 }
 
-/** Kapaklar tek istekte imzalanır. */
+/** `public_product_likes` görünümünün dar tipi (üretilen tipte yok). */
+type LikesDb = {
+  from(view: "public_product_likes"): {
+    select(columns: string): {
+      in(
+        column: string,
+        values: string[],
+      ): PromiseLike<{
+        data: { product_id: string | null; likes: number | null }[] | null;
+        error: { message: string } | null;
+      }>;
+    };
+  };
+};
+
+/** Koleksiyon üyeliği okunurken en fazla bu kadar satır alınır. */
+const MEMBER_ROW_LIMIT = 5000;
+
+/**
+ * Yüklenmiş kapağı olmayan koleksiyonların kapağı: koleksiyondaki kapaklı Yayında ürünlerden en çok
+ * beğenilenin görseli; beğeni eşitse en çok görüntülenen, o da eşitse koleksiyondaki ilk ürün.
+ * Okunamazsa harita boş kalır, kart eskisi gibi renk zemininde çizilir.
+ */
+async function product_covers(
+  supabase: Supabase,
+  collection_ids: readonly string[],
+): Promise<Map<string, string>> {
+  if (collection_ids.length === 0) return new Map();
+  const db = supabase.schema("marketplace");
+  const members = await db
+    .from("public_collection_products")
+    .select("collection_id, product_id")
+    .in("collection_id", [...collection_ids])
+    .eq("product_status", "published")
+    .order("position")
+    .limit(MEMBER_ROW_LIMIT);
+  if (members.error) {
+    log("kapak ürünleri", members.error);
+    return new Map();
+  }
+  const product_ids = [
+    ...new Set((members.data ?? []).flatMap((m) => (m.product_id ? [m.product_id] : []))),
+  ];
+  if (product_ids.length === 0) return new Map();
+
+  const [images, likes, views] = await Promise.all([
+    db
+      .from("public_product_images")
+      .select("product_id, storage_key")
+      .eq("kind", "cover")
+      .in("product_id", product_ids),
+    // `public_product_likes` henüz üretilen tipte yok (showcase/engagement-db.ts); yalnız bu iki kolon okunur.
+    (db as unknown as LikesDb)
+      .from("public_product_likes")
+      .select("product_id, likes")
+      .in("product_id", product_ids),
+    db
+      .from("public_product_views_30d")
+      .select("product_id, views_30d")
+      .in("product_id", product_ids),
+  ]);
+  if (images.error) {
+    log("ürün kapakları", images.error);
+    return new Map();
+  }
+  const keys = new Map(
+    (images.data ?? []).flatMap(({ product_id, storage_key }) =>
+      product_id && storage_key ? [[product_id, storage_key] as const] : [],
+    ),
+  );
+  const urls = await signStorageKeys(supabase, [...keys.values()]);
+  const viewed = new Map(
+    (views.data ?? []).flatMap((v) =>
+      v.product_id ? [[v.product_id, v.views_30d ?? 0] as const] : [],
+    ),
+  );
+
+  if (likes.error) log("ürün beğenileri", likes.error);
+  const liked = new Map(
+    (likes.data ?? []).flatMap((l) =>
+      l.product_id ? [[l.product_id, l.likes ?? 0] as const] : [],
+    ),
+  );
+
+  const best = new Map<string, { url: string; likes: number; views: number }>();
+  for (const { collection_id, product_id } of members.data ?? []) {
+    const url = product_id ? urls.get(keys.get(product_id) ?? "") : undefined;
+    if (!collection_id || !product_id || !url) continue;
+    const candidate = {
+      url,
+      likes: liked.get(product_id) ?? 0,
+      views: viewed.get(product_id) ?? 0,
+    };
+    const current = best.get(collection_id);
+    // Kesin büyükse değişir: eşitlikte koleksiyondaki ilk ürün kalır.
+    if (
+      !current ||
+      candidate.likes > current.likes ||
+      (candidate.likes === current.likes && candidate.views > current.views)
+    ) {
+      best.set(collection_id, candidate);
+    }
+  }
+  return new Map([...best].map(([id, { url }]) => [id, url]));
+}
+
+/** Kapaklar tek istekte imzalanır; yüklenmiş kapağı olmayana ürün görseli kapak olur. */
 async function with_covers(
   supabase: Supabase,
   collections: readonly DiscoveryCollection[],
 ): Promise<CoveredCollection[]> {
   const paths = collections.flatMap(({ cover_path }) => (cover_path ? [cover_path] : []));
-  const urls = await sign_collection_covers(supabase, paths);
+  const [urls, fallback] = await Promise.all([
+    sign_collection_covers(supabase, paths),
+    product_covers(
+      supabase,
+      collections.flatMap(({ id, cover_path }) => (cover_path ? [] : [id])),
+    ),
+  ]);
   return collections.map((collection) => ({
     ...collection,
-    cover_url: collection.cover_path ? (urls.get(collection.cover_path) ?? null) : null,
+    cover_url: collection.cover_path
+      ? (urls.get(collection.cover_path) ?? null)
+      : (fallback.get(collection.id) ?? null),
   }));
 }
 

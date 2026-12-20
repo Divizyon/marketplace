@@ -206,6 +206,45 @@ describe("list_discovery_page", () => {
     expect(has(queries[0].calls, "range", DISCOVERY_PAGE_SIZE, DISCOVERY_PAGE_SIZE * 2)).toBe(true);
   });
 
+  it("yüklenmiş kapağı olmayan koleksiyonun kapağı en çok beğenilen ürünün görseli olur", async () => {
+    answer = (table, calls) => {
+      if (table === "public_collections") {
+        return { data: [collection("c1"), { ...collection("c2"), cover_path: "c2/kapak.webp" }] };
+      }
+      if (table === "public_collection_products") {
+        return has(calls, "select", "collection_id, product_id")
+          ? {
+              data: [
+                { collection_id: "c1", product_id: "a" },
+                { collection_id: "c1", product_id: "b" },
+              ],
+            }
+          : { count: 2 };
+      }
+      if (table === "public_product_images") {
+        return {
+          data: [
+            { product_id: "a", storage_key: "a.webp" },
+            { product_id: "b", storage_key: "b.webp" },
+          ],
+        };
+      }
+      if (table === "public_product_likes") return { data: [{ product_id: "b", likes: 3 }] };
+      return { data: [] };
+    };
+    sign.mockImplementation(
+      async (_: unknown, keys: string[]) =>
+        new Map(keys.map((key) => [key, `https://imzali/${key}`])),
+    );
+    const result = await list_discovery_page(1);
+    if (!result.ok) throw new Error(result.error);
+    expect(result.data.items.map((item) => item.cover_url)).toEqual([
+      "https://imzali/b.webp",
+      // Yüklenmiş kapağı olan koleksiyon kendi kapağını korur.
+      "https://imzali/c2/kapak.webp",
+    ]);
+  });
+
   it("hatayı döndürür", async () => {
     answer = () => ({ error: { message: "kapalı" } });
     expect((await list_discovery_page(1)).ok).toBe(false);

@@ -13,11 +13,9 @@ export type DirectoryCategory = {
   count: number;
   /** Kategorinin birimi (T-145); "Tümü"de kartlar birim başlıklarıyla gruplanır. */
   unit?: string | null;
-  /** Kapak: kategorinin en çok beğenilen (yoksa en çok görüntülenen) ürününün görseli. */
-  cover?: string | null;
 };
 
-// Ürün kapağı yoksa kategori adındaki kelimeye göre kart görseli (public/categories). Eşleşme CategoryGlyph gibi:
+// Kategori adındaki kelimeye göre kart görseli (public/categories). Eşleşme CategoryGlyph gibi:
 // anahtar bir kelimenin başıyla eşleşir. Görseli olmayan kategori ton zeminde ikonla çizilir.
 // "Diğer" görseli üç birimin "Diğer"inde de kullanılır (T-145).
 const ART: [string, string][] = [
@@ -35,7 +33,7 @@ function artOf(label: string): string | null {
   return file ? `/categories/${file}.jpg` : null;
 }
 
-function CategoryArt({ label, cover }: { label: string; cover?: string | null }) {
+function CategoryArt({ label }: { label: string }) {
   const icon = categoryIcon(label);
   const fallback = (
     <span aria-hidden data-tone={toneOf(label)} className={`${styles.art} ${tone.tone}`}>
@@ -44,7 +42,7 @@ function CategoryArt({ label, cover }: { label: string; cover?: string | null })
         : initialOf(label)}
     </span>
   );
-  const src = cover ?? artOf(label);
+  const src = artOf(label);
   return src ? <CoverImage src={src} className={styles.art} fallback={fallback} /> : fallback;
 }
 
@@ -94,9 +92,9 @@ function Tiles({ categories }: { categories: readonly DirectoryCategory[] }) {
       {categories.map((category, index) => (
         <li key={category.value} style={{ "--i": Math.min(index, 12) } as CSSProperties}>
           <Link href={category_href(category.value)} className={styles.tile}>
-            <CategoryArt label={category.label} cover={category.cover} />
+            <CategoryArt label={category.label} />
             {/* Görselin içinde ad yazılıdır: ad yalnız ekran okuyucu için kalır. */}
-            {!category.cover && artOf(category.label) ? (
+            {artOf(category.label) ? (
               <span className="visually_hidden">{category.label}</span>
             ) : (
               <>
