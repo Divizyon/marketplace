@@ -24,6 +24,25 @@ describe("ProductDetail", () => {
     expect(screen.queryByText("Arşiv")).not.toBeInTheDocument();
   });
 
+  // Banner, makalenin doğrudan çocuğu olan tek görseldir (ikon başın içindedir).
+  const banner = (container: HTMLElement) => container.querySelector("article > img");
+
+  it("kapak verilince başın üstünde süsleyici banner çizer (T-147)", () => {
+    const { container } = render(
+      <ProductDetail product={base} cover_url="https://example.test/kapak.jpg" />,
+    );
+    const img = banner(container);
+    expect(img).toHaveAttribute("src", "https://example.test/kapak.jpg");
+    expect(img).toHaveAttribute("alt", "");
+    expect(img?.nextElementSibling?.tagName).toBe("HEADER");
+  });
+
+  it("kapak yoksa banner ve yer tutucu çizmez (T-147)", () => {
+    const { container } = render(<ProductDetail product={base} cover_url={null} />);
+    expect(banner(container)).toBeNull();
+    expect(container.querySelector("article")?.firstElementChild?.tagName).toBe("HEADER");
+  });
+
   it("açıklamadaki HTML'i çalıştırmaz, düz metin gösterir", () => {
     const { container } = render(<ProductDetail product={base} />);
     expect(container.querySelector("script")).toBeNull();
@@ -107,6 +126,14 @@ describe("ProductDetail", () => {
     expect(screen.getAllByText("Belgeler")).toHaveLength(1);
   });
 
+  it("Vimeo videosunu sayfa içinde oynatır (T-157)", () => {
+    render(<ProductDetail product={base} video_url="https://vimeo.com/123456" />);
+    expect(screen.getByTitle("Örnek Ürün tanıtım videosu")).toHaveAttribute(
+      "src",
+      "https://player.vimeo.com/video/123456?dnt=1",
+    );
+  });
+
   it("Loom videosunu sayfa içinde oynatır (AC-3.2.1-02)", () => {
     render(
       <ProductDetail product={base} video_url="https://www.loom.com/share/0123456789abcdef" />,
@@ -119,7 +146,11 @@ describe("ProductDetail", () => {
 
   it("YouTube/Loom kuralına uymayan videoyu ve boş e-postayı çizmez (AC-3.2.1-04)", () => {
     const { container } = render(
-      <ProductDetail product={base} video_url="https://vimeo.com/123456" support_email="   " />,
+      <ProductDetail
+        product={base}
+        video_url="https://www.dailymotion.com/video/x7tgad0"
+        support_email="   "
+      />,
     );
     expect(screen.queryByText("Tanıtım videosu")).not.toBeInTheDocument();
     expect(screen.queryByText("Destek")).not.toBeInTheDocument();
@@ -401,18 +432,43 @@ describe("ProductDetail", () => {
     expect(screen.queryByText("kişi beğendi")).not.toBeInTheDocument();
   });
 
-  it("yorum bölümü Ürün ekibi'nin altına, Ürün bilgileri'nin üstüne çizilir (T-154)", () => {
+  it("Geliştiren ekip başın hemen altında, ekip adı bağlantılı ve üyelerle çizilir", () => {
     render(
+      <ProductDetail
+        product={base}
+        team={{ name: "Squad 03", href: "/teams/squad-03" }}
+        members={[{ name: "Ada Deneme", project_role_label: "Frontend" }]}
+      />,
+    );
+    const section = screen.getByRole("heading", { name: "Geliştiren ekip" }).closest("section");
+    expect(section?.previousElementSibling?.tagName).toBe("HEADER");
+    expect(within(section!).getByRole("link", { name: "Squad 03" })).toHaveAttribute(
+      "href",
+      "/teams/squad-03",
+    );
+    expect(within(section!).getByText("Ada Deneme")).toBeInTheDocument();
+  });
+
+  it("üye yokken de ekip adı verilirse Geliştiren ekip bölümü çizilir; ikisi de yoksa çizilmez", () => {
+    const { rerender } = render(<ProductDetail product={base} team={{ name: "Squad 03" }} />);
+    expect(screen.getByRole("heading", { name: "Geliştiren ekip" })).toBeInTheDocument();
+    expect(screen.getByText("Squad 03").tagName).toBe("P");
+    rerender(<ProductDetail product={base} />);
+    expect(screen.queryByRole("heading", { name: "Geliştiren ekip" })).toBeNull();
+  });
+
+  it("bilgi şeridi başın altında değil, Yorumlar ve Ürün bilgileri'nin üstündedir", () => {
+    const { container } = render(
       <ProductDetail
         product={base}
         members={[{ name: "Ada Deneme", project_role_label: "Frontend" }]}
         comments={<section aria-label="Yorumlar" />}
       />,
     );
-    const team = screen.getByRole("heading", { name: "Ürün ekibi" }).closest("section");
-    const comments = screen.getByRole("region", { name: "Yorumlar" });
-    expect(team?.nextElementSibling).toBe(comments);
-    expect(comments.nextElementSibling).toBe(
+    const facts = container.querySelector('ul[aria-hidden="true"]');
+    expect(container.querySelector("header")?.nextElementSibling).not.toBe(facts);
+    expect(facts?.nextElementSibling).toBe(screen.getByRole("region", { name: "Yorumlar" }));
+    expect(screen.getByRole("region", { name: "Yorumlar" }).nextElementSibling).toBe(
       screen.getByRole("region", { name: "Ürün bilgileri" }),
     );
   });

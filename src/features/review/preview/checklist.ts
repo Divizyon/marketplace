@@ -29,6 +29,9 @@ export const REVIEW_CHECKLIST_MESSAGES = {
   linkMissing: "Canlı demo ya da mağaza bağlantısı yok.",
   linkPending: "Bağlantı kontrolü henüz sonuçlanmadı.",
   linkFailed: "Canlı demo ya da mağaza bağlantısına ulaşılamadı.",
+  // Yeni Medya ve Animasyon (T-157): tanıtım videosu da maddeyi karşılar.
+  linkOrVideoMissing: "Canlı demo, mağaza bağlantısı ya da tanıtım videosu yok.",
+  videoFailed: "Tanıtım videosuna ulaşılamadı.",
   linksUnavailable: "Bağlantılar okunamadı.",
   coverMissing: "Kapak görseli yok.",
   imagesUnavailable: "Görseller okunamadı.",
@@ -58,8 +61,16 @@ function reviewMessage(item: ChecklistItem, context: ReviewChecklistContext): st
 
   switch (item.id) {
     case "links":
-      if (item.state === "missing") return REVIEW_CHECKLIST_MESSAGES.linkMissing;
-      if (item.state === "invalid") return REVIEW_CHECKLIST_MESSAGES.linkFailed;
+      if (item.state === "missing") {
+        return item.message === CHECKLIST_MESSAGES.linkOrVideoMissing
+          ? REVIEW_CHECKLIST_MESSAGES.linkOrVideoMissing
+          : REVIEW_CHECKLIST_MESSAGES.linkMissing;
+      }
+      if (item.state === "invalid") {
+        return item.message === CHECKLIST_MESSAGES.videoFailed
+          ? REVIEW_CHECKLIST_MESSAGES.videoFailed
+          : REVIEW_CHECKLIST_MESSAGES.linkFailed;
+      }
       return item.message === CHECKLIST_MESSAGES.linksUnavailable
         ? REVIEW_CHECKLIST_MESSAGES.linksUnavailable
         : REVIEW_CHECKLIST_MESSAGES.linkPending;

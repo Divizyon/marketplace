@@ -20,8 +20,6 @@ export type DirectoryCategory = {
 // "Diğer" görseli üç birimin "Diğer"inde de kullanılır (T-145).
 const ART: [string, string][] = [
   ["yapay", "yapay"],
-  ["blockchain", "blockchain"],
-  ["blokzincir", "blockchain"],
   ["web", "web"],
   ["mobil", "mobil"],
   ["araç", "arac"],

@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { isProductMember, isProgramTeam } from "@/lib/auth/permissions";
 import { MarkdownDescription } from "@/shared/product-detail/MarkdownDescription";
@@ -33,7 +32,7 @@ type Props = {
   product: ProductDetailData;
   platforms: readonly string[];
   partnerId: string | null;
-  /** Tek tip YouTube/Loom adresi (`toLookup`); yoksa `null`. */
+  /** Tek tip YouTube/Loom/Vimeo adresi (`toLookup`); yoksa `null`. */
   videoUrl: string | null;
   supportEmail: string | null;
   /** Oturum açık mı: girişsizde "Kaydet" girişe yönlendirir, ürün "Son baktıkların"a yazılmaz (T-153). */
@@ -60,7 +59,8 @@ type Props = {
  * "Ekip üyesi · rol" kalır (AC-3.2.1-03, profil gizliliği #155).
  * "Beğen" Kaydet'in solundadır; beğeni sayısı bilgi şeridinde Güncelleme'den önce durur (T-152).
  * Sayı ve beğeni yalnız Yayında üründe vardır: arşivlenmiş üründe görünüm satır döndürmez.
- * "Yorumlar" Ürün ekibi'nin altındadır ve yalnız Yayında üründe çizilir (T-154); kendi sınırında
+ * "Geliştiren ekip" başın hemen altında, bilgi şeridi Yorumlar'ın üstündedir (geri bildirim 20–21).
+ * "Yorumlar" Ürün bilgileri'nin üstündedir ve yalnız Yayında üründe çizilir (T-154); kendi sınırında
  * yüklenir, sayfanın geri kalanını bekletmez.
  * PO geri bildirimi: ürün ekibi üyesi kendi ürününde "Beğen"i görmez (sayı görünür); Program Ekibi
  * onaylı yorumlarda "Kaldır" görür. İkisi de yalnız girişte ve Yayında üründe okunur (`lib/auth`).
@@ -112,21 +112,18 @@ export async function ShowcaseProductDetail({
     category: labels.category ?? product.category ?? "",
   };
 
+  const cover_url = covers.ok ? (covers.data.get(productId) ?? null) : null;
+
   return (
     <div className={styles.page}>
       <Breadcrumb items={[{ label: "Vitrin", href: "/" }, { label: product.name }]} />
       <ProductDetail
-        icon_url={covers.ok ? (covers.data.get(productId) ?? null) : null}
+        icon_url={cover_url}
+        cover_url={cover_url}
         icon_transition_name={`icon-${slug}`}
         byline={
-          team || tags || views ? (
+          tags || views ? (
             <>
-              {team ? (
-                <p>
-                  Geliştiren ekip:{" "}
-                  {team.slug ? <Link href={team_href(team.slug)}>{team.name}</Link> : team.name}
-                </p>
-              ) : null}
               {views ? (
                 <p>
                   <ViewCount count={views.get(productId) ?? 0} />
@@ -148,6 +145,9 @@ export async function ShowcaseProductDetail({
         sprint_name={sprintName}
         technology_labels={technologies.ok ? technologies.data : undefined}
         period={periods.ok ? periods.data.get(productId) : undefined}
+        team={
+          team ? { name: team.name, href: team.slug ? team_href(team.slug) : undefined } : undefined
+        }
         likes={product.isArchived ? undefined : likeState.likes}
         comments={
           product.isArchived ? undefined : (

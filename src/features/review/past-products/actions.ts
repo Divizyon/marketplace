@@ -15,6 +15,7 @@ import {
   publishPastPeriodProductRpc,
   updatePastPeriodProductRpc,
 } from "./rpc";
+import { loadCategoryUnits } from "./queries";
 import { parsePastProductForm } from "./schemas";
 import {
   E6_SCOPE_REQUIRED_ERROR,
@@ -71,7 +72,11 @@ export async function createPastProductAction(
   if (!parsed.ok) return { values: parsed.values, fieldErrors: parsed.fieldErrors };
 
   if (parsed.intent === "publish") {
-    const checklist = evaluatePastProductPublishChecklist(parsed.data);
+    const units = await loadCategoryUnits();
+    const checklist = evaluatePastProductPublishChecklist(
+      parsed.data,
+      units.get(parsed.data.category ?? ""),
+    );
     if (!checklist.ready) {
       const fieldErrors: PastProductFieldErrors = {};
       for (const item of checklist.missing) {
@@ -178,7 +183,11 @@ export async function updatePastProductAction(
   }
 
   if (scope.is_past_period && (scope.status === "published" || scope.status === "archived")) {
-    const checklist = evaluatePastProductPublishChecklist(parsed.data);
+    const units = await loadCategoryUnits();
+    const checklist = evaluatePastProductPublishChecklist(
+      parsed.data,
+      units.get(parsed.data.category ?? ""),
+    );
     if (!checklist.ready) {
       const fieldErrors: PastProductFieldErrors = {};
       for (const item of checklist.missing) {

@@ -40,4 +40,23 @@ describe("evaluatePastProductPublishChecklist (T-086)", () => {
     expect(res.ready).toBe(false);
     expect(res.missing.map((m) => m.field)).toContain("sprint_id");
   });
+
+  it.each(["yeni_medya", "animasyon"])(
+    "%s biriminde platform listede yok ve zorunlu değil (T-157)",
+    (unit) => {
+      const res = evaluatePastProductPublishChecklist({ ...COMPLETE, platform: null }, unit);
+      expect(res.ready).toBe(true);
+      expect(res.items.map((item) => item.field)).not.toContain("platform");
+    },
+  );
+
+  it.each(["yazilim", null, undefined, "bilinmeyen"])(
+    "%s biriminde platform kategoriden sonra gelir ve zorunludur (T-157)",
+    (unit) => {
+      const res = evaluatePastProductPublishChecklist({ ...COMPLETE, platform: null }, unit);
+      expect(res.missing.map((m) => m.field)).toEqual(["platform"]);
+      const fields = res.items.map((item) => item.field);
+      expect(fields.indexOf("platform")).toBe(fields.indexOf("category") + 1);
+    },
+  );
 });

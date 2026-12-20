@@ -61,7 +61,7 @@ export const LINK_MESSAGES = {
   urlTooLong: `Adres en fazla ${LINK_URL_MAX} karakter olabilir.`,
   typeInvalid: "Geçersiz bağlantı türü.",
   videoInvalid:
-    "Tanıtım videosu yalnızca YouTube ya da Loom bağlantısı olabilir; dosya yüklenmez (ör. https://www.youtube.com/watch?v=… ya da https://www.loom.com/share/…).",
+    "Tanıtım videosu yalnızca YouTube, Loom ya da Vimeo bağlantısı olabilir; dosya yüklenmez (ör. https://www.youtube.com/watch?v=…, https://www.loom.com/share/… ya da https://vimeo.com/…).",
 } as const;
 
 export type UrlCheck = { ok: true; url: string } | { ok: false; error: string };

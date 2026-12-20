@@ -79,8 +79,17 @@ export type ProductPeriodView =
   | { kind: "unassigned" }
   | { kind: "error" };
 
-/** Olgunluk seviyesi kuralı için ürün bilgisi: "Yayında" yalnızca uygun bağlantı varsa (AC-1.4.1-02). */
-export type MaturityContext = { hasLiveEligibleLink: boolean };
+/**
+ * Olgunluk seviyesi kuralı için ürün bilgisi: "Yayında" yalnızca uygun bağlantı varsa (AC-1.4.1-02).
+ * Yeni Medya ve Animasyon'da geçerli tanıtım videosu da yeter (T-157); `unit` verilmezse Yazılım.
+ */
+export type MaturityContext = {
+  hasLiveEligibleLink: boolean;
+  /** Kayıtlı geçerli (YouTube, Loom, Vimeo) tanıtım videosu var mı. */
+  hasValidVideo?: boolean;
+  /** Seçili kategorinin birimi (`categories.unit`). */
+  unit?: string | null;
+};
 
 /**
  * Kaydedilmiş taslağın kimliği ve sürümü. İlk kayıttan sonra formda gizli alanlarda tutulur:

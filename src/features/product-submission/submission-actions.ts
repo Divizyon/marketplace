@@ -9,8 +9,9 @@ import { requireProductMember } from "@/lib/auth/permissions";
 import { requireUser } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { checkLink } from "@/shared/link-check/link-check";
+import { acceptsVideoAsLink } from "@/shared/units/units";
 import { recordLinkCheck } from "./links-rpc";
-import { isCheckedLinkType } from "./links-schemas";
+import { isCheckedLinkType, parseVideoUrl } from "./links-schemas";
 import type { CheckedLinkType, LinkCheckStatus, LinkType, ProductLink } from "./links-types";
 import {
   buildSubmissionChecklist,
@@ -23,7 +24,12 @@ import { SPRINT_REQUIRED_ERROR, sprintViolation } from "./schemas";
 import { canSubmitFrom } from "./submit-rules";
 import { productNoticePath, type SubmissionNoticeCode } from "./submission-notices";
 import { notify_review_submission } from "./submission-notify";
-import { buildSubmissionProof, isUsableProofKey } from "./submission-proof";
+import {
+  buildSubmissionProof,
+  isUsableProofKey,
+  type SubmissionProofInput,
+  VIDEO_PROOF_LINK_TYPE,
+} from "./submission-proof";
 import { getSubmissionCandidate } from "./submission-queries";
 import { callSubmitProduct, callWithdrawProductSubmission } from "./submission-rpc";
 
@@ -54,7 +60,10 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  *  5) Canlı Demo ve mağaza bağlantıları yeniden kontrol edilir ve sonuç kaydedilir (B-15)
  *  6) kontrol listesi kayıtlı veriyle yeniden çalışır; eksik/hatalı madde varsa gönderilmez ve
  *     maddeler alan hatalarıyla döner (AC-1.5.2-02, görsel kuralı AC-1.2.1-05 dahil)
- *  7) doğrulanan ilk demo/mağaza bağlantısı imzalanır ve `submit_product` kanıt başlığıyla çağrılır
+ *     Yeni Medya ve Animasyon'da hiç demo/mağaza bağlantısı yoksa kayıtlı tanıtım videosu da
+ *     aynı kurallarla kontrol edilir (T-157)
+ *  7) doğrulanan ilk demo/mağaza bağlantısı imzalanır ve `submit_product` kanıt başlığıyla çağrılır;
+ *     yoksa (yalnız Yeni Medya ve Animasyon) doğrulanan video `video` türüyle imzalanır (T-157)
  *  8) yeni sürüm dönerse Program Ekibi'ne e-posta yanıttan sonra (`after`) gönderilir ve sayfa "gönderildi"
  *     mesajıyla açılır; `null` dönerse güncel durum yüklenir ve tekrar denemesi istenir
  *
@@ -88,6 +97,7 @@ export async function submitProduct(
   }
 
   const links = await recheckLinks(id, product.links);
+  const video = await recheckVideo(product.unit, product.video_url, links);
   const items = buildSubmissionChecklist({
     productId: id,
     fields: product.fields,
@@ -95,6 +105,8 @@ export async function submitProduct(
     images: product.images,
     imagesUploading: false,
     team: product.team,
+    unit: product.unit,
+    video,
   });
 
   if (!isSubmittable(items)) {
@@ -115,21 +127,21 @@ export async function submitProduct(
     };
   }
 
-  // Liste tamamsa en az bir demo/mağaza bağlantısı bu istekte doğrulanmıştır.
+  // Liste tamamsa en az bir demo/mağaza bağlantısı ya da (Yeni Medya, Animasyon) video bu istekte
+  // doğrulanmıştır. Bağlantı varsa bugünkü kanıt, yoksa video kanıtı gönderilir (T-157).
   const verified = links.find(
     (link): link is ProductLink & { link_type: CheckedLinkType } =>
       isCheckedLinkType(link.link_type) && link.check_status === "ok",
   );
-  if (!verified) return { error: MESSAGES.incomplete };
+  const proven: Pick<SubmissionProofInput, "linkType" | "url"> | null = verified
+    ? { linkType: verified.link_type, url: verified.url }
+    : video?.check_status === "ok" && video.url
+      ? { linkType: VIDEO_PROOF_LINK_TYPE, url: video.url }
+      : null;
+  if (!proven) return { error: MESSAGES.incomplete };
 
   const proof = buildSubmissionProof(
-    {
-      userId: user.id,
-      productId: id,
-      version: product.updated_at,
-      linkType: verified.link_type,
-      url: verified.url,
-    },
+    { userId: user.id, productId: id, version: product.updated_at, ...proven },
     proofKey,
   );
   const supabase = await createClient();
@@ -246,6 +258,24 @@ async function recheckLinks(productId: string, links: ProductLink[]): Promise<Pr
   return links.map((link) =>
     fresh.has(link.link_type) ? { ...link, check_status: fresh.get(link.link_type) ?? null } : link,
   );
+}
+
+/**
+ * Tanıtım videosu kontrolü (T-157): yalnız birim Yazılım değilse, üründe hiç demo/mağaza
+ * bağlantısı yoksa ve kayıtlı video geçerli biçimdeyse (YouTube, Loom, Vimeo) adres diğer
+ * bağlantılarla aynı kurallarla kontrol edilir (B-15; mağaza istisnası yok). Kontrol edilmeyen
+ * video `null` döner ve listede sayılmaz. Adres DB'den gelir, formdan değil; sonuç kaydedilmez.
+ */
+async function recheckVideo(
+  unit: string | null,
+  videoUrl: string | null,
+  links: readonly ProductLink[],
+): Promise<{ url: string; check_status: LinkCheckStatus } | null> {
+  if (!acceptsVideoAsLink(unit) || !videoUrl || parseVideoUrl(videoUrl) === null) return null;
+  // Demo ya da mağaza bağlantısı varsa (çalışmasa da) DB video kanıtını kabul etmez
+  // (`product_video_only_link`): video kontrol edilmez, karar bağlantınındır.
+  if (links.some((link) => isCheckedLinkType(link.link_type))) return null;
+  return { url: videoUrl, check_status: await checkLink("live_demo", videoUrl) };
 }
 
 function readField(formData: FormData, name: string): string {

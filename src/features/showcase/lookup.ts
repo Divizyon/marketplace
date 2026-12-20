@@ -19,7 +19,7 @@ export type ProductLookup =
       platforms: string[];
       /** Partner kimliği (`partners.id`); adı sözlükten okunur. */
       partnerId: string | null;
-      /** Tanıtım videosu (AC-3.2.1-02): tek tip YouTube/Loom adresi; yoksa ya da kurala uymuyorsa `null`. */
+      /** Tanıtım videosu (AC-3.2.1-02): tek tip YouTube/Loom/Vimeo adresi; yoksa ya da kurala uymuyorsa `null`. */
       videoUrl: string | null;
       /** Destek e-postası (AC-3.2.1-03); yoksa ya da biçimi bozuksa `null`. */
       supportEmail: string | null;

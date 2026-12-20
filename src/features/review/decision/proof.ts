@@ -19,6 +19,14 @@ import { approval_proof_expires_at, sign_approval_proof } from "@/shared/proof/p
  */
 export const APPROVAL_PROOF_HEADER = "x-marketplace-approval-proof";
 
+/**
+ * Video kanıtının bağlantı türü (T-157, divizyon-veri T-157): birim Yazılım değilse ve çalışan
+ * demo/mağaza bağlantısı yoksa ürünün `video_url`'i bu türle imzalanır. Yazılım'da DB reddeder.
+ */
+export const VIDEO_PROOF_LINK_TYPE = "video";
+
+export type ApprovalProofLinkType = CheckedLinkType | typeof VIDEO_PROOF_LINK_TYPE;
+
 const OPERATIONS = {
   publish_product: "marketplace.publish_product.v1",
   approve_product_revision: "marketplace.approve_product_revision.v1",
@@ -39,8 +47,8 @@ type ProofBase = {
   product_id: string;
   /** Ürünün onay öncesi `updated_at` metni, Supabase'in döndürdüğü gibi. */
   product_version: string;
-  link_type: CheckedLinkType;
-  /** Doğrulanan bağlantının DB'de kayıtlı tam adresi. */
+  link_type: ApprovalProofLinkType;
+  /** Doğrulanan bağlantının (ya da videonun) DB'de kayıtlı tam adresi. */
   url: string;
 };
 

@@ -24,12 +24,14 @@ vi.mock("@/lib/auth/permissions", () => ({
 
 const listProductFormOptions = vi.fn();
 const hasLiveEligibleLink = vi.fn();
+const getProductVideoUrl = vi.fn();
 const get_product_for_edit = vi.fn();
 const get_product_technologies = vi.fn();
 const get_product_platforms = vi.fn();
 vi.mock("./queries", () => ({
   listProductFormOptions: () => listProductFormOptions(),
   hasLiveEligibleLink: (id: string) => hasLiveEligibleLink(id),
+  getProductVideoUrl: (id: string) => getProductVideoUrl(id),
   getProductForEdit: (id: string) => get_product_for_edit(id),
   getProductTechnologies: (id: string) => get_product_technologies(id),
   getProductPlatforms: (id: string, legacy?: string | null) => get_product_platforms(id, legacy),
@@ -62,7 +64,10 @@ const V1 = "2026-12-05T10:00:00.000000+00:00";
 const V2 = "2026-12-05T10:05:00.000000+00:00";
 
 const OPTIONS = {
-  categories: [{ value: "cat_a", label: "Kategori A" }],
+  categories: [
+    { value: "cat_a", label: "Kategori A" },
+    { value: "cat_anim", label: "Kısa Film", unit: "animasyon" },
+  ],
   platforms: [{ value: "plat_a", label: "Platform A" }],
   sources: [
     { value: "src_a", label: "Kaynak A" },
@@ -114,6 +119,7 @@ beforeEach(() => {
   requireProductMember.mockResolvedValue(undefined);
   listProductFormOptions.mockResolvedValue({ ok: true, data: OPTIONS });
   hasLiveEligibleLink.mockResolvedValue({ ok: true, data: false });
+  getProductVideoUrl.mockResolvedValue({ ok: true, data: null });
   get_product_for_edit.mockImplementation(() => {
     const [operation, args] = rpc.mock.lastCall ?? [];
     if (operation !== "create_draft_product") return { ok: true, data: { kind: "not_found" } };
@@ -540,6 +546,37 @@ describe("saveDraft · olgunluk “Yayında” kuralı (AC-1.4.1-02)", () => {
     const state = await save(existing({ maturity: "beta" }));
     expect(state.error).toMatch(/okunamadı/);
     expect(rpc).not.toHaveBeenCalled();
+  });
+
+  describe("tanıtım videosu (T-157)", () => {
+    const VIDEO = "https://vimeo.com/123456";
+
+    it("Animasyon kategorisinde geçerli video live'ı açar", async () => {
+      getProductVideoUrl.mockResolvedValue({ ok: true, data: VIDEO });
+      const state = await save(existing({ maturity: "live", category: "cat_anim" }));
+      expect(getProductVideoUrl).toHaveBeenCalledWith(PRODUCT_ID);
+      expect(state).toEqual({ success: true, product: { id: PRODUCT_ID, updated_at: V2 } });
+    });
+
+    it("birimsiz (Yazılım sayılan) kategoride video live'ı açmaz", async () => {
+      getProductVideoUrl.mockResolvedValue({ ok: true, data: VIDEO });
+      const state = await save(existing({ maturity: "live", category: "cat_a" }));
+      expect(state.fieldErrors?.maturity).toMatch(/Google Play bağlantısı olmalı/);
+      expect(rpc).not.toHaveBeenCalled();
+    });
+
+    it("Animasyon'da video yoksa hata metni videoyu da anar", async () => {
+      const state = await save(existing({ maturity: "live", category: "cat_anim" }));
+      expect(state.fieldErrors?.maturity).toMatch(/tanıtım videosu olmalı/);
+      expect(rpc).not.toHaveBeenCalled();
+    });
+
+    it("video okunamazsa kayıt yapılmaz", async () => {
+      getProductVideoUrl.mockResolvedValue({ ok: false, error: "Ürün bilgileri şu an okunamadı." });
+      const state = await save(existing({ maturity: "beta" }));
+      expect(state.error).toMatch(/okunamadı/);
+      expect(rpc).not.toHaveBeenCalled();
+    });
   });
 });
 

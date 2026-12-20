@@ -99,6 +99,7 @@ function setup(
     markedFields = [] as string[],
     status = "draft" as ProductStatus,
     draft_owner_id = undefined as string | undefined,
+    videoUrl = null as string | null,
   } = {},
 ) {
   render(
@@ -109,6 +110,7 @@ function setup(
       isOwner={isOwner}
       options={options}
       hasLiveEligibleLink={false}
+      videoUrl={videoUrl}
       images={images}
       links={links}
       team={team}
@@ -385,5 +387,61 @@ describe("ProductEditPanel · kontrol listesi ve gönderim (T-013, T-014)", () =
     expect(linkItem).toHaveAttribute("href", `/products/${ID}/links`);
     expect(linkItem.closest("li")).toHaveAttribute("data-state", "invalid");
     expect(submitButton()).toBeDisabled();
+  });
+
+  describe("birime göre zorunlu alanlar (T-157)", () => {
+    const UNIT_OPTIONS: ProductFormOptions = {
+      ...FULL_OPTIONS,
+      categories: [
+        { value: "education", label: "Eğitim", unit: "yazilim" },
+        { value: "film", label: "Kısa Film", unit: "animasyon" },
+      ],
+    };
+    const unitSetup = (category: string) =>
+      setup(true, {
+        values: { ...COMPLETE_VALUES, category },
+        options: UNIT_OPTIONS,
+        images: ok(COMPLETE_IMAGES),
+        links: ok([]),
+        videoUrl: "https://vimeo.com/123456",
+      });
+    const linksItem = () => screen.getByText(/^Çalışan demo/).closest("li");
+
+    it("Animasyon'da Platform alanı ve maddesi yok; video bağlantı maddesini karşılar", () => {
+      unitSetup("film");
+      expect(screen.queryByText(/^Platform/, { selector: "legend" })).not.toBeInTheDocument();
+      // Kontrol listesinde Platform maddesi yok.
+      expect(linksItem()?.parentElement).not.toHaveTextContent("Platform");
+      expect(linksItem()).toHaveTextContent(
+        "Çalışan demo, mağaza bağlantısı ya da tanıtım videosu",
+      );
+      expect(linksItem()).toHaveAttribute("data-state", "done");
+      expect(submitButton()).toBeEnabled();
+    });
+
+    it("Animasyon'da gizli Platform kayıtlı değeri formla gider (silinmez)", () => {
+      unitSetup("film");
+      const hidden = document.querySelector<HTMLInputElement>(
+        'input[type="hidden"][name="platforms"]',
+      );
+      expect(hidden?.value).toBe("web");
+    });
+
+    it("kategori Yazılım'a dönünce Platform görünür, liste anında Yazılım kuralına geçer", async () => {
+      unitSetup("film");
+      await userEvent.selectOptions(screen.getByLabelText("Kategori"), "education");
+      expect(screen.getByText(/^Platform/, { selector: "legend" })).toBeInTheDocument();
+      expect(linksItem()?.parentElement).toHaveTextContent("Platform");
+      expect(linksItem()).toHaveTextContent("Çalışan demo ya da mağaza bağlantısı ·");
+      expect(linksItem()).toHaveAttribute("data-state", "missing");
+    });
+
+    it("kategori Animasyon'a geçince liste anında güncellenir", async () => {
+      unitSetup("education");
+      expect(linksItem()).toHaveAttribute("data-state", "missing");
+      await userEvent.selectOptions(screen.getByLabelText("Kategori"), "film");
+      expect(screen.queryByText(/^Platform/, { selector: "legend" })).not.toBeInTheDocument();
+      expect(linksItem()).toHaveAttribute("data-state", "done");
+    });
   });
 });

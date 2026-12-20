@@ -27,6 +27,7 @@ import {
   getProductPeriod,
   getProductPlatforms,
   getProductTechnologies,
+  getProductVideoUrl,
   hasLiveEligibleLink,
   listProductFormOptions,
 } from "@/features/product-submission/queries";
@@ -158,22 +159,35 @@ async function Content({ params, searchParams }: Params) {
   // Kontrol listesi (T-013) için kayıtlı bağlantılar (kontrol sonucuyla) ve ekip özeti (üye ve
   // rolü seçilmemiş üye sayısı). Bu ikisi ve görseller okunamazsa form açık kalır, gönderim kapanır.
   // Dönem (T-092) salt okunurdur; okunamazsa alan hata metni gösterir, form açık kalır.
-  const [options, technologies, platforms, links, isOwner, images, productLinks, team, period] =
-    await Promise.all([
-      listProductFormOptions(),
-      getProductTechnologies(id),
-      getProductPlatforms(id, product.platform),
-      hasLiveEligibleLink(id),
-      isProductOwner(id),
-      listProductImages(id),
-      listProductLinks(id),
-      getTeamSummary(id),
-      getProductPeriod(id),
-    ]);
+  // Kayıtlı tanıtım videosu (T-157): Yeni Medya ve Animasyon'da bağlantı maddesini karşılar.
+  const [
+    options,
+    technologies,
+    platforms,
+    links,
+    isOwner,
+    images,
+    productLinks,
+    team,
+    period,
+    video,
+  ] = await Promise.all([
+    listProductFormOptions(),
+    getProductTechnologies(id),
+    getProductPlatforms(id, product.platform),
+    hasLiveEligibleLink(id),
+    isProductOwner(id),
+    listProductImages(id),
+    listProductLinks(id),
+    getTeamSummary(id),
+    getProductPeriod(id),
+    getProductVideoUrl(id),
+  ]);
   if (!options.ok) return titled(EDIT_TITLE, <ErrorMessage message={options.error} />);
   if (!technologies.ok) return titled(EDIT_TITLE, <ErrorMessage message={technologies.error} />);
   if (!platforms.ok) return titled(EDIT_TITLE, <ErrorMessage message={platforms.error} />);
   if (!links.ok) return titled(EDIT_TITLE, <ErrorMessage message={links.error} />);
+  if (!video.ok) return titled(EDIT_TITLE, <ErrorMessage message={video.error} />);
   // Geri çevrilmiş taslakta işaretli alanlar formda kırmızı görünür (AC-1.5.2-04).
   const markedFields = product.rejection_reason?.trim() ? (product.rejected_fields ?? []) : [];
 
@@ -190,6 +204,7 @@ async function Content({ params, searchParams }: Params) {
         isOwner={isOwner}
         options={options.data}
         hasLiveEligibleLink={links.data}
+        videoUrl={video.data}
         period={period}
         images={images}
         links={productLinks}

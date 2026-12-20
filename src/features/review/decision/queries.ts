@@ -3,6 +3,7 @@ import { parseRevisionLinks } from "@/shared/revision/revision-links-schema";
 import { requireProgramTeam } from "@/lib/auth/permissions";
 import { createClient } from "@/lib/supabase/server";
 import { fail, ok, type Result } from "@/shared/result";
+import { listUnitCategories } from "@/shared/units/server";
 
 /**
  * Karar için sunucu tarafı okumalar (T-020 / T-021). Kullanıcının oturumuyla yapılır (RLS).
@@ -11,6 +12,17 @@ import { fail, ok, type Result } from "@/shared/result";
  */
 
 export type CandidateLink = { link_type: string; url: string };
+
+/**
+ * Video kanıtı için ürün bilgisi (T-157, divizyon-veri #308): kategorinin birimi ve `video_url`.
+ * İlk yayında ürünün kayıtlı değerleri; revizyon onayında revizyon uygulandıktan sonraki değerler
+ * (revizyon `category` ya da `video_url` öneriyorsa onlar, yoksa yayındakiler). İmzalanan adres budur.
+ */
+export type CandidateVideo = {
+  /** `categories.unit`; bilinmiyorsa `null` (Yazılım sayılır). */
+  unit: string | null;
+  video_url: string | null;
+};
 
 export type PublishCandidate =
   | { kind: "not_found" }
@@ -21,6 +33,7 @@ export type PublishCandidate =
       name?: string | null;
       slug?: string | null;
       links: CandidateLink[];
+      video: CandidateVideo;
     };
 
 export type RevisionCandidate =
@@ -36,6 +49,7 @@ export type RevisionCandidate =
       product_name?: string | null;
       product_slug?: string | null;
       links: CandidateLink[];
+      video: CandidateVideo;
     };
 
 const READ_FAILED = "Başvuru şu an okunamadı. Biraz sonra tekrar deneyin.";
@@ -58,6 +72,21 @@ async function read_links(
   return data;
 }
 
+/**
+ * Revizyon alanı öneriyorsa (`changes[key]`, metin ya da null) onun değeri, önermiyorsa yayındaki
+ * değer: onaydan sonra geçerli olacak hâl (T-157).
+ */
+function revision_value(
+  changes: unknown,
+  key: "category" | "video_url",
+  published: string | null,
+): string | null {
+  if (changes === null || typeof changes !== "object" || Array.isArray(changes)) return published;
+  if (!Object.hasOwn(changes, key)) return published;
+  const value = (changes as Record<string, unknown>)[key];
+  return typeof value === "string" ? value : null;
+}
+
 /** Revizyon `links` önerirse o liste, önermezse kayıtlı bağlantılar; okunamazsa `null`. */
 async function revision_links(
   supabase: ServerClient,
@@ -78,13 +107,20 @@ async function revision_links(
   return proposed.map(({ link_type, url }) => ({ link_type, url }));
 }
 
+/** Kategorinin birimi; sözlük okunamazsa `undefined` (karar verilmez). */
+async function read_unit(category: string | null): Promise<string | null | undefined> {
+  const categories = await listUnitCategories();
+  if (!categories.ok) return undefined;
+  return categories.data.find((c) => c.code === category)?.unit ?? null;
+}
+
 /** İlk yayın adayı: ürünün durumu, sürüm metni ve kayıtlı bağlantıları (adresler DB'den). */
 export async function get_publish_candidate(product_id: string): Promise<Result<PublishCandidate>> {
   const supabase = await createClient();
   const { data: product, error } = await supabase
     .schema("marketplace")
     .from("products")
-    .select("status, updated_at, name, slug")
+    .select("status, updated_at, name, slug, category, video_url")
     .eq("id", product_id)
     .eq("is_deleted", false)
     .maybeSingle();
@@ -94,8 +130,11 @@ export async function get_publish_candidate(product_id: string): Promise<Result<
   }
   if (!product) return ok({ kind: "not_found" });
 
-  const links = await read_links(supabase, product_id);
-  if (!links) return fail(READ_FAILED);
+  const [links, unit] = await Promise.all([
+    read_links(supabase, product_id),
+    read_unit(product.category),
+  ]);
+  if (!links || unit === undefined) return fail(READ_FAILED);
   return ok({
     kind: "found",
     status: product.status,
@@ -103,6 +142,7 @@ export async function get_publish_candidate(product_id: string): Promise<Result<
     name: product.name ?? null,
     slug: product.slug ?? null,
     links,
+    video: { unit, video_url: product.video_url },
   });
 }
 
@@ -130,7 +170,7 @@ export async function get_revision_candidate(
 
   const { data: product, error: product_error } = await marketplace
     .from("products")
-    .select("status, updated_at, name, slug")
+    .select("status, updated_at, name, slug, category, video_url")
     .eq("id", revision.product_id)
     .eq("is_deleted", false)
     .maybeSingle();
@@ -140,8 +180,13 @@ export async function get_revision_candidate(
   }
   if (!product) return ok({ kind: "not_found" });
 
-  const links = await revision_links(supabase, revision.product_id, revision.changes);
-  if (!links) return fail(READ_FAILED);
+  const category = revision_value(revision.changes, "category", product.category);
+  const video_url = revision_value(revision.changes, "video_url", product.video_url);
+  const [links, unit] = await Promise.all([
+    revision_links(supabase, revision.product_id, revision.changes),
+    read_unit(category),
+  ]);
+  if (!links || unit === undefined) return fail(READ_FAILED);
   return ok({
     kind: "found",
     product_id: revision.product_id,
@@ -152,6 +197,7 @@ export async function get_revision_candidate(
     product_name: product.name ?? null,
     product_slug: product.slug ?? null,
     links,
+    video: { unit, video_url },
   });
 }
 

@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { groupByUnit, readUnitCookie, resolveUnit, unitHref, unitLabel } from "./units";
+import {
+  acceptsVideoAsLink,
+  categoryUnit,
+  effectiveUnit,
+  groupByUnit,
+  readUnitCookie,
+  requiresPlatform,
+  resolveUnit,
+  unitHref,
+  unitLabel,
+} from "./units";
 
 describe("resolveUnit", () => {
   it("adresteki geçerli birim çerezden önce gelir", () => {
@@ -67,4 +77,31 @@ describe("groupByUnit", () => {
 it("unitLabel", () => {
   expect(unitLabel("yeni_medya")).toBe("Yeni Medya");
   expect(unitLabel("x")).toBeNull();
+});
+
+describe("birime göre zorunlu alanlar (T-157)", () => {
+  it.each([
+    ["yazilim", "yazilim", true, false],
+    ["yeni_medya", "yeni_medya", false, true],
+    ["animasyon", "animasyon", false, true],
+    [null, "yazilim", true, false],
+    [undefined, "yazilim", true, false],
+    ["bilinmeyen", "yazilim", true, false],
+  ])("%s → %s (platform: %s, video: %s)", (unit, effective, platform, video) => {
+    expect(effectiveUnit(unit)).toBe(effective);
+    expect(requiresPlatform(unit)).toBe(platform);
+    expect(acceptsVideoAsLink(unit)).toBe(video);
+  });
+
+  it("categoryUnit kategori kodundan birimi bulur; yoksa null", () => {
+    const categories = [
+      { value: "web", unit: "yazilim" },
+      { value: "film", unit: "animasyon" },
+      { value: "eski", unit: null },
+    ];
+    expect(categoryUnit(categories, "film")).toBe("animasyon");
+    expect(categoryUnit(categories, "eski")).toBeNull();
+    expect(categoryUnit(categories, "yok")).toBeNull();
+    expect(categoryUnit(categories, null)).toBeNull();
+  });
 });

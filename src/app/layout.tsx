@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import { Gabarito, Manrope } from "next/font/google";
+import { CircleUserRound } from "lucide-react";
 import { Suspense } from "react";
+import { AccountAvatar } from "@/features/auth/components/AccountAvatar";
 import { UserMenu } from "@/features/auth/components/UserMenu";
 import { THEME_SCRIPT } from "@/shared/ui/theme";
 import { AppSidebar } from "./_components/AppSidebar";
@@ -24,6 +26,9 @@ const gabarito = Gabarito({
   variable: "--font-gabarito",
   display: "swap",
 });
+
+// Mobil "Hesap" sekmesinin girişsiz ve yüklenirken görünen ikonu (TabBar'daki ikonla aynı ölçü).
+const ACCOUNT_ICON = <CircleUserRound size={22} strokeWidth={1.8} aria-hidden />;
 
 export const metadata: Metadata = {
   title: { default: "Divizyon Marketplace", template: "%s · Divizyon Marketplace" },
@@ -58,6 +63,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         </div>
         <Suspense fallback={null}>
           <TabBar
+            accountIcon={
+              <Suspense fallback={ACCOUNT_ICON}>
+                <AccountAvatar fallback={ACCOUNT_ICON} />
+              </Suspense>
+            }
             account={
               <Suspense fallback={null}>
                 <UserMenu variant="sheet" />

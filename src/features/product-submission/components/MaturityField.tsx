@@ -1,13 +1,14 @@
 import { Button } from "@/shared/ui/Button";
 import { WarningIcon } from "@/shared/ui/icons";
 import form from "@/shared/ui/form.module.css";
-import { isMaturityAllowed, MATURITY_LIVE_LOCKED_ERROR } from "../schemas";
+import { isMaturityAllowed, maturityLiveLockedError } from "../schemas";
 import type { MaturityOption } from "../types";
 import styles from "./MaturityField.module.css";
 
 /**
  * Açıklamalı tek seçim (AC-1.4.1-01): seviyeler veritabanı sırasıyla, açıklama yalnızca doluysa.
- * "Yayında" uygun bağlantı yoksa kilitli ve uyarılıdır (AC-1.4.1-02). Seçim isteğe bağlıdır;
+ * "Yayında" uygun bağlantı yoksa kilitli ve uyarılıdır (AC-1.4.1-02); Yeni Medya ve Animasyon'da
+ * geçerli tanıtım videosu da kilidi açar (T-157). Kilit seçili kategorinin birimine göre anında değişir. Seçim isteğe bağlıdır;
  * "Seçimi kaldır" boşaltır (listede dört seviye kalır).
  */
 export function MaturityField({
@@ -15,12 +16,18 @@ export function MaturityField({
   value,
   onValueChange,
   hasLiveEligibleLink,
+  hasValidVideo = false,
+  unit = null,
   error,
 }: {
   options: MaturityOption[];
   value: string;
   onValueChange: (value: string) => void;
   hasLiveEligibleLink: boolean;
+  /** Kayıtlı geçerli tanıtım videosu var mı (T-157). */
+  hasValidVideo?: boolean;
+  /** Seçili kategorinin birimi; verilmezse Yazılım. */
+  unit?: string | null;
   error?: string;
 }) {
   const errorId = "maturity-error";
@@ -33,7 +40,7 @@ export function MaturityField({
     >
       <legend>Olgunluk seviyesi (isteğe bağlı)</legend>
       {options.map((o) => {
-        const locked = !isMaturityAllowed(o.value, { hasLiveEligibleLink });
+        const locked = !isMaturityAllowed(o.value, { hasLiveEligibleLink, hasValidVideo, unit });
         const descriptionId = `maturity-${o.value}-description`;
         const lockedId = `maturity-${o.value}-locked`;
         const describedBy = [o.description ? descriptionId : null, locked ? lockedId : null]
@@ -62,7 +69,7 @@ export function MaturityField({
             ) : null}
             {locked ? (
               <p id={lockedId} className={`${form.help} ${styles.indent}`}>
-                {MATURITY_LIVE_LOCKED_ERROR}
+                {maturityLiveLockedError(unit)}
               </p>
             ) : null}
           </div>
