@@ -39,46 +39,6 @@
   transition: transform var(--duration-fast) var(--ease);
 }
 
-/*
- * Vitrin: büyük başlık yerindeyken marka gizli, kenar çubuğu öğeleri onun yerine kadar yukarıda durur.
- * Uçuş başlarken öğeler birlikte aşağı kayıp yer açar; yazı varınca marka anında görünür (uçan
- * kopyayla aynı pikseller). Geri dönüşte tersi.
- * Çalışma zamanında doğrudan :root[data-hero-brand] kullanılır (:has() geçersizleştirme gecikmesi olmaz);
- * :has() yalnız istemci betiği çalışmadan önceki ilk SSR boyaması içindir.
- */
-:root:is([data-hero-brand="visible"], [data-hero-brand="docking"], [data-hero-brand="undocking"])
-  .lockup,
-:root:not([data-hero-brand]):has([data-hero-brand="visible"]) .lockup {
-  visibility: hidden;
-}
-/* "by Divizyon" yazı köşeye vardığında soldan sağa açılan perdeyle gelir. */
-.by {
-  transition: clip-path var(--duration-slow) var(--ease);
-}
-:root:is([data-hero-brand="visible"], [data-hero-brand="docking"], [data-hero-brand="undocking"])
-  .by,
-:root:not([data-hero-brand]):has([data-hero-brand="visible"]) .by,
-:root[data-brand-flight] .by {
-  clip-path: inset(0 100% 0 0);
-}
-/* Vitrin'den başka menüye geçiş: yazının kopyası köşeye uçarken gerçek marka gizli. */
-:root[data-brand-flight] .brand {
-  visibility: hidden;
-}
-@media (min-width: 681px) {
-  /*
-   * Uçuşla aynı hızlı başlayan eğri: yazı gelmeden yer açılır. Geçiş hep açık; öğeler yalnız Vitrin
-   * durumları değişince yer değiştirir. Koşula bağlıyken butonla Vitrin'den çıkışta koşul ve konum
-   * aynı karede değişip öğeler zıplıyordu.
-   */
-  :is(.top > :not(.lockup), .nav) {
-    transition: transform var(--duration-base) var(--ease);
-  }
-  :root:has([data-hero-brand="visible"], [data-hero-brand="undocking"])
-    :is(.top > :not(.lockup), .nav) {
-    transform: translateY(calc(-44px - var(--space-4)));
-  }
-}
 .lockup:active {
   transform: scale(0.97);
 }
@@ -95,8 +55,6 @@
   font-weight: 600;
   line-height: 1;
   white-space: nowrap;
-  /* Perde geçişinin bitiş değeri (none'a geçiş canlanmaz). */
-  clip-path: inset(0 0 0 0);
   /* Görseldeki "p" kuyruğu ortayı aşağı çeker; yazı "Marketplace" taban çizgisine oturur. */
   padding-top: 2px;
 }

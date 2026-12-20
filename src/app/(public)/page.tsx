@@ -4,7 +4,6 @@ import { load_home_collections } from "@/features/collection/discovery-queries";
 import { ChartShelves, HeroCarousel } from "@/features/showcase/components/ChartShelves";
 import { PersonalShelves } from "@/features/showcase/components/PersonalShelves";
 import { ProductGrid } from "@/features/showcase/components/ProductGrid";
-import { ShowcaseTitle } from "@/features/showcase/components/ShowcaseTitle";
 import { UnitBar } from "@/features/showcase/components/UnitBar";
 import { SignedInOnly } from "@/app/_components/session";
 import styles from "./page.module.css";
@@ -12,14 +11,15 @@ import styles from "./page.module.css";
 type Props = { searchParams: Promise<{ [key: string]: string | string[] | undefined }> };
 
 /**
- * Vitrin (DESIGN.md · Vitrin): büyük başlık, koleksiyon hikâye kartları, ilk üç ürünün büyük
+ * Vitrin (DESIGN.md · Vitrin): koleksiyon hikâye kartları, ilk üç ürünün büyük
  * kartları ve uygulama satırları. Veri okuyan bölüm kendi <Suspense> sınırındadır; iskelet aşağı
  * çekilir, içerik yukarı gelir (View Transition). Filtre ve sıralama adresten okunur.
  */
 export default function ShowcasePage({ searchParams }: Props) {
   return (
     <div className={styles.page}>
-      <ShowcaseTitle />
+      {/* Marka sol üstte sabit (kenar çubuğu); sayfa başlığı yalnız ekran okuyucu için. */}
+      <h1 className="visually_hidden">Marketplace</h1>
       {/* Mobil birim seçimi (T-145); masaüstünde kenar çubuğunda. */}
       <Suspense fallback={null}>
         <UnitBar />

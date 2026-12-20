@@ -13,7 +13,7 @@ import { isSignedIn } from "./session";
 
 /**
  * "Marketplace" yazısı + küçük "by Divizyon": marka dosyasındaki iki sürümden tema uygun olanı
- * görünür. Vitrinin büyük başlığı köşeye uçup varana kadar gizlidir (DESIGN.md · Vitrin).
+ * görünür. Her sayfada sol üstte sabit durur (DESIGN.md · Kabuk).
  */
 export function BrandLockup() {
   return (
@@ -23,14 +23,13 @@ export function BrandLockup() {
       className={styles.lockup}
       draggable={false}
     >
-      <span className={styles.brand} aria-hidden data-brand-target>
+      <span className={styles.brand} aria-hidden>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src="/brand/marketplace-light.svg"
           alt=""
           width={112}
           height={18}
-          decoding="sync"
           draggable={false}
           className={styles.brand_light}
         />
@@ -40,7 +39,6 @@ export function BrandLockup() {
           alt=""
           width={112}
           height={18}
-          decoding="sync"
           draggable={false}
           className={styles.brand_dark}
         />
