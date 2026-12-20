@@ -104,15 +104,8 @@ function Tiles({ categories }: { categories: readonly DirectoryCategory[] }) {
         <li key={category.value} style={{ "--i": Math.min(index, 12) } as CSSProperties}>
           <Link href={category_href(category.value)} className={styles.tile}>
             <CategoryArt label={category.label} />
-            {/* Görselin içinde ad yazılıdır: ad yalnız ekran okuyucu için kalır. */}
-            {artOf(category.label) ? (
-              <span className="visually_hidden">{category.label}</span>
-            ) : (
-              <>
-                <span className={styles.shade} aria-hidden />
-                <span className={styles.name}>{category.label}</span>
-              </>
-            )}
+            <span className={styles.shade} aria-hidden />
+            <span className={styles.name}>{category.label}</span>
           </Link>
         </li>
       ))}
