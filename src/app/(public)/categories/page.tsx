@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { categoryCovers, chartCovers, loadUnitCatalog } from "@/features/showcase/catalog";
+import { loadUnitCatalog } from "@/features/showcase/catalog";
 import page from "@/features/showcase/components/CatalogPage.module.css";
 import {
   CategoryDirectory,
@@ -42,12 +42,9 @@ async function Content({ searchParams }: { searchParams: SearchParams }) {
   const unit = await readUnit((await searchParams).birim);
   const catalog = await loadUnitCatalog(unit);
   if (!catalog.ok) return <ErrorMessage message={catalog.error} />;
-  const covers = categoryCovers(catalog.data.products, await chartCovers(catalog.data.products));
   return (
     <CategoryDirectory
-      categories={catalog.data.categories
-        .filter((c) => c.isActive !== false)
-        .map((c) => ({ ...c, cover: covers.get(c.value) ?? null }))}
+      categories={catalog.data.categories.filter((c) => c.isActive !== false)}
       grouped={unit === null}
     />
   );

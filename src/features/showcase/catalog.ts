@@ -244,25 +244,6 @@ export async function chartCovers(products: readonly CatalogProduct[]) {
 }
 
 /**
- * Kategori kapağı: kategorinin kapağı olan ürünlerinden en çok beğenileni; beğeni eşitse en çok
- * görüntülenen, o da eşitse en yeni yayımlanan (kararlı sıra). Kategori kodu → kapak adresi;
- * kapaklı ürünü olmayan kategori haritada yoktur.
- */
-export function categoryCovers(
-  products: readonly CatalogProduct[],
-  covers: ReadonlyMap<string, string | null>,
-): Map<string, string> {
-  const better = (a: CatalogProduct, b: CatalogProduct) =>
-    b.likes - a.likes || b.views30d - a.views30d || time(b.publishedAt) - time(a.publishedAt);
-  const best = new Map<string, string>();
-  const withCover = products.filter((p) => covers.get(p.id)).sort(better);
-  for (const p of withCover) {
-    if (!best.has(p.categoryCode)) best.set(p.categoryCode, covers.get(p.id)!);
-  }
-  return best;
-}
-
-/**
  * Adresteki Top kategori süzgeci: kategori kodu. Eski bağlantılar kategori adını taşıyordu; ad
  * katalogda tek bir kategoriye denk geliyorsa koduna çevrilir. Bilinmeyen değer olduğu gibi kalır
  * (liste boş görünür, "Tüm kategorileri göster" çıkar).
