@@ -1,9 +1,9 @@
 "use client";
 
-import { ChevronsUpDown, LayoutDashboard, Package, UserRoundCog } from "lucide-react";
+import { ChevronsUpDown, LayoutDashboard, Package, UserRound, UserRoundCog } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useId, useSyncExternalStore } from "react";
 import { buttonClass } from "@/shared/ui/Button";
 import { readSidebarCollapsed, subscribeSidebarCollapsed } from "@/shared/ui/sidebar";
 import { ThemeCycle } from "@/shared/ui/ThemeSwitcher";
@@ -19,7 +19,11 @@ type Props = {
   /** Girişten sonraki ilk sayfa: bir kez "Hoş geldin, Ad". */
   welcome: boolean;
   showProgramPanel: boolean;
+  /** Kendi profil sayfası; vitrine açık ürünü yoksa `null` ve bağlantı pasif görünür (T-150). */
+  profileHref: string | null;
 };
+
+export const PROFILE_CLOSED_NOTE = "Profilin, bir ürünün yayına çıkınca açılır";
 
 /** Karşılama bir kez gösterilir: çerez ilk çizimden sonra silinir, sonraki yüklemede yoktur. */
 function useClearWelcome(welcome: boolean) {
@@ -43,10 +47,12 @@ export function AccountLinks({
   name,
   welcome,
   showProgramPanel,
+  profileHref,
   onNavigate,
   theme = true,
 }: Props & { onNavigate?: () => void; theme?: boolean }) {
   useClearWelcome(welcome);
+  const noteId = useId();
   const title = name || welcome ? greeting(name, welcome) : null;
   return (
     <>
@@ -55,6 +61,27 @@ export function AccountLinks({
         <p className={styles.email}>{email}</p>
       </div>
       <nav aria-label="Hesabım" className={styles.links}>
+        {profileHref ? (
+          <Link href={profileHref} className={styles.link} onClick={onNavigate}>
+            <UserRound size={18} aria-hidden />
+            Profilim
+          </Link>
+        ) : (
+          <div>
+            <span
+              role="link"
+              aria-disabled="true"
+              aria-describedby={noteId}
+              className={styles.link}
+            >
+              <UserRound size={18} aria-hidden />
+              Profilim
+            </span>
+            <p id={noteId} className={styles.link_note}>
+              {PROFILE_CLOSED_NOTE}
+            </p>
+          </div>
+        )}
         <Link href="/products" className={styles.link} onClick={onNavigate}>
           <Package size={18} aria-hidden />
           Ürünlerim
@@ -93,7 +120,11 @@ export function AccountLinks({
 export function ProfileMenu(props: Props) {
   const { email, name, welcome } = props;
   const { open, close, rootRef, buttonProps, panelProps } = useDisclosure();
-  const collapsed = useSyncExternalStore(subscribeSidebarCollapsed, readSidebarCollapsed, () => false);
+  const collapsed = useSyncExternalStore(
+    subscribeSidebarCollapsed,
+    readSidebarCollapsed,
+    () => false,
+  );
   useClearWelcome(welcome);
   const reduce = false as boolean;
   const triggerLabel = greeting(name, welcome);

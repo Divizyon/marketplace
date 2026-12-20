@@ -22,6 +22,7 @@ vi.mock("@/features/auth/components/UserMenu", () => ({
   UserMenu: () => null,
   GuestLoginLink: () => <a href="/login">Giriş yap</a>,
 }));
+vi.mock("@/features/participant-profile/queries", () => ({ hasPublicProfile: async () => false }));
 vi.mock("@/features/showcase/components/SiteSearch", () => ({
   SiteSearch: () => null,
   SiteSearchFallback: () => null,

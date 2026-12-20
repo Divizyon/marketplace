@@ -180,6 +180,23 @@
 .link:active {
   transform: scale(0.98);
 }
+/* Profil sayfası henüz yok (T-150): DESIGN.md · Düğme, devre dışı opaklık .5. */
+.link[aria-disabled="true"] {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+.link[aria-disabled="true"]:hover {
+  background: none;
+}
+.link[aria-disabled="true"]:active {
+  transform: none;
+}
+.link_note {
+  margin: 0;
+  padding: 0 var(--space-2) var(--space-2);
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+}
 
 .section {
   display: flex;

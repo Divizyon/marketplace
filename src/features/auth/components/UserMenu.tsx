@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { connection } from "next/server";
 import { canViewProgramPanel } from "@/lib/auth/permissions";
 import { getSessionUser } from "@/lib/auth/session";
+import { participantProfilePath } from "@/shared/participant-profile/paths";
 import { buttonClass } from "@/shared/ui/Button";
 import { ThemeCycle } from "@/shared/ui/ThemeSwitcher";
 import { WELCOME_COOKIE } from "../account";
@@ -30,7 +31,17 @@ export function GuestLoginLink() {
  * altındaki açılır menüdür; `variant="sheet"` mobil "Hesap" sayfasının içeriğidir.
  * Oturum okuduğu için <Suspense> içinde kullanılır.
  */
-export async function UserMenu({ variant = "sidebar" }: { variant?: "sidebar" | "sheet" }) {
+export async function UserMenu({
+  variant = "sidebar",
+  hasPublicProfile,
+}: {
+  variant?: "sidebar" | "sheet";
+  /**
+   * Profil sayfası açık mı (T-150). Koşul `participant-profile`'dadır; feature'lar birbirinden
+   * import etmediği için app katmanı verir.
+   */
+  hasPublicProfile: (user_id: string) => Promise<boolean>;
+}) {
   // Oturum belirteci süresi Date.now() ile kontrol edilir; istek zamanına ertele (ön üretimi bloklamasın).
   await connection();
   const user = await getSessionUser();
@@ -52,16 +63,18 @@ export async function UserMenu({ variant = "sidebar" }: { variant?: "sidebar" | 
     ) : null;
   }
 
-  const [showProgramPanel, name, jar] = await Promise.all([
+  const [showProgramPanel, name, jar, profileOpen] = await Promise.all([
     canViewProgramPanel(),
     getAccountName(user.id),
     cookies(),
+    hasPublicProfile(user.id),
   ]);
   const account = {
     email: user.email ?? "",
     name,
     welcome: jar.has(WELCOME_COOKIE),
     showProgramPanel,
+    profileHref: profileOpen ? participantProfilePath(user.id) : null,
   };
   return variant === "sheet" ? (
     <div className={styles.sheet}>

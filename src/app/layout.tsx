@@ -4,6 +4,7 @@ import { CircleUserRound } from "lucide-react";
 import { Suspense } from "react";
 import { AccountAvatar } from "@/features/auth/components/AccountAvatar";
 import { UserMenu } from "@/features/auth/components/UserMenu";
+import { hasPublicProfile } from "@/features/participant-profile/queries";
 import { SIDEBAR_SCRIPT } from "@/shared/ui/sidebar";
 import { THEME_SCRIPT } from "@/shared/ui/theme";
 import { AppSidebar } from "./_components/AppSidebar";
@@ -72,7 +73,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             }
             account={
               <Suspense fallback={null}>
-                <UserMenu variant="sheet" />
+                <UserMenu variant="sheet" hasPublicProfile={hasPublicProfile} />
               </Suspense>
             }
           />
