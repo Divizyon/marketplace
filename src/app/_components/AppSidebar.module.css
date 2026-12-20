@@ -188,6 +188,29 @@
   .bottom {
     display: none;
   }
+
+  /*
+   * Aşağı kaydırınca çubuk yukarı kayıp gizlenir, yukarı kaydırınca geri gelir (HideOnScroll).
+   * Arama açıkken (odak çubukta) gizlenmez.
+   */
+  .sidebar {
+    transition: transform var(--duration-base) var(--ease);
+  }
+  :root[data-topbar-hidden] .sidebar:not(:focus-within) {
+    transform: translateY(-100%);
+  }
+}
+
+/* Azaltılmış hareket: kayma yerine yalnız opaklık. */
+@media (max-width: 680px) and (prefers-reduced-motion: reduce) {
+  .sidebar {
+    transition: opacity var(--duration-base) var(--ease);
+  }
+  :root[data-topbar-hidden] .sidebar:not(:focus-within) {
+    transform: none;
+    opacity: 0;
+    pointer-events: none;
+  }
 }
 
 @media (prefers-reduced-transparency: reduce) {

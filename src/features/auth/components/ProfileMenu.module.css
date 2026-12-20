@@ -50,7 +50,24 @@
   background: var(--color-accent);
   color: var(--color-on-primary);
   font-family: var(--font-display);
+  font-size: var(--text-small);
   font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+/* Mobil sekme çubuğunda "Hesap" ikonunun yerine baş harfler (ikonla aynı 22px kutu payı). */
+.tab_avatar {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--radius-full);
+  background: var(--color-accent);
+  color: var(--color-on-primary);
+  font-family: var(--font-display);
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1;
 }
 
 .trigger_text {
@@ -61,7 +78,27 @@
   line-height: 1.25;
 }
 .trigger_label {
+  overflow: hidden;
   font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Girişten sonraki ilk sayfa: karşılama hafifçe iner (DESIGN.md · Bildirim). */
+.trigger_label[data-welcome] {
+  animation: welcome-in var(--duration-slow) var(--ease) both;
+}
+@keyframes welcome-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  @keyframes welcome-in {
+    from {
+      opacity: 0;
+    }
+  }
 }
 .trigger_email {
   overflow: hidden;
@@ -90,6 +127,20 @@
   border-radius: var(--radius);
   box-shadow: var(--shadow-popover);
   transform-origin: 50% 100%;
+}
+
+.identity {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.identity_name {
+  padding: 0 var(--space-2);
+  font-family: var(--font-display);
+  font-size: var(--text-h3);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
 }
 
 .email {

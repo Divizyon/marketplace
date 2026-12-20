@@ -30,17 +30,24 @@ function Indicator() {
 
 function TabContent({
   Icon,
+  icon,
   label,
   current,
 }: {
   Icon: LucideIcon;
+  /** Ikonun yerine çizilecek düğüm (Hesap sekmesinde baş harf avatarı). */
+  icon?: ReactNode;
   label: string;
   current: boolean;
 }) {
   return (
     <>
       {current ? <Indicator /> : null}
-      <Icon size={22} strokeWidth={current ? 2.4 : 1.8} aria-hidden className={styles.icon} />
+      {icon ? (
+        <span className={styles.icon}>{icon}</span>
+      ) : (
+        <Icon size={22} strokeWidth={current ? 2.4 : 1.8} aria-hidden className={styles.icon} />
+      )}
       <span className={styles.label}>{label}</span>
     </>
   );
@@ -52,8 +59,9 @@ const under = (pathname: string, base: string) =>
 /**
  * Mobil sekme çubuğu (DESIGN.md · Sekme çubuğu): Vitrin, Kategoriler, Top, Koleksiyonlar, Hesap.
  * İlk dördü sayfa bağlantısıdır; Hesap alttan açılan sayfadır, içeriği sunucuda çizilip verilir.
+ * `accountIcon` verilirse Hesap ikonunun yerine çizilir (girişte baş harf avatarı).
  */
-export function TabBar({ account }: { account: ReactNode }) {
+export function TabBar({ account, accountIcon }: { account: ReactNode; accountIcon?: ReactNode }) {
   const pathname = usePathname();
   const search = useSearchParams().toString();
   const location = `${pathname}?${search}`;
@@ -104,7 +112,12 @@ export function TabBar({ account }: { account: ReactNode }) {
             aria-expanded={sheet === "account"}
             onClick={() => setSheet("account")}
           >
-            <TabContent Icon={CircleUserRound} label="Hesap" current={sheet === "account"} />
+            <TabContent
+              Icon={CircleUserRound}
+              icon={accountIcon}
+              label="Hesap"
+              current={sheet === "account"}
+            />
           </button>
         </LayoutGroup>
       </nav>

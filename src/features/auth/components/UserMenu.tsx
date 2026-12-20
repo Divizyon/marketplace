@@ -1,9 +1,12 @@
 import Link from "next/link";
+import { cookies } from "next/headers";
 import { connection } from "next/server";
 import { canViewProgramPanel } from "@/lib/auth/permissions";
 import { getSessionUser } from "@/lib/auth/session";
 import { buttonClass } from "@/shared/ui/Button";
 import { ThemeCycle } from "@/shared/ui/ThemeSwitcher";
+import { WELCOME_COOKIE } from "../account";
+import { getAccountName } from "../queries";
 import { AccountLinks, ProfileMenu } from "./ProfileMenu";
 import styles from "./ProfileMenu.module.css";
 
@@ -35,7 +38,11 @@ export async function UserMenu({ variant = "sidebar" }: { variant?: "sidebar" | 
       <div className={styles.guest}>
         <Link
           href="/login"
-          className={buttonClass({ variant: "secondary", full: true, className: styles.guest_link })}
+          className={buttonClass({
+            variant: "secondary",
+            full: true,
+            className: styles.guest_link,
+          })}
         >
           Giriş yap
         </Link>
@@ -43,13 +50,22 @@ export async function UserMenu({ variant = "sidebar" }: { variant?: "sidebar" | 
     );
   }
 
-  const showProgramPanel = await canViewProgramPanel();
-  const email = user.email ?? "";
+  const [showProgramPanel, name, jar] = await Promise.all([
+    canViewProgramPanel(),
+    getAccountName(user.id),
+    cookies(),
+  ]);
+  const account = {
+    email: user.email ?? "",
+    name,
+    welcome: jar.has(WELCOME_COOKIE),
+    showProgramPanel,
+  };
   return variant === "sheet" ? (
     <div className={styles.sheet}>
-      <AccountLinks email={email} showProgramPanel={showProgramPanel} />
+      <AccountLinks {...account} />
     </div>
   ) : (
-    <ProfileMenu email={email} showProgramPanel={showProgramPanel} />
+    <ProfileMenu {...account} />
   );
 }
