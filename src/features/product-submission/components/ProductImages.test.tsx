@@ -69,7 +69,7 @@ beforeEach(() => {
 describe("ProductImages", () => {
   it("kuralları yükleme alanında yazar (AC-1.2.1-01/02/03)", () => {
     setup();
-    expect(screen.getByText(/en az 1280×720 piksel/)).toBeInTheDocument();
+    expect(screen.getByText(/en az 1500×500 piksel/)).toBeInTheDocument();
     expect(screen.getByText(/en fazla 4 MB/)).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: /en az 2, en fazla 8/ })).toBeInTheDocument();
   });
@@ -205,7 +205,7 @@ describe("ProductImages", () => {
     expect(screen.queryByLabelText("Galeri görseli ekle")).toBeNull();
   });
 
-  it("kapak seçilince 16:9 kırpma alanı açılır; alan seçilmeden yüklenmez", async () => {
+  it("kapak seçilince 3:1 kırpma alanı açılır; alan seçilmeden yüklenmez", async () => {
     setup();
     await userEvent.upload(screen.getByLabelText("Kapak görseli seç"), png("kapak.png"));
     expect(screen.getByTestId("cover-cropper")).toBeInTheDocument();

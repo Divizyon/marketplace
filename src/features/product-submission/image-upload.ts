@@ -56,7 +56,7 @@ const MESSAGES = {
  *  2) ürün durumu: Taslak ve Yayından Kaldırıldı (Tech Lead, 5 Ara); Yayında ise revizyon yolu
  *     (`uploadRevisionImage`, T-008 · AC-1.2.1-07); diğerleri 409
  *  3) istek biçimi; daha önce kaydedilmiş yükleme döndürülür. Yeni kapak/galeri sınırı denetlenir.
- *  4) `processImage`: boyut (≤ 4 MB), içerik, kapakta 16:9 alan ve en az 1280×720, uzun kenar
+ *  4) `processImage`: boyut (≤ 4 MB), içerik, kapakta 3:1 alan ve en az 1500×500, uzun kenar
  *     ≤ 2.000 px, EXIF temizliği (422)
  *  5) bucket'a yazma (kullanıcının oturumuyla, upsert yok, yeni uuid)
  *  6) `product_images` satırı. Eklenemezse az önce yazılan dosya silinir (Storage yalnızca

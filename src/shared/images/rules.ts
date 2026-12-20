@@ -27,7 +27,7 @@ export const MAX_LONG_EDGE = 2000;
 
 /**
  * Seçilen alanın istenen orandan izin verilen göreli sapması. Kırpma arayüzü alanı tam piksele
- * yuvarlar; 1280×720'de 1 piksellik yuvarlama ~%0,15 sapma yapar. %1 bundan geniş, gözle görülür
+ * yuvarlar; 1500×500'de 1 piksellik yuvarlama ~%0,2 sapma yapar. %1 bundan geniş, gözle görülür
  * bir oran farkından dar.
  */
 export const CROP_ASPECT_TOLERANCE = 0.01;
