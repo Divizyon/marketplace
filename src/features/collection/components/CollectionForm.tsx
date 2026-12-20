@@ -151,7 +151,8 @@ export function CollectionForm(props: Props) {
   const [cover, set_cover] = useState<CoverDraft | null>(null);
   const [cover_error, set_cover_error] = useState<string | null>(null);
   const [cover_progress, set_cover_progress] = useState<number | null>(null);
-  const [leaving, set_leaving] = useState(false);
+  const [destination, set_destination] = useState<string | null>(null);
+  const leaving = destination !== null;
   const [seen_state, setSeenState] = useState(state);
 
   // Yeni kayıt sonucu: kayıtlı değerler ilerler (render sırasında, bir kez).
@@ -188,10 +189,15 @@ export function CollectionForm(props: Props) {
     });
     void handle.promise.then((result) => {
       const separator = created.href.includes("?") ? "&" : "?";
-      set_leaving(true);
-      navigate(result.ok ? created.href : `${created.href}${separator}${COVER_FAILED_PARAM}=1`);
+      set_destination(
+        result.ok ? created.href : `${created.href}${separator}${COVER_FAILED_PARAM}=1`,
+      );
     });
   }, [created, send_cover, navigate, cover]);
+  // Koruma kalktıktan sonra gidilir: aynı anda gidilirse beforeunload uyarısı gezinmeyi bekletir.
+  useEffect(() => {
+    if (destination && navigate) navigate(destination);
+  }, [destination, navigate]);
   const uploading = cover_progress !== null || (created !== undefined && cover !== null);
   // Koruma kalktıktan sonra yenilenir; uyarı penceresi çıkmaz.
   useEffect(() => {
