@@ -97,6 +97,11 @@ export type ProductDetailProps = {
    * satır hiç çizilmez.
    */
   period?: { name: string; href?: string } | null;
+  /**
+   * Ürünü geliştiren ekip (squad, `products.team_id`): "Geliştiren ekip" bölümünün başında çizilir,
+   * `href` verilirse ad ekip sayfasına bağlantıdır. Verilmezse yalnız üyeler çizilir.
+   */
+  team?: { name: string; href?: string } | null;
   /** Partnerin görünen adı (`partners.name`); partner yoksa verilmez. */
   partner_name?: string | null;
   /**
@@ -227,6 +232,7 @@ export function ProductDetail({
   source_label,
   sprint_name,
   period,
+  team,
   partner_name,
   technology_labels,
   highlightedFields,
@@ -327,6 +333,125 @@ export function ProductDetail({
         ) : null}
       </header>
 
+      {team || (members && members.length > 0) ? (
+        <Highlight
+          field="members"
+          highlighted={highlighted}
+          as="section"
+          className={`${styles.section} ${styles.team_section}`}
+        >
+          <h2 className={styles.section_title}>Geliştiren ekip</h2>
+          {team ? (
+            <p className={styles.team_name}>
+              {team.href ? <Link href={team.href}>{team.name}</Link> : team.name}
+            </p>
+          ) : null}
+          {members && members.length > 0 ? (
+            <ul className={styles.members}>
+              {members.map((member, index) => {
+                const name = member.name ?? "Ekip üyesi";
+                const member_initials = member.name ? initials(member.name) : "";
+                const avatar_mix = avatarMix(member.user_id ?? name);
+                // Profil bağlantısı ve fotoğraf yalnız adı görünen üyede: adsız üye "Ekip üyesi" kalır.
+                const linked = Boolean(member.name && member.profile_href);
+                const avatar = (
+                  <MemberAvatar
+                    className={styles.avatar}
+                    src={linked ? (member.photo_url ?? null) : null}
+                    initials={member_initials}
+                    avatar_mix={avatar_mix}
+                  />
+                );
+                const role = member.project_role_label ? (
+                  <span className={styles.member_role}>{member.project_role_label}</span>
+                ) : null;
+
+                if (linked && member.name && member.profile_href) {
+                  return (
+                    <li
+                      key={member.user_id ?? index}
+                      className={`${styles.member} ${styles.member_linked}`}
+                    >
+                      <MemberPreview
+                        className={styles.member_body}
+                        href={member.profile_href}
+                        name={member.name}
+                        headline={member.headline ?? null}
+                        photo_url={member.photo_url ?? null}
+                        initials={member_initials}
+                        avatar_mix={avatar_mix}
+                      >
+                        {avatar}
+                        <span className={styles.member_text}>
+                          <Link
+                            href={member.profile_href}
+                            className={`${styles.member_name} ${styles.member_link}`}
+                          >
+                            {name}
+                          </Link>
+                          {role}
+                        </span>
+                      </MemberPreview>
+                    </li>
+                  );
+                }
+
+                return (
+                  <li key={member.user_id ?? index} className={styles.member}>
+                    {avatar}
+                    <span className={styles.member_text}>
+                      <span className={styles.member_name}>{name}</span>
+                      {role}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : null}
+        </Highlight>
+      ) : null}
+
+      {visibleImages.length > 0 ? (
+        <Highlight field="images" highlighted={highlighted} as="section" className={styles.section}>
+          <h2 className={styles.section_title}>Görseller</h2>
+          <Gallery images={visibleImages} productName={product.name} />
+        </Highlight>
+      ) : null}
+
+      <Highlight
+        field="description"
+        highlighted={highlighted}
+        as="section"
+        className={styles.section}
+      >
+        <h2 className={styles.section_title}>Hakkında</h2>
+        <ReadMore>
+          {descriptionContent ?? <div className={styles.plain}>{product.description}</div>}
+        </ReadMore>
+      </Highlight>
+
+      {videoEmbedUrl ? (
+        <Highlight
+          field="video_url"
+          highlighted={highlighted}
+          as="section"
+          className={styles.section}
+        >
+          <h2 className={styles.section_title}>Tanıtım videosu</h2>
+          <div className={styles.video}>
+            <iframe
+              src={videoEmbedUrl}
+              title={`${product.name} tanıtım videosu`}
+              loading="lazy"
+              allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+              allowFullScreen
+              referrerPolicy="strict-origin-when-cross-origin"
+            />
+          </div>
+        </Highlight>
+      ) : null}
+
+      {/* Bilgi şeridi sayfanın aşağısında: önce ekip ve ürünün kendisi (geri bildirim 20). */}
       {/* Bilgi şeridi: küçük etiket, büyük değer (App Store ürün sayfası düzeni). */}
       {/* Özet şerit: aynı bilgiler aşağıdaki "Ürün bilgileri" listesinde; ekran okuyucu iki kez duymasın. */}
       <ul className={styles.facts} aria-hidden="true">
@@ -376,117 +501,6 @@ export function ProductDetail({
           <span className={styles.fact_sub}>{updated.split(" ").slice(2).join(" ")}</span>
         </li>
       </ul>
-
-      {visibleImages.length > 0 ? (
-        <Highlight field="images" highlighted={highlighted} as="section" className={styles.section}>
-          <h2 className={styles.section_title}>Görseller</h2>
-          <Gallery images={visibleImages} productName={product.name} />
-        </Highlight>
-      ) : null}
-
-      <Highlight
-        field="description"
-        highlighted={highlighted}
-        as="section"
-        className={styles.section}
-      >
-        <h2 className={styles.section_title}>Hakkında</h2>
-        <ReadMore>
-          {descriptionContent ?? <div className={styles.plain}>{product.description}</div>}
-        </ReadMore>
-      </Highlight>
-
-      {videoEmbedUrl ? (
-        <Highlight
-          field="video_url"
-          highlighted={highlighted}
-          as="section"
-          className={styles.section}
-        >
-          <h2 className={styles.section_title}>Tanıtım videosu</h2>
-          <div className={styles.video}>
-            <iframe
-              src={videoEmbedUrl}
-              title={`${product.name} tanıtım videosu`}
-              loading="lazy"
-              allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
-              allowFullScreen
-              referrerPolicy="strict-origin-when-cross-origin"
-            />
-          </div>
-        </Highlight>
-      ) : null}
-
-      {members && members.length > 0 ? (
-        <Highlight
-          field="members"
-          highlighted={highlighted}
-          as="section"
-          className={styles.section}
-        >
-          <h2 className={styles.section_title}>Ürün ekibi</h2>
-          <ul className={styles.members}>
-            {members.map((member, index) => {
-              const name = member.name ?? "Ekip üyesi";
-              const member_initials = member.name ? initials(member.name) : "";
-              const avatar_mix = avatarMix(member.user_id ?? name);
-              // Profil bağlantısı ve fotoğraf yalnız adı görünen üyede: adsız üye "Ekip üyesi" kalır.
-              const linked = Boolean(member.name && member.profile_href);
-              const avatar = (
-                <MemberAvatar
-                  className={styles.avatar}
-                  src={linked ? (member.photo_url ?? null) : null}
-                  initials={member_initials}
-                  avatar_mix={avatar_mix}
-                />
-              );
-              const role = member.project_role_label ? (
-                <span className={styles.member_role}>{member.project_role_label}</span>
-              ) : null;
-
-              if (linked && member.name && member.profile_href) {
-                return (
-                  <li
-                    key={member.user_id ?? index}
-                    className={`${styles.member} ${styles.member_linked}`}
-                  >
-                    <MemberPreview
-                      className={styles.member_body}
-                      href={member.profile_href}
-                      name={member.name}
-                      headline={member.headline ?? null}
-                      photo_url={member.photo_url ?? null}
-                      initials={member_initials}
-                      avatar_mix={avatar_mix}
-                    >
-                      {avatar}
-                      <span className={styles.member_text}>
-                        <Link
-                          href={member.profile_href}
-                          className={`${styles.member_name} ${styles.member_link}`}
-                        >
-                          {name}
-                        </Link>
-                        {role}
-                      </span>
-                    </MemberPreview>
-                  </li>
-                );
-              }
-
-              return (
-                <li key={member.user_id ?? index} className={styles.member}>
-                  {avatar}
-                  <span className={styles.member_text}>
-                    <span className={styles.member_name}>{name}</span>
-                    {role}
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
-        </Highlight>
-      ) : null}
 
       {comments}
 
