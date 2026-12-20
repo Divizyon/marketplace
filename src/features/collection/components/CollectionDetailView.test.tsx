@@ -29,6 +29,7 @@ const COLLECTION: CollectionDetail = {
   description: null,
   story_markdown: null,
   color_theme: null,
+  area: null,
   kind: "theme",
   status: "draft",
   sprint_id: null,

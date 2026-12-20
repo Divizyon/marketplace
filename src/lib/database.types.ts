@@ -421,6 +421,7 @@ export type Database = {
       collections: {
         Row: {
           allow_embed: boolean
+          area: string | null
           color_theme: string | null
           cover_path: string | null
           created_at: string
@@ -442,6 +443,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           allow_embed?: boolean
+          area?: string | null
           color_theme?: string | null
           cover_path?: string | null
           created_at?: string
@@ -462,6 +464,7 @@ export type Database = {
         }
         Update: {
           allow_embed?: boolean
+          area?: string | null
           color_theme?: string | null
           cover_path?: string | null
           created_at?: string
@@ -2290,6 +2293,7 @@ export type Database = {
       public_collections: {
         Row: {
           allow_embed: boolean | null
+          area: string | null
           color_theme: string | null
           cover_path: string | null
           description: string | null

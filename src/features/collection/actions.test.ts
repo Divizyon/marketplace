@@ -58,6 +58,7 @@ const VALUES = {
   description: "",
   story_markdown: "",
   color_theme: "",
+  area: "",
   kind: "theme",
   sprint_id: "",
   period_id: "",
@@ -126,6 +127,7 @@ describe("create_collection", () => {
       description: null,
       story_markdown: null,
       color_theme: null,
+      area: null,
       kind: "theme",
       sprint_id: null,
       period_id: null,
@@ -201,6 +203,7 @@ describe("update_collection", () => {
       description: null,
       story_markdown: null,
       color_theme: null,
+      area: null,
       sprint_id: null,
       period_id: null,
     });

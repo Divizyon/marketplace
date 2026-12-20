@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { signStorageKeys } from "@/shared/product-images/signed-urls";
 import type { Maturity } from "@/shared/product-status";
 import { fail, ok, type Result } from "@/shared/result";
+import { COLLECTION_AREAS, read_collection_area, type CollectionArea } from "./area";
 import { read_color_theme, type CollectionColorTheme } from "./color-theme";
 import { sign_collection_covers } from "./cover-upload";
 
@@ -59,10 +60,18 @@ export type DiscoveryProduct = {
 
 export type FeaturedCollectionData = CoveredCollection & { products: DiscoveryProduct[] };
 
+/** Alanı seçilmiş koleksiyon (T-137): vitrinin üst satırındaki sağ kartta alan sırasıyla döner. */
+export type AreaCollectionData = FeaturedCollectionData & { area: CollectionArea };
+
 export type HomeCollectionsData = {
   featured: FeaturedCollectionData | null;
+  /** Alan sırasıyla (Yazılım, Yeni Medya, Animasyon), aynı alanda başlığa göre. Boşsa öne çıkan gösterilir. */
+  areas: AreaCollectionData[];
   strip: CountedCollection[];
 };
+
+/** Sağ kartta dönen en fazla koleksiyon. */
+export const AREA_LIMIT = 9;
 
 function log(scope: string, error: { message: string }) {
   console.error(`[collection] ${scope}:`, error.message);
@@ -202,6 +211,44 @@ async function load_featured(supabase: Supabase): Promise<FeaturedCollectionData
   return { ...collection, products: await list_first_products(supabase, collection.id) };
 }
 
+/**
+ * Alanı seçilmiş yayındaki koleksiyonlar (T-137). Okunamazsa (ör. `area` kolonu henüz yoksa) boş döner;
+ * sağ kart öne çıkan koleksiyona düşer.
+ */
+async function load_areas(supabase: Supabase): Promise<AreaCollectionData[]> {
+  const { data, error } = await supabase
+    .schema("marketplace")
+    .from("public_collections")
+    .select(`${COLLECTION_COLUMNS}, area` as const)
+    .not("area", "is", null)
+    .order("title")
+    .order("id")
+    .limit(AREA_LIMIT);
+  if (error) {
+    log("alanlar", error);
+    return [];
+  }
+  const area_of = new Map(data.map((row) => [row.id, read_collection_area(row.area)]));
+  const collections = to_collections(data)
+    .flatMap((collection) => {
+      const area = area_of.get(collection.id);
+      return area ? [{ collection, area }] : [];
+    })
+    // Sıralama kararlıdır: aynı alanda başlık sırası korunur.
+    .sort((a, b) => COLLECTION_AREAS.indexOf(a.area) - COLLECTION_AREAS.indexOf(b.area));
+  const covered = await with_covers(
+    supabase,
+    collections.map(({ collection }) => collection),
+  );
+  return Promise.all(
+    covered.map(async (collection, i) => ({
+      ...collection,
+      area: collections[i].area,
+      products: await list_first_products(supabase, collection.id),
+    })),
+  );
+}
+
 async function load_strip(supabase: Supabase): Promise<CountedCollection[]> {
   const { data, error } = await supabase
     .schema("marketplace")
@@ -220,8 +267,12 @@ async function load_strip(supabase: Supabase): Promise<CountedCollection[]> {
 /** Vitrin ana sayfasının koleksiyon alanları (AC-8.2.2-01, -02). */
 export async function load_home_collections(): Promise<HomeCollectionsData> {
   const supabase = await createClient();
-  const [featured, strip] = await Promise.all([load_featured(supabase), load_strip(supabase)]);
-  return { featured, strip };
+  const [featured, areas, strip] = await Promise.all([
+    load_featured(supabase),
+    load_areas(supabase),
+    load_strip(supabase),
+  ]);
+  return { featured, areas, strip };
 }
 
 /** "Tümünü gör" (AC-8.2.2-02): yayındaki bütün koleksiyonlar, başlık sırasıyla sayfalı. */

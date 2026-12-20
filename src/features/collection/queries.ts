@@ -6,6 +6,7 @@ import { signStorageKeys } from "@/shared/product-images/signed-urls";
 import { MATURITY_LABELS, type Maturity } from "@/shared/product-status";
 import { fail, ok, type Result } from "@/shared/result";
 import { listStartedSprints } from "@/shared/sprints/queries";
+import { read_collection_area } from "./area";
 import { read_color_theme } from "./color-theme";
 import { sign_collection_covers } from "./cover-upload";
 import type { PositionedProduct } from "./ordering";
@@ -70,7 +71,7 @@ export async function get_collection(id: string): Promise<Result<CollectionDetai
     .schema("marketplace")
     .from("collections")
     .select(
-      "id, slug, title, description, story_markdown, color_theme, kind, status, sprint_id, period_id, starts_on, ends_on, is_featured, allow_embed, cover_path, first_published_at, updated_at",
+      "id, slug, title, description, story_markdown, color_theme, area, kind, status, sprint_id, period_id, starts_on, ends_on, is_featured, allow_embed, cover_path, first_published_at, updated_at",
     )
     .eq("id", id)
     .maybeSingle();
@@ -86,7 +87,13 @@ export async function get_collection(id: string): Promise<Result<CollectionDetai
         url: (await sign_collection_covers(supabase, [cover_path])).get(cover_path) ?? null,
       }
     : null;
-  return ok({ ...rest, ...codes, color_theme: read_color_theme(data.color_theme), cover });
+  return ok({
+    ...rest,
+    ...codes,
+    color_theme: read_color_theme(data.color_theme),
+    area: read_collection_area(data.area),
+    cover,
+  });
 }
 
 /** Aynı başlık uyarısı için bütün koleksiyonların başlıkları (AC-8.1.1-04). */
