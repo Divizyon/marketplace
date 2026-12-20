@@ -87,7 +87,7 @@
 
 .columns {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--cols, 1), minmax(0, 1fr));
   gap: var(--space-3);
 }
 
@@ -97,6 +97,14 @@
   align-items: center;
   gap: var(--space-2);
   min-width: 0;
+}
+
+a.column {
+  color: inherit;
+  text-decoration: none;
+}
+a.column:active {
+  transform: scale(0.97);
 }
 
 .column_value {
@@ -131,7 +139,7 @@
   color: var(--color-text-muted);
   font-size: var(--text-caption);
   font-weight: 700;
-  text-transform: capitalize;
+  text-align: center;
 }
 
 @keyframes grow-y {

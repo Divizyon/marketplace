@@ -20,6 +20,7 @@ function product(over: Partial<CatalogProduct> & { name: string }): CatalogProdu
     summary: "",
     category: "Sağlık",
     categoryCode: "saglik",
+    periodId: null,
     maturity: "beta",
     publishedAt: "2026-06-01T00:00:00Z",
     updatedAt: "2026-06-01T00:00:00Z",
@@ -117,56 +118,43 @@ describe("rankChart", () => {
 });
 
 describe("computeStats", () => {
-  const now = new Date(2026, 11, 18);
   const catalog = {
     products: [
-      product({ name: "A", publishedAt: new Date(2026, 11, 2).toISOString(), collectionCount: 1 }),
-      product({
-        name: "B",
-        publishedAt: new Date(2026, 11, 10).toISOString(),
-        teamSlug: "squad-2",
-      }),
-      product({
-        name: "C",
-        publishedAt: new Date(2026, 6, 1).toISOString(),
-        maturity: "live",
-        category: "Tarım",
-      }),
-      // 6 aydan eski: toplamda var, son aylarda yok.
-      product({
-        name: "D",
-        publishedAt: new Date(2026, 4, 30).toISOString(),
-        maturity: null,
-        teamSlug: null,
-      }),
-      product({ name: "E", publishedAt: null }),
+      product({ name: "A", periodId: "p-guz", collectionCount: 1 }),
+      product({ name: "B", periodId: "p-guz", teamSlug: "squad-2" }),
+      product({ name: "C", periodId: "p-bahar", maturity: "live", category: "Tarım" }),
+      product({ name: "D", periodId: null, maturity: null, teamSlug: null }),
+      // Listede olmayan (silinmiş) dönem: dönemsiz sayılır, toplam tutar.
+      product({ name: "E", periodId: "p-silinmis" }),
     ],
     categories: [
       { value: "saglik", label: "Sağlık", count: 4 },
       { value: "tarim", label: "Tarım", count: 1 },
       { value: "oyun", label: "Oyun", count: 0 },
     ],
+    periods: [
+      { id: "p-guz", name: "2025 Güz" },
+      { id: "p-bahar", name: "2025 Bahar" },
+      { id: "p-bos", name: "Boş Dönem" },
+    ],
   };
-  const stats = computeStats(catalog, now);
+  const stats = computeStats(catalog);
 
-  it("toplam, son 6 ay, ekip, kategori ve koleksiyon sayıları", () => {
-    expect(stats).toMatchObject({
-      total: 5,
-      recent: 3,
-      recentMonths: 6,
-      teams: 2,
-      activeCategories: 2,
-      inCollections: 1,
-    });
+  it("toplam, ekip, kategori ve koleksiyon sayıları", () => {
+    expect(stats).toMatchObject({ total: 5, teams: 2, activeCategories: 2, inCollections: 1 });
   });
 
-  it("son 6 ayı eskiden yeniye sayar, boş ayı sıfırla gösterir", () => {
-    expect(stats.months).toHaveLength(6);
-    expect(stats.months.map((m) => m.count)).toEqual([1, 0, 0, 0, 0, 2]);
+  it("D1: dönemlere göre sayar, boş dönemi göstermez, dönemsizi en sonda gri satırda toplar", () => {
+    expect(stats.periods).toEqual([
+      { label: "2025 Güz", count: 2, href: "/?period=p-guz#urunler" },
+      { label: "2025 Bahar", count: 1, href: "/?period=p-bahar#urunler" },
+      { label: "Dönemi belirtilmemiş", count: 2, muted: true },
+    ]);
+    expect(stats.periods.reduce((sum, row) => sum + row.count, 0)).toBe(stats.total);
   });
 
   it("kategoriler ürün sayısına göre, ürünsüz kategori olmadan", () => {
-    expect(stats.categories).toEqual([
+    expect(stats.categories.map(({ label, count }) => ({ label, count }))).toEqual([
       { label: "Sağlık", count: 4 },
       { label: "Tarım", count: 1 },
     ]);
@@ -189,6 +177,7 @@ describe("narrowCatalog (T-145)", () => {
       { value: "web", label: "Web", count: 1, unit: "yazilim" },
       { value: "animation_2d", label: "2D animasyon", count: 1, unit: "animasyon" },
     ],
+    periods: [],
   };
 
   it("birimin kategorilerindeki ürünleri ve kategorileri bırakır", () => {

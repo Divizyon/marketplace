@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { CSSProperties } from "react";
 import type { CatalogStats } from "../catalog";
 import styles from "./StatsView.module.css";
@@ -52,26 +53,37 @@ function DataTable({
   );
 }
 
-/** Aylık sütunlar: tek seri, tek amber ton; değer sütunun üstünde yazılı. */
-function MonthChart({ months }: { months: CatalogStats["months"] }) {
-  const max = Math.max(1, ...months.map((m) => m.count));
+/** Dönem sütunları: tek seri, tek amber ton; değer sütunun üstünde yazılı. Dönemsiz satır gridir. */
+function PeriodChart({ periods }: { periods: CatalogStats["periods"] }) {
+  const max = Math.max(1, ...periods.map((p) => p.count));
   return (
     <figure className={styles.months}>
-      <DataTable caption="Aylara göre yayımlanan ürün" head={["Ay", "Ürün"]} rows={months} />
-      <div className={styles.columns} aria-hidden>
-        {months.map((month, index) => (
-          <div
-            key={month.key}
-            className={styles.column}
-            style={{ "--i": index, "--h": month.count / max } as CSSProperties}
-          >
-            <span className={styles.column_value}>{month.count}</span>
-            <span className={styles.column_track}>
-              <span className={styles.column_bar} data-zero={month.count === 0 ? "" : undefined} />
-            </span>
-            <span className={styles.column_label}>{month.label}</span>
-          </div>
-        ))}
+      <DataTable caption="Döneme göre ürün" head={["Dönem", "Ürün"]} rows={periods} />
+      <div className={styles.columns} style={{ "--cols": periods.length } as CSSProperties}>
+        {periods.map((period, index) => {
+          const column = (
+            <>
+              <span className={styles.column_value}>{period.count}</span>
+              <span className={styles.column_track}>
+                <span
+                  className={styles.column_bar}
+                  data-zero={period.count === 0 || period.muted ? "" : undefined}
+                />
+              </span>
+              <span className={styles.column_label}>{period.label}</span>
+            </>
+          );
+          const style = { "--i": index, "--h": period.count / max } as CSSProperties;
+          return period.href ? (
+            <Link key={period.label} href={period.href} className={styles.column} style={style}>
+              {column}
+            </Link>
+          ) : (
+            <div key={period.label} className={styles.column} style={style} aria-hidden>
+              {column}
+            </div>
+          );
+        })}
       </div>
     </figure>
   );
@@ -111,7 +123,7 @@ function BarList({
 }
 
 /**
- * İstatistikler (DESIGN.md · İstatistikler): son ayların yayın ritmi, bilgi şeridi (toplam, ekip,
+ * İstatistikler (DESIGN.md · İstatistikler): dönemlere göre ürün sütunları, bilgi şeridi (toplam, ekip,
  * kategori, koleksiyonlarda), kategoriye ve olgunluğa göre dağılım. Yalnız vitrindeki Yayında
  * ürünlerden hesaplanır.
  */
@@ -137,17 +149,11 @@ export function StatsView({ stats }: { stats: CatalogStats }) {
       <section className={`${styles.card} ${styles.rhythm}`} aria-labelledby="stats-rhythm">
         <div className={styles.rhythm_text}>
           <h2 id="stats-rhythm" className={styles.statement}>
-            {stats.recent > 0 ? (
-              <>
-                Son {stats.recentMonths} ayda <Count value={stats.recent} /> ürün yayımlandı
-              </>
-            ) : (
-              <>Son {stats.recentMonths} ayda yeni ürün yayımlanmadı</>
-            )}
+            <Count value={stats.total} /> ürün, dönem dönem
           </h2>
-          <p className={styles.note}>Ürünlerin vitrine çıktığı aya göre.</p>
+          <p className={styles.note}>Ürünlerin ait olduğu program dönemine göre.</p>
         </div>
-        <MonthChart months={stats.months} />
+        <PeriodChart periods={stats.periods} />
       </section>
 
       <ul role="list" className={`${styles.card} ${styles.facts}`} aria-label="Özet">

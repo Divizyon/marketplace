@@ -23,6 +23,7 @@ function product(name: string): CatalogProduct {
     summary: `${name} için sentetik özet.`,
     category: "Web",
     categoryCode: "web",
+    periodId: null,
     maturity: "beta",
     publishedAt: "2026-12-01T09:00:00Z",
     updatedAt: "2026-12-18T09:00:00Z",
