@@ -1,3 +1,4 @@
+import { ChevronDown } from "lucide-react";
 import Link from "next/link";
 import type { CSSProperties } from "react";
 import type { Result } from "@/shared/result";
@@ -97,7 +98,39 @@ function PeriodChart({ periods }: { periods: CatalogStats["periods"] }) {
   );
 }
 
-/** Yatay çubuk listesi: ad, çubuk, sayı. */
+/** Bir çubuk satırı: href varsa vitrini süzen bağlantı, yoksa düz satır. */
+function BarRow({ row, index, max }: { row: StatRow; index: number; max: number }) {
+  const style = { "--i": Math.min(index, 10), "--w": row.count / max } as CSSProperties;
+  const content = (
+    <>
+      <span className={styles.bar_label}>{row.label}</span>
+      <span className={styles.bar_track}>
+        <span
+          className={styles.bar}
+          data-zero={row.count === 0 ? "" : undefined}
+          data-muted={row.muted ? "" : undefined}
+        />
+      </span>
+      <span className={styles.bar_value}>{row.count}</span>
+    </>
+  );
+  return row.href ? (
+    <Link
+      href={row.href}
+      className={`${styles.bar_row} ${styles.bar_link}`}
+      style={style}
+      tabIndex={-1}
+    >
+      {content}
+    </Link>
+  ) : (
+    <div className={styles.bar_row} style={style}>
+      {content}
+    </div>
+  );
+}
+
+/** Yatay çubuk listesi: ad, çubuk, sayı. `group` içeren satır açılır ("+6 kategori"). */
 function BarList({
   caption,
   head,
@@ -107,44 +140,36 @@ function BarList({
   head: [string, string];
   rows: readonly StatRow[];
 }) {
-  const max = Math.max(1, ...rows.map((r) => r.count));
+  const max = Math.max(1, ...rows.flatMap((r) => r.group ?? [r]).map((r) => r.count));
   return (
     <>
-      <DataTable caption={caption} head={head} rows={rows} />
+      <DataTable caption={caption} head={head} rows={rows.flatMap((r) => r.group ?? [r])} />
       <ul className={styles.bars} aria-hidden>
-        {rows.map((row, index) => {
-          const style = { "--i": Math.min(index, 10), "--w": row.count / max } as CSSProperties;
-          const content = (
-            <>
-              <span className={styles.bar_label}>{row.label}</span>
-              <span className={styles.bar_track}>
-                <span
-                  className={styles.bar}
-                  data-zero={row.count === 0 ? "" : undefined}
-                  data-muted={row.muted ? "" : undefined}
-                />
-              </span>
-              <span className={styles.bar_value}>{row.count}</span>
-            </>
-          );
-          return (
-            <li key={row.label}>
-              {row.href ? (
-                <Link
-                  href={row.href}
-                  className={`${styles.bar_row} ${styles.bar_link}`}
-                  style={style}
-                >
-                  {content}
-                </Link>
-              ) : (
-                <div className={styles.bar_row} style={style}>
-                  {content}
-                </div>
-              )}
-            </li>
-          );
-        })}
+        {rows.map((row, index) => (
+          <li key={row.label}>
+            {row.group ? (
+              <details className={styles.bar_group}>
+                <summary className={`${styles.bar_row} ${styles.bar_summary}`}>
+                  <span className={styles.bar_label}>
+                    {row.label}
+                    <ChevronDown className={styles.bar_chevron} size={14} aria-hidden />
+                  </span>
+                  <span className={styles.bar_track} />
+                  <span className={styles.bar_value}>{row.count}</span>
+                </summary>
+                <ul className={`${styles.bars} ${styles.bars_nested}`}>
+                  {row.group.map((child, i) => (
+                    <li key={child.label}>
+                      <BarRow row={child} index={i} max={max} />
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            ) : (
+              <BarRow row={row} index={index} max={max} />
+            )}
+          </li>
+        ))}
       </ul>
     </>
   );

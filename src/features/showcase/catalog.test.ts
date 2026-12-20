@@ -213,6 +213,30 @@ describe("computeStats kategoriler (D3, D4)", () => {
     expect(stats.categories.slice(0, -1).every((r) => !r.muted)).toBe(true);
     expect(total(stats.categories)).toBe(stats.total);
   });
+
+  it("D4: 1 ürünlü kategoriler tek '+N kategori' satırında toplanır, N veriden gelir, Diğer yine en altta", () => {
+    const stats = computeStats(
+      make([
+        cat("web", "Web", 5),
+        cat("tool_library", "Araç/Kütüphane", 1),
+        cat("video", "Video", 1),
+        cat("audio", "Ses ve podcast", 1),
+        cat("other", "Diğer", 1),
+      ]),
+    );
+    expect(stats.categories.map((r) => r.label)).toEqual(["Web", "+3 kategori", "Diğer"]);
+    const group = stats.categories[1];
+    expect(group.count).toBe(3);
+    expect(group.group?.map((r) => r.label)).toEqual(["Araç/Kütüphane", "Ses ve podcast", "Video"]);
+    expect(group.group?.every((r) => r.href?.startsWith("/?category="))).toBe(true);
+    expect(stats.categories.at(-1)).toMatchObject({ label: "Diğer", count: 1, muted: true });
+    expect(stats.categories.reduce((sum, r) => sum + r.count, 0)).toBe(stats.total);
+  });
+
+  it("D4: tek bir 1 ürünlü kategori toplanmaz, olduğu gibi kalır", () => {
+    const stats = computeStats(make([cat("web", "Web", 5), cat("video", "Video", 1)]));
+    expect(stats.categories.map((r) => r.label)).toEqual(["Web", "Video"]);
+  });
 });
 
 describe("narrowCatalog (T-145)", () => {

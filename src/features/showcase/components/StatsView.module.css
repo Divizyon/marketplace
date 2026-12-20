@@ -219,7 +219,31 @@ a.bar_link:active {
   transform: scale(0.98);
 }
 @media (hover: hover) and (pointer: fine) {
-  a.bar_link:hover .bar_label {
+  a.bar_link:hover .bar_summary {
+    cursor: pointer;
+    list-style: none;
+  }
+  .bar_summary::-webkit-details-marker {
+    display: none;
+  }
+  .bar_summary:active {
+    transform: scale(0.98);
+  }
+  .bar_chevron {
+    display: inline-block;
+    margin-left: var(--space-1);
+    vertical-align: -2px;
+    transition: transform var(--duration-base) var(--ease);
+  }
+  .bar_group[open] .bar_chevron {
+    transform: rotate(180deg);
+  }
+  .bars_nested {
+    margin-top: var(--space-3);
+    padding-left: var(--space-4);
+  }
+
+  .bar_label {
     color: var(--color-accent-text);
   }
 }
