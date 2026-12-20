@@ -1,8 +1,10 @@
 "use server";
 
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import type { FormState } from "@/shared/result";
+import { WELCOME_COOKIE } from "./account";
 import { parseSignInInput, safeRedirectPath } from "./schemas";
 
 /**
@@ -23,6 +25,14 @@ export async function signIn(_prev: FormState, formData: FormData): Promise<Form
     // Hangi alanın yanlış olduğu söylenmez (hesabın varlığı sızdırılmaz).
     return { error: "E-posta veya şifre hatalı." };
   }
+
+  // Giriş sonrası ilk sayfada bir kez "Hoş geldin" (istemci okuyup siler; içerik yalnız "1").
+  (await cookies()).set(WELCOME_COOKIE, "1", {
+    maxAge: 30,
+    path: "/",
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+  });
 
   redirect(safeRedirectPath(formData.get("next")));
 }

@@ -8,6 +8,7 @@ import { ThemeCycle } from "@/shared/ui/ThemeSwitcher";
 import { readUnit } from "@/shared/units/server";
 import { AddProductLink } from "./AddProductLink";
 import styles from "./AppSidebar.module.css";
+import { HideOnScroll } from "./HideOnScroll";
 import { isSignedIn } from "./session";
 
 /**
@@ -63,11 +64,13 @@ export async function SidebarNavForSession() {
 /**
  * Masaüstü kenar çubuğu (DESIGN.md · Kenar çubuğu): marka, arama, ana bağlantılar (Kaydettiklerin
  * ve Son baktıkların yalnız oturumla), "Ürün ekle" (yalnız oturumla); en altta tek düğmeli tema seçici ve hesap yan yana. Mobilde yalnız marka ve arama kalır (üst çubuk); gezinme alttaki
- * sekme çubuğundadır. Oturum, adres ve veri okuyan parçalar kendi <Suspense> sınırındadır.
+ * sekme çubuğundadır; üst çubuk aşağı kaydırınca gizlenir, yukarı kaydırınca geri gelir (`HideOnScroll`).
+ * Oturum, adres ve veri okuyan parçalar kendi <Suspense> sınırındadır.
  */
 export function AppSidebar() {
   return (
     <aside className={styles.sidebar}>
+      <HideOnScroll />
       <div className={styles.top}>
         <BrandLockup />
         <Suspense fallback={<SiteSearchFallback />}>
