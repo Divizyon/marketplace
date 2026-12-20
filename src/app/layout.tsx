@@ -6,7 +6,6 @@ import { AccountAvatar } from "@/features/auth/components/AccountAvatar";
 import { UserMenu } from "@/features/auth/components/UserMenu";
 import { THEME_SCRIPT } from "@/shared/ui/theme";
 import { AppSidebar } from "./_components/AppSidebar";
-import { INTRO_HOLD_SCRIPT, SiteIntro } from "./_components/SiteIntro";
 import { Konami } from "./_components/Konami";
 import { TabBar } from "./_components/TabBar";
 import styles from "./layout.module.css";
@@ -50,7 +49,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
         <script dangerouslySetInnerHTML={{ __html: NO_TAB_SCRIPT }} />
-        <script dangerouslySetInnerHTML={{ __html: INTRO_HOLD_SCRIPT }} />
       </head>
       <body className={styles.body}>
         <div className={styles.shell}>
@@ -75,7 +73,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             }
           />
         </Suspense>
-        <SiteIntro />
         <Konami />
       </body>
     </html>
