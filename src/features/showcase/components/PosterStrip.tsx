@@ -74,6 +74,22 @@ function previewAt(product: PosterProduct, card: DOMRect): Preview {
 export function PosterStrip({ products }: { products: readonly PosterProduct[] }) {
   const [preview, setPreview] = useState<Preview | null>(null);
   const timer = useRef<number | undefined>(undefined);
+  const strip = useRef<HTMLUListElement>(null);
+  // Raf sonunda (ya da taşma yoksa) soluklaşma kalkar.
+  const [atEnd, setAtEnd] = useState(true);
+
+  useEffect(() => {
+    const el = strip.current;
+    if (!el) return;
+    const update = () => setAtEnd(el.scrollLeft + el.clientWidth >= el.scrollWidth - 1);
+    update();
+    el.addEventListener("scroll", update, { passive: true });
+    window.addEventListener("resize", update);
+    return () => {
+      el.removeEventListener("scroll", update);
+      window.removeEventListener("resize", update);
+    };
+  }, [products.length]);
 
   useEffect(() => {
     if (!preview) return;
@@ -101,7 +117,7 @@ export function PosterStrip({ products }: { products: readonly PosterProduct[] }
 
   return (
     <>
-      <ul className={styles.strip}>
+      <ul ref={strip} className={styles.strip} data-end={atEnd}>
         {products.map((product, index) => (
           <li key={product.id} style={{ "--i": Math.min(index, 6) } as CSSProperties}>
             <Link
