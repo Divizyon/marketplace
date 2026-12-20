@@ -8,6 +8,7 @@ import { listUnitCategories, unitCategoryCodes } from "@/shared/units/server";
 import type { UnitCode } from "@/shared/units/units";
 import { listLikeCounts } from "./likes";
 import { PRODUCTS_ANCHOR } from "@/shared/ui/category-href";
+import { OTHER_CATEGORY_LABEL } from "./other-category";
 import { listPublicCoverUrls } from "./queries";
 import type { ShowcaseProduct } from "./types";
 
@@ -307,16 +308,32 @@ export function computeStats(catalog: Catalog): CatalogStats {
     maturity.push({ label: "Belirtilmemiş", count: unspecified.length, muted: true });
   }
 
+  // "Diğer" her birimde ayrı koddur: tek gri satırda toplanır ve en altta durur.
+  const active = catalog.categories.filter((c) => c.count > 0);
+  const others = active.filter((c) => c.label === OTHER_CATEGORY_LABEL);
+  const categories: StatRow[] = active
+    .filter((c) => c.label !== OTHER_CATEGORY_LABEL)
+    .sort((a, b) => b.count - a.count)
+    .map(({ value, label, count }) => ({ label, count, href: statHref("category", [value]) }));
+  if (others.length > 0) {
+    categories.push({
+      label: OTHER_CATEGORY_LABEL,
+      count: others.reduce((sum, c) => sum + c.count, 0),
+      muted: true,
+      href: statHref(
+        "category",
+        others.map((c) => c.value),
+      ),
+    });
+  }
+
   return {
     total: products.length,
     teams: new Set(products.map((p) => p.teamSlug).filter(Boolean)).size,
     activeCategories: catalog.categories.filter((c) => c.count > 0).length,
     inCollections: products.filter((p) => p.collectionCount > 0).length,
     periods,
-    categories: catalog.categories
-      .filter((c) => c.count > 0)
-      .sort((a, b) => b.count - a.count)
-      .map(({ value, label, count }) => ({ label, count, href: statHref("category", [value]) })),
+    categories,
     maturity,
   };
 }

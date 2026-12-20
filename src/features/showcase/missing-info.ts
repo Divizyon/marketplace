@@ -3,12 +3,10 @@ import { canViewProgramPanel } from "@/lib/auth/permissions";
 import { createClient } from "@/lib/supabase/server";
 import { fail, ok, type Result } from "@/shared/result";
 import { listUnitCategories } from "@/shared/units/server";
+import { OTHER_CATEGORY_LABEL } from "./other-category";
 
 /** Detaylı açıklama alt sınırı (AC-1.1.1-01: 300–3.000 karakter); bunun altı "kısa" sayılır. */
 export const SHORT_DESCRIPTION_MAX_LENGTH = 300;
-
-/** Sözlükte üç birimin her birinde ayrı kodla bulunan kategorinin adı. */
-export const OTHER_CATEGORY_LABEL = "Diğer";
 
 const ROW_LIMIT = 5000;
 

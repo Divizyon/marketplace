@@ -180,6 +180,41 @@ describe("computeStats", () => {
   });
 });
 
+describe("computeStats kategoriler (D3, D4)", () => {
+  const cat = (value: string, label: string, count: number) => ({ value, label, count });
+  const make = (categories: ReturnType<typeof cat>[]) => ({
+    products: categories.flatMap((c) =>
+      Array.from({ length: c.count }, (_, i) =>
+        product({ name: `${c.value}-${i}`, categoryCode: c.value, category: c.label }),
+      ),
+    ),
+    categories,
+    periods: [],
+  });
+  const total = (rows: { count: number }[]) => rows.reduce((sum, r) => sum + r.count, 0);
+
+  it("D3: üç birimin Diğer kategorisi tek gri satırda, her zaman en altta, hepsinin koduyla süzer", () => {
+    const stats = computeStats(
+      make([
+        cat("other", "Diğer", 9),
+        cat("web", "Web", 5),
+        cat("new_media_other", "Diğer", 4),
+        cat("ai", "Yapay zekâ", 3),
+        cat("animation_other", "Diğer", 0),
+      ]),
+    );
+    expect(stats.categories.map((r) => r.label)).toEqual(["Web", "Yapay zekâ", "Diğer"]);
+    expect(stats.categories.at(-1)).toEqual({
+      label: "Diğer",
+      count: 13,
+      muted: true,
+      href: "/?category=other&category=new_media_other#urunler",
+    });
+    expect(stats.categories.slice(0, -1).every((r) => !r.muted)).toBe(true);
+    expect(total(stats.categories)).toBe(stats.total);
+  });
+});
+
 describe("narrowCatalog (T-145)", () => {
   const catalog = {
     products: [
