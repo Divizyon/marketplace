@@ -1,5 +1,9 @@
 import { ChevronRight } from "lucide-react";
 import Link from "next/link";
+import type { CSSProperties, ReactNode } from "react";
+import { AppIcon } from "@/shared/product-card/AppIcon";
+import { ProductTile } from "@/shared/product-card/ProductTile";
+import { formatDate } from "@/shared/format";
 import {
   CHARTS,
   chartCovers,
@@ -8,12 +12,14 @@ import {
   loadUnitCatalog,
   rankChart,
   type CatalogProduct,
+  type ChartKey,
 } from "../catalog";
 import { readUnit } from "@/shared/units/server";
 import { UNIT_PARAM } from "@/shared/units/units";
 import { chartHref } from "../top-chart-href";
 import { PosterStrip, type PosterProduct } from "./PosterStrip";
 import { ShowcaseHero } from "./ShowcaseHero";
+import { TopChart } from "./TopChart";
 import styles from "./PersonalShelves.module.css";
 
 /**
@@ -22,6 +28,8 @@ import styles from "./PersonalShelves.module.css";
  */
 const SHELVES = ["yeni", "bakilan", "secilen", "guncel"].filter(isChartKey);
 const SHELF_SIZE = 10;
+/** Numaralı sıra iki sütunda üç satır kalsın. */
+const SHELF_SIZES: Partial<Record<ChartKey, number>> = { bakilan: 6 };
 const HERO_SIZE = 5;
 
 type SearchParams = Promise<{ [key: string]: string | string[] | undefined }>;
@@ -68,58 +76,114 @@ export async function HeroCarousel({ searchParams }: { searchParams: SearchParam
 }
 
 /**
- * Vitrin rafları (uygulama mağazası düzeni): seçili birimde her top liste için ilk ürünlerin poster şeridi ve
- * "Tümünü gör". Boş liste çizilmez; katalog okunamazsa raflar sessizce düşer (vitrin yine açılır).
+ * Vitrin rafları (uygulama mağazası düzeni): seçili birimde her top liste için ilk ürünler, başlık
+ * listeye gider. Raflar aynı biçimde görünmesin diye her liste içeriğine uygun biçimde çizilir (bkz.
+ * `ChartShelf`). Boş liste çizilmez; katalog okunamazsa raflar sessizce düşer (vitrin yine açılır).
  */
 export async function ChartShelves({ searchParams }: { searchParams: SearchParams }) {
   const catalog = await unitCatalog(searchParams);
   if (!catalog.ok) return null;
   const lists = SHELVES.map((key) => ({
     key,
-    items: rankChart(catalog.data.products, key).slice(0, SHELF_SIZE),
+    items: rankChart(catalog.data.products, key).slice(0, SHELF_SIZES[key] ?? SHELF_SIZE),
   })).filter((list) => list.items.length > 0);
   if (lists.length === 0) return null;
-  const all = await withCovers(lists.flatMap((list) => list.items));
-  const byId = new Map(all.map((product) => [product.id, product]));
+  const covers = await chartCovers(lists.flatMap((list) => list.items));
 
   return (
     <div className={styles.shelves}>
       {lists.map(({ key, items }) => (
-        <PosterShelf
-          key={key}
-          id={`chart-shelf-${key}`}
-          title={CHARTS[key]}
-          href={chartHref(key)}
-          products={items.map((item) => byId.get(item.id)!)}
-        />
+        <ChartShelf key={key} chart={key} products={items} covers={covers} />
       ))}
     </div>
   );
 }
 
-/** Başlık bağlantısı "Başlık ›" (listeye gider) ve altında poster şeridi. */
-export function PosterShelf({
-  id,
-  title,
-  href,
+/**
+ * Tek liste rafı, listeye göre biçim: Yeni çıkanlar büyük kartlar (kapak + özet), En çok bakılanlar
+ * numaralı sıra (iki sütun), Son güncellenenler güncelleme tarihli ikon satırları, diğerleri poster şeridi.
+ */
+export function ChartShelf({
+  chart,
   products,
+  covers,
 }: {
-  id: string;
-  title: string;
-  href: string;
-  products: readonly PosterProduct[];
+  chart: ChartKey;
+  products: readonly CatalogProduct[];
+  covers: ReadonlyMap<string, string | null>;
 }) {
+  const id = `chart-shelf-${chart}`;
+  const cover = (product: CatalogProduct) => covers.get(product.id) ?? null;
+  let body: ReactNode;
+  if (chart === "yeni") {
+    body = (
+      <ul className={styles.tiles}>
+        {products.map((product, index) => (
+          <li key={product.id} style={{ "--i": Math.min(index, 6) } as CSSProperties}>
+            <ProductTile product={product} coverUrl={cover(product)} />
+          </li>
+        ))}
+      </ul>
+    );
+  } else if (chart === "bakilan") {
+    body = <TopChart products={products} chart={chart} covers={covers} />;
+  } else if (chart === "guncel") {
+    body = (
+      <ul className={styles.strip}>
+        {products.map((product, index) => (
+          <li key={product.id} style={{ "--i": Math.min(index, 6) } as CSSProperties}>
+            <Link href={`/showcase/${product.slug}`} className={styles.item}>
+              <AppIcon
+                name={product.name}
+                coverUrl={cover(product)}
+                transitionName={`icon-${product.slug}`}
+              />
+              <span className={styles.text}>
+                <span className={styles.name}>{product.name}</span>
+                <span className={styles.meta}>
+                  {product.updatedAt
+                    ? `Güncellendi ${formatDate(product.updatedAt)}`
+                    : product.category}
+                </span>
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    );
+  } else {
+    body = (
+      <PosterStrip
+        products={products.map(({ id, slug, name, summary, category, maturity }) => ({
+          id,
+          slug,
+          name,
+          summary,
+          category,
+          maturity,
+          cover: covers.get(id) ?? null,
+        }))}
+      />
+    );
+  }
   return (
     <section aria-labelledby={id} className={styles.shelf}>
-      <div className={styles.header}>
-        <h2 id={id}>
-          <Link href={href} className={styles.header_link}>
-            {title}
-            <ChevronRight size={22} strokeWidth={2.5} aria-hidden />
-          </Link>
-        </h2>
-      </div>
-      <PosterStrip products={products} />
+      <ShelfHeader id={id} title={CHARTS[chart]} href={chartHref(chart)} />
+      {body}
     </section>
+  );
+}
+
+/** Başlık bağlantısı "Başlık ›" (listeye gider). */
+function ShelfHeader({ id, title, href }: { id: string; title: string; href: string }) {
+  return (
+    <div className={styles.header}>
+      <h2 id={id}>
+        <Link href={href} className={styles.header_link}>
+          {title}
+          <ChevronRight size={22} strokeWidth={2.5} aria-hidden />
+        </Link>
+      </h2>
+    </div>
   );
 }
