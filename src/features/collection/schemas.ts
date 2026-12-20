@@ -4,6 +4,7 @@
  * features/selection/schemas.ts ile aynıdır (feature'lar arası import yasak; shared'a taşımak ayrı iş).
  */
 import { normalizeRaw, normalizeText } from "@/shared/text";
+import { read_collection_area } from "./area";
 import { read_color_theme } from "./color-theme";
 import {
   COLLECTION_LIMITS,
@@ -59,6 +60,7 @@ export function read_collection_form(form_data: FormData): {
       description: read_string(form_data, "description"),
       story_markdown: read_string(form_data, "story_markdown"),
       color_theme: read_string(form_data, "color_theme").trim(),
+      area: read_string(form_data, "area").trim(),
       kind: read_string(form_data, "kind").trim(),
       sprint_id: read_string(form_data, "sprint_id").trim(),
       period_id: read_string(form_data, "period_id").trim(),
@@ -111,6 +113,9 @@ export function validate_collection(values: CollectionFormValues): CollectionVal
     fieldErrors.color_theme = "Listeden bir renk teması seç.";
   }
 
+  const area = read_collection_area(values.area);
+  if (values.area !== "" && area === null) fieldErrors.area = "Listeden bir alan seç.";
+
   const { kind } = values;
   const sprint_id = /^[1-9]\d{0,14}$/.test(values.sprint_id) ? Number(values.sprint_id) : null;
   const period_id = is_uuid(values.period_id) ? values.period_id : null;
@@ -128,6 +133,7 @@ export function validate_collection(values: CollectionFormValues): CollectionVal
       description: normalizeText(values.description) || null,
       story_markdown: normalizeText(values.story_markdown) || null,
       color_theme,
+      area,
       kind,
       sprint_id: kind === "sprint" ? sprint_id : null,
       period_id: kind === "period" ? period_id : null,
