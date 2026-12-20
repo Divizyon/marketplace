@@ -87,6 +87,7 @@ export function CollectionDetailView({
             description: collection.description ?? "",
             story_markdown: collection.story_markdown ?? "",
             color_theme: collection.color_theme ?? "",
+            area: collection.area ?? "",
             kind: collection.kind,
             sprint_id: collection.sprint_id?.toString() ?? "",
             period_id: collection.period_id ?? "",

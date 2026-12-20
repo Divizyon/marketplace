@@ -6,6 +6,7 @@
  * yüklenince kaydedilir (`cover-upload.ts`).
  */
 import type { Maturity } from "@/shared/product-status";
+import type { CollectionArea } from "./area";
 import type { CollectionColorTheme } from "./color-theme";
 import type { CollectionCoverImage } from "./cover-rules";
 
@@ -64,6 +65,8 @@ export type CollectionFormValues = {
   story_markdown: string;
   /** `light`, `dark` ya da boş (ziyaretçinin teması). */
   color_theme: string;
+  /** `yazilim`, `yeni_medya`, `animasyon` ya da boş (alan yok; T-137). */
+  area: string;
   /** Seçilmediyse boş; oluşturduktan sonra değişmez. */
   kind: string;
   /** `ortak.sprints` kimliği; yalnız `sprint` türünde. */
@@ -83,6 +86,7 @@ export type CollectionInput = {
   description: string | null;
   story_markdown: string | null;
   color_theme: CollectionColorTheme | null;
+  area: CollectionArea | null;
   kind: CollectionKind;
   sprint_id: number | null;
   period_id: string | null;
@@ -136,6 +140,7 @@ export type CollectionDetail = CollectionPublication & {
   description: string | null;
   story_markdown: string | null;
   color_theme: CollectionColorTheme | null;
+  area: CollectionArea | null;
   sprint_id: number | null;
   period_id: string | null;
   /** Boşsa hiç yayımlanmamıştır; yalnız böyle taslak silinebilir (AC-8.1.4-03). */
