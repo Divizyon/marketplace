@@ -52,7 +52,8 @@ export function AreaCollections({ collections }: { collections: readonly AreaCol
     go_ref.current = go;
   });
 
-  // Her geçişten (kendiliğinden ya da elle) sonra sayaç baştan başlar.
+  // Her geçişten (kendiliğinden ya da elle) sonra sayaç baştan başlar. Aralıklı: kart gizliyken
+  // (site intro'su `display:none`) `go` kaymadan döner; aralık bir sonraki turda yeniden dener.
   const paused = hovered || focused;
   const count = collections.length;
   useEffect(() => {
@@ -60,8 +61,8 @@ export function AreaCollections({ collections }: { collections: readonly AreaCol
     const delay = first_turn.current
       ? AREA_AUTOPLAY_MS + AREA_AUTOPLAY_OFFSET_MS
       : AREA_AUTOPLAY_MS;
-    const timer = window.setTimeout(() => go_ref.current((current.current + 1) % count), delay);
-    return () => window.clearTimeout(timer);
+    const timer = window.setInterval(() => go_ref.current((current.current + 1) % count), delay);
+    return () => window.clearInterval(timer);
   }, [paused, count, shown]);
 
   const on_scroll = () => {

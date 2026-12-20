@@ -79,6 +79,22 @@ describe("AreaCollections", () => {
     expect(current()).toBe(0);
   });
 
+  it("ilk tur gizliyken (site intro'su) geçse de sonraki turda kaymaya başlar", async () => {
+    Object.defineProperty(HTMLElement.prototype, "clientWidth", { configurable: true, value: 0 });
+    try {
+      render(<AreaCollections collections={collections} />);
+      await wait(AREA_AUTOPLAY_MS + AREA_AUTOPLAY_OFFSET_MS);
+      expect(current()).toBe(0);
+    } finally {
+      Object.defineProperty(HTMLElement.prototype, "clientWidth", {
+        configurable: true,
+        value: WIDTH,
+      });
+    }
+    await wait(AREA_AUTOPLAY_MS + AREA_AUTOPLAY_OFFSET_MS);
+    expect(current()).toBe(1);
+  });
+
   it("fare üstündeyken kaymaz; noktalar doğrudan karta götürür", async () => {
     render(<AreaCollections collections={collections} />);
     const region = screen.getByRole("region", { name: "Alanların koleksiyonları" });

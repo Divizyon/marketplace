@@ -118,6 +118,23 @@ describe("ShowcaseHero", () => {
       expect(current()).toBe(2);
     });
 
+    it("ilk tur gizliyken (site intro'su) geçse de sonraki turda kaymaya başlar", async () => {
+      vi.useFakeTimers();
+      Object.defineProperty(HTMLElement.prototype, "clientWidth", { configurable: true, value: 0 });
+      try {
+        render(<ShowcaseHero products={products} />);
+        await tick();
+        expect(current()).toBe(0);
+      } finally {
+        Object.defineProperty(HTMLElement.prototype, "clientWidth", {
+          configurable: true,
+          value: WIDTH,
+        });
+      }
+      await tick();
+      expect(current()).toBe(1);
+    });
+
     it("tek afişte kaymaz", async () => {
       vi.useFakeTimers();
       render(<ShowcaseHero products={products.slice(0, 1)} />);

@@ -86,13 +86,15 @@ export function ShowcaseHero({
 
   const paused = hovered || focused;
   const count = products.length;
+  // Aralıklı: karusel gizliyken (site intro'su `display:none`) `go` kaymadan döner; tek seferlik
+  // zamanlayıcı orada ölür, aralık bir sonraki turda yeniden dener.
   useEffect(() => {
     if (paused || count < 2) return;
-    const timer = window.setTimeout(
+    const timer = window.setInterval(
       () => goRef.current((current.current + 1) % count),
       HERO_AUTOPLAY_MS,
     );
-    return () => window.clearTimeout(timer);
+    return () => window.clearInterval(timer);
   }, [paused, count, shown]);
 
   const onBlur = (event: FocusEvent<HTMLElement>) => {
