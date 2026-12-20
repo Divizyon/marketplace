@@ -432,16 +432,17 @@ describe("ProductDetail", () => {
     expect(screen.queryByText("kişi beğendi")).not.toBeInTheDocument();
   });
 
-  it("Geliştiren ekip başın hemen altında, ekip adı bağlantılı ve üyelerle çizilir", () => {
+  it("Geliştiren ekip yorumların hemen üstünde, ekip adı bağlantılı ve üyelerle çizilir", () => {
     render(
       <ProductDetail
         product={base}
         team={{ name: "Squad 03", href: "/teams/squad-03" }}
         members={[{ name: "Ada Deneme", project_role_label: "Frontend" }]}
+        comments={<section data-testid="comments" />}
       />,
     );
     const section = screen.getByRole("heading", { name: "Geliştiren ekip" }).closest("section");
-    expect(section?.previousElementSibling?.tagName).toBe("HEADER");
+    expect(section?.nextElementSibling).toBe(screen.getByTestId("comments"));
     expect(within(section!).getByRole("link", { name: "Squad 03" })).toHaveAttribute(
       "href",
       "/teams/squad-03",
@@ -467,7 +468,10 @@ describe("ProductDetail", () => {
     );
     const facts = container.querySelector('ul[aria-hidden="true"]');
     expect(container.querySelector("header")?.nextElementSibling).not.toBe(facts);
-    expect(facts?.nextElementSibling).toBe(screen.getByRole("region", { name: "Yorumlar" }));
+    // Bilgi şeridinden sonra Geliştiren ekip, onun hemen ardından Yorumlar gelir.
+    const team = screen.getByRole("heading", { name: "Geliştiren ekip" }).closest("section");
+    expect(facts?.nextElementSibling).toBe(team);
+    expect(team?.nextElementSibling).toBe(screen.getByRole("region", { name: "Yorumlar" }));
     expect(screen.getByRole("region", { name: "Yorumlar" }).nextElementSibling).toBe(
       screen.getByRole("region", { name: "Ürün bilgileri" }),
     );

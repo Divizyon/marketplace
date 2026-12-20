@@ -9,7 +9,7 @@ import styles from "./page.module.css";
 
 export const metadata: Metadata = {
   title: "Koleksiyonlar",
-  description: "021 x Divizyon ürünlerinden derlenen koleksiyonlar.",
+  description: "Divizyon ürünlerinden derlenen koleksiyonlar.",
 };
 
 type Props = { searchParams: Promise<{ page?: string | string[] }> };
@@ -20,7 +20,7 @@ export default function CollectionsPage({ searchParams }: Props) {
     <section className={styles.page}>
       <header className={styles.header}>
         <h1>Koleksiyonlar</h1>
-        <p className={styles.lead}>021 x Divizyon ürünlerinden derlenen koleksiyonlar.</p>
+        <p className={styles.lead}>Divizyon ürünlerinden derlenen koleksiyonlar.</p>
       </header>
       <Suspense fallback={<LoadingBlock label="Koleksiyonlar yükleniyor…" />}>
         <Content searchParams={searchParams} />

@@ -5,7 +5,6 @@ import { SiteSearch, SiteSearchFallback } from "@/features/showcase/components/S
 import { RareText } from "@/shared/ui/RareText";
 import { SidebarNav, SidebarNavFallback } from "@/shared/ui/SidebarNav";
 import { ThemeCycle } from "@/shared/ui/ThemeSwitcher";
-import { readUnit } from "@/shared/units/server";
 import { AddProductLink } from "./AddProductLink";
 import styles from "./AppSidebar.module.css";
 import { HideOnScroll } from "./HideOnScroll";
@@ -52,17 +51,16 @@ export function BrandLockup() {
 }
 
 /**
- * Ana bağlantılar; Kaydettiklerin ve Son baktıkların yalnız oturumla (T-153). Birimler grubunun
- * ilk çizimi çerezdeki birimle yapılır (T-145). <Suspense> içinde kullanılır.
+ * Ana bağlantılar; Kaydettiklerin ve Son baktıkların yalnız oturumla (T-153). <Suspense> içinde
+ * kullanılır.
  */
 export async function SidebarNavForSession() {
-  const [signedIn, unit] = await Promise.all([isSignedIn(), readUnit(null)]);
-  return <SidebarNav signedIn={signedIn} unit={unit} />;
+  return <SidebarNav signedIn={await isSignedIn()} />;
 }
 
 /**
  * Masaüstü kenar çubuğu (DESIGN.md · Kenar çubuğu): marka, arama, ana bağlantılar (Kaydettiklerin
- * ve Son baktıkların yalnız oturumla), "Ürün ekle" (yalnız oturumla); en altta tek düğmeli tema seçici ve hesap yan yana. Mobilde yalnız marka ve arama kalır (üst çubuk); gezinme alttaki
+ * ve Son baktıkların yalnız oturumla); en üstte ana eylem ("Ürün ekle" ya da "Giriş yap"); en altta tek düğmeli tema seçici ve hesap yan yana. Mobilde yalnız marka ve arama kalır (üst çubuk); gezinme alttaki
  * sekme çubuğundadır; üst çubuk aşağı kaydırınca gizlenir, yukarı kaydırınca geri gelir (`HideOnScroll`).
  * Oturum, adres ve veri okuyan parçalar kendi <Suspense> sınırındadır.
  */
@@ -80,6 +78,11 @@ export function AppSidebar() {
           </div>
           <SidebarToggle />
         </div>
+        <div className={styles.cta}>
+          <Suspense fallback={null}>
+            <AddProductLink />
+          </Suspense>
+        </div>
       </div>
       <nav id="app-sidebar-nav" aria-label="Ana menü" className={styles.nav}>
         <Suspense fallback={<SidebarNavFallback />}>
@@ -87,9 +90,6 @@ export function AppSidebar() {
         </Suspense>
       </nav>
       <div className={styles.bottom}>
-        <Suspense fallback={null}>
-          <AddProductLink />
-        </Suspense>
         <div className={styles.account}>
           <ThemeCycle />
           <Suspense fallback={<div className={styles.account_skeleton} aria-hidden />}>

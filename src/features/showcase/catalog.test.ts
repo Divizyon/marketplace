@@ -9,7 +9,7 @@ vi.mock("@/shared/units/server", () => ({
 }));
 vi.mock("./likes", () => ({ listLikeCounts: vi.fn() }));
 
-const { CHART_SIZE, computeStats, isChartKey, narrowCatalog, rankChart } =
+const { CHART_SIZE, categoryCovers, computeStats, isChartKey, narrowCatalog, rankChart } =
   await import("./catalog");
 type CatalogProduct = import("./catalog").CatalogProduct;
 
@@ -32,6 +32,32 @@ function product(over: Partial<CatalogProduct> & { name: string }): CatalogProdu
     ...over,
   };
 }
+
+describe("categoryCovers", () => {
+  it("en çok beğenilen, beğeni yoksa en çok görüntülenen ürünün kapağını seçer; kapaksız ürün sayılmaz", () => {
+    const covers = new Map<string, string | null>([
+      ["A", "a.jpg"],
+      ["B", "b.jpg"],
+      ["C", null],
+      ["D", "d.jpg"],
+      ["E", "e.jpg"],
+    ]);
+    const result = categoryCovers(
+      [
+        product({ name: "A", likes: 1 }),
+        product({ name: "B", likes: 3 }),
+        product({ name: "C", likes: 9 }),
+        product({ name: "D", categoryCode: "x", views30d: 2 }),
+        product({ name: "E", categoryCode: "x", views30d: 5 }),
+        product({ name: "F", categoryCode: "bos" }),
+      ],
+      covers,
+    );
+    expect(result.get("saglik")).toBe("b.jpg");
+    expect(result.get("x")).toBe("e.jpg");
+    expect(result.has("bos")).toBe(false);
+  });
+});
 
 describe("rankChart", () => {
   const list = [

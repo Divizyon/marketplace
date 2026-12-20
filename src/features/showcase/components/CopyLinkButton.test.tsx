@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CopyLinkButton } from "./CopyLinkButton";
@@ -19,6 +19,21 @@ describe("CopyLinkButton", () => {
 
     expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/showcase/ornek-urun`);
     expect(screen.getByRole("status")).toHaveTextContent("Bağlantı kopyalandı.");
+    expect(screen.getByRole("button", { name: "Bağlantı kopyalandı" })).toBeInTheDocument();
+  });
+
+  it("kopyalandı yazısı düğmede kısa süre kalır, sonra eski haline döner", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue();
+
+    render(<CopyLinkButton />);
+    await user.click(screen.getByRole("button", { name: "Bağlantıyı Kopyala" }));
+    expect(screen.getByRole("button", { name: "Bağlantı kopyalandı" })).toBeInTheDocument();
+
+    act(() => vi.advanceTimersByTime(2100));
+    expect(screen.getByRole("button", { name: "Bağlantıyı Kopyala" })).toBeInTheDocument();
+    vi.useRealTimers();
   });
 
   it("pano kullanılamazsa hata mesajı gösterir", async () => {
