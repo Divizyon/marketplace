@@ -3,8 +3,9 @@
 import { ChevronsUpDown, LayoutDashboard, Package, UserRoundCog } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
-import { useEffect } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { buttonClass } from "@/shared/ui/Button";
+import { readSidebarCollapsed, subscribeSidebarCollapsed } from "@/shared/ui/sidebar";
 import { ThemeCycle } from "@/shared/ui/ThemeSwitcher";
 import { useDisclosure } from "@/shared/ui/useDisclosure";
 import { firstNameOf, initialsOf, WELCOME_COOKIE } from "../account";
@@ -92,8 +93,10 @@ export function AccountLinks({
 export function ProfileMenu(props: Props) {
   const { email, name, welcome } = props;
   const { open, close, rootRef, buttonProps, panelProps } = useDisclosure();
+  const collapsed = useSyncExternalStore(subscribeSidebarCollapsed, readSidebarCollapsed, () => false);
   useClearWelcome(welcome);
   const reduce = false as boolean;
+  const triggerLabel = greeting(name, welcome);
 
   return (
     <div ref={rootRef} className={styles.root}>
@@ -111,7 +114,12 @@ export function ProfileMenu(props: Props) {
           </motion.div>
         ) : null}
       </AnimatePresence>
-      <button {...buttonProps} className={styles.trigger}>
+      <button
+        {...buttonProps}
+        className={styles.trigger}
+        aria-label={collapsed ? triggerLabel : undefined}
+        title={collapsed ? triggerLabel : undefined}
+      >
         <span className={styles.avatar} aria-hidden>
           {initialsOf(name, email)}
         </span>

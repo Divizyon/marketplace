@@ -35,6 +35,7 @@ function handoffToCorner(from: DOMRect, image: HTMLImageElement | undefined, tar
   if (!image) return;
   const root = document.documentElement;
   const b = target.getBoundingClientRect();
+  if (b.width === 0) return;
   const clone = image.cloneNode() as HTMLImageElement;
   clone.removeAttribute("class"); // giriş animasyonu yeniden oynamasın
   clone.setAttribute("aria-hidden", "true");
@@ -111,7 +112,11 @@ export function ShowcaseTitle() {
 
     // Menüden dönüşte (ilk açılış değil) yazı köşeden gelir; kaydırılmış açılırsa köşede kalır.
     const root = document.documentElement;
-    const arriving = mountedBefore && window.scrollY <= DOCK_AT && !reduce.matches;
+    const arriving =
+      mountedBefore &&
+      window.scrollY <= DOCK_AT &&
+      !reduce.matches &&
+      target.getBoundingClientRect().width > 0;
     mountedBefore = true;
     handoff?.cancel();
     let state: State = window.scrollY > DOCK_AT ? "docked" : "visible";
@@ -196,7 +201,7 @@ export function ShowcaseTitle() {
 
     function dock() {
       if (state === "docking" || state === "docked") return;
-      if (reduce.matches) return set("docked");
+      if (reduce.matches || target!.getBoundingClientRect().width === 0) return set("docked");
       if (state === "visible") placeAtHero(false);
       else rebase();
       set("docking");
@@ -217,7 +222,7 @@ export function ShowcaseTitle() {
 
     function undock() {
       if (state === "visible" || state === "undocking") return;
-      if (reduce.matches) return set("visible");
+      if (reduce.matches || target!.getBoundingClientRect().width === 0) return set("visible");
       if (state === "docked") placeAtHero(true);
       else rebase();
       set("undocking");

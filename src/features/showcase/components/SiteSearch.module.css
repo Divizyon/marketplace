@@ -62,7 +62,7 @@
   }
   /* Fare üzerine gelince de açılır; çekilince (odak ya da metin yoksa) kapanır. */
   @media (hover: hover) and (pointer: fine) {
-    .form:hover {
+    :root:not([data-sidebar="collapsed"]) .form:hover {
       clip-path: inset(0 0 0 0 round var(--radius-sm));
     }
   }
@@ -71,6 +71,24 @@
   }
   .form:not(:focus-within):not([data-filled="true"]) .icon {
     color: var(--color-text);
+  }
+  /* Daraltılmış kenar çubuğu: yalnız büyüteç görünür; tıklanınca kenar çubuğu açılır. */
+  :root[data-sidebar="collapsed"] .root {
+    display: flex;
+    justify-content: center;
+  }
+  :root[data-sidebar="collapsed"] .form {
+    width: 40px;
+    clip-path: inset(0 0 0 0 round var(--radius-sm));
+  }
+  :root[data-sidebar="collapsed"] .icon {
+    left: 50%;
+    transform: translateX(-50%);
+    color: var(--color-text);
+  }
+  :root[data-sidebar="collapsed"] .input {
+    padding: 0;
+    cursor: pointer;
   }
 }
 
