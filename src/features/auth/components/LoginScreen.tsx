@@ -29,7 +29,6 @@ export function LoginScreen({ next }: { next: string }) {
             height={38}
             className={styles.mark_dark}
           />
-          <span>by Divizyon</span>
         </div>
         <div className={styles.pitch}>
           <h2>Hesabınla gir, ürünlerini yönet.</h2>

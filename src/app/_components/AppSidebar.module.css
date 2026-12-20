@@ -145,14 +145,10 @@
   width: 112px;
   height: auto;
 }
-.by {
-  color: var(--color-text-muted);
-  font-size: var(--text-caption);
-  font-weight: 600;
-  line-height: 1;
-  white-space: nowrap;
-  /* Görseldeki "p" kuyruğu ortayı aşağı çeker; yazı "Marketplace" taban çizgisine oturur. */
-  padding-top: 2px;
+.mark {
+  width: 32px;
+  height: 32px;
+  flex: none;
 }
 .brand_dark {
   display: none;

@@ -2,7 +2,6 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { UserMenu } from "@/features/auth/components/UserMenu";
 import { SiteSearch, SiteSearchFallback } from "@/features/showcase/components/SiteSearch";
-import { RareText } from "@/shared/ui/RareText";
 import { SidebarNav, SidebarNavFallback } from "@/shared/ui/SidebarNav";
 import { ThemeCycle } from "@/shared/ui/ThemeSwitcher";
 import { AddProductLink } from "./AddProductLink";
@@ -12,8 +11,8 @@ import { isSignedIn } from "./session";
 import { SidebarToggle } from "./SidebarToggle";
 
 /**
- * "Marketplace" yazısı + küçük "by Divizyon": marka dosyasındaki iki sürümden tema uygun olanı
- * görünür. Her sayfada sol üstte sabit durur (DESIGN.md · Kabuk).
+ * Solda Divizyon logosu, yanında "Marketplace" yazısı: her ikisinin de iki sürümünden tema uygun
+ * olanı görünür. Her sayfada sol üstte sabit durur (DESIGN.md · Kabuk).
  */
 export function BrandLockup() {
   return (
@@ -23,6 +22,24 @@ export function BrandLockup() {
       className={styles.lockup}
       draggable={false}
     >
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src="/brand/divizyon-light.png"
+        alt=""
+        width={32}
+        height={32}
+        draggable={false}
+        className={`${styles.mark} ${styles.brand_light}`}
+      />
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src="/brand/divizyon-dark.png"
+        alt=""
+        width={32}
+        height={32}
+        draggable={false}
+        className={`${styles.mark} ${styles.brand_dark}`}
+      />
       <span className={styles.brand} aria-hidden>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
@@ -42,9 +59,6 @@ export function BrandLockup() {
           draggable={false}
           className={styles.brand_dark}
         />
-      </span>
-      <span className={styles.by} aria-hidden>
-        by <RareText text="Divizyon" rare="tinsinhan" p={0.001} />
       </span>
     </Link>
   );

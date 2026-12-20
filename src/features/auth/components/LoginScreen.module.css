@@ -55,11 +55,6 @@
     display: block;
   }
 }
-.mark span {
-  font-size: var(--text-small);
-  font-weight: 700;
-  opacity: 0.75;
-}
 .pitch h2 {
   max-width: 480px;
   margin: 0;
