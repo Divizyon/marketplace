@@ -301,6 +301,11 @@ export function computeStats(catalog: Catalog): CatalogStats {
     count: products.filter((p) => p.maturity === key).length,
     href: statHref("maturity", [key]),
   }));
+  // Vitrinde "olgunluğu boş" süzgeci yok: bu satır tıklanamaz.
+  const unspecified = products.filter((p) => !p.maturity || !(p.maturity in MATURITY_LABELS));
+  if (unspecified.length > 0) {
+    maturity.push({ label: "Belirtilmemiş", count: unspecified.length, muted: true });
+  }
 
   return {
     total: products.length,

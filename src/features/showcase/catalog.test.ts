@@ -165,10 +165,18 @@ describe("computeStats", () => {
     expect(stats.maturity.find((m) => m.label === "Demo")?.href).toBe("/?maturity=demo#urunler");
   });
 
-  it("olgunluk dağılımı her olgunluğu (sıfır olsa da) sayar", () => {
-    const counts = Object.fromEntries(stats.maturity.map((m) => [m.label, m.count]));
-    expect(Object.values(counts).reduce((a, b) => a + b, 0)).toBe(4);
-    expect(stats.maturity.length).toBeGreaterThanOrEqual(3);
+  it("D2: olgunluk her olgunluğu (sıfır olsa da) sayar, boşları gri Belirtilmemiş satırında toplar, toplam tutar", () => {
+    expect(stats.maturity.map((m) => [m.label, m.count])).toEqual([
+      ["Demo", 0],
+      ["Beta", 3],
+      ["Yayında", 1],
+      ["Durduruldu", 0],
+      ["Belirtilmemiş", 1],
+    ]);
+    const unspecified = stats.maturity.at(-1);
+    expect(unspecified).toMatchObject({ muted: true });
+    expect(unspecified?.href).toBeUndefined();
+    expect(stats.maturity.reduce((sum, m) => sum + m.count, 0)).toBe(stats.total);
   });
 });
 
