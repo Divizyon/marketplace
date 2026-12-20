@@ -25,6 +25,17 @@ const ART: [string, string][] = [
   ["araç", "arac"],
   ["kütüphane", "arac"],
   ["diğer", "diger"],
+  ["stop", "stop"],
+  ["hareketli", "hareketli"],
+  ["3d", "3d"],
+  ["2d", "2d"],
+  ["interaktif", "interaktif"],
+  ["dijital", "dijital"],
+  ["fotoğraf", "fotograf"],
+  ["sosyal", "sosyal"],
+  ["ses", "ses"],
+  ["video", "video"],
+  ["oyun", "oyun"],
 ];
 
 function artOf(label: string): string | null {
