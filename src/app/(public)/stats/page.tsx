@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
-import { connection } from "next/server";
 import { Suspense } from "react";
 import { computeStats, loadCatalog } from "@/features/showcase/catalog";
+import { loadMissingInfo } from "@/features/showcase/missing-info";
 import page from "@/features/showcase/components/CatalogPage.module.css";
 import { StatsSkeleton, StatsView } from "@/features/showcase/components/StatsView";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
@@ -31,7 +31,5 @@ export default function StatsPage() {
 async function Content() {
   const catalog = await loadCatalog();
   if (!catalog.ok) return <ErrorMessage message={catalog.error} />;
-  // "Son 6 ay" isteğin anına göre hesaplanır.
-  await connection();
-  return <StatsView stats={computeStats(catalog.data, new Date())} />;
+  return <StatsView stats={computeStats(catalog.data)} missing={await loadMissingInfo()} />;
 }

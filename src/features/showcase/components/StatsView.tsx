@@ -1,5 +1,9 @@
+import { ChevronDown } from "lucide-react";
+import Link from "next/link";
 import type { CSSProperties } from "react";
-import type { CatalogStats } from "../catalog";
+import type { Result } from "@/shared/result";
+import type { CatalogStats, StatRow } from "../catalog";
+import type { MissingRow } from "../missing-info";
 import styles from "./StatsView.module.css";
 
 const number = new Intl.NumberFormat("tr-TR");
@@ -29,7 +33,7 @@ function DataTable({
 }: {
   caption: string;
   head: [string, string];
-  rows: readonly { label: string; count: number }[];
+  rows: readonly StatRow[];
 }) {
   return (
     <table className="visually_hidden">
@@ -42,8 +46,8 @@ function DataTable({
       </thead>
       <tbody>
         {rows.map((row) => (
-          <tr key={row.label}>
-            <th scope="row">{row.label}</th>
+          <tr key={row.href ?? row.label}>
+            <th scope="row">{row.href ? <Link href={row.href}>{row.label}</Link> : row.label}</th>
             <td>{row.count}</td>
           </tr>
         ))}
@@ -52,32 +56,85 @@ function DataTable({
   );
 }
 
-/** Aylık sütunlar: tek seri, tek amber ton; değer sütunun üstünde yazılı. */
-function MonthChart({ months }: { months: CatalogStats["months"] }) {
-  const max = Math.max(1, ...months.map((m) => m.count));
+/** Dönem sütunları: tek seri, tek amber ton; değer sütunun üstünde yazılı. Dönemsiz satır gridir. */
+function PeriodChart({ periods }: { periods: CatalogStats["periods"] }) {
+  const max = Math.max(1, ...periods.map((p) => p.count));
   return (
     <figure className={styles.months}>
-      <DataTable caption="Aylara göre yayımlanan ürün" head={["Ay", "Ürün"]} rows={months} />
-      <div className={styles.columns} aria-hidden>
-        {months.map((month, index) => (
-          <div
-            key={month.key}
-            className={styles.column}
-            style={{ "--i": index, "--h": month.count / max } as CSSProperties}
-          >
-            <span className={styles.column_value}>{month.count}</span>
-            <span className={styles.column_track}>
-              <span className={styles.column_bar} data-zero={month.count === 0 ? "" : undefined} />
-            </span>
-            <span className={styles.column_label}>{month.label}</span>
-          </div>
-        ))}
+      <DataTable caption="Döneme göre ürün" head={["Dönem", "Ürün"]} rows={periods} />
+      <div
+        className={styles.columns}
+        style={{ "--cols": periods.length } as CSSProperties}
+        aria-hidden
+      >
+        {periods.map((period, index) => {
+          const column = (
+            <>
+              <span className={styles.column_value}>{period.count}</span>
+              <span className={styles.column_track}>
+                <span
+                  className={styles.column_bar}
+                  data-zero={period.count === 0 || period.muted ? "" : undefined}
+                />
+              </span>
+              <span className={styles.column_label}>{period.label}</span>
+            </>
+          );
+          const style = { "--i": index, "--h": period.count / max } as CSSProperties;
+          return period.href ? (
+            <Link
+              key={period.href ?? period.label}
+              href={period.href}
+              className={styles.column}
+              style={style}
+              tabIndex={-1}
+            >
+              {column}
+            </Link>
+          ) : (
+            <div key={period.href ?? period.label} className={styles.column} style={style}>
+              {column}
+            </div>
+          );
+        })}
       </div>
     </figure>
   );
 }
 
-/** Yatay çubuk listesi: ad, çubuk, sayı. */
+/** Bir çubuk satırı: href varsa vitrini süzen bağlantı, yoksa düz satır. */
+function BarRow({ row, index, max }: { row: StatRow; index: number; max: number }) {
+  const style = { "--i": Math.min(index, 10), "--w": row.count / max } as CSSProperties;
+  const content = (
+    <>
+      <span className={styles.bar_label}>{row.label}</span>
+      <span className={styles.bar_track}>
+        <span
+          className={styles.bar}
+          data-zero={row.count === 0 ? "" : undefined}
+          data-muted={row.muted ? "" : undefined}
+        />
+      </span>
+      <span className={styles.bar_value}>{row.count}</span>
+    </>
+  );
+  return row.href ? (
+    <Link
+      href={row.href}
+      className={`${styles.bar_row} ${styles.bar_link}`}
+      style={style}
+      tabIndex={-1}
+    >
+      {content}
+    </Link>
+  ) : (
+    <div className={styles.bar_row} style={style}>
+      {content}
+    </div>
+  );
+}
+
+/** Yatay çubuk listesi: ad, çubuk, sayı. `group` içeren satır açılır ("+6 kategori"). */
 function BarList({
   caption,
   head,
@@ -85,24 +142,36 @@ function BarList({
 }: {
   caption: string;
   head: [string, string];
-  rows: readonly { label: string; count: number }[];
+  rows: readonly StatRow[];
 }) {
-  const max = Math.max(1, ...rows.map((r) => r.count));
+  const max = Math.max(1, ...rows.flatMap((r) => r.group ?? [r]).map((r) => r.count));
   return (
     <>
-      <DataTable caption={caption} head={head} rows={rows} />
+      <DataTable caption={caption} head={head} rows={rows.flatMap((r) => r.group ?? [r])} />
       <ul className={styles.bars} aria-hidden>
         {rows.map((row, index) => (
-          <li
-            key={row.label}
-            className={styles.bar_row}
-            style={{ "--i": Math.min(index, 10), "--w": row.count / max } as CSSProperties}
-          >
-            <span className={styles.bar_label}>{row.label}</span>
-            <span className={styles.bar_track}>
-              <span className={styles.bar} data-zero={row.count === 0 ? "" : undefined} />
-            </span>
-            <span className={styles.bar_value}>{row.count}</span>
+          <li key={row.href ?? row.label}>
+            {row.group ? (
+              <details className={styles.bar_group}>
+                <summary className={`${styles.bar_row} ${styles.bar_summary}`} tabIndex={-1}>
+                  <span className={styles.bar_label}>
+                    {row.label}
+                    <ChevronDown className={styles.bar_chevron} size={14} aria-hidden />
+                  </span>
+                  <span className={styles.bar_track} />
+                  <span className={styles.bar_value}>{row.count}</span>
+                </summary>
+                <ul className={`${styles.bars} ${styles.bars_nested}`}>
+                  {row.group.map((child, i) => (
+                    <li key={child.href ?? child.label}>
+                      <BarRow row={child} index={i} max={max} />
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            ) : (
+              <BarRow row={row} index={index} max={max} />
+            )}
           </li>
         ))}
       </ul>
@@ -110,12 +179,64 @@ function BarList({
   );
 }
 
+/** Eksik bilgiler (yalnız Program Ekibi): her satır açılınca ürünlerin listesi gelir. */
+function MissingInfoCard({ missing }: { missing: Result<MissingRow[]> }) {
+  return (
+    <section className={`${styles.card} ${styles.wide}`} aria-labelledby="stats-missing">
+      <div>
+        <h2 id="stats-missing" className={styles.card_title}>
+          Eksik bilgiler
+        </h2>
+        <p className={styles.note}>
+          Yalnızca Program Ekibi görür. Bir satıra basınca ürünler açılır.
+        </p>
+      </div>
+      {missing.ok ? (
+        <ul role="list" className={styles.missing}>
+          {missing.data.map((row) => (
+            <li key={row.key}>
+              {row.products.length === 0 ? (
+                <div className={`${styles.missing_summary} ${styles.missing_empty}`}>
+                  <span>{row.label}</span>
+                  <span className={styles.bar_value}>0</span>
+                </div>
+              ) : (
+                <details className={styles.missing_item}>
+                  <summary className={styles.missing_summary}>
+                    <span>{row.label}</span>
+                    <span className={styles.bar_value}>{row.products.length}</span>
+                  </summary>
+                  <ul role="list" className={styles.missing_products}>
+                    {row.products.map((product) => (
+                      <li key={product.slug}>
+                        <Link href={`/showcase/${product.slug}`}>{product.name}</Link>
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              )}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className={styles.note}>{missing.error}</p>
+      )}
+    </section>
+  );
+}
+
 /**
- * İstatistikler (DESIGN.md · İstatistikler): son ayların yayın ritmi, bilgi şeridi (toplam, ekip,
+ * İstatistikler (DESIGN.md · İstatistikler): dönemlere göre ürün sütunları, bilgi şeridi (toplam, ekip,
  * kategori, koleksiyonlarda), kategoriye ve olgunluğa göre dağılım. Yalnız vitrindeki Yayında
  * ürünlerden hesaplanır.
  */
-export function StatsView({ stats }: { stats: CatalogStats }) {
+export function StatsView({
+  stats,
+  missing,
+}: {
+  stats: CatalogStats;
+  missing?: Result<MissingRow[]> | null;
+}) {
   if (stats.total === 0) {
     return (
       <div className={styles.empty} role="status">
@@ -127,7 +248,7 @@ export function StatsView({ stats }: { stats: CatalogStats }) {
 
   const facts = [
     { label: "Toplam ürün", value: stats.total, sub: "vitrinde yayında" },
-    { label: "Ekip", value: stats.teams, sub: "ürün çıkardı" },
+    { label: "Ürün çıkaran ekip", value: stats.teams, sub: "kişi değil, ekip sayısı" },
     { label: "Kategori", value: stats.activeCategories, sub: "en az bir ürünle" },
     { label: "Koleksiyonlarda", value: stats.inCollections, sub: "ürün yer alıyor" },
   ];
@@ -137,17 +258,11 @@ export function StatsView({ stats }: { stats: CatalogStats }) {
       <section className={`${styles.card} ${styles.rhythm}`} aria-labelledby="stats-rhythm">
         <div className={styles.rhythm_text}>
           <h2 id="stats-rhythm" className={styles.statement}>
-            {stats.recent > 0 ? (
-              <>
-                Son {stats.recentMonths} ayda <Count value={stats.recent} /> ürün yayımlandı
-              </>
-            ) : (
-              <>Son {stats.recentMonths} ayda yeni ürün yayımlanmadı</>
-            )}
+            <Count value={stats.total} /> ürün, dönem dönem
           </h2>
-          <p className={styles.note}>Ürünlerin vitrine çıktığı aya göre.</p>
+          <p className={styles.note}>Ürünlerin ait olduğu program dönemine göre.</p>
         </div>
-        <MonthChart months={stats.months} />
+        <PeriodChart periods={stats.periods} />
       </section>
 
       <ul role="list" className={`${styles.card} ${styles.facts}`} aria-label="Özet">
@@ -162,27 +277,62 @@ export function StatsView({ stats }: { stats: CatalogStats }) {
         ))}
       </ul>
 
-      <section className={styles.card} aria-labelledby="stats-categories">
-        <h2 id="stats-categories" className={styles.card_title}>
-          Kategoriye göre
-        </h2>
-        <BarList
-          caption="Kategoriye göre ürün sayısı"
-          head={["Kategori", "Ürün"]}
-          rows={stats.categories}
-        />
+      <div className={styles.pair}>
+        <section className={styles.card} aria-labelledby="stats-categories">
+          <h2 id="stats-categories" className={styles.card_title}>
+            Kategoriye göre
+          </h2>
+          <BarList
+            caption="Kategoriye göre ürün sayısı"
+            head={["Kategori", "Ürün"]}
+            rows={stats.categories}
+          />
+        </section>
+
+        <div className={styles.stack}>
+          <section className={styles.card} aria-labelledby="stats-maturity">
+            <h2 id="stats-maturity" className={styles.card_title}>
+              Olgunluğa göre
+            </h2>
+            <BarList
+              caption="Olgunluğa göre ürün sayısı"
+              head={["Olgunluk", "Ürün"]}
+              rows={stats.maturity}
+            />
+          </section>
+
+          <section className={styles.card} aria-labelledby="stats-units">
+            <h2 id="stats-units" className={styles.card_title}>
+              Birime göre
+            </h2>
+            <BarList
+              caption="Birime göre ürün sayısı"
+              head={["Birim", "Ürün"]}
+              rows={stats.units}
+            />
+          </section>
+        </div>
+      </div>
+
+      <section className={`${styles.card} ${styles.wide}`} aria-labelledby="stats-top-viewed">
+        <div>
+          <h2 id="stats-top-viewed" className={styles.card_title}>
+            Son 30 günün öne çıkanları
+          </h2>
+          <p className={styles.note}>En çok bakılan ilk 5 ürün.</p>
+        </div>
+        {stats.topViewed.length > 0 ? (
+          <BarList
+            caption="Son 30 günde en çok bakılan ürünler"
+            head={["Ürün", "Görüntülenme"]}
+            rows={stats.topViewed}
+          />
+        ) : (
+          <p className={styles.note}>Son 30 günde görüntülenen ürün yok.</p>
+        )}
       </section>
 
-      <section className={styles.card} aria-labelledby="stats-maturity">
-        <h2 id="stats-maturity" className={styles.card_title}>
-          Olgunluğa göre
-        </h2>
-        <BarList
-          caption="Olgunluğa göre ürün sayısı"
-          head={["Olgunluk", "Ürün"]}
-          rows={stats.maturity}
-        />
-      </section>
+      {missing ? <MissingInfoCard missing={missing} /> : null}
     </div>
   );
 }

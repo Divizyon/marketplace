@@ -1,11 +1,14 @@
 import "server-only";
 import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
+import { listPeriods } from "@/shared/periods/queries";
 import { MATURITY_LABELS, type Maturity } from "@/shared/product-status";
 import { fail, ok, type Result } from "@/shared/result";
 import { listUnitCategories, unitCategoryCodes } from "@/shared/units/server";
-import type { UnitCode } from "@/shared/units/units";
+import { UNIT_PARAM, UNITS, type UnitCode } from "@/shared/units/units";
 import { listLikeCounts } from "./likes";
+import { PRODUCTS_ANCHOR } from "@/shared/ui/category-href";
+import { OTHER_CATEGORY_LABEL } from "./other-category";
 import { listPublicCoverUrls } from "./queries";
 import type { ShowcaseProduct } from "./types";
 
@@ -20,6 +23,8 @@ const ROW_LIMIT = 5000;
 export type CatalogProduct = ShowcaseProduct & {
   /** Kategori kodu (`category` ekranda görünen addır; üç birimde de "Diğer" var, süzme koda göre). */
   categoryCode: string;
+  /** Program dönemi (`public_products.period_id`); dönemsiz ürün `null`. */
+  periodId: string | null;
   publishedAt: string | null;
   updatedAt: string | null;
   teamSlug: string | null;
@@ -46,6 +51,8 @@ export type CatalogCategory = {
 export type Catalog = {
   products: CatalogProduct[];
   categories: CatalogCategory[];
+  /** Silinmemiş dönemler, en yeni önce; okunamazsa boş. */
+  periods: { id: string; name: string }[];
 };
 
 type Row = {
@@ -55,6 +62,7 @@ type Row = {
   summary: string | null;
   category: string | null;
   maturity: string | null;
+  period_id: string | null;
   published_at: string | null;
   updated_at: string | null;
   team_slug: string | null;
@@ -63,10 +71,12 @@ type Row = {
 export const loadCatalog = cache(async (): Promise<Result<Catalog>> => {
   const supabase = await createClient();
   const db = supabase.schema("marketplace");
-  const [products, memberships, views, picks, categories, likeCounts] = await Promise.all([
+  const [products, memberships, views, picks, categories, likeCounts, periods] = await Promise.all([
     db
       .from("public_products")
-      .select("id, slug, name, summary, category, maturity, published_at, updated_at, team_slug")
+      .select(
+        "id, slug, name, summary, category, maturity, period_id, published_at, updated_at, team_slug",
+      )
       .eq("status", "published")
       .limit(ROW_LIMIT),
     db
@@ -79,6 +89,7 @@ export const loadCatalog = cache(async (): Promise<Result<Catalog>> => {
     listUnitCategories(),
     // Beğeni okunamazsa yalnız "En çok beğenilenler" boş kalır; sayfa çalışır.
     listLikeCounts(ROW_LIMIT),
+    listPeriods(supabase),
   ]);
 
   if (products.error) {
@@ -119,6 +130,7 @@ export const loadCatalog = cache(async (): Promise<Result<Catalog>> => {
             summary: p.summary ?? "",
             category: labels.get(p.category ?? "") ?? p.category ?? "",
             categoryCode: p.category ?? "",
+            periodId: p.period_id,
             maturity: (p.maturity as Maturity | null) ?? null,
             publishedAt: p.published_at,
             updatedAt: p.updated_at,
@@ -146,6 +158,8 @@ export const loadCatalog = cache(async (): Promise<Result<Catalog>> => {
       unit: c.unit,
       isActive: c.isActive,
     })),
+    // Dönem listesi okunamazsa (hata loglanır) ürünler "Dönemsiz" altında kalır.
+    periods: periods.ok ? periods.data.map(({ id, name }) => ({ id, name })) : [],
   });
 });
 
@@ -157,6 +171,7 @@ export function narrowCatalog(catalog: Catalog, codes: readonly string[] | null)
   if (!codes) return catalog;
   const allowed = new Set(codes);
   return {
+    ...catalog,
     products: catalog.products.filter((p) => allowed.has(p.categoryCode)),
     categories: catalog.categories.filter((c) => allowed.has(c.value)),
   };
@@ -241,60 +256,129 @@ export function topCategoryCode(catalog: Catalog, value: string | undefined): st
 
 // ---------- İstatistikler ----------
 
+/** Bir çubuk ya da sütun: `href` varsa vitrinin o süzgeçle açılan adresi; `muted` gri satır. */
+export type StatRow = {
+  label: string;
+  count: number;
+  href?: string;
+  muted?: boolean;
+  /** Varsa satır açılır: içindeki satırlar tıklayınca görünür ("+6 kategori"). */
+  group?: StatRow[];
+};
+
+/** Vitrini mevcut süzgeç parametreleriyle (`category`, `maturity`, `period`, `birim`) açan adres. */
+function statHref(param: string, values: readonly string[]): string {
+  const q = new URLSearchParams();
+  for (const value of values) q.append(param, value);
+  return `/?${q}#${PRODUCTS_ANCHOR}`;
+}
+
 export type CatalogStats = {
   total: number;
-  recent: number;
-  recentMonths: number;
   teams: number;
   activeCategories: number;
   inCollections: number;
-  months: { key: string; label: string; count: number }[];
-  categories: { label: string; count: number }[];
-  maturity: { label: string; count: number }[];
+  periods: StatRow[];
+  categories: StatRow[];
+  maturity: StatRow[];
+  units: StatRow[];
+  /** Son 30 günde en çok bakılan ilk `TOP_VIEWED_SIZE` ürün (`public_product_views_30d`). */
+  topViewed: StatRow[];
 };
 
-const RECENT_MONTHS = 6;
+const TOP_VIEWED_SIZE = 5;
 
-export function computeStats(catalog: Catalog, now: Date): CatalogStats {
+export function computeStats(catalog: Catalog): CatalogStats {
   const { products } = catalog;
-  const start = new Date(now.getFullYear(), now.getMonth() - (RECENT_MONTHS - 1), 1);
-  const months = Array.from({ length: RECENT_MONTHS }, (_, i) => {
-    const d = new Date(start.getFullYear(), start.getMonth() + i, 1);
-    return {
-      key: `${d.getFullYear()}-${d.getMonth()}`,
-      label: d.toLocaleDateString("tr-TR", { month: "short" }),
-      count: 0,
-    };
-  });
-  const monthIndex = new Map(months.map((m, i) => [m.key, i]));
-  let recent = 0;
-  for (const p of products) {
-    if (!p.publishedAt) continue;
-    const d = new Date(p.publishedAt);
-    const i = monthIndex.get(`${d.getFullYear()}-${d.getMonth()}`);
-    if (i !== undefined && d >= start) {
-      months[i].count += 1;
-      recent += 1;
-    }
-  }
 
-  const maturity = (Object.keys(MATURITY_LABELS) as Maturity[]).map((key) => ({
+  // Dönem listesinde olmayan (silinmiş) dönem dönemsiz sayılır: satır toplamı ürün toplamına eşit kalır.
+  const perPeriod = new Map<string, number>();
+  let unassigned = 0;
+  for (const p of products) {
+    if (p.periodId && catalog.periods.some((d) => d.id === p.periodId)) {
+      perPeriod.set(p.periodId, (perPeriod.get(p.periodId) ?? 0) + 1);
+    } else unassigned += 1;
+  }
+  const periods: StatRow[] = catalog.periods
+    .filter((d) => perPeriod.has(d.id))
+    .map((d) => ({
+      label: d.name,
+      count: perPeriod.get(d.id) ?? 0,
+      href: statHref("period", [d.id]),
+    }));
+  if (unassigned > 0) periods.push({ label: "Dönemsiz", count: unassigned, muted: true });
+
+  const maturity: StatRow[] = (Object.keys(MATURITY_LABELS) as Maturity[]).map((key) => ({
     label: MATURITY_LABELS[key],
     count: products.filter((p) => p.maturity === key).length,
+    href: statHref("maturity", [key]),
   }));
+  // Vitrinde "olgunluğu boş" süzgeci yok: bu satır tıklanamaz.
+  const unspecified = products.filter((p) => !p.maturity || !(p.maturity in MATURITY_LABELS));
+  if (unspecified.length > 0) {
+    maturity.push({ label: "Belirtilmemiş", count: unspecified.length, muted: true });
+  }
+
+  // "Diğer" her birimde ayrı koddur: tek gri satırda toplanır ve en altta durur.
+  const active = catalog.categories.filter((c) => c.count > 0);
+  const others = active.filter((c) => c.label === OTHER_CATEGORY_LABEL);
+  const named: StatRow[] = active
+    .filter((c) => c.label !== OTHER_CATEGORY_LABEL)
+    .sort((a, b) => b.count - a.count)
+    .map(({ value, label, count }) => ({ label, count, href: statHref("category", [value]) }));
+  // 1 ürünlü kategoriler tek açılır satırda toplanır; tek başına olan toplanmaz.
+  const singles = named
+    .filter((r) => r.count === 1)
+    .sort((a, b) => a.label.localeCompare(b.label, "tr"));
+  const categories: StatRow[] =
+    singles.length < 2
+      ? named
+      : [
+          ...named.filter((r) => r.count !== 1),
+          { label: `+${singles.length} kategori`, count: singles.length, group: singles },
+        ];
+  if (others.length > 0) {
+    categories.push({
+      label: OTHER_CATEGORY_LABEL,
+      count: others.reduce((sum, c) => sum + c.count, 0),
+      muted: true,
+      href: statHref(
+        "category",
+        others.map((c) => c.value),
+      ),
+    });
+  }
+
+  // Kategori sözlüğünde olmayan (ya da kategorisiz) ürünler satırlara girmez: toplam tutsun diye gri satır.
+  const uncategorized = products.length - catalog.categories.reduce((sum, c) => sum + c.count, 0);
+  if (uncategorized > 0)
+    categories.push({ label: "Belirtilmemiş", count: uncategorized, muted: true });
+
+  // Ürünün birimi kategorisinden gelir (`categories.unit`).
+  const units: StatRow[] = UNITS.map(({ code, label }) => ({
+    label,
+    count: catalog.categories.filter((c) => c.unit === code).reduce((sum, c) => sum + c.count, 0),
+    href: statHref(UNIT_PARAM, [code]),
+  }));
+  // Birimi boş kategorideki ürünler hiçbir birimde sayılmaz: toplam tutsun diye gri satır.
+  const unitless = products.length - units.reduce((sum, r) => sum + r.count, 0);
+  if (unitless > 0) units.push({ label: "Belirtilmemiş", count: unitless, muted: true });
+
+  const topViewed: StatRow[] = products
+    .filter((p) => p.views30d > 0)
+    .sort((a, b) => b.views30d - a.views30d || a.name.localeCompare(b.name, "tr"))
+    .slice(0, TOP_VIEWED_SIZE)
+    .map((p) => ({ label: p.name, count: p.views30d, href: `/showcase/${p.slug}` }));
 
   return {
     total: products.length,
-    recent,
-    recentMonths: RECENT_MONTHS,
     teams: new Set(products.map((p) => p.teamSlug).filter(Boolean)).size,
     activeCategories: catalog.categories.filter((c) => c.count > 0).length,
     inCollections: products.filter((p) => p.collectionCount > 0).length,
-    months,
-    categories: catalog.categories
-      .filter((c) => c.count > 0)
-      .sort((a, b) => b.count - a.count)
-      .map(({ label, count }) => ({ label, count })),
+    periods,
+    categories,
     maturity,
+    units,
+    topViewed,
   };
 }
