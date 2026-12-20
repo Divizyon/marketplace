@@ -1,14 +1,16 @@
 import { BackLink } from "./BackLink";
+import { LoginChrome } from "./LoginChrome";
 import { LoginForm } from "./LoginForm";
 import styles from "./LoginScreen.module.css";
 
 /**
  * Tam ekran giriş sayfası: kullanıcı siteden ayrı bir yere girdiğini hemen anlar (T-162, Emine'nin
- * kararı). Renkler sitenin açık/koyu temasını izler. Kenar çubuğu ve sekme çubuğu bu sayfada gizlenir (CSS).
+ * kararı). Renkler sitenin açık/koyu temasını izler. Kenar çubuğu ve sekme çubuğu bu sayfada gizlenir (`LoginChrome`).
  */
 export function LoginScreen({ next }: { next: string }) {
   return (
     <div className={styles.screen} data-login-screen>
+      <LoginChrome />
       <div className={styles.brand}>
         <div className={styles.mark}>
           {/* eslint-disable-next-line @next/next/no-img-element */}

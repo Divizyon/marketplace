@@ -98,7 +98,7 @@ export type ProductDetailProps = {
    */
   period?: { name: string; href?: string } | null;
   /**
-   * Ürünü geliştiren ekip (squad, `products.team_id`): "Geliştiren ekip" bölümünün başında çizilir,
+   * Ürünü geliştiren ekip (squad, `products.team_id`): "Geliştiren ekip" bölümünün başında çizilir (yorumların hemen üstünde),
    * `href` verilirse ad ekip sayfasına bağlantıdır. Verilmezse yalnız üyeler çizilir.
    */
   team?: { name: string; href?: string } | null;
@@ -344,6 +344,97 @@ export function ProductDetail({
         ) : null}
       </header>
 
+      {visibleImages.length > 0 ? (
+        <Highlight field="images" highlighted={highlighted} as="section" className={styles.section}>
+          <h2 className={styles.section_title}>Görseller</h2>
+          <Gallery images={visibleImages} productName={product.name} />
+        </Highlight>
+      ) : null}
+
+      <Highlight
+        field="description"
+        highlighted={highlighted}
+        as="section"
+        className={styles.section}
+      >
+        <h2 className={styles.section_title}>Hakkında</h2>
+        <ReadMore>
+          {descriptionContent ?? <div className={styles.plain}>{product.description}</div>}
+        </ReadMore>
+      </Highlight>
+
+      {videoEmbedUrl ? (
+        <Highlight
+          field="video_url"
+          highlighted={highlighted}
+          as="section"
+          className={styles.section}
+        >
+          <h2 className={styles.section_title}>Tanıtım videosu</h2>
+          <div className={styles.video}>
+            <iframe
+              src={videoEmbedUrl}
+              title={`${product.name} tanıtım videosu`}
+              loading="lazy"
+              allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+              allowFullScreen
+              referrerPolicy="strict-origin-when-cross-origin"
+            />
+          </div>
+        </Highlight>
+      ) : null}
+
+      {/* Bilgi şeridi sayfanın aşağısında: önce görseller ve ürünün kendisi (geri bildirim 20); ekip yorumların hemen üstünde. */}
+      {/* Bilgi şeridi: küçük etiket, büyük değer (App Store ürün sayfası düzeni). */}
+      {/* Özet şerit: aynı bilgiler aşağıdaki "Ürün bilgileri" listesinde; ekran okuyucu iki kez duymasın. */}
+      <ul className={styles.facts} aria-hidden="true">
+        {product.category ? (
+          <li className={styles.fact}>
+            <span className={styles.fact_label}>Kategori</span>
+            <CategoryGlyph label={product.category} className={styles.fact_glyph} />
+            <span className={styles.fact_sub}>{product.category}</span>
+          </li>
+        ) : null}
+        {product.maturity ? (
+          <li className={styles.fact}>
+            <span className={styles.fact_label}>Olgunluk</span>
+            <span className={styles.fact_value}>{MATURITY_LABELS[product.maturity]}</span>
+          </li>
+        ) : null}
+        {platformText ? (
+          <li className={styles.fact}>
+            <span className={styles.fact_label}>Platform</span>
+            <span className={styles.fact_value}>
+              {platform_labels && platform_labels.length > 1
+                ? platform_labels.length
+                : platformText}
+            </span>
+            {platform_labels && platform_labels.length > 1 ? (
+              <span className={styles.fact_sub}>{platformText}</span>
+            ) : null}
+          </li>
+        ) : null}
+        {technology_labels && technology_labels.length > 0 ? (
+          <li className={styles.fact}>
+            <span className={styles.fact_label}>Teknoloji</span>
+            <span className={styles.fact_value}>{technology_labels.length}</span>
+            <span className={styles.fact_sub}>{technology_labels.slice(0, 2).join(", ")}</span>
+          </li>
+        ) : null}
+        {typeof likes === "number" ? (
+          <li className={styles.fact}>
+            <span className={styles.fact_label}>Beğeni</span>
+            <span className={styles.fact_value}>{likes}</span>
+            <span className={styles.fact_sub}>kişi beğendi</span>
+          </li>
+        ) : null}
+        <li className={styles.fact}>
+          <span className={styles.fact_label}>Güncelleme</span>
+          <span className={styles.fact_value}>{updated.split(" ").slice(0, 2).join(" ")}</span>
+          <span className={styles.fact_sub}>{updated.split(" ").slice(2).join(" ")}</span>
+        </li>
+      </ul>
+
       {team || (members && members.length > 0) ? (
         <Highlight
           field="members"
@@ -421,97 +512,6 @@ export function ProductDetail({
           ) : null}
         </Highlight>
       ) : null}
-
-      {visibleImages.length > 0 ? (
-        <Highlight field="images" highlighted={highlighted} as="section" className={styles.section}>
-          <h2 className={styles.section_title}>Görseller</h2>
-          <Gallery images={visibleImages} productName={product.name} />
-        </Highlight>
-      ) : null}
-
-      <Highlight
-        field="description"
-        highlighted={highlighted}
-        as="section"
-        className={styles.section}
-      >
-        <h2 className={styles.section_title}>Hakkında</h2>
-        <ReadMore>
-          {descriptionContent ?? <div className={styles.plain}>{product.description}</div>}
-        </ReadMore>
-      </Highlight>
-
-      {videoEmbedUrl ? (
-        <Highlight
-          field="video_url"
-          highlighted={highlighted}
-          as="section"
-          className={styles.section}
-        >
-          <h2 className={styles.section_title}>Tanıtım videosu</h2>
-          <div className={styles.video}>
-            <iframe
-              src={videoEmbedUrl}
-              title={`${product.name} tanıtım videosu`}
-              loading="lazy"
-              allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
-              allowFullScreen
-              referrerPolicy="strict-origin-when-cross-origin"
-            />
-          </div>
-        </Highlight>
-      ) : null}
-
-      {/* Bilgi şeridi sayfanın aşağısında: önce ekip ve ürünün kendisi (geri bildirim 20). */}
-      {/* Bilgi şeridi: küçük etiket, büyük değer (App Store ürün sayfası düzeni). */}
-      {/* Özet şerit: aynı bilgiler aşağıdaki "Ürün bilgileri" listesinde; ekran okuyucu iki kez duymasın. */}
-      <ul className={styles.facts} aria-hidden="true">
-        {product.category ? (
-          <li className={styles.fact}>
-            <span className={styles.fact_label}>Kategori</span>
-            <CategoryGlyph label={product.category} className={styles.fact_glyph} />
-            <span className={styles.fact_sub}>{product.category}</span>
-          </li>
-        ) : null}
-        {product.maturity ? (
-          <li className={styles.fact}>
-            <span className={styles.fact_label}>Olgunluk</span>
-            <span className={styles.fact_value}>{MATURITY_LABELS[product.maturity]}</span>
-          </li>
-        ) : null}
-        {platformText ? (
-          <li className={styles.fact}>
-            <span className={styles.fact_label}>Platform</span>
-            <span className={styles.fact_value}>
-              {platform_labels && platform_labels.length > 1
-                ? platform_labels.length
-                : platformText}
-            </span>
-            {platform_labels && platform_labels.length > 1 ? (
-              <span className={styles.fact_sub}>{platformText}</span>
-            ) : null}
-          </li>
-        ) : null}
-        {technology_labels && technology_labels.length > 0 ? (
-          <li className={styles.fact}>
-            <span className={styles.fact_label}>Teknoloji</span>
-            <span className={styles.fact_value}>{technology_labels.length}</span>
-            <span className={styles.fact_sub}>{technology_labels.slice(0, 2).join(", ")}</span>
-          </li>
-        ) : null}
-        {typeof likes === "number" ? (
-          <li className={styles.fact}>
-            <span className={styles.fact_label}>Beğeni</span>
-            <span className={styles.fact_value}>{likes}</span>
-            <span className={styles.fact_sub}>kişi beğendi</span>
-          </li>
-        ) : null}
-        <li className={styles.fact}>
-          <span className={styles.fact_label}>Güncelleme</span>
-          <span className={styles.fact_value}>{updated.split(" ").slice(0, 2).join(" ")}</span>
-          <span className={styles.fact_sub}>{updated.split(" ").slice(2).join(" ")}</span>
-        </li>
-      </ul>
 
       {comments}
 

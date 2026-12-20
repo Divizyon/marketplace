@@ -11,8 +11,22 @@ import { getAccountName } from "../queries";
 import { AccountLinks, ProfileMenu } from "./ProfileMenu";
 import styles from "./ProfileMenu.module.css";
 
+/** Kenar çubuğunun en üstündeki "Giriş yap" (ziyaretçi); daraltılmışken yalnız ikon. */
+export function GuestLoginLink() {
+  return (
+    <Link
+      href="/login"
+      aria-label="Giriş yap"
+      className={buttonClass({ variant: "primary", full: true, className: styles.guest_link })}
+    >
+      <LogIn size={18} strokeWidth={2} aria-hidden className={styles.guest_icon} />
+      <span className={styles.guest_label}>Giriş yap</span>
+    </Link>
+  );
+}
+
 /**
- * Hesap bölümü: oturum yoksa "Giriş yap", varsa hesap menüsü. `variant="sidebar"` kenar çubuğunun
+ * Hesap bölümü: oturum yoksa mobil sayfada "Giriş yap" (kenar çubuğunda giriş düğmesi en üsttedir), varsa hesap menüsü. `variant="sidebar"` kenar çubuğunun
  * altındaki açılır menüdür; `variant="sheet"` mobil "Hesap" sayfasının içeriğidir.
  * Oturum okuduğu için <Suspense> içinde kullanılır.
  */
@@ -35,22 +49,7 @@ export async function UserMenu({ variant = "sidebar" }: { variant?: "sidebar" | 
           <ThemeCycle />
         </div>
       </div>
-    ) : (
-      <div className={styles.guest}>
-        <Link
-          href="/login"
-          aria-label="Giriş yap"
-          className={buttonClass({
-            variant: "secondary",
-            full: true,
-            className: styles.guest_link,
-          })}
-        >
-          <LogIn size={18} strokeWidth={2} aria-hidden className={styles.guest_icon} />
-          <span className={styles.guest_label}>Giriş yap</span>
-        </Link>
-      </div>
-    );
+    ) : null;
   }
 
   const [showProgramPanel, name, jar] = await Promise.all([

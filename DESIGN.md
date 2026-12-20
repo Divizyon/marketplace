@@ -2,7 +2,7 @@
 
 Bu dosya arayüzün tek görsel kaynağıdır. Değerler `src/app/globals.css` tokenlarında durur; bileşenler yalnız token kullanır, koda ham renk ya da süre yazılmaz.
 
-**Fikir:** Marketplace bir ürün vitrinidir. 021 x Divizyon ekiplerinin ürünleri telefondaki uygulamalar gibi sunulur: her ürünün kare ikonu, "İncele" düğmesi ve kendi ürün sayfası vardır. Yapı iOS App Store'dan ödünç alınır (sol kenar çubuğu, raflar, bilgi şeridi), görünüm Divizyon'un amberinden ve siyah/beyaz nötrlerinden gelir.
+**Fikir:** Marketplace bir ürün vitrinidir. Divizyon ekiplerinin ürünleri telefondaki uygulamalar gibi sunulur: her ürünün kare ikonu, "İncele" düğmesi ve kendi ürün sayfası vardır. Yapı iOS App Store'dan ödünç alınır (sol kenar çubuğu, raflar, bilgi şeridi), görünüm Divizyon'un amberinden ve siyah/beyaz nötrlerinden gelir.
 
 **Eski tasarım referans değildir.** Sol amber "Carbon" çizgisi, üst menü + açılır kategori paneli, köşeli kenarlıklı kart ızgarası bir daha kullanılmaz.
 

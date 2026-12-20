@@ -18,7 +18,10 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(),
 }));
 // Kenar çubuğunun öteki parçaları bu testte çizilmez; yalnız import zinciri kurulur.
-vi.mock("@/features/auth/components/UserMenu", () => ({ UserMenu: () => null }));
+vi.mock("@/features/auth/components/UserMenu", () => ({
+  UserMenu: () => null,
+  GuestLoginLink: () => <a href="/login">Giriş yap</a>,
+}));
 vi.mock("@/features/showcase/components/SiteSearch", () => ({
   SiteSearch: () => null,
   SiteSearchFallback: () => null,
@@ -43,7 +46,9 @@ describe("Oturuma bağlı parçalar (T-153)", () => {
     expect(nav).not.toContain("Kaydettiklerin");
     expect(nav).not.toContain("Son baktıkların");
 
-    expect(await html(await AddProductLink())).not.toContain("Ürün ekle");
+    const top = await html(await AddProductLink());
+    expect(top).not.toContain("Ürün ekle");
+    expect(top).toContain('href="/login"');
     expect(await SignedInOnly({ children: <p>Kişisel raflar</p> })).toBeNull();
   });
 

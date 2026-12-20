@@ -1,5 +1,5 @@
 /* Tam ekran giriş (tema siteyi izler). Kenar çubuğu ve sekme çubuğu bu sayfada gizlenir (sayfa kendi ekranını çizer). */
-:global(body:has([data-login-screen])) :is(aside, nav[aria-label="Sekmeler"]) {
+:global(body[data-login]) :is(aside, nav[aria-label="Sekmeler"]) {
   display: none;
 }
 

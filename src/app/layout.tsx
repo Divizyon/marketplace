@@ -32,7 +32,7 @@ const ACCOUNT_ICON = <CircleUserRound size={22} strokeWidth={1.8} aria-hidden />
 
 export const metadata: Metadata = {
   title: { default: "Divizyon Marketplace", template: "%s · Divizyon Marketplace" },
-  description: "021 x Divizyon ürün vitrini",
+  description: "Divizyon ürün vitrini",
 };
 
 export const viewport: Viewport = {

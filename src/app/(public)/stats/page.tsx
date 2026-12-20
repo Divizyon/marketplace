@@ -8,7 +8,7 @@ import { ErrorMessage } from "@/shared/ui/ErrorMessage";
 
 export const metadata: Metadata = {
   title: "İstatistikler",
-  description: "021 x Divizyon vitrini rakamlarla: ürünler, ekipler, kategoriler.",
+  description: "Divizyon vitrini rakamlarla: ürünler, ekipler, kategoriler.",
 };
 
 /** İstatistikler (DESIGN.md · İstatistikler): vitrindeki Yayında ürünlerden hesaplanır. Oturumsuz. */

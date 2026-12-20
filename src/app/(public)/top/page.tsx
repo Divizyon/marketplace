@@ -18,7 +18,7 @@ import { readUnit } from "@/shared/units/server";
 
 export const metadata: Metadata = {
   title: "Top listeler",
-  description: "021 x Divizyon vitrinindeki yeni, gözde ve güncel ürünler.",
+  description: "Divizyon vitrinindeki yeni, gözde ve güncel ürünler.",
 };
 
 type SearchParams = Promise<{

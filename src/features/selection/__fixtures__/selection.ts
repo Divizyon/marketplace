@@ -14,7 +14,7 @@ export function selection_row(status = "published") {
   return {
     id: SELECTION_ID,
     title: "Demo Day · Aralık",
-    description: "021 x Divizyon ürün ekiplerinin sahne sunumları.",
+    description: "Divizyon ürün ekiplerinin sahne sunumları.",
     event_date: "2026-12-14",
     status,
     short_code: "AB2CD3EF",
