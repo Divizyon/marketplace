@@ -1,3 +1,4 @@
+import { formatActorName } from "./actor";
 import { getActionLabel, getFieldLabel, getMaturityLabel, getStatusLabel } from "./labels";
 import type {
   ActivityLogLookup,
@@ -36,9 +37,9 @@ function lookupMapValue(map: ReadonlyMap<string, string> | undefined, key: strin
 function resolveUser(id: unknown, lookup: ActivityLogLookup): string {
   const key = asNonEmptyString(id);
   if (!key) return "—";
-  const name = lookupMapValue(lookup.users, key);
-  if (name) return name;
-  return UUID_PATTERN.test(key) ? "Kullanıcı" : key;
+  const name = asNonEmptyString(lookupMapValue(lookup.users, key));
+  if (name) return formatActorName(name, false);
+  return UUID_PATTERN.test(key) ? formatActorName(null, false) : key;
 }
 
 function resolveRole(code: unknown, lookup: ActivityLogLookup): string {
@@ -56,9 +57,9 @@ function resolveGuestName(
   if (direct) return direct;
   const guestId = asNonEmptyString(details.guest_id);
   if (guestId) {
-    const fromLookup = lookupMapValue(lookup.guests, guestId);
+    const fromLookup = asNonEmptyString(lookupMapValue(lookup.guests, guestId));
     if (fromLookup) return fromLookup;
-    const inferred = inferredGuests.get(guestId);
+    const inferred = asNonEmptyString(inferredGuests.get(guestId));
     if (inferred) return inferred;
   }
   return "Hesapsız üye";

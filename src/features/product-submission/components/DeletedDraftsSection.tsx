@@ -1,3 +1,4 @@
+import { formatActorName } from "@/shared/activity-log/actor";
 import ui from "@/shared/ui/layout.module.css";
 import table from "@/shared/ui/table.module.css";
 import type { DeletedDraftEntry } from "../deleted-drafts-queries";
@@ -39,7 +40,7 @@ export function DeletedDraftsSection({ entries }: { entries: DeletedDraftEntry[]
               {entries.map((entry) => (
                 <tr key={entry.product_id}>
                   <td>{entry.product_name?.trim() ? entry.product_name : "(Adsız taslak)"}</td>
-                  <td>{entry.deleted_by_name ?? "—"}</td>
+                  <td>{formatActorName(entry.deleted_by_name, entry.deleted_by_is_masked)}</td>
                   <td>
                     <time dateTime={entry.deleted_at}>{formatDeletedAt(entry.deleted_at)}</time>
                   </td>

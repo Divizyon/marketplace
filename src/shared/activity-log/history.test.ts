@@ -249,4 +249,42 @@ describe("buildProductHistorySummary", () => {
       { field: "ownership", field_label: "Ürün Sahibi", from: "Ayşe Test", to: "Deniz Devralan" },
     ]);
   });
+
+  it("details içindeki üye adları bulunamadığında veya boş olduğunda 'Bilinmeyen kullanıcı' döner", () => {
+    const missingUserId = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee";
+    const blankNameUserId = "11111111-2222-3333-4444-555555555555";
+
+    const summary = buildProductHistorySummary(
+      [
+        {
+          id: 95,
+          action: "member_added",
+          actor_id: missingUserId,
+          actor_name: null,
+          details: { user_id: missingUserId },
+          created_at: "2026-12-20T10:00:00Z",
+        },
+        {
+          id: 96,
+          action: "ownership_transferred",
+          actor_id: blankNameUserId,
+          actor_name: "",
+          details: { previous_owner_id: missingUserId, new_owner_id: blankNameUserId },
+          created_at: "2026-12-20T11:00:00Z",
+        },
+      ],
+      new Map(),
+      { users: new Map([[blankNameUserId, "   "]]) },
+    );
+
+    expect(summary.entries[0]?.changes).toEqual([
+      {
+        field: "ownership",
+        field_label: "Ürün Sahibi",
+        from: "Bilinmeyen kullanıcı",
+        to: "Bilinmeyen kullanıcı",
+      },
+    ]);
+    expect(summary.entries[1]?.notes).toEqual(["Üye: Bilinmeyen kullanıcı"]);
+  });
 });

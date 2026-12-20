@@ -4,6 +4,7 @@ import { useId, useState } from "react";
 import type { Result } from "@/shared/result";
 import { buttonClass } from "@/shared/ui/Button";
 import ui from "@/shared/ui/layout.module.css";
+import { formatActorName } from "./actor";
 import styles from "./ProductChangeHistory.module.css";
 import type {
   ProductHistoryActorRef,
@@ -20,10 +21,6 @@ const dateTimeFormatter = new Intl.DateTimeFormat("tr-TR", {
 
 function formatHistoryDateTime(isoUtc: string): string {
   return dateTimeFormatter.format(new Date(isoUtc));
-}
-
-function actorLabel(actor: { actor_name: string | null; actor_id: string | null }): string {
-  return actor.actor_name ?? actor.actor_id ?? "—";
 }
 
 export type LoadMoreHistoryAction = (before_id: number) => Promise<Result<ProductHistoryPage>>;
@@ -105,7 +102,7 @@ export function ProductChangeHistory(props: ProductChangeHistoryProps) {
               <strong>Ekleyen:</strong>{" "}
               {createdBy ? (
                 <>
-                  {actorLabel(createdBy)} ·{" "}
+                  {formatActorName(createdBy.actor_name, createdBy.actor_is_masked)} ·{" "}
                   <time dateTime={createdBy.at}>{formatHistoryDateTime(createdBy.at)}</time>
                 </>
               ) : (
@@ -116,7 +113,7 @@ export function ProductChangeHistory(props: ProductChangeHistoryProps) {
               <strong>Son düzenleyen:</strong>{" "}
               {lastEditedBy ? (
                 <>
-                  {actorLabel(lastEditedBy)} ·{" "}
+                  {formatActorName(lastEditedBy.actor_name, lastEditedBy.actor_is_masked)} ·{" "}
                   <time dateTime={lastEditedBy.at}>{formatHistoryDateTime(lastEditedBy.at)}</time>
                 </>
               ) : (
@@ -135,7 +132,7 @@ export function ProductChangeHistory(props: ProductChangeHistoryProps) {
                 <p className={styles.meta}>
                   <strong>{entry.action_label}</strong> —{" "}
                   <span data-masked={entry.actor_is_masked ? "true" : undefined}>
-                    {actorLabel(entry)}
+                    {formatActorName(entry.actor_name, entry.actor_is_masked)}
                   </span>{" "}
                   ·{" "}
                   <time className={ui.muted} dateTime={entry.created_at}>

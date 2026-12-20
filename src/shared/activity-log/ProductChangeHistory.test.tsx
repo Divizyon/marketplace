@@ -181,4 +181,51 @@ describe("ProductChangeHistory", () => {
     expect(screen.getByText(/<b>Proje sona erdi<\/b> bu yüzden arşivlendi\./)).toBeTruthy();
     expect(document.querySelector("b")).toBeNull();
   });
+
+  it("actor_name null veya boş olduğunda ham id yerine 'Bilinmeyen kullanıcı' gösterir", () => {
+    const page: ProductHistoryPage = {
+      has_more: false,
+      next_before_id: null,
+      created_by: {
+        actor_id: "11111111-1111-1111-1111-111111111111",
+        actor_name: "",
+        actor_is_masked: false,
+        at: "2026-12-20T15:48:00Z",
+      },
+      last_edited_by: {
+        actor_id: "22222222-2222-2222-2222-222222222222",
+        actor_name: "   ",
+        actor_is_masked: false,
+        at: "2026-12-20T16:00:00Z",
+      },
+      entries: [
+        {
+          id: 90,
+          action: "created",
+          action_label: "Oluşturuldu",
+          actor_id: "11111111-1111-1111-1111-111111111111",
+          actor_name: null,
+          actor_is_masked: false,
+          created_at: "2026-12-20T15:48:00Z",
+          changes: [],
+        },
+        {
+          id: 91,
+          action: "submitted",
+          action_label: "İncelemeye gönderildi",
+          actor_id: "22222222-2222-2222-2222-222222222222",
+          actor_name: "   ",
+          actor_is_masked: false,
+          created_at: "2026-12-20T16:00:00Z",
+          changes: [],
+        },
+      ],
+    };
+
+    render(<ProductChangeHistory initial_page={page} />);
+
+    expect(screen.getAllByText(/Bilinmeyen kullanıcı/)).toHaveLength(4);
+    expect(screen.queryByText(/11111111-1111-1111-1111-111111111111/)).toBeNull();
+    expect(screen.queryByText(/22222222-2222-2222-2222-222222222222/)).toBeNull();
+  });
 });
