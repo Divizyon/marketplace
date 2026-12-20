@@ -149,3 +149,32 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Vitrinde Yeni çıkanlar: büyük kart şeridi (ProductTile). Kartın gölgesi ve hover'da 2px kalkışı
+   kırpılmasın diye şeridin üstünde ve altında pay var. */
+.tiles {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(260px, calc((100% - 2 * var(--space-4)) / 3));
+  gap: var(--space-4);
+  margin: calc(-1 * var(--space-2)) 0 0;
+  padding: var(--space-2) 0 var(--space-4);
+  list-style: none;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+.tiles > li {
+  min-width: 0;
+  scroll-snap-align: start;
+  animation: shelf-in 480ms var(--ease) both;
+  animation-delay: calc(var(--i, 0) * 40ms);
+}
+@media (max-width: 680px) {
+  .tiles {
+    grid-auto-columns: 82%;
+    margin-inline: calc(-1 * var(--page-x));
+    padding-inline: var(--page-x);
+    scroll-padding: 0 var(--page-x);
+  }
+}

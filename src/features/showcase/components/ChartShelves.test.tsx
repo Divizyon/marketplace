@@ -1,0 +1,83 @@
+import { render, screen, within } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("server-only", () => ({}));
+vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
+vi.mock("../queries", () => ({ listPublicCoverUrls: vi.fn() }));
+vi.mock("@/shared/units/server", () => ({
+  listUnitCategories: vi.fn(),
+  unitCategoryCodes: vi.fn(),
+  readUnit: vi.fn(),
+}));
+vi.mock("../likes", () => ({ listLikeCounts: vi.fn() }));
+
+const { ChartShelf } = await import("./ChartShelves");
+type CatalogProduct = import("../catalog").CatalogProduct;
+
+// Sentetik veri (repo public, gerçek kişi/ürün verisi kullanılmaz).
+function product(name: string): CatalogProduct {
+  return {
+    id: name,
+    slug: name.toLowerCase(),
+    name,
+    summary: `${name} için sentetik özet.`,
+    category: "Web",
+    categoryCode: "web",
+    maturity: "beta",
+    publishedAt: "2026-12-01T09:00:00Z",
+    updatedAt: "2026-12-18T09:00:00Z",
+    teamSlug: null,
+    collectionCount: 2,
+    views30d: 40,
+    likes: 0,
+    editorsPickAt: null,
+  };
+}
+
+const products = [product("Alfa"), product("Beta"), product("Gama")];
+const covers = new Map<string, string | null>();
+
+function shelf(chart: Parameters<typeof ChartShelf>[0]["chart"]) {
+  render(<ChartShelf chart={chart} products={products} covers={covers} />);
+  return screen.getByRole("region");
+}
+
+describe("ChartShelf", () => {
+  it("başlık bağlantısı listeye gider", () => {
+    const region = shelf("yeni");
+    expect(within(region).getByRole("link", { name: "Yeni çıkanlar" })).toHaveAttribute(
+      "href",
+      expect.stringContaining("/top"),
+    );
+  });
+
+  it("Yeni çıkanlar büyük kartlarla özetini gösterir", () => {
+    const region = shelf("yeni");
+    expect(within(region).getByText("Alfa için sentetik özet.")).toBeInTheDocument();
+    expect(within(region).getByRole("link", { name: "Alfa ürününü incele" })).toHaveAttribute(
+      "href",
+      "/showcase/alfa",
+    );
+  });
+
+  it("En çok bakılanlar numaralı sıra ve görüntülenme gösterir", () => {
+    const region = shelf("bakilan");
+    expect(
+      within(region).getByRole("link", { name: "1. Alfa ürününü incele" }),
+    ).toBeInTheDocument();
+    expect(within(region).getAllByText("Son 30 günde 40 görüntülenme")).toHaveLength(3);
+  });
+
+  it("Son güncellenenler güncelleme tarihini gösterir", () => {
+    const region = shelf("guncel");
+    expect(within(region).getAllByText(/^Güncellendi /)).toHaveLength(3);
+    expect(within(region).queryByText("Alfa için sentetik özet.")).not.toBeInTheDocument();
+  });
+
+  it("Koleksiyonların gözdesi poster şeridinde kalır", () => {
+    const region = shelf("secilen");
+    expect(within(region).getByText("Alfa")).toBeInTheDocument();
+    expect(within(region).queryByText(/^Güncellendi /)).not.toBeInTheDocument();
+    expect(within(region).queryByText("Son 30 günde 40 görüntülenme")).not.toBeInTheDocument();
+  });
+});
