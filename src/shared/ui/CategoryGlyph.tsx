@@ -1,5 +1,4 @@
 import {
-  Blocks,
   BookOpen,
   Bot,
   BriefcaseBusiness,
@@ -54,8 +53,6 @@ export function initialOf(name: string): string {
 // Sıra önemli: daha özel kelime önce ("yapay zeka" "yazılım"dan önce).
 const ICONS: [string, LucideIcon][] = [
   ["yapay", Bot],
-  ["blockchain", Blocks],
-  ["blokzincir", Blocks],
   ["web", Globe],
   ["mobil", Smartphone],
   ["araç", Wrench],
