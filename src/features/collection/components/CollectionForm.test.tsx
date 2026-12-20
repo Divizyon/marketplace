@@ -349,6 +349,20 @@ describe("CollectionForm · oluştururken kapak (AC-8.1.1-01)", () => {
     });
   });
 
+  it("düzenleme ekranına giderken sayfadan çıkış uyarısı kapalıdır; yoksa tarayıcı gezinmeyi bekletir", async () => {
+    actions.create_collection.mockResolvedValue({ created: CREATED });
+    fill_and_choose(sender(true));
+    let blocked: boolean | null = null;
+    push.mockImplementation(() => {
+      const event = new Event("beforeunload", { cancelable: true });
+      window.dispatchEvent(event);
+      blocked = event.defaultPrevented;
+    });
+    await act(async () => click("Koleksiyon oluştur"));
+    await waitFor(() => expect(push).toHaveBeenCalledWith(CREATED.href));
+    expect(blocked).toBe(false);
+  });
+
   it("kapak yüklenemezse koleksiyon yine açılır, düzenleme ekranında uyarı çıkar", async () => {
     actions.create_collection.mockResolvedValue({
       created: { ...CREATED, href: `${CREATED.href}?same_title=1` },
