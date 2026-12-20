@@ -27,11 +27,11 @@ test.describe("Giriş ekranı", () => {
   });
 
   test("Geri dön siteden gelindiyse önceki sayfaya döner", async ({ page }) => {
-    await page.goto("/saved");
-    await expect(page).toHaveURL(/\/login\?next=/);
-    await page.goto("/");
-    await page.goto("/login");
+    // Site içi bağlantıyla gelinir: Next Link geçişinde document.referrer değişmez.
+    await page.goto("/categories");
+    await page.getByRole("link", { name: "Giriş yap" }).first().click();
+    await expect(page).toHaveURL(/\/login/);
     await page.getByRole("link", { name: "← Geri dön" }).click();
-    await expect(page).toHaveURL("/");
+    await expect(page).toHaveURL(/\/categories$/);
   });
 });
