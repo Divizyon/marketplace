@@ -633,12 +633,11 @@ export async function listPublicProductLinks(productId: string): Promise<Result<
 
 /**
  * Ürün ekibi (AC-3.2.1-03, T-090 · AC-6.2.3-03, T-114 · AC-7.1.4): yalnızca `public_product_members`
- * görünümünden okunur. Profil gizliliğini ve pasif hesabı görünüm uygular (#255, #282):
- * `profile_user_id`, `name`, `surname` ve `avatar_url` yalnız profili açık, hesabı etkin ve o üründe
- * adını gizlememiş üyede dolu gelir; diğer hesaplı üyeler ve hesapsız üyeler "Ekip üyesi · rol"
- * olarak kalır. Uygulamada ayrıca süzülmez.
+ * görünümünden okunur. Profil gizlenemez (T-150): hesaplı her üyede `name` ve `surname` dolu gelir;
+ * `profile_user_id` ve `avatar_url` yalnız hesabı etkin üyede dolu, pasif üye bağlantısız ve baş
+ * harfli kalır. Pasif hesabı görünüm uygular (#282); uygulamada ayrıca süzülmez.
  *
- * Profili açık üyenin adı profil sayfasına bağlanır (`profile_href`). Fotoğrafı ziyaretçi adına
+ * Hesabı etkin üyenin adı profil sayfasına bağlanır (`profile_href`). Fotoğrafı ziyaretçi adına
  * imzalanır (`signAvatarKeys`, #283); imza alınamazsa baş harfler çizilir. Önizleme kartının başlığı
  * (headline) `public_profiles`'tan yalnız bu üyeler için okunur; okunamazsa kart başlıksız açılır.
  * Hesapsız üyede ad yalnız T-090 izni açıksa `display_name`'den gelir, bağlantısı yoktur.

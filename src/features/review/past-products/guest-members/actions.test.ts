@@ -8,7 +8,6 @@ const listGuestMembersDb = vi.fn();
 const upsertGuestMemberRpc = vi.fn();
 const removeGuestMemberRpc = vi.fn();
 const reorderGuestMembersRpc = vi.fn();
-const setGuestMemberVisibilityRpc = vi.fn();
 
 const checkProductE6Scope = vi.fn();
 
@@ -29,13 +28,11 @@ vi.mock("./rpc", () => ({
   upsertGuestMemberRpc: (...a: unknown[]) => upsertGuestMemberRpc(...a),
   removeGuestMemberRpc: (...a: unknown[]) => removeGuestMemberRpc(...a),
   reorderGuestMembersRpc: (...a: unknown[]) => reorderGuestMembersRpc(...a),
-  setGuestMemberVisibilityRpc: (...a: unknown[]) => setGuestMemberVisibilityRpc(...a),
 }));
 
 import {
   removeGuestMemberAction,
   reorderGuestMembersAction,
-  setGuestMemberVisibilityAction,
   upsertGuestMemberAction,
 } from "./actions";
 
@@ -64,7 +61,6 @@ describe("guest-members actions (T-090)", () => {
           full_name: "irem yılmaz",
           project_role: null,
           position: 1,
-          show_name_in_showcase: false,
         },
       ],
       error: null,
@@ -78,14 +74,12 @@ describe("guest-members actions (T-090)", () => {
     expect(state.duplicate_warning).toContain("İrem Yılmaz");
   });
 
-  it("çıkarma, sıralama ve görünürlük izni aksiyonları ilgili RPC'leri çağırır", async () => {
+  it("çıkarma ve sıralama aksiyonları ilgili RPC'leri çağırır", async () => {
     removeGuestMemberRpc.mockResolvedValue({ data: true, error: null });
     reorderGuestMembersRpc.mockResolvedValue({ data: true, error: null });
-    setGuestMemberVisibilityRpc.mockResolvedValue({ data: true, error: null });
 
     expect(await removeGuestMemberAction("p-1", "g-1")).toEqual({ success: true });
     expect(await reorderGuestMembersAction("p-1", ["g-2", "g-1"])).toEqual({ success: true });
-    expect(await setGuestMemberVisibilityAction("p-1", "g-1", true)).toEqual({ success: true });
   });
 
   it("normal aktif ekip ürününde hesapsız üye eklemeyi reddeder", async () => {

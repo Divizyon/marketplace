@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatGuestShowcasePreview, normalizeGuestName, parseGuestMemberForm } from "./schemas";
+import { normalizeGuestName, parseGuestMemberForm } from "./schemas";
 
 describe("guest-members schemas (T-090)", () => {
   it("ad-soyad ve isteğe bağlı rolü doğrular, 100 karakter üstünü reddeder", () => {
@@ -20,15 +20,5 @@ describe("guest-members schemas (T-090)", () => {
 
   it("Türkçe büyük/küçük harf duyarsız ad normalleştirmesi yapar", () => {
     expect(normalizeGuestName("İREM YILMAZ")).toBe(normalizeGuestName("irem yılmaz"));
-  });
-
-  it("vitrin önizlemesinde izin kapalıyken Ekip üyesi · rol, açıkken düz metin ad gösterir", () => {
-    expect(formatGuestShowcasePreview("Deniz Kaya", "Frontend", false)).toBe(
-      "Ekip üyesi · Frontend",
-    );
-    expect(formatGuestShowcasePreview("Deniz Kaya", null, false)).toBe("Ekip üyesi");
-    expect(formatGuestShowcasePreview("Deniz Kaya", "Frontend", true)).toBe(
-      "Deniz Kaya · Frontend",
-    );
   });
 });

@@ -7,7 +7,6 @@ import ui from "@/shared/ui/layout.module.css";
 import {
   removeGuestMemberAction,
   reorderGuestMembersAction,
-  setGuestMemberVisibilityAction,
   upsertGuestMemberAction,
 } from "../actions";
 import { loadGuestMembersPageData } from "../queries";
@@ -53,7 +52,6 @@ export async function GuestMembersSection({ product_id }: { product_id: string }
         upsertAction={upsertGuestMemberAction.bind(null, product_id)}
         removeAction={removeGuestMemberAction.bind(null, product_id)}
         reorderAction={reorderGuestMembersAction.bind(null, product_id)}
-        visibilityAction={setGuestMemberVisibilityAction.bind(null, product_id)}
       />
     </div>
   );

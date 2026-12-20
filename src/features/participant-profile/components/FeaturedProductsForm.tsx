@@ -13,7 +13,7 @@ import type {
 } from "../types";
 
 export const FEATURED_HELP =
-  "Profilinin başında en fazla 3 ürün gösterebilirsin. Yalnızca Yayında olan ve adını gizlemediğin ürünler seçilebilir.";
+  "Profilinin başında en fazla 3 ürün gösterebilirsin. Yalnızca Yayında olan ürünler seçilebilir.";
 export const NO_FEATURED_OPTIONS_TEXT =
   "Öne çıkarabileceğin ürün yok. Ekibinde olduğun bir ürün yayımlandığında burada seçebilirsin.";
 
