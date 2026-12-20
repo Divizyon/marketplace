@@ -3,16 +3,130 @@ import { ImageResponse } from "next/og";
 import { qr_svg } from "@/shared/qr/qr";
 import { initials } from "../avatar";
 import { getProfileCardData, type ProfileCardData } from "./card-data";
-import {
-  PROFILE_CARD_DIMENSIONS,
-  parseProfileCardSize,
-  type ProfileCardSize,
-} from "./paths";
+import { PROFILE_CARD_DIMENSIONS, parseProfileCardSize, type ProfileCardSize } from "./paths";
 import { buildProfileShortUrl, resolveSiteOrigin } from "./short-link";
 
 const NO_STORE = { "Cache-Control": "no-store" };
 /** Avatar zemini: `--color-accent` %30 + `--color-card` karışımının açık tema değeri (DESIGN.md). */
 const AVATAR_BG = "#f6e3c6";
+
+export type ProfileCardLayout = {
+  size: ProfileCardSize;
+  width: number;
+  height: number;
+  padding: number;
+  accentBorder: number;
+  innerWidth: number;
+  leftColumnWidth: number;
+  avatarSize: number;
+  profileGap: number;
+  nameMaxWidth: number;
+  nameFontSize: number;
+  qrSize: number;
+  qrBoxPadding: number;
+  qrBoxBorder: number;
+  qrBoxGap: number;
+  qrBoxWidth: number;
+  qrLabelMaxWidth: number;
+  mainGap: number;
+};
+
+function computeNameFontSize(fullName: string, size: ProfileCardSize): number {
+  const length = fullName.trim().length;
+  if (size === "square") {
+    if (length <= 18) return 58;
+    if (length <= 28) return 48;
+    if (length <= 40) return 38;
+    return 32;
+  }
+  if (length <= 16) return 52;
+  if (length <= 24) return 44;
+  if (length <= 34) return 36;
+  return 30;
+}
+
+/**
+ * Kart ölçülerinden (1080×1080 veya 1200×630) yerleşim genişliklerini hesaplar.
+ * QR + kenar boşlukları ve ad sütunu kart sınırlarını hiçbir URL ya da ad uzunluğunda aşmaz.
+ */
+export function computeProfileCardLayout(
+  size: ProfileCardSize,
+  fullName: string,
+): ProfileCardLayout {
+  const { width, height } = PROFILE_CARD_DIMENSIONS[size];
+  const nameFontSize = computeNameFontSize(fullName, size);
+
+  if (size === "square") {
+    const padding = 64;
+    const accentBorder = 18;
+    const innerWidth = width - padding * 2;
+    const avatarSize = 184;
+    const profileGap = 36;
+    const nameMaxWidth = innerWidth - avatarSize - profileGap;
+    const qrSize = 220;
+    const qrBoxPadding = 28;
+    const qrBoxBorder = 2;
+    const qrBoxGap = 24;
+    const qrBoxWidth = innerWidth;
+    const qrLabelMaxWidth = qrBoxWidth - qrBoxPadding * 2 - qrBoxBorder * 2 - qrSize - qrBoxGap;
+
+    return {
+      size,
+      width,
+      height,
+      padding,
+      accentBorder,
+      innerWidth,
+      leftColumnWidth: innerWidth,
+      avatarSize,
+      profileGap,
+      nameMaxWidth,
+      nameFontSize,
+      qrSize,
+      qrBoxPadding,
+      qrBoxBorder,
+      qrBoxGap,
+      qrBoxWidth,
+      qrLabelMaxWidth,
+      mainGap: 0,
+    };
+  }
+
+  const padding = 56;
+  const accentBorder = 16;
+  const innerWidth = width - accentBorder - padding * 2;
+  const mainGap = 40;
+  const qrSize = 240;
+  const qrBoxPadding = 24;
+  const qrBoxBorder = 2;
+  const qrBoxGap = 16;
+  const qrBoxWidth = qrSize + qrBoxPadding * 2 + qrBoxBorder * 2;
+  const leftColumnWidth = innerWidth - mainGap - qrBoxWidth;
+  const avatarSize = 152;
+  const profileGap = 32;
+  const nameMaxWidth = leftColumnWidth - avatarSize - profileGap;
+
+  return {
+    size,
+    width,
+    height,
+    padding,
+    accentBorder,
+    innerWidth,
+    leftColumnWidth,
+    avatarSize,
+    profileGap,
+    nameMaxWidth,
+    nameFontSize,
+    qrSize,
+    qrBoxPadding,
+    qrBoxBorder,
+    qrBoxGap,
+    qrBoxWidth,
+    qrLabelMaxWidth: qrSize,
+    mainGap,
+  };
+}
 
 function qrDataUrl(url: string): string {
   const svg = qr_svg(url);
@@ -73,41 +187,55 @@ function renderCardMarkup(
   const shortLabel = shortUrl.replace(/^https?:\/\//, "");
   const featuredText =
     data.featured_count > 0 ? `${data.featured_count} öne çıkan ürün` : "Divizyon katılımcısı";
+  const layout = computeProfileCardLayout(size, fullName);
 
   if (size === "square") {
     return (
       <div
         style={{
-          width: "100%",
-          height: "100%",
+          width: layout.width,
+          height: layout.height,
           display: "flex",
           flexDirection: "column",
           justifyContent: "space-between",
-          padding: 64,
+          padding: layout.padding,
           background: "#f7f8f9",
           color: "#111317",
-          borderTop: "18px solid #e1a041",
+          borderTop: `${layout.accentBorder}px solid #e1a041`,
         }}
       >
         <div style={{ display: "flex", fontSize: 28, color: "#4a4e55" }}>
           Divizyon Marketplace · Katılımcı
         </div>
 
-        <div style={{ display: "flex", flexDirection: "column", gap: 28 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 36 }}>
+        <div
+          style={{ display: "flex", flexDirection: "column", gap: 28, width: layout.innerWidth }}
+        >
+          <div style={{ display: "flex", alignItems: "center", gap: layout.profileGap }}>
             <AvatarBlock
               name={data.name}
               surname={data.surname}
               photo={data.photo_data_url}
-              size={184}
+              size={layout.avatarSize}
             />
-            <div style={{ display: "flex", flexDirection: "column", gap: 14, minWidth: 0 }}>
+            <div
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                gap: 14,
+                flex: 1,
+                minWidth: 0,
+                maxWidth: layout.nameMaxWidth,
+              }}
+            >
               <div
                 style={{
                   display: "block",
-                  fontSize: fullName.length > 22 ? 48 : 60,
+                  width: layout.nameMaxWidth,
+                  fontSize: layout.nameFontSize,
                   fontWeight: 700,
-                  lineHeight: 1.1,
+                  lineHeight: 1.15,
+                  wordBreak: "break-word",
                   lineClamp: 2,
                 }}
               >
@@ -117,9 +245,11 @@ function renderCardMarkup(
                 <div
                   style={{
                     display: "block",
+                    width: layout.nameMaxWidth,
                     fontSize: 30,
                     lineHeight: 1.35,
                     color: "#4a4e55",
+                    wordBreak: "break-word",
                     lineClamp: 2,
                   }}
                 >
@@ -150,22 +280,50 @@ function renderCardMarkup(
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
-            padding: 28,
+            width: layout.qrBoxWidth,
+            gap: layout.qrBoxGap,
+            padding: layout.qrBoxPadding,
             borderRadius: 20,
             background: "#ffffff",
-            border: "2px solid #e2e5ea",
+            border: `${layout.qrBoxBorder}px solid #e2e5ea`,
           }}
         >
-          <div style={{ display: "flex", flexDirection: "column", gap: 8, minWidth: 0 }}>
+          <div
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              gap: 8,
+              flex: 1,
+              minWidth: 0,
+              maxWidth: layout.qrLabelMaxWidth,
+              overflow: "hidden",
+            }}
+          >
             <div style={{ display: "flex", fontSize: 24, color: "#4a4e55" }}>
               Profili açmak için okut
             </div>
-            <div style={{ display: "flex", fontSize: 28, fontWeight: 600, color: "#111317" }}>
+            <div
+              style={{
+                display: "block",
+                width: layout.qrLabelMaxWidth,
+                fontSize: 24,
+                fontWeight: 600,
+                lineHeight: 1.3,
+                color: "#111317",
+                wordBreak: "break-all",
+              }}
+            >
               {shortLabel}
             </div>
           </div>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={qrSrc} alt="" width={220} height={220} style={{ flexShrink: 0 }} />
+          <img
+            src={qrSrc}
+            alt=""
+            width={layout.qrSize}
+            height={layout.qrSize}
+            style={{ flexShrink: 0 }}
+          />
         </div>
       </div>
     );
@@ -174,16 +332,16 @@ function renderCardMarkup(
   return (
     <div
       style={{
-        width: "100%",
-        height: "100%",
+        width: layout.width,
+        height: layout.height,
         display: "flex",
         justifyContent: "space-between",
         alignItems: "stretch",
-        gap: 40,
-        padding: 56,
+        gap: layout.mainGap,
+        padding: layout.padding,
         background: "#f7f8f9",
         color: "#111317",
-        borderLeft: "16px solid #e1a041",
+        borderLeft: `${layout.accentBorder}px solid #e1a041`,
       }}
     >
       <div
@@ -191,6 +349,7 @@ function renderCardMarkup(
           display: "flex",
           flexDirection: "column",
           justifyContent: "space-between",
+          width: layout.leftColumnWidth,
           flex: 1,
           minWidth: 0,
         }}
@@ -199,20 +358,31 @@ function renderCardMarkup(
           Divizyon Marketplace · Katılımcı
         </div>
 
-        <div style={{ display: "flex", alignItems: "center", gap: 32 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: layout.profileGap }}>
           <AvatarBlock
             name={data.name}
             surname={data.surname}
             photo={data.photo_data_url}
-            size={152}
+            size={layout.avatarSize}
           />
-          <div style={{ display: "flex", flexDirection: "column", gap: 12, minWidth: 0 }}>
+          <div
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              gap: 12,
+              flex: 1,
+              minWidth: 0,
+              maxWidth: layout.nameMaxWidth,
+            }}
+          >
             <div
               style={{
                 display: "block",
-                fontSize: fullName.length > 22 ? 44 : 56,
+                width: layout.nameMaxWidth,
+                fontSize: layout.nameFontSize,
                 fontWeight: 700,
-                lineHeight: 1.1,
+                lineHeight: 1.15,
+                wordBreak: "break-word",
                 lineClamp: 2,
               }}
             >
@@ -222,9 +392,11 @@ function renderCardMarkup(
               <div
                 style={{
                   display: "block",
+                  width: layout.nameMaxWidth,
                   fontSize: 26,
                   lineHeight: 1.35,
                   color: "#4a4e55",
+                  wordBreak: "break-word",
                   lineClamp: 2,
                 }}
               >
@@ -256,17 +428,35 @@ function renderCardMarkup(
           flexDirection: "column",
           alignItems: "center",
           justifyContent: "center",
-          gap: 16,
-          padding: 24,
+          width: layout.qrBoxWidth,
+          gap: layout.qrBoxGap,
+          padding: layout.qrBoxPadding,
           borderRadius: 20,
           background: "#ffffff",
-          border: "2px solid #e2e5ea",
+          border: `${layout.qrBoxBorder}px solid #e2e5ea`,
           flexShrink: 0,
         }}
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={qrSrc} alt="" width={240} height={240} />
-        <div style={{ display: "flex", fontSize: 20, fontWeight: 600, color: "#4a4e55" }}>
+        <img
+          src={qrSrc}
+          alt=""
+          width={layout.qrSize}
+          height={layout.qrSize}
+          style={{ flexShrink: 0 }}
+        />
+        <div
+          style={{
+            display: "block",
+            width: layout.qrLabelMaxWidth,
+            fontSize: 18,
+            fontWeight: 600,
+            lineHeight: 1.25,
+            color: "#4a4e55",
+            textAlign: "center",
+            wordBreak: "break-all",
+          }}
+        >
           {shortLabel}
         </div>
       </div>
