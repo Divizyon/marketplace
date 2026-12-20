@@ -29,12 +29,30 @@
 .controls {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: var(--space-2);
 }
 
 .search_wrap {
-  flex: 1;
+  flex: 0 1 40px;
   min-width: 0;
+  transition: flex-grow var(--duration-slow) var(--ease);
+}
+@media (min-width: 681px) {
+  :root:not([data-sidebar="collapsed"]) .search_wrap:focus-within,
+  :root:not([data-sidebar="collapsed"]) .search_wrap:has([data-filled="true"]) {
+    flex-grow: 1;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    :root:not([data-sidebar="collapsed"]) .search_wrap:hover {
+      flex-grow: 1;
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .search_wrap {
+    transition: none;
+  }
 }
 
 .toggle {
@@ -131,8 +149,8 @@
     gap: var(--space-3);
   }
   :root[data-sidebar="collapsed"] .search_wrap {
-    flex: none;
-    width: auto;
+    flex: 0 0 40px;
+    width: 40px;
   }
   :root[data-sidebar="collapsed"] .lockup {
     display: none;
@@ -258,6 +276,7 @@
   }
   .search_wrap {
     flex: none;
+    width: auto;
   }
   .toggle {
     display: none;
