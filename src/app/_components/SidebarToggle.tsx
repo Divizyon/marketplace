@@ -42,21 +42,12 @@ export function SidebarToggle() {
   );
 }
 
-/** Daraltılmış halde yalnız "+" ikonu ve ipucu gösteren "Ürün ekle" bağlantısı. */
+/** Üst çubuğun sağındaki "Ürün ekle" bağlantısı (oturum açmış kişi). */
 export function AddProductButton() {
-  const collapsed = useSidebarCollapsed();
-
   return (
-    <Link
-      href="/products/new"
-      aria-label={collapsed ? "Ürün ekle" : undefined}
-      title={collapsed ? "Ürün ekle" : undefined}
-      className={buttonClass({ variant: "primary", full: true, className: styles.add_link })}
-    >
+    <Link href="/products/new" className={buttonClass({ variant: "primary" })}>
       <Plus size={18} strokeWidth={2.5} aria-hidden />
-      <span className={styles.add_label} hidden={collapsed}>
-        Ürün ekle
-      </span>
+      Ürün ekle
     </Link>
   );
 }

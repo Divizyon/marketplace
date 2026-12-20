@@ -1,21 +1,9 @@
 "use client";
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import {
-  useEffect,
-  useRef,
-  useState,
-  useSyncExternalStore,
-  type KeyboardEvent,
-  type SubmitEvent,
-} from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type SubmitEvent } from "react";
 import { Button } from "@/shared/ui/Button";
 import { CloseIcon, SearchIcon } from "@/shared/ui/icons";
-import {
-  readSidebarCollapsed,
-  setSidebarCollapsed,
-  subscribeSidebarCollapsed,
-} from "@/shared/ui/sidebar";
 import { SEARCH_MAX_LENGTH, SEARCH_PARAM, normalizeSearch } from "../filters";
 import { SEARCH_SYNC_EVENT, sendSearchInput, type SearchSyncDetail } from "../search-bridge";
 import styles from "./SiteSearch.module.css";
@@ -39,21 +27,10 @@ export function SiteSearch() {
   const onShowcase = pathname === SHOWCASE_PATH;
   const [value, setValue] = useState(() => (onShowcase ? (params.get(SEARCH_PARAM) ?? "") : ""));
   const [open, setOpen] = useState(false);
-  const sidebarCollapsed = useSyncExternalStore(
-    subscribeSidebarCollapsed,
-    readSidebarCollapsed,
-    () => false,
-  );
+  // Masaüstü üst çubuğu ve mobil üst çubuk aynı anda DOM'da olduğundan kimlikler örnek başınadır.
+  const id = useId();
   const inputRef = useRef<HTMLInputElement>(null);
   const toggleRef = useRef<HTMLButtonElement>(null);
-
-  function expandSidebarForSearch() {
-    // Mobilde kenar çubuğu daralmaz; masaüstü tercihini mobil aramada silme.
-    if (!window.matchMedia("(min-width: 681px)").matches) return;
-    if (!readSidebarCollapsed()) return;
-    setSidebarCollapsed(false);
-    requestAnimationFrame(() => inputRef.current?.focus());
-  }
 
   // Vitrin formu adresteki aramayı bildirir (geri tuşu, etiket kaldırma).
   useEffect(() => {
@@ -106,13 +83,13 @@ export function SiteSearch() {
         className={styles.toggle}
         aria-label="Ara"
         aria-expanded={open}
-        aria-controls="site-search"
+        aria-controls={`${id}-form`}
         onClick={() => (open ? close() : setOpen(true))}
       >
         <SearchIcon />
       </Button>
       <form
-        id="site-search"
+        id={`${id}-form`}
         action={SHOWCASE_PATH}
         method="get"
         role="search"
@@ -122,21 +99,19 @@ export function SiteSearch() {
         data-filled={value !== ""}
         onSubmit={onSubmit}
       >
-        <label htmlFor="site-search-input" className="visually_hidden">
+        <label htmlFor={`${id}-input`} className="visually_hidden">
           Ara
         </label>
         <SearchIcon className={styles.icon} />
         <input
           ref={inputRef}
-          id="site-search-input"
+          id={`${id}-input`}
           type="search"
           name={SEARCH_PARAM}
           value={value}
           onChange={(event) => onChange(event.target.value)}
-          onPointerDown={expandSidebarForSearch}
-          onFocus={expandSidebarForSearch}
           onKeyDown={onKeyDown}
-          title={sidebarCollapsed ? "Ara" : undefined}
+          placeholder="Ürün ara"
           maxLength={SEARCH_MAX_LENGTH}
           autoComplete="off"
           enterKeyHint="search"
@@ -152,6 +127,7 @@ export function SiteSearch() {
 
 /** Betik ya da adres okunmadan önceki görünüm: aynı ölçüde, vitrine GET gönderen form. */
 export function SiteSearchFallback() {
+  const id = useId();
   return (
     <div className={styles.root}>
       <form
@@ -161,14 +137,15 @@ export function SiteSearchFallback() {
         aria-label="Ürün ara"
         className={styles.form}
       >
-        <label htmlFor="site-search-input" className="visually_hidden">
+        <label htmlFor={`${id}-input`} className="visually_hidden">
           Ara
         </label>
         <SearchIcon className={styles.icon} />
         <input
-          id="site-search-input"
+          id={`${id}-input`}
           type="search"
           name={SEARCH_PARAM}
+          placeholder="Ürün ara"
           maxLength={SEARCH_MAX_LENGTH}
           autoComplete="off"
           enterKeyHint="search"

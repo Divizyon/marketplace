@@ -9,6 +9,7 @@ import { THEME_SCRIPT } from "@/shared/ui/theme";
 import { AppSidebar } from "./_components/AppSidebar";
 import { Konami } from "./_components/Konami";
 import { TabBar } from "./_components/TabBar";
+import { TopBar } from "./_components/TopBar";
 import styles from "./layout.module.css";
 import "./globals.css";
 
@@ -56,6 +57,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <div className={styles.shell}>
           <AppSidebar />
           <div className={styles.column}>
+            <TopBar />
             <main id="icerik" className={styles.main}>
               {children}
             </main>

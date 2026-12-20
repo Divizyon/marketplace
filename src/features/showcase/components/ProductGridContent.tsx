@@ -210,6 +210,7 @@ export function ProductGridContent({
               filtered={hasActiveFilters(query)}
               searched={query.q !== ""}
               resetHref={withoutSearchAndFilters(query)}
+              morph={!show_intro}
               covers={covers}
               categoryLabels={categoryLabels}
               views={grid.views}

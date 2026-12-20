@@ -30,6 +30,7 @@ export function CategoryRows({
   covers,
   categoryLabels,
   views,
+  morph = true,
 }: {
   products: readonly ShowcaseProduct[];
   covers?: ReadonlyMap<string, string | null>;
@@ -37,6 +38,8 @@ export function CategoryRows({
   views?: ReadonlyMap<string, number> | null;
   /** Kategori kodu → görünen ad (satırda ham kod yerine); bilinmeyen kod olduğu gibi yazılır. */
   categoryLabels: ReadonlyMap<string, string>;
+  /** false: ikon geçiş adı taşımaz (aynı ürün sayfada başka rafta da varsa; ad tekil olmalı). */
+  morph?: boolean;
 }) {
   const labelOf = (product: ShowcaseProduct) =>
     categoryLabels.get(product.category) ?? product.category;
@@ -77,7 +80,7 @@ export function CategoryRows({
                       name={product.name}
                       coverUrl={covers ? (covers.get(product.id) ?? null) : undefined}
                       size="md"
-                      transitionName={`icon-${product.slug}`}
+                      transitionName={morph ? `icon-${product.slug}` : undefined}
                     />
                     <span className={styles.text}>
                       <span className={styles.name}>{product.name}</span>

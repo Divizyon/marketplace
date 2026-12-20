@@ -7,13 +7,9 @@
   flex-direction: column;
   gap: var(--space-3);
 }
-/* Kenar çubuğunda tema düğmesinin yanında: daha küçük yazı. */
+/* Üst çubukta sağda. */
 .guest_link {
   font-size: var(--text-small);
-}
-.guest_icon {
-  display: none;
-  flex: none;
 }
 
 .trigger {
@@ -226,16 +222,5 @@
   :root[data-sidebar="collapsed"] .trigger_text,
   :root[data-sidebar="collapsed"] .trigger_icon {
     display: none;
-  }
-  :root[data-sidebar="collapsed"] .guest_link {
-    width: 44px;
-    min-height: 44px;
-    padding: 0;
-  }
-  :root[data-sidebar="collapsed"] .guest_label {
-    display: none;
-  }
-  :root[data-sidebar="collapsed"] .guest_icon {
-    display: block;
   }
 }

@@ -3,7 +3,7 @@ import { isSignedIn } from "./session";
 import { AddProductButton } from "./SidebarToggle";
 
 /**
- * Kenar çubuğunun en üstündeki ana eylem: girişliyse "Ürün ekle" (ürün işleri öncelikli), değilse
+ * Üst çubuğun sağındaki ana eylem: girişliyse "Ürün ekle" (ürün işleri öncelikli), değilse
  * "Giriş yap". Oturum okuduğu için <Suspense> içinde kullanılır; beklerken hiçbir şey çizilmez.
  */
 export async function AddProductLink() {

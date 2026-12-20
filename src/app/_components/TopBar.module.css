@@ -1,0 +1,30 @@
+/* Masaüstü üst çubuğu; mobilde gizli (mobil üst çubuk kenar çubuğu bileşenindedir). */
+.bar {
+  display: none;
+}
+
+@media (min-width: 681px) {
+  .bar {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    display: block;
+    padding: var(--space-4) var(--page-x) 0;
+    background: var(--color-bg);
+  }
+  .inner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-4);
+    max-width: var(--page-max);
+    margin: 0 auto;
+  }
+  .search {
+    flex: 0 1 440px;
+    min-width: 0;
+  }
+  .cta {
+    flex: none;
+  }
+}

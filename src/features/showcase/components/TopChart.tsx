@@ -26,16 +26,18 @@ function detail(product: CatalogProduct, chart: ChartKey): ReactNode {
 /**
  * Top liste (DESIGN.md · Top listeler): numaralı sıra, ikon, ad, kategori ve "İncele". Masaüstünde
  * sıra iki sütunda yukarıdan aşağı akar. Satırın tamamı ürün sayfasına gider; ikon ürün
- * sayfasındaki ikona dönüşür.
+ * sayfasındaki ikona dönüşür; `morphIds` verilirse yalnız o ürünlerin ikonu geçiş adı taşır.
  */
 export function TopChart({
   products,
   chart,
   covers,
+  morphIds,
 }: {
   products: readonly CatalogProduct[];
   chart: ChartKey;
   covers: ReadonlyMap<string, string | null>;
+  morphIds?: ReadonlySet<string>;
 }) {
   const half = Math.ceil(products.length / 2);
   return (
@@ -59,7 +61,9 @@ export function TopChart({
               <AppIcon
                 name={product.name}
                 coverUrl={covers.has(product.id) ? covers.get(product.id) : undefined}
-                transitionName={`icon-${product.slug}`}
+                transitionName={
+                  !morphIds || morphIds.has(product.id) ? `icon-${product.slug}` : undefined
+                }
               />
               <span className={styles.text}>
                 <span className={styles.name}>{product.name}</span>

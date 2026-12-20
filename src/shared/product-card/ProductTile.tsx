@@ -18,14 +18,17 @@ export type ProductTileData = {
 /**
  * Büyük ürün kartı (DESIGN.md · Vitrin kartı): kapak görseli, kategori, ad, özet ve ikonlu alt
  * satır. Vitrinin ilk sayfasında listenin başındaki ürünler bu kartla açılır. Kartın tamamı tek
- * bağlantıdır; ikon ürün sayfasındaki ikona dönüşür.
+ * bağlantıdır; ikon ürün sayfasındaki ikona dönüşür (`morph={false}`: aynı ürün sayfada başka yerde
+ * de varsa geçiş adı yalnız birinde olabilir).
  */
 export function ProductTile({
   product,
   coverUrl,
+  morph = true,
 }: {
   product: ProductTileData;
   coverUrl?: string | null;
+  morph?: boolean;
 }) {
   const placeholder = (
     <span
@@ -59,7 +62,7 @@ export function ProductTile({
           name={product.name}
           coverUrl={coverUrl}
           size="sm"
-          transitionName={`icon-${product.slug}`}
+          transitionName={morph ? `icon-${product.slug}` : undefined}
         />
         <span className={styles.footer_text}>
           {product.maturity ? MATURITY_LABELS[product.maturity] : product.category}

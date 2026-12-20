@@ -4,7 +4,6 @@ import { UserMenu } from "@/features/auth/components/UserMenu";
 import { SiteSearch, SiteSearchFallback } from "@/features/showcase/components/SiteSearch";
 import { SidebarNav, SidebarNavFallback } from "@/shared/ui/SidebarNav";
 import { ThemeCycle } from "@/shared/ui/ThemeSwitcher";
-import { AddProductLink } from "./AddProductLink";
 import styles from "./AppSidebar.module.css";
 import { HideOnScroll } from "./HideOnScroll";
 import { isSignedIn } from "./session";
@@ -26,8 +25,8 @@ export function BrandLockup() {
       <img
         src="/brand/divizyon-light.png"
         alt=""
-        width={32}
-        height={32}
+        width={40}
+        height={40}
         draggable={false}
         className={`${styles.mark} ${styles.brand_light}`}
       />
@@ -35,8 +34,8 @@ export function BrandLockup() {
       <img
         src="/brand/divizyon-dark.png"
         alt=""
-        width={32}
-        height={32}
+        width={40}
+        height={40}
         draggable={false}
         className={`${styles.mark} ${styles.brand_dark}`}
       />
@@ -73,8 +72,9 @@ export async function SidebarNavForSession() {
 }
 
 /**
- * Masaüstü kenar çubuğu (DESIGN.md · Kenar çubuğu): marka, arama, ana bağlantılar (Kaydettiklerin
- * ve Son baktıkların yalnız oturumla); en üstte ana eylem ("Ürün ekle" ya da "Giriş yap"); en altta tek düğmeli tema seçici ve hesap yan yana. Mobilde yalnız marka ve arama kalır (üst çubuk); gezinme alttaki
+ * Masaüstü kenar çubuğu (DESIGN.md · Kenar çubuğu): marka ve yanında daralt düğmesi, ana bağlantılar
+ * (Kaydettiklerin ve Son baktıkların yalnız oturumla); en altta tek düğmeli tema seçici ve hesap yan yana.
+ * Arama ve ana eylem ("Ürün ekle" ya da "Giriş yap") masaüstünde `TopBar`dadır. Mobilde yalnız marka ve arama kalır (üst çubuk); gezinme alttaki
  * sekme çubuğundadır; üst çubuk aşağı kaydırınca gizlenir, yukarı kaydırınca geri gelir (`HideOnScroll`).
  * Oturum, adres ve veri okuyan parçalar kendi <Suspense> sınırındadır.
  */
@@ -84,19 +84,13 @@ export function AppSidebar() {
       <HideOnScroll />
       <div className={styles.top}>
         <BrandLockup />
-        <div className={styles.controls}>
-          <div className={styles.search_wrap}>
-            <Suspense fallback={<SiteSearchFallback />}>
-              <SiteSearch />
-            </Suspense>
-          </div>
-          <SidebarToggle />
-        </div>
-        <div className={styles.cta}>
-          <Suspense fallback={null}>
-            <AddProductLink />
+        {/* Yalnız mobil üst çubukta; masaüstünde arama TopBar'dadır. */}
+        <div className={styles.search_wrap}>
+          <Suspense fallback={<SiteSearchFallback />}>
+            <SiteSearch />
           </Suspense>
         </div>
+        <SidebarToggle />
       </div>
       <nav id="app-sidebar-nav" aria-label="Ana menü" className={styles.nav}>
         <Suspense fallback={<SidebarNavFallback />}>

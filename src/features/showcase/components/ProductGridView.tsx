@@ -47,6 +47,8 @@ type Props = {
   categoryLabels?: ReadonlyMap<string, string>;
   /** Ürün kimliğine göre son 30 günün görüntülenmesi (T-140); verilmezse göz ikonu çizilmez. */
   views?: ReadonlyMap<string, number> | null;
+  /** false: ikonlar geçiş adı taşımaz; vitrinde üstteki raflar aynı ürünlerin adını taşır. */
+  morph?: boolean;
 };
 
 const FEATURED_COUNT = 3;
@@ -57,6 +59,7 @@ export function ProductGridView({
   filtered = false,
   searched = false,
   resetHref = "/",
+  morph = true,
   covers,
   featured = false,
   categoryLabels = new Map(),
@@ -129,12 +132,18 @@ export function ProductGridView({
         <ul className={styles.tiles} aria-label="Öne çıkan ürünler">
           {tiles.map((product, index) => (
             <li key={product.id} style={{ "--i": index } as CSSProperties}>
-              <ProductTile product={product} coverUrl={cover(product.id)} />
+              <ProductTile product={product} coverUrl={cover(product.id)} morph={morph} />
             </li>
           ))}
         </ul>
       ) : null}
-      <CategoryRows products={rows} covers={covers} categoryLabels={categoryLabels} views={views} />
+      <CategoryRows
+        products={rows}
+        covers={covers}
+        categoryLabels={categoryLabels}
+        views={views}
+        morph={morph}
+      />
       <Pagination page={pages.page} previousHref={pages.previousHref} nextHref={pages.nextHref} />
     </div>
   );
