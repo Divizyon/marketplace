@@ -15,9 +15,17 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent } from "react";
+import {
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type CSSProperties,
+  type PointerEvent,
+} from "react";
 import { useSelectedUnit } from "@/shared/units/use-selected-unit";
 import { ALL_UNITS, UNITS, unitHref, type UnitCode } from "@/shared/units/units";
+import { readSidebarCollapsed, subscribeSidebarCollapsed } from "./sidebar";
 import styles from "./SidebarNav.module.css";
 
 const under = (base: string) => (p: string) => p === base || p.startsWith(`${base}/`);
@@ -97,9 +105,10 @@ type NavRow = {
 
 /**
  * Oturum açık mı; kişisel liste satırları yalnız o zaman görünür. `unit`: sunucunun çerezden
- * okuduğu birim (ilk çizim). Oturumu ve çerezi çağıran (sunucu) okur.
+ * okuduğu birim (ilk çizim). `collapsed`: daraltılmış görünüm (verilmezse `html[data-sidebar]`'dan
+ * okunur). Oturumu ve çerezi çağıran (sunucu) okur.
  */
-export type SidebarNavProps = { signedIn?: boolean; unit?: UnitCode | null };
+export type SidebarNavProps = { signedIn?: boolean; unit?: UnitCode | null; collapsed?: boolean };
 
 /** Görünen sayfa satırları. Satır sayısı değişse de grup başlıkları kendi satırına bağlı kalır. */
 function visibleLinks({ signedIn = false }: SidebarNavProps): NavLink[] {
@@ -205,12 +214,20 @@ function Row({
   current,
   hovered,
   offset,
-}: NavRow & { current: "page" | "true" | undefined; hovered: boolean; offset: WheelOffset }) {
+  collapsed,
+}: NavRow & {
+  current: "page" | "true" | undefined;
+  hovered: boolean;
+  offset: WheelOffset;
+  collapsed: boolean;
+}) {
   return (
     <Link
       href={href}
       className={styles.link}
       aria-current={current}
+      aria-label={collapsed ? label : undefined}
+      title={collapsed ? label : undefined}
       data-hovered={hovered || undefined}
     >
       <span className={styles.dot} data-on={offset.dot || undefined} aria-hidden />
@@ -218,7 +235,9 @@ function Row({
         <span className={styles.y} style={vars({ "--dy": `${offset.dy}px`, "--s": offset.scale })}>
           <span className={styles.pill} style={vars({ "--k": offset.squeeze })} aria-hidden />
           <Icon className={styles.link_icon} size={20} strokeWidth={2} aria-hidden />
-          <span className={styles.label}>{label}</span>
+          <span className={styles.label} hidden={collapsed}>
+            {label}
+          </span>
         </span>
       </span>
     </Link>
@@ -245,6 +264,12 @@ export function SidebarNav(props: SidebarNavProps) {
   const selected = page < 0 ? -1 : page + links.length - pages.length;
   const unitCurrent = (row: NavRow) =>
     row.unit !== undefined && row.unit === (unit ?? "all") ? ("true" as const) : undefined;
+  const storeCollapsed = useSyncExternalStore(
+    subscribeSidebarCollapsed,
+    readSidebarCollapsed,
+    () => false,
+  );
+  const collapsed = props.collapsed ?? storeCollapsed;
   const [hovered, setHovered] = useState(-1);
   const listRef = useRef<HTMLUListElement>(null);
   const [box, setBox] = useState<{ H: number; W: number; tops: number[] } | null>(null);
@@ -265,17 +290,24 @@ export function SidebarNav(props: SidebarNavProps) {
     const observer = new ResizeObserver(measure);
     observer.observe(list);
     return () => observer.disconnect();
-  }, []);
+  }, [collapsed]);
 
   const H = box?.H ?? 40;
   const W = box?.W ?? 0;
-  const offsets = links.map((_, i) => wheelOffset(i, hovered, selected, H, W));
+  const offsets = collapsed
+    ? links.map(() => REST)
+    : links.map((_, i) => wheelOffset(i, hovered, selected, H, W));
   const enter = (index: number) => (event: PointerEvent) => {
     if (event.pointerType === "mouse") setHovered(index);
   };
 
   return (
-    <ul ref={listRef} className={styles.list} onPointerLeave={() => setHovered(-1)}>
+    <ul
+      ref={listRef}
+      className={styles.list}
+      data-collapsed={collapsed || undefined}
+      onPointerLeave={() => setHovered(-1)}
+    >
       {selected >= 0 && box ? (
         <li className={styles.highlight} aria-hidden>
           <span className={styles.hl_x} style={vars({ "--dx": `${offsets[selected].dx}px` })}>
@@ -300,6 +332,7 @@ export function SidebarNav(props: SidebarNavProps) {
             current={i === selected ? "page" : unitCurrent(link)}
             hovered={i === hovered && i !== selected}
             offset={offsets[i]}
+            collapsed={collapsed}
           />
         </li>,
       ])}
@@ -308,8 +341,9 @@ export function SidebarNav(props: SidebarNavProps) {
 }
 
 export function SidebarNavFallback(props: SidebarNavProps) {
+  const collapsed = props.collapsed ?? false;
   return (
-    <ul className={styles.list}>
+    <ul className={styles.list} data-collapsed={collapsed || undefined}>
       {rows(props, "/", null).map((link, i) => [
         <GroupTitle key={`group-${link.id}`} row={link} first={i === 0} />,
         <li key={link.id}>
@@ -318,6 +352,7 @@ export function SidebarNavFallback(props: SidebarNavProps) {
             current={link.unit === (props.unit ?? "all") ? "true" : undefined}
             hovered={false}
             offset={REST}
+            collapsed={collapsed}
           />
         </li>,
       ])}

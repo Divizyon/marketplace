@@ -247,4 +247,42 @@ describe("SidebarNav", () => {
       );
     });
   });
+
+  describe("daraltılmış kenar çubuğu (T-158)", () => {
+    afterEach(() => {
+      delete document.documentElement.dataset.sidebar;
+    });
+
+    it("açık halde linklere title eklemez, etiket görünürdür", () => {
+      render(<SidebarNav collapsed={false} />);
+
+      const collections = screen.getByRole("link", { name: "Koleksiyonlar" });
+      expect(collections).not.toHaveAttribute("title");
+      expect(screen.getByText("Koleksiyonlar")).toBeVisible();
+    });
+
+    it("kapalı halde etiket gizlenir, her linkte title ve aria-label bulunur, etkin vurgu korunur", () => {
+      render(<SidebarNav collapsed />);
+
+      const collections = screen.getByRole("link", { name: "Koleksiyonlar" });
+      const categories = screen.getByRole("link", { name: "Kategoriler" });
+
+      expect(collections).toHaveAttribute("title", "Koleksiyonlar");
+      expect(collections).toHaveAttribute("aria-label", "Koleksiyonlar");
+      expect(collections).toHaveAttribute("aria-current", "page");
+      expect(categories).toHaveAttribute("title", "Kategoriler");
+      expect(categories).toHaveAttribute("aria-label", "Kategoriler");
+      expect(screen.getByText("Koleksiyonlar")).not.toBeVisible();
+      expect(screen.getByText("Kategoriler")).not.toBeVisible();
+    });
+
+    it("prop verilmediğinde html[data-sidebar='collapsed'] durumunu okur", () => {
+      document.documentElement.dataset.sidebar = "collapsed";
+      render(<SidebarNav />);
+
+      const vitrin = screen.getByRole("link", { name: "Vitrin" });
+      expect(vitrin).toHaveAttribute("title", "Vitrin");
+      expect(screen.getByText("Vitrin")).not.toBeVisible();
+    });
+  });
 });
