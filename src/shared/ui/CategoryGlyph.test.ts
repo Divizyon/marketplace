@@ -1,5 +1,4 @@
 import {
-  Blocks,
   Bot,
   Box,
   Camera,
@@ -24,8 +23,12 @@ import { categoryIcon } from "./CategoryGlyph";
 describe("categoryIcon", () => {
   it("vitrindeki kategorilere ikon verir", () => {
     expect(
-      ["Web", "Mobil", "Yapay zekâ", "Blockchain", "Araç/Kütüphane", "Diğer"].map(categoryIcon),
-    ).toEqual([Globe, Smartphone, Bot, Blocks, Wrench, CircleEllipsis]);
+      ["Web", "Mobil", "Yapay zekâ", "Araç/Kütüphane", "Diğer"].map(categoryIcon),
+    ).toEqual([Globe, Smartphone, Bot, Wrench, CircleEllipsis]);
+  });
+
+  it("kaldırılan Blockchain kategorisi eski kayıtta ikonsuz, güvenli varsayılana düşer", () => {
+    expect(categoryIcon("Blockchain")).toBeNull();
   });
 
   it("anahtar kelimenin başıyla eşleşir, ortasıyla değil", () => {

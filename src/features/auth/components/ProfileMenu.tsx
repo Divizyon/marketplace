@@ -3,13 +3,35 @@
 import { ChevronsUpDown, LayoutDashboard, Package, UserRoundCog } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
+import { useEffect } from "react";
 import { buttonClass } from "@/shared/ui/Button";
 import { ThemeCycle } from "@/shared/ui/ThemeSwitcher";
 import { useDisclosure } from "@/shared/ui/useDisclosure";
+import { firstNameOf, initialsOf, WELCOME_COOKIE } from "../account";
 import { signOut } from "../actions";
 import styles from "./ProfileMenu.module.css";
 
-type Props = { email: string; showProgramPanel: boolean };
+type Props = {
+  email: string;
+  /** `ortak.users`'taki "Ad Soyad"; okunamadıysa `null`, görünüm e-postaya düşer. */
+  name: string | null;
+  /** Girişten sonraki ilk sayfa: bir kez "Hoş geldin, Ad". */
+  welcome: boolean;
+  showProgramPanel: boolean;
+};
+
+/** Karşılama bir kez gösterilir: çerez ilk çizimden sonra silinir, sonraki yüklemede yoktur. */
+function useClearWelcome(welcome: boolean) {
+  useEffect(() => {
+    if (welcome) document.cookie = `${WELCOME_COOKIE}=; Max-Age=0; path=/`;
+  }, [welcome]);
+}
+
+function greeting(name: string | null, welcome: boolean): string {
+  if (!welcome) return name ?? "Hesabım";
+  const first = firstNameOf(name);
+  return first ? `Hoş geldin, ${first}` : "Hoş geldin";
+}
 
 /**
  * Hesap bağlantıları, tema ve çıkış: kenar çubuğu menüsü ve mobil "Hesap" sayfası paylaşır.
@@ -17,13 +39,20 @@ type Props = { email: string; showProgramPanel: boolean };
  */
 export function AccountLinks({
   email,
+  name,
+  welcome,
   showProgramPanel,
   onNavigate,
   theme = true,
 }: Props & { onNavigate?: () => void; theme?: boolean }) {
+  useClearWelcome(welcome);
+  const title = name || welcome ? greeting(name, welcome) : null;
   return (
     <>
-      <p className={styles.email}>{email}</p>
+      <div className={styles.identity}>
+        {title ? <p className={styles.identity_name}>{title}</p> : null}
+        <p className={styles.email}>{email}</p>
+      </div>
       <nav aria-label="Hesabım" className={styles.links}>
         <Link href="/products" className={styles.link} onClick={onNavigate}>
           <Package size={18} aria-hidden />
@@ -56,13 +85,15 @@ export function AccountLinks({
 }
 
 /**
- * Kenar çubuğunun altındaki hesap düğmesi. Menü düğmenin üstünde, düğmeden büyüyerek açılır
+ * Kenar çubuğunun altındaki hesap düğmesi: baş harfli avatar, ad (girişten sonra bir kez
+ * "Hoş geldin, Ad") ve e-posta. Menü düğmenin üstünde, düğmeden büyüyerek açılır
  * (`transform-origin` alt kenar). Açılır panel davranışı `useDisclosure`'dan gelir.
  */
-export function ProfileMenu({ email, showProgramPanel }: Props) {
+export function ProfileMenu(props: Props) {
+  const { email, name, welcome } = props;
   const { open, close, rootRef, buttonProps, panelProps } = useDisclosure();
+  useClearWelcome(welcome);
   const reduce = false as boolean;
-  const initial = email.trim().charAt(0).toLocaleUpperCase("tr-TR") || "?";
 
   return (
     <div ref={rootRef} className={styles.root}>
@@ -76,21 +107,18 @@ export function ProfileMenu({ email, showProgramPanel }: Props) {
             exit={{ opacity: 0, scale: reduce ? 1 : 0.98, transition: { duration: 0.12 } }}
             transition={{ type: "spring", bounce: 0, duration: 0.24 }}
           >
-            <AccountLinks
-              email={email}
-              showProgramPanel={showProgramPanel}
-              onNavigate={() => close()}
-              theme={false}
-            />
+            <AccountLinks {...props} welcome={false} onNavigate={() => close()} theme={false} />
           </motion.div>
         ) : null}
       </AnimatePresence>
       <button {...buttonProps} className={styles.trigger}>
         <span className={styles.avatar} aria-hidden>
-          {initial}
+          {initialsOf(name, email)}
         </span>
         <span className={styles.trigger_text}>
-          <span className={styles.trigger_label}>Hesabım</span>
+          <span className={styles.trigger_label} data-welcome={welcome || undefined}>
+            {greeting(name, welcome)}
+          </span>
           <span className={styles.trigger_email}>{email}</span>
         </span>
         <ChevronsUpDown size={16} aria-hidden className={styles.trigger_icon} />
