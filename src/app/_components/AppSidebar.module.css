@@ -26,19 +26,22 @@
   gap: var(--space-4);
 }
 
-.header {
+.controls {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: var(--space-2);
-  min-height: 44px;
+}
+
+.search_wrap {
+  flex: 1;
+  min-width: 0;
 }
 
 .toggle {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  flex: none;
+  flex-shrink: 0;
   width: 40px;
   height: 40px;
   padding: 0;
@@ -107,14 +110,14 @@
    * durumları değişince yer değiştirir. Koşula bağlıyken butonla Vitrin'den çıkışta koşul ve konum
    * aynı karede değişip öğeler zıplıyordu.
    */
-  :is(.top > :not(.header), .nav) {
+  :is(.top > :not(.lockup), .nav) {
     transition: transform var(--duration-base) var(--ease);
   }
   :root:not([data-sidebar="collapsed"]):has(
       [data-hero-brand="visible"],
       [data-hero-brand="undocking"]
     )
-    :is(.top > :not(.header), .nav) {
+    :is(.top > :not(.lockup), .nav) {
     transform: translateY(calc(-44px - var(--space-4)));
   }
 
@@ -122,8 +125,14 @@
   :root[data-sidebar="collapsed"] .sidebar {
     padding: var(--space-5) var(--space-3) var(--space-4);
   }
-  :root[data-sidebar="collapsed"] .header {
-    justify-content: center;
+  :root[data-sidebar="collapsed"] .controls {
+    flex-direction: column-reverse;
+    align-items: center;
+    gap: var(--space-3);
+  }
+  :root[data-sidebar="collapsed"] .search_wrap {
+    flex: none;
+    width: auto;
   }
   :root[data-sidebar="collapsed"] .lockup {
     display: none;
@@ -244,8 +253,11 @@
     justify-content: space-between;
     width: 100%;
   }
-  .header {
+  .controls {
     display: contents;
+  }
+  .search_wrap {
+    flex: none;
   }
   .toggle {
     display: none;

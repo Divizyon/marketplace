@@ -73,13 +73,15 @@ export function AppSidebar() {
     <aside className={styles.sidebar}>
       <HideOnScroll />
       <div className={styles.top}>
-        <div className={styles.header}>
-          <BrandLockup />
+        <BrandLockup />
+        <div className={styles.controls}>
+          <div className={styles.search_wrap}>
+            <Suspense fallback={<SiteSearchFallback />}>
+              <SiteSearch />
+            </Suspense>
+          </div>
           <SidebarToggle />
         </div>
-        <Suspense fallback={<SiteSearchFallback />}>
-          <SiteSearch />
-        </Suspense>
       </div>
       <nav id="app-sidebar-nav" aria-label="Ana menü" className={styles.nav}>
         <Suspense fallback={<SidebarNavFallback />}>
