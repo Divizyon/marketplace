@@ -47,9 +47,8 @@ async function loadAvatarDataUrl(url: string): Promise<string | null> {
 /**
  * İndirilebilir paylaşım kartının verisi (T-116 · AC-7.2.4-01..03).
  * Yalnız `marketplace.public_profiles` ve `marketplace.public_profile_products` görünümlerini okur:
- * - Kapalı ya da pasif profilde `ok(null)` döner (404).
+ * - Profil sayfası yoksa (pasif hesap ya da vitrine açık ürünü olmayan kişi, T-150) `ok(null)` döner (404).
  * - `show_photo = false` iken `avatar_url` boş gelir (fotoğraf girmez).
- * - "Bu üründe adım görünmesin" işaretli ürün `public_profile_products`'ta yer almaz.
  * - E-posta hiçbir zaman seçilmez.
  */
 export async function getProfileCardData(userId: string): Promise<Result<ProfileCardData | null>> {

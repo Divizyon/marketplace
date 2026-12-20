@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { UserMenu } from "@/features/auth/components/UserMenu";
+import { hasPublicProfile } from "@/features/participant-profile/queries";
 import { SiteSearch, SiteSearchFallback } from "@/features/showcase/components/SiteSearch";
 import { SidebarNav, SidebarNavFallback } from "@/shared/ui/SidebarNav";
 import { ThemeCycle } from "@/shared/ui/ThemeSwitcher";
@@ -107,7 +108,7 @@ export function AppSidebar() {
         <div className={styles.account}>
           <ThemeCycle />
           <Suspense fallback={<div className={styles.account_skeleton} aria-hidden />}>
-            <UserMenu />
+            <UserMenu hasPublicProfile={hasPublicProfile} />
           </Suspense>
         </div>
       </div>
