@@ -33,12 +33,12 @@ describe("CategoryDirectory (T-145)", () => {
     expect(screen.getAllByRole("link")).toHaveLength(2);
   });
 
-  it("üç Diğer de aynı görseli kullanır, ad her kartta görünür, görselsiz kategori yedek karta düşer", () => {
+  it("üç Diğer de aynı görseli kullanır, görselsiz yeni kategori yedek karta düşer", () => {
     const { container } = render(<CategoryDirectory categories={CATEGORIES} grouped />);
     const others = screen.getAllByText("Diğer");
     expect(others).toHaveLength(2);
-    others.forEach((name) => expect(name).not.toHaveClass("visually_hidden"));
-    // Ad her kartta görünür: görselli kart da, görselsiz yedek kart da.
+    others.forEach((name) => expect(name).toHaveClass("visually_hidden"));
+    // Görseli olmayan kategori adı kartta görünür (yedek kart).
     expect(screen.getByText("Robotik")).not.toHaveClass("visually_hidden");
     expect(container.querySelectorAll("img").length).toBeGreaterThan(0);
   });
