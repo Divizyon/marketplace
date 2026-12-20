@@ -48,6 +48,8 @@ export function SiteSearch() {
   const toggleRef = useRef<HTMLButtonElement>(null);
 
   function expandSidebarForSearch() {
+    // Mobilde kenar çubuğu daralmaz; masaüstü tercihini mobil aramada silme.
+    if (!window.matchMedia("(min-width: 681px)").matches) return;
     if (!readSidebarCollapsed()) return;
     setSidebarCollapsed(false);
     requestAnimationFrame(() => inputRef.current?.focus());
