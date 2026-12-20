@@ -28,7 +28,7 @@
   max-width: var(--page-max);
   margin: 0 auto;
   /* Alt bilgi kalktı; sayfa sonu nefes payı burada. */
-  padding: var(--space-10) var(--page-x) var(--space-16);
+  padding: var(--space-6) var(--page-x) var(--space-16);
 }
 
 @media (max-width: 680px) {

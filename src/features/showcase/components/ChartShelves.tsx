@@ -89,11 +89,18 @@ export async function ChartShelves({ searchParams }: { searchParams: SearchParam
   })).filter((list) => list.items.length > 0);
   if (lists.length === 0) return null;
   const covers = await chartCovers(lists.flatMap((list) => list.items));
+  // Aynı ürün birden çok rafta olabilir; ikon geçiş adı sayfada tekil olmalı, ilk rafta kalır.
+  const claimed = new Set<string>();
+  const shelves = lists.map(({ key, items }) => {
+    const morphIds = new Set(items.filter((product) => !claimed.has(product.id)).map((p) => p.id));
+    morphIds.forEach((id) => claimed.add(id));
+    return { key, items, morphIds };
+  });
 
   return (
     <div className={styles.shelves}>
-      {lists.map(({ key, items }) => (
-        <ChartShelf key={key} chart={key} products={items} covers={covers} />
+      {shelves.map(({ key, items, morphIds }) => (
+        <ChartShelf key={key} chart={key} products={items} covers={covers} morphIds={morphIds} />
       ))}
     </div>
   );
@@ -107,26 +114,30 @@ export function ChartShelf({
   chart,
   products,
   covers,
+  morphIds,
 }: {
   chart: ChartKey;
   products: readonly CatalogProduct[];
   covers: ReadonlyMap<string, string | null>;
+  /** İkonu ürün sayfasına dönüşecek ürünler; verilmezse hepsi. */
+  morphIds?: ReadonlySet<string>;
 }) {
   const id = `chart-shelf-${chart}`;
   const cover = (product: CatalogProduct) => covers.get(product.id) ?? null;
+  const morph = (product: CatalogProduct) => !morphIds || morphIds.has(product.id);
   let body: ReactNode;
   if (chart === "yeni") {
     body = (
       <ul className={styles.tiles}>
         {products.map((product, index) => (
           <li key={product.id} style={{ "--i": Math.min(index, 6) } as CSSProperties}>
-            <ProductTile product={product} coverUrl={cover(product)} />
+            <ProductTile product={product} coverUrl={cover(product)} morph={morph(product)} />
           </li>
         ))}
       </ul>
     );
   } else if (chart === "bakilan") {
-    body = <TopChart products={products} chart={chart} covers={covers} />;
+    body = <TopChart products={products} chart={chart} covers={covers} morphIds={morphIds} />;
   } else if (chart === "guncel") {
     body = (
       <ul className={styles.strip}>
@@ -136,7 +147,7 @@ export function ChartShelf({
               <AppIcon
                 name={product.name}
                 coverUrl={cover(product)}
-                transitionName={`icon-${product.slug}`}
+                transitionName={morph(product) ? `icon-${product.slug}` : undefined}
               />
               <span className={styles.text}>
                 <span className={styles.name}>{product.name}</span>

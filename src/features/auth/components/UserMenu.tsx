@@ -11,16 +11,16 @@ import { getAccountName } from "../queries";
 import { AccountLinks, ProfileMenu } from "./ProfileMenu";
 import styles from "./ProfileMenu.module.css";
 
-/** Kenar çubuğunun en üstündeki "Giriş yap" (ziyaretçi); daraltılmışken yalnız ikon. */
+/** Üst çubuğun sağındaki "Giriş yap" (ziyaretçi). */
 export function GuestLoginLink() {
   return (
     <Link
       href="/login"
       aria-label="Giriş yap"
-      className={buttonClass({ variant: "primary", full: true, className: styles.guest_link })}
+      className={buttonClass({ variant: "primary", className: styles.guest_link })}
     >
-      <LogIn size={18} strokeWidth={2} aria-hidden className={styles.guest_icon} />
-      <span className={styles.guest_label}>Giriş yap</span>
+      <LogIn size={18} strokeWidth={2} aria-hidden />
+      <span>Giriş yap</span>
     </Link>
   );
 }
