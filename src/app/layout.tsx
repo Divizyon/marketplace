@@ -4,6 +4,7 @@ import { CircleUserRound } from "lucide-react";
 import { Suspense } from "react";
 import { AccountAvatar } from "@/features/auth/components/AccountAvatar";
 import { UserMenu } from "@/features/auth/components/UserMenu";
+import { SIDEBAR_SCRIPT } from "@/shared/ui/sidebar";
 import { THEME_SCRIPT } from "@/shared/ui/theme";
 import { AppSidebar } from "./_components/AppSidebar";
 import { Konami } from "./_components/Konami";
@@ -48,6 +49,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="tr" className={`${manrope.variable} ${gabarito.variable}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+        <script dangerouslySetInnerHTML={{ __html: SIDEBAR_SCRIPT }} />
         <script dangerouslySetInnerHTML={{ __html: NO_TAB_SCRIPT }} />
       </head>
       <body className={styles.body}>

@@ -1,9 +1,21 @@
 "use client";
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useRef, useState, type KeyboardEvent, type SubmitEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type KeyboardEvent,
+  type SubmitEvent,
+} from "react";
 import { Button } from "@/shared/ui/Button";
 import { CloseIcon, SearchIcon } from "@/shared/ui/icons";
+import {
+  readSidebarCollapsed,
+  setSidebarCollapsed,
+  subscribeSidebarCollapsed,
+} from "@/shared/ui/sidebar";
 import { SEARCH_MAX_LENGTH, SEARCH_PARAM, normalizeSearch } from "../filters";
 import { SEARCH_SYNC_EVENT, sendSearchInput, type SearchSyncDetail } from "../search-bridge";
 import styles from "./SiteSearch.module.css";
@@ -27,8 +39,21 @@ export function SiteSearch() {
   const onShowcase = pathname === SHOWCASE_PATH;
   const [value, setValue] = useState(() => (onShowcase ? (params.get(SEARCH_PARAM) ?? "") : ""));
   const [open, setOpen] = useState(false);
+  const sidebarCollapsed = useSyncExternalStore(
+    subscribeSidebarCollapsed,
+    readSidebarCollapsed,
+    () => false,
+  );
   const inputRef = useRef<HTMLInputElement>(null);
   const toggleRef = useRef<HTMLButtonElement>(null);
+
+  function expandSidebarForSearch() {
+    // Mobilde kenar çubuğu daralmaz; masaüstü tercihini mobil aramada silme.
+    if (!window.matchMedia("(min-width: 681px)").matches) return;
+    if (!readSidebarCollapsed()) return;
+    setSidebarCollapsed(false);
+    requestAnimationFrame(() => inputRef.current?.focus());
+  }
 
   // Vitrin formu adresteki aramayı bildirir (geri tuşu, etiket kaldırma).
   useEffect(() => {
@@ -108,7 +133,10 @@ export function SiteSearch() {
           name={SEARCH_PARAM}
           value={value}
           onChange={(event) => onChange(event.target.value)}
+          onPointerDown={expandSidebarForSearch}
+          onFocus={expandSidebarForSearch}
           onKeyDown={onKeyDown}
+          title={sidebarCollapsed ? "Ara" : undefined}
           maxLength={SEARCH_MAX_LENGTH}
           autoComplete="off"
           enterKeyHint="search"

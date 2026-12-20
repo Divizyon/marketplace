@@ -151,6 +151,19 @@
 }
 
 /* Azaltılmış hareket: renk ve opaklık kalır; kayma, ölçek ve büyüme düşer. */
+@media (prefers-reduced-motion: reduce) {
+  .x,
+  .y,
+  .pill,
+  .link_icon,
+  .label,
+  .dot,
+  .hl_x,
+  .hl_y,
+  .hl_bg {
+    transition-duration: 0.01ms;
+  }
+}
 
 /* Grupların (Birimler, Keşfet, Listeler) üstündeki küçük başlık; ilk başlığın üst payı yok. */
 .group {
@@ -163,4 +176,52 @@
 }
 .group[data-first] {
   margin-top: 0;
+}
+
+/* Daraltılmış kenar çubuğu (yalnız masaüstü; ilk boyama için :root[data-sidebar] + prop). */
+.list[data-collapsed="true"] .y {
+  justify-content: center;
+  gap: 0;
+  padding: 0;
+}
+.list[data-collapsed="true"] .label {
+  display: none;
+}
+.list[data-collapsed="true"] .link[data-hovered] .link_icon {
+  transform: scale(1.12);
+}
+.list[data-collapsed="true"] .group {
+  height: 1px;
+  margin: var(--space-2) var(--space-2);
+  padding: 0;
+  overflow: hidden;
+  font-size: 0;
+  line-height: 0;
+  background: var(--color-hairline);
+}
+.list[data-collapsed="true"] .group[data-first] {
+  display: none;
+}
+
+@media (min-width: 681px) {
+  :root[data-sidebar="collapsed"] .list .y {
+    justify-content: center;
+    gap: 0;
+    padding: 0;
+  }
+  :root[data-sidebar="collapsed"] .list .label {
+    display: none;
+  }
+  :root[data-sidebar="collapsed"] .list .group {
+    height: 1px;
+    margin: var(--space-2) var(--space-2);
+    padding: 0;
+    overflow: hidden;
+    font-size: 0;
+    line-height: 0;
+    background: var(--color-hairline);
+  }
+  :root[data-sidebar="collapsed"] .list .group[data-first] {
+    display: none;
+  }
 }

@@ -1,3 +1,4 @@
+import { LogIn } from "lucide-react";
 import Link from "next/link";
 import { cookies } from "next/headers";
 import { connection } from "next/server";
@@ -38,13 +39,15 @@ export async function UserMenu({ variant = "sidebar" }: { variant?: "sidebar" | 
       <div className={styles.guest}>
         <Link
           href="/login"
+          aria-label="Giriş yap"
           className={buttonClass({
             variant: "secondary",
             full: true,
             className: styles.guest_link,
           })}
         >
-          Giriş yap
+          <LogIn size={18} strokeWidth={2} aria-hidden className={styles.guest_icon} />
+          <span className={styles.guest_label}>Giriş yap</span>
         </Link>
       </div>
     );

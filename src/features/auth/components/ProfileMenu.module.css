@@ -11,6 +11,10 @@
 .guest_link {
   font-size: var(--text-small);
 }
+.guest_icon {
+  display: none;
+  flex: none;
+}
 
 .trigger {
   display: flex;
@@ -210,4 +214,28 @@
 }
 .sheet_note {
   color: var(--color-text-muted);
+}
+
+@media (min-width: 681px) {
+  :root[data-sidebar="collapsed"] .trigger {
+    justify-content: center;
+    width: 44px;
+    min-height: 44px;
+    padding: 0;
+  }
+  :root[data-sidebar="collapsed"] .trigger_text,
+  :root[data-sidebar="collapsed"] .trigger_icon {
+    display: none;
+  }
+  :root[data-sidebar="collapsed"] .guest_link {
+    width: 44px;
+    min-height: 44px;
+    padding: 0;
+  }
+  :root[data-sidebar="collapsed"] .guest_label {
+    display: none;
+  }
+  :root[data-sidebar="collapsed"] .guest_icon {
+    display: block;
+  }
 }
