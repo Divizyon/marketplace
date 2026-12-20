@@ -62,7 +62,11 @@ function PeriodChart({ periods }: { periods: CatalogStats["periods"] }) {
   return (
     <figure className={styles.months}>
       <DataTable caption="Döneme göre ürün" head={["Dönem", "Ürün"]} rows={periods} />
-      <div className={styles.columns} style={{ "--cols": periods.length } as CSSProperties}>
+      <div
+        className={styles.columns}
+        style={{ "--cols": periods.length } as CSSProperties}
+        aria-hidden
+      >
         {periods.map((period, index) => {
           const column = (
             <>
