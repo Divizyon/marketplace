@@ -349,7 +349,7 @@ a.bar_link:active {
 .missing_summary:active {
   transform: scale(0.97);
 }
-.missing_summary[aria-disabled="true"] {
+.missing_empty {
   cursor: default;
   opacity: 0.5;
 }

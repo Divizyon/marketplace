@@ -349,12 +349,20 @@ export function computeStats(catalog: Catalog): CatalogStats {
     });
   }
 
+  // Kategori sözlüğünde olmayan (ya da kategorisiz) ürünler satırlara girmez: toplam tutsun diye gri satır.
+  const uncategorized = products.length - catalog.categories.reduce((sum, c) => sum + c.count, 0);
+  if (uncategorized > 0)
+    categories.push({ label: "Belirtilmemiş", count: uncategorized, muted: true });
+
   // Ürünün birimi kategorisinden gelir (`categories.unit`).
   const units: StatRow[] = UNITS.map(({ code, label }) => ({
     label,
     count: catalog.categories.filter((c) => c.unit === code).reduce((sum, c) => sum + c.count, 0),
     href: statHref(UNIT_PARAM, [code]),
   }));
+  // Birimi boş kategorideki ürünler hiçbir birimde sayılmaz: toplam tutsun diye gri satır.
+  const unitless = products.length - units.reduce((sum, r) => sum + r.count, 0);
+  if (unitless > 0) units.push({ label: "Belirtilmemiş", count: unitless, muted: true });
 
   const topViewed: StatRow[] = products
     .filter((p) => p.views30d > 0)

@@ -193,6 +193,14 @@ describe("computeStats kategoriler (D3, D4)", () => {
   });
   const total = (rows: { count: number }[]) => rows.reduce((sum, r) => sum + r.count, 0);
 
+  it("sözlükte olmayan kategorideki ürünler gri Belirtilmemiş satırında sayılır; toplam tutar", () => {
+    const data = make([cat("web", "Web", 3)]);
+    data.products.push(product({ name: "yetim", categoryCode: "silinmis", category: "Silinmiş" }));
+    const stats = computeStats(data);
+    expect(stats.categories.at(-1)).toEqual({ label: "Belirtilmemiş", count: 1, muted: true });
+    expect(total(stats.categories)).toBe(stats.total);
+  });
+
   it("D3: üç birimin Diğer kategorisi tek gri satırda, her zaman en altta, hepsinin koduyla süzer", () => {
     const stats = computeStats(
       make([
@@ -270,6 +278,23 @@ describe("computeStats birimler (K1)", () => {
       { label: "Yeni Medya", count: 1, href: "/?birim=yeni_medya#urunler" },
       { label: "Animasyon", count: 4, href: "/?birim=animasyon#urunler" },
     ]);
+    expect(units.reduce((sum, u) => sum + u.count, 0)).toBe(total);
+  });
+
+  it("birimi boş kategorideki ürünler gri Belirtilmemiş satırında sayılır; toplam tutar", () => {
+    const cats = [...categories, { value: "misc", label: "Misc", count: 2, unit: null }];
+    const withUnitless = {
+      ...catalog,
+      products: [
+        ...catalog.products,
+        ...[0, 1].map((i) =>
+          product({ name: `misc-${i}`, categoryCode: "misc", category: "Misc" }),
+        ),
+      ],
+      categories: cats as typeof categories,
+    };
+    const { units, total } = computeStats(withUnitless);
+    expect(units.at(-1)).toEqual({ label: "Belirtilmemiş", count: 2, muted: true });
     expect(units.reduce((sum, u) => sum + u.count, 0)).toBe(total);
   });
 

@@ -40,10 +40,9 @@ describe("StatsView · Eksik bilgiler (K3)", () => {
       "href",
       "/showcase/a",
     );
-    expect(within(card).getByText("Kapak görseli yok").closest("summary")).toHaveAttribute(
-      "aria-disabled",
-      "true",
-    );
+    // Ürünü olmayan satır açılmaz: <details>/<summary> değil, düz satır.
+    expect(within(card).getByText("Kapak görseli yok").closest("summary")).toBeNull();
+    expect(within(card).getByText("Kapak görseli yok").closest("details")).toBeNull();
   });
 });
 

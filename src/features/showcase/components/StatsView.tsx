@@ -153,7 +153,7 @@ function BarList({
           <li key={row.href ?? row.label}>
             {row.group ? (
               <details className={styles.bar_group}>
-                <summary className={`${styles.bar_row} ${styles.bar_summary}`}>
+                <summary className={`${styles.bar_row} ${styles.bar_summary}`} tabIndex={-1}>
                   <span className={styles.bar_label}>
                     {row.label}
                     <ChevronDown className={styles.bar_chevron} size={14} aria-hidden />
@@ -195,22 +195,26 @@ function MissingInfoCard({ missing }: { missing: Result<MissingRow[]> }) {
         <ul role="list" className={styles.missing}>
           {missing.data.map((row) => (
             <li key={row.key}>
-              <details className={styles.missing_item}>
-                <summary
-                  className={styles.missing_summary}
-                  aria-disabled={row.products.length === 0}
-                >
+              {row.products.length === 0 ? (
+                <div className={`${styles.missing_summary} ${styles.missing_empty}`}>
                   <span>{row.label}</span>
-                  <span className={styles.bar_value}>{row.products.length}</span>
-                </summary>
-                <ul role="list" className={styles.missing_products}>
-                  {row.products.map((product) => (
-                    <li key={product.slug}>
-                      <Link href={`/showcase/${product.slug}`}>{product.name}</Link>
-                    </li>
-                  ))}
-                </ul>
-              </details>
+                  <span className={styles.bar_value}>0</span>
+                </div>
+              ) : (
+                <details className={styles.missing_item}>
+                  <summary className={styles.missing_summary}>
+                    <span>{row.label}</span>
+                    <span className={styles.bar_value}>{row.products.length}</span>
+                  </summary>
+                  <ul role="list" className={styles.missing_products}>
+                    {row.products.map((product) => (
+                      <li key={product.slug}>
+                        <Link href={`/showcase/${product.slug}`}>{product.name}</Link>
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              )}
             </li>
           ))}
         </ul>

@@ -66,8 +66,12 @@ export async function loadMissingInfo(): Promise<Result<MissingRow[]> | null> {
     db.from("public_product_images").select("product_id").eq("kind", "cover").limit(ROW_LIMIT),
     listUnitCategories(),
   ]);
-  if (products.error || covers.error) {
-    console.error("[showcase] loadMissingInfo:", (products.error ?? covers.error)?.message);
+  // Kategori listesi okunamazsa "Diğer" satırı sessizce 0 göstermesin.
+  if (products.error || covers.error || !categories.ok) {
+    console.error(
+      "[showcase] loadMissingInfo:",
+      (products.error ?? covers.error)?.message ?? "kategori listesi okunamadı",
+    );
     return fail("Eksik bilgiler şu an yüklenemiyor.");
   }
 
@@ -78,9 +82,7 @@ export async function loadMissingInfo(): Promise<Result<MissingRow[]> | null> {
     (covers.data ?? []).flatMap((c) => (c.product_id ? [c.product_id] : [])),
   );
   const otherCodes = new Set(
-    (categories.ok ? categories.data : [])
-      .filter((c) => c.label === OTHER_CATEGORY_LABEL)
-      .map((c) => c.code),
+    categories.data.filter((c) => c.label === OTHER_CATEGORY_LABEL).map((c) => c.code),
   );
   return ok(computeMissingInfo(rows, coverIds, otherCodes));
 }
