@@ -7,7 +7,7 @@ import { fail, ok, type Result } from "@/shared/result";
 import { listUnitCategories, unitCategoryCodes } from "@/shared/units/server";
 import type { UnitCode } from "@/shared/units/units";
 import { listLikeCounts } from "./likes";
-import { periodHref } from "./periods";
+import { PRODUCTS_ANCHOR } from "@/shared/ui/category-href";
 import { listPublicCoverUrls } from "./queries";
 import type { ShowcaseProduct } from "./types";
 
@@ -258,14 +258,21 @@ export function topCategoryCode(catalog: Catalog, value: string | undefined): st
 /** Bir çubuk ya da sütun: `href` varsa vitrinin o süzgeçle açılan adresi; `muted` gri satır. */
 export type StatRow = { label: string; count: number; href?: string; muted?: boolean };
 
+/** Vitrini mevcut süzgeç parametreleriyle (`category`, `maturity`, `period`, `birim`) açan adres. */
+function statHref(param: string, values: readonly string[]): string {
+  const q = new URLSearchParams();
+  for (const value of values) q.append(param, value);
+  return `/?${q}#${PRODUCTS_ANCHOR}`;
+}
+
 export type CatalogStats = {
   total: number;
   teams: number;
   activeCategories: number;
   inCollections: number;
   periods: StatRow[];
-  categories: { label: string; count: number }[];
-  maturity: { label: string; count: number }[];
+  categories: StatRow[];
+  maturity: StatRow[];
 };
 
 export function computeStats(catalog: Catalog): CatalogStats {
@@ -281,13 +288,18 @@ export function computeStats(catalog: Catalog): CatalogStats {
   }
   const periods: StatRow[] = catalog.periods
     .filter((d) => perPeriod.has(d.id))
-    .map((d) => ({ label: d.name, count: perPeriod.get(d.id) ?? 0, href: periodHref(d.id) }));
+    .map((d) => ({
+      label: d.name,
+      count: perPeriod.get(d.id) ?? 0,
+      href: statHref("period", [d.id]),
+    }));
   if (unassigned > 0)
     periods.push({ label: "Dönemi belirtilmemiş", count: unassigned, muted: true });
 
-  const maturity = (Object.keys(MATURITY_LABELS) as Maturity[]).map((key) => ({
+  const maturity: StatRow[] = (Object.keys(MATURITY_LABELS) as Maturity[]).map((key) => ({
     label: MATURITY_LABELS[key],
     count: products.filter((p) => p.maturity === key).length,
+    href: statHref("maturity", [key]),
   }));
 
   return {
@@ -299,7 +311,7 @@ export function computeStats(catalog: Catalog): CatalogStats {
     categories: catalog.categories
       .filter((c) => c.count > 0)
       .sort((a, b) => b.count - a.count)
-      .map(({ label, count }) => ({ label, count })),
+      .map(({ value, label, count }) => ({ label, count, href: statHref("category", [value]) })),
     maturity,
   };
 }

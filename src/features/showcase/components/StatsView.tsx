@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { CSSProperties } from "react";
 import type { Result } from "@/shared/result";
-import type { CatalogStats } from "../catalog";
+import type { CatalogStats, StatRow } from "../catalog";
 import type { MissingRow } from "../missing-info";
 import styles from "./StatsView.module.css";
 
@@ -32,7 +32,7 @@ function DataTable({
 }: {
   caption: string;
   head: [string, string];
-  rows: readonly { label: string; count: number }[];
+  rows: readonly StatRow[];
 }) {
   return (
     <table className="visually_hidden">
@@ -46,7 +46,7 @@ function DataTable({
       <tbody>
         {rows.map((row) => (
           <tr key={row.label}>
-            <th scope="row">{row.label}</th>
+            <th scope="row">{row.href ? <Link href={row.href}>{row.label}</Link> : row.label}</th>
             <td>{row.count}</td>
           </tr>
         ))}
@@ -77,11 +77,17 @@ function PeriodChart({ periods }: { periods: CatalogStats["periods"] }) {
           );
           const style = { "--i": index, "--h": period.count / max } as CSSProperties;
           return period.href ? (
-            <Link key={period.label} href={period.href} className={styles.column} style={style}>
+            <Link
+              key={period.label}
+              href={period.href}
+              className={styles.column}
+              style={style}
+              tabIndex={-1}
+            >
               {column}
             </Link>
           ) : (
-            <div key={period.label} className={styles.column} style={style} aria-hidden>
+            <div key={period.label} className={styles.column} style={style}>
               {column}
             </div>
           );
@@ -99,26 +105,46 @@ function BarList({
 }: {
   caption: string;
   head: [string, string];
-  rows: readonly { label: string; count: number }[];
+  rows: readonly StatRow[];
 }) {
   const max = Math.max(1, ...rows.map((r) => r.count));
   return (
     <>
       <DataTable caption={caption} head={head} rows={rows} />
       <ul className={styles.bars} aria-hidden>
-        {rows.map((row, index) => (
-          <li
-            key={row.label}
-            className={styles.bar_row}
-            style={{ "--i": Math.min(index, 10), "--w": row.count / max } as CSSProperties}
-          >
-            <span className={styles.bar_label}>{row.label}</span>
-            <span className={styles.bar_track}>
-              <span className={styles.bar} data-zero={row.count === 0 ? "" : undefined} />
-            </span>
-            <span className={styles.bar_value}>{row.count}</span>
-          </li>
-        ))}
+        {rows.map((row, index) => {
+          const style = { "--i": Math.min(index, 10), "--w": row.count / max } as CSSProperties;
+          const content = (
+            <>
+              <span className={styles.bar_label}>{row.label}</span>
+              <span className={styles.bar_track}>
+                <span
+                  className={styles.bar}
+                  data-zero={row.count === 0 ? "" : undefined}
+                  data-muted={row.muted ? "" : undefined}
+                />
+              </span>
+              <span className={styles.bar_value}>{row.count}</span>
+            </>
+          );
+          return (
+            <li key={row.label}>
+              {row.href ? (
+                <Link
+                  href={row.href}
+                  className={`${styles.bar_row} ${styles.bar_link}`}
+                  style={style}
+                >
+                  {content}
+                </Link>
+              ) : (
+                <div className={styles.bar_row} style={style}>
+                  {content}
+                </div>
+              )}
+            </li>
+          );
+        })}
       </ul>
     </>
   );

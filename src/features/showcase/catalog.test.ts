@@ -160,6 +160,11 @@ describe("computeStats", () => {
     ]);
   });
 
+  it("K2: kategori ve olgunluk satırları vitrinin mevcut süzgeç adreslerine bağlanır", () => {
+    expect(stats.categories[0].href).toBe("/?category=saglik#urunler");
+    expect(stats.maturity.find((m) => m.label === "Demo")?.href).toBe("/?maturity=demo#urunler");
+  });
+
   it("olgunluk dağılımı her olgunluğu (sıfır olsa da) sayar", () => {
     const counts = Object.fromEntries(stats.maturity.map((m) => [m.label, m.count]));
     expect(Object.values(counts).reduce((a, b) => a + b, 0)).toBe(4);

@@ -48,9 +48,12 @@ describe("StatsView · Eksik bilgiler (K3)", () => {
 describe("StatsView · Döneme göre (D1)", () => {
   it("dönem sütunları çizilir; dönemli sütun vitrin süzgecine bağlanır, dönemsiz bağlanmaz", () => {
     render(<StatsView stats={stats} />);
-    const link = screen.getByRole("link", { name: /2025 Güz/ });
-    expect(link).toHaveAttribute("href", "/?period=p1#urunler");
-    expect(screen.queryByRole("link", { name: /Dönemi belirtilmemiş/ })).not.toBeInTheDocument();
+    const links = screen.getAllByRole("link", { name: /2025 Güz/, hidden: true });
+    expect(links.length).toBeGreaterThan(0);
+    for (const link of links) expect(link).toHaveAttribute("href", "/?period=p1#urunler");
+    expect(
+      screen.queryByRole("link", { name: /Dönemi belirtilmemiş/, hidden: true }),
+    ).not.toBeInTheDocument();
     expect(screen.queryByText(/Son \d+ ay/)).not.toBeInTheDocument();
   });
 });
