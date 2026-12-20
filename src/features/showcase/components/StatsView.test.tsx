@@ -13,7 +13,7 @@ const stats: CatalogStats = {
   inCollections: 0,
   periods: [
     { label: "2025 Güz", count: 2, href: "/?period=p1#urunler" },
-    { label: "Dönemi belirtilmemiş", count: 1, muted: true },
+    { label: "Dönemsiz", count: 1, muted: true },
   ],
   categories: [{ label: "Web", count: 3 }],
   maturity: [{ label: "Demo", count: 3 }],
@@ -54,7 +54,7 @@ describe("StatsView · Döneme göre (D1)", () => {
     expect(links.length).toBeGreaterThan(0);
     for (const link of links) expect(link).toHaveAttribute("href", "/?period=p1#urunler");
     expect(
-      screen.queryByRole("link", { name: /Dönemi belirtilmemiş/, hidden: true }),
+      screen.queryByRole("link", { name: /Dönemsiz/, hidden: true }),
     ).not.toBeInTheDocument();
     expect(screen.queryByText(/Son \d+ ay/)).not.toBeInTheDocument();
   });

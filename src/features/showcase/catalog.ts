@@ -158,7 +158,7 @@ export const loadCatalog = cache(async (): Promise<Result<Catalog>> => {
       unit: c.unit,
       isActive: c.isActive,
     })),
-    // Dönem listesi okunamazsa (hata loglanır) ürünler "Dönemi belirtilmemiş" altında kalır.
+    // Dönem listesi okunamazsa (hata loglanır) ürünler "Dönemsiz" altında kalır.
     periods: periods.ok ? periods.data.map(({ id, name }) => ({ id, name })) : [],
   });
 });
@@ -307,7 +307,7 @@ export function computeStats(catalog: Catalog): CatalogStats {
       href: statHref("period", [d.id]),
     }));
   if (unassigned > 0)
-    periods.push({ label: "Dönemi belirtilmemiş", count: unassigned, muted: true });
+    periods.push({ label: "Dönemsiz", count: unassigned, muted: true });
 
   const maturity: StatRow[] = (Object.keys(MATURITY_LABELS) as Maturity[]).map((key) => ({
     label: MATURITY_LABELS[key],

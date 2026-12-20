@@ -148,7 +148,7 @@ describe("computeStats", () => {
     expect(stats.periods).toEqual([
       { label: "2025 Güz", count: 2, href: "/?period=p-guz#urunler" },
       { label: "2025 Bahar", count: 1, href: "/?period=p-bahar#urunler" },
-      { label: "Dönemi belirtilmemiş", count: 2, muted: true },
+      { label: "Dönemsiz", count: 2, muted: true },
     ]);
     expect(stats.periods.reduce((sum, row) => sum + row.count, 0)).toBe(stats.total);
   });
