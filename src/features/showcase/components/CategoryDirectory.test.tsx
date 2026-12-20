@@ -7,7 +7,7 @@ const CATEGORIES = [
   { value: "other", label: "Diğer", count: 0, unit: "yazilim" },
   { value: "video", label: "Video", count: 1, unit: "yeni_medya" },
   { value: "new_media_other", label: "Diğer", count: 0, unit: "yeni_medya" },
-  { value: "animation_2d", label: "2D animasyon", count: 0, unit: "animasyon" },
+  { value: "animation_2d", label: "Robotik", count: 0, unit: "animasyon" },
 ];
 
 describe("CategoryDirectory (T-145)", () => {
@@ -39,7 +39,7 @@ describe("CategoryDirectory (T-145)", () => {
     expect(others).toHaveLength(2);
     others.forEach((name) => expect(name).toHaveClass("visually_hidden"));
     // Görseli olmayan kategori adı kartta görünür (yedek kart).
-    expect(screen.getByText("2D animasyon")).not.toHaveClass("visually_hidden");
+    expect(screen.getByText("Robotik")).not.toHaveClass("visually_hidden");
     expect(container.querySelectorAll("img").length).toBeGreaterThan(0);
   });
 
