@@ -163,7 +163,7 @@ describe("ReviewPreview", () => {
       "src",
       "https://signed.example/cover.webp",
     );
-    expect(within(detail).queryByRole("heading", { name: "Ürün ekibi" })).toBeNull();
+    expect(within(detail).queryByRole("heading", { name: "Geliştiren ekip" })).toBeNull();
     expect(within(detail).queryByText("Değişti")).toBeNull();
   });
 

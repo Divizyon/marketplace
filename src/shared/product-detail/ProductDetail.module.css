@@ -128,9 +128,9 @@
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: minmax(120px, 1fr);
-  margin: 0 0 var(--space-4);
-  padding: var(--space-4) 0;
-  border-top: 1px solid var(--color-hairline);
+  /* Üstteki bölümün alt çizgisi şeridin üst çizgisidir. */
+  margin: 0;
+  padding: var(--space-6) 0;
   border-bottom: 1px solid var(--color-hairline);
   list-style: none;
   overflow-x: auto;
@@ -242,6 +242,17 @@
 }
 
 /* ---------- Ekip ---------- */
+/* Başın hemen altındaki ilk bölüm: başla arasına kıl çizgisi. */
+.team_section {
+  border-top: 1px solid var(--color-hairline);
+}
+
+.team_name {
+  font-family: var(--font-display);
+  font-size: var(--text-h3);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
 .members {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
@@ -433,8 +444,8 @@
     width: 100%;
   }
   .facts {
-    margin: 0 calc(-1 * var(--page-x)) var(--space-2);
-    padding: var(--space-3) var(--page-x);
+    margin: 0 calc(-1 * var(--page-x));
+    padding: var(--space-4) var(--page-x);
     grid-auto-columns: minmax(108px, max-content);
   }
   .section {
