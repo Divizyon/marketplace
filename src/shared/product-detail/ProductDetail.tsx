@@ -112,6 +112,11 @@ export type ProductDetailProps = {
   actions?: ReactNode;
   /** Ürün ikonu için kapak adresi (vitrin kartındaki ikonla aynı görünür). */
   icon_url?: string | null;
+  /**
+   * Başın üstünde tam genişlik çizilen kapak (T-147): ikonla aynı görseldir, 16:9 gösterilir.
+   * Verilmezse ya da boşsa banner hiç çizilmez, yer tutucu bırakılmaz.
+   */
+  cover_url?: string | null;
   /** İkonun listedeki ikondan dönüşmesi için ortak geçiş adı (`icon-<slug>`). */
   icon_transition_name?: string;
   /** Ad altındaki satır (ör. "Geliştiren ekip"). */
@@ -232,6 +237,7 @@ export function ProductDetail({
   highlightedFields,
   actions,
   icon_url,
+  cover_url,
   icon_transition_name,
   byline,
   likes,
@@ -251,6 +257,11 @@ export function ProductDetail({
 
   return (
     <article className={styles.detail}>
+      {cover_url ? (
+        // Kapak süsleyicidir; ürün adı başta zaten yazılı (alt="" bilinçli).
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={cover_url} alt="" className={styles.cover} />
+      ) : null}
       <header className={styles.hero}>
         <AppIcon
           name={product.name}

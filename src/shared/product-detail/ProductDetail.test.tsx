@@ -24,6 +24,25 @@ describe("ProductDetail", () => {
     expect(screen.queryByText("Arşiv")).not.toBeInTheDocument();
   });
 
+  // Banner, makalenin doğrudan çocuğu olan tek görseldir (ikon başın içindedir).
+  const banner = (container: HTMLElement) => container.querySelector("article > img");
+
+  it("kapak verilince başın üstünde süsleyici banner çizer (T-147)", () => {
+    const { container } = render(
+      <ProductDetail product={base} cover_url="https://example.test/kapak.jpg" />,
+    );
+    const img = banner(container);
+    expect(img).toHaveAttribute("src", "https://example.test/kapak.jpg");
+    expect(img).toHaveAttribute("alt", "");
+    expect(img?.nextElementSibling?.tagName).toBe("HEADER");
+  });
+
+  it("kapak yoksa banner ve yer tutucu çizmez (T-147)", () => {
+    const { container } = render(<ProductDetail product={base} cover_url={null} />);
+    expect(banner(container)).toBeNull();
+    expect(container.querySelector("article")?.firstElementChild?.tagName).toBe("HEADER");
+  });
+
   it("açıklamadaki HTML'i çalıştırmaz, düz metin gösterir", () => {
     const { container } = render(<ProductDetail product={base} />);
     expect(container.querySelector("script")).toBeNull();
