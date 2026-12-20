@@ -5,7 +5,8 @@
  *   node --env-file=.env.local scripts/t135/donem-yayin.mjs --yayinla       # zorunlu alanları tam taslakları yayımlar
  *   node --env-file=.env.local scripts/t135/donem-yayin.mjs --donem-olustur "Ad,2025-09-01,2025-12-31"
  *     # yeni dönem açar (adı ve tarihleri Program Ekibi belirler; çakışan dönem açılamaz)
- * Dolu dönemi değiştirmez. Yayımlama yalnız geçmiş dönem taslağında ve zorunlu alanlar tamsa yapılır.
+ * Dolu dönemi değiştirmez. Yayımlama yalnız geçmiş dönem taslağında, zorunlu alanlar tam ve tam 1 kapak varsa yapılır.
+ * Yayında olup kapağı olmayan ürünler raporda ayrıca listelenir (çıkış kodu 1).
  * Sayfa adresine (t135-…) dokunulmaz.
  */
 import { readFile, writeFile } from "node:fs/promises";
@@ -76,8 +77,19 @@ const periodFor = (date) => periods.find((p) => p.starts_on <= date && date <= p
 const REQUIRED = ["name", "summary", "description", "category", "platform", "source", "slug", "period_id", "team_id"];
 const missing = (p) => REQUIRED.filter((k) => !String(p[k] ?? "").trim());
 
+// QA (T-135, 20 Ara): normal gönderim akışı tam 1 kapak ister; geçmiş ürün yayın fonksiyonu
+// kapağa bakmadığı için kapak denetimi burada yapılır. Kapaksız ürün yayımlanmaz.
+const hasCover = async (productId) => {
+  const rows = check(
+    await db.from("product_images").select("kind").eq("product_id", productId).eq("kind", "cover"),
+    "kapak listesi",
+  );
+  return rows.length === 1;
+};
+
 let periodSet = 0;
 let published = 0;
+const coverless = [];
 const noPeriod = new Set();
 
 for (const [key, id] of Object.entries(ledger.products)) {
@@ -122,8 +134,14 @@ for (const [key, id] of Object.entries(ledger.products)) {
     }
 
     const eksik = missing(p);
+    const covered = await hasCover(p.id);
+    if (!covered) eksik.push("kapak");
     if (p.status === "published") {
       note.push("zaten yayında");
+      if (!covered) {
+        coverless.push(p.name);
+        note.push("UYARI: yayında ama kapaksız; kapak eklenmeli (gorsel-yukle.mjs) ya da Program Ekibi yayından kaldırmalı");
+      }
     } else if (p.status !== "draft" && p.status !== "unpublished") {
       note.push(`durum ${p.status}, dokunulmadı`);
     } else if (eksik.length > 0) {
@@ -156,10 +174,13 @@ const report = [
   "## Mevcut dönemler",
   ...periods.map((p) => `- ${p.name}: ${p.starts_on} – ${p.ends_on} (${p.product_count} ürün)`),
   noPeriod.size ? `\nDönemi olmayan etkinlik tarihleri: ${[...noPeriod].join(", ")}` : "",
+  coverless.length
+    ? `\n## Yayında ama kapaksız (${coverless.length})\n${coverless.map((n) => `- ${n}`).join("\n")}\nKapak eklenmeli (gorsel-yukle.mjs) ya da Program Ekibi yayından kaldırmalı (T-135 QA).`
+    : "",
   "",
   "## Ürünler",
   ...lines.map((l) => `- ${l}`),
 ].join("\n");
 await writeFile(path.join(DIR, "veri", "donem-rapor.md"), `${report}\n`);
 console.log(report);
-if (lines.some((l) => l.includes("HATA"))) process.exitCode = 1;
+if (lines.some((l) => l.includes("HATA")) || coverless.length) process.exitCode = 1;
