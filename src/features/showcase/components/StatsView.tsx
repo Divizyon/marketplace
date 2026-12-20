@@ -240,7 +240,7 @@ export function StatsView({
 
   const facts = [
     { label: "Toplam ürün", value: stats.total, sub: "vitrinde yayında" },
-    { label: "Ekip", value: stats.teams, sub: "ürün çıkardı" },
+    { label: "Ürün çıkaran ekip", value: stats.teams, sub: "kişi değil, ekip sayısı" },
     { label: "Kategori", value: stats.activeCategories, sub: "en az bir ürünle" },
     { label: "Koleksiyonlarda", value: stats.inCollections, sub: "ürün yer alıyor" },
   ];

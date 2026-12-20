@@ -78,3 +78,11 @@ describe("StatsView · +N kategori (D4)", () => {
     expect(container.querySelectorAll("details a")).toHaveLength(2);
   });
 });
+
+describe("StatsView · Ekip etiketi (D5)", () => {
+  it("sayının ekip sayısı olduğunu, kişi sayısı olmadığını açıkça yazar", () => {
+    render(<StatsView stats={stats} />);
+    expect(screen.getByText("Ürün çıkaran ekip")).toBeInTheDocument();
+    expect(screen.getByText("kişi değil, ekip sayısı")).toBeInTheDocument();
+  });
+});
