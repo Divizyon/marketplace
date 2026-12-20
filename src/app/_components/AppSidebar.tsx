@@ -10,6 +10,7 @@ import { AddProductLink } from "./AddProductLink";
 import styles from "./AppSidebar.module.css";
 import { HideOnScroll } from "./HideOnScroll";
 import { isSignedIn } from "./session";
+import { SidebarToggle } from "./SidebarToggle";
 
 /**
  * "Marketplace" yazısı + küçük "by Divizyon": marka dosyasındaki iki sürümden tema uygun olanı
@@ -72,12 +73,15 @@ export function AppSidebar() {
     <aside className={styles.sidebar}>
       <HideOnScroll />
       <div className={styles.top}>
-        <BrandLockup />
+        <div className={styles.header}>
+          <BrandLockup />
+          <SidebarToggle />
+        </div>
         <Suspense fallback={<SiteSearchFallback />}>
           <SiteSearch />
         </Suspense>
       </div>
-      <nav aria-label="Ana menü" className={styles.nav}>
+      <nav id="app-sidebar-nav" aria-label="Ana menü" className={styles.nav}>
         <Suspense fallback={<SidebarNavFallback />}>
           <SidebarNavForSession />
         </Suspense>

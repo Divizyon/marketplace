@@ -26,6 +26,42 @@
   gap: var(--space-4);
 }
 
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: 44px;
+}
+
+.toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast) var(--ease),
+    color var(--duration-fast) var(--ease),
+    transform var(--duration-fast) var(--ease);
+}
+@media (hover: hover) and (pointer: fine) {
+  .toggle:hover {
+    background: var(--color-pressed);
+    color: var(--color-text);
+  }
+}
+.toggle:active {
+  transform: scale(0.97);
+}
+
 .lockup {
   display: flex;
   align-items: center;
@@ -71,12 +107,42 @@
    * durumları değişince yer değiştirir. Koşula bağlıyken butonla Vitrin'den çıkışta koşul ve konum
    * aynı karede değişip öğeler zıplıyordu.
    */
-  :is(.top > :not(.lockup), .nav) {
+  :is(.top > :not(.header), .nav) {
     transition: transform var(--duration-base) var(--ease);
   }
-  :root:has([data-hero-brand="visible"], [data-hero-brand="undocking"])
-    :is(.top > :not(.lockup), .nav) {
+  :root:not([data-sidebar="collapsed"]):has(
+      [data-hero-brand="visible"],
+      [data-hero-brand="undocking"]
+    )
+    :is(.top > :not(.header), .nav) {
     transform: translateY(calc(-44px - var(--space-4)));
+  }
+
+  /* Daraltılmış masaüstü kenar çubuğu (T-158). */
+  :root[data-sidebar="collapsed"] .sidebar {
+    padding: var(--space-5) var(--space-3) var(--space-4);
+  }
+  :root[data-sidebar="collapsed"] .header {
+    justify-content: center;
+  }
+  :root[data-sidebar="collapsed"] .lockup {
+    display: none;
+  }
+  :root[data-sidebar="collapsed"] .account {
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+  :root[data-sidebar="collapsed"] .account > :last-child {
+    flex: none;
+  }
+  :root[data-sidebar="collapsed"] .add_link {
+    width: 44px;
+    min-height: 44px;
+    margin: 0 auto;
+    padding: 0;
+  }
+  :root[data-sidebar="collapsed"] .add_label {
+    display: none;
   }
 }
 .lockup:active {
@@ -177,6 +243,12 @@
     align-items: center;
     justify-content: space-between;
     width: 100%;
+  }
+  .header {
+    display: contents;
+  }
+  .toggle {
+    display: none;
   }
   .lockup {
     padding: 0;

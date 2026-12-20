@@ -60,6 +60,7 @@
   --page-max: 1180px;
   --page-x: clamp(20px, 3.5vw, 48px);
   --sidebar-w: 256px;
+  --sidebar-w-collapsed: 72px;
   --tabbar-h: 64px;
 
   /* şekil: hiyerarşiye göre yarıçap */
@@ -155,6 +156,11 @@
 }
 
 /* ---------- Mobil (tek kırılma noktası: 680px) ---------- */
+@media (min-width: 681px) {
+  :root[data-sidebar="collapsed"] {
+    --sidebar-w: var(--sidebar-w-collapsed);
+  }
+}
 @media (max-width: 680px) {
   :root {
     --text-hero: 34px;
