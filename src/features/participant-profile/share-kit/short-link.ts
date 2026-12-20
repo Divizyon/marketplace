@@ -14,8 +14,8 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{
 
 /**
  * `/p/<kod>` kısa bağlantısını `marketplace.public_profiles` üzerinden çözer (T-116 · AC-7.2.4-03).
- * Kapalı profil (`is_public = false`), pasif hesap (`ortak.users.is_active = false`) ve geçersiz/bilinmeyen
- * kod için `ok(null)` döner (route 404 verir).
+ * Profil sayfası olmayan kişi (vitrine açık ürünü yok), pasif hesap (`ortak.users.is_active = false`) ve
+ * geçersiz/bilinmeyen kod için `ok(null)` döner (route 404 verir).
  */
 export async function resolveProfileShortCode(rawCode: string): Promise<Result<string | null>> {
   const code = normalizeProfileShortCode(rawCode);

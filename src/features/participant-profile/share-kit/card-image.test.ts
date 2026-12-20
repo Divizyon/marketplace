@@ -19,7 +19,7 @@ vi.mock("./short-link", () => ({
   resolveSiteOrigin: (...args: unknown[]) => mocks.resolveSiteOrigin(...args),
 }));
 
-import { profileCardResponse } from "./card-image";
+import { computeProfileCardLayout, profileCardResponse } from "./card-image";
 
 const DATA: ProfileCardData = {
   user_id: "00000000-0000-4000-8000-000000000001",
@@ -30,6 +30,79 @@ const DATA: ProfileCardData = {
   featured_count: 2,
   short_code: "ABCD2345",
 };
+
+const SEED_DATA: ProfileCardData = {
+  ...DATA,
+  name: "Seed Katılımcı",
+  surname: "03",
+};
+
+const LONG_PREVIEW_ORIGIN =
+  "https://marketplace-git-feature-cu-z8r3febr38-divizyon-preview.vercel.app";
+
+async function countDarkPixels(
+  png: Buffer,
+  region: { left: number; top: number; width: number; height: number },
+): Promise<number> {
+  const { data, info } = await sharp(png)
+    .extract(region)
+    .ensureAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+
+  let dark = 0;
+  for (let i = 0; i < data.length; i += info.channels) {
+    if (data[i] < 120 && data[i + 1] < 120 && data[i + 2] < 120) dark += 1;
+  }
+  return dark;
+}
+
+describe("computeProfileCardLayout", () => {
+  it("keeps QR, padding and text columns within 1080x1080 square card bounds", () => {
+    const layout = computeProfileCardLayout("square", "Seed Katılımcı 03");
+    expect(layout.padding * 2 + layout.qrBoxWidth).toBe(layout.width);
+    expect(
+      layout.qrBoxBorder * 2 +
+        layout.qrBoxPadding * 2 +
+        layout.qrLabelMaxWidth +
+        layout.qrBoxGap +
+        layout.qrSize,
+    ).toBe(layout.qrBoxWidth);
+    expect(layout.avatarSize + layout.profileGap + layout.nameMaxWidth).toBe(layout.innerWidth);
+    expect(layout.qrLabelMaxWidth).toBeGreaterThan(0);
+    expect(layout.nameMaxWidth).toBeGreaterThan(0);
+  });
+
+  it("keeps QR box, left column and padding within 1200x630 landscape card bounds", () => {
+    const layout = computeProfileCardLayout("landscape", "Seed Katılımcı 03");
+    expect(
+      layout.accentBorder +
+        layout.padding * 2 +
+        layout.leftColumnWidth +
+        layout.mainGap +
+        layout.qrBoxWidth,
+    ).toBe(layout.width);
+    expect(layout.qrBoxWidth).toBe(
+      layout.qrSize + layout.qrBoxPadding * 2 + layout.qrBoxBorder * 2,
+    );
+    expect(layout.avatarSize + layout.profileGap + layout.nameMaxWidth).toBe(
+      layout.leftColumnWidth,
+    );
+    expect(layout.nameMaxWidth).toBeGreaterThan(500);
+  });
+
+  it("scales name font size down for longer names so full name fits without clipping", () => {
+    const shortName = computeProfileCardLayout("landscape", "Ayşe Yılmaz");
+    const seedName = computeProfileCardLayout("landscape", "Seed Katılımcı 03");
+    const veryLongName = computeProfileCardLayout(
+      "landscape",
+      "Seed Katılımcı Uzun İsim ve Soyisim 03",
+    );
+
+    expect(seedName.nameFontSize).toBeLessThan(shortName.nameFontSize);
+    expect(veryLongName.nameFontSize).toBeLessThan(seedName.nameFontSize);
+  });
+});
 
 describe("profileCardResponse (T-116 · AC-7.2.4-01..03)", () => {
   beforeEach(() => {
@@ -55,6 +128,72 @@ describe("profileCardResponse (T-116 · AC-7.2.4-01..03)", () => {
 
     const meta = await sharp(await response.arrayBuffer()).metadata();
     expect(meta).toMatchObject({ format: "png", width: 1200, height: 630 });
+  }, 30_000);
+
+  it("keeps QR completely inside 1080x1080 card padding even with a long preview URL", async () => {
+    mocks.getProfileCardData.mockResolvedValueOnce(ok(SEED_DATA));
+    mocks.resolveSiteOrigin.mockResolvedValueOnce(LONG_PREVIEW_ORIGIN);
+
+    const response = await profileCardResponse(SEED_DATA.user_id, "square");
+    expect(response.status).toBe(200);
+
+    const png = Buffer.from(await response.arrayBuffer());
+    const layout = computeProfileCardLayout("square", `${SEED_DATA.name} ${SEED_DATA.surname}`);
+
+    const rightMarginDark = await countDarkPixels(png, {
+      left: layout.width - layout.padding + 8,
+      top: 700,
+      width: layout.padding - 8,
+      height: 320,
+    });
+    expect(rightMarginDark).toBe(0);
+
+    const qrLeft =
+      layout.width - layout.padding - layout.qrBoxBorder - layout.qrBoxPadding - layout.qrSize;
+    const qrTop =
+      layout.height - layout.padding - layout.qrBoxBorder - layout.qrBoxPadding - layout.qrSize;
+    const qrDark = await countDarkPixels(png, {
+      left: qrLeft,
+      top: qrTop,
+      width: layout.qrSize,
+      height: layout.qrSize,
+    });
+    expect(qrDark).toBeGreaterThan(1000);
+  }, 30_000);
+
+  it("keeps QR inside bounds and renders long names cleanly on 1200x630 card", async () => {
+    mocks.getProfileCardData.mockResolvedValueOnce(
+      ok({
+        ...SEED_DATA,
+        name: "Seed Katılımcı Uzun İsim",
+        surname: "03",
+      }),
+    );
+    mocks.resolveSiteOrigin.mockResolvedValueOnce(LONG_PREVIEW_ORIGIN);
+
+    const response = await profileCardResponse(SEED_DATA.user_id, "landscape");
+    expect(response.status).toBe(200);
+
+    const png = Buffer.from(await response.arrayBuffer());
+    const layout = computeProfileCardLayout("landscape", "Seed Katılımcı Uzun İsim 03");
+
+    const rightMarginDark = await countDarkPixels(png, {
+      left: layout.width - layout.padding + 8,
+      top: layout.padding,
+      width: layout.padding - 8,
+      height: layout.height - layout.padding * 2,
+    });
+    expect(rightMarginDark).toBe(0);
+
+    const qrLeft =
+      layout.width - layout.padding - layout.qrBoxBorder - layout.qrBoxPadding - layout.qrSize;
+    const qrDark = await countDarkPixels(png, {
+      left: qrLeft,
+      top: 120,
+      width: layout.qrSize,
+      height: 300,
+    });
+    expect(qrDark).toBeGreaterThan(1000);
   }, 30_000);
 
   it("returns 400 on unsupported size", async () => {

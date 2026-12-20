@@ -1,16 +1,3 @@
-export type ProfileVisibilityParseResult = { ok: true; is_public: boolean } | { ok: false };
-
-/**
- * "Profilim herkese açık olsun" gönderiminin çalışma anı doğrulaması (T-109 · AC-7.2.1-01).
- * Yalnızca `"true"` ve `"false"` kabul edilir; başka her değer reddedilir.
- */
-export function parseProfileVisibility(form_data: FormData): ProfileVisibilityParseResult {
-  const raw = form_data.get("is_public");
-  if (raw === "true") return { ok: true, is_public: true };
-  if (raw === "false") return { ok: true, is_public: false };
-  return { ok: false };
-}
-
 /** Bölüm bazında Göster/Gizle ayarları (T-110 · AC-7.2.2-01); `marketplace.profiles` kolon adları. */
 export const PROFILE_SECTIONS = [
   "show_photo",
@@ -37,7 +24,7 @@ function isProfileSection(value: unknown): value is ProfileSection {
 
 /**
  * Tek bir bölümün Göster/Gizle gönderimi. Bölüm adı yalnız sabit listeden kabul edilir; böylece
- * istemci `is_public` gibi başka bir kolonu bu yoldan değiştiremez.
+ * istemci başka bir kolonu bu yoldan değiştiremez.
  */
 export function parseProfileSection(form_data: FormData): ProfileSectionParseResult {
   const section = form_data.get("section");
@@ -47,19 +34,6 @@ export function parseProfileSection(form_data: FormData): ProfileSectionParseRes
 }
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-export type ProductHiddenParseResult =
-  { ok: true; product_id: string; hidden: boolean } | { ok: false };
-
-/** "Bu üründe adım görünmesin" gönderimi (T-110 · AC-7.2.2-02): `product_id` UUID, `hidden` boolean. */
-export function parseProductHidden(form_data: FormData): ProductHiddenParseResult {
-  const product_id = form_data.get("product_id");
-  const hidden = parseBoolean(form_data.get("hidden"));
-  if (typeof product_id !== "string" || !UUID_PATTERN.test(product_id) || hidden === null) {
-    return { ok: false };
-  }
-  return { ok: true, product_id: product_id.toLowerCase(), hidden };
-}
 
 /** Öne çıkan seçimindeki alanlar, sırasıyla (1–3; veritabanında `position`). */
 export const FEATURED_FIELDS = ["featured_1", "featured_2", "featured_3"] as const;

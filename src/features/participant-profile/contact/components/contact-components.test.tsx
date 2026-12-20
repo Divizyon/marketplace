@@ -61,9 +61,7 @@ describe("ContactSettingsForm (T-115)", () => {
     const user = userEvent.setup();
     const action = vi.fn().mockResolvedValue({ success: true, accepts_contact_requests: true });
 
-    render(
-      <ContactSettingsForm accepts_contact_requests={false} is_public={true} action={action} />,
-    );
+    render(<ContactSettingsForm accepts_contact_requests={false} action={action} />);
 
     const checkbox = screen.getByRole("checkbox", { name: "İletişim isteği alabilirim" });
     expect(checkbox).not.toBeChecked();
