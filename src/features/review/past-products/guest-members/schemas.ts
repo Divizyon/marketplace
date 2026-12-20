@@ -10,19 +10,6 @@ export function normalizeGuestName(name: string): string {
   return name.trim().replaceAll("İ", "i").replaceAll("I", "ı").toLowerCase();
 }
 
-/**
- * Vitrinde nasıl görüneceğinin önizlemesi (AC-6.2.3-03):
- * İzin kapalıysa `"Ekip üyesi · <rol>"` (rol yoksa `"Ekip üyesi"`), açıksa ad düz metin.
- */
-export function formatGuestShowcasePreview(
-  full_name: string,
-  role_label: string | null,
-  show_name_in_showcase: boolean,
-): string {
-  const display = show_name_in_showcase ? full_name : "Ekip üyesi";
-  return role_label ? `${display} · ${role_label}` : display;
-}
-
 export type GuestMemberParseResult =
   | { ok: true; data: GuestMemberInput }
   | { ok: false; values: GuestMemberInput; fieldErrors: GuestMemberFieldErrors };

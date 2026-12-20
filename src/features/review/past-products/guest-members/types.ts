@@ -13,9 +13,6 @@ export type GuestMemberRow = {
   project_role: string | null;
   project_role_label: string | null;
   position: number;
-  show_name_in_showcase: boolean;
-  name_visibility_granted_by: string | null;
-  name_visibility_granted_at: string | null;
   matched_user_id: string | null;
 };
 

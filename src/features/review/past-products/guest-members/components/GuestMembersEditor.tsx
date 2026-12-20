@@ -1,16 +1,14 @@
 "use client";
 
 import { startTransition, useActionState, useState, useTransition } from "react";
-import { formatDate } from "@/shared/format";
 import { Button } from "@/shared/ui/Button";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
 import { Notice } from "@/shared/ui/Notice";
 import { TextField } from "@/shared/ui/TextField";
-import badge from "@/shared/ui/badge.module.css";
 import form from "@/shared/ui/form.module.css";
 import ui from "@/shared/ui/layout.module.css";
 import table from "@/shared/ui/table.module.css";
-import { GUEST_NAME_MAX_LENGTH, formatGuestShowcasePreview, normalizeGuestName } from "../schemas";
+import { GUEST_NAME_MAX_LENGTH, normalizeGuestName } from "../schemas";
 import type {
   GuestMemberFormAction,
   GuestMemberFormState,
@@ -22,8 +20,9 @@ import styles from "./GuestMembersEditor.module.css";
 const INITIAL: GuestMemberFormState = {};
 
 /**
- * Hesapsız ekip üyeleri ekleme, düzenleme, çıkarma, sıralama ve vitrin ad görünürlüğü
- * yönetimi (T-090 · US-6.2.3). E-posta veya profil bilgisi istenmez; görünürlük varsayılan kapalıdır.
+ * Hesapsız ekip üyeleri ekleme, düzenleme, çıkarma ve sıralama (T-090 · US-6.2.3). E-posta veya
+ * profil bilgisi istenmez. Ad vitrinde her zaman düz metin görünür; adı görünmesin isteyen kişi
+ * ekipten çıkarılır (PO kararı, T-150).
  */
 export function GuestMembersEditor({
   members,
@@ -31,17 +30,12 @@ export function GuestMembersEditor({
   upsertAction,
   removeAction,
   reorderAction,
-  visibilityAction,
 }: {
   members: GuestMemberRow[];
   roles: ProjectRoleOption[];
   upsertAction: GuestMemberFormAction;
   removeAction: (guest_id: string) => Promise<{ error?: string; success?: boolean }>;
   reorderAction: (ordered_ids: string[]) => Promise<{ error?: string; success?: boolean }>;
-  visibilityAction: (
-    guest_id: string,
-    show_name: boolean,
-  ) => Promise<{ error?: string; success?: boolean }>;
 }) {
   const [state, submit, pending] = useActionState(upsertAction, INITIAL);
   const [editing, setEditing] = useState<GuestMemberRow | null>(null);
@@ -85,14 +79,6 @@ export function GuestMembersEditor({
     });
   }
 
-  function handleToggleVisibility(member: GuestMemberRow) {
-    setRowError(null);
-    startRowTransition(async () => {
-      const res = await visibilityAction(member.id, !member.show_name_in_showcase);
-      if (res.error) setRowError(res.error);
-    });
-  }
-
   const formKey = editing
     ? `edit-${editing.id}`
     : state.values
@@ -118,7 +104,7 @@ export function GuestMembersEditor({
             defaultValue={editing?.full_name ?? state.values?.full_name ?? ""}
             onChange={(e) => setNameInput(e.target.value)}
             error={state.fieldErrors?.full_name}
-            help="E-posta veya profil gerekmez. Yeni üyelerin adı vitrinde varsayılan olarak gizlidir."
+            help="E-posta veya profil gerekmez. Ad vitrinde profil bağlantısı olmadan, düz metin olarak görünür."
           />
 
           {hasDuplicateName ? (
@@ -183,8 +169,6 @@ export function GuestMembersEditor({
               <thead>
                 <tr>
                   <th scope="col">Üye</th>
-                  <th scope="col">Vitrin görünümü</th>
-                  <th scope="col">Vitrinde adı görünsün</th>
                   <th scope="col">
                     <span className="visually_hidden">İşlemler</span>
                   </th>
@@ -201,41 +185,6 @@ export function GuestMembersEditor({
                         </span>
                       ) : null}
                     </th>
-                    <td>
-                      <span>
-                        {formatGuestShowcasePreview(
-                          member.full_name,
-                          member.project_role_label,
-                          member.show_name_in_showcase,
-                        )}
-                      </span>
-                    </td>
-                    <td>
-                      <div className={ui.stack}>
-                        <label className={form.check}>
-                          <input
-                            type="checkbox"
-                            checked={member.show_name_in_showcase}
-                            disabled={rowPending}
-                            onChange={() => handleToggleVisibility(member)}
-                          />
-                          <span
-                            className={
-                              member.show_name_in_showcase
-                                ? `${badge.badge} ${badge.accent}`
-                                : badge.badge
-                            }
-                          >
-                            {member.show_name_in_showcase ? "Açık" : "Kapalı"}
-                          </span>
-                        </label>
-                        {member.show_name_in_showcase && member.name_visibility_granted_at ? (
-                          <span className={`${ui.small} ${ui.muted}`}>
-                            İzin tarihi: {formatDate(member.name_visibility_granted_at)}
-                          </span>
-                        ) : null}
-                      </div>
-                    </td>
                     <td>
                       <div className={styles.actions}>
                         <Button

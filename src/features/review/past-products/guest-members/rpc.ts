@@ -1,7 +1,8 @@
 /**
  * T-090 hesapsız ekip üyeleri veritabanı erişimi (`marketplace.product_guest_members`,
- * `upsert_guest_member`, `remove_guest_member`, `reorder_guest_members`,
- * `set_guest_member_visibility`).
+ * `upsert_guest_member`, `remove_guest_member`, `reorder_guest_members`).
+ * Vitrinde ad izni (`show_name_in_showcase`) PO kararıyla kalktı: hesapsız üyenin adı her zaman
+ * düz metin görünür (T-150), kolon ve `set_guest_member_visibility` artık okunmaz/çağrılmaz.
  *
  * `src/lib/database.types.ts` yalnızca Tech Lead onayıyla, `D:\Divizyon\db\` altındaki şema
  * Markdown dosyalarına göre elle güncelleneceğinden (Supabase CLI kullanılmaz) bu task'ta
@@ -18,9 +19,6 @@ export type DbGuestMemberRow = {
   full_name: string;
   project_role: string | null;
   position: number;
-  show_name_in_showcase: boolean;
-  name_visibility_granted_by: string | null;
-  name_visibility_granted_at: string | null;
   matched_user_id: string | null;
 };
 
@@ -29,7 +27,6 @@ export type UpsertedGuestRow = {
   full_name: string;
   project_role: string | null;
   position: number;
-  show_name_in_showcase: boolean;
 };
 
 type DatabaseWithGuestMembers = Omit<Database, "marketplace"> & {
@@ -44,10 +41,7 @@ type DatabaseWithGuestMembers = Omit<Database, "marketplace"> & {
     };
     Functions: Omit<
       Database["marketplace"]["Functions"],
-      | "upsert_guest_member"
-      | "remove_guest_member"
-      | "reorder_guest_members"
-      | "set_guest_member_visibility"
+      "upsert_guest_member" | "remove_guest_member" | "reorder_guest_members"
     > & {
       upsert_guest_member: {
         Args: {
@@ -66,10 +60,6 @@ type DatabaseWithGuestMembers = Omit<Database, "marketplace"> & {
         Args: { p_product_id: string; p_ordered_ids: string[] };
         Returns: boolean;
       };
-      set_guest_member_visibility: {
-        Args: { p_product_id: string; p_guest_id: string; p_show_name: boolean };
-        Returns: boolean;
-      };
     };
   };
 };
@@ -80,8 +70,7 @@ function marketplace(supabase: ServerClient) {
   return (supabase as unknown as SupabaseClient<DatabaseWithGuestMembers>).schema("marketplace");
 }
 
-const GUEST_COLUMNS =
-  "id, product_id, full_name, project_role, position, show_name_in_showcase, name_visibility_granted_by, name_visibility_granted_at, matched_user_id" as const;
+const GUEST_COLUMNS = "id, product_id, full_name, project_role, position, matched_user_id" as const;
 
 export async function listGuestMembersDb(
   supabase: ServerClient,
@@ -122,13 +111,5 @@ export async function reorderGuestMembersRpc(
   args: { p_product_id: string; p_ordered_ids: string[] },
 ): Promise<{ data: boolean | null; error: PostgrestError | null }> {
   const { data, error } = await marketplace(supabase).rpc("reorder_guest_members", args);
-  return { data, error };
-}
-
-export async function setGuestMemberVisibilityRpc(
-  supabase: ServerClient,
-  args: { p_product_id: string; p_guest_id: string; p_show_name: boolean },
-): Promise<{ data: boolean | null; error: PostgrestError | null }> {
-  const { data, error } = await marketplace(supabase).rpc("set_guest_member_visibility", args);
   return { data, error };
 }
