@@ -252,6 +252,62 @@ a.column:active {
   }
 }
 
+/* ---------- Eksik bilgiler ---------- */
+.wide {
+  grid-column: 1 / -1;
+}
+
+.missing {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.missing_item {
+  border-radius: var(--radius-sm);
+  background: var(--color-fill);
+}
+
+.missing_summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: 44px;
+  padding: var(--space-2) var(--space-4);
+  font-size: var(--text-small);
+  font-weight: 700;
+  cursor: pointer;
+  list-style: none;
+}
+.missing_summary::-webkit-details-marker {
+  display: none;
+}
+.missing_summary:active {
+  transform: scale(0.97);
+}
+.missing_summary[aria-disabled="true"] {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.missing_products {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-2) var(--space-4) var(--space-4);
+  font-size: var(--text-small);
+  list-style: none;
+}
+.missing_products a {
+  color: var(--color-accent-text);
+  text-decoration: none;
+}
+
 /* ---------- Boş durum ---------- */
 .empty {
   display: flex;
@@ -330,6 +386,9 @@ a.column:active {
     grid-template-columns: minmax(0, 7.5rem) minmax(0, 1fr) 3ch;
   }
   .skeleton {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .missing {
     grid-template-columns: minmax(0, 1fr);
   }
 }

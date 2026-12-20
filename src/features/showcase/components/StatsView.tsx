@@ -1,6 +1,8 @@
 import Link from "next/link";
 import type { CSSProperties } from "react";
+import type { Result } from "@/shared/result";
 import type { CatalogStats } from "../catalog";
+import type { MissingRow } from "../missing-info";
 import styles from "./StatsView.module.css";
 
 const number = new Intl.NumberFormat("tr-TR");
@@ -122,12 +124,60 @@ function BarList({
   );
 }
 
+/** Eksik bilgiler (yalnız Program Ekibi): her satır açılınca ürünlerin listesi gelir. */
+function MissingInfoCard({ missing }: { missing: Result<MissingRow[]> }) {
+  return (
+    <section className={`${styles.card} ${styles.wide}`} aria-labelledby="stats-missing">
+      <div>
+        <h2 id="stats-missing" className={styles.card_title}>
+          Eksik bilgiler
+        </h2>
+        <p className={styles.note}>
+          Yalnızca Program Ekibi görür. Bir satıra basınca ürünler açılır.
+        </p>
+      </div>
+      {missing.ok ? (
+        <ul role="list" className={styles.missing}>
+          {missing.data.map((row) => (
+            <li key={row.key}>
+              <details className={styles.missing_item}>
+                <summary
+                  className={styles.missing_summary}
+                  aria-disabled={row.products.length === 0}
+                >
+                  <span>{row.label}</span>
+                  <span className={styles.bar_value}>{row.products.length}</span>
+                </summary>
+                <ul role="list" className={styles.missing_products}>
+                  {row.products.map((product) => (
+                    <li key={product.slug}>
+                      <Link href={`/showcase/${product.slug}`}>{product.name}</Link>
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className={styles.note}>{missing.error}</p>
+      )}
+    </section>
+  );
+}
+
 /**
  * İstatistikler (DESIGN.md · İstatistikler): dönemlere göre ürün sütunları, bilgi şeridi (toplam, ekip,
  * kategori, koleksiyonlarda), kategoriye ve olgunluğa göre dağılım. Yalnız vitrindeki Yayında
  * ürünlerden hesaplanır.
  */
-export function StatsView({ stats }: { stats: CatalogStats }) {
+export function StatsView({
+  stats,
+  missing,
+}: {
+  stats: CatalogStats;
+  missing?: Result<MissingRow[]> | null;
+}) {
   if (stats.total === 0) {
     return (
       <div className={styles.empty} role="status">
@@ -189,6 +239,8 @@ export function StatsView({ stats }: { stats: CatalogStats }) {
           rows={stats.maturity}
         />
       </section>
+
+      {missing ? <MissingInfoCard missing={missing} /> : null}
     </div>
   );
 }

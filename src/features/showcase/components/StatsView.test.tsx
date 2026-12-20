@@ -1,0 +1,56 @@
+import { render, screen, within } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import { ok } from "@/shared/result";
+import type { CatalogStats } from "../catalog";
+import type { MissingRow } from "../missing-info";
+import { StatsView } from "./StatsView";
+
+// Sentetik veri (repo public).
+const stats: CatalogStats = {
+  total: 3,
+  teams: 2,
+  activeCategories: 1,
+  inCollections: 0,
+  periods: [
+    { label: "2025 Güz", count: 2, href: "/?period=p1#urunler" },
+    { label: "Dönemi belirtilmemiş", count: 1, muted: true },
+  ],
+  categories: [{ label: "Web", count: 3 }],
+  maturity: [{ label: "Demo", count: 3 }],
+};
+
+const missing: MissingRow[] = [
+  { key: "no_maturity", label: "Olgunluğu boş", products: [{ slug: "a", name: "Ürün A" }] },
+  { key: "no_cover", label: "Kapak görseli yok", products: [] },
+];
+
+describe("StatsView · Eksik bilgiler (K3)", () => {
+  it("yetkisiz ziyaretçide kart hiç çizilmez", () => {
+    render(<StatsView stats={stats} missing={null} />);
+    expect(screen.queryByText("Eksik bilgiler")).not.toBeInTheDocument();
+  });
+
+  it("Program Ekibi'nde satırlar sayıyla çizilir, ürünler bağlantıdır", () => {
+    render(<StatsView stats={stats} missing={ok(missing)} />);
+    const card = screen.getByRole("region", { name: "Eksik bilgiler" });
+    expect(within(card).getByText("Olgunluğu boş")).toBeInTheDocument();
+    expect(within(card).getByRole("link", { name: "Ürün A", hidden: true })).toHaveAttribute(
+      "href",
+      "/showcase/a",
+    );
+    expect(within(card).getByText("Kapak görseli yok").closest("summary")).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
+  });
+});
+
+describe("StatsView · Döneme göre (D1)", () => {
+  it("dönem sütunları çizilir; dönemli sütun vitrin süzgecine bağlanır, dönemsiz bağlanmaz", () => {
+    render(<StatsView stats={stats} />);
+    const link = screen.getByRole("link", { name: /2025 Güz/ });
+    expect(link).toHaveAttribute("href", "/?period=p1#urunler");
+    expect(screen.queryByRole("link", { name: /Dönemi belirtilmemiş/ })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Son \d+ ay/)).not.toBeInTheDocument();
+  });
+});
