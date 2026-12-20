@@ -18,9 +18,9 @@ export {
   MAX_STORED_IMAGE_BYTES,
 } from "@/shared/images/rules";
 
-/** Kapak: 16:9 ve en az 1280×720 (AC-1.2.1-02). */
-export const COVER_ASPECT = { width: 16, height: 9 } as const;
-export const COVER_MIN_SIZE: ImageSize = { width: 1280, height: 720 };
+/** Kapak: 3:1 ve en az 1500×500 (AC-1.2.1-02). Ürün sayfasındaki geniş kapak şeridiyle aynı oran. */
+export const COVER_ASPECT = { width: 3, height: 1 } as const;
+export const COVER_MIN_SIZE: ImageSize = { width: 1500, height: 500 };
 
 /**
  * Galeri 2–8, toplam en fazla 9 (ADR v8 §4.3). `GALLERY_LIMITS` `shared/product-rules/images.ts`'tedir
@@ -45,8 +45,8 @@ export function canUploadImages(status: ProductStatus): boolean {
 export const IMAGE_MESSAGES = {
   ...IMAGE_FILE_MESSAGES,
   coverTooSmall: `Kapak görseli en az ${COVER_MIN_SIZE.width}×${COVER_MIN_SIZE.height} piksel olmalı.`,
-  coverAspect: "Kapak için seçilen alan 16:9 oranında olmalı.",
-  cropMissing: "Kapak için 16:9 bir alan seçin.",
+  coverAspect: "Kapak için seçilen alan 3:1 oranında olmalı.",
+  cropMissing: "Kapak için 3:1 bir alan seçin.",
   coverExists:
     "Bu ürünün kapak görseli zaten var. Kapağı değiştirmek için önce mevcut kapağı silmeniz gerekir.",
   galleryFull: `Galeride en fazla ${GALLERY_LIMITS.max} görsel olabilir.`,
@@ -54,7 +54,7 @@ export const IMAGE_MESSAGES = {
   coverMissing: COVER_MISSING_MESSAGE,
 } as const;
 
-/** Kapak alanının kuralı (AC-1.2.1-02): 16:9 ve en az 1280×720. */
+/** Kapak alanının kuralı (AC-1.2.1-02): 3:1 ve en az 1500×500. */
 export const COVER_CROP_RULE: CropRule = {
   aspect: COVER_ASPECT,
   min_size: COVER_MIN_SIZE,

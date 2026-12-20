@@ -103,12 +103,12 @@ describe("processImage · galeri (AC-1.2.1-03)", () => {
 });
 
 describe("processImage · kapak (AC-1.2.1-02)", () => {
-  it("seçilen 16:9 alanı kırpar; koordinatlar EXIF yönü uygulanmış görsele göredir", async () => {
+  it("seçilen 3:1 alanı kırpar; koordinatlar EXIF yönü uygulanmış görsele göredir", async () => {
     const input = await orientedJpegWithGps(); // gösterilen 1920×1080, üst yarı kırmızı
-    const result = await processImage(input, "cover", { x: 0, y: 0, width: 1280, height: 720 });
+    const result = await processImage(input, "cover", { x: 0, y: 0, width: 1500, height: 500 });
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    expect([result.data.width, result.data.height]).toEqual([1280, 720]);
+    expect([result.data.width, result.data.height]).toEqual([1500, 500]);
     const { data } = await sharp(result.data.buffer).raw().toBuffer({ resolveWithObject: true });
     const [r, g, b] = data; // sol üst piksel kırmızı olmalı
     expect(r).toBeGreaterThan(200);
@@ -117,32 +117,32 @@ describe("processImage · kapak (AC-1.2.1-02)", () => {
   });
 
   it("kırpılan alan 2000 px'ten genişse küçültür", async () => {
-    const result = await processImage(await solid(3200, 1800, "jpeg"), "cover", {
+    const result = await processImage(await solid(3300, 1100, "jpeg"), "cover", {
       x: 0,
       y: 0,
-      width: 3200,
-      height: 1800,
+      width: 3300,
+      height: 1100,
     });
-    expect(result.ok && [result.data.width, result.data.height]).toEqual([2000, 1125]);
+    expect(result.ok && [result.data.width, result.data.height]).toEqual([2000, 667]);
   });
 
   it("düşük çözünürlüklü kapağı reddeder", async () => {
-    const result = await processImage(await solid(1000, 563, "png"), "cover", {
+    const result = await processImage(await solid(1000, 334, "png"), "cover", {
       x: 0,
       y: 0,
       width: 1000,
-      height: 562,
+      height: 333,
     });
     expect(result).toEqual({ ok: false, error: IMAGE_MESSAGES.coverTooSmall });
   });
 
-  it("16:9 olmayan ya da görselin dışına taşan alanı reddeder", async () => {
+  it("3:1 olmayan ya da görselin dışına taşan alanı reddeder", async () => {
     const input = await solid(1920, 1080, "jpeg");
     expect(await processImage(input, "cover", { x: 0, y: 0, width: 1440, height: 1080 })).toEqual({
       ok: false,
       error: IMAGE_MESSAGES.coverAspect,
     });
-    expect(await processImage(input, "cover", { x: 700, y: 0, width: 1280, height: 720 })).toEqual({
+    expect(await processImage(input, "cover", { x: 700, y: 0, width: 1500, height: 500 })).toEqual({
       ok: false,
       error: IMAGE_MESSAGES.cropOutside,
     });

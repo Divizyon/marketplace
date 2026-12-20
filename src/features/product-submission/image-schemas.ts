@@ -30,7 +30,7 @@ const MESSAGES = {
 /**
  * İsteğin biçimini doğrular (çalışma anı doğrulama; ekran atlansa da geçersiz istek işlenmez).
  * Kapakta kırpma alanı zorunludur; galeride gönderilse de yok sayılır (galeri kırpılmaz).
- * Alanın kurallara (16:9, en az 1280×720, görselin içinde) uyması görsel açıldıktan sonra
+ * Alanın kurallara (3:1, en az 1500×500, görselin içinde) uyması görsel açıldıktan sonra
  * `checkCoverCrop` ile denetlenir: görselin boyutu burada bilinmez.
  */
 export function parseImageUpload(formData: FormData): ParseImageUploadResult {

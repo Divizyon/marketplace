@@ -399,8 +399,8 @@ export function ProductImages({
       <div className={layout.stack_tight}>
         <h3>Kapak görseli (zorunlu)</h3>
         <p className={form.help}>
-          Vitrin kartında görünür. 16:9 oranında ve en az {COVER_MIN_SIZE.width}×
-          {COVER_MIN_SIZE.height} piksel olmalı; farklı oranlı görselde 16:9 bir alan seçersiniz.
+          Vitrin kartında görünür. 3:1 oranında ve en az {COVER_MIN_SIZE.width}×
+          {COVER_MIN_SIZE.height} piksel olmalı; farklı oranlı görselde 3:1 bir alan seçersiniz.
         </p>
         {cover ? (
           <>

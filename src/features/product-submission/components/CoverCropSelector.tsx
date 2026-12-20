@@ -4,7 +4,7 @@ import { ImageCropSelector, max_zoom_for, to_crop_area } from "@/shared/images/I
 import { COVER_CROP_RULE } from "../image-rules";
 import type { CropArea, ImageSize } from "../image-types";
 
-/** Ürün kapağı için 16:9 alan seçimi (AC-1.2.1-02); ortak kırpma bileşenine kapak kuralını verir. */
+/** Ürün kapağı için 3:1 alan seçimi (AC-1.2.1-02); ortak kırpma bileşenine kapak kuralını verir. */
 export function CoverCropSelector({
   src,
   onChange,
@@ -18,7 +18,7 @@ export function CoverCropSelector({
     <ImageCropSelector
       src={src}
       rule={COVER_CROP_RULE}
-      help="Alanı sürükleyerek kapakta görünecek 16:9 bölümü seçin."
+      help="Alanı sürükleyerek kapakta görünecek 3:1 bölümü seçin."
       test_id="cover-cropper"
       onChange={onChange}
     />

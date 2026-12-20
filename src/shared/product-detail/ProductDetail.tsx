@@ -118,7 +118,7 @@ export type ProductDetailProps = {
   /** Ürün ikonu için kapak adresi (vitrin kartındaki ikonla aynı görünür). */
   icon_url?: string | null;
   /**
-   * Başın üstünde tam genişlik çizilen kapak (T-147): ikonla aynı görseldir, 16:9 gösterilir.
+   * Başın üstünde tam genişlik çizilen kapak (T-147): ikonla aynı görseldir, 3:1 gösterilir.
    * Verilmezse ya da boşsa banner hiç çizilmez, yer tutucu bırakılmaz.
    */
   cover_url?: string | null;
