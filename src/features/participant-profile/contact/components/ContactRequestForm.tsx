@@ -6,10 +6,7 @@ import { ErrorMessage } from "@/shared/ui/ErrorMessage";
 import { Notice } from "@/shared/ui/Notice";
 import form from "@/shared/ui/form.module.css";
 import layout from "@/shared/ui/layout.module.css";
-import {
-  type ContactRequestFormState,
-  type SendContactRequestAction,
-} from "../types";
+import { type ContactRequestFormState, type SendContactRequestAction } from "../types";
 import { MESSAGE_MAX, SENDER_EMAIL_MAX, SENDER_NAME_MAX } from "../schemas";
 import styles from "./ContactRequestForm.module.css";
 
@@ -54,9 +51,7 @@ export function ContactRequestForm({
         </p>
       </div>
 
-      {state.sent ? (
-        <Notice tone="info">İletişim isteğin gönderildi.</Notice>
-      ) : null}
+      {state.sent ? <Notice tone="info">İletişim isteğin gönderildi.</Notice> : null}
       {state.error ? <ErrorMessage message={state.error} /> : null}
 
       <form ref={formRef} action={submit} className={form.form}>

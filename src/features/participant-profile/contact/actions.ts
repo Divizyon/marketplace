@@ -13,11 +13,7 @@ import {
   insertContactBlock,
   saveContactRequestsEnabled,
 } from "./rpc";
-import {
-  parseBlockEmailForm,
-  parseContactEnabledForm,
-  parseContactRequestForm,
-} from "./schemas";
+import { parseBlockEmailForm, parseContactEnabledForm, parseContactRequestForm } from "./schemas";
 
 export type ContactRequestFormState = FormState & {
   sent?: boolean;
