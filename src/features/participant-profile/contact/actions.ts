@@ -6,7 +6,6 @@ import { requireUser } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import type { FormState } from "@/shared/result";
 import { participantProfilePath, PROFILE_SETTINGS_PATH } from "../paths";
-import { verifyTurnstileToken, type BotVerifier } from "./bot-verify";
 import { notifyContactRecipient, type ContactNotifyEvent } from "./notify";
 import {
   callSendContactRequest,
@@ -34,7 +33,6 @@ export type ContactBlockState = FormState & {
 };
 
 export type SendContactRequestDeps = {
-  verify_bot?: BotVerifier;
   notify?: (event: ContactNotifyEvent) => Promise<void>;
 };
 
@@ -67,11 +65,9 @@ function mapSendContactError(error: PostgrestError): string {
 /**
  * Ziyaretçi iletişim isteği gönderimi (T-115 · AC-7.2.3-02/03).
  * 1. Girdiyi çalışma anında doğrular.
- * 2. Cloudflare Turnstile bot doğrulamasını `send_contact_request` öncesinde yapar; geçmezse RPC
- *    hiç çağrılmaz.
- * 3. `marketplace.send_contact_request` RPC'sini çağırır (sınırlar ve engelleme DB'dedir).
- * 4. DB başarılıysa `try/catch` içinde alıcıya e-posta gönderir; e-posta hatası yanıtı etkilemez.
- * 5. Alıcının e-posta adresi hiçbir zaman yanıta girmez.
+ * 2. `marketplace.send_contact_request` RPC'sini çağırır (sınırlar ve engelleme DB'dedir).
+ * 3. DB başarılıysa `try/catch` içinde alıcıya e-posta gönderir; e-posta hatası yanıtı etkilemez.
+ * 4. Alıcının e-posta adresi hiçbir zaman yanıta girmez.
  */
 export async function submitContactRequest(
   formData: FormData,
@@ -79,10 +75,6 @@ export async function submitContactRequest(
 ): Promise<ContactRequestFormState> {
   const parsed = parseContactRequestForm(formData);
   if (!parsed.ok) return { error: parsed.error };
-
-  const verifyBot = deps.verify_bot ?? verifyTurnstileToken;
-  const botResult = await verifyBot(parsed.data.turnstile_token);
-  if (!botResult.ok) return { error: botResult.error };
 
   const supabase = await createClient();
   const { error } = await callSendContactRequest(supabase, {

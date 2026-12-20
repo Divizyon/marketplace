@@ -15,7 +15,7 @@ afterEach(() => {
 });
 
 describe("ContactRequestForm (T-115)", () => {
-  it("renders form fields, updates 1000-char counter, and submits without exposing recipient email", async () => {
+  it("renders without bot verification notice, keeps submit enabled, and submits without token", async () => {
     const user = userEvent.setup();
     const action = vi.fn().mockResolvedValue({ success: true, sent: true });
 
@@ -24,35 +24,26 @@ describe("ContactRequestForm (T-115)", () => {
         recipient_id={RECIPIENT_ID}
         recipient_name="Ayşe Yılmaz"
         action={action}
-        site_key="test-site-key"
       />,
     );
 
     expect(container.innerHTML).not.toContain("@");
+    expect(screen.queryByText(/Bot doğrulaması/i)).not.toBeInTheDocument();
+    expect(container.querySelector('input[name="turnstile_token"]')).toBeNull();
+
+    const submitButton = screen.getByRole("button", { name: "İstek gönder" });
+    expect(submitButton).toBeEnabled();
+
     await user.type(screen.getByLabelText("Adın"), "Ali Veli");
     await user.type(screen.getByLabelText("E-posta adresin"), "ali@example.com");
     await user.type(screen.getByLabelText("Mesajın"), "Merhaba");
     expect(screen.getByText("7 / 1.000")).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "İstek gönder" }));
+    await user.click(submitButton);
     expect(action).toHaveBeenCalledTimes(1);
+    const [, submittedFormData] = action.mock.calls[0] as [unknown, FormData];
+    expect(submittedFormData.get("turnstile_token")).toBeNull();
     expect(await screen.findByText("İletişim isteğin gönderildi.")).toBeInTheDocument();
-  });
-
-  it("shows unavailable notice and disables submit when Turnstile site key is missing", () => {
-    render(
-      <ContactRequestForm
-        recipient_id={RECIPIENT_ID}
-        recipient_name="Ayşe Yılmaz"
-        action={vi.fn()}
-        site_key=""
-      />,
-    );
-
-    expect(
-      screen.getByText("Bot doğrulaması şu an kullanılamıyor, daha sonra tekrar dene."),
-    ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "İstek gönder" })).toBeDisabled();
   });
 });
 

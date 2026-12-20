@@ -12,7 +12,6 @@ export type ParsedContactRequest = {
   sender_name: string;
   sender_email: string;
   message: string;
-  turnstile_token: string;
 };
 
 function readString(formData: FormData, key: string): string {
@@ -61,17 +60,11 @@ export function parseContactRequestForm(formData: FormData): Result<ParsedContac
     return fail("Mesaj 1 ile 1.000 karakter arasında olmalı.");
   }
 
-  const turnstile_token = readString(formData, "turnstile_token").trim();
-  if (!turnstile_token) {
-    return fail("Bot doğrulaması tamamlanmadı. Lütfen doğrulamayı tamamlayıp tekrar dene.");
-  }
-
   return ok({
     recipient_id,
     sender_name,
     sender_email,
     message,
-    turnstile_token,
   });
 }
 

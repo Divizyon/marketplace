@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fail, ok } from "@/shared/result";
 
 const mocks = vi.hoisted(() => ({
   createClient: vi.fn(),
@@ -38,7 +37,6 @@ function validForm() {
   fd.set("sender_name", "Ali Veli");
   fd.set("sender_email", "ali@example.com");
   fd.set("message", "Merhaba!");
-  fd.set("turnstile_token", "valid-token");
   return fd;
 }
 
@@ -48,49 +46,54 @@ describe("submitContactRequest (T-115)", () => {
     mocks.createClient.mockResolvedValue({});
   });
 
-  it("does NOT call send_contact_request RPC when Turnstile verification fails", async () => {
-    const verify_bot = vi.fn().mockResolvedValueOnce(fail("Bot doğrulaması geçemedi."));
-    const notify = vi.fn();
+  it("calls send_contact_request RPC and notifies recipient without a bot token", async () => {
+    mocks.callSendContactRequest.mockResolvedValueOnce({ error: null });
+    const notify = vi.fn().mockResolvedValueOnce(undefined);
 
-    const state = await submitContactRequest(validForm(), { verify_bot, notify });
+    const state = await submitContactRequest(validForm(), { notify });
 
-    expect(state).toEqual({ error: "Bot doğrulaması geçemedi." });
-    expect(mocks.callSendContactRequest).not.toHaveBeenCalled();
-    expect(notify).not.toHaveBeenCalled();
+    expect(state).toEqual({ success: true, sent: true });
+    expect(mocks.callSendContactRequest).toHaveBeenCalledWith(
+      {},
+      {
+        recipient_id: RECIPIENT_ID,
+        sender_name: "Ali Veli",
+        sender_email: "ali@example.com",
+        message: "Merhaba!",
+      },
+    );
+    expect(notify).toHaveBeenCalledTimes(1);
   });
 
   it("maps rate limit and closed-profile RPC hints to Turkish messages", async () => {
-    const verify_bot = vi.fn().mockResolvedValue(ok(true));
-
     mocks.callSendContactRequest.mockResolvedValueOnce({
       error: { code: "54000", hint: "recipient_daily_limit", message: "limit" },
     });
-    expect(await submitContactRequest(validForm(), { verify_bot })).toEqual({
+    expect(await submitContactRequest(validForm())).toEqual({
       error: "Bu katılımcıya 24 saat içinde yalnızca bir istek gönderebilirsin.",
     });
 
     mocks.callSendContactRequest.mockResolvedValueOnce({
       error: { code: "54000", hint: "sender_hourly_limit", message: "limit" },
     });
-    expect(await submitContactRequest(validForm(), { verify_bot })).toEqual({
+    expect(await submitContactRequest(validForm())).toEqual({
       error: "Bir saatte en fazla 5 iletişim isteği gönderebilirsin.",
     });
 
     mocks.callSendContactRequest.mockResolvedValueOnce({
       error: { code: "54000", hint: "try_later", message: "limit" },
     });
-    expect(await submitContactRequest(validForm(), { verify_bot })).toEqual({
+    expect(await submitContactRequest(validForm())).toEqual({
       error: "Şu anda istek gönderilemiyor, daha sonra tekrar dene.",
     });
   });
 
   it("returns sent=true even if email notification throws, and never leaks recipient email", async () => {
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
-    const verify_bot = vi.fn().mockResolvedValueOnce(ok(true));
     mocks.callSendContactRequest.mockResolvedValueOnce({ error: null });
     const notify = vi.fn().mockRejectedValueOnce(new Error("email failed"));
 
-    const state = await submitContactRequest(validForm(), { verify_bot, notify });
+    const state = await submitContactRequest(validForm(), { notify });
 
     expect(state).toEqual({ success: true, sent: true });
     expect(JSON.stringify(state)).not.toContain("@");

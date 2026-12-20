@@ -16,7 +16,6 @@ function buildForm(overrides: Record<string, string> = {}) {
     sender_name: " Ali Veli ",
     sender_email: " Ali@Example.COM ",
     message: " Merhaba! ",
-    turnstile_token: "token-123",
     ...overrides,
   };
   for (const [key, value] of Object.entries(values)) {
@@ -35,7 +34,6 @@ describe("contact/schemas", () => {
         sender_name: "Ali Veli",
         sender_email: "ali@example.com",
         message: "Merhaba!",
-        turnstile_token: "token-123",
       },
     });
   });
@@ -58,8 +56,7 @@ describe("contact/schemas", () => {
     expect(email.subject).not.toMatch(/[\r\n]/);
   });
 
-  it("rejects missing turnstile token, invalid email, and message over 1000 chars", () => {
-    expect(parseContactRequestForm(buildForm({ turnstile_token: "   " })).ok).toBe(false);
+  it("rejects invalid email, empty sender name, and message over 1000 chars", () => {
     expect(parseContactRequestForm(buildForm({ sender_email: "gecersiz" })).ok).toBe(false);
     expect(parseContactRequestForm(buildForm({ message: "a".repeat(MESSAGE_MAX + 1) })).ok).toBe(
       false,
