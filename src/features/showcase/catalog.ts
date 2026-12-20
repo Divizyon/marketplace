@@ -306,8 +306,7 @@ export function computeStats(catalog: Catalog): CatalogStats {
       count: perPeriod.get(d.id) ?? 0,
       href: statHref("period", [d.id]),
     }));
-  if (unassigned > 0)
-    periods.push({ label: "Dönemsiz", count: unassigned, muted: true });
+  if (unassigned > 0) periods.push({ label: "Dönemsiz", count: unassigned, muted: true });
 
   const maturity: StatRow[] = (Object.keys(MATURITY_LABELS) as Maturity[]).map((key) => ({
     label: MATURITY_LABELS[key],

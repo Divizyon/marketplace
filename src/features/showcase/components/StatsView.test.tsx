@@ -53,9 +53,7 @@ describe("StatsView · Döneme göre (D1)", () => {
     const links = screen.getAllByRole("link", { name: /2025 Güz/, hidden: true });
     expect(links.length).toBeGreaterThan(0);
     for (const link of links) expect(link).toHaveAttribute("href", "/?period=p1#urunler");
-    expect(
-      screen.queryByRole("link", { name: /Dönemsiz/, hidden: true }),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Dönemsiz/, hidden: true })).not.toBeInTheDocument();
     expect(screen.queryByText(/Son \d+ ay/)).not.toBeInTheDocument();
   });
 });
