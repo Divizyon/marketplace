@@ -279,6 +279,37 @@ describe("computeStats birimler (K1)", () => {
   });
 });
 
+describe("computeStats öne çıkanlar (K5)", () => {
+  const catalog = {
+    products: [
+      product({ name: "A", views30d: 10 }),
+      product({ name: "B", views30d: 50 }),
+      product({ name: "C", views30d: 0 }),
+      product({ name: "D", views30d: 10 }),
+      product({ name: "E", views30d: 3 }),
+      product({ name: "F", views30d: 2 }),
+      product({ name: "G", views30d: 1 }),
+    ],
+    categories: [],
+    periods: [],
+  };
+
+  it("son 30 günde en çok bakılan ilk 5 ürün; eşitlikte ada göre, görüntülenmesi 0 olan yok", () => {
+    expect(computeStats(catalog).topViewed).toEqual([
+      { label: "B", count: 50, href: "/showcase/b" },
+      { label: "A", count: 10, href: "/showcase/a" },
+      { label: "D", count: 10, href: "/showcase/d" },
+      { label: "E", count: 3, href: "/showcase/e" },
+      { label: "F", count: 2, href: "/showcase/f" },
+    ]);
+  });
+
+  it("hiç görüntülenme yoksa boş liste", () => {
+    const empty = { ...catalog, products: [product({ name: "A" })] };
+    expect(computeStats(empty).topViewed).toEqual([]);
+  });
+});
+
 describe("narrowCatalog (T-145)", () => {
   const catalog = {
     products: [

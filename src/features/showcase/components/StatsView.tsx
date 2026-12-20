@@ -306,6 +306,24 @@ export function StatsView({
         </div>
       </div>
 
+      <section className={`${styles.card} ${styles.wide}`} aria-labelledby="stats-top-viewed">
+        <div>
+          <h2 id="stats-top-viewed" className={styles.card_title}>
+            Son 30 günün öne çıkanları
+          </h2>
+          <p className={styles.note}>En çok bakılan ilk 5 ürün.</p>
+        </div>
+        {stats.topViewed.length > 0 ? (
+          <BarList
+            caption="Son 30 günde en çok bakılan ürünler"
+            head={["Ürün", "Görüntülenme"]}
+            rows={stats.topViewed}
+          />
+        ) : (
+          <p className={styles.note}>Son 30 günde görüntülenen ürün yok.</p>
+        )}
+      </section>
+
       {missing ? <MissingInfoCard missing={missing} /> : null}
     </div>
   );

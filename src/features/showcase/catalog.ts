@@ -282,7 +282,11 @@ export type CatalogStats = {
   categories: StatRow[];
   maturity: StatRow[];
   units: StatRow[];
+  /** Son 30 günde en çok bakılan ilk `TOP_VIEWED_SIZE` ürün (`public_product_views_30d`). */
+  topViewed: StatRow[];
 };
+
+const TOP_VIEWED_SIZE = 5;
 
 export function computeStats(catalog: Catalog): CatalogStats {
   const { products } = catalog;
@@ -353,6 +357,12 @@ export function computeStats(catalog: Catalog): CatalogStats {
     href: statHref(UNIT_PARAM, [code]),
   }));
 
+  const topViewed: StatRow[] = products
+    .filter((p) => p.views30d > 0)
+    .sort((a, b) => b.views30d - a.views30d || a.name.localeCompare(b.name, "tr"))
+    .slice(0, TOP_VIEWED_SIZE)
+    .map((p) => ({ label: p.name, count: p.views30d, href: `/showcase/${p.slug}` }));
+
   return {
     total: products.length,
     teams: new Set(products.map((p) => p.teamSlug).filter(Boolean)).size,
@@ -362,5 +372,6 @@ export function computeStats(catalog: Catalog): CatalogStats {
     categories,
     maturity,
     units,
+    topViewed,
   };
 }

@@ -18,6 +18,7 @@ const stats: CatalogStats = {
   categories: [{ label: "Web", count: 3 }],
   maturity: [{ label: "Demo", count: 3 }],
   units: [{ label: "Yazılım", count: 3, href: "/?birim=yazilim#urunler" }],
+  topViewed: [{ label: "Ürün A", count: 7, href: "/showcase/a" }],
 };
 
 const missing: MissingRow[] = [
@@ -85,5 +86,15 @@ describe("StatsView · Ekip etiketi (D5)", () => {
     render(<StatsView stats={stats} />);
     expect(screen.getByText("Ürün çıkaran ekip")).toBeInTheDocument();
     expect(screen.getByText("kişi değil, ekip sayısı")).toBeInTheDocument();
+  });
+});
+
+describe("StatsView · Son 30 günün öne çıkanları (K5)", () => {
+  it("görüntülenme varken liste, yokken açıklama gösterir", () => {
+    const { rerender } = render(<StatsView stats={stats} />);
+    expect(screen.getByText("Son 30 günün öne çıkanları")).toBeInTheDocument();
+    expect(screen.queryByText("Son 30 günde görüntülenen ürün yok.")).not.toBeInTheDocument();
+    rerender(<StatsView stats={{ ...stats, topViewed: [] }} />);
+    expect(screen.getByText("Son 30 günde görüntülenen ürün yok.")).toBeInTheDocument();
   });
 });
