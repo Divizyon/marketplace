@@ -66,7 +66,7 @@
 .cover {
   display: block;
   width: 100%;
-  aspect-ratio: 16 / 10;
+  aspect-ratio: var(--cover-aspect);
   object-fit: cover;
   border-radius: var(--radius);
   background: var(--color-fill);

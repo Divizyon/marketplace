@@ -31,7 +31,7 @@
 
 .frame {
   display: block;
-  aspect-ratio: 2 / 1;
+  aspect-ratio: var(--cover-aspect);
   overflow: hidden;
   background: var(--color-fill);
 }

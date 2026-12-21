@@ -21,7 +21,7 @@
   font-weight: 800;
 }
 
-/* Kayıtlı görselin önizlemesi: 16:9, yumuşak köşe, kıl çizgisi. Yüklenince hafifçe belirir. */
+/* Kayıtlı görselin önizlemesi: galeri 16:9, kapak ürün kapağı oranında (`.cover`), yumuşak köşe, kıl çizgisi. Yüklenince hafifçe belirir. */
 .thumb {
   display: block;
   width: 100%;
@@ -40,6 +40,10 @@
   }
 }
 /* Önizleme yüklenemedi: görselin yerinde soluk kutu, açıklama ve "Yeniden göster". */
+.thumb.cover,
+.thumb_failed.cover {
+  aspect-ratio: var(--cover-aspect);
+}
 .thumb_failed {
   display: flex;
   flex-direction: column;
