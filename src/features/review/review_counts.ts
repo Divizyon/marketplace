@@ -1,8 +1,8 @@
 ﻿import "server-only";
 import { createClient } from "@/lib/supabase/server";
+import { countMissingInfo } from "@/shared/product-rules/missing-info.server";
 import { countPendingComments } from "./comments/rpc";
 import { listPastPeriodProductIdsRpc } from "./past-products/rpc";
-import { missing_info_filter } from "./missing-info/queries";
 
 const exact = { count: "exact", head: true } as const;
 type Client = Awaited<ReturnType<typeof createClient>>;
@@ -84,7 +84,10 @@ export function review_counts() {
       ),
     ),
     published: load((session) => read_count(products(session).eq("status", "published"))),
-    missing: load((session) => read_count(products(session).or(missing_info_filter))),
+    missing: countMissingInfo().then(
+      (result) => (result.ok ? result.data.total : null),
+      () => null,
+    ),
     selections: load(count_selections),
     collections: load((session) =>
       read_count(session.schema("marketplace").from("collections").select("id", exact)),

@@ -231,12 +231,12 @@ describe("fillProductMissingInfoAction", () => {
       data: null,
       error: { code: "23514", message: "sprint henüz başlamadı" },
     });
-    expect(
-      await fillProductMissingInfoAction({ product_ids: [PRODUCT_1], sprint_id: 99 }),
-    ).toEqual({
-      ok: false,
-      error: "Seçilen sprint bulunamadı ya da henüz başlamamış.",
-    });
+    expect(await fillProductMissingInfoAction({ product_ids: [PRODUCT_1], sprint_id: 99 })).toEqual(
+      {
+        ok: false,
+        error: "Seçilen sprint bulunamadı ya da henüz başlamamış.",
+      },
+    );
 
     rpc.mockResolvedValueOnce({
       data: null,
