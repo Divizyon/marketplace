@@ -1,7 +1,6 @@
 import Link from "next/link";
 import badge from "@/shared/ui/badge.module.css";
 import { buttonClass } from "@/shared/ui/Button";
-import { ShowMore } from "@/shared/ui/ShowMore";
 import table from "@/shared/ui/table.module.css";
 import { deletePastDraftAction, publishPastDraftAction } from "../actions";
 import type { PastDraftRow } from "../types";
@@ -27,64 +26,60 @@ export function PastDraftsTable({ drafts }: { drafts: PastDraftRow[] }) {
           </tr>
         </thead>
         <tbody>
-          <ShowMore as="tr" colSpan={5} noun="taslak">
-            {drafts.map((draft) => (
-              <tr key={`${draft.id}:${draft.updated_at}`}>
-                <th scope="row" className={styles.name}>
-                  <span>{draft.name}</span>
-                </th>
-                <td>{draft.period_name ?? "—"}</td>
-                <td>
-                  {draft.team_name ? (
-                    <span>
-                      {draft.team_name}
-                      {draft.team_is_active === false ? " (Pasif)" : ""}
-                    </span>
-                  ) : (
-                    "—"
-                  )}
-                </td>
-                <td>
-                  <span
-                    className={
-                      draft.checklist.ready ? `${badge.badge} ${badge.accent}` : badge.badge
-                    }
-                  >
-                    {draft.checklist.ready
-                      ? "Yayımlamaya hazır"
-                      : `${draft.checklist.missing.length} eksik`}
+          {drafts.map((draft) => (
+            <tr key={`${draft.id}:${draft.updated_at}`}>
+              <th scope="row">
+                <span className={styles.name}>{draft.name}</span>
+              </th>
+              <td data-label="Dönem">{draft.period_name ?? "—"}</td>
+              <td data-label="Ekip">
+                {draft.team_name ? (
+                  <span>
+                    {draft.team_name}
+                    {draft.team_is_active === false ? " (Pasif)" : ""}
                   </span>
-                </td>
-                <td>
-                  <div className={styles.actions}>
-                    <Link
-                      href={`/review/past-products/${draft.id}`}
-                      className={buttonClass({ variant: "secondary", compact: true })}
-                    >
-                      Düzenle
-                    </Link>
-                    <Link
-                      href={`/review/past-products/${draft.id}/guests`}
-                      className={buttonClass({ variant: "secondary", compact: true })}
-                    >
-                      Hesapsız üyeler
-                    </Link>
-                    <PublishPastDraftButton
-                      ready={draft.checklist.ready}
-                      missing_labels={draft.checklist.missing.map((m) => m.label)}
-                      action={publishPastDraftAction.bind(null, draft.id, draft.updated_at)}
+                ) : (
+                  "—"
+                )}
+              </td>
+              <td data-label="Yayımlama durumu">
+                <span
+                  className={draft.checklist.ready ? `${badge.badge} ${badge.accent}` : badge.badge}
+                >
+                  {draft.checklist.ready
+                    ? "Yayımlamaya hazır"
+                    : `${draft.checklist.missing.length} eksik`}
+                </span>
+              </td>
+              <td>
+                <div className={styles.actions}>
+                  <Link
+                    href={`/review/past-products/${draft.id}`}
+                    className={buttonClass({ variant: "secondary", compact: true })}
+                  >
+                    Düzenle
+                  </Link>
+                  <Link
+                    href={`/review/past-products/${draft.id}/guests`}
+                    className={buttonClass({ variant: "secondary", compact: true })}
+                  >
+                    Hesapsız üyeler
+                  </Link>
+                  <PublishPastDraftButton
+                    ready={draft.checklist.ready}
+                    missing_labels={draft.checklist.missing.map((m) => m.label)}
+                    action={publishPastDraftAction.bind(null, draft.id, draft.updated_at)}
+                  />
+                  {draft.published_at === null ? (
+                    <DeletePastDraftDialog
+                      product_name={draft.name}
+                      action={deletePastDraftAction.bind(null, draft.id, draft.updated_at)}
                     />
-                    {draft.published_at === null ? (
-                      <DeletePastDraftDialog
-                        product_name={draft.name}
-                        action={deletePastDraftAction.bind(null, draft.id, draft.updated_at)}
-                      />
-                    ) : null}
-                  </div>
-                </td>
-              </tr>
-            ))}
-          </ShowMore>
+                  ) : null}
+                </div>
+              </td>
+            </tr>
+          ))}
         </tbody>
       </table>
     </div>

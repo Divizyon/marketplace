@@ -2,7 +2,6 @@ import Link from "next/link";
 import { formatDate } from "@/shared/format";
 import { buttonClass } from "@/shared/ui/Button";
 import badge from "@/shared/ui/badge.module.css";
-import { ShowMore } from "@/shared/ui/ShowMore";
 import table from "@/shared/ui/table.module.css";
 import ui from "@/shared/ui/layout.module.css";
 import {
@@ -52,35 +51,33 @@ export function SelectionList({ items, query, filtered }: Props) {
           </tr>
         </thead>
         <tbody>
-          <ShowMore as="tr" colSpan={5} noun="seçki">
-            {items.map((item) => (
-              <tr key={item.id} data-testid={`selection-row-${item.id}`}>
-                <td>
-                  <div className={styles.title_cell}>
-                    <Link href={selectionPath(item.id)} className={styles.title_link}>
-                      {item.title}
-                    </Link>
-                    {item.unpublished_count > 0 ? (
-                      <ul className={badge.badges}>
-                        <li
-                          className={`${badge.badge} ${badge.danger}`}
-                          data-testid={`selection-unpublished-${item.id}`}
-                        >
-                          {unpublishedProductsText(item.unpublished_count)}
-                        </li>
-                      </ul>
-                    ) : null}
-                  </div>
-                </td>
-                <td className={styles.nowrap}>{formatDate(item.event_date)}</td>
-                <td>
-                  <span className={badge.badge}>{SELECTION_STATUS_LABELS[item.status]}</span>
-                </td>
-                <td>{item.product_count}</td>
-                <td className={styles.nowrap}>{formatDate(item.updated_at)}</td>
-              </tr>
-            ))}
-          </ShowMore>
+          {items.map((item) => (
+            <tr key={item.id} data-testid={`selection-row-${item.id}`}>
+              <td>
+                <div className={styles.title_cell}>
+                  <Link href={selectionPath(item.id)} className={styles.title_link}>
+                    {item.title}
+                  </Link>
+                  {item.unpublished_count > 0 ? (
+                    <ul className={badge.badges}>
+                      <li
+                        className={`${badge.badge} ${badge.danger}`}
+                        data-testid={`selection-unpublished-${item.id}`}
+                      >
+                        {unpublishedProductsText(item.unpublished_count)}
+                      </li>
+                    </ul>
+                  ) : null}
+                </div>
+              </td>
+              <td className={styles.nowrap}>{formatDate(item.event_date)}</td>
+              <td>
+                <span className={badge.badge}>{SELECTION_STATUS_LABELS[item.status]}</span>
+              </td>
+              <td>{item.product_count}</td>
+              <td className={styles.nowrap}>{formatDate(item.updated_at)}</td>
+            </tr>
+          ))}
         </tbody>
       </table>
     </div>

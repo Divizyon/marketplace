@@ -11,14 +11,19 @@ export const metadata: Metadata = { title: "Dönemler" };
  * İnce sayfa: yalnızca metadata, başlık ve <Suspense> sınırı (AGENTS.md · Klasör yapısı).
  * Yetki ve veri okuma `PeriodsSection` içindedir (T-093).
  */
-export default function PeriodsPage() {
+export default function PeriodsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ page?: string | string[] }>;
+}) {
   return (
     <section className={ui.stack_loose}>
-      <ReviewPageHeader title="Dönemler"
+      <ReviewPageHeader
+        title="Dönemler"
         description="Ürünlerin bağlandığı program dönemlerini tanımla ve düzenle."
       />
       <Suspense fallback={<LoadingBlock label="Dönemler yükleniyor…" />}>
-        <PeriodsSection />
+        <PeriodsSection searchParams={searchParams} />
       </Suspense>
     </section>
   );

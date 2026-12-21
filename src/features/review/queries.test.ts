@@ -1,5 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { list_archived_products, list_published_products } from "./queries";
+import {
+  count_archived_products,
+  count_published_products,
+  list_archived_products,
+  list_published_products,
+} from "./queries";
 
 const { createClient, requireProgramTeam, get_last_published_at } = vi.hoisted(() => ({
   createClient: vi.fn(),
@@ -17,6 +22,7 @@ const query = {
   select: vi.fn().mockReturnThis(),
   eq: vi.fn().mockReturnThis(),
   or: vi.fn().mockReturnThis(),
+  range: vi.fn(),
   order: vi.fn(),
 };
 // Oturumdaki kişinin ürün ekibi satırları (kendi ekibi · PO 10 Ara).
@@ -212,5 +218,36 @@ describe("arama (CU-z8r3fee69f)", () => {
     expect(query.or).toHaveBeenCalledExactlyOnceWith(
       'name.imatch."a%_\\\\.\\\\(",slug.imatch."a%_\\\\.\\\\("',
     );
+  });
+});
+
+describe("sayfalama (CU-z8r3fee69f)", () => {
+  it("page verilmezse range çağrılmaz", async () => {
+    await list_published_products();
+    expect(query.range).not.toHaveBeenCalled();
+  });
+
+  it("5'erli sayfa aralığı istenir: 1. sayfa 0-4, 3. sayfa 10-14", async () => {
+    query.order.mockReturnValue(query);
+    query.range.mockResolvedValue({ data: [], error: null });
+    await list_published_products("", 1);
+    await list_archived_products("", 3);
+    expect(query.order).toHaveBeenNthCalledWith(1, "published_at", { ascending: false });
+    expect(query.order).toHaveBeenNthCalledWith(2, "id");
+    expect(query.order).toHaveBeenNthCalledWith(3, "updated_at", { ascending: false });
+    expect(query.order).toHaveBeenNthCalledWith(4, "id");
+    expect(query.range).toHaveBeenNthCalledWith(1, 0, 4);
+    expect(query.range).toHaveBeenNthCalledWith(2, 10, 14);
+  });
+
+  it("sayım aramayı uygular, hata olursa null döner", async () => {
+    const counted = { count: 12, error: null };
+    query.or.mockReturnValueOnce(Promise.resolve(counted));
+    await expect(count_published_products("ıstanbul")).resolves.toBe(12);
+    expect(query.or).toHaveBeenLastCalledWith(
+      'name.imatch."[iIıİ]stanbul",slug.imatch."[iIıİ]stanbul"',
+    );
+    query.or.mockReturnValueOnce(Promise.resolve({ count: null, error: { message: "x" } }));
+    await expect(count_archived_products("a")).resolves.toBeNull();
   });
 });

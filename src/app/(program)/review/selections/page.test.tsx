@@ -96,14 +96,14 @@ describe("Seçki listesi sayfası (T-067)", () => {
       p_from: "2027-01-01",
       p_to: undefined,
       p_q: "İstanbul",
-      p_offset: 20,
-      p_limit: 21,
+      p_offset: 5,
+      p_limit: 6,
     });
     expect(html).not.toContain("<table");
   });
 
-  it("seçkiler tabloda listelenir; 21. satır sonraki sayfa bağlantısını açar (AC-4.1.4-01 · TS-F4.1-022)", async () => {
-    const rows = Array.from({ length: 21 }, (_, i) => ({
+  it("seçkiler tabloda listelenir; 6. satır sonraki sayfa bağlantısını açar (AC-4.1.4-01 · TS-F4.1-022)", async () => {
+    const rows = Array.from({ length: 6 }, (_, i) => ({
       ...ROW,
       id: `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`,
       title: `Seçki ${i + 1}`,
@@ -112,11 +112,10 @@ describe("Seçki listesi sayfası (T-067)", () => {
     const { html } = await render();
 
     expect(html).toContain("<table");
-    // Sayfa 20 satırdır; "Diğer" ilk 5'ten sonrasını gizler (CU-z8r3fee69f), sayfalama bağlantısı dışarıdadır.
+    // Sayfa 5 satırdır (CU-z8r3fee69f); 6. satır yalnızca sonraki sayfa olduğunu gösterir.
     expect(html).toContain("Seçki 5");
-    expect(html).not.toContain("Seçki 6<");
-    expect(html).not.toContain("Seçki 21");
-    expect(html).toContain("Diğer (15)");
+    expect(html).not.toContain("Seçki 6");
+    expect(html).not.toContain("Diğer (");
     expect(html).toContain("1 ürün artık yayında değil.");
     expect(html).toMatch(/<a[^>]*href="\/review\/selections\?page=2"[^>]*>Sonraki<\/a>/);
   });

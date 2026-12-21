@@ -10,7 +10,6 @@ import badge from "@/shared/ui/badge.module.css";
 import ui from "@/shared/ui/layout.module.css";
 import segmented from "@/shared/ui/segmented.module.css";
 import table from "@/shared/ui/table.module.css";
-import { showMoreLabel } from "@/shared/ui/ShowMore";
 import { MAX_BULK_ASSIGN_PRODUCTS } from "../schemas";
 import {
   MATURITY_REQUIRES_PASSIVE_TEAM,
@@ -31,9 +30,6 @@ type MissingInfoManagerProps = {
   /** Adresteki doğrulanmış arama metni; tür bağlantılarında korunur. */
   q?: string;
 };
-
-/** İlk görünen satır sayısı; kalanı "Diğer (N)" ile açılır. */
-const INITIAL_ROWS = 5;
 
 /** Tür filtresi ve arama birlikte adreste durur. */
 export function missingInfoHref({ field, q }: { field?: MissingFieldKind | null; q?: string }) {
@@ -99,26 +95,19 @@ export function MissingInfoManager({ data, activeField, q = "" }: MissingInfoMan
   const [report, setReport] = useState<AssignmentReport | null>(null);
   const selectAllRef = useRef<HTMLInputElement>(null);
 
-  const [expanded, setExpanded] = useState(false);
-  // Toplu seçim yalnız ekranda görünen satırları kapsar: gizli satır seçilemez, "Tümünü seç" onları saymaz.
-  const shownItems = useMemo(
-    () => (expanded ? data.items : data.items.slice(0, INITIAL_ROWS)),
-    [data.items, expanded],
-  );
-  const hiddenCount = data.items.length - shownItems.length;
-
-  const visibleIdSet = useMemo(() => new Set(shownItems.map((item) => item.id)), [shownItems]);
+  // `data.items` yalnız bu sayfanın satırlarıdır: toplu seçim ve "Tümünü seç" bu sayfayla sınırlıdır.
+  const visibleIdSet = useMemo(() => new Set(data.items.map((item) => item.id)), [data.items]);
   const visibleSelectedIds = useMemo(
     () => selectedIds.filter((id) => visibleIdSet.has(id)),
     [selectedIds, visibleIdSet],
   );
   const selectedIdSet = useMemo(() => new Set(visibleSelectedIds), [visibleSelectedIds]);
   const selectedProducts = useMemo(
-    () => shownItems.filter((item) => selectedIdSet.has(item.id)),
-    [shownItems, selectedIdSet],
+    () => data.items.filter((item) => selectedIdSet.has(item.id)),
+    [data.items, selectedIdSet],
   );
 
-  const allSelected = shownItems.length > 0 && visibleSelectedIds.length === shownItems.length;
+  const allSelected = data.items.length > 0 && visibleSelectedIds.length === data.items.length;
   const someSelected = visibleSelectedIds.length > 0 && !allSelected;
   const exceedsLimit = visibleSelectedIds.length > MAX_BULK_ASSIGN_PRODUCTS;
 
@@ -133,7 +122,7 @@ export function MissingInfoManager({ data, activeField, q = "" }: MissingInfoMan
       setSelectedIds([]);
       return;
     }
-    setSelectedIds(shownItems.map((item) => item.id));
+    setSelectedIds(data.items.map((item) => item.id));
   }
 
   function toggleRow(productId: string) {
@@ -232,10 +221,10 @@ export function MissingInfoManager({ data, activeField, q = "" }: MissingInfoMan
                   ? `${visibleSelectedIds.length} ürün seçildi`
                   : "Toplu atama için satır seç"}
               </span>
-              {hiddenCount > 0 ? (
+              {data.filtered_count > data.items.length ? (
                 <span className={`${ui.small} ${ui.muted}`}>
-                  Tümünü seç yalnız görünen {shownItems.length} satırı kapsar; {hiddenCount} satır
-                  gizli.
+                  Tümünü seç yalnız bu sayfadaki {data.items.length} satırı kapsar; diğer
+                  sayfalardaki {data.filtered_count - data.items.length} satır seçilmez.
                 </span>
               ) : null}
               {visibleSelectedIds.length > 0 ? (
@@ -282,7 +271,7 @@ export function MissingInfoManager({ data, activeField, q = "" }: MissingInfoMan
                 </tr>
               </thead>
               <tbody>
-                {shownItems.map((item) => {
+                {data.items.map((item) => {
                   const productName = item.name?.trim() || "İsimsiz ürün";
                   return (
                     <tr key={item.id}>
@@ -371,17 +360,6 @@ export function MissingInfoManager({ data, activeField, q = "" }: MissingInfoMan
               </tbody>
             </table>
           </div>
-          {hiddenCount > 0 ? (
-            <div className={styles.more}>
-              <Button
-                variant="secondary"
-                onClick={() => setExpanded(true)}
-                aria-label={`${hiddenCount} ürün daha göster`}
-              >
-                {showMoreLabel(hiddenCount)}
-              </Button>
-            </div>
-          ) : null}
         </>
       )}
     </div>
