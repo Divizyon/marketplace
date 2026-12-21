@@ -23,45 +23,35 @@ export function NewReleasesTimeline({
   const groups = groupByPublishedMonth(products);
   return (
     <ol className={styles.timeline}>
-      {groups.map((group, index) => {
-        const headingId = `new-releases-${group.key}`;
-        return (
-          <li
-            key={group.key}
-            className={styles.group}
-            data-current={index === 0 ? "" : undefined}
-            aria-labelledby={headingId}
-          >
-            <span className={styles.dot} aria-hidden="true" />
-            <div className={styles.label}>
-              <h2 id={headingId} className={styles.month}>
-                {group.title}
-              </h2>
-              <span className={styles.year}>{group.year}</span>
-            </div>
-            <ul className={styles.cards}>
-              {group.items.map((product) => (
-                <li key={product.id}>
-                  <Link href={`/showcase/${product.slug}`} prefetch={false} className={styles.card}>
-                    <AppIcon
-                      name={product.name}
-                      coverUrl={covers.get(product.id) ?? null}
-                      size="sm"
-                      transitionName={
-                        !morphIds || morphIds.has(product.id) ? `icon-${product.slug}` : undefined
-                      }
-                    />
-                    <span className={styles.text}>
-                      <span className={styles.name}>{product.name}</span>
-                      <span className={styles.meta}>{product.category}</span>
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </li>
-        );
-      })}
+      {groups.map((group, index) => (
+        <li key={group.key} className={styles.group} data-current={index === 0 ? "" : undefined}>
+          <span className={styles.dot} aria-hidden="true" />
+          <div className={styles.label}>
+            <h2 className={styles.month}>{group.title}</h2>
+            <span className={styles.year}>{group.year}</span>
+          </div>
+          <ul className={styles.cards}>
+            {group.items.map((product) => (
+              <li key={product.id}>
+                <Link href={`/showcase/${product.slug}`} prefetch={false} className={styles.card}>
+                  <AppIcon
+                    name={product.name}
+                    coverUrl={covers.get(product.id) ?? null}
+                    size="sm"
+                    transitionName={
+                      !morphIds || morphIds.has(product.id) ? `icon-${product.slug}` : undefined
+                    }
+                  />
+                  <span className={styles.text}>
+                    <span className={styles.name}>{product.name}</span>
+                    <span className={styles.meta}>{product.category}</span>
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </li>
+      ))}
     </ol>
   );
 }

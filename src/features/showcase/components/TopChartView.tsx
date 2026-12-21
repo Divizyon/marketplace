@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { buttonClass } from "@/shared/ui/Button";
-import { CHARTS, CHART_SIZE, type Catalog, type ChartKey, rankChart } from "../catalog";
-import { latestPublished } from "../group-by-month";
+import { CHARTS, type Catalog, type ChartKey, rankChart } from "../catalog";
+import { withPublishedDate } from "../group-by-month";
 import { LikedPodium } from "./LikedPodium";
 import { NewReleasesTimeline } from "./NewReleasesTimeline";
 import { TopChart } from "./TopChart";
@@ -50,8 +50,9 @@ export function TopChartView({
   covers: ReadonlyMap<string, string | null>;
 }) {
   const all = rankChart(catalog.products, chart, category);
-  // Yeni çıkanlar ay ay gruplanır: tarihsiz ürün gösterilmez (sınır aynı, sayfalama yok).
-  const ranked = chart === "yeni" ? latestPublished(all, CHART_SIZE) : all;
+  // Yeni çıkanlar ay ay gruplanır: tarihsiz ürün gösterilmez. `rankChart` tarihsizi sona atıp
+  // CHART_SIZE'a kestiği için eleme tarihi dolu ürünlerden yer kapmaz (sayfalama yok).
+  const ranked = chart === "yeni" ? withPublishedDate(all) : all;
   // Yalnız aktif ve ürünü olan kategoriler (T-145); birim seçiliyse katalog zaten daraltılmıştır.
   const categories = catalog.categories.filter((c) => c.count > 0 && c.isActive !== false);
   return (

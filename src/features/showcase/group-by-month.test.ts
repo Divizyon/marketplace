@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { groupByPublishedMonth, latestPublished } from "./group-by-month";
+import { groupByPublishedMonth, withPublishedDate } from "./group-by-month";
 
 // Sentetik veri (repo public, gerçek ürün verisi kullanılmaz).
 type Item = { id: string; publishedAt: string | null };
@@ -71,26 +71,15 @@ describe("groupByPublishedMonth", () => {
   });
 });
 
-describe("latestPublished", () => {
-  it("tarihsiz ürünler kesimden önce elenir: tarihi dolu en yeni ürünlerle dolar", () => {
-    const dated = Array.from({ length: 12 }, (_, i) =>
-      item(`u${i + 1}`, `2026-12-${String(i + 1).padStart(2, "0")}T10:00:00Z`),
-    );
-    // Tarihsizler önde gelse de 10'luk kesimden yer kapmaz.
-    const result = latestPublished(
-      [item("t1", null), item("t2", null), item("t3", null), ...dated],
-      10,
-    );
-    expect(result).toHaveLength(10);
-    expect(ids(result)).toEqual(["u12", "u11", "u10", "u9", "u8", "u7", "u6", "u5", "u4", "u3"]);
-  });
-
-  it("eşit tarihte gelen sırayı korur", () => {
-    const at = "2026-12-10T10:00:00Z";
-    expect(ids(latestPublished([item("b", at), item("a", at), item("c", at)], 10))).toEqual([
-      "b",
-      "a",
-      "c",
+describe("withPublishedDate", () => {
+  it("boş ya da bozuk tarihli ürünü eler, gelen sırayı korur", () => {
+    const result = withPublishedDate([
+      item("eski", "2026-10-10T10:00:00Z"),
+      item("tarihsiz", null),
+      item("yeni", "2026-12-10T10:00:00Z"),
+      item("bozuk", "tarih-degil"),
+      item("bos", ""),
     ]);
+    expect(ids(result)).toEqual(["eski", "yeni"]);
   });
 });

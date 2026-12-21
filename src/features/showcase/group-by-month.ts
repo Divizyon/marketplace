@@ -43,17 +43,9 @@ function monthTitle(year: number, month: number): string {
   return `${name.charAt(0).toLocaleUpperCase("tr")}${name.slice(1)} ayında çıkanlar`;
 }
 
-/**
- * Yayın tarihi dolu en yeni `limit` ürün. Tarihsiz ürünler kesimden önce elenir, böylece bölüm
- * tarihi dolu ürünlerle dolar. Eşit tarihte gelen sıra korunur (ör. `rankChart`'ın ad sırası).
- */
-export function latestPublished<T extends Published>(products: readonly T[], limit: number): T[] {
-  return products
-    .map((product, index) => ({ product, index, time: publishedTime(product) }))
-    .filter((entry): entry is { product: T; index: number; time: number } => entry.time !== null)
-    .sort((a, b) => b.time - a.time || a.index - b.index)
-    .slice(0, limit)
-    .map((entry) => entry.product);
+/** Yayın tarihi dolu ürünler: boş ya da çözümlenemeyen tarihli ürün elenir, gelen sıra korunur. */
+export function withPublishedDate<T extends Published>(products: readonly T[]): T[] {
+  return products.filter((product) => publishedTime(product) !== null);
 }
 
 /**
@@ -64,8 +56,12 @@ export function groupByPublishedMonth<T extends Published>(
   products: readonly T[],
 ): MonthGroup<T>[] {
   const groups = new Map<string, MonthGroup<T>>();
-  for (const product of latestPublished(products, Infinity)) {
-    const { year, month } = istanbulYearMonth(publishedTime(product)!);
+  // En yeni önce; sıralama kararlı, eşit tarihte gelen sıra korunur (ör. `rankChart`'ın ad sırası).
+  const newestFirst = withPublishedDate(products)
+    .map((product) => ({ product, time: publishedTime(product)! }))
+    .sort((a, b) => b.time - a.time);
+  for (const { product, time } of newestFirst) {
+    const { year, month } = istanbulYearMonth(time);
     const key = `${year}-${String(month).padStart(2, "0")}`;
     let group = groups.get(key);
     if (!group) {

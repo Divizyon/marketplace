@@ -34,7 +34,10 @@ const products = [
 
 function renderTimeline(covers = new Map<string, string | null>()) {
   render(<NewReleasesTimeline products={products} covers={covers} />);
-  return screen.getAllByRole("listitem", { name: /ayında çıkanlar$/ });
+  // Ay grupları: her h2 ay başlığının bulunduğu liste öğesi.
+  return screen
+    .getAllByRole("heading", { level: 2 })
+    .map((heading) => heading.closest("li") as HTMLElement);
 }
 
 describe("NewReleasesTimeline", () => {
