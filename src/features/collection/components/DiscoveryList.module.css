@@ -1,31 +1,39 @@
-/* "Tümünü gör": editoryal afiş duvarı. İlk koleksiyon iki sütun, iki satırlık büyük afiştir. */
+/*
+ * "Tümünü gör": masonry duvarı. Sütun ve satır sunucuda hesaplanır (masonry.ts): her kart
+ * --span satır boyundadır, bir satır sütun genişliğinin onikide biri. DOM sırası değişmez.
+ */
+.wall {
+  container-type: inline-size;
+}
 .grid {
+  --cols: 3;
+  --gap: var(--space-4);
+  --unit: calc((100cqi - (var(--cols) - 1) * var(--gap)) / var(--cols) / 12);
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--space-5) var(--space-4);
+  grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
+  grid-auto-rows: var(--unit);
+  column-gap: var(--gap);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 .grid > li {
+  display: grid;
   min-width: 0;
+  grid-column: var(--c3);
+  grid-row: var(--r3) / span var(--span);
+  /* Satır aralığı yerine kartın altında boşluk: satır birimi bozulmasın. */
+  padding-bottom: var(--gap);
   animation: enter 560ms var(--ease) both;
   /* Azalan aralıklarla dalga: 0, 100, 141 … 283ms. */
   animation-delay: calc(sqrt(var(--i, 0)) * 100ms);
 }
-.grid > li:first-child {
-  grid-column: span 2;
-  grid-row: span 2;
-  animation-duration: 720ms;
-}
-.grid > li:first-child > a {
+.grid > li > a {
   height: 100%;
-  min-height: 420px;
   aspect-ratio: auto;
 }
 .grid > li:first-child h2 {
-  font-size: var(--text-h1);
-  letter-spacing: -0.035em;
+  font-size: var(--text-h2);
 }
 @keyframes enter {
   from {
@@ -43,27 +51,14 @@
   font-variant-numeric: tabular-nums;
 }
 
-@media (max-width: 1100px) {
-  .grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  .grid > li:first-child {
-    grid-row: span 1;
-  }
-  .grid > li:first-child > a {
-    height: auto;
-    min-height: 0;
-    aspect-ratio: 3 / 2;
-  }
-}
-
-/* Mobil: büyük afiş tam genişlikte, gerisi iki sütun. */
+/* Mobil: iki sütun, konumlar iki sütuna göre. */
 @media (max-width: 680px) {
   .grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--space-4) var(--space-3);
+    --cols: 2;
+    --gap: var(--space-3);
   }
-  .grid > li:first-child > a {
-    aspect-ratio: 4 / 5;
+  .grid > li {
+    grid-column: var(--c2);
+    grid-row: var(--r2) / span var(--span);
   }
 }
