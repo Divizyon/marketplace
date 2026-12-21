@@ -28,11 +28,11 @@ export function PastDraftsTable({ drafts }: { drafts: PastDraftRow[] }) {
         <tbody>
           {drafts.map((draft) => (
             <tr key={`${draft.id}:${draft.updated_at}`}>
-              <th scope="row" className={styles.name}>
-                <span>{draft.name}</span>
+              <th scope="row">
+                <span className={styles.name}>{draft.name}</span>
               </th>
-              <td>{draft.period_name ?? "—"}</td>
-              <td>
+              <td data-label="Dönem">{draft.period_name ?? "—"}</td>
+              <td data-label="Ekip">
                 {draft.team_name ? (
                   <span>
                     {draft.team_name}
@@ -42,7 +42,7 @@ export function PastDraftsTable({ drafts }: { drafts: PastDraftRow[] }) {
                   "—"
                 )}
               </td>
-              <td>
+              <td data-label="Yayımlama durumu">
                 <span
                   className={draft.checklist.ready ? `${badge.badge} ${badge.accent}` : badge.badge}
                 >

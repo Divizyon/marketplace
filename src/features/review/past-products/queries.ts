@@ -5,6 +5,7 @@ import { listPeriods } from "@/shared/periods/queries";
 import { PRODUCT_STATUS_LABELS, type ProductStatus } from "@/shared/product-status";
 import { listUnitCategories } from "@/shared/units/server";
 import { fail, ok, type Result } from "@/shared/result";
+import { searchFilter } from "@/shared/ui/list-search";
 import { listStartedSprints } from "@/shared/sprints/queries";
 import { evaluatePastProductPublishChecklist } from "./checklist";
 import { buildProductHistorySummary } from "@/shared/activity-log/history";
@@ -18,6 +19,9 @@ import type {
   PastProductInput,
   ProductHistorySummary,
 } from "./types";
+
+/** Ürün adı ve slug araması (Türkçe uyumlu, sunucuda). */
+const SEARCH_COLUMNS = { text: ["name"], ascii: ["slug"] } as const;
 
 export const PAST_DRAFTS_LOAD_ERROR =
   "Geçmiş dönem taslakları şu an okunamadı. Sayfayı yenileyip tekrar dene.";
@@ -136,7 +140,7 @@ export async function loadPastProductFormOptions(): Promise<Result<PastProductFo
  * Yayımlanmamış geçmiş dönem ürün taslakları (T-086 · AC-6.1.1-04/06).
  * `list_past_period_product_ids` RPC'si (`is_past_period = true`), `status = 'draft'`, `is_deleted = false`.
  */
-export async function listPastProductDrafts(): Promise<Result<PastDraftRow[]>> {
+export async function listPastProductDrafts(q = ""): Promise<Result<PastDraftRow[]>> {
   const supabase = await createClient();
   const mp = supabase.schema("marketplace");
 
@@ -166,17 +170,18 @@ export async function listPastProductDrafts(): Promise<Result<PastDraftRow[]>> {
     return ok([]);
   }
 
-  const { data: products, error: products_error } = await fetchAllRows((from, to) =>
-    mp
+  const { data: products, error: products_error } = await fetchAllRows((from, to) => {
+    const drafts = mp
       .from("products")
       .select(DRAFT_COLUMNS)
       .in("id", past_ids)
       .eq("status", "draft")
-      .eq("is_deleted", false)
+      .eq("is_deleted", false);
+    return (q ? drafts.or(searchFilter(q, SEARCH_COLUMNS)) : drafts)
       .order("updated_at", { ascending: false })
       .order("id", { ascending: true })
-      .range(from, to),
-  );
+      .range(from, to);
+  });
 
   if (products_error) {
     console.error("[review/past-products] drafts:", products_error.code, products_error.message);
@@ -220,7 +225,7 @@ export async function listPastProductDrafts(): Promise<Result<PastDraftRow[]>> {
  * yayımlanmış / yayından kaldırılmış / arşivlenmiş silinmemiş ürünleri döndürür.
  * (Taslaklar `listPastProductDrafts` ile ayrı listede kalır.)
  */
-export async function listManagedProducts(): Promise<Result<ManagedProductRow[]>> {
+export async function listManagedProducts(q = ""): Promise<Result<ManagedProductRow[]>> {
   const supabase = await createClient();
   const mp = supabase.schema("marketplace");
 
@@ -252,16 +257,17 @@ export async function listManagedProducts(): Promise<Result<ManagedProductRow[]>
   );
   const period_by_id = new Map(periods_res.data.map((p) => [p.id, p]));
 
-  const { data: products, error } = await fetchAllRows((from, to) =>
-    mp
+  const { data: products, error } = await fetchAllRows((from, to) => {
+    const managed = mp
       .from("products")
       .select("id, name, status, period_id, team_id, updated_at")
       .eq("is_deleted", false)
-      .neq("status", "draft")
+      .neq("status", "draft");
+    return (q ? managed.or(searchFilter(q, SEARCH_COLUMNS)) : managed)
       .order("updated_at", { ascending: false })
       .order("id", { ascending: true })
-      .range(from, to),
-  );
+      .range(from, to);
+  });
 
   if (error) {
     console.error("[review/past-products] listManagedProducts:", error.code, error.message);

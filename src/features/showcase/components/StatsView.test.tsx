@@ -22,27 +22,39 @@ const stats: CatalogStats = {
 };
 
 const missing: MissingRow[] = [
-  { key: "no_maturity", label: "Olgunluğu boş", products: [{ slug: "a", name: "Ürün A" }] },
-  { key: "no_cover", label: "Kapak görseli yok", products: [] },
+  {
+    key: "maturity",
+    label: "Olgunluğu boş",
+    count: 2,
+    href: "/review/missing-info?field=maturity",
+  },
+  { key: "cover", label: "Kapak görseli yok", count: 0, href: "/review/missing-info?field=cover" },
 ];
 
-describe("StatsView · Eksik bilgiler (K3)", () => {
+describe("StatsView · Eksik bilgiler (K3, T-172)", () => {
   it("yetkisiz ziyaretçide kart hiç çizilmez", () => {
     render(<StatsView stats={stats} missing={null} />);
     expect(screen.queryByText("Eksik bilgiler")).not.toBeInTheDocument();
   });
 
-  it("Program Ekibi'nde satırlar sayıyla çizilir, ürünler bağlantıdır", () => {
+  it("her satır sayısıyla eksik bilgiler sayfasının ilgili filtresine bağlanır", () => {
     render(<StatsView stats={stats} missing={ok(missing)} />);
     const card = screen.getByRole("region", { name: "Eksik bilgiler" });
-    expect(within(card).getByText("Olgunluğu boş")).toBeInTheDocument();
-    expect(within(card).getByRole("link", { name: "Ürün A", hidden: true })).toHaveAttribute(
+    expect(within(card).getByRole("link", { name: /Olgunluğu boş\s*2/ })).toHaveAttribute(
       "href",
-      "/showcase/a",
+      "/review/missing-info?field=maturity",
     );
-    // Ürünü olmayan satır açılmaz: <details>/<summary> değil, düz satır.
-    expect(within(card).getByText("Kapak görseli yok").closest("summary")).toBeNull();
-    expect(within(card).getByText("Kapak görseli yok").closest("details")).toBeNull();
+    expect(within(card).getByRole("link", { name: /Kapak görseli yok\s*0/ })).toHaveAttribute(
+      "href",
+      "/review/missing-info?field=cover",
+    );
+    expect(card.querySelector("details")).toBeNull();
+  });
+
+  it("kartın notu kapsamı yazar: taslaklar dahil tüm ürünler", () => {
+    render(<StatsView stats={stats} missing={ok(missing)} />);
+    const card = screen.getByRole("region", { name: "Eksik bilgiler" });
+    expect(within(card).getByText(/Taslaklar dahil tüm ürünler/)).toBeInTheDocument();
   });
 });
 

@@ -6,15 +6,17 @@ import { AppIcon } from "@/shared/product-card/AppIcon";
 import badge from "@/shared/ui/badge.module.css";
 import { Button } from "@/shared/ui/Button";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
+import { ListSearch } from "@/shared/ui/ListSearch";
 import ui from "@/shared/ui/layout.module.css";
 import { archive_product, unpublish_product } from "../actions";
 import { archiveManagedProductAction } from "../past-products/actions";
 import { listManagedProducts } from "../past-products/queries";
 import { formatDateTime } from "../republish/format";
-import { list_published_products } from "../queries";
+import { count_published_products, list_published_products, PUBLISHED_PAGE_SIZE } from "../queries";
 import type { ArchivedProduct } from "../types";
 import { ArchiveProductDialog } from "./archive_product_dialog";
 import { OwnTeamBadge, OwnTeamNotice } from "./own_team_notice";
+import { Pager, page_count } from "./pager";
 import styles from "./product_list.module.css";
 import { UnpublishProductDialog } from "./unpublish_product_dialog";
 
@@ -69,16 +71,53 @@ export function ProductSummary({
   );
 }
 
+/** Bölüm başlığı: toplam, aramadayken sonuç sayısı. */
+export function section_heading(title: string, count: number, q: string) {
+  return `${title} (${q ? `${count} sonuç` : count})`;
+}
+
+/** Sayfadaki iki bölümün adres durumu: arama (`q`, `aq`) ve sayfa (`p`, `ap`). */
+export type PublishedView = { q: string; aq: string; p: number; ap: number };
+
+/** Mevcut durumu koruyup `change` alanlarını değiştirerek sayfa adresini üretir. */
+export function published_href(
+  view: PublishedView,
+  change: Partial<PublishedView>,
+  anchor: string,
+) {
+  const next = { ...view, ...change };
+  const params = new URLSearchParams();
+  if (next.q) params.set("q", next.q);
+  if (next.aq) params.set("aq", next.aq);
+  if (next.p > 1) params.set("p", String(next.p));
+  if (next.ap > 1) params.set("ap", String(next.ap));
+  return `/review/published${params.size ? `?${params}` : ""}#${anchor}`;
+}
+
+/** Aramada sonuç yoksa gösterilen metin. */
+export function no_result_text(q: string) {
+  return `“${q}” için sonuç bulunamadı.`;
+}
+
 const ARCHIVE_SCOPE_ERROR = "Ürün kapsamı okunamadı, sayfayı yenileyip tekrar dene.";
 
-export async function PublishedProducts() {
+export async function PublishedProducts({
+  q = "",
+  aq = "",
+  p = 1,
+  ap = 1,
+}: Partial<PublishedView> = {}) {
   await connection();
+  const view = { q, aq, p, ap };
+  // Toplam önce okunur: sayfa numarası son sayfaya çekilir, boş sayfa açılmaz.
+  const counted = await count_published_products(q);
+  const page = counted === null ? p : Math.min(p, page_count(counted, PUBLISHED_PAGE_SIZE));
   const [result, managed_result] = await Promise.all([
-    list_published_products(),
+    list_published_products(q, page),
     listManagedProducts(),
   ]);
   if (!result.ok) return <ErrorMessage message={result.error} />;
-  if (result.data.length === 0) return <p className={ui.muted}>Yayında ürün yok.</p>;
+  const total = counted ?? result.data.length;
 
   const scope_known = managed_result.ok;
   const managed_ids = new Set(scope_known ? managed_result.data.map((m) => m.id) : []);
@@ -139,14 +178,30 @@ export async function PublishedProducts() {
     </ul>
   );
 
-  if (!scope_known) {
-    return (
-      <div className={ui.stack}>
-        <ErrorMessage message={ARCHIVE_SCOPE_ERROR} />
-        {list}
-      </div>
-    );
-  }
-
-  return list;
+  return (
+    <section className={ui.stack} id="published" aria-labelledby="published-title">
+      <h2 id="published-title">{section_heading("Yayındaki ürünler", total, q)}</h2>
+      <ListSearch
+        id="published-q"
+        label="Yayındaki ürünlerde ara"
+        value={q}
+        action="/review/published"
+        anchor="published"
+        keep={{ aq: aq || undefined, ap: ap > 1 ? String(ap) : undefined }}
+      />
+      {!scope_known ? <ErrorMessage message={ARCHIVE_SCOPE_ERROR} /> : null}
+      {result.data.length === 0 ? (
+        <p className={ui.muted}>{q ? no_result_text(q) : "Yayında ürün yok."}</p>
+      ) : (
+        list
+      )}
+      <Pager
+        page={page}
+        total={total}
+        page_size={PUBLISHED_PAGE_SIZE}
+        label="Yayındaki ürünler sayfaları"
+        href={(next) => published_href(view, { p: next }, "published")}
+      />
+    </section>
+  );
 }

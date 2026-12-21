@@ -2,12 +2,14 @@ import { unstable_rethrow } from "next/navigation";
 import { requireProgramTeam } from "@/lib/auth/permissions";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
 import ui from "@/shared/ui/layout.module.css";
+import { PAGE_SIZE, pageHref, paginate, parsePage } from "../pagination";
 import { listReviewQueue } from "../queue-queries";
 import {
   hasActiveReviewFilters,
   parseReviewQueueFilter,
   type RawReviewSearchParams,
 } from "../queue-schemas";
+import { Pager } from "./pager";
 import { ReviewQueueFilters } from "./ReviewQueueFilters";
 import { ReviewQueueTable } from "./ReviewQueueTable";
 
@@ -27,7 +29,8 @@ export async function ReviewQueueSection({ searchParams }: ReviewQueueSectionPro
     return <ErrorMessage message="Bu sayfaya yalnızca Program Ekibi erişebilir." />;
   }
 
-  const filter = parseReviewQueueFilter(await searchParams);
+  const raw = await searchParams;
+  const filter = parseReviewQueueFilter(raw);
   const result = await listReviewQueue(filter);
 
   if (!result.ok) {
@@ -35,7 +38,9 @@ export async function ReviewQueueSection({ searchParams }: ReviewQueueSectionPro
   }
 
   // Uygulanan filtre: listede olmayan ya da okunamayan sprint kimliği çıkarılmış hâli.
-  const { items, sources, owners, sprints, filter: appliedFilter } = result.data;
+  const { items: all_items, sources, owners, sprints, filter: appliedFilter } = result.data;
+  const paged = paginate(all_items, parsePage(raw.page));
+  const items = paged.items;
 
   return (
     <div className={ui.stack}>
@@ -45,14 +50,39 @@ export async function ReviewQueueSection({ searchParams }: ReviewQueueSectionPro
         owners={owners}
         sprints={sprints}
       />
-      {items.length === 0 ? (
+      {all_items.length === 0 ? (
         <p className={ui.muted}>
-          {hasActiveReviewFilters(appliedFilter)
-            ? "Seçilen filtrelere uyan başvuru bulunamadı."
-            : "İnceleme bekleyen başvuru yok."}
+          {appliedFilter.q
+            ? `“${appliedFilter.q}” için sonuç bulunamadı.`
+            : hasActiveReviewFilters(appliedFilter)
+              ? "Seçilen filtrelere uyan başvuru bulunamadı."
+              : "İnceleme bekleyen başvuru yok."}
         </p>
       ) : (
-        <ReviewQueueTable items={items} />
+        <>
+          <ReviewQueueTable items={items} />
+          <Pager
+            page={paged.page}
+            total={paged.total}
+            page_size={PAGE_SIZE}
+            label="İnceleme kuyruğu sayfaları"
+            href={(next) =>
+              pageHref(
+                "/review",
+                {
+                  status: appliedFilter.status,
+                  source: appliedFilter.source,
+                  owner: appliedFilter.owner,
+                  sprint:
+                    appliedFilter.sprint === undefined ? undefined : String(appliedFilter.sprint),
+                  q: appliedFilter.q,
+                },
+                "page",
+                next,
+              )
+            }
+          />
+        </>
       )}
     </div>
   );

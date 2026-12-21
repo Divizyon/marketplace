@@ -112,15 +112,15 @@ describe("aktif filtreler ve temizleme (T-067 · AC-4.1.4-03)", () => {
 });
 
 describe("sayfalama (T-067 · AC-4.1.4-01 · TS-F4.1-022)", () => {
-  it("sayfa başına 20 seçki; sonraki sayfayı anlamak için 21 satır istenir", () => {
-    expect(pageRange(1)).toEqual({ offset: 0, limit: 21 });
-    expect(pageRange(3)).toEqual({ offset: 40, limit: 21 });
+  it("sayfa başına 5 seçki; sonraki sayfayı anlamak için 6 satır istenir", () => {
+    expect(pageRange(1)).toEqual({ offset: 0, limit: 6 });
+    expect(pageRange(3)).toEqual({ offset: 10, limit: 6 });
   });
 
-  it("21. satır sonraki sayfa demektir, listede gösterilmez", () => {
-    const rows = Array.from({ length: 21 }, (_, i) => i);
-    expect(splitPage(rows)).toEqual({ items: rows.slice(0, 20), hasNextPage: true });
-    expect(splitPage(rows.slice(0, 20))).toEqual({ items: rows.slice(0, 20), hasNextPage: false });
+  it("6. satır sonraki sayfa demektir, listede gösterilmez", () => {
+    const rows = Array.from({ length: 6 }, (_, i) => i);
+    expect(splitPage(rows)).toEqual({ items: rows.slice(0, 5), hasNextPage: true });
+    expect(splitPage(rows.slice(0, 5))).toEqual({ items: rows.slice(0, 5), hasNextPage: false });
   });
 
   it("sayfa adresi aynı filtreleri korur", () => {

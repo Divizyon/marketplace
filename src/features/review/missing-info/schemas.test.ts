@@ -153,3 +153,26 @@ describe("parseFillMissingInfoInput", () => {
     }
   });
 });
+
+describe("parseMissingInfoFilter · q (CU-z8r3fee69f)", () => {
+  it("q kırpılır, boşlukları teke iner; boşsa filtrede yer almaz", () => {
+    expect(parseMissingInfoFilter({ field: "team", q: "  ıstanbul   x " })).toEqual({
+      field: "team",
+      q: "ıstanbul x",
+    });
+    expect(parseMissingInfoFilter({ q: "   " })).toEqual({ field: null });
+  });
+  it("q 64 harfe kesilir; dizi ya da sayı gelirse yok sayılır", () => {
+    expect(parseMissingInfoFilter({ q: "ş".repeat(90) }).q).toHaveLength(64);
+    expect(parseMissingInfoFilter({ q: 5 })).toEqual({ field: null });
+  });
+});
+
+describe("parseMissingInfoFilter · yeni türler (T-172)", () => {
+  it("kategori, kapak ve açıklama kabul edilir; geçersiz değer Tümü'dür", () => {
+    expect(parseMissingInfoFilter({ field: "category" })).toEqual({ field: "category" });
+    expect(parseMissingInfoFilter({ field: "Cover" })).toEqual({ field: "cover" });
+    expect(parseMissingInfoFilter({ field: "description" })).toEqual({ field: "description" });
+    expect(parseMissingInfoFilter({ field: "kapak" })).toEqual({ field: null });
+  });
+});

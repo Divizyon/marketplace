@@ -158,3 +158,20 @@ describe("sonuç yok mesajları (T-067 · AC-4.1.4-03 · TS-F4.1-025)", () => {
     );
   });
 });
+
+describe("sayfalama (CU-z8r3fee69f)", () => {
+  it("verilen tüm satırları çizer; sayfa boyutu 5'tir ve sayfalama bağlantıları görünür, Diğer düğmesi yoktur", () => {
+    const five = Array.from({ length: 5 }, (_, index) =>
+      item(`00000000-0000-4000-8000-0000000001${String(index).padStart(2, "0")}`),
+    );
+    render(
+      <>
+        <SelectionList items={five} query={EMPTY} filtered={false} />
+        <SelectionPagination query={EMPTY} hasNextPage />
+      </>,
+    );
+    expect(screen.getAllByTestId(/^selection-row-/)).toHaveLength(5);
+    expect(screen.queryByRole("button", { name: /daha göster/ })).toBeNull();
+    expect(screen.getByRole("link", { name: /Sonraki/ })).toBeInTheDocument();
+  });
+});

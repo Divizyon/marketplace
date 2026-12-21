@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import type { CSSProperties } from "react";
+import { missingInfoScopeNote } from "@/shared/product-rules/missing-info";
 import type { Result } from "@/shared/result";
 import { CategoryGlyph, toneOf } from "@/shared/ui/CategoryGlyph";
 import tone from "@/shared/ui/tone.module.css";
@@ -228,7 +229,10 @@ function BarList({
   );
 }
 
-/** Eksik bilgiler (yalnız Program Ekibi): her satır açılınca ürünlerin listesi gelir. */
+/**
+ * Eksik bilgiler (yalnız Program Ekibi, T-172): sayılar /review/missing-info ile aynı ortak tanımdan
+ * gelir; her satır o sayfanın ilgili filtresini açar.
+ */
 function MissingInfoCard({ missing }: { missing: Result<MissingRow[]> }) {
   return (
     <section className={`${styles.card} ${styles.wide}`} aria-labelledby="stats-missing">
@@ -237,33 +241,21 @@ function MissingInfoCard({ missing }: { missing: Result<MissingRow[]> }) {
           Eksik bilgiler
         </h2>
         <p className={styles.note}>
-          Yalnızca Program Ekibi görür. Bir satıra basınca ürünler açılır.
+          Yalnızca Program Ekibi görür. {missingInfoScopeNote()}. Bir satıra basınca eksik bilgiler
+          sayfası açılır.
         </p>
       </div>
       {missing.ok ? (
         <ul role="list" className={styles.missing}>
           {missing.data.map((row) => (
             <li key={row.key}>
-              {row.products.length === 0 ? (
-                <div className={`${styles.missing_summary} ${styles.missing_empty}`}>
-                  <span>{row.label}</span>
-                  <span className={styles.bar_value}>0</span>
-                </div>
-              ) : (
-                <details className={styles.missing_item}>
-                  <summary className={styles.missing_summary}>
-                    <span>{row.label}</span>
-                    <span className={styles.bar_value}>{row.products.length}</span>
-                  </summary>
-                  <ul role="list" className={styles.missing_products}>
-                    {row.products.map((product) => (
-                      <li key={product.slug}>
-                        <Link href={`/showcase/${product.slug}`}>{product.name}</Link>
-                      </li>
-                    ))}
-                  </ul>
-                </details>
-              )}
+              <Link
+                href={row.href}
+                className={`${styles.missing_item} ${styles.missing_summary} ${styles.bar_link}`}
+              >
+                <span>{row.label}</span>
+                <span className={styles.bar_value}>{number.format(row.count)}</span>
+              </Link>
             </li>
           ))}
         </ul>
@@ -277,7 +269,7 @@ function MissingInfoCard({ missing }: { missing: Result<MissingRow[]> }) {
 /**
  * İstatistikler (DESIGN.md · İstatistikler): dönemlere göre ürün sütunları, bilgi şeridi (toplam, ekip,
  * kategori, koleksiyonlarda), kategoriye ve olgunluğa göre dağılım. Yalnız vitrindeki Yayında
- * ürünlerden hesaplanır.
+ * ürünlerden hesaplanır; istisna, kapsamını kendi notunda yazan "Eksik bilgiler" kartıdır (T-172).
  */
 export function StatsView({
   stats,

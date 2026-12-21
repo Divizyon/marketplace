@@ -1,17 +1,23 @@
 import type { Maturity, ProductStatus } from "@/shared/product-status";
 import type { PeriodOption } from "@/shared/periods/types";
 import type { SprintOption } from "@/shared/sprints/types";
+import {
+  MISSING_INFO_KINDS,
+  MISSING_INFO_LABELS,
+  isSprintMissing,
+  sprintRequirement,
+  type MissingInfoCounts,
+  type MissingInfoKind,
+} from "@/shared/product-rules/missing-info";
 
-export const MISSING_FIELD_KINDS = ["team", "sprint", "period", "maturity"] as const;
+/** Eksik bilgi türleri ve sayaçları ortak tanımdan gelir (`shared/product-rules/missing-info`, T-172). */
+export const MISSING_FIELD_KINDS = MISSING_INFO_KINDS;
 
-export type MissingFieldKind = (typeof MISSING_FIELD_KINDS)[number];
+export type MissingFieldKind = MissingInfoKind;
 
-export const MISSING_FIELD_LABELS: Record<MissingFieldKind, string> = {
-  team: "Ekip",
-  sprint: "Sprint",
-  period: "Dönem",
-  maturity: "Olgunluk",
-};
+export const MISSING_FIELD_LABELS = MISSING_INFO_LABELS;
+
+export type { MissingInfoCounts };
 
 export type TeamOption = {
   id: string;
@@ -26,8 +32,7 @@ export type MaturityOption = {
   description: string | null;
 };
 
-export const MATURITY_REQUIRES_PASSIVE_TEAM =
-  "Olgunluk yalnızca pasif ekipli ürünlere atanabilir.";
+export const MATURITY_REQUIRES_PASSIVE_TEAM = "Olgunluk yalnızca pasif ekipli ürünlere atanabilir.";
 
 /** "En az bir alan" uyarısı (form, sunucu doğrulaması ve RPC `22023` aynı metni kullanır). */
 export const AT_LEAST_ONE_FIELD_ERROR =
@@ -44,6 +49,32 @@ export const PERIOD_NOT_FOUND_ERROR =
 export function canAssignMaturity(team: Pick<TeamOption, "is_active"> | null | undefined): boolean {
   return team != null && team.is_active === false;
 }
+
+/**
+ * Tablodaki Sprint hücresinin durumu (T-169):
+ * - `missing`: sprint zorunlu ve boş → "Eksik" rozeti (sayaca ve filtreye girer)
+ * - `assigned`: sprint dolu ve etiketi var → etiket
+ * - `unknown`: sprint dolu ama etiketi bulunamadı (başlamamış ya da liste okunamadı) → "—"
+ * - `not_required`: kaynak `sprint_case` dışında → "Gerekmiyor"
+ * - `no_source`: kaynak seçilmemiş → "Kaynak seçilmedi" (eksik sayılmaz)
+ */
+export type SprintCellState = "missing" | "assigned" | "unknown" | "not_required" | "no_source";
+
+export function sprintCellState(
+  row: Pick<MissingInfoProductRow, "source" | "sprint_id" | "sprint_label">,
+): SprintCellState {
+  if (isSprintMissing(row.source, row.sprint_id)) return "missing";
+  if (row.sprint_id !== null) return row.sprint_label ? "assigned" : "unknown";
+  const requirement = sprintRequirement(row.source);
+  return requirement === "no_source" ? "no_source" : "not_required";
+}
+
+export const SPRINT_CELL_TEXT = {
+  missing: "Eksik",
+  unknown: "—",
+  not_required: "Gerekmiyor",
+  no_source: "Kaynak seçilmedi",
+} as const satisfies Record<Exclude<SprintCellState, "assigned">, string>;
 
 export type MissingInfoProductRow = {
   id: string;
@@ -67,20 +98,21 @@ export type MissingInfoProductRow = {
   /** Dönem boş (AC-6.3.1-02): oluşturulma tarihine denk gelen dönem yoktu ya da boşaltıldı. */
   missing_period: boolean;
   missing_maturity: boolean;
+  /** Kategori "Diğer" (T-172). İçerik eksikleri Program Ekibi'nce atanamaz. */
+  missing_category: boolean;
+  /** Kapak görseli yok (T-172). */
+  missing_cover: boolean;
+  /** Detaylı açıklama 300 karakterden kısa (T-172). */
+  missing_description: boolean;
+  /** "Ata" ile doldurulabilecek en az bir eksik (ekip, sprint, dönem, olgunluk) var mı? */
+  can_assign: boolean;
   can_assign_maturity: boolean;
 };
 
 export type MissingInfoFilter = {
   field: MissingFieldKind | null;
-};
-
-export type MissingInfoCounts = {
-  /** En az bir eksik alanı olan toplam ürün sayısı (tür filtresinden bağımsız). */
-  total: number;
-  team: number;
-  sprint: number;
-  period: number;
-  maturity: number;
+  /** Ürün adı ya da slug araması; yalnız doluyken vardır. */
+  q?: string;
 };
 
 export type MissingInfoListResult = {
@@ -114,8 +146,7 @@ export const FILL_MISSING_INFO_RESULT_MESSAGES: Record<FillMissingInfoResultCode
   not_found: "Ürün bulunamadı ya da silinmiş.",
   sprint_not_applicable: "Sprint yalnızca sprint vakası ürünlerine atanabilir.",
   maturity_not_allowed: MATURITY_REQUIRES_PASSIVE_TEAM,
-  live_link_required:
-    "Yayında olgunluk seviyesi için canlı demo veya mağaza bağlantısı gerekir.",
+  live_link_required: "Yayında olgunluk seviyesi için canlı demo veya mağaza bağlantısı gerekir.",
 };
 
 export function isFillMissingInfoResultCode(value: string): value is FillMissingInfoResultCode {

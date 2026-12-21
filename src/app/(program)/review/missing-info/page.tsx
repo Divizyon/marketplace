@@ -8,7 +8,11 @@ import ui from "@/shared/ui/layout.module.css";
 export const metadata: Metadata = { title: "Eksik bilgiler" };
 
 type MissingInfoPageProps = {
-  searchParams: Promise<{ field?: string | string[] }>;
+  searchParams: Promise<{
+    field?: string | string[];
+    q?: string | string[];
+    page?: string | string[];
+  }>;
 };
 
 /**

@@ -29,10 +29,10 @@ export function ManagedProductsList({ products }: { products: ManagedProductRow[
         <tbody>
           {products.map((product) => (
             <tr key={`${product.id}:${product.updated_at}`}>
-              <th scope="row" className={styles.name}>
-                <span>{product.name}</span>
+              <th scope="row">
+                <span className={styles.name}>{product.name}</span>
               </th>
-              <td>
+              <td data-label="Durum">
                 <span
                   className={
                     product.status === "published"
@@ -45,8 +45,15 @@ export function ManagedProductsList({ products }: { products: ManagedProductRow[
                   {PRODUCT_STATUS_LABELS[product.status]}
                 </span>
               </td>
-              <td>{product.period_name ?? "—"}</td>
-              <td>
+              <td data-label="Dönem">
+                <span className={styles.name}>
+                  <span>{product.period_name ?? "—"}</span>
+                  {product.is_past_period ? (
+                    <span className={badge.badge}>Geçmiş dönem</span>
+                  ) : null}
+                </span>
+              </td>
+              <td data-label="Ekip">
                 {product.team_name ? (
                   <span className={styles.name}>
                     <span>{product.team_name}</span>

@@ -1,4 +1,4 @@
-import { ThumbsUp } from "lucide-react";
+import { Eye, ThumbsUp } from "lucide-react";
 import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
 import { AppIcon } from "@/shared/product-card/AppIcon";
@@ -7,7 +7,15 @@ import type { CatalogProduct, ChartKey } from "../catalog";
 import styles from "./TopChart.module.css";
 
 /** Satırın ikinci bilgisi: listenin neye göre sıralandığı. */
-function detail(product: CatalogProduct, chart: ChartKey): ReactNode {
+function detail(product: CatalogProduct, chart: ChartKey, compact_views: boolean): ReactNode {
+  if (chart === "bakilan" && compact_views) {
+    return (
+      <>
+        <Eye size={12} strokeWidth={2.4} className={styles.detail_icon} aria-hidden />
+        {product.views30d.toLocaleString("tr-TR")} görüntülenme
+      </>
+    );
+  }
   if (chart === "begenilen") {
     return (
       <>
@@ -44,10 +52,16 @@ export function TopChart({
 }) {
   const half = Math.ceil(products.length / 2);
   return (
-    <ol role="list" className={styles.list} style={{ "--rows": half } as CSSProperties}>
+    <ol
+      start={offset + 1}
+      data-viewed-list={chart === "bakilan" && offset > 0 ? "" : undefined}
+      role="list"
+      className={styles.list}
+      style={{ "--rows": half } as CSSProperties}
+    >
       {products.map((product, index) => {
-        const info = detail(product, chart);
         const place = index + offset + 1;
+        const info = detail(product, chart, offset > 0);
         return (
           <li
             key={product.id}
@@ -64,6 +78,7 @@ export function TopChart({
                 {place}
               </span>
               <AppIcon
+                className={styles.icon}
                 name={product.name}
                 coverUrl={covers.has(product.id) ? covers.get(product.id) : undefined}
                 transitionName={

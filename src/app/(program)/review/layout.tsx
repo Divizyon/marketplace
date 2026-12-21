@@ -1,5 +1,5 @@
 import { Suspense, type ReactNode } from "react";
-import { countPendingComments } from "@/features/review/comments/rpc";
+import { review_counts } from "@/features/review/review_counts";
 import { ReviewNav } from "@/features/review/components/ReviewNav";
 import { isProgramTeam, PROGRAM_TEAM_REQUIRED } from "@/lib/auth/permissions";
 import { LoadingBlock } from "@/shared/ui/LoadingBlock";
@@ -23,11 +23,9 @@ async function ReviewPanel({ children }: { children: ReactNode }) {
   if (!(await isProgramTeam())) {
     return <ErrorMessage message={PROGRAM_TEAM_REQUIRED} />;
   }
-  // Yorum onaylama izni yoksa ya da sayı okunamazsa `null`: sekme rozetsiz çizilir (T-154).
-  const pendingComments = await countPendingComments();
   return (
     <div className={styles.panel}>
-      <ReviewNav pendingComments={pendingComments} />
+      <ReviewNav counts={review_counts()} />
       {children}
     </div>
   );

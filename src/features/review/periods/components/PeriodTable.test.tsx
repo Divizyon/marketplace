@@ -61,3 +61,12 @@ describe("PeriodTable", () => {
     expect(screen.getAllByRole("button", { name: "Düzenle" })).toHaveLength(2);
   });
 });
+
+describe("PeriodTable · sayfalama (CU-z8r3fee69f)", () => {
+  it("verilen tüm dönemleri çizer; sayfalama üst bileşendedir, Diğer düğmesi yoktur", () => {
+    const many = Array.from({ length: 5 }, (_, index) => ({ ...PERIODS[0]!, id: `pm-${index}` }));
+    render(<PeriodTable periods={many} />);
+    expect(screen.getAllByRole("rowheader")).toHaveLength(5);
+    expect(screen.queryByRole("button", { name: /daha göster/ })).toBeNull();
+  });
+});

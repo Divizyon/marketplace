@@ -18,16 +18,17 @@ import {
 import { readUnit } from "@/shared/units/server";
 import { UNIT_PARAM } from "@/shared/units/units";
 import { chartHref } from "../top-chart-href";
-import { PosterStrip, type PosterProduct } from "./PosterStrip";
+import type { PosterProduct } from "./PosterStrip";
 import { ShowcaseHero } from "./ShowcaseHero";
 import { TopChart } from "./TopChart";
 import styles from "./PersonalShelves.module.css";
 
 /**
  * Vitrinde gösterilen listeler, bu sırayla (T-137: üstteki karuseldeki Editörün seçtiklerinden sonra
- * Yeni çıkanlar, sonra En çok bakılanlar). Katalogda tanımlı olmayan liste atlanır.
+ * Yeni çıkanlar, sonra En çok bakılanlar). Katalogda tanımlı olmayan liste atlanır. Koleksiyonların
+ * gözdesi vitrinde raf değildir, En çok beğenilenler sayfasında bölümdür (T-168, PO kararı).
  */
-const SHELVES = ["yeni", "bakilan", "secilen", "guncel"].filter(isChartKey);
+const SHELVES = ["yeni", "bakilan", "guncel"].filter(isChartKey);
 const SHELF_SIZE = 10;
 /** Numaralı sıra iki sütunda üç satır kalsın. */
 const SHELF_SIZES: Partial<Record<ChartKey, number>> = { bakilan: 6 };
@@ -109,7 +110,7 @@ export async function ChartShelves({ searchParams }: { searchParams: SearchParam
 
 /**
  * Tek liste rafı, listeye göre biçim: Yeni çıkanlar büyük kartlar (kapak + özet), En çok bakılanlar
- * numaralı sıra (iki sütun), Son güncellenenler güncelleme tarihli ikon satırları, diğerleri poster şeridi.
+ * numaralı sıra (iki sütun), Son güncellenenler güncelleme tarihli ikon satırları.
  */
 export function ChartShelf({
   chart,
@@ -139,7 +140,7 @@ export function ChartShelf({
     );
   } else if (chart === "bakilan") {
     body = <TopChart products={products} chart={chart} covers={covers} morphIds={morphIds} />;
-  } else if (chart === "guncel") {
+  } else {
     body = (
       <WheelStrip className={styles.strip}>
         {products.map((product, index) => (
@@ -162,20 +163,6 @@ export function ChartShelf({
           </li>
         ))}
       </WheelStrip>
-    );
-  } else {
-    body = (
-      <PosterStrip
-        products={products.map(({ id, slug, name, summary, category, maturity }) => ({
-          id,
-          slug,
-          name,
-          summary,
-          category,
-          maturity,
-          cover: covers.get(id) ?? null,
-        }))}
-      />
     );
   }
   return (

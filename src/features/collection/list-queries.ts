@@ -2,6 +2,7 @@ import "server-only";
 import { requireProgramTeam } from "@/lib/auth/permissions";
 import { createClient } from "@/lib/supabase/server";
 import { ok, type Result } from "@/shared/result";
+import { searchFilter } from "@/shared/ui/list-search";
 import type { CollectionListFilter } from "./list";
 import {
   count_matches,
@@ -59,6 +60,7 @@ export async function list_collections(
     );
   if (filter.statuses.length > 0) query = query.in("status", filter.statuses);
   if (filter.kinds.length > 0) query = query.in("kind", filter.kinds);
+  if (filter.q) query = query.or(searchFilter(filter.q, { text: ["title"] }));
   const { data, error } = await query.order("id");
   if (error) return read_failure("collections", error);
   if (data.length === 0) return ok([]);

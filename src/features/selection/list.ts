@@ -9,7 +9,7 @@
  * - `from` / `to` → `p_from` / `p_to`: etkinlik tarihi aralığı, sınır günleri dahil.
  * - `q` → `p_q`: başlık araması. Harf dönüştürülmeden gönderilir; İ/i, I/ı eşleşmesi veritabanındadır
  *   (`marketplace.search_normalize`, T-065 ile aynı yaklaşım).
- * - `page` → `p_offset` / `p_limit`: sayfa başına 20, bir fazla satır istenir (`pageRange`).
+ * - `page` → `p_offset` / `p_limit`: sayfa başına 5, bir fazla satır istenir (`pageRange`).
  */
 import { isValidDate } from "./schemas";
 import { SELECTION_STATUS_LABELS, type SelectionStatus } from "./types";
@@ -17,8 +17,8 @@ import { SELECTION_STATUS_LABELS, type SelectionStatus } from "./types";
 /** Seçki listesinin adresi; seçki bölümünün giriş sayfası. */
 export const SELECTION_LIST_PATH = "/review/selections";
 
-/** Sayfa başına seçki (AC-4.1.4-01: 20'den fazlası sayfalanır). */
-export const SELECTION_PAGE_SIZE = 20;
+/** Sayfa başına seçki (CU-z8r3fee69f: inceleme panelinde tüm listeler 5'erli sayfalanır). */
+export const SELECTION_PAGE_SIZE = 5;
 
 /** Başlık araması üst sınırı (karakter); `list_selections` da aynı sınırı uygular (`query_length`). */
 export const SELECTION_SEARCH_MAX_LENGTH = 100;

@@ -83,3 +83,15 @@ describe("CommentModerationTable (T-154)", () => {
     expect(await within(row).findByRole("alert")).toHaveTextContent("Yorum onaylama yetkin yok.");
   });
 });
+
+describe("CommentModerationTable · sayfalama (CU-z8r3fee69f)", () => {
+  it("verilen tüm yorumları çizer; Diğer düğmesi yoktur", () => {
+    const many = Array.from({ length: 5 }, (_, index) => ({
+      ...COMMENT,
+      id: `00000000-0000-4000-8000-0000000001${index}0`,
+    }));
+    render(<CommentModerationTable comments={many} />);
+    expect(screen.getAllByRole("button", { name: "Onayla" })).toHaveLength(5);
+    expect(screen.queryByRole("button", { name: /daha göster/ })).toBeNull();
+  });
+});

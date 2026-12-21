@@ -66,3 +66,18 @@ describe("parseReviewQueueFilter", () => {
     expect(parseReviewQueueFilter({ team: "ekip-1" })).toEqual({});
   });
 });
+
+describe("parseReviewQueueFilter · q (CU-z8r3fee69f)", () => {
+  it("q kırpılır, boşlukları teke iner ve filtre sayılır", () => {
+    const filter = parseReviewQueueFilter({ q: "  ıstanbul   rehberi " });
+    expect(filter).toEqual({ q: "ıstanbul rehberi" });
+    expect(hasActiveReviewFilters(filter)).toBe(true);
+  });
+  it("boş ya da yalnız boşluktan oluşan q yok sayılır", () => {
+    expect(parseReviewQueueFilter({ q: "   " })).toEqual({});
+  });
+  it("q en çok 64 harfe kesilir ve dizi geldiğinde ilk değer alınır", () => {
+    expect(parseReviewQueueFilter({ q: "ş".repeat(100) }).q).toHaveLength(64);
+    expect(parseReviewQueueFilter({ q: ["a", "b"] })).toEqual({ q: "a" });
+  });
+});

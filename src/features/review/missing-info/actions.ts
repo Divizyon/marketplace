@@ -43,7 +43,7 @@ function mapRpcError(error: PostgrestError): string {
 }
 
 function revalidateUpdatedProducts(productIds: string[]) {
-  revalidatePath("/review");
+  revalidatePath("/(program)/review", "layout");
   revalidatePath("/review/published");
   revalidatePath("/review/missing-info");
   revalidatePath("/");
