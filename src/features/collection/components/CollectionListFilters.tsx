@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Button, buttonClass } from "@/shared/ui/Button";
 import form from "@/shared/ui/form.module.css";
+import { SearchField } from "@/shared/ui/ListSearch";
 import {
   COLLECTION_STATUSES,
   has_list_filter,
@@ -28,6 +29,7 @@ export function CollectionListFilters({ filter }: { filter: CollectionListFilter
       aria-label="Koleksiyon filtreleri"
       className={styles.filters}
     >
+      <SearchField id="collection-filter-q" label="Başlıkta ara" value={filter.q ?? ""} />
       <CheckGroup
         legend="Durum"
         name={STATUS_PARAM}

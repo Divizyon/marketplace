@@ -45,6 +45,16 @@ async function items(filter: Parameters<typeof list_collections>[0] = ALL) {
   return result.data;
 }
 
+describe("list_collections · arama (CU-z8r3fee69f)", () => {
+  it("q yokken süzgeç yok; q başlığa Türkçe uyumlu imatch olarak gider", async () => {
+    await items();
+    await items({ statuses: [], kinds: [], q: "ıstanbul" });
+    const [plain, searched] = fake.calls_to("collections.select");
+    expect(plain.filters.some(([op]) => op === "or")).toBe(false);
+    expect(searched.filters).toContainEqual(["or", 'title.imatch."[iIıİ]stanbul"']);
+  });
+});
+
 describe("list_collections (AC-8.1.4-04)", () => {
   it("yetkisizse veri okunmaz", async () => {
     requireProgramTeam.mockRejectedValue(new Error("yetki yok"));

@@ -1,4 +1,5 @@
 import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import type { ReviewQueueItem } from "../queue-types";
 import { ReviewQueueTable } from "./ReviewQueueTable";
@@ -96,5 +97,26 @@ describe("ReviewQueueTable", () => {
     const badge = within(rows[0]).getByText("Kendi ekibiniz");
     expect(badge).toHaveAttribute("title", "Kendi ekibinizin ürünü için karar veremezsiniz");
     expect(within(rows[1]).queryByText("Kendi ekibiniz")).toBeNull();
+  });
+});
+
+describe("ReviewQueueTable · Diğer (CU-z8r3fee69f)", () => {
+  const many = Array.from({ length: 9 }, (_, index) => ({
+    ...items[0]!,
+    key: `product:${index}`,
+    productId: `00000000-0000-4000-8000-00000000010${index}`,
+    name: `Başvuru ${index + 1}`,
+  }));
+
+  it("ilk 5 satırı gösterir, kalanı Diğer (4) ile açar", async () => {
+    render(<ReviewQueueTable items={many} />);
+    expect(screen.getAllByRole("link", { name: /^Başvuru/ })).toHaveLength(5);
+    await userEvent.click(screen.getByRole("button", { name: "4 başvuru daha göster" }));
+    expect(screen.getAllByRole("link", { name: /^Başvuru/ })).toHaveLength(9);
+  });
+
+  it("5 satır ve azında düğme yok", () => {
+    render(<ReviewQueueTable items={many.slice(0, 5)} />);
+    expect(screen.queryByRole("button", { name: /daha göster/ })).toBeNull();
   });
 });

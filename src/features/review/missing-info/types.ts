@@ -72,6 +72,8 @@ export type MissingInfoProductRow = {
 
 export type MissingInfoFilter = {
   field: MissingFieldKind | null;
+  /** Ürün adı ya da slug araması; yalnız doluyken vardır. */
+  q?: string;
 };
 
 export type MissingInfoCounts = {

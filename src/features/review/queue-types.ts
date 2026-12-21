@@ -28,6 +28,8 @@ export type ReviewQueueFilter = {
   owner?: string;
   /** `ortak.sprints.id`; yalnız başlamış sprint listesindeyse uygulanır. */
   sprint?: number;
+  /** Ürün adı ya da slug araması (`q`); doğrulanmış, boşsa yok. */
+  q?: string;
 };
 
 export type ReviewQueueSourceOption = {

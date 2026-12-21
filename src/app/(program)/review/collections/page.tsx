@@ -47,7 +47,7 @@ async function Content({ searchParams }: Props) {
     <div className={ui.stack}>
       <CollectionListFilters filter={filter} />
       {collections.ok ? (
-        <CollectionList items={collections.data} filtered={has_list_filter(filter)} />
+        <CollectionList items={collections.data} filtered={has_list_filter(filter)} q={filter.q} />
       ) : (
         <ErrorMessage message={collections.error} />
       )}

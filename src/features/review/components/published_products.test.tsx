@@ -178,3 +178,58 @@ describe("PublishedProducts", () => {
     expect(screen.getByRole("dialog", { name: "Ürünü yayından kaldır" })).toBeInTheDocument();
   });
 });
+
+describe("PublishedProducts · arama ve Diğer (CU-z8r3fee69f)", () => {
+  const many = (count: number): PublishedProduct[] =>
+    Array.from({ length: count }, (_, index) => ({
+      ...PRODUCT,
+      id: `00000000-0000-4000-8000-0000000001${String(index).padStart(2, "0")}`,
+      name: `Ürün ${index + 1}`,
+    }));
+
+  it("ilk 5 ürünü gösterir, kalanı Diğer (N) ile açar; başlıkta sayaç var", async () => {
+    list_published_products.mockResolvedValue({ ok: true, data: many(8) });
+    render(await PublishedProducts());
+
+    expect(screen.getByRole("heading", { name: "Yayındaki ürünler (8)" })).toBeInTheDocument();
+    expect(screen.getAllByRole("link", { name: /^Ürün \d$/ })).toHaveLength(5);
+    await userEvent.click(screen.getByRole("button", { name: "3 ürün daha göster" }));
+    expect(screen.getAllByRole("link", { name: /^Ürün \d$/ })).toHaveLength(8);
+    expect(screen.queryByRole("button", { name: /daha göster/ })).toBeNull();
+  });
+
+  it("5 ürün ya da azında Diğer düğmesi yok", async () => {
+    list_published_products.mockResolvedValue({ ok: true, data: many(5) });
+    render(await PublishedProducts());
+    expect(screen.queryByRole("button", { name: /daha göster/ })).toBeNull();
+  });
+
+  it("q sorguya gider, kutuda görünür, başlıkta sonuç sayısı yazar", async () => {
+    list_published_products.mockResolvedValue({ ok: true, data: many(2) });
+    render(await PublishedProducts({ q: "ıstanbul", aq: "x" }));
+
+    expect(list_published_products).toHaveBeenCalledWith("ıstanbul");
+    expect(screen.getByRole("searchbox", { name: "Yayındaki ürünlerde ara" })).toHaveValue(
+      "ıstanbul",
+    );
+    expect(
+      screen.getByRole("heading", { name: "Yayındaki ürünler (2 sonuç)" }),
+    ).toBeInTheDocument();
+    // Arşiv aramasi korunur.
+    expect(document.querySelector('input[type="hidden"][name="aq"]')).toHaveValue("x");
+  });
+
+  it("sonuç yoksa mesaj ve Temizle bağlantısı çıkar", async () => {
+    list_published_products.mockResolvedValue({ ok: true, data: [] });
+    render(await PublishedProducts({ q: "yok" }));
+
+    expect(screen.getByText("“yok” için sonuç bulunamadı.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Temizle" })).toBeInTheDocument();
+  });
+
+  it("arama yokken boş liste eski mesajı verir", async () => {
+    list_published_products.mockResolvedValue({ ok: true, data: [] });
+    render(await PublishedProducts());
+    expect(screen.getByText("Yayında ürün yok.")).toBeInTheDocument();
+  });
+});

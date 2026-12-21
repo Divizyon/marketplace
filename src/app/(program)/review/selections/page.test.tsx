@@ -112,8 +112,11 @@ describe("Seçki listesi sayfası (T-067)", () => {
     const { html } = await render();
 
     expect(html).toContain("<table");
-    expect(html).toContain("Seçki 20");
+    // Sayfa 20 satırdır; "Diğer" ilk 5'ten sonrasını gizler (CU-z8r3fee69f), sayfalama bağlantısı dışarıdadır.
+    expect(html).toContain("Seçki 5");
+    expect(html).not.toContain("Seçki 6<");
     expect(html).not.toContain("Seçki 21");
+    expect(html).toContain("Diğer (15)");
     expect(html).toContain("1 ürün artık yayında değil.");
     expect(html).toMatch(/<a[^>]*href="\/review\/selections\?page=2"[^>]*>Sonraki<\/a>/);
   });

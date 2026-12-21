@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { SPRINT_LIST_ERROR, type SprintOption } from "@/shared/sprints/types";
 import { Button, buttonClass } from "@/shared/ui/Button";
+import { SearchField } from "@/shared/ui/ListSearch";
 import form from "@/shared/ui/form.module.css";
 import { hasActiveReviewFilters } from "../queue-schemas";
 import {
@@ -34,7 +35,7 @@ const STATUS_OPTIONS = Object.entries(REVIEW_QUEUE_STATUS_LABELS) as [
  *   sprint listesi, aktif sprint en üstte (Tech Lead, 10 Ara). Liste okunamazsa seçim devre dışıdır.
  */
 export function ReviewQueueFilters({ filter, sources, owners, sprints }: ReviewQueueFiltersProps) {
-  const formKey = `${filter.status ?? ""}|${filter.source ?? ""}|${filter.owner ?? ""}|${filter.sprint ?? ""}`;
+  const formKey = `${filter.status ?? ""}|${filter.source ?? ""}|${filter.owner ?? ""}|${filter.sprint ?? ""}|${filter.q ?? ""}`;
 
   return (
     <form
@@ -44,6 +45,10 @@ export function ReviewQueueFilters({ filter, sources, owners, sprints }: ReviewQ
       aria-label="İnceleme kuyruğu filtreleri"
       className={styles.filters}
     >
+      <div className={styles.filter_field}>
+        <SearchField id="review-filter-q" label="Ürün ara" value={filter.q ?? ""} />
+      </div>
+
       <div className={`${form.field} ${styles.filter_field}`}>
         <label htmlFor="review-filter-status">Durum</label>
         <select id="review-filter-status" name="status" defaultValue={filter.status ?? ""}>

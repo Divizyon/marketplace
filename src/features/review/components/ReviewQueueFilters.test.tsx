@@ -121,3 +121,15 @@ describe("ReviewQueueFilters", () => {
     expect(sprintSelect).toHaveAccessibleDescription("Sprint listesi şu an okunamadı.");
   });
 });
+
+describe("ReviewQueueFilters · arama (CU-z8r3fee69f)", () => {
+  it("q alanı mevcut GET formunun içinde, değerle dolu gelir", () => {
+    render(<ReviewQueueFilters filter={{ q: "ıstanbul" }} sources={[]} owners={[]} sprints={[]} />);
+    const form = screen.getByRole("form", { name: "İnceleme kuyruğu filtreleri" });
+    const input = screen.getByRole("searchbox", { name: "Ürün ara" });
+    expect(form).toContainElement(input);
+    expect(input).toHaveAttribute("name", "q");
+    expect(input).toHaveValue("ıstanbul");
+    expect(screen.getByRole("link", { name: "Temizle" })).toBeInTheDocument();
+  });
+});

@@ -8,6 +8,7 @@ import {
   type ProductStatus,
 } from "@/shared/product-status";
 import { fail, ok, type Result } from "@/shared/result";
+import { searchFilter } from "@/shared/ui/list-search";
 import { listPeriods } from "@/shared/periods/queries";
 import { listStartedSprints } from "@/shared/sprints/queries";
 import { parseMissingInfoFilter } from "./schemas";
@@ -43,7 +44,7 @@ function toMaturity(value: string | null): Maturity | null {
  * Aktif ve pasif ekiplerin tamamı `is_active` bilgisiyle birlikte döner.
  */
 export async function listProductsWithMissingInfo(
-  rawFilter?: { field?: unknown } | null,
+  rawFilter?: { field?: unknown; q?: unknown } | null,
 ): Promise<Result<MissingInfoListResult>> {
   await requireProgramTeam();
 
@@ -51,15 +52,20 @@ export async function listProductsWithMissingInfo(
   const supabase = await createClient();
   const marketplace = supabase.schema("marketplace");
 
+  const missing = marketplace
+    .from("products")
+    .select(PRODUCT_COLUMNS)
+    .eq("is_deleted", false)
+    .or(
+      "team_id.is.null,period_id.is.null,maturity.is.null,and(source.eq.sprint_case,sprint_id.is.null)",
+    );
+  // İkinci `or` birincisiyle VE'lenir (PostgREST aynı adlı parametreleri birleştirir).
+  const searched = filter.q
+    ? missing.or(searchFilter(filter.q, { text: ["name"], ascii: ["slug"] }))
+    : missing;
+
   const [productsRes, teamsRes, sprintsRes, maturityRes, periodsRes] = await Promise.all([
-    marketplace
-      .from("products")
-      .select(PRODUCT_COLUMNS)
-      .eq("is_deleted", false)
-      .or(
-        "team_id.is.null,period_id.is.null,maturity.is.null,and(source.eq.sprint_case,sprint_id.is.null)",
-      )
-      .order("updated_at", { ascending: false }),
+    searched.order("updated_at", { ascending: false }),
     marketplace
       .from("teams")
       .select(TEAM_COLUMNS)

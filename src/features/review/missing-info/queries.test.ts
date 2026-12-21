@@ -130,6 +130,20 @@ beforeEach(() => {
   listPeriods.mockResolvedValue({ ok: true, data: [PERIOD] });
 });
 
+describe("listProductsWithMissingInfo · arama (CU-z8r3fee69f)", () => {
+  it("q yokken yalnız eksik bilgi süzgeci uygulanır", async () => {
+    await listProductsWithMissingInfo({});
+    expect(productsQuery.or).toHaveBeenCalledTimes(1);
+  });
+  it("q, eksik bilgi süzgecine ek ikinci or olarak Türkçe uyumlu gider", async () => {
+    await listProductsWithMissingInfo({ q: "İstanbul" });
+    expect(productsQuery.or).toHaveBeenCalledTimes(2);
+    expect(productsQuery.or).toHaveBeenLastCalledWith(
+      'name.imatch."[iIıİ]stanbul",slug.imatch."[iIıİ]stanbul"',
+    );
+  });
+});
+
 describe("listProductsWithMissingInfo", () => {
   it("eksik sprinti yalnızca sprint_case ürünlerinde sayar, toplam sayıyı ve pasif ekip olgunluk bayrağını doğru döner", async () => {
     const result = await listProductsWithMissingInfo();

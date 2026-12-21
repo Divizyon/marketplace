@@ -47,9 +47,11 @@ export async function ReviewQueueSection({ searchParams }: ReviewQueueSectionPro
       />
       {items.length === 0 ? (
         <p className={ui.muted}>
-          {hasActiveReviewFilters(appliedFilter)
-            ? "Seçilen filtrelere uyan başvuru bulunamadı."
-            : "İnceleme bekleyen başvuru yok."}
+          {appliedFilter.q
+            ? `“${appliedFilter.q}” için sonuç bulunamadı.`
+            : hasActiveReviewFilters(appliedFilter)
+              ? "Seçilen filtrelere uyan başvuru bulunamadı."
+              : "İnceleme bekleyen başvuru yok."}
         </p>
       ) : (
         <ReviewQueueTable items={items} />

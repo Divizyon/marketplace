@@ -16,6 +16,7 @@ vi.mock("@/lib/supabase/server", () => ({ createClient }));
 const query = {
   select: vi.fn().mockReturnThis(),
   eq: vi.fn().mockReturnThis(),
+  or: vi.fn().mockReturnThis(),
   order: vi.fn(),
 };
 // Oturumdaki kişinin ürün ekibi satırları (kendi ekibi · PO 10 Ara).
@@ -180,5 +181,36 @@ describe("list_archived_products", () => {
       ok: false,
       error: "Arşivlenmiş ürünler şu an yüklenemiyor.",
     });
+  });
+});
+
+describe("arama (CU-z8r3fee69f)", () => {
+  it("q yoksa or süzgeci eklenmez", async () => {
+    await list_published_products();
+    expect(query.or).not.toHaveBeenCalled();
+  });
+
+  it("yayındaki ürünlerde ad ve slug sunucuda imatch ile aranır, Türkçe harfler sınıflanır", async () => {
+    await list_published_products("İstanbul");
+    expect(query.or).toHaveBeenCalledExactlyOnceWith(
+      'name.imatch."[iIıİ]stanbul",slug.imatch."[iIıİ]stanbul"',
+    );
+    expect(query.order).toHaveBeenCalledWith("published_at", { ascending: false });
+  });
+
+  it("arşivde aynı süzgeç uygulanır, sıralama korunur", async () => {
+    query.order.mockResolvedValue({ data: [], error: null });
+    await list_archived_products("ıstanbul");
+    expect(query.or).toHaveBeenCalledExactlyOnceWith(
+      'name.imatch."[iIıİ]stanbul",slug.imatch."[iIıİ]stanbul"',
+    );
+    expect(query.order).toHaveBeenCalledWith("updated_at", { ascending: false });
+  });
+
+  it("LIKE jokerleri ve regex karakterleri kaçırılır", async () => {
+    await list_published_products("a%_.(");
+    expect(query.or).toHaveBeenCalledExactlyOnceWith(
+      'name.imatch."a%_\\\\.\\\\(",slug.imatch."a%_\\\\.\\\\("',
+    );
   });
 });
