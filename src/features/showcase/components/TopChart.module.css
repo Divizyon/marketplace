@@ -392,3 +392,17 @@
     display: none;
   }
 }
+
+/* En çok beğenilenler altındaki "Koleksiyonların gözdesi" bölümü (T-168). */
+.section {
+  margin-top: var(--space-12);
+  scroll-margin-top: var(--space-16);
+}
+.section h2 {
+  margin: 0;
+  font-size: var(--text-h2);
+}
+.section p {
+  margin: var(--space-1) 0 var(--space-4);
+  color: var(--color-text-muted);
+}

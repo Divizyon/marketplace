@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import {
   CHARTS,
@@ -14,6 +15,7 @@ import { TopChartSkeleton } from "@/features/showcase/components/TopChart";
 import { CHART_LEADS, TopChartView } from "@/features/showcase/components/TopChartView";
 import { UnitBar } from "@/features/showcase/components/UnitBar";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
+import { chartHref } from "@/features/showcase/top-chart-href";
 import { readUnit } from "@/shared/units/server";
 
 export const metadata: Metadata = {
@@ -32,6 +34,12 @@ const one = (value: string | string[] | undefined) => (Array.isArray(value) ? va
 async function readChoice(searchParams: SearchParams) {
   const params = await searchParams;
   const raw = one(params.chart);
+  // Eski "Koleksiyonların gözdesi" adresi, En çok beğenilenler sayfasındaki bölüme gider (T-168).
+  if (raw === "secilen") {
+    const href = chartHref(raw, one(params.category) || undefined);
+    const unit = one(params.birim);
+    redirect(unit ? href.replace("#", `&birim=${encodeURIComponent(unit)}#`) : href);
+  }
   const chart: ChartKey = isChartKey(raw) ? raw : "yeni";
   return { chart, category: one(params.category) || undefined, unit: params.birim };
 }
@@ -84,6 +92,10 @@ async function Content({ searchParams }: { searchParams: SearchParams }) {
   const catalog = await loadUnitCatalog(await readUnit(choice.unit));
   if (!catalog.ok) return <ErrorMessage message={catalog.error} />;
   const category = topCategoryCode(catalog.data, choice.category);
-  const covers = await chartCovers(rankChart(catalog.data.products, chart, category));
+  const ranked = rankChart(catalog.data.products, chart, category);
+  // En çok beğenilenler, altındaki Koleksiyonların gözdesi bölümünün kapaklarını da ister (T-168).
+  const favorites =
+    chart === "begenilen" ? rankChart(catalog.data.products, "secilen", category) : [];
+  const covers = await chartCovers([...ranked, ...favorites]);
   return <TopChartView catalog={catalog.data} chart={chart} category={category} covers={covers} />;
 }

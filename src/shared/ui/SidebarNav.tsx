@@ -4,7 +4,6 @@ import {
   Bookmark,
   ChartNoAxesColumn,
   Eye,
-  Heart,
   History,
   LibraryBig,
   RefreshCw,
@@ -51,12 +50,6 @@ const LINKS = [
     label: "En çok beğenilenler",
     Icon: ThumbsUp,
     match: chart("begenilen"),
-  },
-  {
-    href: "/top?chart=secilen",
-    label: "Koleksiyonların gözdesi",
-    Icon: Heart,
-    match: chart("secilen"),
   },
   {
     href: "/top?chart=guncel",
@@ -310,13 +303,7 @@ export function SidebarNavFallback(props: SidebarNavProps) {
       {rows(props).map((link, i) => [
         <GroupTitle key={`group-${link.id}`} row={link} first={i === 0} />,
         <li key={link.id}>
-          <Row
-            {...link}
-            current={undefined}
-            hovered={false}
-            offset={REST}
-            collapsed={collapsed}
-          />
+          <Row {...link} current={undefined} hovered={false} offset={REST} collapsed={collapsed} />
         </li>,
       ])}
     </ul>
