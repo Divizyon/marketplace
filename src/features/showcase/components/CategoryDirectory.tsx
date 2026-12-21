@@ -17,7 +17,7 @@ export type DirectoryCategory = {
 
 // Kategori adındaki kelimeye göre kart görseli (public/categories). Eşleşme CategoryGlyph gibi:
 // anahtar bir kelimenin başıyla eşleşir. Görseli olmayan kategori ton zeminde ikonla çizilir.
-// "Diğer" görseli üç birimin "Diğer"inde de kullanılır (T-145).
+// "Diğer" görseli birime göre seçilir (T-145): Yazılım `diger`, diğerleri DIGER_ART'ta.
 const ART: [string, string][] = [
   ["yapay", "yapay"],
   ["web", "web"],
@@ -42,13 +42,19 @@ const ART: [string, string][] = [
   ["oyun", "oyun"],
 ];
 
-function artOf(label: string): string | null {
+const DIGER_ART: Record<string, string> = {
+  animasyon: "diger-animasyon",
+  yeni_medya: "diger-yeni-medya",
+};
+
+function artOf(label: string, unit?: string | null): string | null {
   const words = label.toLocaleLowerCase("tr-TR").split(/[^\p{L}\p{N}]+/u);
   const file = ART.find(([key]) => words.some((word) => word.startsWith(key)))?.[1];
-  return file ? `/categories/${file}.jpg` : null;
+  const name = file === "diger" && unit ? (DIGER_ART[unit] ?? file) : file;
+  return name ? `/categories/${name}.jpg` : null;
 }
 
-function CategoryArt({ label }: { label: string }) {
+function CategoryArt({ label, unit }: { label: string; unit?: string | null }) {
   const icon = categoryIcon(label);
   const fallback = (
     <span aria-hidden data-tone={toneOf(label)} className={`${styles.art} ${tone.tone}`}>
@@ -57,7 +63,7 @@ function CategoryArt({ label }: { label: string }) {
         : initialOf(label)}
     </span>
   );
-  const src = artOf(label);
+  const src = artOf(label, unit);
   return src ? <CoverImage src={src} className={styles.art} fallback={fallback} /> : fallback;
 }
 
@@ -107,9 +113,9 @@ function Tiles({ categories }: { categories: readonly DirectoryCategory[] }) {
       {categories.map((category, index) => (
         <li key={category.value} style={{ "--i": Math.min(index, 12) } as CSSProperties}>
           <Link href={category_href(category.value)} className={styles.tile}>
-            <CategoryArt label={category.label} />
+            <CategoryArt label={category.label} unit={category.unit} />
             {/* Görselin içinde ad yazılıdır (kare gösterilir): ad yalnız ekran okuyucu için kalır. */}
-            {artOf(category.label) ? (
+            {artOf(category.label, category.unit) ? (
               <span className="visually_hidden">{category.label}</span>
             ) : (
               <>
