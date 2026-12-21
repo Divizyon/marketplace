@@ -51,8 +51,8 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Mobil: iki sütun, konumlar iki sütuna göre. */
-@media (max-width: 680px) {
+/* Yan menü açıkken de kart genişliğini duvarın kullanılabilir alanı belirler. */
+@container (max-width: 640px) {
   .grid {
     --cols: 2;
     --gap: var(--space-3);
@@ -60,5 +60,11 @@
   .grid > li {
     grid-column: var(--c2);
     grid-row: var(--r2) / span var(--span);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .grid > li {
+    animation: none;
   }
 }
