@@ -1,0 +1,127 @@
+/* Top listede Yeni çıkanlar zaman çizelgesi (DESIGN.md · Top listeler); yalnız tokenlar, açık ve
+   koyu tema. Solda dikey çizgi ve her ay için nokta; çizgi bir noktadan sonrakine uzanır. */
+.timeline {
+  --dot: 10px;
+  /* Ay başlığının ilk satırının ortası. */
+  --dot-top: calc((var(--text-body) * 1.25 - var(--dot)) / 2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.group {
+  position: relative;
+  display: grid;
+  grid-template-columns: 152px minmax(0, 1fr);
+  gap: var(--space-3) var(--space-4);
+  padding: 0 0 var(--space-6) calc(var(--dot) + var(--space-3));
+}
+.group:last-child {
+  padding-bottom: 0;
+}
+.group::before {
+  content: "";
+  position: absolute;
+  top: var(--dot-top);
+  bottom: calc(-1 * var(--dot-top));
+  left: calc(var(--dot) / 2 - 1px);
+  width: 2px;
+  background: var(--color-hairline);
+}
+.group:last-child::before {
+  display: none;
+}
+.dot {
+  position: absolute;
+  top: var(--dot-top);
+  left: 0;
+  z-index: 1;
+  width: var(--dot);
+  height: var(--dot);
+  border-radius: var(--radius-full);
+  background: var(--color-text-muted);
+}
+.group[data-current] .dot {
+  background: var(--color-accent);
+}
+.label {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.month {
+  font-size: var(--text-body);
+  line-height: 1.25;
+}
+.year {
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+}
+
+/* Küçük kartlar: masaüstünde 3, ortada 2, mobilde 1 sütun. */
+.cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cards > li {
+  min-width: 0;
+}
+.card {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius);
+  background-color: var(--color-card);
+  color: inherit;
+  text-decoration: none;
+  transition:
+    background-color var(--duration-fast) var(--ease),
+    transform var(--duration-fast) var(--ease);
+}
+.card:active {
+  transform: scale(0.97);
+}
+@media (hover: hover) and (pointer: fine) {
+  .card:hover {
+    background-image: linear-gradient(var(--color-pressed), var(--color-pressed));
+  }
+}
+.text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.name {
+  overflow: hidden;
+  font-family: var(--font-display);
+  font-weight: 800;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.meta {
+  overflow: hidden;
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 1100px) {
+  .cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+/* Mobilde ay başlığı ve yıl grubun üstünde, kartlar altında tek sütun; çizgi ve nokta solda kalır. */
+@media (max-width: 680px) {
+  .group {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

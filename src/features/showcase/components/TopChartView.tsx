@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { buttonClass } from "@/shared/ui/Button";
 import { CHARTS, type Catalog, type ChartKey, rankChart } from "../catalog";
+import { withPublishedDate } from "../group-by-month";
 import { LikedPodium } from "./LikedPodium";
+import { NewReleasesTimeline } from "./NewReleasesTimeline";
 import { TopChart } from "./TopChart";
 import { chartHref } from "../top-chart-href";
 import { TopChartControls } from "./TopChartControls";
@@ -24,7 +26,7 @@ const CHART_OPTIONS = (Object.keys(CHARTS) as ChartKey[]).map((key) => ({
 
 /** Listenin ne olduğunu söyleyen tek cümle (sayfa açıklaması). */
 export const CHART_LEADS: Record<ChartKey, string> = {
-  yeni: "En son yayımlanan ürünler, yeniden eskiye.",
+  yeni: "En son yayımlanan ürünler, yayımlandıkları aya göre.",
   secilen: "Herkese açık koleksiyonlarda en çok yer alan ürünler.",
   guncel: "Ekiplerin en son güncellediği ürünler.",
   bakilan:
@@ -47,7 +49,10 @@ export function TopChartView({
   category?: string;
   covers: ReadonlyMap<string, string | null>;
 }) {
-  const ranked = rankChart(catalog.products, chart, category);
+  const all = rankChart(catalog.products, chart, category);
+  // Yeni çıkanlar ay ay gruplanır: tarihsiz ürün gösterilmez. `rankChart` tarihsizi sona atıp
+  // CHART_SIZE'a kestiği için eleme tarihi dolu ürünlerden yer kapmaz (sayfalama yok).
+  const ranked = chart === "yeni" ? withPublishedDate(all) : all;
   // Yalnız aktif ve ürünü olan kategoriler (T-145); birim seçiliyse katalog zaten daraltılmıştır.
   const categories = catalog.categories.filter((c) => c.count > 0 && c.isActive !== false);
   return (
@@ -67,6 +72,8 @@ export function TopChartView({
               <TopChart products={ranked.slice(3)} chart={chart} covers={covers} offset={3} />
             ) : null}
           </>
+        ) : chart === "yeni" ? (
+          <NewReleasesTimeline products={ranked} covers={covers} />
         ) : (
           <TopChart products={ranked} chart={chart} covers={covers} />
         )
