@@ -1,3 +1,4 @@
+import { parseSearch } from "@/shared/ui/list-search";
 import {
   REVIEW_QUEUE_STATUS_LABELS,
   type ReviewQueueFilter,
@@ -52,9 +53,12 @@ export function parseReviewQueueFilter(raw: RawReviewSearchParams): ReviewQueueF
     filter.sprint = Number(sprint);
   }
 
+  const q = parseSearch(raw.q);
+  if (q) filter.q = q;
+
   return filter;
 }
 
 export function hasActiveReviewFilters(filter: ReviewQueueFilter): boolean {
-  return Boolean(filter.status || filter.source || filter.owner || filter.sprint);
+  return Boolean(filter.status || filter.source || filter.owner || filter.sprint || filter.q);
 }

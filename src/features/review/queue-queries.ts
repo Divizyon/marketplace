@@ -3,6 +3,7 @@ import { requireUser } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { fail, ok, type Result } from "@/shared/result";
 import { listStartedSprints } from "@/shared/sprints/queries";
+import { searchFilter } from "@/shared/ui/list-search";
 import {
   buildReviewQueue,
   formatOwnerName,
@@ -32,6 +33,8 @@ const OWNER_USER_COLUMNS = "id, name, surname" as const;
 const SOURCE_COLUMNS = "code, label" as const;
 
 type ServerSupabase = Awaited<ReturnType<typeof createClient>>;
+
+const SEARCH_COLUMNS = { text: ["name"], ascii: ["slug"] } as const;
 
 async function fetchSourceOptions(supabase: ServerSupabase): Promise<ReviewQueueSourceOption[]> {
   const { data, error } = await supabase
@@ -133,6 +136,7 @@ export async function listReviewQueue(
 ): Promise<Result<ReviewQueueData>> {
   const supabase = await createClient();
 
+  const search = filter.q ? searchFilter(filter.q, SEARCH_COLUMNS) : null;
   const includePendingProducts = filter.status !== "revision";
   const includeRevisions = filter.status !== "pending_review";
 
@@ -141,13 +145,18 @@ export async function listReviewQueue(
       fetchSourceOptions(supabase),
       listStartedSprints(supabase),
       includePendingProducts
-        ? supabase
-            .schema("marketplace")
-            .from("products")
-            .select(PENDING_PRODUCT_COLUMNS)
-            .eq("status", "pending_review")
-            .eq("is_deleted", false)
-            .order("submitted_at", { ascending: true, nullsFirst: false })
+        ? (() => {
+            const query = supabase
+              .schema("marketplace")
+              .from("products")
+              .select(PENDING_PRODUCT_COLUMNS)
+              .eq("status", "pending_review")
+              .eq("is_deleted", false);
+            return (search ? query.or(search) : query).order("submitted_at", {
+              ascending: true,
+              nullsFirst: false,
+            });
+          })()
         : Promise.resolve({ data: [] as PendingProductRow[], error: null }),
       includeRevisions
         ? supabase
@@ -180,12 +189,13 @@ export async function listReviewQueue(
   let revisionProducts: RevisionProductRow[] = [];
 
   if (revisionProductIds.length > 0) {
-    const { data, error } = await supabase
+    const revisionQuery = supabase
       .schema("marketplace")
       .from("products")
       .select(REVISION_PRODUCT_COLUMNS)
       .in("id", revisionProductIds)
       .eq("is_deleted", false);
+    const { data, error } = await (search ? revisionQuery.or(search) : revisionQuery);
 
     if (error) {
       console.error("[review] listReviewQueue (revision products):", error.message);

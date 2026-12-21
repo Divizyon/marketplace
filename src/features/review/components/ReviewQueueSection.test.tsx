@@ -188,4 +188,17 @@ describe("ReviewQueueSection", () => {
       "/review/00000000-0000-4000-8000-000000000001",
     );
   });
+
+  it("arama (CU-z8r3fee69f): q doğrulanıp sorguya gider, sonuç yoksa aranan metinle mesaj verir", async () => {
+    requireProgramTeam.mockResolvedValue(undefined);
+    listReviewQueue.mockResolvedValue({
+      ok: true,
+      data: { items: [], sources: [], owners: [], sprints: [], filter: { q: "ıstanbul" } },
+    });
+
+    render(await ReviewQueueSection({ searchParams: Promise.resolve({ q: "  ıstanbul " }) }));
+
+    expect(listReviewQueue).toHaveBeenLastCalledWith({ q: "ıstanbul" });
+    expect(screen.getByText("“ıstanbul” için sonuç bulunamadı.")).toBeInTheDocument();
+  });
 });

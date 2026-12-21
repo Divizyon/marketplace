@@ -1,4 +1,5 @@
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ArchivedProduct } from "../types";
 
@@ -56,5 +57,58 @@ describe("ArchivedProducts", () => {
     });
     render(await ArchivedProducts());
     expect(screen.getByText("Arşivlenmiş ürünler şu an yüklenemiyor.")).toBeInTheDocument();
+  });
+});
+
+describe("ArchivedProducts · arama ve Diğer (CU-z8r3fee69f)", () => {
+  const many = (count: number): ArchivedProduct[] =>
+    Array.from({ length: count }, (_, index) => ({
+      ...PRODUCT,
+      id: `00000000-0000-4000-8000-0000000002${String(index).padStart(2, "0")}`,
+      name: `Arşiv ${index + 1}`,
+    }));
+
+  it("ilk 5'ten sonrasını gizler, Diğer (N) ile açar; başlıkta sayaç var", async () => {
+    list_archived_products.mockResolvedValue({ ok: true, data: many(7) });
+    render(await ArchivedProducts());
+
+    expect(screen.getByRole("heading", { name: "Arşivlenmiş ürünler (7)" })).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "Yayına Al" })).toHaveLength(5);
+    await userEvent.click(screen.getByRole("button", { name: "2 ürün daha göster" }));
+    expect(screen.getAllByRole("button", { name: "Yayına Al" })).toHaveLength(7);
+  });
+
+  it("kendi ekibinin ürünü gizliyken açılınca da pasif düğme davranışı korunur", async () => {
+    list_archived_products.mockResolvedValue({
+      ok: true,
+      data: [...many(5), { ...PRODUCT, id: "x-own", name: "Gizli Kendi", is_own_team: true }],
+    });
+    render(await ArchivedProducts());
+    await userEvent.click(screen.getByRole("button", { name: "1 ürün daha göster" }));
+    expect(screen.getAllByRole("button", { name: "Yayına Al" }).at(-1)).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
+  });
+
+  it("aq arşiv sorgusuna gider; q yayındaki aramayı korumak için gizli alan olur", async () => {
+    list_archived_products.mockResolvedValue({ ok: true, data: [PRODUCT] });
+    render(await ArchivedProducts({ q: "a", aq: "ISTANBUL" }));
+
+    expect(list_archived_products).toHaveBeenCalledWith("ISTANBUL");
+    expect(screen.getByRole("searchbox", { name: "Arşivde ara" })).toHaveValue("ISTANBUL");
+    expect(
+      screen.getByRole("heading", { name: "Arşivlenmiş ürünler (1 sonuç)" }),
+    ).toBeInTheDocument();
+    expect(document.querySelector('input[type="hidden"][name="q"]')).toHaveValue("a");
+  });
+
+  it("sonuç yoksa mesaj, arama yokken eski mesaj", async () => {
+    list_archived_products.mockResolvedValue({ ok: true, data: [] });
+    const { unmount } = render(await ArchivedProducts({ aq: "yok" }));
+    expect(screen.getByText("“yok” için sonuç bulunamadı.")).toBeInTheDocument();
+    unmount();
+    render(await ArchivedProducts());
+    expect(screen.getByText("Arşivde ürün yok.")).toBeInTheDocument();
   });
 });

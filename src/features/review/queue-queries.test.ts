@@ -34,6 +34,7 @@ type CallRecord = {
   eq: [string, unknown][];
   in: [string, unknown[]][];
   order: [string, object][];
+  or: string[];
 };
 
 const calls: CallRecord[] = [];
@@ -47,6 +48,7 @@ function makeQuery(schemaName: string, tableName: string) {
     eq: [],
     in: [],
     order: [],
+    or: [],
   };
   calls.push(record);
 
@@ -61,6 +63,10 @@ function makeQuery(schemaName: string, tableName: string) {
     },
     in(column: string, values: unknown[]) {
       record.in.push([column, values]);
+      return builder;
+    },
+    or(filter: string) {
+      record.or.push(filter);
       return builder;
     },
     order(column: string, options: object) {
@@ -472,5 +478,39 @@ describe("listReviewQueue · sprint filtresi (T-018 · TS-F2.1-005, 008)", () =>
       if (!result.ok) throw new Error("kuyruk yüklenemedi");
       expect(result.data.items.every((item) => item.isOwnTeam === false)).toBe(true);
     });
+  });
+});
+
+describe("listReviewQueue · arama (CU-z8r3fee69f)", () => {
+  const SEARCH = 'name.imatch."[iIıİ]stanbul",slug.imatch."[iIıİ]stanbul"';
+
+  it("q yoksa or süzgeci eklenmez", async () => {
+    await listReviewQueue({});
+    expect(calls.every((call) => call.or.length === 0)).toBe(true);
+  });
+
+  it("q hem yeni başvuru hem revizyon ürünleri sorgusuna Türkçe uyumlu süzgeç olarak gider", async () => {
+    responders.set("marketplace.product_revisions", () => ({
+      data: [
+        {
+          id: REVISION_2,
+          product_id: PRODUCT_2,
+          status: "pending",
+          submitted_at: "2026-12-01T10:00:00Z",
+          updated_at: "2026-12-01T10:00:00Z",
+        },
+      ],
+      error: null,
+    }));
+    await listReviewQueue({ q: "İstanbul" });
+
+    const products = calls.filter((call) => call.table === "products");
+    expect(products).toHaveLength(2);
+    expect(products.map((call) => call.or)).toEqual([[SEARCH], [SEARCH]]);
+  });
+
+  it("yalnız güncelleme başvuruları seçiliyken yeni başvuru sorgusu çalışmaz", async () => {
+    await listReviewQueue({ q: "x", status: "revision" });
+    expect(calls.some((call) => call.table === "products" && call.or.length > 0)).toBe(false);
   });
 });
