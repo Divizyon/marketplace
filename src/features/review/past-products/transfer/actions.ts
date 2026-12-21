@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { requireProgramTeam } from "@/lib/auth/permissions";
 import { requireUser } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
+import { expireShowcaseProducts } from "@/shared/cache/tags";
 import type { FormState } from "@/shared/result";
 import { E6_SCOPE_REQUIRED_ERROR, checkProductE6Scope } from "../scope";
 import { notifyPastProductTransfer } from "./notify";
@@ -36,6 +37,8 @@ function revalidateTransferPaths(product_id: string) {
   revalidatePath("/review/past-products");
   revalidatePath("/products");
   revalidatePath("/");
+  revalidatePath("/showcase/[slug]", "page");
+  expireShowcaseProducts({ id: product_id });
 }
 
 /**

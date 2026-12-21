@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { hasPermissionHint, isProductMember, requireProgramTeam } from "@/lib/auth/permissions";
 import { createClient } from "@/lib/supabase/server";
+import { expireShowcaseProducts } from "@/shared/cache/tags";
 import type { FormState } from "@/shared/result";
 import { OWN_TEAM_PRODUCT } from "../own_team";
 import { parse_unpublish_input, UNPUBLISH_REASON_ERROR } from "../schemas";
@@ -41,10 +42,11 @@ function mapE6PermissionError(hint?: string | null): string {
   return NO_PERMISSION_ERROR;
 }
 
-function revalidatePastProducts() {
+function revalidatePastProducts(opts?: { id?: string; slug?: string | null }) {
   revalidatePath("/review/past-products");
   revalidatePath("/review/published");
   revalidatePath("/");
+  expireShowcaseProducts({ id: opts?.id, slug: opts?.slug, includeCollections: true });
 }
 
 /** Benzer adlı silinmemiş ürünleri arar (T-086 · AC-6.1.1-03; engellemez, bilgilendirici uyarı). */
@@ -244,7 +246,7 @@ export async function updatePastProductAction(
   }
   if (!new_ver) return { values: parsed.data, error: STALE_ERROR };
 
-  revalidatePastProducts();
+  revalidatePastProducts({ id: product_id, slug: parsed.data.slug });
   revalidatePath(`/review/past-products/${product_id}`);
   if (parsed.data.slug) revalidatePath(`/showcase/${parsed.data.slug}`);
   return { success: true, values: parsed.data };
@@ -313,7 +315,7 @@ export async function deletePastDraftAction(
 }
 
 function revalidateManagedArchive(product_id: string) {
-  revalidatePastProducts();
+  revalidatePastProducts({ id: product_id });
   revalidatePath(`/review/past-products/${product_id}`);
   revalidatePath("/showcase/[slug]", "page");
   revalidatePath(`/products/${product_id}`);

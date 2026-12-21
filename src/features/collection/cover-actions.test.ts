@@ -1,12 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fake_db } from "./__fixtures__/db";
 
-const { db, isProgramTeam, remove_cover_file } = vi.hoisted(() => ({
+const { db, isProgramTeam, remove_cover_file, revalidateTag, updateTag } = vi.hoisted(() => ({
   db: { current: null as unknown },
   isProgramTeam: vi.fn(),
   remove_cover_file: vi.fn(),
+  revalidateTag: vi.fn(),
+  updateTag: vi.fn(),
 }));
-vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn(), revalidateTag, updateTag }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => db.current }));
 vi.mock("@/lib/auth/permissions", () => ({ isProgramTeam, PROGRAM_TEAM_REQUIRED: "Yetki yok." }));
 vi.mock("./cover-upload", () => ({ remove_cover_file }));
@@ -25,6 +27,8 @@ beforeEach(() => {
   db.current = fake.client;
   isProgramTeam.mockReset().mockResolvedValue(true);
   remove_cover_file.mockReset();
+  revalidateTag.mockReset();
+  updateTag.mockReset();
   fake.reply("collections.select", { data: [{ cover_path: OLD, updated_at: V1 }] });
   fake.reply("collections.update", { data: [{ updated_at: V2 }] });
 });
@@ -40,6 +44,8 @@ describe("remove_collection_cover (AC-8.1.1-01)", () => {
       ],
     });
     expect(remove_cover_file).toHaveBeenCalledWith(fake.client, OLD);
+    expect(updateTag).toHaveBeenCalledWith("showcase:collections");
+    expect(updateTag).toHaveBeenCalledWith(`showcase:collection-id:${ID}`);
   });
 
   it("yetkisiz kullanıcı ve bozuk girdi yazamaz", async () => {

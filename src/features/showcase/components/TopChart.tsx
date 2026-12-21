@@ -56,6 +56,7 @@ export function TopChart({
           >
             <Link
               href={`/showcase/${product.slug}`}
+              prefetch={false}
               className={styles.row}
               aria-label={`${place}. ${product.name} ürününü incele`}
             >

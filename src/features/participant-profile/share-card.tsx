@@ -12,13 +12,15 @@ import { isShareCardVersion, shareCardVersion } from "./share-card-version";
  * 1. Fotoğraf yalnızca "Fotoğraf: Göster" açıksa girer (`public_profiles.avatar_url` kapalıyken boş);
  *    yoksa ya da alınamazsa varsayılan görsel: baş harfli avatar.
  * 2. Adres sürümlüdür (`share-card-version.ts`): istenen sürüm profilin güncel sürümü değilse 404.
- *    Kapalı ya da pasif profilde her sürüm 404. `no-store`: eski kart bizim tarafta dolaşmaz.
+ *    Kapalı ya da pasif profilde her sürüm 404 (`no-store`). 200 OK yanıtı `public, s-maxage=300`
+ *    ile CDN'de 5 dk saklanır; profil kapanınca/yayından kalkınca en fazla 5 dk gecikir.
  *
  * `ImageResponse` CSS değişkeni okumaz; renkler DESIGN.md §3 açık tema değerleridir (koleksiyon kartı).
  * E-posta ve telefon hiç kullanılmaz.
  */
 export const PROFILE_SHARE_CARD_SIZE = { width: 1200, height: 630 };
-const NO_STORE = { "Cache-Control": "no-store" };
+const CACHE_PUBLIC = { "Cache-Control": "public, s-maxage=300" } as const;
+const NO_STORE = { "Cache-Control": "no-store" } as const;
 
 /** Fotoğraf indirme sınırları: kart üretimi yavaş ya da büyük dosyada takılmaz. */
 const PHOTO_TIMEOUT_MS = 5_000;
@@ -151,6 +153,6 @@ export async function profile_share_card_response(
         </div>
       </div>
     </div>,
-    { ...PROFILE_SHARE_CARD_SIZE, headers: NO_STORE },
+    { ...PROFILE_SHARE_CARD_SIZE, headers: CACHE_PUBLIC },
   );
 }

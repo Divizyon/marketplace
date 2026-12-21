@@ -43,9 +43,13 @@ function from(table: string) {
   );
   return chain;
 }
-vi.mock("@/lib/supabase/server", () => ({
-  createClient: async () => ({ schema: () => ({ from: (table: string) => from(table) }) }),
-}));
+vi.mock("@/lib/supabase/server", () => {
+  const client = { schema: () => ({ from: (table: string) => from(table) }) };
+  return {
+    createClient: async () => client,
+    createPublicClient: () => client,
+  };
+});
 
 const has = (calls: Call[], ...expected: Call) =>
   calls.some((call) => JSON.stringify(call) === JSON.stringify(expected));

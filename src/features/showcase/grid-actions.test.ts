@@ -16,7 +16,10 @@ import { listUnitCategories, readUnit, unitCategoryCodes } from "@/shared/units/
 import { listProductViews } from "./views";
 
 vi.mock("server-only", () => ({}));
-vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
+vi.mock("@/lib/supabase/server", () => ({
+  createClient: vi.fn(),
+  createPublicClient: vi.fn(),
+}));
 vi.mock("@/shared/units/server", () => ({
   readUnit: vi.fn(),
   unitCategoryCodes: vi.fn(),

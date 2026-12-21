@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { requireProgramTeam } from "@/lib/auth/permissions";
 import { createClient } from "@/lib/supabase/server";
+import { expireShowcaseProducts } from "@/shared/cache/tags";
 import type { FormState } from "@/shared/result";
 import { createTeamRpc, deleteTeamRpc, updateTeamRpc } from "./rpc";
 import { parseTeamForm } from "./schemas";
@@ -99,6 +100,7 @@ export async function updateTeamAction(
   }
 
   revalidateTeams();
+  expireShowcaseProducts();
   return { success: true };
 }
 

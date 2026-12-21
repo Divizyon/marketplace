@@ -5,7 +5,13 @@ import type { TeamActionState } from "./team-types";
 vi.mock("server-only", () => ({}));
 
 const revalidatePath = vi.fn();
-vi.mock("next/cache", () => ({ revalidatePath: (p: string) => revalidatePath(p) }));
+const revalidateTag = vi.fn();
+const updateTag = vi.fn();
+vi.mock("next/cache", () => ({
+  revalidatePath: (p: string) => revalidatePath(p),
+  revalidateTag: (...a: unknown[]) => revalidateTag(...a),
+  updateTag: (...a: unknown[]) => updateTag(...a),
+}));
 
 const redirect = vi.fn((path: string) => {
   throw new Error(`REDIRECT:${path}`);
@@ -120,6 +126,8 @@ describe("addTeamMember", () => {
     });
     expect(writes).not.toHaveBeenCalled();
     expect(revalidatePath).toHaveBeenCalledWith(`/products/${PRODUCT_ID}/team`);
+    expect(updateTag).toHaveBeenCalledWith("showcase:products");
+    expect(updateTag).toHaveBeenCalledWith(`showcase:product-id:${PRODUCT_ID}`);
     expect(state).toEqual({ success: true });
   });
 
@@ -229,6 +237,8 @@ describe("leaveTeam", () => {
     await expect(leaveTeam(PRODUCT_ID)).rejects.toThrow("REDIRECT:/products");
     expect(requireProductMember).toHaveBeenCalledWith(PRODUCT_ID);
     expect(rpc).toHaveBeenCalledWith("leave_product", { p_product_id: PRODUCT_ID });
+    expect(updateTag).toHaveBeenCalledWith("showcase:products");
+    expect(updateTag).toHaveBeenCalledWith(`showcase:product-id:${PRODUCT_ID}`);
   });
 
   it("Ürün Sahibi sahipliği devretmeden ayrılamaz: veritabanına gidilmez (AC-1.7.1-04)", async () => {
@@ -271,6 +281,8 @@ describe("transferProductOwnership", () => {
     // Ürün ve üye tablolarına doğrudan yazılmaz; durum ve bilgiler fonksiyon dışında değişmez.
     expect(writes).not.toHaveBeenCalled();
     expect(revalidatePath).toHaveBeenCalledWith(`/products/${PRODUCT_ID}/team`);
+    expect(updateTag).toHaveBeenCalledWith("showcase:products");
+    expect(updateTag).toHaveBeenCalledWith(`showcase:product-id:${PRODUCT_ID}`);
     expect(state).toEqual({ success: true });
   });
 

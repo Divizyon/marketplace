@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { requireProgramTeam } from "@/lib/auth/permissions";
 import { createClient } from "@/lib/supabase/server";
+import { expireShowcaseProducts } from "@/shared/cache/tags";
 import type { FormState } from "@/shared/result";
 
 /**
@@ -39,5 +40,6 @@ export async function set_editors_pick(
 
   revalidatePath(`/review/${product_id}`);
   revalidatePath("/");
+  expireShowcaseProducts({ id: product_id });
   return { success: true };
 }

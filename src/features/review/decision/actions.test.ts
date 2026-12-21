@@ -50,7 +50,13 @@ const notify_decision = vi.fn();
 vi.mock("./notify", () => ({ notify_decision: (e: unknown) => notify_decision(e) }));
 
 const revalidatePath = vi.fn();
-vi.mock("next/cache", () => ({ revalidatePath: (...a: unknown[]) => revalidatePath(...a) }));
+const revalidateTag = vi.fn();
+const updateTag = vi.fn();
+vi.mock("next/cache", () => ({
+  revalidatePath: (...a: unknown[]) => revalidatePath(...a),
+  revalidateTag: (...a: unknown[]) => revalidateTag(...a),
+  updateTag: (...a: unknown[]) => updateTag(...a),
+}));
 const afterTasks: (() => Promise<void>)[] = [];
 vi.mock("next/server", () => ({ after: (task: () => Promise<void>) => afterTasks.push(task) }));
 
@@ -181,6 +187,10 @@ describe("publish_product", () => {
       expiresAt: 1_796_731_230,
     });
     expect(revalidatePath).toHaveBeenCalledWith(`/products/${PRODUCT_ID}`);
+    expect(updateTag).toHaveBeenCalledWith("showcase:products");
+    expect(updateTag).toHaveBeenCalledWith(`showcase:product-id:${PRODUCT_ID}`);
+    expect(updateTag).toHaveBeenCalledWith("showcase:product:test-urunu");
+    expect(updateTag).toHaveBeenCalledWith("showcase:collections");
     now.mockRestore();
   });
 
@@ -397,6 +407,10 @@ describe("approve_product_revision", () => {
       revisionVersion: RV1,
       linkType: "app_store",
     });
+    expect(updateTag).toHaveBeenCalledWith("showcase:products");
+    expect(updateTag).toHaveBeenCalledWith(`showcase:product-id:${PRODUCT_ID}`);
+    expect(updateTag).toHaveBeenCalledWith("showcase:product:test-urunu");
+    expect(updateTag).toHaveBeenCalledWith("showcase:collections");
     expect(call_publish_product).not.toHaveBeenCalled();
   });
 
@@ -458,6 +472,7 @@ describe("reject_product", () => {
     });
     expect(serverEnv).not.toHaveBeenCalled(); // ret anahtara bağlı değil
     expect(checkLink).not.toHaveBeenCalled();
+    expect(updateTag).not.toHaveBeenCalled();
     await afterTasks[0]();
     expect(notify_decision).toHaveBeenCalledWith({
       kind: "rejected",

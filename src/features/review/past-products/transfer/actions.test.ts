@@ -5,13 +5,19 @@ vi.mock("server-only", () => ({}));
 const requireProgramTeam = vi.fn();
 const requireUser = vi.fn();
 const revalidatePath = vi.fn();
+const updateTag = vi.fn();
+const revalidateTag = vi.fn();
 const adminTransferProductOwnershipRpc = vi.fn();
 const revertProductOwnershipTransferRpc = vi.fn();
 const notifyPastProductTransfer = vi.fn();
 
 const checkProductE6Scope = vi.fn();
 
-vi.mock("next/cache", () => ({ revalidatePath: (...a: unknown[]) => revalidatePath(...a) }));
+vi.mock("next/cache", () => ({
+  revalidatePath: (...a: unknown[]) => revalidatePath(...a),
+  updateTag: (...a: unknown[]) => updateTag(...a),
+  revalidateTag: (...a: unknown[]) => revalidateTag(...a),
+}));
 vi.mock("@/lib/auth/permissions", () => ({
   requireProgramTeam: () => requireProgramTeam(),
 }));
@@ -34,6 +40,7 @@ vi.mock("./rpc", () => ({
   revertProductOwnershipTransferRpc: (...a: unknown[]) => revertProductOwnershipTransferRpc(...a),
 }));
 
+import { SHOWCASE_TAGS } from "@/shared/cache/tags";
 import { revertProductTransferAction, transferProductManagementAction } from "./actions";
 
 const USER_ID = "11111111-1111-4111-8111-111111111111";
@@ -82,6 +89,9 @@ describe("transfer actions (T-091)", () => {
       actor_id: ACTOR_ID,
     });
     expect(revalidatePath).toHaveBeenCalledWith("/products");
+    expect(revalidatePath).toHaveBeenCalledWith("/showcase/[slug]", "page");
+    expect(updateTag).toHaveBeenCalledWith(SHOWCASE_TAGS.products);
+    expect(updateTag).toHaveBeenCalledWith(SHOWCASE_TAGS.productById("p-1"));
     infoSpy.mockRestore();
   });
 
@@ -98,6 +108,7 @@ describe("transfer actions (T-091)", () => {
     const state = await transferProductManagementAction("p-1", "2026-12-13T10:00:00Z", {}, fd);
     expect(state.error).toContain("mevcut yönetim korundu");
     expect(notifyPastProductTransfer).not.toHaveBeenCalled();
+    expect(updateTag).not.toHaveBeenCalled();
     errSpy.mockRestore();
   });
 
@@ -113,6 +124,7 @@ describe("transfer actions (T-091)", () => {
     const state = await transferProductManagementAction("p-1", "2026-12-13T10:00:00Z", {}, fd);
     expect(state.error).toContain("başka bir işlemle değişmiş");
     expect(notifyPastProductTransfer).not.toHaveBeenCalled();
+    expect(updateTag).not.toHaveBeenCalled();
   });
 
   it("devri geri alma aksiyonu revert_product_ownership_transfer RPC çağırır", async () => {
@@ -128,7 +140,29 @@ describe("transfer actions (T-091)", () => {
       p_product_id: "p-1",
       p_expected_updated_at: "2026-12-13T12:00:00Z",
     });
+    expect(revalidatePath).toHaveBeenCalledWith("/showcase/[slug]", "page");
+    expect(updateTag).toHaveBeenCalledWith(SHOWCASE_TAGS.products);
+    expect(updateTag).toHaveBeenCalledWith(SHOWCASE_TAGS.productById("p-1"));
     infoSpy.mockRestore();
+  });
+
+  it("devri geri alma hatasında ve stale durumda önbellek etiketlerini geçersiz kılmaz", async () => {
+    const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    revertProductOwnershipTransferRpc.mockResolvedValueOnce({
+      data: null,
+      error: { code: "55000", message: "failed", hint: null },
+    });
+    expect(await revertProductTransferAction("p-1", "2026-12-13T12:00:00Z")).toHaveProperty(
+      "error",
+    );
+    expect(updateTag).not.toHaveBeenCalled();
+
+    revertProductOwnershipTransferRpc.mockResolvedValueOnce({ data: null, error: null });
+    expect(await revertProductTransferAction("p-1", "2026-12-13T12:00:00Z")).toHaveProperty(
+      "error",
+    );
+    expect(updateTag).not.toHaveBeenCalled();
+    errSpy.mockRestore();
   });
 
   it("normal aktif ekip ürününde devir ve geri almayı reddeder", async () => {
@@ -145,9 +179,11 @@ describe("transfer actions (T-091)", () => {
     const tr = await transferProductManagementAction("p-norm", "2026-12-13T10:00:00Z", {}, fd);
     expect(tr.error).toContain("geçmiş dönem veya pasif ekipli");
     expect(adminTransferProductOwnershipRpc).not.toHaveBeenCalled();
+    expect(updateTag).not.toHaveBeenCalled();
 
     const rev = await revertProductTransferAction("p-norm", "2026-12-13T10:00:00Z");
     expect(rev.error).toContain("geçmiş dönem veya pasif ekipli");
     expect(revertProductOwnershipTransferRpc).not.toHaveBeenCalled();
+    expect(updateTag).not.toHaveBeenCalled();
   });
 });

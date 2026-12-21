@@ -13,7 +13,11 @@ const { db, isProgramTeam, get_shared_collection, qr_png, share_card_response } 
   }),
 );
 vi.mock("server-only", () => ({}));
-vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+vi.mock("next/cache", () => ({
+  revalidatePath: vi.fn(),
+  revalidateTag: vi.fn(),
+  updateTag: vi.fn(),
+}));
 vi.mock("next/headers", () => ({ headers: async () => new Headers({ host: "ornek.test" }) }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => db.current }));
 vi.mock("@/lib/auth/permissions", () => ({

@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { requireProgramTeam } from "@/lib/auth/permissions";
 import { createClient } from "@/lib/supabase/server";
+import { expireShowcaseProducts } from "@/shared/cache/tags";
 import type { FormState } from "@/shared/result";
 import { E6_SCOPE_REQUIRED_ERROR, checkProductE6Scope } from "../scope";
 import {
@@ -35,6 +36,8 @@ function revalidateGuestPaths(product_id: string) {
   revalidatePath(`/review/past-products/${product_id}/guests`);
   revalidatePath("/review/past-products");
   revalidatePath("/");
+  revalidatePath("/showcase/[slug]", "page");
+  expireShowcaseProducts({ id: product_id });
 }
 
 /**

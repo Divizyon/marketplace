@@ -9,12 +9,15 @@ import {
 import { OWN_TEAM_PRODUCT } from "./own_team";
 import { PERIOD_MESSAGES } from "./product_period/messages";
 
-const { createClient, requireProgramTeam, isProductMember, revalidatePath } = vi.hoisted(() => ({
-  createClient: vi.fn(),
-  requireProgramTeam: vi.fn(),
-  isProductMember: vi.fn(),
-  revalidatePath: vi.fn(),
-}));
+const { createClient, requireProgramTeam, isProductMember, revalidatePath, revalidateTag, updateTag } =
+  vi.hoisted(() => ({
+    createClient: vi.fn(),
+    requireProgramTeam: vi.fn(),
+    isProductMember: vi.fn(),
+    revalidatePath: vi.fn(),
+    revalidateTag: vi.fn(),
+    updateTag: vi.fn(),
+  }));
 vi.mock("@/lib/auth/permissions", () => ({
   requireProgramTeam,
   isProductMember,
@@ -22,7 +25,7 @@ vi.mock("@/lib/auth/permissions", () => ({
     e?.code === "42501" && e.hint === hint,
 }));
 vi.mock("@/lib/supabase/server", () => ({ createClient }));
-vi.mock("next/cache", () => ({ revalidatePath }));
+vi.mock("next/cache", () => ({ revalidatePath, revalidateTag, updateTag }));
 vi.mock("server-only", () => ({}));
 
 const PRODUCT_ID = "00000000-0000-4000-8000-000000000024";
@@ -69,6 +72,9 @@ describe("unpublish_product action", () => {
     expect(revalidatePath).toHaveBeenCalledWith("/");
     expect(revalidatePath).toHaveBeenCalledWith("/showcase/[slug]", "page");
     expect(revalidatePath).toHaveBeenCalledWith("/products/" + PRODUCT_ID);
+    expect(updateTag).toHaveBeenCalledWith("showcase:products");
+    expect(updateTag).toHaveBeenCalledWith(`showcase:product-id:${PRODUCT_ID}`);
+    expect(updateTag).toHaveBeenCalledWith("showcase:collections");
   });
 
   it("geçersiz girdide de önce yetkiyi denetler, yetki kontrolü düşerse DB'ye gitmez", async () => {
@@ -189,6 +195,9 @@ describe.each([
       ["/showcase/[slug]", "page"],
       ["/products/" + PRODUCT_ID],
     ]);
+    expect(updateTag).toHaveBeenCalledWith("showcase:products");
+    expect(updateTag).toHaveBeenCalledWith(`showcase:product-id:${PRODUCT_ID}`);
+    expect(updateTag).toHaveBeenCalledWith("showcase:collections");
   });
 
   it("yetki kontrolü düşerse ya da girdi geçersizse RPC çağırmaz", async () => {
@@ -258,6 +267,9 @@ describe("set_product_past_period action", () => {
       p_expected_mark: false,
     });
     expect(revalidatePath).toHaveBeenCalledExactlyOnceWith(`/review/${PRODUCT_ID}`);
+    expect(updateTag).toHaveBeenCalledWith("showcase:products");
+    expect(updateTag).toHaveBeenCalledWith(`showcase:product-id:${PRODUCT_ID}`);
+    expect(updateTag).toHaveBeenCalledWith("showcase:dictionaries");
   });
 
   it("yetki hatasında ürün kaydına yazmaz", async () => {
@@ -307,6 +319,9 @@ describe("set_product_period action (T-092 · AC-6.3.1-03)", () => {
       p_expected_updated_at: UPDATED_AT,
     });
     expect(revalidatePath).toHaveBeenCalledExactlyOnceWith(`/review/${PRODUCT_ID}`);
+    expect(updateTag).toHaveBeenCalledWith("showcase:products");
+    expect(updateTag).toHaveBeenCalledWith(`showcase:product-id:${PRODUCT_ID}`);
+    expect(updateTag).toHaveBeenCalledWith("showcase:dictionaries");
   });
 
   it("boş seçim dönemi boşaltır (p_period_id null)", async () => {

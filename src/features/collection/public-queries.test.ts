@@ -4,7 +4,10 @@ import { fake_db } from "./__fixtures__/db";
 
 const { db } = vi.hoisted(() => ({ db: { current: null as unknown } }));
 vi.mock("server-only", () => ({}));
-vi.mock("@/lib/supabase/server", () => ({ createClient: async () => db.current }));
+vi.mock("@/lib/supabase/server", () => ({
+  createClient: async () => db.current,
+  createPublicClient: () => db.current,
+}));
 vi.mock("@/shared/product-images/signed-urls", () => ({
   signStorageKeys: async (_: unknown, keys: string[]) =>
     new Map(keys.map((key) => [key, `https://storage.example/${key}`])),

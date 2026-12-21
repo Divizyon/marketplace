@@ -2,11 +2,17 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const requireProgramTeam = vi.fn();
 const revalidatePath = vi.fn();
+const updateTag = vi.fn();
+const revalidateTag = vi.fn();
 const createTeamRpc = vi.fn();
 const updateTeamRpc = vi.fn();
 const deleteTeamRpc = vi.fn();
 
-vi.mock("next/cache", () => ({ revalidatePath: (...a: unknown[]) => revalidatePath(...a) }));
+vi.mock("next/cache", () => ({
+  revalidatePath: (...a: unknown[]) => revalidatePath(...a),
+  updateTag: (...a: unknown[]) => updateTag(...a),
+  revalidateTag: (...a: unknown[]) => revalidateTag(...a),
+}));
 vi.mock("@/lib/auth/permissions", () => ({
   requireProgramTeam: () => requireProgramTeam(),
 }));
@@ -19,6 +25,7 @@ vi.mock("./rpc", () => ({
   deleteTeamRpc: (...a: unknown[]) => deleteTeamRpc(...a),
 }));
 
+import { SHOWCASE_TAGS } from "@/shared/cache/tags";
 import { createTeamAction, deleteTeamAction, updateTeamAction } from "./actions";
 
 const PERIOD_A = "11111111-1111-4111-8111-111111111111";
@@ -82,6 +89,40 @@ describe("teams actions (T-089)", () => {
     const state = await updateTeamAction("t-2", {}, formData("izmir takımı", "true"));
     expect(state.existing_team).toEqual({ id: "t-1", name: "İzmir Takımı" });
     expect(state.success).toBeUndefined();
+    expect(updateTag).not.toHaveBeenCalled();
+  });
+
+  it("ekip güncellenince vitrin ürün önbelleğini geçersiz kılar", async () => {
+    updateTeamRpc.mockResolvedValue({
+      data: [
+        {
+          id: "t-2",
+          name: "Yeni Ekip Adı",
+          is_active: true,
+          conflict_team_id: null,
+          conflict_team_name: null,
+        },
+      ],
+      error: null,
+    });
+
+    const state = await updateTeamAction("t-2", {}, formData("Yeni Ekip Adı", "true"));
+    expect(state).toEqual({ success: true });
+    expect(revalidatePath).toHaveBeenCalledWith("/review/teams");
+    expect(revalidatePath).toHaveBeenCalledWith("/review/missing-info");
+    expect(updateTag).toHaveBeenCalledWith(SHOWCASE_TAGS.products);
+  });
+
+  it("ekip güncelleme hatasında vitrin ürün önbelleğini geçersiz kılmaz", async () => {
+    updateTeamRpc.mockResolvedValue({
+      data: null,
+      error: { code: "42501", message: "forbidden", hint: "" },
+    });
+
+    const state = await updateTeamAction("t-2", {}, formData("Yeni Ekip Adı", "true"));
+    expect(state.error).toBeTruthy();
+    expect(revalidatePath).not.toHaveBeenCalled();
+    expect(updateTag).not.toHaveBeenCalled();
   });
 
   it("ürüne bağlı ekip silinmek istenince 23503 hatasını Türkçe mesajla döner", async () => {

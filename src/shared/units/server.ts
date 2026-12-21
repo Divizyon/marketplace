@@ -1,7 +1,9 @@
 import "server-only";
+import { cacheLife, cacheTag } from "next/cache";
 import { cookies } from "next/headers";
 import { cache } from "react";
-import { createClient } from "@/lib/supabase/server";
+import { createPublicClient } from "@/lib/supabase/server";
+import { PUBLIC_CACHE_LIFE, SHOWCASE_TAGS } from "@/shared/cache/tags";
 import { fail, ok, type Result } from "@/shared/result";
 import { UNIT_COOKIE, resolveUnit, type UnitCode } from "./units";
 
@@ -36,8 +38,12 @@ type CategoryRow = {
  * döner; listeyi gösteren süzer (formda kayıtlı pasif değer korunur). Migration henüz yoksa (kolon
  * hatası) sözlük birimsiz okunur ve hepsi aktif sayılır: sayfa çalışır, birim süzmesi yapılmaz.
  */
-export const listUnitCategories = cache(async (): Promise<Result<UnitCategory[]>> => {
-  const supabase = await createClient();
+async function readUnitCategoriesCached(): Promise<UnitCategory[]> {
+  "use cache";
+  cacheLife(PUBLIC_CACHE_LIFE);
+  cacheTag(SHOWCASE_TAGS.dictionaries);
+
+  const supabase = await createPublicClient();
   const db = supabase.schema("marketplace");
   const full = (await db
     .from("categories")
@@ -52,18 +58,24 @@ export const listUnitCategories = cache(async (): Promise<Result<UnitCategory[]>
     const plain = await db.from("categories").select("code, label").order("position");
     if (plain.error) {
       console.error("[units] listUnitCategories:", plain.error.message);
-      return fail("Kategoriler şu an yüklenemiyor.");
+      throw new Error(plain.error.message);
     }
     rows = plain.data;
   }
-  return ok(
-    (rows ?? []).map((r) => ({
-      code: r.code,
-      label: r.label,
-      unit: r.unit ?? null,
-      isActive: r.is_active ?? true,
-    })),
-  );
+  return (rows ?? []).map((r) => ({
+    code: r.code,
+    label: r.label,
+    unit: r.unit ?? null,
+    isActive: r.is_active ?? true,
+  }));
+}
+
+export const listUnitCategories = cache(async (): Promise<Result<UnitCategory[]>> => {
+  try {
+    return ok(await readUnitCategoriesCached());
+  } catch {
+    return fail("Kategoriler şu an yüklenemiyor.");
+  }
 });
 
 /**

@@ -1,5 +1,7 @@
 import "server-only";
-import { createClient } from "@/lib/supabase/server";
+import { cacheLife, cacheTag } from "next/cache";
+import { createPublicClient } from "@/lib/supabase/server";
+import { PUBLIC_CACHE_LIFE, SHOWCASE_TAGS } from "@/shared/cache/tags";
 import { PRODUCTS_ANCHOR } from "@/shared/ui/category-href";
 import { fail, ok, type Result } from "@/shared/result";
 
@@ -22,14 +24,14 @@ export function periodHref(periodId: string): string {
  * `public_products.period_id` ve `public_periods` (silinmiş dönem görünümde yoktur).
  * Okuma hatası vitrini bozmaz: hata loglanır, çağıran etiketsiz devam eder.
  */
-export async function listProductPeriods(
-  productIds: readonly string[],
-): Promise<Result<Map<string, ShowcasePeriod>>> {
-  const periods = new Map<string, ShowcasePeriod>();
-  const ids = [...new Set(productIds)];
-  if (ids.length === 0) return ok(periods);
+async function readProductPeriodsCached(
+  ids: readonly string[],
+): Promise<[string, ShowcasePeriod][]> {
+  "use cache";
+  cacheLife(PUBLIC_CACHE_LIFE);
+  cacheTag(SHOWCASE_TAGS.products, SHOWCASE_TAGS.dictionaries);
 
-  const db = (await createClient()).schema("marketplace");
+  const db = (await createPublicClient()).schema("marketplace");
   const products = await db
     .from("public_products")
     .select("id, period_id")
@@ -38,14 +40,14 @@ export async function listProductPeriods(
 
   if (products.error) {
     console.error("[showcase] listProductPeriods ürünler:", products.error.message);
-    return fail("Dönem bilgisi şu an okunamıyor.");
+    throw new Error(products.error.message);
   }
 
   const periodByProduct = new Map<string, string>();
   for (const { id, period_id } of products.data) {
     if (id && period_id) periodByProduct.set(id, period_id);
   }
-  if (periodByProduct.size === 0) return ok(periods);
+  if (periodByProduct.size === 0) return [];
 
   const names = await db
     .from("public_periods")
@@ -54,7 +56,7 @@ export async function listProductPeriods(
 
   if (names.error) {
     console.error("[showcase] listProductPeriods dönemler:", names.error.message);
-    return fail("Dönem bilgisi şu an okunamıyor.");
+    throw new Error(names.error.message);
   }
 
   const nameById = new Map<string, string>();
@@ -62,9 +64,23 @@ export async function listProductPeriods(
     const trimmed = name?.trim();
     if (id && trimmed) nameById.set(id, trimmed);
   }
+  const entries: [string, ShowcasePeriod][] = [];
   for (const [productId, periodId] of periodByProduct) {
     const name = nameById.get(periodId);
-    if (name) periods.set(productId, { name, href: periodHref(periodId) });
+    if (name) entries.push([productId, { name, href: periodHref(periodId) }]);
   }
-  return ok(periods);
+  return entries;
+}
+
+export async function listProductPeriods(
+  productIds: readonly string[],
+): Promise<Result<Map<string, ShowcasePeriod>>> {
+  const ids = [...new Set(productIds)].sort();
+  if (ids.length === 0) return ok(new Map());
+
+  try {
+    return ok(new Map(await readProductPeriodsCached(ids)));
+  } catch {
+    return fail("Dönem bilgisi şu an okunamıyor.");
+  }
 }

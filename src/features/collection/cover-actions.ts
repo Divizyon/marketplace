@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { isProgramTeam, PROGRAM_TEAM_REQUIRED } from "@/lib/auth/permissions";
 import { createClient } from "@/lib/supabase/server";
+import { expireShowcaseCollections } from "@/shared/cache/tags";
 import { COLLECTION_COVER_FAILED, type CollectionCoverRemoval } from "./cover-rules";
 import { remove_cover_file } from "./cover-upload";
 import { COLLECTION_PATH } from "./paths";
@@ -45,6 +46,7 @@ export async function remove_collection_cover(
 
   if (current.data.cover_path) await remove_cover_file(supabase, current.data.cover_path);
   revalidatePath(COLLECTION_PATH(collection_id));
+  expireShowcaseCollections({ id: collection_id });
   return { ok: true, updated_at: saved.data.updated_at };
 }
 

@@ -113,7 +113,7 @@ describe("profileCardResponse (T-116 · AC-7.2.4-01..03)", () => {
   it("produces 1080x1080 PNG attachment for size=square", async () => {
     const response = await profileCardResponse(DATA.user_id, "square");
     expect(response.status).toBe(200);
-    expect(response.headers.get("Cache-Control")).toBe("no-store");
+    expect(response.headers.get("Cache-Control")).toBe("public, s-maxage=300");
     expect(response.headers.get("Content-Disposition")).toContain("profil-karti-1080x1080.png");
 
     const meta = await sharp(await response.arrayBuffer()).metadata();
@@ -123,7 +123,7 @@ describe("profileCardResponse (T-116 · AC-7.2.4-01..03)", () => {
   it("produces 1200x630 PNG attachment for size=landscape", async () => {
     const response = await profileCardResponse(DATA.user_id, "landscape");
     expect(response.status).toBe(200);
-    expect(response.headers.get("Cache-Control")).toBe("no-store");
+    expect(response.headers.get("Cache-Control")).toBe("public, s-maxage=300");
     expect(response.headers.get("Content-Disposition")).toContain("profil-karti-1200x630.png");
 
     const meta = await sharp(await response.arrayBuffer()).metadata();
@@ -196,9 +196,10 @@ describe("profileCardResponse (T-116 · AC-7.2.4-01..03)", () => {
     expect(qrDark).toBeGreaterThan(1000);
   }, 30_000);
 
-  it("returns 400 on unsupported size", async () => {
+  it("returns 400 with no-store on unsupported size", async () => {
     const response = await profileCardResponse(DATA.user_id, "tiny");
     expect(response.status).toBe(400);
+    expect(response.headers.get("Cache-Control")).toBe("no-store");
     expect(mocks.getProfileCardData).not.toHaveBeenCalled();
   });
 
@@ -209,9 +210,10 @@ describe("profileCardResponse (T-116 · AC-7.2.4-01..03)", () => {
     expect(response.headers.get("Cache-Control")).toBe("no-store");
   });
 
-  it("returns 503 when card data cannot be loaded", async () => {
+  it("returns 503 with no-store when card data cannot be loaded", async () => {
     mocks.getProfileCardData.mockResolvedValueOnce(fail("db hatası"));
     const response = await profileCardResponse(DATA.user_id, "landscape");
     expect(response.status).toBe(503);
+    expect(response.headers.get("Cache-Control")).toBe("no-store");
   });
 });

@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { requireProgramTeam } from "@/lib/auth/permissions";
 import { createClient } from "@/lib/supabase/server";
+import { expireShowcaseDictionaries, expireShowcaseProducts } from "@/shared/cache/tags";
 import type { FormState } from "@/shared/result";
 import {
   DELETE_ERROR,
@@ -18,6 +19,8 @@ function revalidatePeriods() {
   revalidatePath("/review/periods");
   // Yeni ya da değişen dönem vitrin filtresinde görünür (T-095).
   revalidatePath("/");
+  expireShowcaseDictionaries();
+  expireShowcaseProducts();
 }
 
 /** Yeni dönem (`create_period`). Mükerrer tıklamada ikinci istek `duplicate_name` alır. */
