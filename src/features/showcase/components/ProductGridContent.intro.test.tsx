@@ -25,6 +25,7 @@ function grid(
     options: { ...empty, category: [{ value: "web", label: "Web" }] },
     query: { ...empty, q: "", sort: "newest", page: 1, ...query },
     result: ok({ products: [], hasNextPage: false }),
+    sections: null,
     covers: new Map(),
     periods: new Map(),
     views: null,

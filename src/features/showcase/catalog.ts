@@ -280,7 +280,7 @@ export type StatRow = {
   group?: StatRow[];
 };
 
-/** Vitrini mevcut süzgeç parametreleriyle (`category`, `maturity`, `period`, `birim`) açan adres. */
+/** Vitrini mevcut süzgeç parametreleriyle (`category`, `maturity`, `birim`) açan adres. */
 function statHref(param: string, values: readonly string[]): string {
   const q = new URLSearchParams();
   for (const value of values) q.append(param, value);
@@ -317,8 +317,9 @@ export function computeStats(catalog: Catalog): CatalogStats {
     .filter((d) => perPeriod.has(d.id))
     .map((d) => ({
       label: d.name,
+      // Dönem sütunu bağlantı değildir: vitrinde `?period=` süzgeci yok, dönemler ana listede bölüm
+      // olarak görünür (21 Ara kararı).
       count: perPeriod.get(d.id) ?? 0,
-      href: statHref("period", [d.id]),
     }));
   if (unassigned > 0) periods.push({ label: "Dönemsiz", count: unassigned, muted: true });
 

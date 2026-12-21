@@ -20,7 +20,7 @@ import type { Maturity } from "@/shared/product-status";
 import { DEFAULT_SORT, normalizeSearch } from "./filters";
 import { toLookup, type ProductLookup, type PublicProductRow } from "./lookup";
 import { filterAndRankPeople, SHOWCASE_PEOPLE_LIMIT, type ShowcasePerson } from "./people-search";
-import { periodHref, type ShowcasePeriod } from "./periods";
+import type { ShowcasePeriod } from "./periods";
 import type {
   FilterOption,
   FilterOptions,
@@ -98,9 +98,12 @@ export type PublishedRow =
     platforms?: string[] | null;
   };
 
+/** `list_public_products` için satır penceresi (`p_limit`, `p_offset`). */
+export type RowWindow = { limit: number; offset: number };
+
 async function readPublishedRowsCached(
   query: ShowcaseQuery,
-  offset: number,
+  range: RowWindow,
 ): Promise<PublishedRow[]> {
   "use cache";
   cacheLife(PUBLIC_CACHE_LIFE);
@@ -118,8 +121,8 @@ async function readPublishedRowsCached(
     p_sprints: query.sprint.map(Number),
     p_periods: query.period,
     p_sort: query.sort,
-    p_limit: PAGE_SIZE + 1,
-    p_offset: offset,
+    p_limit: range.limit,
+    p_offset: range.offset,
   });
 
   if (error) {
@@ -130,13 +133,15 @@ async function readPublishedRowsCached(
 }
 
 /**
- * listPublishedProducts'ın veritabanı adımı: kartlara çevirmeden ham satırları döndürür (en fazla
- * PAGE_SIZE + 1). Platform etiketi gerektirmediği için filtre sözlükleriyle aynı anda çalışabilir
- * (grid-actions · load_showcase_grid).
+ * listPublishedProducts'ın veritabanı adımı: kartlara çevirmeden ham satırları döndürür. Varsayılan
+ * pencere sayfalı listedir (en fazla PAGE_SIZE + 1 satır, `query.page`'e göre). Platform etiketi
+ * gerektirmediği için filtre sözlükleriyle aynı anda çalışabilir (grid-actions · load_showcase_grid).
  */
-export async function fetchPublishedRows(query: ShowcaseQuery): Promise<Result<PublishedRow[]>> {
-  const offset = (query.page - 1) * PAGE_SIZE;
-  if (offset > MAX_OFFSET) return ok([]);
+export async function fetchPublishedRows(
+  query: ShowcaseQuery,
+  range: RowWindow = { limit: PAGE_SIZE + 1, offset: (query.page - 1) * PAGE_SIZE },
+): Promise<Result<PublishedRow[]>> {
+  if (range.offset > MAX_OFFSET) return ok([]);
 
   const normalized: ShowcaseQuery = {
     ...query,
@@ -150,21 +155,61 @@ export async function fetchPublishedRows(query: ShowcaseQuery): Promise<Result<P
   };
 
   try {
-    return ok(await readPublishedRowsCached(normalized, offset));
+    return ok(await readPublishedRowsCached(normalized, range));
   } catch {
     return fail("Ürünler şu an yüklenemiyor.");
   }
 }
 
-/** listPublishedProducts'ın çeviri adımı: ham satırlardan bir vitrin sayfası. */
+/** `list_public_products` · `p_limit` üst sınırı (divizyon-veri · vitrin-okuma.md: 1–100). */
+export const PERIOD_BATCH_SIZE = 100;
+
+/** Bir dönem için okunacak en fazla parti: sonsuz döngüye karşı güvence (100 × 20 = 2000 ürün). */
+const MAX_PERIOD_BATCHES = 20;
+
+/**
+ * Vitrin dönem bölümü: seçimle eşleşen, verilen dönemdeki Yayında ürünlerin tamamı (sayfalama yok).
+ * Seçimdeki dönem süzgeci yok sayılır, yerine bu dönem gider. Satırlar PERIOD_BATCH_SIZE'lık
+ * partilerle okunur; parti dolu dönerse sıradaki istenir. Sıra seçilen sıralamadır (`query.sort`).
+ */
+export async function fetchPeriodRows(
+  query: ShowcaseQuery,
+  periodId: string,
+): Promise<Result<PublishedRow[]>> {
+  const scoped: ShowcaseQuery = { ...query, period: [periodId], page: 1 };
+  const rows: PublishedRow[] = [];
+  for (let batch = 0; batch < MAX_PERIOD_BATCHES; batch += 1) {
+    const part = await fetchPublishedRows(scoped, {
+      limit: PERIOD_BATCH_SIZE,
+      offset: batch * PERIOD_BATCH_SIZE,
+    });
+    if (!part.ok) return part;
+    rows.push(...part.data);
+    if (part.data.length < PERIOD_BATCH_SIZE) break;
+  }
+  return ok(rows);
+}
+
+/** listPublishedProducts'ın çeviri adımı: ham satırlardan bir vitrin sayfası (en fazla PAGE_SIZE kart). */
 export function toShowcasePage(
   rows: readonly PublishedRow[],
   platformOptions: readonly FilterOption[] = [],
 ): ShowcasePage {
+  return {
+    products: toShowcaseProducts(rows.slice(0, PAGE_SIZE), platformOptions),
+    hasNextPage: rows.length > PAGE_SIZE,
+  };
+}
+
+/** Ham satırlardan vitrin kartları, sınırsız (dönem bölümü de kullanır). */
+export function toShowcaseProducts(
+  rows: readonly PublishedRow[],
+  platformOptions: readonly FilterOption[] = [],
+): ShowcaseProduct[] {
   // Kimliği ya da adresi olmayan kart açılamaz, atlanır.
   const platformIndex = new Map(platformOptions.map(({ value }, idx) => [value, idx]));
   const platformLabels = new Map(platformOptions.map(({ value, label }) => [value, label]));
-  const products: ShowcaseProduct[] = rows.slice(0, PAGE_SIZE).flatMap((p) => {
+  return rows.flatMap((p) => {
     if (!p.id || !p.slug) return [];
     const rawCodes =
       Array.isArray(p.platforms) && p.platforms.length > 0
@@ -193,7 +238,6 @@ export function toShowcasePage(
       },
     ];
   });
-  return { products, hasNextPage: rows.length > PAGE_SIZE };
 }
 
 const DICTIONARIES = {
@@ -293,7 +337,7 @@ async function readShowcaseDictionariesCached(): Promise<CachedShowcaseDictionar
   const productPeriods: [string, ShowcasePeriod][] = [];
   for (const { id, period_id } of periodProducts.data ?? []) {
     const name = period_id ? nameById.get(period_id) : undefined;
-    if (id && period_id && name) productPeriods.push([id, { name, href: periodHref(period_id) }]);
+    if (id && period_id && name) productPeriods.push([id, { name }]);
   }
 
   return {

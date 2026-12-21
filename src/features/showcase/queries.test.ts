@@ -15,6 +15,8 @@ import {
   loadShowcaseDictionaries,
   signPublicCoverUrls,
   COVER_PREFETCH_LIMIT,
+  fetchPeriodRows,
+  toShowcaseProducts,
 } from "./queries";
 import type { ShowcaseQuery } from "./types";
 
@@ -276,6 +278,57 @@ describe("listPublishedProducts", () => {
   });
 });
 
+describe("fetchPeriodRows (dönem bölümü, 21 Ara kararı)", () => {
+  const D1 = "00000000-0000-4000-8000-0000000000d1";
+
+  it("dönemin tamamını 100'lük partilerle okur; seçimdeki dönem yerine bu dönem gider", async () => {
+    rpc
+      .mockResolvedValueOnce({ data: rows(100), error: null })
+      .mockResolvedValueOnce({ data: rows(3), error: null });
+
+    const result = await fetchPeriodRows(
+      { ...EMPTY_QUERY, category: ["web"], period: ["baska"], sort: "name", page: 4 },
+      D1,
+    );
+
+    expect(result.ok && result.data).toHaveLength(103);
+    expect(rpc).toHaveBeenCalledTimes(2);
+    expect(rpc).toHaveBeenNthCalledWith(
+      1,
+      "list_public_products",
+      expect.objectContaining({
+        p_categories: ["web"],
+        p_periods: [D1],
+        p_sort: "name",
+        p_limit: 100,
+        p_offset: 0,
+      }),
+    );
+    expect(rpc).toHaveBeenNthCalledWith(
+      2,
+      "list_public_products",
+      expect.objectContaining({ p_limit: 100, p_offset: 100 }),
+    );
+  });
+
+  it("parti dolmazsa tek sorgu atar; hata olursa kullanıcı mesajı döner", async () => {
+    rpc.mockResolvedValueOnce({ data: rows(5), error: null });
+    await fetchPeriodRows(EMPTY_QUERY, D1);
+    expect(rpc).toHaveBeenCalledTimes(1);
+
+    rpc.mockResolvedValueOnce({ data: null, error: { message: "permission denied" } });
+    await expect(fetchPeriodRows(EMPTY_QUERY, D1)).resolves.toEqual({
+      ok: false,
+      error: "Ürünler şu an yüklenemiyor.",
+    });
+  });
+
+  it("dönem bölümünün kartları 12 ile sınırlı değildir", () => {
+    const many = rows(30) as unknown as Parameters<typeof toShowcaseProducts>[0];
+    expect(toShowcaseProducts(many)).toHaveLength(30);
+  });
+});
+
 describe("listShowcaseCategories", () => {
   it("kategori sözlüğünü kullanıcı oturumuyla, sözlük sırasıyla okur ve seçeneklere çevirir", async () => {
     query.order.mockResolvedValueOnce({
@@ -469,10 +522,8 @@ describe("loadShowcaseDictionaries", () => {
     expect(loaded.ok && [...loaded.data.productPeriods]).toEqual([
       [
         "u1",
-        {
-          name: "2026 Güz",
-          href: "/?period=00000000-0000-4000-8000-0000000000a1#urunler",
-        },
+        // Dönem etiketi düz metindir: adres yok (21 Ara kararı).
+        { name: "2026 Güz" },
       ],
     ]);
     // Dönem etiketi için ayrı sorgu yok: yalnız sözlükler, sprintler ve dönem sayısı sorgusu.

@@ -6,7 +6,6 @@ import { MATURITY_LABELS, type Maturity } from "@/shared/product-status";
 import { fail, ok, type Result } from "@/shared/result";
 import { TEAM_IMAGE_BUCKET } from "@/shared/team/bucket";
 import { team_schema } from "@/shared/team/database";
-import { periodHref } from "../periods";
 import { listPublicCoverUrls, PAGE_SIZE, toShowcasePage, type PublishedRow } from "../queries";
 import type {
   PublicTeam,
@@ -212,10 +211,8 @@ export async function list_team_products(
         ...product,
         archived: row?.status === "archived",
         cover_url: covers.ok ? (covers.data.get(product.id) ?? null) : null,
-        period:
-          row?.period_id && period_name
-            ? { name: period_name, href: periodHref(row.period_id) }
-            : null,
+        // Dönem etiketi düz metindir (vitrinde `?period=` adresi yok, 21 Ara kararı).
+        period: row?.period_id && period_name ? { name: period_name } : null,
       };
     }),
   });

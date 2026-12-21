@@ -209,48 +209,14 @@ describe("ShowcaseFilters", () => {
     expect(screen.queryByRole("group", { name: "Sprint" })).not.toBeInTheDocument();
   });
 
-  it("dönemleri en yeniden eskiye, yanında ürün sayısıyla gösterir (T-095, AC-6.4.1)", () => {
+  it("dönem grubu yoktur: vitrin adresteki dönemi okumaz (21 Ara kararı)", () => {
     render(<Showcase options={options} query={empty} />);
     openFilters();
 
-    const group = screen.getByRole("group", { name: "Dönem" });
-    expect(group).toHaveTextContent("2026, ürün sayısı: 3");
+    expect(screen.queryByRole("group", { name: "Dönem" })).not.toBeInTheDocument();
     expect(
       screen.getAllByRole("checkbox").filter((box) => box.getAttribute("name") === "period"),
-    ).toEqual([
-      screen.getByRole("checkbox", { name: /^2026, ürün sayısı: ?3$/ }),
-      screen.getByRole("checkbox", { name: /^2025, ürün sayısı: ?1$/ }),
-    ]);
-    // Sayısı olmayan seçeneklerde sayı yoktur.
-    expect(screen.getByRole("checkbox", { name: "Web" })).toBeInTheDocument();
-  });
-
-  it("dönemde çoklu seçim yapılır, diğer filtreler ve aramayla birlikte adrese yazılır (T-095)", () => {
-    render(
-      <Showcase
-        options={options}
-        query={{
-          ...empty,
-          q: "harita",
-          category: ["web"],
-          period: ["00000000-0000-4000-8000-0000000000a2"],
-        }}
-      />,
-    );
-    expect(screen.getByRole("checkbox", { name: /^2025, ürün sayısı: ?1$/ })).toBeChecked();
-
-    fireEvent.click(screen.getByRole("checkbox", { name: /^2026, ürün sayısı: ?3$/ }));
-
-    expect(push).toHaveBeenCalledExactlyOnceWith(
-      "/?q=harita&category=web&period=00000000-0000-4000-8000-0000000000a1&period=00000000-0000-4000-8000-0000000000a2",
-      { scroll: false },
-    );
-  });
-
-  it("ürünü olan dönem yoksa dönem grubu gösterilmez", () => {
-    render(<Showcase options={{ ...options, period: [] }} query={empty} />);
-
-    expect(screen.queryByRole("group", { name: "Dönem" })).not.toBeInTheDocument();
+    ).toEqual([]);
   });
 
   it("arama kutusunu adresteki metinle gösterir", () => {
@@ -321,63 +287,36 @@ describe("ShowcaseFilters", () => {
   });
 });
 
-describe("ShowcaseFilters · vitrin dönem sekmeleri (T-139)", () => {
+describe("ShowcaseFilters · vitrin ana listesi (searchOnly)", () => {
   const A1 = "00000000-0000-4000-8000-0000000000a1";
-  const A2 = "00000000-0000-4000-8000-0000000000a2";
 
-  it("filtre paneli, kategori hapları ve sıralama yok; Tümü ve dönemler en yeni solda", () => {
-    render(<ShowcaseFilters options={options} query={empty} periodOnly />);
+  it("filtre paneli, kategori hapları, sıralama ve dönem sekmesi yok", () => {
+    render(<ShowcaseFilters options={options} query={empty} searchOnly />);
     expect(screen.queryByText("Filtreler")).not.toBeInTheDocument();
     expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
     expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
-    expect(screen.getAllByRole("radio").map((radio) => radio.parentElement?.textContent)).toEqual([
-      "Tümü",
-      "2026",
-      "2025",
-    ]);
-    expect(screen.getByRole("radio", { name: "Tümü" })).toBeChecked();
+    expect(screen.queryByRole("radio")).not.toBeInTheDocument();
+    expect(screen.queryByText("Tümü")).not.toBeInTheDocument();
   });
 
-  it("sekmeye basınca tek döneme iner; arama, diğer seçimler ve sıralama korunur", () => {
-    render(
-      <ShowcaseFilters
-        options={options}
-        query={{ ...empty, q: "harita", category: ["web"], period: [A2], sort: "name" }}
-        periodOnly
-      />,
-    );
-    expect(screen.getByRole("radio", { name: "2025" })).toBeChecked();
-
-    fireEvent.click(screen.getByRole("radio", { name: "2026" }));
-    expect(push).toHaveBeenCalledExactlyOnceWith(`/?q=harita&category=web&period=${A1}&sort=name`, {
-      scroll: false,
-    });
-  });
-
-  it("Tümü dönemi kaldırır", () => {
-    render(<ShowcaseFilters options={options} query={{ ...empty, period: [A1] }} periodOnly />);
-    fireEvent.click(screen.getByRole("radio", { name: "Tümü" }));
-    expect(push).toHaveBeenCalledExactlyOnceWith("/", { scroll: false });
-  });
-
-  it("adreste birden çok dönem varsa hiçbir sekme seçili görünmez", () => {
-    render(<ShowcaseFilters options={options} query={{ ...empty, period: [A1, A2] }} periodOnly />);
-    for (const radio of screen.getAllByRole("radio")) expect(radio).not.toBeChecked();
-  });
-
-  it("ürünü olan dönem yoksa sekmeler çizilmez, arama yine çalışır", () => {
+  it("arama adresteki seçimleri ve sıralamayı korur, dönemi taşımaz", () => {
     vi.useFakeTimers();
     render(
       <>
         <SiteSearch />
-        <ShowcaseFilters options={{ ...options, period: [] }} query={empty} periodOnly />
+        <ShowcaseFilters
+          options={options}
+          query={{ ...empty, category: ["web"], period: [A1], sort: "name" }}
+          searchOnly
+        />
       </>,
     );
-    expect(screen.queryByRole("radio")).not.toBeInTheDocument();
     fireEvent.change(screen.getByRole("searchbox", { name: "Ara" }), {
       target: { value: "harita" },
     });
     fireEvent.submit(screen.getByRole("search"));
-    expect(push).toHaveBeenCalledExactlyOnceWith("/?q=harita", { scroll: false });
+    expect(push).toHaveBeenCalledExactlyOnceWith("/?q=harita&category=web&sort=name", {
+      scroll: false,
+    });
   });
 });

@@ -18,6 +18,7 @@ import { personAvatarMix, personInitials, type ShowcasePerson } from "../people-
 import { SafeLink as Link, ShowcaseNavigation } from "../safe-navigation";
 import { ActiveFilters } from "./ActiveFilters";
 import { PRODUCTS_ANCHOR } from "@/shared/ui/category-href";
+import { PeriodSections } from "./PeriodSections";
 import { ProductGridView } from "./ProductGridView";
 import { ShowcaseFilters } from "./ShowcaseFilters";
 import { ShowcaseHero } from "./ShowcaseHero";
@@ -124,22 +125,21 @@ export function ProductGridContent({
   const navigate = (href: string, options: { scroll: boolean }) =>
     load({ href, push: true, scroll: options.scroll });
 
-  const { query, options, result, covers } = grid;
+  const { query, options, result, covers, sections } = grid;
   const searched = query.q !== "";
   const people = searched && query.page === 1 ? (grid.people ?? []) : [];
   const hasProducts = result.ok && result.data.products.length > 0;
   const hasPeople = people.length > 0;
   const emptySearch = searched && result.ok && query.page === 1 && !hasProducts && !hasPeople;
-  // Dönem sekmesi (T-139) bir filtre gibi davranmaz: başlık ve vitrin üst alanı yerinde kalır, sayfa
-  // zıplamaz. Seçili sekme dönemin kendisini gösterir.
-  const filtered_beyond_period = hasActiveFilters({ ...query, period: [] });
+  // Adresteki dönem sunucuda atılır (21 Ara kararı); seçimde dönem kalmaz.
+  const filtered = hasActiveFilters(query);
   // Bölüm başlığı (DESIGN.md · Filtre, Arama). Öne çıkanlar kriteri belirlenene kadar yok.
   const resultsTitle = query.q
     ? `“${query.q}” için sonuçlar`
-    : filtered_beyond_period
+    : filtered
       ? "Filtrelenmiş ürünler"
       : ALL_TITLE;
-  const show_intro = query.page === 1 && query.q === "" && !filtered_beyond_period;
+  const show_intro = query.page === 1 && query.q === "" && !filtered;
   // Kategori sayfası (DESIGN.md · Kategori sayfası): tek kategori seçiliyse vitrin gibi açılır.
   const category =
     query.q === "" && query.category.length === 1
@@ -206,9 +206,9 @@ export function ProductGridContent({
                 key={history_revision + ":" + selectionKey(query)}
                 options={options}
                 query={query}
-                periodOnly
+                searchOnly
               />
-              <ActiveFilters options={options} query={query} hide={["period"]} />
+              <ActiveFilters options={options} query={query} />
             </>
           )}
           {(result.ok || !message) &&
@@ -254,6 +254,14 @@ export function ProductGridContent({
                   {hasPeople ? <PeopleSearchResults people={people} /> : null}
                 </div>
               )
+            ) : sections && result.ok && sections.items.length > 0 ? (
+              <PeriodSections
+                initial={sections}
+                covers={covers}
+                views={grid.views}
+                categoryLabels={categoryLabels}
+                morph={!show_intro}
+              />
             ) : (
               <ProductGridView
                 result={result}
