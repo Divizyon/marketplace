@@ -64,5 +64,3 @@ console.log("\nÇELİŞKİ (geçmiş işaretli VE güncel dönem):");
 console.table(rows.filter((r) => r.geçmiş_işaret && r.dönem_güncel));
 console.log("\nGüncel dönemde olup yalnız Pasif ekip yüzünden listelenenler:");
 console.table(rows.filter((r) => !r.geçmiş_işaret && r.dönem_güncel));
-console.log("\nİstenen iki ürün:");
-console.table(rows.filter((r) => /paranormal vah|masks of jungle/i.test(r.ad)));
