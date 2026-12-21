@@ -11,7 +11,7 @@ vi.mock("@/shared/units/server", () => ({
 }));
 vi.mock("../likes", () => ({ listLikeCounts: vi.fn() }));
 // Liste ve kategori seçimi istemci bileşenidir (yönlendirici ister); burada konu değil.
-const TopChartControls = vi.fn((_props: { charts: { key: string }[] }) => null);
+const TopChartControls = vi.fn<(props: { charts: { key: string }[] }) => null>(() => null);
 vi.mock("./TopChartControls", () => ({ TopChartControls }));
 
 const { TopChartView, CHART_LEADS } = await import("./TopChartView");
