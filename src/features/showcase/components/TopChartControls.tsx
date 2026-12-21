@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useTransition } from "react";
 import { groupByUnit } from "@/shared/units/units";
 import { chartHref } from "../top-chart-href";
+import { CategoryPicker } from "./CategoryPicker";
 import styles from "./TopChart.module.css";
 
 type Option = { key: string; label: string; short: string };
@@ -60,39 +61,41 @@ export function TopChartControls({
       </nav>
       <form action={base} method="get" className={styles.filter}>
         <input type="hidden" name="chart" value={chart} />
-        <label htmlFor="top-category" className="visually_hidden">
-          Kategori
-        </label>
-        <select
-          id="top-category"
-          name="category"
-          defaultValue={category ?? ""}
-          className={styles.select}
-          onChange={(event) =>
-            start(() =>
-              router.push(chartHref(chart, event.target.value || undefined, base), {
-                scroll: false,
-              }),
-            )
+        <CategoryPicker
+          categories={categories}
+          value={category ?? ""}
+          on_select={(next) =>
+            start(() => router.push(chartHref(chart, next || undefined, base), { scroll: false }))
           }
-        >
-          <option value="">Tüm kategoriler</option>
-          {groupByUnit(categories.map((c) => ({ ...c, unit: c.unit ?? null }))).map((group) => {
-            const options = group.items.map((c) => (
-              <option key={c.value} value={c.value}>
-                {c.label}
-              </option>
-            ));
-            return group.label ? (
-              <optgroup key={group.label} label={group.label}>
-                {options}
-              </optgroup>
-            ) : (
-              options
-            );
-          })}
-        </select>
+        />
+        {/* Betik yoksa seçici çalışmaz: yerel liste ve "Uygula" düğmesi devreye girer. */}
         <noscript>
+          <style>{"[data-category-picker]{display:none}"}</style>
+          <label htmlFor="top-category" className="visually_hidden">
+            Kategori
+          </label>
+          <select
+            id="top-category"
+            name="category"
+            defaultValue={category ?? ""}
+            className={styles.select}
+          >
+            <option value="">Tüm kategoriler</option>
+            {groupByUnit(categories.map((c) => ({ ...c, unit: c.unit ?? null }))).map((group) => {
+              const options = group.items.map((c) => (
+                <option key={c.value} value={c.value}>
+                  {c.label}
+                </option>
+              ));
+              return group.label ? (
+                <optgroup key={group.label} label={group.label}>
+                  {options}
+                </optgroup>
+              ) : (
+                options
+              );
+            })}
+          </select>
           <button type="submit" className={styles.apply}>
             Uygula
           </button>
