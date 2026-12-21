@@ -3,10 +3,13 @@
   min-width: 0;
   /* Dar ekranda kanal sayfa kenarına kadar kayar; kaydırma çubuğu gizli. */
   margin: 0 calc(-1 * var(--page-x));
-  padding: 0 var(--page-x);
+  padding: 0 var(--space-2);
+  container-type: inline-size;
   overflow-x: auto;
   overscroll-behavior-x: contain;
   scrollbar-width: none;
+}
+.nav:is([data-left], [data-right]) {
   mask-image: linear-gradient(
     to right,
     transparent,
@@ -16,10 +19,10 @@
   );
 }
 .nav[data-left] {
-  --fade-left: var(--page-x);
+  --fade-left: var(--space-2);
 }
 .nav[data-right] {
-  --fade-right: var(--page-x);
+  --fade-right: var(--space-2);
 }
 .nav::-webkit-scrollbar {
   display: none;
@@ -27,21 +30,27 @@
 
 .track {
   display: flex;
-  gap: var(--space-1);
+  gap: 2px;
   width: max-content;
-  margin: 0;
-  padding: 6px;
+  margin: 0 auto;
+  padding: 3px;
   list-style: none;
   background: var(--color-fill);
   border-radius: var(--radius-full);
 }
 
+.track > li {
+  flex: none;
+}
+
 .link {
+  --reserve: var(--space-6);
+  --shift: 14px;
   position: relative;
   display: inline-flex;
   align-items: center;
-  min-height: var(--space-12);
-  padding: 0 var(--space-10);
+  min-height: 36px;
+  padding: 0 var(--reserve);
   border-radius: var(--radius-full);
   color: var(--color-text-muted);
   font-size: var(--text-small);
@@ -82,9 +91,12 @@
   transition: transform 0.5s var(--ease);
 }
 
-.count {
+.link .count {
+  padding: 0 3px;
+  font-size: 11px;
+  line-height: 18px;
   position: absolute;
-  right: var(--space-3);
+  right: 6px;
   opacity: 0;
   pointer-events: none;
   transform-origin: right;
@@ -95,7 +107,7 @@
 }
 
 .link:focus-visible:has(.count) .label {
-  transform: translateX(calc(-1 * var(--space-6)));
+  transform: translateX(calc(-1 * var(--shift)));
 }
 .link:focus-visible .count {
   opacity: 1;
@@ -104,7 +116,7 @@
 
 @media (hover: hover) and (pointer: fine) {
   .link:hover:has(.count) .label {
-    transform: translateX(calc(-1 * var(--space-6)));
+    transform: translateX(calc(-1 * var(--shift)));
   }
   .link:hover .count {
     opacity: 1;
@@ -112,9 +124,27 @@
   }
 }
 
+@container (max-width: 1150px) {
+  .link {
+    --reserve: 19px;
+    font-size: var(--text-caption);
+  }
+  .track {
+    gap: 0;
+  }
+  .link .count {
+    right: 4px;
+    padding-inline: 2.5px;
+  }
+}
+@media (pointer: coarse) {
+  .link {
+    min-height: 44px;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .link {
-    padding-inline: var(--space-4) var(--space-16);
+    padding-inline: calc(var(--reserve) - var(--shift)) calc(var(--reserve) + var(--shift));
   }
   .link .label,
   .link .count {
