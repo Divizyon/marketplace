@@ -54,6 +54,7 @@ export function TopChart({
   return (
     <ol
       start={offset + 1}
+      data-viewed-list={chart === "bakilan" && offset > 0 ? "" : undefined}
       role="list"
       className={styles.list}
       style={{ "--rows": half } as CSSProperties}
@@ -77,6 +78,7 @@ export function TopChart({
                 {place}
               </span>
               <AppIcon
+                className={styles.icon}
                 name={product.name}
                 coverUrl={covers.has(product.id) ? covers.get(product.id) : undefined}
                 transitionName={

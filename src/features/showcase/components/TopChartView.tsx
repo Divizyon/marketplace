@@ -77,7 +77,7 @@ export function TopChartView({
           <>
             <ViewedPodium products={ranked.slice(0, 5)} covers={covers} />
             {ranked.length > 5 ? (
-              <TopChart products={ranked.slice(5)} chart={chart} covers={covers} offset={5} />
+              <TopChart products={ranked.slice(5, 11)} chart={chart} covers={covers} offset={5} />
             ) : null}
           </>
         ) : chart === "yeni" ? (

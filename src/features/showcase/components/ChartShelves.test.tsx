@@ -61,6 +61,27 @@ describe("TopChartView", () => {
     expect(within(podium).getAllByText("D")).toHaveLength(count);
   });
 
+  it("bakılanlarda podyumun altında yalnızca 6–11. sıraları gösterir", () => {
+    const items = Array.from({ length: 20 }, (_, i) => ({
+      ...product(`Test${i + 1}`),
+      views30d: 20 - i,
+    }));
+    render(
+      <TopChartView
+        chart="bakilan"
+        catalog={{ products: items, categories: [], periods: [] }}
+        covers={covers}
+      />,
+    );
+
+    const [, list] = screen.getAllByRole("list");
+    const links = within(list).getAllByRole("link");
+    expect(links).toHaveLength(6);
+    links.forEach((link, i) => {
+      expect(link).toHaveAccessibleName(`${i + 6}. Test${i + 6} ürününü incele`);
+    });
+  });
+
   it("bakılanlarda ilk beşi podyumda gösterir, altıncı sıradan itibaren göz ikonuyla görüntülenme gösterir", () => {
     const items = Array.from({ length: 7 }, (_, i) => ({
       ...product(`Test${i}`),

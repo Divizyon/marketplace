@@ -5,6 +5,7 @@
   scroll-padding-inline: var(--space-2);
   gap: var(--space-3);
   overflow-x: auto;
+  overflow-y: hidden;
   scroll-snap-type: x mandatory;
   scrollbar-width: thin;
   margin: 0 0 var(--space-6);
@@ -29,8 +30,9 @@
 .rank {
   position: absolute;
   top: 9cqi;
-  left: 0;
-  width: 50%;
+  left: -25%;
+  width: 100%;
+  overflow: clip;
   display: grid;
   justify-content: center;
   font-size: 118cqi;
@@ -111,6 +113,31 @@
 
 .views svg {
   flex: none;
+}
+
+@container (min-width: 180px) {
+  .card {
+    padding-left: 32%;
+  }
+
+  .poster {
+    aspect-ratio: 4 / 9;
+  }
+
+  .rank {
+    top: 8cqi;
+    font-size: 168cqi;
+    transform: scaleX(0.52);
+    -webkit-text-stroke-width: 4px;
+  }
+
+  .name {
+    font-size: var(--text-h3);
+  }
+
+  .views {
+    font-size: var(--text-small);
+  }
 }
 
 .card:is(:hover, :focus-visible, :active) .name {
