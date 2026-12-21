@@ -52,6 +52,27 @@ describe("PosterStrip raf sonu soluklaşması", () => {
     expect(strip).toHaveAttribute("data-end", "true");
   });
 
+  // QA'daki 1921/1922: scrollLeft kesirli, boyutlar yuvarlanmış; kalan fark 1 px'ten büyük (1,6) ama son kart görünür.
+  it("kesirli scrollLeft ile 1 px'ten büyük yuvarlama farkı kalsa da soluklaşma kalkar", () => {
+    render(<PosterStrip products={products} />);
+    const strip = screen.getByRole("list");
+
+    measure(strip, { scrollLeft: 1420.4, clientWidth: 500, scrollWidth: 1922 });
+
+    expect(strip).toHaveAttribute("data-end", "true");
+  });
+
+  it("eşik tam 3 px: 3 px kala soluklaşma kalkar, 4 px kala sürer", () => {
+    render(<PosterStrip products={products} />);
+    const strip = screen.getByRole("list");
+
+    measure(strip, { scrollLeft: 1419, clientWidth: 500, scrollWidth: 1922 });
+    expect(strip).toHaveAttribute("data-end", "true");
+
+    measure(strip, { scrollLeft: 1418, clientWidth: 500, scrollWidth: 1922 });
+    expect(strip).toHaveAttribute("data-end", "false");
+  });
+
   it("geri kaydırınca soluklaşma geri gelir", () => {
     render(<PosterStrip products={products} />);
     const strip = screen.getByRole("list");

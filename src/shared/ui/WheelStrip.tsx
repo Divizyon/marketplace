@@ -1,6 +1,14 @@
 "use client";
 
-import { useEffect, useImperativeHandle, useRef, type ComponentProps } from "react";
+import {
+  Children,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+  type ComponentProps,
+} from "react";
+import styles from "./WheelStrip.module.css";
 
 /** Bu kadar dikey tekerlek birikince raf bir kart kayar (fare çentiği ~100, dokunmatik yüzey azar azar). */
 const STEP_DELTA = 50;
@@ -8,15 +16,45 @@ const STEP_DELTA = 50;
 const SETTLE_MS = 500;
 /** Fare bu kadar piksel oynamadan tıklama sayılır, sürükleme başlamaz. */
 const DRAG_THRESHOLD = 5;
+/**
+ * Rafın sonuna bu kadar piksel kala "sondayız" sayılır. `scrollLeft` kesirli, `clientWidth` ve
+ * `scrollWidth` tam sayıya yuvarlanır (dar ekranda 1921/1922 gibi); 1 px'lik eşik son kartı soluk bırakıyordu.
+ */
+const END_TOLERANCE = 3;
 
 /**
  * Yatay kayan raf listesi (DESIGN.md · Raf): fare tekerleği rafı birer kart sağa sola kaydırır, fareyle tutup çekmek de kaydırır.
  * Rafın ucuna gelince tekerlek sayfayı kaydırmaya devam eder. Yatay kaydırma ve dokunmatik
  * tarayıcının kendi kaydırmasıdır.
+ *
+ * Rafın sağında kart varken sağ kenar soluklaşır (T-159, raf devam ettiğini gösterir); sona gelince ya da
+ * taşma yoksa soluklaşma kalkar. Durum `data-end` olarak yazılır; kartlar soluk halde de tıklanabilir.
  */
-export function WheelStrip({ ref: outer, children, ...props }: ComponentProps<"ul">) {
+export function WheelStrip({ ref: outer, children, className, ...props }: ComponentProps<"ul">) {
   const ref = useRef<HTMLUListElement>(null);
   useImperativeHandle(outer, () => ref.current as HTMLUListElement);
+  // Taşma yokken (ve sunucuda) soluklaşma yoktur.
+  const [atEnd, setAtEnd] = useState(true);
+  const count = Children.count(children);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const update = () =>
+      setAtEnd(el.scrollWidth - (el.scrollLeft + el.clientWidth) <= END_TOLERANCE);
+    update();
+    el.addEventListener("scroll", update, { passive: true });
+    window.addEventListener("resize", update);
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(update);
+    observer?.observe(el);
+    // Kart boyutu değişince (kapak/yazı tipi yüklenince) kutu değişmez ama kaydırılabilir genişlik değişir.
+    for (const child of el.children) observer?.observe(child);
+    return () => {
+      el.removeEventListener("scroll", update);
+      window.removeEventListener("resize", update);
+      observer?.disconnect();
+    };
+  }, [count]);
 
   useEffect(() => {
     const el = ref.current;
@@ -94,7 +132,12 @@ export function WheelStrip({ ref: outer, children, ...props }: ComponentProps<"u
   }, []);
 
   return (
-    <ul ref={ref} {...props}>
+    <ul
+      ref={ref}
+      {...props}
+      className={className ? `${className} ${styles.fade}` : styles.fade}
+      data-end={atEnd}
+    >
       {children}
     </ul>
   );

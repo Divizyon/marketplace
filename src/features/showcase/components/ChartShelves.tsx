@@ -4,6 +4,7 @@ import type { CSSProperties, ReactNode } from "react";
 import { AppIcon } from "@/shared/product-card/AppIcon";
 import { ProductTile } from "@/shared/product-card/ProductTile";
 import { formatDate } from "@/shared/format";
+import { WheelStrip } from "@/shared/ui/WheelStrip";
 import {
   CHARTS,
   chartCovers,
@@ -128,19 +129,19 @@ export function ChartShelf({
   let body: ReactNode;
   if (chart === "yeni") {
     body = (
-      <ul className={styles.tiles}>
+      <WheelStrip className={styles.tiles}>
         {products.map((product, index) => (
           <li key={product.id} style={{ "--i": Math.min(index, 6) } as CSSProperties}>
             <ProductTile product={product} coverUrl={cover(product)} morph={morph(product)} />
           </li>
         ))}
-      </ul>
+      </WheelStrip>
     );
   } else if (chart === "bakilan") {
     body = <TopChart products={products} chart={chart} covers={covers} morphIds={morphIds} />;
   } else if (chart === "guncel") {
     body = (
-      <ul className={styles.strip}>
+      <WheelStrip className={styles.strip}>
         {products.map((product, index) => (
           <li key={product.id} style={{ "--i": Math.min(index, 6) } as CSSProperties}>
             <Link href={`/showcase/${product.slug}`} prefetch={false} className={styles.item}>
@@ -160,7 +161,7 @@ export function ChartShelf({
             </Link>
           </li>
         ))}
-      </ul>
+      </WheelStrip>
     );
   } else {
     body = (
