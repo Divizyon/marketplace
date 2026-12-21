@@ -1,0 +1,118 @@
+.podium {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: max(176px, calc((100% - 4 * var(--space-3)) / 5));
+  scroll-padding-inline: var(--space-2);
+  gap: var(--space-3);
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: thin;
+  margin: 0 0 var(--space-6);
+  padding: var(--space-2);
+  list-style: none;
+}
+
+.podium > li {
+  container-type: inline-size;
+  scroll-snap-align: start;
+}
+
+.card {
+  position: relative;
+  display: block;
+  padding-left: 36%;
+  color: var(--color-text);
+  text-decoration: none;
+  border-radius: var(--radius-sm);
+}
+
+.rank {
+  position: absolute;
+  top: 9cqi;
+  left: 0;
+  width: 50%;
+  display: grid;
+  justify-content: center;
+  font-size: 118cqi;
+  font-weight: 800;
+  line-height: 1;
+  transform: scaleX(0.76);
+  color: transparent;
+  -webkit-text-stroke: 3px color-mix(in srgb, var(--color-text-muted) 68%, transparent);
+}
+
+.podium > li:first-child .rank {
+  -webkit-text-stroke-color: var(--color-accent-text);
+}
+
+.poster {
+  display: block;
+  position: relative;
+  aspect-ratio: 3 / 5;
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.letter {
+  position: absolute;
+  bottom: var(--space-2);
+  left: var(--space-3);
+  font-size: 25cqi;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.badge {
+  position: absolute;
+  top: var(--space-3);
+  left: var(--space-2);
+  max-width: calc(100% - 2 * var(--space-2));
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+  color: var(--color-text);
+  background: var(--color-card);
+  font-size: var(--text-caption);
+  font-weight: 700;
+}
+
+.name,
+.badge {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.name {
+  margin-top: var(--space-5);
+  font-size: var(--text-small);
+  font-weight: 800;
+  line-height: 1.3;
+}
+
+.views {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-top: var(--space-1);
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.views svg {
+  flex: none;
+}
+
+.card:is(:hover, :focus-visible, :active) .name {
+  color: var(--color-accent-text);
+}

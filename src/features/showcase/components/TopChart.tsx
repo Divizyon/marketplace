@@ -42,7 +42,6 @@ export function TopChart({
   covers,
   morphIds,
   offset = 0,
-  compact_views_from = Infinity,
 }: {
   products: readonly CatalogProduct[];
   chart: ChartKey;
@@ -50,14 +49,18 @@ export function TopChart({
   morphIds?: ReadonlySet<string>;
   /** Vitrin podyumu ilk ürünleri aldıysa sıra numarası bu kadar ileriden başlar. */
   offset?: number;
-  compact_views_from?: number;
 }) {
   const half = Math.ceil(products.length / 2);
   return (
-    <ol role="list" className={styles.list} style={{ "--rows": half } as CSSProperties}>
+    <ol
+      start={offset + 1}
+      role="list"
+      className={styles.list}
+      style={{ "--rows": half } as CSSProperties}
+    >
       {products.map((product, index) => {
         const place = index + offset + 1;
-        const info = detail(product, chart, place >= compact_views_from);
+        const info = detail(product, chart, offset > 0);
         return (
           <li
             key={product.id}
