@@ -1,6 +1,7 @@
 import { BackLink } from "./BackLink";
 import { LoginChrome } from "./LoginChrome";
 import { LoginForm } from "./LoginForm";
+import { LoginMascot } from "./LoginMascot";
 import styles from "./LoginScreen.module.css";
 
 /**
@@ -34,6 +35,7 @@ export function LoginScreen({ next }: { next: string }) {
           <h2>Hesabınla gir, ürünlerini yönet.</h2>
           <p>Ürünlerini kaydet, incelemeye gönder, yayın durumunu takip et.</p>
         </div>
+        <LoginMascot />
         <BackLink className={styles.back}>← Geri dön</BackLink>
       </div>
       <div className={styles.side}>
