@@ -8,11 +8,12 @@ import styles from "./login_background.module.css";
 type Product = { id: string; name: string; url: string; category: string; maturity: string };
 
 const columns = [0, 1, 2, 3];
+const icon_scales = [0.7, 0.85, 1, 1.15, 1.35];
 
 function icon_scale(id: string) {
   let index = 0;
-  for (const char of id) index = (index * 31 + char.charCodeAt(0)) % 5;
-  return (8 + index) / 10;
+  for (const char of id) index = (index * 31 + char.charCodeAt(0)) % icon_scales.length;
+  return icon_scales[index];
 }
 
 export function Login_background({ products }: { products: Product[] }) {

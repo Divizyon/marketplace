@@ -41,13 +41,14 @@
   place-items: center;
 }
 .icon {
-  width: calc(min(18cqw, 112px) * var(--icon-scale));
+  width: calc(min(17cqw, 100px) * var(--icon-scale));
   aspect-ratio: 1;
   object-fit: cover;
   border-radius: var(--radius-icon);
   opacity: 0.1;
 }
 .exit {
+  --return-x: 0px;
   position: absolute;
   z-index: 1;
   width: min(42cqw, 200px);
@@ -55,9 +56,11 @@
     forwards;
 }
 .track:first-child .exit {
+  --return-x: calc(12.5cqw - 50% - var(--space-2));
   left: var(--space-2);
 }
 .track:last-child .exit {
+  --return-x: calc(50% + var(--space-2) - 12.5cqw);
   right: var(--space-2);
 }
 .card {
@@ -134,12 +137,14 @@
 }
 @keyframes grow {
   from {
-    transform: scale(0.5);
+    transform: translateX(var(--return-x)) scale(calc(0.5 * var(--icon-scale)));
+    opacity: 0;
   }
 }
 @keyframes shrink {
   to {
-    transform: scale(0.5);
+    transform: translateX(var(--return-x)) scale(calc(0.5 * var(--icon-scale)));
+    opacity: 0;
   }
 }
 @media (prefers-reduced-motion: reduce) {

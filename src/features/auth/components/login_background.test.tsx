@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { Login_background } from "./login_background";
 
-const products = ["Ada", "Deniz"].map((name) => ({
+const products = ["Ada", "Deniz", "A", "B", "C", "D", "E"].map((name) => ({
   name,
   id: name,
   url: "/" + name,
@@ -52,25 +52,38 @@ it("dört sütunda ürünün tüm kopyaları aynı ölçekte kalır", () => {
       .filter((slot) => slot.dataset.product === id)
       .map((slot) => Number(slot.style.getPropertyValue("--icon-scale")));
     expect(new Set(values).size).toBe(1);
-    expect(values[0]).toBeGreaterThanOrEqual(0.8);
-    expect(values[0]).toBeLessThanOrEqual(1.2);
     return values[0];
   });
-  expect(scales[0]).not.toBe(scales[1]);
+  expect(Math.min(...scales)).toBe(0.7);
+  expect(Math.max(...scales)).toBe(1.35);
 });
 
 it("küçülme tamamlanmadan ikinci kart açmaz ve sıradaki ürünü değiştirir", () => {
   setup();
   tick();
-  const first = screen.getByText(/Ada|Deniz/);
+  const first = screen.getByRole("strong", { hidden: true });
   expect(screen.getByText("Demo")).toBeInTheDocument();
   finish_animation(first.parentElement!);
   tick();
-  expect(screen.getByText(/Ada|Deniz/)).toBe(first);
+  expect(screen.getByRole("strong", { hidden: true })).toBe(first);
   finish_animation(first.parentElement!.parentElement!);
   expect(screen.queryByText("Demo")).toBeNull();
   tick();
-  expect(screen.getByText(/Ada|Deniz/).textContent).not.toBe(first.textContent);
+  expect(screen.getByRole("strong", { hidden: true }).textContent).not.toBe(first.textContent);
+});
+
+it("duraklatıp devam ederken aynı kartı dönüş bitene kadar korur", () => {
+  const container = setup();
+  tick();
+  const card = screen.getByText("Demo");
+  const button = screen.getByRole("button");
+  fireEvent.click(button);
+  tick();
+  expect(container.querySelector('[data-running="false"]')).toContainElement(card);
+  fireEvent.click(button);
+  tick();
+  expect(container.querySelector('[data-running="true"]')).toContainElement(card);
+  expect(screen.getByText("Demo")).toBe(card);
 });
 it("gizli sekmede ve elle duraklatıldığında seçim yapmaz", () => {
   const container = setup();
