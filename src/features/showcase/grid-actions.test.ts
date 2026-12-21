@@ -7,6 +7,7 @@ import {
   listPublicCoverUrls,
   listPublishedCoverKeys,
   loadShowcaseDictionaries,
+  searchPublicProfiles,
   signPublicCoverUrls,
   type CoverKeys,
   type PublishedRow,
@@ -33,6 +34,7 @@ vi.mock("./queries", async (importOriginal) => ({
   listPublicCoverUrls: vi.fn(),
   listPublishedCoverKeys: vi.fn(),
   loadShowcaseDictionaries: vi.fn(),
+  searchPublicProfiles: vi.fn(),
   signPublicCoverUrls: vi.fn(),
 }));
 vi.mock("./views", () => ({
@@ -45,6 +47,7 @@ const coverKeys = vi.mocked(listPublishedCoverKeys);
 const sign = vi.mocked(signPublicCoverUrls);
 const pageCovers = vi.mocked(listPublicCoverUrls);
 const dictionaries = vi.mocked(loadShowcaseDictionaries);
+const searchPeople = vi.mocked(searchPublicProfiles);
 const PERIOD = { name: "2026 Güz" };
 const KEYS: CoverKeys = new Map([["p1", "p1/kapak.webp"]]);
 
@@ -96,6 +99,7 @@ beforeEach(() => {
   sign.mockResolvedValue(new Map([["p1", "https://imzali/kapak"]]));
   pageCovers.mockResolvedValue(ok(new Map([["p1", "https://imzali/yedek"]])));
   dictionaries.mockResolvedValue(ok(DICTIONARIES));
+  searchPeople.mockResolvedValue(ok([]));
   vi.mocked(readUnit).mockResolvedValue(null);
   vi.mocked(unitCategoryCodes).mockResolvedValue(null);
   vi.mocked(listUnitCategories).mockResolvedValue(
@@ -144,8 +148,29 @@ describe("load_showcase_grid · hız (AC-3.4.2-02, TS-F3.4-012)", () => {
         covers: new Map([["p1", "https://imzali/kapak"]]),
         periods: new Map([["p1", PERIOD]]),
         views: new Map([["p1", 7]]),
+        people: [],
       }),
     );
+  });
+
+  it("arama metni varken 1. sayfada kişileri paralel arar; aramasızken kişi sorgusu atmaz", async () => {
+    const person = {
+      user_id: "u1",
+      name: "Ayşe Yılmaz",
+      headline: "Tasarımcı",
+      photo_url: null,
+      profile_href: "/participants/u1",
+    };
+    searchPeople.mockResolvedValueOnce(ok([person]));
+
+    const searched = await load_showcase_grid("q=Ayşe");
+    expect(searchPeople).toHaveBeenCalledWith("Ayşe");
+    expect(searched.ok && searched.data.people).toEqual([person]);
+
+    searchPeople.mockClear();
+    const empty = await load_showcase_grid("");
+    expect(searchPeople).not.toHaveBeenCalled();
+    expect(empty.ok && empty.data.people).toEqual([]);
   });
 
   it("görüntülenme okunamazsa liste yine döner, göz ikonu için sayı yok (T-140)", async () => {

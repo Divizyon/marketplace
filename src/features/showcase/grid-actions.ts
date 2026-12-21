@@ -15,12 +15,14 @@ import {
   listPublicCoverUrls,
   listPublishedCoverKeys,
   loadShowcaseDictionaries,
+  searchPublicProfiles,
   signPublicCoverUrls,
   toShowcasePage,
   toShowcaseProducts,
   type CoverKeys,
   type PublishedRow,
 } from "./queries";
+import type { ShowcasePerson } from "./people-search";
 import type { ShowcasePeriod } from "./periods";
 import { listProductViews } from "./views";
 import type { FilterOptions, PeriodSection, ShowcasePage, ShowcaseQuery } from "./types";
@@ -48,6 +50,8 @@ export type ShowcaseGridData = {
   periods: Map<string, ShowcasePeriod>;
   /** Ürün kimliğine göre son 30 günün görüntülenmesi (T-140); okunamazsa `null`, göz ikonu çizilmez. */
   views: Map<string, number> | null;
+  /** Arama metni varken (1. sayfada) eşleşen herkese açık kişiler (`marketplace.public_profiles`). */
+  people?: ShowcasePerson[];
 };
 
 /** Bir dönem bölümü okuması: bölüm (kalan dönemlerin hepsi boşsa `null`), sıradaki yer, kapak, görüntülenme. */
@@ -231,10 +235,13 @@ export async function load_showcase_grid(search: string): Promise<Result<Showcas
     unchecked && !isPeriodSectionMode(unchecked)
       ? loadRowsAndCovers(unchecked, coverKeys, unitCodes)
       : null;
+  const earlyPeople =
+    unchecked && unchecked.q && unchecked.page === 1 ? searchPublicProfiles(unchecked.q) : null;
   // Sözlük hatasında erken başlayan okumaların reddi sahipsiz kalmasın (hatalar Result döner; önlem).
   coverKeys.catch(() => undefined);
   unitCodes.catch(() => undefined);
   early?.catch(() => undefined);
+  earlyPeople?.catch(() => undefined);
 
   const loadedOptions = await loadOptions(unitCodes);
   if (!loadedOptions.ok) return loadedOptions;
@@ -273,13 +280,20 @@ export async function load_showcase_grid(search: string): Promise<Result<Showcas
       covers,
       periods: periodsOf(products.map((product) => product.id)),
       views,
+      people: [],
     });
   }
 
-  const loaded =
+  const [loaded, peopleResult] = await Promise.all([
     early && unchecked && sameFilters(unchecked, query)
-      ? await early
-      : await loadRowsAndCovers(query, coverKeys, unitCodes);
+      ? early
+      : loadRowsAndCovers(query, coverKeys, unitCodes),
+    query.q && query.page === 1
+      ? earlyPeople && unchecked && unchecked.q === query.q && unchecked.page === 1
+        ? earlyPeople
+        : searchPublicProfiles(query.q)
+      : Promise.resolve(ok<ShowcasePerson[]>([])),
+  ]);
 
   return ok({
     options,
@@ -289,6 +303,7 @@ export async function load_showcase_grid(search: string): Promise<Result<Showcas
     covers: loaded.covers,
     periods: periodsOf(loaded.ids),
     views: loaded.views,
+    people: peopleResult.ok ? peopleResult.data : [],
   });
 }
 

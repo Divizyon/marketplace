@@ -17,8 +17,9 @@ import { fail, ok, type Result } from "@/shared/result";
 import { team_schema } from "@/shared/team/database";
 import { type SprintRow, withSprintLabels } from "@/shared/sprints/types";
 import type { Maturity } from "@/shared/product-status";
-import { DEFAULT_SORT } from "./filters";
+import { DEFAULT_SORT, normalizeSearch } from "./filters";
 import { toLookup, type ProductLookup, type PublicProductRow } from "./lookup";
+import { filterAndRankPeople, SHOWCASE_PEOPLE_LIMIT, type ShowcasePerson } from "./people-search";
 import type { ShowcasePeriod } from "./periods";
 import type {
   FilterOption,
@@ -1062,4 +1063,52 @@ export async function getPublicProductTeam(productId: string): Promise<ProductTe
   } catch {
     return null;
   }
+}
+
+const PUBLIC_PROFILE_SEARCH_COLUMNS = "user_id, name, surname, headline, avatar_url" as const;
+/** Yeni migration olmadan Türkçe İ/i, I/ı ve tam ad eşleşmesi için okunan üst sınır. */
+const PUBLIC_PROFILE_FETCH_LIMIT = 500;
+
+/**
+ * Herkese açık kişi (katılımcı profili) araması: yalnızca `marketplace.public_profiles` görünümünü
+ * ziyaretçinin oturumuyla (RLS altında) okur. Görünüm pasif hesapları ve vitrine açık ürünü olmayan
+ * kişileri veritabanında süzer; e-posta ve telefon görünümde yoktur. Türkçe `İ/i`, `I/ı` ve ad-soyad
+ * eşleşmesi sunucuda yapılır, yalnızca eşleşen kişilerin profil fotoğrafları imzalanır.
+ */
+export async function searchPublicProfiles(
+  rawQuery: string,
+  limit = SHOWCASE_PEOPLE_LIMIT,
+): Promise<Result<ShowcasePerson[]>> {
+  const query = normalizeSearch(rawQuery);
+  if (!query || limit <= 0) return ok([]);
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .schema("marketplace")
+    .from("public_profiles")
+    .select(PUBLIC_PROFILE_SEARCH_COLUMNS)
+    .order("name", { ascending: true })
+    .order("surname", { ascending: true })
+    .limit(PUBLIC_PROFILE_FETCH_LIMIT);
+
+  if (error) {
+    console.error("[showcase] searchPublicProfiles:", error.message);
+    return fail("Kişiler şu an yüklenemiyor.");
+  }
+
+  const matched = filterAndRankPeople(data ?? [], query, limit);
+  if (matched.length === 0) return ok([]);
+
+  const avatarKeys = matched.flatMap((person) => (person.avatar_url ? [person.avatar_url] : []));
+  const photos = await signAvatarKeys(supabase, avatarKeys);
+
+  return ok(
+    matched.map((person) => ({
+      user_id: person.user_id,
+      name: person.name,
+      headline: person.headline,
+      photo_url: person.avatar_url ? (photos.get(person.avatar_url) ?? null) : null,
+      profile_href: person.profile_href,
+    })),
+  );
 }

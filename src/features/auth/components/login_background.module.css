@@ -1,0 +1,166 @@
+.wall {
+  --hold: 1.5s;
+  --scroll: 48s;
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-items: start;
+  pointer-events: none;
+  container-type: size;
+}
+.track {
+  animation: scroll var(--scroll) linear infinite;
+}
+.track:nth-child(2) {
+  animation-direction: reverse;
+  animation-duration: calc(var(--scroll) * 1.25);
+  animation-delay: calc(var(--scroll) * -0.3);
+}
+.track:nth-child(3) {
+  animation-duration: calc(var(--scroll) * 1.1);
+  animation-delay: calc(var(--scroll) * -0.6);
+}
+.track:last-child {
+  animation-direction: reverse;
+  animation-duration: calc(var(--scroll) * 1.15);
+  animation-delay: calc(var(--scroll) * -0.45);
+}
+.track[data-front="true"] {
+  z-index: 1;
+}
+.group {
+  display: grid;
+  grid-template-rows: repeat(8, max(148px, 18cqh));
+}
+.slot {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+.icon {
+  width: calc(min(17cqw, 100px) * var(--icon-scale));
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: var(--radius-icon);
+  opacity: 0.1;
+}
+.exit {
+  --return-x: 0px;
+  position: absolute;
+  z-index: 1;
+  width: min(42cqw, 200px);
+  animation: shrink var(--duration-slow) var(--ease-drawer) calc(var(--duration-slow) + var(--hold))
+    forwards;
+}
+.track:first-child .exit {
+  --return-x: calc(12.5cqw - 50% - var(--space-2));
+  left: var(--space-2);
+}
+.track:last-child .exit {
+  --return-x: calc(50% + var(--space-2) - 12.5cqw);
+  right: var(--space-2);
+}
+.card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  overflow: hidden;
+  border-radius: var(--radius);
+  background: var(--color-card);
+  box-shadow: var(--shadow-card);
+  color: var(--color-text);
+  animation: grow var(--duration-slow) var(--ease-drawer) both;
+}
+.art {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+}
+.card strong,
+.tags {
+  margin: var(--space-2) var(--space-3) 0;
+}
+.card strong {
+  font-family: var(--font-display);
+  font-size: var(--text-h3);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.card strong,
+.tags span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tags {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-bottom: var(--space-3);
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+}
+.tags b {
+  flex-shrink: 0;
+  padding: 1px var(--space-2);
+  border-radius: var(--radius-full);
+  background: var(--color-tint);
+  color: var(--color-accent-text);
+  font-size: var(--text-caption);
+}
+.wall[data-running="false"] :is(.track, .exit, .card) {
+  animation-play-state: paused;
+}
+.control {
+  position: absolute;
+  top: var(--space-4);
+  right: var(--space-4);
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  color: var(--color-text-muted);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-full);
+  cursor: pointer;
+}
+.control:active {
+  transform: scale(0.97);
+}
+@keyframes scroll {
+  to {
+    transform: translateY(-50%);
+  }
+}
+@keyframes grow {
+  from {
+    transform: translateX(var(--return-x)) scale(calc(0.5 * var(--icon-scale)));
+    opacity: 0;
+  }
+}
+@keyframes shrink {
+  to {
+    transform: translateX(var(--return-x)) scale(calc(0.5 * var(--icon-scale)));
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .track,
+  .exit,
+  .card {
+    animation: none;
+  }
+  .control,
+  .exit {
+    display: none;
+  }
+}
+@media (max-width: 680px) {
+  .wall,
+  .control {
+    display: none;
+  }
+}
