@@ -22,7 +22,7 @@
 .tile {
   position: relative;
   display: block;
-  aspect-ratio: 16 / 10;
+  aspect-ratio: 1 / 1;
   overflow: hidden;
   border-radius: var(--radius);
   background: var(--color-fill);
@@ -100,7 +100,7 @@ span.art {
 }
 
 .skeleton {
-  aspect-ratio: 16 / 10;
+  aspect-ratio: 1 / 1;
   border-radius: var(--radius);
   background: var(--color-fill);
   animation: pulse 1.6s ease-in-out infinite;
