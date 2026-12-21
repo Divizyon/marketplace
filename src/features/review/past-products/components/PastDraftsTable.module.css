@@ -16,8 +16,86 @@
   gap: var(--space-2);
 }
 
+/*
+ * T-173: tablo 720px'in altına inmez; daha dar kutuda kendi içinde yatay kayar ve çubuk her zaman
+ * görünür (ince, belirgin çubuk). Ortak `table.module.css` değişmez.
+ */
+.wrap {
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-text-muted) var(--color-fill);
+}
+.wrap::-webkit-scrollbar {
+  height: 10px;
+}
+.wrap::-webkit-scrollbar-track {
+  background: var(--color-fill);
+}
+.wrap::-webkit-scrollbar-thumb {
+  background: var(--color-text-muted);
+  border-radius: var(--radius-full);
+}
+.table {
+  min-width: 720px;
+}
+
+/* Ürün adı satır başlığı (th) olsa da başlık satırı gibi gri ve küçük çizilmez (`.table th` kuralını ezer). */
+.wrap .name_cell {
+  font-size: var(--text-body);
+  color: var(--color-text);
+  background: transparent;
+  white-space: normal;
+}
+
+.period {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
 @media (max-width: 680px) {
   .actions {
     justify-content: flex-start;
+  }
+
+  /* Her satır etiketli kart; işlem butonları kaydırmadan görünür. */
+  .wrap {
+    overflow-x: visible;
+    background: transparent;
+    box-shadow: none;
+  }
+  .wrap .table {
+    min-width: 0;
+  }
+  .wrap .table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .wrap .table tbody,
+  .wrap .table tr,
+  .wrap .table td,
+  .wrap .table th {
+    display: block;
+  }
+  .wrap .table tr {
+    margin-bottom: var(--space-3);
+    background: var(--color-card);
+    border-radius: var(--radius);
+    box-shadow: inset 0 0 0 1px var(--color-hairline);
+  }
+  .wrap .table td,
+  .wrap .table th {
+    border-bottom: 0;
+  }
+  .wrap .table td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    font-size: var(--text-caption);
+    font-weight: 700;
+    color: var(--color-text-muted);
   }
 }

@@ -12,8 +12,8 @@ import { PublishPastDraftButton } from "./PublishPastDraftButton";
 /** Yayımlanmamış geçmiş dönem ürün taslakları tablosu (T-086 · AC-6.1.1-04/06). */
 export function PastDraftsTable({ drafts }: { drafts: PastDraftRow[] }) {
   return (
-    <div className={table.wrap}>
-      <table className={table.table}>
+    <div className={`${table.wrap} ${styles.wrap}`}>
+      <table className={`${table.table} ${styles.table}`}>
         <caption className="visually_hidden">Geçmiş dönem ürün taslakları</caption>
         <thead>
           <tr>
@@ -30,11 +30,11 @@ export function PastDraftsTable({ drafts }: { drafts: PastDraftRow[] }) {
           <ShowMore as="tr" colSpan={5} noun="taslak">
             {drafts.map((draft) => (
               <tr key={`${draft.id}:${draft.updated_at}`}>
-                <th scope="row" className={styles.name}>
+                <th scope="row" className={styles.name_cell}>
                   <span>{draft.name}</span>
                 </th>
-                <td>{draft.period_name ?? "—"}</td>
-                <td>
+                <td data-label="Dönem">{draft.period_name ?? "—"}</td>
+                <td data-label="Ekip">
                   {draft.team_name ? (
                     <span>
                       {draft.team_name}
@@ -44,7 +44,7 @@ export function PastDraftsTable({ drafts }: { drafts: PastDraftRow[] }) {
                     "—"
                   )}
                 </td>
-                <td>
+                <td data-label="Yayımlama durumu">
                   <span
                     className={
                       draft.checklist.ready ? `${badge.badge} ${badge.accent}` : badge.badge

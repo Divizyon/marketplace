@@ -13,8 +13,8 @@ import styles from "./PastDraftsTable.module.css";
  */
 export function ManagedProductsList({ products }: { products: ManagedProductRow[] }) {
   return (
-    <div className={table.wrap}>
-      <table className={table.table}>
+    <div className={`${table.wrap} ${styles.wrap}`}>
+      <table className={`${table.table} ${styles.table}`}>
         <caption className="visually_hidden">Yönettiğim Ürünler</caption>
         <thead>
           <tr>
@@ -31,10 +31,12 @@ export function ManagedProductsList({ products }: { products: ManagedProductRow[
           <ShowMore as="tr" colSpan={5} noun="ürün">
             {products.map((product) => (
               <tr key={`${product.id}:${product.updated_at}`}>
-                <th scope="row" className={styles.name}>
-                  <span>{product.name}</span>
+                <th scope="row" className={styles.name_cell}>
+                  <span className={styles.name}>
+                    <span>{product.name}</span>
+                  </span>
                 </th>
-                <td>
+                <td data-label="Durum">
                   <span
                     className={
                       product.status === "published"
@@ -47,8 +49,15 @@ export function ManagedProductsList({ products }: { products: ManagedProductRow[
                     {PRODUCT_STATUS_LABELS[product.status]}
                   </span>
                 </td>
-                <td>{product.period_name ?? "—"}</td>
-                <td>
+                <td data-label="Dönem">
+                  <div className={styles.period}>
+                    {product.period_name ?? "—"}
+                    {product.is_past_period ? (
+                      <span className={badge.badge}>Geçmiş dönem</span>
+                    ) : null}
+                  </div>
+                </td>
+                <td data-label="Ekip">
                   {product.team_name ? (
                     <span className={styles.name}>
                       <span>{product.team_name}</span>

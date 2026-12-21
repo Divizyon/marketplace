@@ -6,6 +6,8 @@ import { createClient } from "@/lib/supabase/server";
 import { expireShowcaseDictionaries, expireShowcaseProducts } from "@/shared/cache/tags";
 import type { FormState } from "@/shared/result";
 import { OWN_TEAM_PRODUCT } from "./own_team";
+import { isPastPeriodProductRpc } from "./past-products/rpc";
+import { is_current_period } from "./product_period/current_period";
 import { PERIOD_MESSAGES } from "./product_period/messages";
 import { parse_product_version, parse_unpublish_input, UNPUBLISH_REASON_ERROR } from "./schemas";
 
@@ -163,6 +165,20 @@ export async function set_product_past_period(
   if (value !== "true" && value !== "false") return { error: "Evet ya da Hayır seçin." };
 
   const supabase = await createClient();
+  if (value === "true") {
+    // T-173: güncel dönemdeki ürün geçmiş dönem olarak işaretlenemez ("Hayır" her zaman serbest).
+    const product = await supabase
+      .schema("marketplace")
+      .from("products")
+      .select("period_id")
+      .eq("id", product_id)
+      .maybeSingle();
+    if (product.error) return { error: PERIOD_MESSAGES.read_failed };
+    const current = await is_current_period(supabase, product.data?.period_id ?? null);
+    if (!current.ok) return { error: current.error };
+    if (current.data) return { error: PERIOD_MESSAGES.current_period_past };
+  }
+
   const { data, error } = await supabase.schema("marketplace").rpc("set_product_past_period", {
     p_product_id: product_id,
     p_is_past_period: value === "true",
@@ -208,6 +224,15 @@ export async function set_product_period(
   if (period_id !== null && !UUID.test(period_id)) return { error: PERIOD_MESSAGES.invalid };
 
   const supabase = await createClient();
+  // T-173: geçmiş işaretli ürün güncel döneme geçirilemez; dönemi boşaltmak serbest.
+  const target_is_current = await is_current_period(supabase, period_id);
+  if (!target_is_current.ok) return { error: target_is_current.error };
+  if (target_is_current.data) {
+    const past = await isPastPeriodProductRpc(supabase, product_id);
+    if (past.error) return { error: PERIOD_MESSAGES.read_failed };
+    if (past.data === true) return { error: PERIOD_MESSAGES.current_period_past };
+  }
+
   const { data, error } = await supabase.schema("marketplace").rpc("set_product_period", {
     p_product_id: product_id,
     // Üretilen tipte `p_period_id` boş olamaz; SQL `null`'ı "dönemi boşalt" olarak kabul eder (donem.md).
