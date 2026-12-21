@@ -10,6 +10,8 @@ import dialogStyles from "@/shared/ui/dialog.module.css";
 import { copySelection } from "../actions";
 import { validateSelection } from "../schemas";
 import {
+  COPY_TITLE_AUTO_FIELD,
+  COPY_TITLE_AUTO_HELP,
   copyTitle,
   INITIAL_COPY_SELECTION_STATE,
   SELECTION_LIMITS,
@@ -45,6 +47,8 @@ function fieldErrorsOf(values: CopySelectionValues): FieldErrors {
  * dahil) görünür.
  * - Başlık varsayılan "<başlık> (Kopya)", 3–100 sayaçlı; etkinlik tarihi zorunlu ve boş başlar.
  *   Geçmiş tarih yalnız uyarıdır (T-064 · AC-4.1.1-03). Alan kuralları oluşturma formuyla aynıdır.
+ * - Başlık tekildir (T-170 · AC-4.1.1-03): öneri değiştirilmezse veritabanı benzersiz "(Kopya N)" adını
+ *   seçer; elle yazılan başlık etkin bir seçkiyle çakışırsa alanın altında hata gösterilir.
  * - Kaynakta yayında olmayan ürün varsa kaç tanesinin alınmayacağı önceden yazılır (AC-4.1.7-02).
  * - Gönderim sürerken buton kilitlenir, ikinci gönderim durdurulur; her gönderim aynı `copyId`'yi
  *   taşır, veritabanı aynı id ile ikinci kopya açmaz (çift kayıt engeli).
@@ -101,10 +105,13 @@ function CopyForm({
   onCancel,
 }: Props & { onCancel: () => void }) {
   const [state, formAction, pending] = useActionState(copySelection, INITIAL_COPY_SELECTION_STATE);
+  const [suggestedTitle] = useState(() => copyTitle(sourceTitle));
   const [values, setValues] = useState<CopySelectionValues>(() => ({
-    title: copyTitle(sourceTitle),
+    title: suggestedTitle,
     event_date: "",
   }));
+  // Öneri değiştirilmediyse benzersiz "(Kopya N)" adını veritabanı seçer (T-170).
+  const titleAuto = values.title === suggestedTitle;
   // Pencere açıkken id sabit kalır: sayfa sunucudan yeniden çizilse de tekrar gönderim aynı id'yi taşır.
   const [id] = useState(copyId);
   const [attempted, setAttempted] = useState(false);
@@ -156,6 +163,7 @@ function CopyForm({
       {state.error ? <ErrorMessage message={state.error} /> : null}
       <input type="hidden" name="id" value={id} readOnly />
       <input type="hidden" name="source_id" value={sourceId} readOnly />
+      <input type="hidden" name={COPY_TITLE_AUTO_FIELD} value={titleAuto ? "1" : "0"} readOnly />
       <SelectionCountedField
         label="Başlık"
         name="title"
@@ -166,6 +174,7 @@ function CopyForm({
         required
         error={errors.title}
       />
+      {titleAuto ? <p className={form.help}>{COPY_TITLE_AUTO_HELP}</p> : null}
       <div className={styles.date_group}>
         <TextField
           label="Etkinlik tarihi"

@@ -81,7 +81,12 @@ export const SELECTION_HINT_MESSAGES = {
   product_not_published: "Bu ürün artık yayında değil; seçkiye eklenemez.",
   no_products: "Ürünsüz seçki yayımlanamaz. Önce seçkiye ürün ekle.",
   duplicate_product: "Bu ürün seçkide zaten var.",
+  // T-170 · AC-4.1.1-03 (PO kararı 21 Ara): etkin bir seçki aynı başlığı taşıyor (`23505`).
+  duplicate_title: "Bu başlıkta bir seçki zaten var",
 } as const;
+
+/** Aynı başlık hatası (AC-4.1.1-03): oluşturma, düzenleme, kopya ve geri getirme penceresinde alanın altında. */
+export const SELECTION_DUPLICATE_TITLE = SELECTION_HINT_MESSAGES.duplicate_title;
 
 export type SelectionHint = keyof typeof SELECTION_HINT_MESSAGES;
 
@@ -223,6 +228,26 @@ export const SELECTION_ARCHIVED =
 
 export const SELECTION_UNARCHIVED = "Seçki arşivden geri getirildi; önceki durumuyla açıldı.";
 
+/**
+ * Arşivden geri getirmede başlık çakışması (T-170 · PO kararı 21 Ara): etkin bir seçki aynı başlığı
+ * taşıyor; pencere açılır, önerilen ad (`suggested_title`) alana dolu gelir.
+ */
+export const SELECTION_UNARCHIVE_TITLE_CONFLICT =
+  "Bu başlıkta etkin bir seçki var, yeni bir ad ver.";
+
+/**
+ * Geri getirme sonucu: durum eylemleriyle aynı biçim, ek olarak başlık çakışması (`title_conflict`).
+ * `field_error`: pencerede yazılan ad da geçersiz ya da çakışıyor; ad alanının altında gösterilir.
+ */
+export type UnarchiveSelectionResult =
+  | { ok: true; updated_at: string }
+  | {
+      ok: false;
+      error: string;
+      stale?: boolean;
+      title_conflict?: { suggested_title: string; field_error?: string };
+    };
+
 /** Ürünsüz seçkide "Yayınla" pasiftir; sunucudan `no_products` gelirse de aynı metin gösterilir. */
 export const SELECTION_NO_PRODUCTS = SELECTION_HINT_MESSAGES.no_products;
 
@@ -330,13 +355,19 @@ export const INITIAL_COPY_SELECTION_STATE: CopySelectionState = {};
 export const SELECTION_NOT_FOUND = "Seçki bulunamadı. Sayfayı yenileyip tekrar dene.";
 
 const COPY_SUFFIX = " (Kopya)";
+const COPY_SUFFIX_PATTERN = /\s*\(Kopya(\s+\d+)?\)$/;
 
 /**
  * Kopyanın varsayılan başlığı (AC-4.1.7-01): "<başlık> (Kopya)". 100 karakteri aşarsa "(Kopya)"
  * korunur, başlık sondan kısaltılır; böylece varsayılan başlık her zaman kaydedilebilir.
+ * Kaynak zaten bir kopyaysa ("X (Kopya)", "X (Kopya 2)") ek atılır, kökten "X (Kopya)" önerilir
+ * (T-170 · PO kararı 21 Ara). Bu ad değiştirilmeden gönderilirse veritabanı etkin seçkilerde boş olan
+ * ilk adı verir: "X (Kopya)", "X (Kopya 2)", "X (Kopya 3)"… (`COPY_TITLE_AUTO_FIELD`).
  */
 export function copyTitle(title: string): string {
-  const base = [...title.trim()];
+  const trimmed = title.trim();
+  const root = trimmed.replace(COPY_SUFFIX_PATTERN, "").trim();
+  const base = [...([...root].length >= SELECTION_LIMITS.title_min ? root : trimmed)];
   const room = SELECTION_LIMITS.title_max - [...COPY_SUFFIX].length;
   return `${base.slice(0, room).join("").trimEnd()}${COPY_SUFFIX}`;
 }
@@ -345,7 +376,11 @@ export function copyTitle(title: string): string {
 export const COPY_SKIPPED_PARAM = "skipped";
 
 /**
- * Oluşturma sonrası yönlendirme adresinde aynı başlık işareti (`?same_title=1`, AC-4.1.1-03): ekrandaki
- * kontrol kayıttan önce bitmese de uyarı düzenleme ekranında gösterilir.
+ * Kopya penceresindeki gizli alan: başlık varsayılan öneriyle aynıysa "1". O zaman başlık veritabanına boş
+ * gider ve `copy_selection` benzersiz "(Kopya N)" adını kendisi seçer (T-170; yarışta da güvenli).
  */
-export const SAME_TITLE_PARAM = "same_title";
+export const COPY_TITLE_AUTO_FIELD = "title_auto";
+
+/** Kopya penceresinde öneri değiştirilmediyken başlık alanının altındaki açıklama (T-170). */
+export const COPY_TITLE_AUTO_HELP =
+  "Bu adda etkin bir seçki varsa kopyaya sıradaki numara verilir: (Kopya 2), (Kopya 3)…";

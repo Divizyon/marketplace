@@ -17,12 +17,14 @@ import {
 import {
   INVALID_FORM_ERROR,
   SELECTION_ARCHIVE_REQUIRES_CLOSE,
+  SELECTION_DUPLICATE_TITLE,
   SELECTION_HINT_MESSAGES,
   SELECTION_NO_ACCESS,
   SELECTION_NOT_FOUND,
   SELECTION_QR_UNAVAILABLE,
   SELECTION_SAVE_FAILED,
   SELECTION_STALE_ERROR,
+  SELECTION_UNARCHIVE_TITLE_CONFLICT,
 } from "./types";
 import { finishSelectionUpdate } from "./update-result";
 
@@ -179,7 +181,7 @@ describe("createSelection", () => {
   });
 });
 
-describe("createSelection · aynı başlık sunucuda da aranır (AC-4.1.1-03 · TS-F4.1-005)", () => {
+describe("createSelection · aynı başlık engellenir (T-170 · AC-4.1.1-03)", () => {
   const OTHER_ID = "00000000-0000-4000-8000-0000000000bb";
   const CREATED = { data: [{ id: SELECTION_ID, updated_at: NEW_VERSION }], error: null };
 
@@ -187,18 +189,28 @@ describe("createSelection · aynı başlık sunucuda da aranır (AC-4.1.1-03 · 
     rpc.mockImplementation(async (name: string) => (name === "list_selections" ? list : CREATED));
   }
 
-  it("başka bir seçkide aynı başlık varsa kayıt yapılır ve yönlendirme `same_title=1` taşır", async () => {
+  it("etkin bir seçkide aynı başlık varsa kayıt yapılmaz, alanın altında hata döner; girilenler korunur", async () => {
     mockRpc({ data: [{ id: OTHER_ID, title: "  DEMO GÜNÜ   SEÇKİSİ " }], error: null });
 
-    await expect(createSelection({}, formData(VALID))).rejects.toThrow(
-      `NEXT_REDIRECT:/review/selections/${SELECTION_ID}?same_title=1`,
-    );
-    const names = rpc.mock.calls.map(([name]) => name);
-    expect(names).toEqual(["list_selections", "create_selection"]);
-    expect(rpc).toHaveBeenCalledWith(
-      "list_selections",
-      expect.objectContaining({ p_q: VALID.title }),
-    );
+    expect(await createSelection({}, formData(VALID))).toEqual({
+      values: { title: VALID.title, description: VALID.description, event_date: VALID.event_date },
+      fieldErrors: { title: SELECTION_DUPLICATE_TITLE },
+    });
+    expect(rpc.mock.calls.map(([name]) => name)).toEqual(["list_selections"]);
+    expect(rpc).toHaveBeenCalledWith("list_selections", {
+      p_statuses: ["draft", "published", "closed"],
+      p_q: VALID.title,
+      p_limit: 100,
+      p_offset: 0,
+    });
+    expect(redirect).not.toHaveBeenCalled();
+  });
+
+  it("Türkçe İ/i ve I/ı farkı yok sayılır (veritabanındaki search_normalize ile aynı)", async () => {
+    mockRpc({ data: [{ id: OTHER_ID, title: "ISTANBUL Buluşması" }], error: null });
+    expect(
+      await createSelection({}, formData({ ...VALID, title: "İstanbul buluşması" })),
+    ).toMatchObject({ fieldErrors: { title: SELECTION_DUPLICATE_TITLE } });
   });
 
   it("aynı id ile tekrar gönderimde seçki kendisiyle eşleşmez", async () => {
@@ -209,24 +221,33 @@ describe("createSelection · aynı başlık sunucuda da aranır (AC-4.1.1-03 · 
     expect(redirect).toHaveBeenCalledWith(`/review/selections/${SELECTION_ID}`);
   });
 
-  it("yalnızca kısmi eşleşme varsa uyarı işareti eklenmez", async () => {
+  it("yalnızca kısmi eşleşme varsa kayıt yapılır", async () => {
     mockRpc({ data: [{ id: OTHER_ID, title: `${VALID.title} 2` }], error: null });
     await expect(createSelection({}, formData(VALID))).rejects.toThrow();
     expect(redirect).toHaveBeenCalledWith(`/review/selections/${SELECTION_ID}`);
   });
 
-  it("kontrol okunamazsa kayıt engellenmez, yalnızca uyarı çıkmaz", async () => {
+  it("ön kontrol okunamazsa ya da fırlatırsa karar veritabanına kalır", async () => {
     mockRpc({ data: null, error: { code: "XX000", message: "okunamadı" } });
     await expect(createSelection({}, formData(VALID))).rejects.toThrow();
     expect(rpc).toHaveBeenCalledWith("create_selection", expect.anything());
-    expect(redirect).toHaveBeenCalledWith(`/review/selections/${SELECTION_ID}`);
-  });
 
-  it("kontrol fırlatırsa da kayıt engellenmez", async () => {
     requireProgramTeam.mockRejectedValueOnce(new Error("Yetki kontrolü yapılamadı"));
     mockRpc({ data: [], error: null });
     await expect(createSelection({}, formData(VALID))).rejects.toThrow();
     expect(rpc).toHaveBeenCalledWith("create_selection", expect.anything());
+  });
+
+  it("eşzamanlı kayıtta veritabanının 23505 / duplicate_title hatası alan hatasına çevrilir", async () => {
+    rpc.mockImplementation(async (name: string) =>
+      name === "list_selections"
+        ? { data: [], error: null }
+        : { data: null, error: { code: "23505", hint: "duplicate_title" } },
+    );
+    expect(await createSelection({}, formData(VALID))).toMatchObject({
+      fieldErrors: { title: SELECTION_DUPLICATE_TITLE },
+    });
+    expect(redirect).not.toHaveBeenCalled();
   });
 });
 
@@ -238,6 +259,8 @@ describe("copySelection (T-070)", () => {
     source_id: SOURCE_ID,
     title: "Demo Günü seçkisi (Kopya)",
     event_date: "2027-04-10",
+    // Başlık pencerenin önerisi olarak kaldı (T-170): ad veritabanında benzersiz seçilir.
+    title_auto: "1",
   };
   const COPY_VALUES = { title: COPY.title, event_date: COPY.event_date };
   const copied = (skipped: number) => ({
@@ -245,7 +268,7 @@ describe("copySelection (T-070)", () => {
     error: null,
   });
 
-  it("copy_selection'a formdaki id, kaynak, başlık ve tarih gider; istatistik ya da kod gönderilmez, kopyaya yönlendirilir (AC-4.1.7-01, -03 · TS-F4.1-036)", async () => {
+  it("copy_selection'a formdaki id, kaynak ve tarih gider; öneri başlık boş gider, benzersiz adı veritabanı seçer; kopyaya yönlendirilir (AC-4.1.7-01, -03 · TS-F4.1-036 · T-170)", async () => {
     rpc.mockResolvedValue(copied(0));
 
     await expect(copySelection({}, formData(COPY))).rejects.toThrow(
@@ -255,10 +278,46 @@ describe("copySelection (T-070)", () => {
     expect(rpc).toHaveBeenCalledWith("copy_selection", {
       p_id: COPY_ID,
       p_source_id: SOURCE_ID,
-      p_title: COPY.title,
+      p_title: "",
       p_event_date: COPY.event_date,
     });
     expect(revalidatePath).toHaveBeenCalledWith("/review/selections");
+  });
+
+  it("elle yazılan başlık önce aranır ve olduğu gibi gider (T-170)", async () => {
+    rpc.mockImplementation(async (name: string) =>
+      name === "list_selections" ? { data: [], error: null } : copied(0),
+    );
+    await expect(
+      copySelection({}, formData({ ...COPY, title: "Bahar Demo Günü", title_auto: "0" })),
+    ).rejects.toThrow("NEXT_REDIRECT");
+    expect(rpc).toHaveBeenCalledWith(
+      "copy_selection",
+      expect.objectContaining({ p_title: "Bahar Demo Günü" }),
+    );
+  });
+
+  it("elle yazılan başlık etkin bir seçkiyle çakışırsa kopya denenmez, alanın altında hata döner (T-170 · AC-4.1.1-03)", async () => {
+    rpc.mockResolvedValue({
+      data: [{ id: SOURCE_ID, title: "bahar demo günü" }],
+      error: null,
+    });
+    expect(
+      await copySelection({}, formData({ ...COPY, title: "Bahar Demo Günü", title_auto: "0" })),
+    ).toEqual({
+      values: { title: "Bahar Demo Günü", event_date: COPY.event_date },
+      fieldErrors: { title: SELECTION_DUPLICATE_TITLE },
+    });
+    expect(rpc).not.toHaveBeenCalledWith("copy_selection", expect.anything());
+
+    rpc.mockImplementation(async (name: string) =>
+      name === "list_selections"
+        ? { data: [], error: null }
+        : { data: null, error: { code: "23505", hint: "duplicate_title" } },
+    );
+    expect(
+      await copySelection({}, formData({ ...COPY, title: "Bahar Demo Günü", title_auto: "0" })),
+    ).toMatchObject({ fieldErrors: { title: SELECTION_DUPLICATE_TITLE } });
   });
 
   it("kaynağın durumu sorulmaz: Arşiv dahil her durumdaki seçki kopyalanır, durum veritabanında Taslak olur (AC-4.1.7-01 · AC-4.1.6-02)", async () => {
@@ -402,6 +461,39 @@ describe("updateSelection", () => {
       error: SELECTION_STALE_ERROR,
     });
   });
+
+  it("başka bir etkin seçkinin başlığı verilemez; seçkinin kendisi sayılmaz (T-170 · AC-4.1.1-03)", async () => {
+    const OTHER_ID = "00000000-0000-4000-8000-0000000000bb";
+    rpc.mockImplementation(async (name: string) =>
+      name === "list_selections"
+        ? { data: [{ id: OTHER_ID, title: VALID.title.toUpperCase() }], error: null }
+        : { data: NEW_VERSION, error: null },
+    );
+    expect(await updateSelection({}, formData(UPDATE_VALID))).toEqual({
+      values: VALUES,
+      fieldErrors: { title: SELECTION_DUPLICATE_TITLE },
+    });
+    expect(rpc).not.toHaveBeenCalledWith("update_selection", expect.anything());
+
+    rpc.mockImplementation(async (name: string) =>
+      name === "list_selections"
+        ? { data: [{ id: SELECTION_ID, title: VALID.title }], error: null }
+        : { data: NEW_VERSION, error: null },
+    );
+    expect(await updateSelection({}, formData(UPDATE_VALID))).toMatchObject({ success: true });
+  });
+
+  it("eşzamanlı düzenlemede veritabanının 23505 / duplicate_title hatası alan hatasına çevrilir", async () => {
+    rpc.mockImplementation(async (name: string) =>
+      name === "list_selections"
+        ? { data: [], error: null }
+        : { data: null, error: { code: "23505", hint: "duplicate_title" } },
+    );
+    expect(await updateSelection({}, formData(UPDATE_VALID))).toEqual({
+      values: VALUES,
+      fieldErrors: { title: SELECTION_DUPLICATE_TITLE },
+    });
+  });
 });
 
 describe("finishSelectionUpdate", () => {
@@ -525,22 +617,22 @@ describe("ürün işlemleri (T-065, T-066)", () => {
   });
 });
 
-describe("checkSameSelectionTitle (AC-4.1.1-03)", () => {
-  it("Arşiv dahil kısmi eşleşenler okunur, tam eşleşme Türkçe harf kuralıyla aranır", async () => {
+describe("checkSameSelectionTitle (T-170 · AC-4.1.1-03)", () => {
+  it("yalnız etkin (arşivde olmayan) kısmi eşleşenler okunur, tam eşleşme Türkçe harf kuralıyla aranır", async () => {
     rpc.mockResolvedValue({
       data: [{ title: "Demo Günü seçkisi 2" }, { title: "  DEMO GÜNÜ   SEÇKİSİ " }],
       error: null,
     });
     expect(await checkSameSelectionTitle("demo günü seçkisi")).toBe(true);
     expect(rpc).toHaveBeenCalledWith("list_selections", {
-      p_statuses: ["draft", "published", "closed", "archived"],
+      p_statuses: ["draft", "published", "closed"],
       p_q: "demo günü seçkisi",
       p_limit: 100,
       p_offset: 0,
     });
   });
 
-  it("eşleşme yoksa, okunamazsa ya da Program Ekibi değilse uyarı yok", async () => {
+  it("eşleşme yoksa, okunamazsa ya da Program Ekibi değilse hata yok", async () => {
     rpc.mockResolvedValue({ data: [{ title: "Demo Günü seçkisi 2" }], error: null });
     expect(await checkSameSelectionTitle("Demo Günü seçkisi")).toBe(false);
     rpc.mockResolvedValue({ data: null, error: { code: "XX000" } });
@@ -729,6 +821,101 @@ describe("arşivleme ve geri getirme (T-069)", () => {
       error: INVALID_FORM_ERROR,
     });
     expect(rpc).not.toHaveBeenCalled();
+  });
+});
+
+describe("unarchiveSelection · başlık çakışması (T-170 · PO kararı 21 Ara)", () => {
+  const VERSION = "2026-12-12T09:00:00.123456+00:00";
+  const OTHER_ID = "00000000-0000-4000-8000-0000000000bb";
+  const DUPLICATE = { data: null, error: { code: "23505", hint: "duplicate_title" } };
+
+  function mockDatabase(unarchive: { data: unknown; error: unknown }, activeTitles: string[]) {
+    rpc.mockImplementation(async (name: string) => {
+      if (name === "unarchive_selection") return unarchive;
+      if (name === "get_selection") return { data: [{ title: "Demo Günü" }], error: null };
+      if (name === "list_selections") {
+        return { data: activeTitles.map((title) => ({ id: OTHER_ID, title })), error: null };
+      }
+      return { data: null, error: null };
+    });
+  }
+
+  it("çakışmada pencere için önerilen ad sunucuda hesaplanır: ilk boş '(N)'", async () => {
+    mockDatabase(DUPLICATE, ["Demo Günü", "demo günü (2)", "Demo Günü (4)"]);
+
+    expect(await unarchiveSelection(SELECTION_ID, VERSION)).toEqual({
+      ok: false,
+      error: SELECTION_UNARCHIVE_TITLE_CONFLICT,
+      title_conflict: { suggested_title: "Demo Günü (3)" },
+    });
+    expect(rpc).toHaveBeenCalledWith(
+      "list_selections",
+      expect.objectContaining({ p_q: "Demo Günü" }),
+    );
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
+
+  it("öneri okunamazsa yine '(2)' önerilir; karar veritabanında kalır", async () => {
+    rpc.mockImplementation(async (name: string) => {
+      if (name === "unarchive_selection") return DUPLICATE;
+      if (name === "get_selection") return { data: [{ title: "Demo Günü" }], error: null };
+      return { data: null, error: { code: "XX000", message: "okunamadı" } };
+    });
+    expect(await unarchiveSelection(SELECTION_ID, VERSION)).toMatchObject({
+      title_conflict: { suggested_title: "Demo Günü (2)" },
+    });
+  });
+
+  it("yeni ad unarchive_selection'a p_title olarak kırpılıp gider; başarıda sayfalar yenilenir", async () => {
+    mockDatabase({ data: NEW_VERSION, error: null }, []);
+
+    expect(await unarchiveSelection(SELECTION_ID, VERSION, "  Demo Günü (2) ")).toEqual({
+      ok: true,
+      updated_at: NEW_VERSION,
+    });
+    expect(rpc).toHaveBeenCalledWith("unarchive_selection", {
+      p_id: SELECTION_ID,
+      p_updated_at: VERSION,
+      p_title: "Demo Günü (2)",
+    });
+    expect(revalidatePath).toHaveBeenCalledWith(`/review/selections/${SELECTION_ID}`);
+    expect(revalidatePath).toHaveBeenCalledWith("/review/selections");
+  });
+
+  it("yazılan ad da çakışırsa alan hatası ve yeni öneri döner", async () => {
+    mockDatabase(DUPLICATE, ["Demo Günü", "Demo Günü (2)"]);
+
+    expect(await unarchiveSelection(SELECTION_ID, VERSION, "Demo Günü (2)")).toEqual({
+      ok: false,
+      error: SELECTION_UNARCHIVE_TITLE_CONFLICT,
+      title_conflict: { suggested_title: "Demo Günü (3)", field_error: SELECTION_DUPLICATE_TITLE },
+    });
+  });
+
+  it("yazılan ad geçersizse veritabanına gidilmez, alan hatası döner (sınır oluşturmayla aynı)", async () => {
+    expect(await unarchiveSelection(SELECTION_ID, VERSION, "ab")).toEqual({
+      ok: false,
+      error: SELECTION_UNARCHIVE_TITLE_CONFLICT,
+      title_conflict: {
+        suggested_title: "ab",
+        field_error: "Başlık en az 3 karakter olmalı, şu an 2.",
+      },
+    });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("çakışma dışındaki hatalar durum eylemleri gibi döner", async () => {
+    mockDatabase({ data: null, error: { code: "42501", hint: null } }, []);
+    expect(await unarchiveSelection(SELECTION_ID, VERSION, "Demo Günü (2)")).toEqual({
+      ok: false,
+      error: SELECTION_NO_ACCESS,
+    });
+    mockDatabase({ data: null, error: null }, []);
+    expect(await unarchiveSelection(SELECTION_ID, VERSION, "Demo Günü (2)")).toEqual({
+      ok: false,
+      stale: true,
+      error: SELECTION_STALE_ERROR,
+    });
   });
 });
 

@@ -14,27 +14,31 @@ import {
   readSelectionUpdateForm,
   validateNote,
   validateSelection,
+  validateSelectionTitle,
 } from "./schemas";
 import {
   COPY_SKIPPED_PARAM,
   INVALID_FORM_ERROR,
-  SAME_TITLE_PARAM,
   SELECTION_ARCHIVE_REQUIRES_CLOSE,
+  SELECTION_DUPLICATE_TITLE,
   SELECTION_NOT_FOUND,
   SELECTION_SAVE_FAILED,
   SELECTION_QR_UNAVAILABLE,
   SELECTION_STALE_ERROR,
+  SELECTION_UNARCHIVE_TITLE_CONFLICT,
   selectionPath,
   type CopySelectionState,
   type CreateSelectionState,
   type SelectionProductActionResult,
   type SelectionQrPngResult,
   type SelectionStatusActionResult,
+  type UnarchiveSelectionResult,
   type UpdateSelectionState,
 } from "./types";
 import { finishSelectionUpdate, selectionErrorMessage, selectionFormError } from "./update-result";
 import { get_short_link_for_selection } from "./short-link";
-import { hasSameTitle } from "./warnings";
+import { hasSameTitle, suggestFreeTitle, titleRoot } from "./titles";
+import { unarchiveSelectionRpc } from "./unarchive-rpc";
 
 async function marketplace() {
   return (await createClient()).schema("marketplace");
@@ -46,10 +50,10 @@ async function marketplace() {
  * (AC-4.1.1-05). `p_id` formdaki seçki id'sidir; aynı id ile tekrar çağrı mevcut seçkiyi döner (çift
  * kayıt engeli). Başarıda seçkinin düzenleme ekranına yönlendirilir.
  *
- * Aynı başlık (AC-4.1.1-03 · TS-F4.1-005) kayıttan önce sunucuda da aranır: başka bir seçkide aynı
- * başlık varsa yönlendirme `?same_title=1` taşır, uyarı düzenleme ekranında gösterilir. Ekrandaki kontrol
- * kayıt ve yönlendirmeden önce bitmese de uyarı kaçmaz. Kayıt engellenmez; kontrol hata verirse kayıt
- * yine yapılır, yalnızca uyarı çıkmaz.
+ * Aynı başlık engellenir (T-170 · AC-4.1.1-03, PO kararı 21 Ara): etkin bir seçkide aynı başlık varsa
+ * RPC çağrılmadan başlık alanına "Bu başlıkta bir seçki zaten var" döner. Bu ön kontroldür; okunamazsa ya
+ * da eşzamanlı bir kayıt araya girerse veritabanındaki tekil indeks `23505` / `duplicate_title` döner ve
+ * aynı alan hatasına çevrilir (`selectionFormError`).
  */
 export async function createSelection(
   _prev: CreateSelectionState,
@@ -67,7 +71,9 @@ export async function createSelection(
   if (!validation.ok) return { values, fieldErrors: validation.fieldErrors };
 
   const { title, description, event_date } = validation.data;
-  const sameTitle = await sameTitleExists(title, id);
+  if (await sameTitleExists(title, id)) {
+    return { values, fieldErrors: { title: SELECTION_DUPLICATE_TITLE } };
+  }
   const { data, error } = await (
     await marketplace()
   ).rpc("create_selection", {
@@ -83,12 +89,13 @@ export async function createSelection(
   if (!created) return { values, error: SELECTION_SAVE_FAILED };
 
   revalidatePath("/review/selections");
-  redirect(`${selectionPath(created.id)}${sameTitle ? `?${SAME_TITLE_PARAM}=1` : ""}`);
+  redirect(selectionPath(created.id));
 }
 
 /**
- * Başka bir seçkide aynı başlık var mı? `exceptId` kendisi sayılmaz (aynı id ile tekrar gönderim).
- * Uyarı kaydı engellemediği için okuma hatası `false` sayılır ve sunucu loguna yazılır.
+ * Başka bir etkin seçkide aynı başlık var mı? `exceptId` kendisi sayılmaz (aynı id ile tekrar gönderim ya da
+ * düzenlenen seçki). Ön kontroldür: okuma hatası `false` sayılır ve sunucu loguna yazılır; o durumda
+ * kaydı veritabanındaki tekil indeks durdurur.
  */
 async function sameTitleExists(title: string, exceptId?: string): Promise<boolean> {
   try {
@@ -106,7 +113,9 @@ async function sameTitleExists(title: string, exceptId?: string): Promise<boolea
 }
 
 /**
- * Seçkiyi yeni başlık ve tarihle Taslak olarak kopyalar (T-070 · AC-4.1.7-01…03). Sıra createSelection
+ * Seçkiyi yeni başlık ve tarihle Taslak olarak kopyalar (T-070 · AC-4.1.7-01…03). Başlık penceredeki
+ * öneri olarak kaldıysa (`title_auto`) kopya benzersiz adı veritabanında alır: "X (Kopya)", "X (Kopya 2)"…
+ * (T-170). Elle yazılan başlık etkin bir seçkiyle çakışırsa alan hatası döner (AC-4.1.1-03). Sıra createSelection
  * ile aynıdır: oturum ve Program Ekibi yetkisi (lib/auth) → kimlikler → başlık ve tarih doğrulaması →
  * `copy_selection`. Kaynak her durumda (Arşiv dahil) kabul edilir; yalnız Yayında ürünler sıraları ve
  * notlarıyla gelir, istatistik ve bağlantı kopyalanmaz, kopyaya yeni kısa kod veritabanında üretilir.
@@ -117,7 +126,7 @@ export async function copySelection(
   _prev: CopySelectionState,
   formData: FormData,
 ): Promise<CopySelectionState> {
-  const { id, source_id, values } = readSelectionCopyForm(formData);
+  const { id, source_id, title_auto, values } = readSelectionCopyForm(formData);
 
   if (!(await isProgramTeam())) return { values, error: PROGRAM_TEAM_REQUIRED };
   if (!isUuid(id) || !isUuid(source_id)) return { values, error: INVALID_FORM_ERROR };
@@ -130,12 +139,17 @@ export async function copySelection(
   }
 
   const { title, event_date } = validation.data;
+  // Başlık varsayılan öneriyse boş gider; veritabanı benzersiz "(Kopya N)" adını seçer (T-170).
+  // Elle yazılmış başlık için aynı başlık önce burada aranır, asıl garanti veritabanındadır.
+  if (!title_auto && (await sameTitleExists(title, id))) {
+    return { values, fieldErrors: { title: SELECTION_DUPLICATE_TITLE } };
+  }
   const { data, error } = await (
     await marketplace()
   ).rpc("copy_selection", {
     p_id: id,
     p_source_id: source_id,
-    p_title: title,
+    p_title: title_auto ? "" : title,
     p_event_date: event_date,
   });
 
@@ -163,6 +177,8 @@ export async function copySelection(
  *
  * `p_updated_at` ekranın bildiği son sürümdür, formdan olduğu gibi gider. Fonksiyon arşivde, eski
  * sürümde ya da seçki yoksa `null` döner; sonuç `finishSelectionUpdate` ile ekran durumuna çevrilir.
+ * Başka bir etkin seçkinin başlığı verilirse alan hatası döner (T-170 · AC-4.1.1-03); eşzamanlı yarışta
+ * veritabanı `23505` / `duplicate_title` döner, aynı hataya çevrilir.
  */
 export async function updateSelection(
   _prev: UpdateSelectionState,
@@ -179,6 +195,10 @@ export async function updateSelection(
   if (!validation.ok) return { values, fieldErrors: validation.fieldErrors };
 
   const { title, description, event_date } = validation.data;
+  // T-170 · AC-4.1.1-03: başka bir etkin seçkinin başlığı verilemez (seçkinin kendisi sayılmaz).
+  if (await sameTitleExists(title, id)) {
+    return { values, fieldErrors: { title: SELECTION_DUPLICATE_TITLE } };
+  }
   const { data, error } = await (
     await marketplace()
   ).rpc("update_selection", {
@@ -194,10 +214,10 @@ export async function updateSelection(
 }
 
 /**
- * Aynı başlıkta seçki var mı (AC-4.1.1-03 · uyarı, kaydı engellemez)? Ayrı bir veritabanı fonksiyonu
- * olmadığı için `list_selections` ile başlıkta kısmi eşleşenler (Arşiv dahil, en fazla 100) okunur,
- * tam eşleşme `hasSameTitle` ile uygulamada aranır. Kısmi eşleşme 100'ü aşarsa uyarı kaçabilir
- * (Tech Lead'e soruldu). Okunamazsa uyarı gösterilmez.
+ * Etkin bir seçkide aynı başlık var mı (T-170 · AC-4.1.1-03)? Oluşturma formu yazmaya ara verince sorar ve
+ * hatayı alanın altında erken gösterir. `list_selections` ile başlıkta kısmi eşleşen etkin seçkiler (en
+ * fazla 100) okunur, tam eşleşme `hasSameTitle` ile aranır. Okunamazsa `false`: kaydı yine sunucu ve
+ * veritabanı durdurur.
  */
 export async function checkSameSelectionTitle(title: string): Promise<boolean> {
   if (!(await isProgramTeam())) return false;
@@ -372,16 +392,95 @@ export async function archiveSelection(
 /**
  * Arşivdeki seçkiyi önceki durumuna (Taslak, Yayında ya da Kapalı) geri getirir (T-069 · AC-4.1.6-03).
  * Ürün, sıra, not ve istatistiklere dokunulmaz; işlem geçmişini `unarchive_selection` yazar.
+ *
+ * Başlık çakışması (T-170 · PO kararı 21 Ara): etkin bir seçki aynı başlığı taşıyorsa veritabanı
+ * `23505` / `duplicate_title` döner. Sonuç `title_conflict` taşır: ekran pencere açar, sunucuda hesaplanan
+ * önerilen ad ("X (2)", o da doluysa "X (3)"…) alana dolu gelir. `title` verilirse ad değişikliği ve geri
+ * getirme veritabanında tek işlemde yapılır; yeni ad geçersizse ya da o da çakışırsa `field_error` döner.
+ * Öneri yalnız kolaylıktır; asıl garanti veritabanındaki tekil indekstir.
  */
 export async function unarchiveSelection(
   selectionId: string,
   updatedAt: string,
-): Promise<SelectionStatusActionResult> {
-  const result = await runProductAction("unarchive_selection", selectionId, updatedAt, [], (db) =>
-    db.rpc("unarchive_selection", { p_id: selectionId, p_updated_at: updatedAt }),
-  );
-  if (result.ok) revalidatePath("/review/selections");
-  return result;
+  title?: string,
+): Promise<UnarchiveSelectionResult> {
+  if (!(await isProgramTeam())) return { ok: false, error: PROGRAM_TEAM_REQUIRED };
+  if (!isUuid(selectionId) || !isTimestamp(updatedAt))
+    return { ok: false, error: INVALID_FORM_ERROR };
+
+  let newTitle: string | undefined;
+  if (title !== undefined) {
+    const validation = validateSelectionTitle(title);
+    if (!validation.ok) {
+      return {
+        ok: false,
+        error: SELECTION_UNARCHIVE_TITLE_CONFLICT,
+        title_conflict: { suggested_title: title, field_error: validation.error },
+      };
+    }
+    newTitle = validation.title;
+  }
+
+  const supabase = await createClient();
+  const { data, error } = await unarchiveSelectionRpc(supabase, {
+    p_id: selectionId,
+    p_updated_at: updatedAt,
+    ...(newTitle !== undefined ? { p_title: newTitle } : {}),
+  });
+
+  if (error) {
+    if (error.code === "23505" && error.hint === "duplicate_title") {
+      return {
+        ok: false,
+        error: SELECTION_UNARCHIVE_TITLE_CONFLICT,
+        title_conflict: {
+          suggested_title: await suggestUnarchiveTitle(selectionId, newTitle),
+          ...(newTitle !== undefined ? { field_error: SELECTION_DUPLICATE_TITLE } : {}),
+        },
+      };
+    }
+    if (newTitle !== undefined && error.code === "22023" && error.hint === "title_length") {
+      return {
+        ok: false,
+        error: SELECTION_UNARCHIVE_TITLE_CONFLICT,
+        title_conflict: {
+          suggested_title: newTitle,
+          field_error: selectionErrorMessage("unarchive_selection", error),
+        },
+      };
+    }
+    return { ok: false, error: selectionErrorMessage("unarchive_selection", error) };
+  }
+  if (data === null) return { ok: false, stale: true, error: SELECTION_STALE_ERROR };
+
+  revalidatePath(selectionPath(selectionId));
+  revalidatePath("/review/selections");
+  return { ok: true, updated_at: data };
+}
+
+/**
+ * Geri getirmede önerilen ad: seçkinin başlığı (ya da pencerede çakışan ad) kök alınır, etkin seçkilerde
+ * boş olan ilk "(N)" eklenir (`titles.ts · suggestFreeTitle`). Okuma hatasında yine "(2)" önerilir;
+ * seçilen ad veritabanında yeniden denetlenir.
+ */
+async function suggestUnarchiveTitle(selectionId: string, attempted?: string): Promise<string> {
+  let base = attempted;
+  if (base === undefined) {
+    const { data, error } = await (await marketplace()).rpc("get_selection", { p_id: selectionId });
+    if (error) console.error("[selection] get_selection:", error.code, error.message);
+    base = data?.[0]?.title ?? "";
+  }
+  // Başlık okunamadıysa öneri boş gelir; kullanıcı adı kendisi yazar.
+  if (!base.trim()) return "";
+  try {
+    // Kök üzerinden aranır: "X (2)" çakıştıysa "X", "X (2)", "X (3)"… birlikte okunur.
+    const found = await find_selection_titles(titleRoot(base));
+    return suggestFreeTitle(base, found.ok ? found.data.map((row) => row.title) : []);
+  } catch (error) {
+    unstable_rethrow(error);
+    console.error("[selection] geri getirme ad önerisi:", error);
+    return suggestFreeTitle(base, []);
+  }
 }
 
 /**

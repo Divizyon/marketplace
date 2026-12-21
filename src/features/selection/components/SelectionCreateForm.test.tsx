@@ -2,11 +2,12 @@ import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  SELECTION_DUPLICATE_TITLE,
   SELECTION_NETWORK_ERROR,
   SELECTION_SAVE_FAILED,
   type CreateSelectionState,
 } from "../types";
-import { PAST_EVENT_DATE_WARNING, SAME_TITLE_WARNING } from "../warnings";
+import { PAST_EVENT_DATE_WARNING } from "../warnings";
 import { SelectionCreateForm } from "./SelectionCreateForm";
 
 const createSelection =
@@ -98,28 +99,53 @@ describe("SelectionCreateForm · bağlantı yokken (AC-4.1.1-05 · TS-F4.1-008)"
   });
 });
 
-describe("SelectionCreateForm · aynı başlık kontrolü (AC-4.1.1-03 · TS-F4.1-005)", () => {
-  it("başlık alanından çıkmadan, yazmaya ara verince kontrol edilir ve uyarı görünür", async () => {
+describe("SelectionCreateForm · aynı başlık engellenir (T-170 · AC-4.1.1-03)", () => {
+  it("başlık alanından çıkmadan, yazmaya ara verince kontrol edilir ve hata alanın altında görünür", async () => {
     checkSameSelectionTitle.mockResolvedValue(true);
     const ui = setup();
     await ui.user.type(ui.title(), "QA Seçki Aynı Başlık");
 
-    expect(await screen.findByText(SAME_TITLE_WARNING)).toBeInTheDocument();
+    expect(await screen.findByText(SELECTION_DUPLICATE_TITLE)).toBeInTheDocument();
     expect(ui.title()).toHaveFocus();
     expect(checkSameSelectionTitle).toHaveBeenCalledExactlyOnceWith("QA Seçki Aynı Başlık");
   });
 
-  it("kontrol hata verirse uyarı çıkmaz ve alandan çıkınca yeniden sorulur", async () => {
+  it("kontrol hata verirse hata çıkmaz ve alandan çıkınca yeniden sorulur", async () => {
     checkSameSelectionTitle.mockRejectedValueOnce(new TypeError("Failed to fetch"));
     checkSameSelectionTitle.mockResolvedValueOnce(true);
     const ui = setup();
     await ui.user.type(ui.title(), "Demo Günü");
     await waitFor(() => expect(checkSameSelectionTitle).toHaveBeenCalledTimes(1));
-    expect(screen.queryByText(SAME_TITLE_WARNING)).not.toBeInTheDocument();
+    expect(screen.queryByText(SELECTION_DUPLICATE_TITLE)).not.toBeInTheDocument();
 
     await ui.user.click(ui.description());
-    expect(await screen.findByText(SAME_TITLE_WARNING)).toBeInTheDocument();
+    expect(await screen.findByText(SELECTION_DUPLICATE_TITLE)).toBeInTheDocument();
     expect(checkSameSelectionTitle).toHaveBeenCalledTimes(2);
+  });
+
+  it("aynı başlık bilinirken gönderim yapılmaz, başlık alanına odaklanılır", async () => {
+    checkSameSelectionTitle.mockResolvedValue(true);
+    const ui = setup();
+    await ui.user.type(ui.title(), "Demo Günü");
+    await ui.user.type(ui.date(), "2999-01-01");
+    expect(await screen.findByText(SELECTION_DUPLICATE_TITLE)).toBeInTheDocument();
+
+    await ui.user.click(ui.submit());
+    expect(createSelection).not.toHaveBeenCalled();
+    expect(ui.title()).toHaveFocus();
+  });
+
+  it("sunucu aynı başlık dönerse hata alanın altında gösterilir", async () => {
+    createSelection.mockResolvedValue({
+      values: { title: "Demo Günü", description: "", event_date: "2999-01-01" },
+      fieldErrors: { title: SELECTION_DUPLICATE_TITLE },
+    });
+    const ui = setup();
+    await ui.user.type(ui.title(), "Demo Günü");
+    await ui.user.type(ui.date(), "2999-01-01");
+    await ui.user.click(ui.submit());
+
+    expect(await screen.findByText(SELECTION_DUPLICATE_TITLE)).toBeInTheDocument();
   });
 });
 
@@ -179,7 +205,7 @@ describe("SelectionCreateForm", () => {
     expect(fd.get("event_date")).toBe("2020-05-01");
   });
 
-  it("aynı başlık başlık alanından çıkınca kontrol edilir; uyarı gönderimi engellemez, başlık değişince kalkar (AC-4.1.1-03 · TS-F4.1-006)", async () => {
+  it("aynı başlık başlık alanından çıkınca kontrol edilir; hata alanın altında görünür, başlık değişince kalkar (T-170 · AC-4.1.1-03)", async () => {
     checkSameSelectionTitle.mockResolvedValue(true);
     const { user, title, description } = setup();
 
@@ -187,12 +213,12 @@ describe("SelectionCreateForm", () => {
     expect(checkSameSelectionTitle).not.toHaveBeenCalled();
     await user.click(description());
 
-    expect(await screen.findByText(SAME_TITLE_WARNING)).toBeInTheDocument();
+    expect(await screen.findByText(SELECTION_DUPLICATE_TITLE)).toBeInTheDocument();
     expect(checkSameSelectionTitle).toHaveBeenCalledTimes(1);
     expect(checkSameSelectionTitle).toHaveBeenCalledWith("Demo Günü");
 
     await user.type(title(), " 2");
-    expect(screen.queryByText(SAME_TITLE_WARNING)).not.toBeInTheDocument();
+    expect(screen.queryByText(SELECTION_DUPLICATE_TITLE)).not.toBeInTheDocument();
   });
 
   it("gelecek tarihte uyarı göstermez", async () => {
