@@ -10,6 +10,7 @@ import badge from "@/shared/ui/badge.module.css";
 import ui from "@/shared/ui/layout.module.css";
 import segmented from "@/shared/ui/segmented.module.css";
 import table from "@/shared/ui/table.module.css";
+import { showMoreLabel } from "@/shared/ui/ShowMore";
 import { MAX_BULK_ASSIGN_PRODUCTS } from "../schemas";
 import {
   MATURITY_REQUIRES_PASSIVE_TEAM,
@@ -27,7 +28,20 @@ import styles from "./MissingInfoManager.module.css";
 type MissingInfoManagerProps = {
   data: MissingInfoListResult;
   activeField: MissingFieldKind | null;
+  /** Adresteki doğrulanmış arama metni; tür bağlantılarında korunur. */
+  q?: string;
 };
+
+/** İlk görünen satır sayısı; kalanı "Diğer (N)" ile açılır. */
+const INITIAL_ROWS = 5;
+
+/** Tür filtresi ve arama birlikte adreste durur. */
+export function missingInfoHref({ field, q }: { field?: MissingFieldKind | null; q?: string }) {
+  const params = new URLSearchParams();
+  if (field) params.set("field", field);
+  if (q) params.set("q", q);
+  return `/review/missing-info${params.size ? `?${params}` : ""}`;
+}
 
 type AssignmentReport = {
   tone: NoticeTone;
@@ -79,24 +93,32 @@ function buildAssignmentReport(
  * Tür filtresi (segment kontrolü), toplam sayı, satır seçimi (en fazla 200),
  * tekli/toplu atama ve ürün bazlı sonuç mesajlarını yönetir.
  */
-export function MissingInfoManager({ data, activeField }: MissingInfoManagerProps) {
+export function MissingInfoManager({ data, activeField, q = "" }: MissingInfoManagerProps) {
   const router = useRouter();
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [report, setReport] = useState<AssignmentReport | null>(null);
   const selectAllRef = useRef<HTMLInputElement>(null);
 
-  const visibleIdSet = useMemo(() => new Set(data.items.map((item) => item.id)), [data.items]);
+  const [expanded, setExpanded] = useState(false);
+  // Toplu seçim yalnız ekranda görünen satırları kapsar: gizli satır seçilemez, "Tümünü seç" onları saymaz.
+  const shownItems = useMemo(
+    () => (expanded ? data.items : data.items.slice(0, INITIAL_ROWS)),
+    [data.items, expanded],
+  );
+  const hiddenCount = data.items.length - shownItems.length;
+
+  const visibleIdSet = useMemo(() => new Set(shownItems.map((item) => item.id)), [shownItems]);
   const visibleSelectedIds = useMemo(
     () => selectedIds.filter((id) => visibleIdSet.has(id)),
     [selectedIds, visibleIdSet],
   );
   const selectedIdSet = useMemo(() => new Set(visibleSelectedIds), [visibleSelectedIds]);
   const selectedProducts = useMemo(
-    () => data.items.filter((item) => selectedIdSet.has(item.id)),
-    [data.items, selectedIdSet],
+    () => shownItems.filter((item) => selectedIdSet.has(item.id)),
+    [shownItems, selectedIdSet],
   );
 
-  const allSelected = data.items.length > 0 && visibleSelectedIds.length === data.items.length;
+  const allSelected = shownItems.length > 0 && visibleSelectedIds.length === shownItems.length;
   const someSelected = visibleSelectedIds.length > 0 && !allSelected;
   const exceedsLimit = visibleSelectedIds.length > MAX_BULK_ASSIGN_PRODUCTS;
 
@@ -111,7 +133,7 @@ export function MissingInfoManager({ data, activeField }: MissingInfoManagerProp
       setSelectedIds([]);
       return;
     }
-    setSelectedIds(data.items.map((item) => item.id));
+    setSelectedIds(shownItems.map((item) => item.id));
   }
 
   function toggleRow(productId: string) {
@@ -138,7 +160,7 @@ export function MissingInfoManager({ data, activeField }: MissingInfoManagerProp
       <div className={styles.toolbar}>
         <nav aria-label="Eksik bilgi türü filtresi" className={segmented.segmented}>
           <Link
-            href="/review/missing-info"
+            href={missingInfoHref({ q })}
             className={`${segmented.option} ${styles.segment_link}`}
             aria-current={activeField === null ? "page" : undefined}
           >
@@ -147,7 +169,7 @@ export function MissingInfoManager({ data, activeField }: MissingInfoManagerProp
           {MISSING_FIELD_KINDS.map((kind) => (
             <Link
               key={kind}
-              href={`/review/missing-info?field=${kind}`}
+              href={missingInfoHref({ field: kind, q })}
               className={`${segmented.option} ${styles.segment_link}`}
               aria-current={activeField === kind ? "page" : undefined}
             >
@@ -187,14 +209,16 @@ export function MissingInfoManager({ data, activeField }: MissingInfoManagerProp
       {data.items.length === 0 ? (
         <div className={ui.stack_tight}>
           <p className={ui.muted}>
-            {activeField === null
-              ? "Eksik bilgisi olan ürün yok."
-              : "Bu türde eksik bilgisi olan ürün yok."}
+            {q
+              ? `“${q}” için sonuç bulunamadı.`
+              : activeField === null
+                ? "Eksik bilgisi olan ürün yok."
+                : "Bu türde eksik bilgisi olan ürün yok."}
           </p>
-          {activeField !== null ? (
+          {activeField !== null || q ? (
             <div>
               <Link href="/review/missing-info" className={buttonClass({ variant: "text" })}>
-                Filtreyi temizle
+                {q ? "Aramayı temizle" : "Filtreyi temizle"}
               </Link>
             </div>
           ) : null}
@@ -208,6 +232,12 @@ export function MissingInfoManager({ data, activeField }: MissingInfoManagerProp
                   ? `${visibleSelectedIds.length} ürün seçildi`
                   : "Toplu atama için satır seç"}
               </span>
+              {hiddenCount > 0 ? (
+                <span className={`${ui.small} ${ui.muted}`}>
+                  Tümünü seç yalnız görünen {shownItems.length} satırı kapsar; {hiddenCount} satır
+                  gizli.
+                </span>
+              ) : null}
               {visibleSelectedIds.length > 0 ? (
                 <Button variant="text" onClick={() => setSelectedIds([])}>
                   Seçimi temizle
@@ -252,7 +282,7 @@ export function MissingInfoManager({ data, activeField }: MissingInfoManagerProp
                 </tr>
               </thead>
               <tbody>
-                {data.items.map((item) => {
+                {shownItems.map((item) => {
                   const productName = item.name?.trim() || "İsimsiz ürün";
                   return (
                     <tr key={item.id}>
@@ -341,6 +371,17 @@ export function MissingInfoManager({ data, activeField }: MissingInfoManagerProp
               </tbody>
             </table>
           </div>
+          {hiddenCount > 0 ? (
+            <div className={styles.more}>
+              <Button
+                variant="secondary"
+                onClick={() => setExpanded(true)}
+                aria-label={`${hiddenCount} ürün daha göster`}
+              >
+                {showMoreLabel(hiddenCount)}
+              </Button>
+            </div>
+          ) : null}
         </>
       )}
     </div>

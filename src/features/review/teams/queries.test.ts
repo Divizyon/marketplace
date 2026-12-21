@@ -6,10 +6,15 @@ const listPeriods = vi.fn();
 const listTeamPeriodLinks = vi.fn();
 const teamsResult = vi.fn();
 const productsResult = vi.fn();
+const orFilter = vi.fn();
 
 function queryResult(table: string) {
   const result = table === "teams" ? teamsResult : productsResult;
   const query = {
+    or: (filter: string) => {
+      orFilter(filter);
+      return query;
+    },
     order: () => query,
     range: () => result(),
   };
@@ -91,5 +96,16 @@ describe("listReviewTeams (T-089)", () => {
     expect(deleted_only?.periods).toEqual([{ id: "p-1", name: "2024 Güz" }]);
     expect(empty?.product_count).toBe(0);
     expect(empty?.has_any_products).toBe(false);
+  });
+
+  it("arama (CU-z8r3fee69f): q yokken süzgeç yok; q ekip adına Türkçe uyumlu imatch olarak gider", async () => {
+    teamsResult.mockResolvedValue({ data: [], error: null });
+    productsResult.mockResolvedValue({ data: [], error: null });
+
+    await listReviewTeams();
+    expect(orFilter).not.toHaveBeenCalled();
+
+    await listReviewTeams("İzmir");
+    expect(orFilter).toHaveBeenCalledExactlyOnceWith('name.imatch."[iIıİ]zm[iIıİ]r"');
   });
 });

@@ -1,4 +1,5 @@
 import { MATURITY_LABELS, type Maturity } from "@/shared/product-status";
+import { parseSearch } from "@/shared/ui/list-search";
 import {
   MISSING_FIELD_KINDS,
   AT_LEAST_ONE_FIELD_ERROR,
@@ -33,11 +34,13 @@ function isMaturity(value: string): value is Maturity {
 }
 
 export function parseMissingInfoFilter(
-  raw?: { field?: unknown } | null,
+  raw?: { field?: unknown; q?: unknown } | null,
 ): MissingInfoFilter {
-  if (!raw || typeof raw.field !== "string") return { field: null };
+  const q = typeof raw?.q === "string" ? parseSearch(raw.q) : "";
+  const search = q ? { q } : {};
+  if (!raw || typeof raw.field !== "string") return { field: null, ...search };
   const normalized = raw.field.trim().toLowerCase();
-  return { field: isMissingFieldKind(normalized) ? normalized : null };
+  return { field: isMissingFieldKind(normalized) ? normalized : null, ...search };
 }
 
 function parseOptionalUuid(

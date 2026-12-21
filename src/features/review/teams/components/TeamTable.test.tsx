@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PeriodOption } from "@/shared/periods/types";
 import type { ReviewTeam } from "../types";
@@ -78,5 +79,20 @@ describe("TeamTable (T-089)", () => {
     expect(screen.getAllByText("Ürünü olduğu için silinemez")).toHaveLength(2);
     expect(screen.getAllByRole("button", { name: "Sil" })).toHaveLength(1);
     expect(screen.getAllByRole("button", { name: "Düzenle" })).toHaveLength(3);
+  });
+});
+
+describe("TeamTable · Diğer (CU-z8r3fee69f)", () => {
+  const many = Array.from({ length: 8 }, (_, index) => ({
+    ...TEAMS[0]!,
+    id: `t-many-${index}`,
+    name: `Ekip ${index + 1}`,
+  }));
+
+  it("ilk 5 ekibi gösterir, kalanı Diğer (3) ile açar", async () => {
+    render(<TeamTable teams={many} periods={PERIODS} />);
+    expect(screen.getAllByRole("rowheader")).toHaveLength(5);
+    await userEvent.click(screen.getByRole("button", { name: "3 ekip daha göster" }));
+    expect(screen.getAllByRole("rowheader")).toHaveLength(8);
   });
 });

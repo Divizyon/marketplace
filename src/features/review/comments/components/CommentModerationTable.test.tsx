@@ -83,3 +83,25 @@ describe("CommentModerationTable (T-154)", () => {
     expect(await within(row).findByRole("alert")).toHaveTextContent("Yorum onaylama yetkin yok.");
   });
 });
+
+describe("CommentModerationTable · Diğer (CU-z8r3fee69f)", () => {
+  const many = Array.from({ length: 6 }, (_, index) => ({
+    ...COMMENT,
+    id: `00000000-0000-4000-8000-0000000001${index}0`,
+    productName: `Ürün ${index + 1}`,
+  }));
+
+  it("ilk 5 yorumu gösterir; gizlenen satır Diğer (1) ile açılır, işlemler açılınca da çalışır", async () => {
+    reviewProductComment.mockResolvedValue({ ok: true });
+    const user = userEvent.setup();
+    render(<CommentModerationTable comments={many} />);
+
+    expect(screen.getAllByRole("button", { name: "Onayla" })).toHaveLength(5);
+    await user.click(screen.getByRole("button", { name: "1 yorum daha göster" }));
+    const approve = screen.getAllByRole("button", { name: "Onayla" });
+    expect(approve).toHaveLength(6);
+
+    await user.click(approve[5]!);
+    expect(reviewProductComment).toHaveBeenCalledWith(many[5]!.id, "approved", undefined);
+  });
+});
