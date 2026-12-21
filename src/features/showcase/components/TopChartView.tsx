@@ -4,6 +4,7 @@ import { CHARTS, type Catalog, type ChartKey, rankChart } from "../catalog";
 import { withPublishedDate } from "../group-by-month";
 import { LikedPodium } from "./LikedPodium";
 import { NewReleasesTimeline } from "./NewReleasesTimeline";
+import { viewed_podium as ViewedPodium } from "./viewed_podium";
 import { TopChart } from "./TopChart";
 import { chartHref } from "../top-chart-href";
 import { TopChartControls } from "./TopChartControls";
@@ -70,6 +71,13 @@ export function TopChartView({
             <LikedPodium products={ranked.slice(0, 3)} covers={covers} />
             {ranked.length > 3 ? (
               <TopChart products={ranked.slice(3)} chart={chart} covers={covers} offset={3} />
+            ) : null}
+          </>
+        ) : chart === "bakilan" ? (
+          <>
+            <ViewedPodium products={ranked.slice(0, 5)} covers={covers} />
+            {ranked.length > 5 ? (
+              <TopChart products={ranked.slice(5, 11)} chart={chart} covers={covers} offset={5} />
             ) : null}
           </>
         ) : chart === "yeni" ? (

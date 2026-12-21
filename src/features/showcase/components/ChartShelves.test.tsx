@@ -11,6 +11,9 @@ vi.mock("@/shared/units/server", () => ({
 }));
 vi.mock("../likes", () => ({ listLikeCounts: vi.fn() }));
 
+vi.mock("./TopChartControls", () => ({ TopChartControls: () => null }));
+
+const { TopChartView } = await import("./TopChartView");
 const { ChartShelf } = await import("./ChartShelves");
 type CatalogProduct = import("../catalog").CatalogProduct;
 
@@ -42,6 +45,79 @@ function shelf(chart: Parameters<typeof ChartShelf>[0]["chart"]) {
   render(<ChartShelf chart={chart} products={products} covers={covers} />);
   return screen.getByRole("region");
 }
+
+describe("TopChartView", () => {
+  it.each([1, 3, 4, 5])("%i ürün için yalnızca podyumu ve kapak yedeklerini çizer", (count) => {
+    const items = Array.from({ length: count }, (_, i) => product(`Deneme${i}`));
+    render(
+      <TopChartView
+        chart="bakilan"
+        catalog={{ products: items, categories: [], periods: [] }}
+        covers={covers}
+      />,
+    );
+    const podium = screen.getByRole("list");
+    expect(podium).toHaveAccessibleName(`En çok bakılan ilk ${count} ürün`);
+    expect(within(podium).getAllByRole("link")).toHaveLength(count);
+    expect(within(podium).getAllByText("D")).toHaveLength(count);
+  });
+
+  it("bakılanlarda podyumun altında yalnızca 6–11. sıraları gösterir", () => {
+    const items = Array.from({ length: 20 }, (_, i) => ({
+      ...product(`Test${i + 1}`),
+      views30d: 20 - i,
+    }));
+    render(
+      <TopChartView
+        chart="bakilan"
+        catalog={{ products: items, categories: [], periods: [] }}
+        covers={covers}
+      />,
+    );
+
+    const [, list] = screen.getAllByRole("list");
+    const links = within(list).getAllByRole("link");
+    expect(links).toHaveLength(6);
+    links.forEach((link, i) => {
+      expect(link).toHaveAccessibleName(`${i + 6}. Test${i + 6} ürününü incele`);
+    });
+  });
+
+  it("bakılanlarda ilk beşi podyumda gösterir, altıncı sıradan itibaren göz ikonuyla görüntülenme gösterir", () => {
+    const items = Array.from({ length: 7 }, (_, i) => ({
+      ...product(`Test${i}`),
+      views30d: 1233 + i,
+      likes: 9,
+    }));
+    render(
+      <TopChartView
+        chart="bakilan"
+        catalog={{ products: items, categories: [], periods: [] }}
+        covers={covers}
+      />,
+    );
+
+    const [podium, list] = screen.getAllByRole("list");
+    expect(podium).toHaveAccessibleName("En çok bakılan ilk 5 ürün");
+    expect(within(podium).getAllByRole("link")).toHaveLength(5);
+    const first = within(podium).getByRole("link", { name: /1\. Test6.*1\.239 görüntülenme/ });
+    expect(first).toHaveAttribute("href", "/showcase/test6");
+    expect(within(first).getByText("Web")).toBeInTheDocument();
+    expect(
+      within(first).getByText("1.239 görüntülenme").querySelector("svg.lucide-eye"),
+    ).toBeInTheDocument();
+    expect(list).toHaveAttribute("start", "6");
+    expect(within(list).getAllByRole("link")).toHaveLength(2);
+    const sixth = screen.getByRole("link", { name: "6. Test1 ürününü incele" });
+    expect(sixth).toHaveAttribute("href", "/showcase/test1");
+    expect(within(sixth).getByText("Web")).toBeInTheDocument();
+    expect(within(sixth).getByText("İncele")).toBeInTheDocument();
+    const metric = within(sixth).getByText("1.234 görüntülenme");
+    expect(metric.querySelector("svg.lucide-eye")).toHaveAttribute("aria-hidden", "true");
+    expect(screen.getByText("1.233 görüntülenme")).toBeInTheDocument();
+    expect(screen.queryByText(/9 beğeni/)).not.toBeInTheDocument();
+  });
+});
 
 describe("ChartShelf", () => {
   it("başlık bağlantısı listeye gider", () => {
