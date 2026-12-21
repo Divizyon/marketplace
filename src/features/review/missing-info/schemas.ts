@@ -1,10 +1,9 @@
 import { MATURITY_LABELS, type Maturity } from "@/shared/product-status";
 import { parseSearch } from "@/shared/ui/list-search";
+import { parseMissingInfoField } from "@/shared/product-rules/missing-info";
 import {
-  MISSING_FIELD_KINDS,
   AT_LEAST_ONE_FIELD_ERROR,
   type FillMissingInfoFieldErrors,
-  type MissingFieldKind,
   type MissingInfoFilter,
 } from "./types";
 
@@ -25,22 +24,17 @@ export type ParseFillMissingInfoResult =
   | { ok: true; data: FillMissingInfoInput }
   | { ok: false; error: string; fieldErrors?: FillMissingInfoFieldErrors };
 
-function isMissingFieldKind(value: string): value is MissingFieldKind {
-  return (MISSING_FIELD_KINDS as readonly string[]).includes(value);
-}
-
 function isMaturity(value: string): value is Maturity {
   return Object.hasOwn(MATURITY_LABELS, value);
 }
 
+/** `?field=` ortak ayrıştırıcıdan geçer (T-172): geçersiz ya da boş değer "Tümü" (`null`). */
 export function parseMissingInfoFilter(
   raw?: { field?: unknown; q?: unknown } | null,
 ): MissingInfoFilter {
   const q = typeof raw?.q === "string" ? parseSearch(raw.q) : "";
   const search = q ? { q } : {};
-  if (!raw || typeof raw.field !== "string") return { field: null, ...search };
-  const normalized = raw.field.trim().toLowerCase();
-  return { field: isMissingFieldKind(normalized) ? normalized : null, ...search };
+  return { field: parseMissingInfoField(raw?.field), ...search };
 }
 
 function parseOptionalUuid(

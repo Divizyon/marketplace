@@ -4,10 +4,7 @@ import { list_collections } from "@/features/collection/list-queries";
 import { list_selection_page } from "@/features/selection/queries";
 import { parseSelectionListQuery } from "@/features/selection/list";
 import { listPendingComments } from "@/features/review/comments/rpc";
-import {
-  listProductsWithMissingInfo,
-  missing_info_filter,
-} from "@/features/review/missing-info/queries";
+import { listProductsWithMissingInfo } from "@/features/review/missing-info/queries";
 import {
   listPastProductDrafts,
   listManagedProducts,
@@ -37,6 +34,7 @@ function setup(failed = "", selection_total = 1) {
     period_id: "p",
     maturity: "demo",
     source: "other",
+    description: "a".repeat(300),
     sprint_id: null,
     is_deleted: false,
     product_revisions: [],
@@ -55,6 +53,11 @@ function setup(failed = "", selection_total = 1) {
       { ...base, id: "case", status: "archived", source: "sprint_case", team_id: "b" },
       { ...base, id: "deleted", status: "published", is_deleted: true, team_id: null },
     ],
+    product_images: ["new", "past", "case"].map((product_id) => ({
+      id: product_id,
+      product_id,
+      kind: "cover",
+    })),
     product_revisions: [
       { id: "r", product_id: "live", status: "pending" },
       { id: "removed", product_id: "deleted", status: "pending" },
@@ -117,17 +120,6 @@ function setup(failed = "", selection_total = 1) {
         data = data.filter((r) => !values.slice(1, -1).split(",").includes(String(r[field])));
         return this;
       },
-      or(filter: string) {
-        expect(filter).toBe(missing_info_filter);
-        data = data.filter(
-          (r) =>
-            r.team_id === null ||
-            r.period_id === null ||
-            r.maturity === null ||
-            (r.source === "sprint_case" && r.sprint_id === null),
-        );
-        return this;
-      },
     };
   }
   const rpc = vi.fn((name: string, args?: { p_offset: number; p_limit: number }) =>
@@ -153,7 +145,8 @@ describe("Program Ekibi sekme sayıları", () => {
     const missing = unwrap(await listProductsWithMissingInfo()).items;
     expect(teams).toHaveLength(3);
     expect(published).toHaveLength(1);
-    expect(missing.map((row) => row.id)).toEqual(["new", "past", "case"]);
+    expect(missing.map((row) => row.id)).toEqual(["live", "new", "past", "case"]);
+    expect(missing[0]).toMatchObject({ missing_cover: true, can_assign: false });
     expect(await counts.teams).toBe(teams.length);
     expect(await counts.published).toBe(published.length);
     expect(await counts.missing).toBe(missing.length);
