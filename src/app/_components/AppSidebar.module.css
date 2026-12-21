@@ -53,8 +53,14 @@
 @media (hover: hover) and (pointer: fine) {
   .toggle:hover {
     background: var(--color-pressed);
-    color: var(--color-text);
+    color: var(--color-accent-text);
   }
+  .toggle:hover .toggleIcon svg {
+    transform: translateX(-2px);
+  }
+}
+.toggle:focus-visible {
+  color: var(--color-accent-text);
 }
 .toggle:active {
   transform: scale(0.97);
@@ -227,5 +233,30 @@
   .sidebar {
     background: var(--color-bg) !important;
     backdrop-filter: none;
+  }
+}
+
+/* Toggle: dönen chevron animasyonu */
+.toggleIcon {
+  display: inline-flex;
+  transition: transform var(--duration-base) var(--ease);
+}
+
+:global(html[data-sidebar="collapsed"]) .toggleIcon {
+  transform: rotate(180deg);
+}
+
+.toggleIcon svg {
+  transition: transform var(--duration-fast) var(--ease);
+}
+
+.toggle:focus-visible .toggleIcon svg {
+  transform: translateX(-2px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toggleIcon,
+  .toggleIcon svg {
+    transition: none;
   }
 }
