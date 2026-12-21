@@ -2,7 +2,6 @@ import Link from "next/link";
 import { formatDate } from "@/shared/format";
 import { MATURITY_LABELS, PRODUCT_STATUS_LABELS } from "@/shared/product-status";
 import badge from "@/shared/ui/badge.module.css";
-import { ShowMore } from "@/shared/ui/ShowMore";
 import table from "@/shared/ui/table.module.css";
 import { getReviewItemHref } from "../queue";
 import type { ReviewQueueItem } from "../queue-types";
@@ -37,44 +36,40 @@ export function ReviewQueueTable({ items }: ReviewQueueTableProps) {
           </tr>
         </thead>
         <tbody>
-          <ShowMore as="tr" colSpan={7} noun="başvuru">
-            {items.map((item) => (
-              <tr key={item.key}>
-                <td>
-                  <Link href={getReviewItemHref(item)} className={styles.name}>
-                    {item.name}
-                  </Link>
-                </td>
-                <td>{item.ownerName ?? "—"}</td>
-                <td className={styles.nowrap}>
-                  <time dateTime={item.submittedAt}>{formatDate(item.submittedAt)}</time>
-                </td>
-                <td>
-                  {item.maturity ? (
-                    <span className={badge.badge}>{MATURITY_LABELS[item.maturity]}</span>
-                  ) : (
-                    "—"
-                  )}
-                </td>
-                <td>{item.sourceLabel ?? "—"}</td>
-                <td>{item.sprintLabel ?? "—"}</td>
-                <td>
-                  <div className={badge.badges}>
-                    <span className={badge.badge}>{PRODUCT_STATUS_LABELS[item.productStatus]}</span>
-                    {item.isResubmission ? (
-                      <span className={`${badge.badge} ${badge.accent}`}>Yeniden gönderim</span>
-                    ) : null}
-                    {item.kind === "revision" ? (
-                      <span className={`${badge.badge} ${badge.accent}`}>
-                        Güncelleme incelemede
-                      </span>
-                    ) : null}
-                    {item.isOwnTeam ? <OwnTeamBadge /> : null}
-                  </div>
-                </td>
-              </tr>
-            ))}
-          </ShowMore>
+          {items.map((item) => (
+            <tr key={item.key}>
+              <td>
+                <Link href={getReviewItemHref(item)} className={styles.name}>
+                  {item.name}
+                </Link>
+              </td>
+              <td>{item.ownerName ?? "—"}</td>
+              <td className={styles.nowrap}>
+                <time dateTime={item.submittedAt}>{formatDate(item.submittedAt)}</time>
+              </td>
+              <td>
+                {item.maturity ? (
+                  <span className={badge.badge}>{MATURITY_LABELS[item.maturity]}</span>
+                ) : (
+                  "—"
+                )}
+              </td>
+              <td>{item.sourceLabel ?? "—"}</td>
+              <td>{item.sprintLabel ?? "—"}</td>
+              <td>
+                <div className={badge.badges}>
+                  <span className={badge.badge}>{PRODUCT_STATUS_LABELS[item.productStatus]}</span>
+                  {item.isResubmission ? (
+                    <span className={`${badge.badge} ${badge.accent}`}>Yeniden gönderim</span>
+                  ) : null}
+                  {item.kind === "revision" ? (
+                    <span className={`${badge.badge} ${badge.accent}`}>Güncelleme incelemede</span>
+                  ) : null}
+                  {item.isOwnTeam ? <OwnTeamBadge /> : null}
+                </div>
+              </td>
+            </tr>
+          ))}
         </tbody>
       </table>
     </div>

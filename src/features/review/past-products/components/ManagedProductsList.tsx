@@ -2,7 +2,6 @@ import Link from "next/link";
 import { PRODUCT_STATUS_LABELS } from "@/shared/product-status";
 import { buttonClass } from "@/shared/ui/Button";
 import badge from "@/shared/ui/badge.module.css";
-import { ShowMore } from "@/shared/ui/ShowMore";
 import table from "@/shared/ui/table.module.css";
 import type { ManagedProductRow } from "../types";
 import styles from "./PastDraftsTable.module.css";
@@ -13,8 +12,8 @@ import styles from "./PastDraftsTable.module.css";
  */
 export function ManagedProductsList({ products }: { products: ManagedProductRow[] }) {
   return (
-    <div className={table.wrap}>
-      <table className={table.table}>
+    <div className={`${table.wrap} ${styles.scroll}`}>
+      <table className={`${table.table} ${styles.cards}`}>
         <caption className="visually_hidden">Yönettiğim Ürünler</caption>
         <thead>
           <tr>
@@ -28,57 +27,62 @@ export function ManagedProductsList({ products }: { products: ManagedProductRow[
           </tr>
         </thead>
         <tbody>
-          <ShowMore as="tr" colSpan={5} noun="ürün">
-            {products.map((product) => (
-              <tr key={`${product.id}:${product.updated_at}`}>
-                <th scope="row" className={styles.name}>
-                  <span>{product.name}</span>
-                </th>
-                <td>
-                  <span
-                    className={
-                      product.status === "published"
-                        ? `${badge.badge} ${badge.accent}`
-                        : product.status === "unpublished"
-                          ? `${badge.badge} ${badge.danger}`
-                          : badge.badge
-                    }
-                  >
-                    {PRODUCT_STATUS_LABELS[product.status]}
+          {products.map((product) => (
+            <tr key={`${product.id}:${product.updated_at}`}>
+              <th scope="row">
+                <span className={styles.name}>{product.name}</span>
+              </th>
+              <td data-label="Durum">
+                <span
+                  className={
+                    product.status === "published"
+                      ? `${badge.badge} ${badge.accent}`
+                      : product.status === "unpublished"
+                        ? `${badge.badge} ${badge.danger}`
+                        : badge.badge
+                  }
+                >
+                  {PRODUCT_STATUS_LABELS[product.status]}
+                </span>
+              </td>
+              <td data-label="Dönem">
+                <span className={styles.name}>
+                  <span>{product.period_name ?? "—"}</span>
+                  {product.is_past_period ? (
+                    <span className={badge.badge}>Geçmiş dönem</span>
+                  ) : null}
+                </span>
+              </td>
+              <td data-label="Ekip">
+                {product.team_name ? (
+                  <span className={styles.name}>
+                    <span>{product.team_name}</span>
+                    {product.team_is_active === false ? (
+                      <span className={badge.badge}>Pasif</span>
+                    ) : null}
                   </span>
-                </td>
-                <td>{product.period_name ?? "—"}</td>
-                <td>
-                  {product.team_name ? (
-                    <span className={styles.name}>
-                      <span>{product.team_name}</span>
-                      {product.team_is_active === false ? (
-                        <span className={badge.badge}>Pasif</span>
-                      ) : null}
-                    </span>
-                  ) : (
-                    "—"
-                  )}
-                </td>
-                <td>
-                  <div className={styles.actions}>
-                    <Link
-                      href={`/review/past-products/${product.id}`}
-                      className={buttonClass({ variant: "secondary", compact: true })}
-                    >
-                      Yönet
-                    </Link>
-                    <Link
-                      href={`/review/past-products/${product.id}/guests`}
-                      className={buttonClass({ variant: "text", compact: true })}
-                    >
-                      Hesapsız üyeler
-                    </Link>
-                  </div>
-                </td>
-              </tr>
-            ))}
-          </ShowMore>
+                ) : (
+                  "—"
+                )}
+              </td>
+              <td>
+                <div className={styles.actions}>
+                  <Link
+                    href={`/review/past-products/${product.id}`}
+                    className={buttonClass({ variant: "secondary", compact: true })}
+                  >
+                    Yönet
+                  </Link>
+                  <Link
+                    href={`/review/past-products/${product.id}/guests`}
+                    className={buttonClass({ variant: "text", compact: true })}
+                  >
+                    Hesapsız üyeler
+                  </Link>
+                </div>
+              </td>
+            </tr>
+          ))}
         </tbody>
       </table>
     </div>

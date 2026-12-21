@@ -86,9 +86,3 @@
     align-items: flex-start;
   }
 }
-
-/* "Diğer (N)" düğmesi: tablonun altında ortalı. */
-.more {
-  display: flex;
-  justify-content: center;
-}

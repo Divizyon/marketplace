@@ -1,5 +1,4 @@
 import { render, screen, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { ReviewPeriod } from "../types";
 import { PeriodTable } from "./PeriodTable";
@@ -63,17 +62,11 @@ describe("PeriodTable", () => {
   });
 });
 
-describe("PeriodTable · Diğer (CU-z8r3fee69f)", () => {
-  const many = Array.from({ length: 7 }, (_, index) => ({
-    ...PERIODS[0]!,
-    id: `pm-${index}`,
-    name: `Dönem ${index + 1}`,
-  }));
-
-  it("ilk 5 dönemi gösterir, kalanı Diğer (2) ile açar", async () => {
+describe("PeriodTable · sayfalama (CU-z8r3fee69f)", () => {
+  it("verilen tüm dönemleri çizer; sayfalama üst bileşendedir, Diğer düğmesi yoktur", () => {
+    const many = Array.from({ length: 5 }, (_, index) => ({ ...PERIODS[0]!, id: `pm-${index}` }));
     render(<PeriodTable periods={many} />);
     expect(screen.getAllByRole("rowheader")).toHaveLength(5);
-    await userEvent.click(screen.getByRole("button", { name: "2 dönem daha göster" }));
-    expect(screen.getAllByRole("rowheader")).toHaveLength(7);
+    expect(screen.queryByRole("button", { name: /daha göster/ })).toBeNull();
   });
 });

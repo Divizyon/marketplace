@@ -7,17 +7,23 @@ import type { PublishedProduct } from "../types";
 
 const {
   list_published_products,
+  count_published_products,
   listManagedProducts,
   archive_product,
   archiveManagedProductAction,
 } = vi.hoisted(() => ({
   list_published_products: vi.fn(),
+  count_published_products: vi.fn(),
   listManagedProducts: vi.fn(),
   archive_product: vi.fn(async () => ({ success: true })),
   archiveManagedProductAction: vi.fn(async () => ({ success: true })),
 }));
 vi.mock("next/server", () => ({ connection: async () => {} }));
-vi.mock("../queries", () => ({ list_published_products }));
+vi.mock("../queries", () => ({
+  list_published_products,
+  count_published_products,
+  PUBLISHED_PAGE_SIZE: 5,
+}));
 vi.mock("../past-products/queries", () => ({ listManagedProducts }));
 vi.mock("../actions", () => ({ archive_product, unpublish_product: vi.fn() }));
 vi.mock("../past-products/actions", () => ({ archiveManagedProductAction }));
@@ -48,6 +54,7 @@ const PRODUCT: PublishedProduct = {
 beforeEach(() => {
   vi.clearAllMocks();
   listManagedProducts.mockResolvedValue({ ok: true, data: [] });
+  count_published_products.mockResolvedValue(null);
 });
 
 describe("PublishedProducts", () => {
@@ -179,7 +186,7 @@ describe("PublishedProducts", () => {
   });
 });
 
-describe("PublishedProducts · arama ve Diğer (CU-z8r3fee69f)", () => {
+describe("PublishedProducts · arama ve sayfalama (CU-z8r3fee69f)", () => {
   const many = (count: number): PublishedProduct[] =>
     Array.from({ length: count }, (_, index) => ({
       ...PRODUCT,
@@ -187,28 +194,50 @@ describe("PublishedProducts · arama ve Diğer (CU-z8r3fee69f)", () => {
       name: `Ürün ${index + 1}`,
     }));
 
-  it("ilk 5 ürünü gösterir, kalanı Diğer (N) ile açar; başlıkta sayaç var", async () => {
-    list_published_products.mockResolvedValue({ ok: true, data: many(8) });
-    render(await PublishedProducts());
+  it("sayfa başına 5 ürün: sorgu sayfa numarasıyla çağrılır, başlıkta toplam sayaç var, Sonraki bağlantısı çıkar", async () => {
+    list_published_products.mockResolvedValue({ ok: true, data: many(5) });
+    count_published_products.mockResolvedValue(12);
+    render(await PublishedProducts({ p: 2 }));
 
-    expect(screen.getByRole("heading", { name: "Yayındaki ürünler (8)" })).toBeInTheDocument();
+    expect(list_published_products).toHaveBeenCalledWith("", 2);
+    expect(screen.getByRole("heading", { name: "Yayındaki ürünler (12)" })).toBeInTheDocument();
     expect(screen.getAllByRole("link", { name: /^Ürün \d$/ })).toHaveLength(5);
-    await userEvent.click(screen.getByRole("button", { name: "3 ürün daha göster" }));
-    expect(screen.getAllByRole("link", { name: /^Ürün \d$/ })).toHaveLength(8);
-    expect(screen.queryByRole("button", { name: /daha göster/ })).toBeNull();
+    expect(screen.getByText("Sayfa 2 / 3")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Önceki" })).toHaveAttribute(
+      "href",
+      "/review/published#published",
+    );
+    expect(screen.getByRole("link", { name: "Sonraki" })).toHaveAttribute(
+      "href",
+      "/review/published?p=3#published",
+    );
   });
 
-  it("5 ürün ya da azında Diğer düğmesi yok", async () => {
+  it("sayfa numarası son sayfaya çekilir; arama ve arşiv sayfası bağlantılarda korunur", async () => {
+    list_published_products.mockResolvedValue({ ok: true, data: many(2) });
+    count_published_products.mockResolvedValue(7);
+    render(await PublishedProducts({ q: "ıstanbul", aq: "x", p: 99, ap: 4 }));
+
+    expect(list_published_products).toHaveBeenCalledWith("ıstanbul", 2);
+    expect(screen.getByRole("link", { name: "Önceki" })).toHaveAttribute(
+      "href",
+      "/review/published?q=%C4%B1stanbul&aq=x&ap=4#published",
+    );
+    expect(screen.queryByRole("link", { name: "Sonraki" })).toBeNull();
+  });
+
+  it("tek sayfaya sığan listede sayfalama çizilmez", async () => {
     list_published_products.mockResolvedValue({ ok: true, data: many(5) });
+    count_published_products.mockResolvedValue(5);
     render(await PublishedProducts());
-    expect(screen.queryByRole("button", { name: /daha göster/ })).toBeNull();
+    expect(screen.queryByRole("navigation", { name: "Yayındaki ürünler sayfaları" })).toBeNull();
   });
 
   it("q sorguya gider, kutuda görünür, başlıkta sonuç sayısı yazar", async () => {
     list_published_products.mockResolvedValue({ ok: true, data: many(2) });
     render(await PublishedProducts({ q: "ıstanbul", aq: "x" }));
 
-    expect(list_published_products).toHaveBeenCalledWith("ıstanbul");
+    expect(list_published_products).toHaveBeenCalledWith("ıstanbul", 1);
     expect(screen.getByRole("searchbox", { name: "Yayındaki ürünlerde ara" })).toHaveValue(
       "ıstanbul",
     );

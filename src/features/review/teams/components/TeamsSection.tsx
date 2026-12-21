@@ -6,6 +6,8 @@ import { ListSearch } from "@/shared/ui/ListSearch";
 import { parseSearch } from "@/shared/ui/list-search";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
 import ui from "@/shared/ui/layout.module.css";
+import { Pager } from "../../components/pager";
+import { PAGE_SIZE, pageHref, paginate, parsePage } from "../../pagination";
 import { createTeamAction } from "../actions";
 import { listReviewTeams } from "../queries";
 import { CreateTeamForm } from "./CreateTeamForm";
@@ -18,7 +20,7 @@ import { TeamTable } from "./TeamTable";
 export async function TeamsSection({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string | string[] }>;
+  searchParams: Promise<{ q?: string | string[]; page?: string | string[] }>;
 }) {
   try {
     await requireProgramTeam();
@@ -27,8 +29,10 @@ export async function TeamsSection({
     return <ErrorMessage message={PROGRAM_TEAM_REQUIRED} />;
   }
 
-  const q = parseSearch((await searchParams).q);
+  const raw = await searchParams;
+  const q = parseSearch(raw.q);
   const result = await listReviewTeams(q);
+  const paged = paginate(result.ok ? result.data.teams : [], parsePage(raw.page));
 
   return (
     <div className={ui.stack_loose}>
@@ -56,7 +60,16 @@ export async function TeamsSection({
               : "Henüz ekip yok. İlk ekibi yukarıdaki formla ekle."}
           </p>
         ) : (
-          <TeamTable teams={result.data.teams} periods={result.data.periods} />
+          <>
+            <TeamTable teams={paged.items} periods={result.data.periods} />
+            <Pager
+              page={paged.page}
+              total={paged.total}
+              page_size={PAGE_SIZE}
+              label="Ekipler sayfaları"
+              href={(next) => pageHref("/review/teams", { q }, "page", next)}
+            />
+          </>
         )}
       </section>
     </div>

@@ -4,7 +4,6 @@ import { istanbulToday } from "@/shared/sprints/types";
 import badge from "@/shared/ui/badge.module.css";
 import { buttonClass } from "@/shared/ui/Button";
 import ui from "@/shared/ui/layout.module.css";
-import { ShowMore } from "@/shared/ui/ShowMore";
 import table from "@/shared/ui/table.module.css";
 import { COLLECTION_PATH, COLLECTIONS_PATH } from "../paths";
 import { collection_phase, schedule_text } from "../schedule";
@@ -60,28 +59,26 @@ export function CollectionList({ items, filtered, q }: Props) {
           </tr>
         </thead>
         <tbody>
-          <ShowMore as="tr" colSpan={6} noun="koleksiyon">
-            {items.map((item) => (
-              <tr key={item.id}>
-                <td>
-                  <Link href={COLLECTION_PATH(item.id)}>{item.title}</Link>
-                </td>
-                <td>{COLLECTION_KIND_LABELS[item.kind]}</td>
-                <td>
-                  <ul className={badge.badges}>
-                    <li className={badge.badge}>{COLLECTION_STATUS_LABELS[item.status]}</li>
-                    <CollectionPublicationBadges collection={item} today={today} />
-                    {item.status === "published" && item.rule_match_count === 0 ? (
-                      <li className={`${badge.badge} ${badge.danger}`}>{COLLECTION_RULE_EMPTY}</li>
-                    ) : null}
-                  </ul>
-                </td>
-                <td>{format_count(item.product_count)}</td>
-                <td>{format_count(item.view_count)}</td>
-                <td>{formatDate(item.last_activity_at)}</td>
-              </tr>
-            ))}
-          </ShowMore>
+          {items.map((item) => (
+            <tr key={item.id}>
+              <td>
+                <Link href={COLLECTION_PATH(item.id)}>{item.title}</Link>
+              </td>
+              <td>{COLLECTION_KIND_LABELS[item.kind]}</td>
+              <td>
+                <ul className={badge.badges}>
+                  <li className={badge.badge}>{COLLECTION_STATUS_LABELS[item.status]}</li>
+                  <CollectionPublicationBadges collection={item} today={today} />
+                  {item.status === "published" && item.rule_match_count === 0 ? (
+                    <li className={`${badge.badge} ${badge.danger}`}>{COLLECTION_RULE_EMPTY}</li>
+                  ) : null}
+                </ul>
+              </td>
+              <td>{format_count(item.product_count)}</td>
+              <td>{format_count(item.view_count)}</td>
+              <td>{formatDate(item.last_activity_at)}</td>
+            </tr>
+          ))}
         </tbody>
       </table>
     </div>

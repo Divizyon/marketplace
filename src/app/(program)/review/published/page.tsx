@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { ArchiveJump } from "@/features/review/components/archive_jump";
 import { ArchivedProducts } from "@/features/review/components/archived_products";
+import { parsePage } from "@/features/review/pagination";
 import { PublishedProducts } from "@/features/review/components/published_products";
 import { ReviewPageHeader } from "@/features/review/components/ReviewPageHeader";
 import { LoadingBlock } from "@/shared/ui/LoadingBlock";
@@ -37,13 +38,15 @@ async function Sections({ searchParams }: Props) {
   const raw = await searchParams;
   const q = parseSearch(raw.q);
   const aq = parseSearch(raw.aq);
+  const p = parsePage(raw.p);
+  const ap = parsePage(raw.ap);
   return (
     <>
       <Suspense fallback={<LoadingBlock label="Yükleniyor…" />}>
-        <PublishedProducts q={q} aq={aq} />
+        <PublishedProducts q={q} aq={aq} p={p} ap={ap} />
       </Suspense>
       <Suspense fallback={<LoadingBlock label="Yükleniyor…" />}>
-        <ArchivedProducts q={q} aq={aq} />
+        <ArchivedProducts q={q} aq={aq} p={p} ap={ap} />
       </Suspense>
     </>
   );

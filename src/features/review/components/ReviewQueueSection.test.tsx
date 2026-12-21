@@ -201,4 +201,46 @@ describe("ReviewQueueSection", () => {
     expect(listReviewQueue).toHaveBeenLastCalledWith({ q: "ıstanbul" });
     expect(screen.getByText("“ıstanbul” için sonuç bulunamadı.")).toBeInTheDocument();
   });
+
+  it("sayfalama (CU-z8r3fee69f): 5'erli sayfa gösterir, bağlantılar filtreyi korur, geçersiz sayfa 1 olur", async () => {
+    requireProgramTeam.mockResolvedValue(undefined);
+    const many = Array.from({ length: 12 }, (_, index) => ({
+      ...sampleItem,
+      key: `product:${index}`,
+      name: `Başvuru ${index + 1}`,
+    }));
+    listReviewQueue.mockResolvedValue({
+      ok: true,
+      data: { items: many, sources: [], owners: [], sprints: [], filter: { q: "ürün" } },
+    });
+
+    render(await ReviewQueueSection({ searchParams: Promise.resolve({ q: "ürün", page: "2" }) }));
+    expect(screen.getAllByRole("link", { name: /^Başvuru/ })).toHaveLength(5);
+    expect(screen.getByRole("link", { name: "Başvuru 6" })).toBeInTheDocument();
+    expect(screen.getByText("Sayfa 2 / 3")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Sonraki" })).toHaveAttribute(
+      "href",
+      "/review?q=%C3%BCr%C3%BCn&page=3",
+    );
+    expect(screen.getByRole("link", { name: "Önceki" })).toHaveAttribute(
+      "href",
+      "/review?q=%C3%BCr%C3%BCn",
+    );
+  });
+
+  it("sayfa sayısını aşan sayfa son sayfaya çekilir", async () => {
+    requireProgramTeam.mockResolvedValue(undefined);
+    const many = Array.from({ length: 7 }, (_, index) => ({
+      ...sampleItem,
+      key: `product:${index}`,
+      name: `Başvuru ${index + 1}`,
+    }));
+    listReviewQueue.mockResolvedValue({
+      ok: true,
+      data: { items: many, sources: [], owners: [], sprints: [], filter: {} },
+    });
+    render(await ReviewQueueSection({ searchParams: Promise.resolve({ page: "99" }) }));
+    expect(screen.getAllByRole("link", { name: /^Başvuru/ })).toHaveLength(2);
+    expect(screen.getByText("Sayfa 2 / 2")).toBeInTheDocument();
+  });
 });

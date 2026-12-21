@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { listPastProductDrafts, listManagedProducts } = vi.hoisted(() => ({
@@ -44,5 +44,25 @@ describe("PastDraftsSection · arama (CU-z8r3fee69f)", () => {
     render(await PastDraftsSection({ searchParams: Promise.resolve({}) }));
     expect(screen.getByText(/Henüz geçmiş dönem taslağı yok/)).toBeInTheDocument();
     expect(screen.getByText(/Program Ekibi yönetiminde/)).toBeInTheDocument();
+  });
+
+  it("sayfalama (CU-z8r3fee69f): iki listenin sayfası ayrıdır ve bağlantılar birbirinin sayfasını korur", async () => {
+    const managed = Array.from({ length: 12 }, (_, index) => ({ id: `m-${index}` }));
+    const drafts = Array.from({ length: 7 }, (_, index) => ({ id: `d-${index}` }));
+    listManagedProducts.mockResolvedValue({ ok: true, data: managed });
+    listPastProductDrafts.mockResolvedValue({ ok: true, data: drafts });
+    render(await PastDraftsSection({ searchParams: Promise.resolve({ page: "2", dp: "2" }) }));
+
+    const managed_nav = screen.getByRole("navigation", { name: "Yönettiğim ürünler sayfaları" });
+    const drafts_nav = screen.getByRole("navigation", { name: "Taslaklar sayfaları" });
+    expect(within(managed_nav).getByText("Sayfa 2 / 3")).toBeInTheDocument();
+    expect(within(managed_nav).getByRole("link", { name: "Sonraki" })).toHaveAttribute(
+      "href",
+      "/review/past-products?dp=2&page=3#managed-products-title",
+    );
+    expect(within(drafts_nav).getByRole("link", { name: "Önceki" })).toHaveAttribute(
+      "href",
+      "/review/past-products?page=2#past-drafts-title",
+    );
   });
 });
