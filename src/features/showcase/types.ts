@@ -51,6 +51,16 @@ export type ShowcaseQuery = Record<FilterKey, string[]> & {
 };
 
 /**
+ * Vitrin ana listesinin bir dönem bölümü: dönem adı ve seçimle eşleşen, o dönemdeki Yayında ürünlerin
+ * tamamı. Bölümler `options.period` sırasıyla (en yeni dönem önce) gelir; ürünü olmayan dönem bölüm olmaz.
+ */
+export type PeriodSection = {
+  period_id: string;
+  name: string;
+  products: ShowcaseProduct[];
+};
+
+/**
  * Vitrin listesinin bir sayfası. Toplam sayı yoktur (`list_public_products` döndürmez); yalnızca
  * sonraki sayfanın olup olmadığı bilinir.
  */

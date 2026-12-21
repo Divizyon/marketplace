@@ -31,6 +31,8 @@ export function CategoryRows({
   categoryLabels,
   views,
   morph = true,
+  idPrefix = "",
+  headingLevel = 3,
 }: {
   products: readonly ShowcaseProduct[];
   covers?: ReadonlyMap<string, string | null>;
@@ -40,7 +42,12 @@ export function CategoryRows({
   categoryLabels: ReadonlyMap<string, string>;
   /** false: ikon geçiş adı taşımaz (aynı ürün sayfada başka rafta da varsa; ad tekil olmalı). */
   morph?: boolean;
+  /** Grup başlığı kimliklerinin öneki: aynı sayfada birden çok liste varsa (dönem bölümleri) tekil kalsın. */
+  idPrefix?: string;
+  /** Grup başlığının seviyesi; dönem bölümünde başlık h3 olduğu için gruplar h4'tür. */
+  headingLevel?: 3 | 4;
 }) {
+  const Heading = headingLevel === 4 ? "h4" : "h3";
   const labelOf = (product: ShowcaseProduct) =>
     categoryLabels.get(product.category) ?? product.category;
   // Bilinmeyen olgunluk "Diğerleri"ne düşer: hiçbir ürün kaybolmaz.
@@ -56,13 +63,13 @@ export function CategoryRows({
   return (
     <div className={styles.groups}>
       {groups.map(({ maturity, title, note, items }, g) => {
-        const id = `category-group-${maturity ?? "none"}`;
+        const id = `${idPrefix}category-group-${maturity ?? "none"}`;
         return (
           <section key={id} aria-labelledby={id} className={styles.group}>
             <div className={styles.head}>
-              <h3 id={id} className={styles.title}>
+              <Heading id={id} className={styles.title}>
                 {title}
-              </h3>
+              </Heading>
               {note ? <p className={styles.note}>{note}</p> : null}
             </div>
             <ul className={styles.grid}>

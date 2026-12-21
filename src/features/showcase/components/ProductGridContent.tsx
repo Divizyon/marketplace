@@ -15,6 +15,7 @@ import { load_showcase_grid, type ShowcaseGridData } from "../grid-actions";
 import { ShowcaseNavigation } from "../safe-navigation";
 import { ActiveFilters } from "./ActiveFilters";
 import { PRODUCTS_ANCHOR } from "@/shared/ui/category-href";
+import { PeriodSections } from "./PeriodSections";
 import { ProductGridView } from "./ProductGridView";
 import { ShowcaseFilters } from "./ShowcaseFilters";
 import { ShowcaseHero } from "./ShowcaseHero";
@@ -121,17 +122,16 @@ export function ProductGridContent({
   const navigate = (href: string, options: { scroll: boolean }) =>
     load({ href, push: true, scroll: options.scroll });
 
-  const { query, options, result, covers } = grid;
-  // Dönem sekmesi (T-139) bir filtre gibi davranmaz: başlık ve vitrin üst alanı yerinde kalır, sayfa
-  // zıplamaz. Seçili sekme dönemin kendisini gösterir.
-  const filtered_beyond_period = hasActiveFilters({ ...query, period: [] });
+  const { query, options, result, covers, sections } = grid;
+  // Adresteki dönem sunucuda atılır (21 Ara kararı); seçimde dönem kalmaz.
+  const filtered = hasActiveFilters(query);
   // Bölüm başlığı (DESIGN.md · Filtre, Arama). Öne çıkanlar kriteri belirlenene kadar yok.
   const resultsTitle = query.q
     ? `“${query.q}” için sonuçlar`
-    : filtered_beyond_period
+    : filtered
       ? "Filtrelenmiş ürünler"
       : ALL_TITLE;
-  const show_intro = query.page === 1 && query.q === "" && !filtered_beyond_period;
+  const show_intro = query.page === 1 && query.q === "" && !filtered;
   // Kategori sayfası (DESIGN.md · Kategori sayfası): tek kategori seçiliyse vitrin gibi açılır.
   const category =
     query.q === "" && query.category.length === 1
@@ -198,23 +198,34 @@ export function ProductGridContent({
                 key={history_revision + ":" + selectionKey(query)}
                 options={options}
                 query={query}
-                periodOnly
+                searchOnly
               />
-              <ActiveFilters options={options} query={query} hide={["period"]} />
+              <ActiveFilters options={options} query={query} />
             </>
           )}
-          {(result.ok || !message) && (
-            <ProductGridView
-              result={result}
-              pages={pages}
-              filtered={hasActiveFilters(query)}
-              searched={query.q !== ""}
-              resetHref={withoutSearchAndFilters(query)}
-              morph={!show_intro}
+          {/* Ana liste dönem bölümleridir (21 Ara kararı); boş sonuç ve hata sayfalı listeyle aynı çizilir. */}
+          {sections && result.ok && sections.items.length > 0 ? (
+            <PeriodSections
+              initial={sections}
               covers={covers}
-              categoryLabels={categoryLabels}
               views={grid.views}
+              categoryLabels={categoryLabels}
+              morph={!show_intro}
             />
+          ) : (
+            (result.ok || !message) && (
+              <ProductGridView
+                result={result}
+                pages={pages}
+                filtered={hasActiveFilters(query)}
+                searched={query.q !== ""}
+                resetHref={withoutSearchAndFilters(query)}
+                morph={!show_intro}
+                covers={covers}
+                categoryLabels={categoryLabels}
+                views={grid.views}
+              />
+            )
           )}
         </ShowcaseNavigation.Provider>
       </section>

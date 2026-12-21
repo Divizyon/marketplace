@@ -40,17 +40,11 @@ describe("ProductCard", () => {
     expect(screen.queryByText("Beta")).not.toBeInTheDocument();
   });
 
-  it("dönem etiketi o dönemle filtreleyen ayrı bir bağlantıdır (AC-6.3.3-02)", () => {
-    render(
-      <ProductCard
-        product={product}
-        period={{ name: "2026 Güz", href: "/?period=00000000-0000-4000-8000-0000000000d1" }}
-      />,
-    );
+  it("dönem etiketi düz metindir, bağlantı değildir (21 Ara kararı)", () => {
+    render(<ProductCard product={product} period={{ name: "2026 Güz" }} />);
 
-    expect(
-      screen.getByRole("link", { name: "2026 Güz dönemindeki ürünleri listele" }),
-    ).toHaveAttribute("href", "/?period=00000000-0000-4000-8000-0000000000d1");
+    expect(screen.getByText("2026 Güz")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /dönemindeki/ })).not.toBeInTheDocument();
   });
 
   it("dönemsiz üründe dönem etiketi yoktur", () => {

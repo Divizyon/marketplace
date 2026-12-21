@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { listProductPeriods, periodHref } from "./periods";
+import { listProductPeriods } from "./periods";
 
 vi.mock("server-only", () => ({}));
 
@@ -52,16 +52,6 @@ beforeEach(() => {
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
 
-describe("periodHref", () => {
-  it("vitrini yalnızca bu dönem seçili açar (AC-6.3.3-02)", () => {
-    expect(periodHref(D1)).toBe(`/?period=${D1}#urunler`);
-  });
-
-  it("kimliği adreste kaçışlar", () => {
-    expect(periodHref("a&b=c")).toBe("/?period=a%26b%3Dc#urunler");
-  });
-});
-
 describe("listProductPeriods", () => {
   it("ürün yoksa sorgu atmaz", async () => {
     await expect(listProductPeriods([])).resolves.toEqual({ ok: true, data: new Map() });
@@ -110,9 +100,9 @@ describe("listProductPeriods", () => {
     expect(result).toEqual({
       ok: true,
       data: new Map([
-        [P1, { name: "2026 Güz", href: `/?period=${D1}#urunler` }],
-        [P2, { name: "2025", href: `/?period=${D2}#urunler` }],
-        [P3, { name: "2026 Güz", href: `/?period=${D1}#urunler` }],
+        [P1, { name: "2026 Güz" }],
+        [P2, { name: "2025" }],
+        [P3, { name: "2026 Güz" }],
       ]),
     });
   });

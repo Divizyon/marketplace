@@ -1,0 +1,24 @@
+/* Vitrin dönem bölümleri: dönemler alt alta, her birinde olgunluk grupları (DESIGN.md · Vitrin). */
+.sections {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-10);
+  min-width: 0;
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  min-width: 0;
+}
+
+/* Dönem adı: listenin bölüm başlığı boyutu (ProductGridContent · .title). */
+.title {
+  font-size: var(--text-h2);
+}
+
+/* Sıradaki dönemi isteyen tetikleyici: boşken de gözlemcinin görebileceği bir yüksekliği vardır. */
+.trigger {
+  min-height: 1px;
+}

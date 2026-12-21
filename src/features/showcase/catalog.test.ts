@@ -146,8 +146,9 @@ describe("computeStats", () => {
 
   it("D1: dönemlere göre sayar, boş dönemi göstermez, dönemsizi en sonda gri satırda toplar", () => {
     expect(stats.periods).toEqual([
-      { label: "2025 Güz", count: 2, href: "/?period=p-guz#urunler" },
-      { label: "2025 Bahar", count: 1, href: "/?period=p-bahar#urunler" },
+      // Dönem sütunu bağlantı değildir (21 Ara kararı).
+      { label: "2025 Güz", count: 2 },
+      { label: "2025 Bahar", count: 1 },
       { label: "Dönemsiz", count: 2, muted: true },
     ]);
     expect(stats.periods.reduce((sum, row) => sum + row.count, 0)).toBe(stats.total);
