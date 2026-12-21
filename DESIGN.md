@@ -98,7 +98,7 @@ Kurallar:
 
 ### Açılış animasyonu
 
-Oturumun ilk girişinde (aynı sekmede sonraki yüklemelerde ve istemci gezintisinde oynamaz; işaret `sessionStorage` "site-intro") sayfanın üstünde tam ekran SVG sahne açılır (`SiteIntro`, `site-intro.ts`). Logo yerine oturmuş hazır durur (0.6 sn), site hazır olunca (veri, yazı tipleri, akıcı kareler; en geç 5 sn) harf boşlukları alttaki sayfaya açılır, turuncu sayfa rengine döner, logo Z'nin merkezine doğru ekrana yaklaşır ve sahne DOM'dan kalkar (2 sn). İki tema aynı sahneyi oynar: açık temada siyah zemin ve açık harfler, koyu temada beyaz zemin ve koyu harfler; sayfaya girdiği renk temanın zeminidir. Sahnenin zemini ilk boyamadan CSS ile gelir (site önce görünmez). Depolama kapalıysa hiç oynamaz.
+Oturumun ilk girişinde (aynı sekmede sonraki yüklemelerde ve istemci gezintisinde oynamaz; işaret `sessionStorage` "site-intro") sayfanın üstünde tam ekran SVG sahne açılır (`SiteIntro`, `site-intro.ts`). Logo yerine oturmuş hazır durur (0.3 sn), site hazır olunca (veri, yazı tipleri, akıcı kareler; en geç 5 sn) harf boşlukları alttaki sayfaya açılır, turuncu sayfa rengine döner, logo Z'nin merkezine doğru ekrana yaklaşır ve sahne DOM'dan kalkar (1.2 sn). İki tema aynı sahneyi oynar: açık temada siyah zemin ve açık harfler, koyu temada beyaz zemin ve koyu harfler; sayfaya girdiği renk temanın zeminidir. Sahnenin zemini ilk boyamadan CSS ile gelir (site önce görünmez). Depolama kapalıysa hiç oynamaz.
 
 ## 8. Bileşenler
 

@@ -139,7 +139,7 @@ export const resolveDark = () => {
 };
 
 /** Açılış yalnız sitenin içine giriş kısmıdır: logo hazır durur, sonra 2 sn'de sayfaya girilir. */
-export const INTRO_SECONDS = 2;
+export const INTRO_SECONDS = 1.2; // sahne 2 sn için kurgulandı; mainSwitch süreye göre ölçeklenir
 
 type Pt = { x: number; y: number };
 type Stroke = SVGPathElement & { segs: number[][]; len: number; s0: number };
@@ -776,7 +776,7 @@ export function playIntro(
     total = I + INTRO_SECONDS;
   let raf = 0,
     last = -1,
-    clock = I - 0.6, // logo 0.6 sn hazır durur, sonra site hazırsa girilir
+    clock = I - 0.3, // logo 0.3 sn hazır durur, sonra site hazırsa girilir
     released = false;
   const frame = (now: number) => {
     // Animasyon saati duvar saatine değil kare başına en çok 50 ms ilerler: sahne bir an donarsa
@@ -794,7 +794,7 @@ export function playIntro(
     NOW = t;
     reset();
     intro2(I);
-    if (t >= I) mainSwitch(t - I);
+    if (t >= I) mainSwitch(((t - I) * 2) / INTRO_SECONDS);
     if (t >= total) onDone();
     else raf = requestAnimationFrame(frame);
   };
