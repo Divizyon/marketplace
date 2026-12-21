@@ -75,7 +75,7 @@ describe("fillProductMissingInfoAction", () => {
         skipped_count: 0,
       },
     });
-    expect(revalidatePath).toHaveBeenCalledWith("/review");
+    expect(revalidatePath).toHaveBeenCalledWith("/(program)/review", "layout");
     expect(revalidatePath).toHaveBeenCalledWith("/review/published");
     expect(revalidatePath).toHaveBeenCalledWith("/");
     expect(revalidatePath).toHaveBeenCalledWith("/showcase/[slug]", "page");

@@ -3,8 +3,9 @@
 import { motion } from "motion/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Suspense, use } from "react";
+import { Suspense, use, useLayoutEffect, useRef } from "react";
 import type { review_counts } from "../review_counts";
+import badge from "@/shared/ui/badge.module.css";
 import styles from "./ReviewNav.module.css";
 
 const LINKS = [
@@ -31,10 +32,10 @@ type Counts = Partial<ReturnType<typeof review_counts>>;
 
 function TabCount({ value, unit }: { value: Promise<number | null>; unit: string }) {
   const count = use(value);
-  if (count === null) return null;
+  if (count === null || count <= 0) return null;
   return (
     <>
-      <span className={styles.count} aria-hidden>
+      <span className={`${badge.count} ${styles.count}`} aria-hidden>
         {count}
       </span>{" "}
       <span className="visually_hidden">{`(${count} ${unit})`}</span>
@@ -45,8 +46,39 @@ function TabCount({ value, unit }: { value: Promise<number | null>; unit: string
 export function ReviewNav({ counts = {} }: { counts?: Counts }) {
   // Sunucu testinde yol bilinmeyebilir; kuyruk varsayılır.
   const current = currentHref(usePathname() ?? "/review");
+  const nav_ref = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const nav = nav_ref.current;
+    if (!nav) return;
+    const active = nav.querySelector<HTMLElement>('[aria-current="page"]');
+    function update_edges() {
+      if (!nav) return;
+      nav.toggleAttribute("data-left", nav.scrollLeft > 1);
+      nav.toggleAttribute("data-right", nav.scrollWidth - nav.clientWidth - nav.scrollLeft > 1);
+    }
+    function reveal_active() {
+      if (!nav || !active) return;
+      // Yalnız şeridi kaydır, sayfanın dikey konumunu koru.
+      const bounds = nav.getBoundingClientRect();
+      const tab = active.getBoundingClientRect();
+      const inset = parseFloat(getComputedStyle(nav).paddingLeft) || 0;
+      if (tab.left < bounds.left + inset) nav.scrollLeft += tab.left - bounds.left - inset;
+      else if (tab.right > bounds.right - inset) nav.scrollLeft += tab.right - bounds.right + inset;
+      update_edges();
+    }
+    reveal_active();
+    const observer =
+      typeof ResizeObserver !== "undefined" ? new ResizeObserver(reveal_active) : null;
+    observer?.observe(nav);
+    if (nav.firstElementChild) observer?.observe(nav.firstElementChild);
+    nav.addEventListener("scroll", update_edges);
+    return () => {
+      observer?.disconnect();
+      nav.removeEventListener("scroll", update_edges);
+    };
+  }, [current]);
   return (
-    <nav aria-label="İnceleme paneli" className={styles.nav}>
+    <nav ref={nav_ref} aria-label="İnceleme paneli" className={styles.nav}>
       <ul className={styles.track}>
         {LINKS.map(({ href, label, key, unit }) => {
           const value = counts[key];

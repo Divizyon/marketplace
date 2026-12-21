@@ -1,4 +1,4 @@
-﻿import { act, render, screen } from "@testing-library/react";
+﻿import { act, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { ReviewNav } from "./ReviewNav";
 
@@ -18,7 +18,7 @@ describe("ReviewNav", () => {
     ).toHaveAttribute("href", "/review");
   });
 
-  it("bekleyen veya başarısız sayılar diğer sekmeleri engellemez, sıfır gösterilir", async () => {
+  it("bekleyen veya başarısız sayılar diğer sekmeleri engellemez, sıfır gizlenir", async () => {
     await act(async () => {
       render(
         <ReviewNav
@@ -31,9 +31,47 @@ describe("ReviewNav", () => {
       );
     });
     expect(screen.getAllByRole("link")).toHaveLength(9);
-    screen.getByRole("link", { name: "Yayındaki ürünler (0 ürün)" });
-    for (const name of ["İnceleme kuyruğu", "Ekipler", "Yorumlar"]) {
+    for (const name of ["Yayındaki ürünler", "İnceleme kuyruğu", "Ekipler", "Yorumlar"]) {
       expect(screen.getByRole("link", { name }).querySelector("[class*=count]")).toBeNull();
+    }
+  });
+
+  it("yeni sayıyı aynı bağlantıda gösterir, sıfıra düştüğünde rozeti kaldırır", async () => {
+    const { rerender } = render(<ReviewNav />);
+    const link = screen.getByRole("link", { name: "Eksik bilgiler" });
+    for (const count of [138, 137, 0]) {
+      await act(async () => {
+        rerender(<ReviewNav counts={{ missing: Promise.resolve(count) }} />);
+      });
+      expect(link).toHaveAccessibleName(
+        count ? `Eksik bilgiler (${count} ürün)` : "Eksik bilgiler",
+      );
+    }
+    expect(link.querySelector("[class*=count]")).toBeNull();
+  });
+
+  it("son sekmeyi görünür alana alır ve yalnız taşan kenarı işaretler", () => {
+    const rect = vi
+      .spyOn(HTMLElement.prototype, "getBoundingClientRect")
+      .mockImplementation(function (this: HTMLElement) {
+        return this.getAttribute("aria-current") === "page"
+          ? new DOMRect(700, 0, 100, 48)
+          : new DOMRect(0, 0, 320, 60);
+      });
+    try {
+      render(<ReviewNav />);
+      const nav = screen.getByRole("navigation");
+      expect(nav.scrollLeft).toBe(480);
+      Object.defineProperties(nav, { scrollWidth: { value: 800 }, clientWidth: { value: 320 } });
+      fireEvent.scroll(nav);
+      expect(nav).toHaveAttribute("data-left");
+      expect(nav).not.toHaveAttribute("data-right");
+      nav.scrollLeft = 0;
+      fireEvent.scroll(nav);
+      expect(nav).not.toHaveAttribute("data-left");
+      expect(nav).toHaveAttribute("data-right");
+    } finally {
+      rect.mockRestore();
     }
   });
 });

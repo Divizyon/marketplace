@@ -5,8 +5,21 @@
   margin: 0 calc(-1 * var(--page-x));
   padding: 0 var(--page-x);
   overflow-x: auto;
-  scrollbar-width: none;
   overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    black var(--fade-left, 0px),
+    black calc(100% - var(--fade-right, 0px)),
+    transparent
+  );
+}
+.nav[data-left] {
+  --fade-left: var(--page-x);
+}
+.nav[data-right] {
+  --fade-right: var(--page-x);
 }
 .nav::-webkit-scrollbar {
   display: none;
@@ -14,10 +27,10 @@
 
 .track {
   display: flex;
-  gap: 2px;
+  gap: var(--space-1);
   width: max-content;
   margin: 0;
-  padding: 4px;
+  padding: 6px;
   list-style: none;
   background: var(--color-fill);
   border-radius: var(--radius-full);
@@ -27,8 +40,8 @@
   position: relative;
   display: inline-flex;
   align-items: center;
-  min-height: 40px;
-  padding: 0 calc(var(--space-4) + 0.5em);
+  min-height: var(--space-12);
+  padding: 0 var(--space-10);
   border-radius: var(--radius-full);
   color: var(--color-text-muted);
   font-size: var(--text-small);
@@ -69,45 +82,44 @@
   transition: transform 0.5s var(--ease);
 }
 
-@media (max-width: 680px) {
-  .link {
-    min-height: 44px;
-  }
-}
-
 .count {
   position: absolute;
-  right: 0.5em;
-  font-size: var(--text-caption);
-  font-variant-numeric: tabular-nums;
+  right: var(--space-3);
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.5s var(--ease);
+  transform-origin: right;
+  transform: scale(0.55);
+  transition:
+    opacity 0.5s var(--ease),
+    transform 0.5s var(--ease);
 }
 
 .link:focus-visible:has(.count) .label {
-  transform: translateX(-0.6em);
+  transform: translateX(calc(-1 * var(--space-6)));
 }
 .link:focus-visible .count {
   opacity: 1;
+  transform: scale(1);
 }
 
 @media (hover: hover) and (pointer: fine) {
   .link:hover:has(.count) .label {
-    transform: translateX(-0.6em);
+    transform: translateX(calc(-1 * var(--space-6)));
   }
   .link:hover .count {
     opacity: 1;
+    transform: scale(1);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .link {
-    padding-inline: var(--space-3) calc(var(--space-4) * 2);
+    padding-inline: var(--space-4) var(--space-16);
   }
   .link .label,
   .link .count {
     transition: none;
+    transform: none;
   }
   .link:is(:hover, :focus-visible):has(.count) .label {
     transform: none;

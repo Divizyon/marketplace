@@ -186,6 +186,7 @@ describe("publish_product", () => {
       linkType: "live_demo",
       expiresAt: 1_796_731_230,
     });
+    expect(revalidatePath).toHaveBeenCalledWith("/(program)/review", "layout");
     expect(revalidatePath).toHaveBeenCalledWith(`/products/${PRODUCT_ID}`);
     expect(updateTag).toHaveBeenCalledWith("showcase:products");
     expect(updateTag).toHaveBeenCalledWith(`showcase:product-id:${PRODUCT_ID}`);
@@ -464,6 +465,7 @@ describe("reject_product", () => {
       },
     );
     expect(state).toEqual({ success: true, updated_at: V2 });
+    expect(revalidatePath).toHaveBeenCalledWith("/(program)/review", "layout");
     expect(call_reject_product).toHaveBeenCalledWith({
       p_product_id: PRODUCT_ID,
       p_updated_at: V1,
@@ -534,6 +536,7 @@ describe("reject_product_revision", () => {
       p_reason: REASON,
       p_rejected_fields: null,
     });
+    expect(revalidatePath).toHaveBeenCalledWith("/(program)/review", "layout");
     expect(revalidatePath).toHaveBeenCalledWith(`/products/${PRODUCT_ID}`);
     expect(call_reject_product).not.toHaveBeenCalled();
   });
@@ -566,6 +569,7 @@ describe("kendi ekibinin ürünü (PO 10 Ara · T-002)", () => {
     expect(call_approve_product_revision).not.toHaveBeenCalled();
     expect(call_reject_product).not.toHaveBeenCalled();
     expect(call_reject_product_revision).not.toHaveBeenCalled();
+    expect(revalidatePath).toHaveBeenCalledWith("/(program)/review", "layout");
     expect(revalidatePath).toHaveBeenCalledWith(`/products/${PRODUCT_ID}`);
     expect(notify_decision).not.toHaveBeenCalled();
   });
