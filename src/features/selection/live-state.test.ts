@@ -11,7 +11,11 @@ vi.mock("@/lib/auth/permissions", () => ({ requireProgramTeam: vi.fn() }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => db.current }));
 vi.mock("@/shared/product-images/signed-urls", () => ({ signStorageKeys: async () => new Map() }));
 
-import { LIVE_STATE_CACHE_CONTROL, live_state_response } from "./live-state";
+import {
+  LIVE_STATE_CACHE_CONTROL,
+  LIVE_STATE_ERROR_CACHE_CONTROL,
+  live_state_response,
+} from "./live-state";
 
 const fake = fake_db();
 const viewer_row = (version: string, current = false) => ({
@@ -31,13 +35,18 @@ beforeEach(() => {
 });
 
 describe("live_state_response", () => {
+  it("önbellek başlığı sabitleri beklenen değerlerdedir", () => {
+    expect(LIVE_STATE_CACHE_CONTROL).toBe("public, s-maxage=2, stale-while-revalidate=2");
+    expect(LIVE_STATE_ERROR_CACHE_CONTROL).toBe("no-store");
+  });
+
   it("görünümü sürümle döner; aynı sürümde gövdesiz 304 döner", async () => {
     fake.rows("get_selection_viewer", [viewer_row(VERSION)]);
     const first = await live_state_response(SELECTION_ID, null);
     const etag = first.headers.get("ETag");
     expect(first.status).toBe(200);
     expect(etag).toBe(`"${VERSION}"`);
-    expect(first.headers.get("Cache-Control")).toBe(LIVE_STATE_CACHE_CONTROL);
+    expect(first.headers.get("Cache-Control")).toBe("public, s-maxage=2, stale-while-revalidate=2");
     expect(await first.json()).toMatchObject({
       kind: "found",
       view: { title: "Demo Day", event_date: "2026-12-14", phase: "not_started" },
@@ -45,6 +54,9 @@ describe("live_state_response", () => {
 
     const second = await live_state_response(SELECTION_ID, etag);
     expect(second.status).toBe(304);
+    expect(second.headers.get("Cache-Control")).toBe(
+      "public, s-maxage=2, stale-while-revalidate=2",
+    );
     expect(await second.text()).toBe("");
   });
 
@@ -64,14 +76,25 @@ describe("live_state_response", () => {
 
   it("satır yoksa erişime kapalı, biçimsiz kimlikte bulunamadı döner (AC-4.3.2-05)", async () => {
     fake.rows("get_selection_viewer", []);
-    expect(await (await live_state_response(SELECTION_ID, null)).json()).toEqual({
-      kind: "unavailable",
-    });
-    expect(await (await live_state_response("yok", null)).json()).toEqual({ kind: "not_found" });
+    const unavailable = await live_state_response(SELECTION_ID, null);
+    expect(unavailable.status).toBe(200);
+    expect(unavailable.headers.get("Cache-Control")).toBe(
+      "public, s-maxage=2, stale-while-revalidate=2",
+    );
+    expect(await unavailable.json()).toEqual({ kind: "unavailable" });
+
+    const not_found = await live_state_response("yok", null);
+    expect(not_found.status).toBe(200);
+    expect(not_found.headers.get("Cache-Control")).toBe(
+      "public, s-maxage=2, stale-while-revalidate=2",
+    );
+    expect(await not_found.json()).toEqual({ kind: "not_found" });
   });
 
-  it("okuma hatasında 503 döner", async () => {
+  it("okuma hatasında 503 döner ve önbelleğe alınmaz", async () => {
     fake.set("get_selection_viewer", { data: null, error: { message: "boom" } });
-    expect((await live_state_response(SELECTION_ID, null)).status).toBe(503);
+    const res = await live_state_response(SELECTION_ID, null);
+    expect(res.status).toBe(503);
+    expect(res.headers.get("Cache-Control")).toBe(LIVE_STATE_ERROR_CACHE_CONTROL);
   });
 });
