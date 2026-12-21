@@ -1,6 +1,7 @@
 import type { Maturity, ProductStatus } from "@/shared/product-status";
 import type { PeriodOption } from "@/shared/periods/types";
 import type { SprintOption } from "@/shared/sprints/types";
+import { SPRINT_SOURCE } from "@/shared/product-rules/submission-checklist";
 
 export const MISSING_FIELD_KINDS = ["team", "sprint", "period", "maturity"] as const;
 
@@ -26,8 +27,7 @@ export type MaturityOption = {
   description: string | null;
 };
 
-export const MATURITY_REQUIRES_PASSIVE_TEAM =
-  "Olgunluk yalnızca pasif ekipli ürünlere atanabilir.";
+export const MATURITY_REQUIRES_PASSIVE_TEAM = "Olgunluk yalnızca pasif ekipli ürünlere atanabilir.";
 
 /** "En az bir alan" uyarısı (form, sunucu doğrulaması ve RPC `22023` aynı metni kullanır). */
 export const AT_LEAST_ONE_FIELD_ERROR =
@@ -44,6 +44,49 @@ export const PERIOD_NOT_FOUND_ERROR =
 export function canAssignMaturity(team: Pick<TeamOption, "is_active"> | null | undefined): boolean {
   return team != null && team.is_active === false;
 }
+
+/**
+ * Sprint kuralı (T-169): sprint yalnız kaynak `sprint_case` iken zorunludur (AC-1.5.1-01; PO 10 Ara).
+ * Sayaç, filtre (`queries.ts`) ve tablodaki Sprint hücresi (`MissingInfoManager`) bu fonksiyonları kullanır;
+ * böylece filtredeki sayı tabloda "Eksik" görünen ürün sayısına eşit kalır.
+ */
+export type SprintRequirement = "required" | "not_required" | "no_source";
+
+export function sprintRequirement(source: string | null): SprintRequirement {
+  if (source === null || source.trim() === "") return "no_source";
+  return source === SPRINT_SOURCE ? "required" : "not_required";
+}
+
+/** Sprint eksik mi? Yalnız sprint zorunluyken ve `sprint_id` boşken `true`. */
+export function isSprintMissing(source: string | null, sprint_id: number | null): boolean {
+  return sprintRequirement(source) === "required" && sprint_id === null;
+}
+
+/**
+ * Tablodaki Sprint hücresinin durumu (T-169):
+ * - `missing`: sprint zorunlu ve boş → "Eksik" rozeti (sayaca ve filtreye girer)
+ * - `assigned`: sprint dolu ve etiketi var → etiket
+ * - `unknown`: sprint dolu ama etiketi bulunamadı (başlamamış ya da liste okunamadı) → "—"
+ * - `not_required`: kaynak `sprint_case` dışında → "Gerekmiyor"
+ * - `no_source`: kaynak seçilmemiş → "Kaynak seçilmedi" (eksik sayılmaz)
+ */
+export type SprintCellState = "missing" | "assigned" | "unknown" | "not_required" | "no_source";
+
+export function sprintCellState(
+  row: Pick<MissingInfoProductRow, "source" | "sprint_id" | "sprint_label">,
+): SprintCellState {
+  if (isSprintMissing(row.source, row.sprint_id)) return "missing";
+  if (row.sprint_id !== null) return row.sprint_label ? "assigned" : "unknown";
+  const requirement = sprintRequirement(row.source);
+  return requirement === "no_source" ? "no_source" : "not_required";
+}
+
+export const SPRINT_CELL_TEXT = {
+  missing: "Eksik",
+  unknown: "—",
+  not_required: "Gerekmiyor",
+  no_source: "Kaynak seçilmedi",
+} as const satisfies Record<Exclude<SprintCellState, "assigned">, string>;
 
 export type MissingInfoProductRow = {
   id: string;
@@ -116,8 +159,7 @@ export const FILL_MISSING_INFO_RESULT_MESSAGES: Record<FillMissingInfoResultCode
   not_found: "Ürün bulunamadı ya da silinmiş.",
   sprint_not_applicable: "Sprint yalnızca sprint vakası ürünlerine atanabilir.",
   maturity_not_allowed: MATURITY_REQUIRES_PASSIVE_TEAM,
-  live_link_required:
-    "Yayında olgunluk seviyesi için canlı demo veya mağaza bağlantısı gerekir.",
+  live_link_required: "Yayında olgunluk seviyesi için canlı demo veya mağaza bağlantısı gerekir.",
 };
 
 export function isFillMissingInfoResultCode(value: string): value is FillMissingInfoResultCode {

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { listProductsWithMissingInfo } from "./queries";
+import { sprintCellState } from "./types";
 
 const { createClient, requireProgramTeam, listStartedSprints, listPeriods } = vi.hoisted(() => ({
   createClient: vi.fn(),
@@ -292,5 +293,67 @@ describe("listProductsWithMissingInfo", () => {
       expect(result.data.periods).toEqual([]);
       expect(result.data.items[0]).toMatchObject({ missing_period: false, period_name: null });
     });
+  });
+  it("sprint sayacı, sprint filtresi ve tablodaki 'Eksik' hücreleri aynı kuraldan beslenir (T-169)", async () => {
+    const base = SAMPLE_PRODUCTS[1];
+    productsQuery.order.mockResolvedValue({
+      data: [
+        {
+          ...base,
+          id: "00000000-0000-4000-8000-000000000011",
+          source: "sprint_case",
+          sprint_id: null,
+        },
+        { ...base, id: "00000000-0000-4000-8000-000000000012", source: "project", sprint_id: null },
+        { ...base, id: "00000000-0000-4000-8000-000000000013", source: null, sprint_id: null },
+        {
+          ...base,
+          id: "00000000-0000-4000-8000-000000000014",
+          source: "sprint_case",
+          sprint_id: 99,
+        },
+        {
+          ...base,
+          id: "00000000-0000-4000-8000-000000000015",
+          source: "sprint_case",
+          sprint_id: 5,
+        },
+      ],
+      error: null,
+    });
+
+    const all = await listProductsWithMissingInfo();
+    expect(all.ok).toBe(true);
+    if (!all.ok) return;
+
+    expect(all.data.items.map(sprintCellState)).toEqual([
+      "missing",
+      "not_required",
+      "no_source",
+      "unknown",
+      "assigned",
+    ]);
+    const missingInTable = all.data.items.filter((row) => sprintCellState(row) === "missing");
+    expect(all.data.counts.sprint).toBe(1);
+    expect(all.data.counts.sprint).toBe(missingInTable.length);
+    // "Tümü" en az bir eksiği olan ürünleri sayar; kaynaksız ürün sprint nedeniyle eksik sayılmaz.
+    expect(all.data.counts.total).toBe(all.data.items.length);
+    expect(all.data.items.find((row) => row.source === null)?.missing_sprint).toBe(false);
+
+    teamsQuery.order
+      .mockReturnValueOnce(teamsQuery)
+      .mockResolvedValueOnce({ data: [ACTIVE_TEAM, PASSIVE_TEAM], error: null });
+    const filtered = await listProductsWithMissingInfo({ field: "sprint" });
+    expect(filtered.ok).toBe(true);
+    if (!filtered.ok) return;
+    expect(filtered.data.items.map((row) => row.id)).toEqual(missingInTable.map((row) => row.id));
+    expect(filtered.data.filtered_count).toBe(filtered.data.counts.sprint);
+  });
+
+  it("sunucu filtresi sprint koşulunu sprint_case kaynağıyla kurar", async () => {
+    await listProductsWithMissingInfo();
+    expect(productsQuery.or).toHaveBeenCalledWith(
+      "team_id.is.null,period_id.is.null,maturity.is.null,and(source.eq.sprint_case,sprint_id.is.null)",
+    );
   });
 });

@@ -408,6 +408,56 @@ describe("MissingInfoManager", () => {
   });
 });
 
+describe("MissingInfoManager · sprint hücresi (T-169)", () => {
+  function sprintCells() {
+    const header = screen.getByRole("columnheader", { name: "Sprint" });
+    const index = within(header.closest("tr") as HTMLElement)
+      .getAllByRole("columnheader")
+      .indexOf(header);
+    return screen
+      .getAllByRole("row")
+      .slice(1)
+      .map((row) => within(row).getAllByRole("cell")[index].textContent);
+  }
+
+  it("Eksik, Gerekmiyor, Kaynak seçilmedi, etiket ve — durumlarını ayırır; Eksik sayısı filtre sayacına eşittir", () => {
+    const items: MissingInfoProductRow[] = [
+      { ...PRODUCT_PASSIVE, id: "00000000-0000-4000-8000-000000000021" },
+      { ...PRODUCT_ACTIVE, id: "00000000-0000-4000-8000-000000000022", source: "project" },
+      { ...PRODUCT_ACTIVE, id: "00000000-0000-4000-8000-000000000023", source: null },
+      {
+        ...PRODUCT_PASSIVE,
+        id: "00000000-0000-4000-8000-000000000024",
+        sprint_id: 4,
+        sprint_label: "Sprint 4",
+        missing_sprint: false,
+      },
+      {
+        ...PRODUCT_PASSIVE,
+        id: "00000000-0000-4000-8000-000000000025",
+        sprint_id: 99,
+        sprint_label: null,
+        missing_sprint: false,
+      },
+    ];
+    render(
+      <MissingInfoManager
+        data={makeData({
+          items,
+          counts: { total: 5, team: 2, sprint: 1, period: 3, maturity: 5 },
+          filtered_count: 5,
+        })}
+        activeField={null}
+      />,
+    );
+
+    const cells = sprintCells();
+    expect(cells).toEqual(["Eksik", "Gerekmiyor", "Kaynak seçilmedi", "Sprint 4", "—"]);
+    expect(cells.filter((text) => text === "Eksik")).toHaveLength(1);
+    expect(screen.getByRole("link", { name: "Sprint (1)" })).toBeInTheDocument();
+  });
+});
+
 describe("MissingInfoManager · dönem (T-092 · AC-6.3.1-02)", () => {
   it("Dönem filtresi sayısıyla görünür ve dönemsiz ürüne bağlanır", () => {
     render(<MissingInfoManager data={makeData()} activeField={null} />);

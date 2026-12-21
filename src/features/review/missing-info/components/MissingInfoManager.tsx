@@ -16,6 +16,8 @@ import {
   MATURITY_REQUIRES_PASSIVE_TEAM,
   MISSING_FIELD_KINDS,
   MISSING_FIELD_LABELS,
+  SPRINT_CELL_TEXT,
+  sprintCellState,
   type FillMissingInfoItemResult,
   type FillMissingInfoSummary,
   type MissingFieldKind,
@@ -86,6 +88,20 @@ function buildAssignmentReport(
         : "info";
 
   return { tone, title, details: nonUpdated };
+}
+
+/**
+ * Sprint hücresi (T-169): durum `sprintCellState` ile belirlenir; "Eksik" yalnız sayaca ve filtreye giren
+ * ürünlerde görünür. Sprinti gerekmeyen ürün nedeniyle birlikte yazılır, "—" yalnız etiketi bulunamayan sprinttir.
+ */
+function SprintCell({ item }: { item: MissingInfoProductRow }) {
+  const state = sprintCellState(item);
+  if (state === "missing") {
+    return <span className={`${badge.badge} ${badge.danger}`}>{SPRINT_CELL_TEXT.missing}</span>;
+  }
+  if (state === "assigned") return <>{item.sprint_label}</>;
+  if (state === "unknown") return <>{SPRINT_CELL_TEXT.unknown}</>;
+  return <span className={`${ui.small} ${ui.muted}`}>{SPRINT_CELL_TEXT[state]}</span>;
 }
 
 /**
@@ -311,11 +327,7 @@ export function MissingInfoManager({ data, activeField, q = "" }: MissingInfoMan
                         )}
                       </td>
                       <td>
-                        {item.missing_sprint ? (
-                          <span className={`${badge.badge} ${badge.danger}`}>Eksik</span>
-                        ) : (
-                          (item.sprint_label ?? "—")
-                        )}
+                        <SprintCell item={item} />
                       </td>
                       <td>
                         {/* Dönem "Ata" penceresinden (tekli/toplu, T-085) ya da inceleme sayfasındaki dönem

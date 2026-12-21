@@ -11,9 +11,11 @@ import { fail, ok, type Result } from "@/shared/result";
 import { searchFilter } from "@/shared/ui/list-search";
 import { listPeriods } from "@/shared/periods/queries";
 import { listStartedSprints } from "@/shared/sprints/queries";
+import { SPRINT_SOURCE } from "@/shared/product-rules/submission-checklist";
 import { parseMissingInfoFilter } from "./schemas";
 import {
   canAssignMaturity,
+  isSprintMissing,
   type MaturityOption,
   type MissingInfoCounts,
   type MissingInfoListResult,
@@ -25,6 +27,17 @@ const PRODUCT_COLUMNS =
   "id, name, slug, status, source, team_id, sprint_id, period_id, maturity, updated_at" as const;
 const TEAM_COLUMNS = "id, name, is_active" as const;
 const MATURITY_COLUMNS = "code, label, description" as const;
+
+/**
+ * Aday satırlar için sunucu filtresi. Kesin karar döngüdeki `isSprintMissing` ile verilir (T-169); sprint
+ * koşulu aynı sabitten (`SPRINT_SOURCE`) kurulur.
+ */
+const MISSING_INFO_OR_FILTER = [
+  "team_id.is.null",
+  "period_id.is.null",
+  "maturity.is.null",
+  `and(source.eq.${SPRINT_SOURCE},sprint_id.is.null)`,
+].join(",");
 
 const LOAD_ERROR = "Eksik bilgili ürünler şu an yüklenemiyor.";
 
@@ -56,9 +69,7 @@ export async function listProductsWithMissingInfo(
     .from("products")
     .select(PRODUCT_COLUMNS)
     .eq("is_deleted", false)
-    .or(
-      "team_id.is.null,period_id.is.null,maturity.is.null,and(source.eq.sprint_case,sprint_id.is.null)",
-    );
+    .or(MISSING_INFO_OR_FILTER);
   // İkinci `or` birincisiyle VE'lenir (PostgREST aynı adlı parametreleri birleştirir).
   const searched = filter.q
     ? missing.or(searchFilter(filter.q, { text: ["name"], ascii: ["slug"] }))
@@ -118,7 +129,7 @@ export async function listProductsWithMissingInfo(
 
   for (const product of productsRes.data ?? []) {
     const missing_team = product.team_id === null;
-    const missing_sprint = product.source === "sprint_case" && product.sprint_id === null;
+    const missing_sprint = isSprintMissing(product.source, product.sprint_id);
     const missing_period = product.period_id === null;
     const missing_maturity = product.maturity === null;
 

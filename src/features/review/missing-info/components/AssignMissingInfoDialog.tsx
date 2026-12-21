@@ -246,9 +246,7 @@ export function AssignMissingInfoDialog({
       >
         <form className={dialogStyles.body} onSubmit={handleSubmit} noValidate>
           <div className={ui.stack_tight}>
-            <h2 id={titleId}>
-              {mode === "bulk" ? "Toplu eksik bilgi ata" : "Eksik bilgi ata"}
-            </h2>
+            <h2 id={titleId}>{mode === "bulk" ? "Toplu eksik bilgi ata" : "Eksik bilgi ata"}</h2>
             <p className={ui.muted}>
               {mode === "bulk"
                 ? `Seçili ${products.length} ürün için atamak istediğin alanları seç.`
