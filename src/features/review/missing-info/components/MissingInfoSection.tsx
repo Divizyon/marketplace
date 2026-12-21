@@ -3,10 +3,11 @@ import { PROGRAM_TEAM_REQUIRED, requireProgramTeam } from "@/lib/auth/permission
 import { buttonClass } from "@/shared/ui/Button";
 import { ListSearch } from "@/shared/ui/ListSearch";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
+import { missingInfoHref } from "@/shared/product-rules/missing-info";
 import ui from "@/shared/ui/layout.module.css";
 import { listProductsWithMissingInfo } from "../queries";
 import { parseMissingInfoFilter } from "../schemas";
-import { MissingInfoManager, missingInfoHref } from "./MissingInfoManager";
+import { MissingInfoManager } from "./MissingInfoManager";
 
 type MissingInfoSectionProps = {
   searchParams: Promise<{ field?: string | string[]; q?: string | string[] }>;

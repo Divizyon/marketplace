@@ -11,6 +11,7 @@ import ui from "@/shared/ui/layout.module.css";
 import segmented from "@/shared/ui/segmented.module.css";
 import table from "@/shared/ui/table.module.css";
 import { showMoreLabel } from "@/shared/ui/ShowMore";
+import { MISSING_INFO_SUMMARY_LABELS, missingInfoHref } from "@/shared/product-rules/missing-info";
 import { MAX_BULK_ASSIGN_PRODUCTS } from "../schemas";
 import {
   MATURITY_REQUIRES_PASSIVE_TEAM,
@@ -37,12 +38,25 @@ type MissingInfoManagerProps = {
 /** İlk görünen satır sayısı; kalanı "Diğer (N)" ile açılır. */
 const INITIAL_ROWS = 5;
 
-/** Tür filtresi ve arama birlikte adreste durur. */
-export function missingInfoHref({ field, q }: { field?: MissingFieldKind | null; q?: string }) {
-  const params = new URLSearchParams();
-  if (field) params.set("field", field);
-  if (q) params.set("q", q);
-  return `/review/missing-info${params.size ? `?${params}` : ""}`;
+/** Program Ekibi'nin atayamadığı içerik eksikleri (T-172): yalnız gösterilir, "İncele" ile açılır. */
+const CONTENT_GAPS = [
+  { key: "missing_category", label: MISSING_INFO_SUMMARY_LABELS.category },
+  { key: "missing_cover", label: MISSING_INFO_SUMMARY_LABELS.cover },
+  { key: "missing_description", label: MISSING_INFO_SUMMARY_LABELS.description },
+] as const satisfies ReadonlyArray<{ key: keyof MissingInfoProductRow; label: string }>;
+
+function ContentCell({ item }: { item: MissingInfoProductRow }) {
+  const gaps = CONTENT_GAPS.filter((gap) => item[gap.key]);
+  if (gaps.length === 0) return <>—</>;
+  return (
+    <div className={styles.cell_stack}>
+      {gaps.map((gap) => (
+        <span key={gap.key} className={`${badge.badge} ${badge.danger}`}>
+          {gap.label}
+        </span>
+      ))}
+    </div>
+  );
 }
 
 type AssignmentReport = {
@@ -123,18 +137,24 @@ export function MissingInfoManager({ data, activeField, q = "" }: MissingInfoMan
   );
   const hiddenCount = data.items.length - shownItems.length;
 
-  const visibleIdSet = useMemo(() => new Set(shownItems.map((item) => item.id)), [shownItems]);
+  // Yalnız "Ata" ile doldurulabilecek eksiği olan satırlar seçilebilir (T-172).
+  const selectableItems = useMemo(() => shownItems.filter((item) => item.can_assign), [shownItems]);
+  const visibleIdSet = useMemo(
+    () => new Set(selectableItems.map((item) => item.id)),
+    [selectableItems],
+  );
   const visibleSelectedIds = useMemo(
     () => selectedIds.filter((id) => visibleIdSet.has(id)),
     [selectedIds, visibleIdSet],
   );
   const selectedIdSet = useMemo(() => new Set(visibleSelectedIds), [visibleSelectedIds]);
   const selectedProducts = useMemo(
-    () => shownItems.filter((item) => selectedIdSet.has(item.id)),
-    [shownItems, selectedIdSet],
+    () => selectableItems.filter((item) => selectedIdSet.has(item.id)),
+    [selectableItems, selectedIdSet],
   );
 
-  const allSelected = shownItems.length > 0 && visibleSelectedIds.length === shownItems.length;
+  const allSelected =
+    selectableItems.length > 0 && visibleSelectedIds.length === selectableItems.length;
   const someSelected = visibleSelectedIds.length > 0 && !allSelected;
   const exceedsLimit = visibleSelectedIds.length > MAX_BULK_ASSIGN_PRODUCTS;
 
@@ -149,7 +169,7 @@ export function MissingInfoManager({ data, activeField, q = "" }: MissingInfoMan
       setSelectedIds([]);
       return;
     }
-    setSelectedIds(shownItems.map((item) => item.id));
+    setSelectedIds(selectableItems.map((item) => item.id));
   }
 
   function toggleRow(productId: string) {
@@ -285,6 +305,7 @@ export function MissingInfoManager({ data, activeField, q = "" }: MissingInfoMan
                       type="checkbox"
                       className={styles.checkbox}
                       checked={allSelected}
+                      disabled={selectableItems.length === 0}
                       onChange={toggleAll}
                       aria-label="Tümünü seç"
                     />
@@ -294,6 +315,7 @@ export function MissingInfoManager({ data, activeField, q = "" }: MissingInfoMan
                   <th scope="col">Sprint</th>
                   <th scope="col">Dönem</th>
                   <th scope="col">Olgunluk</th>
+                  <th scope="col">İçerik</th>
                   <th scope="col">İşlem</th>
                 </tr>
               </thead>
@@ -307,6 +329,7 @@ export function MissingInfoManager({ data, activeField, q = "" }: MissingInfoMan
                           type="checkbox"
                           className={styles.checkbox}
                           checked={selectedIdSet.has(item.id)}
+                          disabled={!item.can_assign}
                           onChange={() => toggleRow(item.id)}
                           aria-label={`${productName} ürününü seç`}
                         />
@@ -364,18 +387,32 @@ export function MissingInfoManager({ data, activeField, q = "" }: MissingInfoMan
                         )}
                       </td>
                       <td>
-                        <AssignMissingInfoDialog
-                          mode="single"
-                          products={[item]}
-                          teams={data.teams}
-                          sprints={data.sprints}
-                          periods={data.periods}
-                          maturityLevels={data.maturity_levels}
-                          triggerLabel="Ata"
-                          triggerVariant="text"
-                          triggerAriaLabel={`${productName} için eksik bilgi ata`}
-                          onCompleted={handleAssignCompleted}
-                        />
+                        <ContentCell item={item} />
+                      </td>
+                      <td>
+                        {item.can_assign ? (
+                          <AssignMissingInfoDialog
+                            mode="single"
+                            products={[item]}
+                            teams={data.teams}
+                            sprints={data.sprints}
+                            periods={data.periods}
+                            maturityLevels={data.maturity_levels}
+                            triggerLabel="Ata"
+                            triggerVariant="text"
+                            triggerAriaLabel={`${productName} için eksik bilgi ata`}
+                            onCompleted={handleAssignCompleted}
+                          />
+                        ) : (
+                          // Kategori, kapak ve açıklama Program Ekibi'nce düzenlenmez; inceleme
+                          // önizlemesi her durumda açılır (T-172).
+                          <Link
+                            href={`/review/${item.id}`}
+                            aria-label={`${productName} ürününü incele`}
+                          >
+                            İncele
+                          </Link>
+                        )}
                       </td>
                     </tr>
                   );

@@ -68,6 +68,10 @@ const PRODUCT_PASSIVE: MissingInfoProductRow = {
   missing_sprint: true,
   missing_period: true,
   missing_maturity: true,
+  missing_category: false,
+  missing_cover: false,
+  missing_description: false,
+  can_assign: true,
   can_assign_maturity: true,
 };
 
@@ -90,13 +94,26 @@ const PRODUCT_ACTIVE: MissingInfoProductRow = {
   missing_sprint: false,
   missing_period: false,
   missing_maturity: true,
+  missing_category: false,
+  missing_cover: false,
+  missing_description: false,
+  can_assign: true,
   can_assign_maturity: false,
 };
 
 function makeData(overrides: Partial<MissingInfoListResult> = {}): MissingInfoListResult {
   return {
     items: [PRODUCT_PASSIVE, PRODUCT_ACTIVE],
-    counts: { total: 2, team: 1, sprint: 1, period: 1, maturity: 2 },
+    counts: {
+      total: 2,
+      team: 1,
+      sprint: 1,
+      period: 1,
+      maturity: 2,
+      category: 0,
+      cover: 0,
+      description: 0,
+    },
     filtered_count: 2,
     teams: [
       { id: "00000000-0000-4000-8000-000000000102", name: "Squad 03", is_active: true },
@@ -325,7 +342,16 @@ describe("MissingInfoManager", () => {
       <MissingInfoManager
         data={makeData({
           items: [PRODUCT_PASSIVE, secondFilledTeamProduct],
-          counts: { total: 2, team: 0, sprint: 2, period: 0, maturity: 2 },
+          counts: {
+            total: 2,
+            team: 0,
+            sprint: 2,
+            period: 0,
+            maturity: 2,
+            category: 0,
+            cover: 0,
+            description: 0,
+          },
           filtered_count: 2,
         })}
         activeField={null}
@@ -361,6 +387,9 @@ describe("MissingInfoManager", () => {
             sprint: 0,
             period: 0,
             maturity: 0,
+            category: 0,
+            cover: 0,
+            description: 0,
           },
           filtered_count: manyItems.length,
         })}
@@ -381,7 +410,16 @@ describe("MissingInfoManager", () => {
       <MissingInfoManager
         data={makeData({
           items: [],
-          counts: { total: 0, team: 0, sprint: 0, period: 0, maturity: 0 },
+          counts: {
+            total: 0,
+            team: 0,
+            sprint: 0,
+            period: 0,
+            maturity: 0,
+            category: 0,
+            cover: 0,
+            description: 0,
+          },
           filtered_count: 0,
         })}
         activeField={null}
@@ -394,7 +432,16 @@ describe("MissingInfoManager", () => {
       <MissingInfoManager
         data={makeData({
           items: [],
-          counts: { total: 1, team: 1, sprint: 0, period: 0, maturity: 0 },
+          counts: {
+            total: 1,
+            team: 1,
+            sprint: 0,
+            period: 0,
+            maturity: 0,
+            category: 0,
+            cover: 0,
+            description: 0,
+          },
           filtered_count: 0,
         })}
         activeField="sprint"
@@ -444,7 +491,16 @@ describe("MissingInfoManager · sprint hücresi (T-169)", () => {
       <MissingInfoManager
         data={makeData({
           items,
-          counts: { total: 5, team: 2, sprint: 1, period: 3, maturity: 5 },
+          counts: {
+            total: 5,
+            team: 2,
+            sprint: 1,
+            period: 3,
+            maturity: 5,
+            category: 0,
+            cover: 0,
+            description: 0,
+          },
           filtered_count: 5,
         })}
         activeField={null}
@@ -568,7 +624,16 @@ describe("MissingInfoManager · dönem ataması (T-085 · AC-5.2.3-01)", () => {
       <MissingInfoManager
         data={makeData({
           items: [PRODUCT_ACTIVE, secondPeriodProduct],
-          counts: { total: 2, team: 2, sprint: 0, period: 0, maturity: 2 },
+          counts: {
+            total: 2,
+            team: 2,
+            sprint: 0,
+            period: 0,
+            maturity: 2,
+            category: 0,
+            cover: 0,
+            description: 0,
+          },
           filtered_count: 2,
         })}
         activeField={null}
@@ -620,7 +685,16 @@ describe("MissingInfoManager · Diğer ve toplu seçim (CU-z8r3fee69f)", () => {
   const big = () =>
     makeData({
       items: rows(8),
-      counts: { total: 8, team: 8, sprint: 0, period: 0, maturity: 8 },
+      counts: {
+        total: 8,
+        team: 8,
+        sprint: 0,
+        period: 0,
+        maturity: 8,
+        category: 0,
+        cover: 0,
+        description: 0,
+      },
       filtered_count: 8,
     });
 
@@ -660,6 +734,79 @@ describe("MissingInfoManager · Diğer ve toplu seçim (CU-z8r3fee69f)", () => {
     rerender(<MissingInfoManager data={makeData({ items: [] })} activeField={null} q="ıstanbul" />);
     expect(screen.getByText("“ıstanbul” için sonuç bulunamadı.")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Aramayı temizle" })).toBeInTheDocument();
+  });
+});
+
+describe("MissingInfoManager · içerik eksikleri (T-172)", () => {
+  const CONTENT_ONLY: MissingInfoProductRow = {
+    ...PRODUCT_ACTIVE,
+    id: "00000000-0000-4000-8000-000000000031",
+    name: "Kapaksız Ürün",
+    team_id: "00000000-0000-4000-8000-000000000101",
+    team_name: "Squad 03",
+    team_is_active: true,
+    period_id: "00000000-0000-4000-8000-0000000000b1",
+    period_name: "2026 Güz",
+    maturity: "demo",
+    missing_team: false,
+    missing_sprint: false,
+    missing_period: false,
+    missing_maturity: false,
+    missing_category: true,
+    missing_cover: true,
+    missing_description: true,
+    can_assign: false,
+  };
+  const data = () =>
+    makeData({
+      items: [PRODUCT_PASSIVE, CONTENT_ONLY],
+      counts: {
+        total: 2,
+        team: 0,
+        sprint: 1,
+        period: 1,
+        maturity: 1,
+        category: 1,
+        cover: 1,
+        description: 1,
+      },
+      filtered_count: 2,
+    });
+
+  it("üç yeni filtre sayısıyla ve ?field= adresiyle görünür", () => {
+    render(<MissingInfoManager data={data()} activeField={null} />);
+    for (const [name, field] of [
+      ["Kategori (1)", "category"],
+      ["Kapak (1)", "cover"],
+      ["Açıklama (1)", "description"],
+    ]) {
+      expect(screen.getByRole("link", { name })).toHaveAttribute(
+        "href",
+        `/review/missing-info?field=${field}`,
+      );
+    }
+  });
+
+  it("yalnız içerik eksiği olan satırda seçim kapalı, Ata yerine inceleme bağlantısı var", () => {
+    render(<MissingInfoManager data={data()} activeField={null} />);
+    expect(screen.getByRole("checkbox", { name: "Kapaksız Ürün ürününü seç" })).toBeDisabled();
+    expect(screen.getByRole("checkbox", { name: "Pasif Ekip Ürünü ürününü seç" })).toBeEnabled();
+    expect(screen.getByRole("link", { name: "Kapaksız Ürün ürününü incele" })).toHaveAttribute(
+      "href",
+      `/review/${CONTENT_ONLY.id}`,
+    );
+    expect(
+      screen.queryByRole("button", { name: "Kapaksız Ürün için eksik bilgi ata" }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByRole("columnheader", { name: "İçerik" })).toBeInTheDocument();
+    expect(screen.getByText("Kapak görseli yok")).toBeInTheDocument();
+    expect(screen.getByText("Kategorisi Diğer")).toBeInTheDocument();
+  });
+
+  it("Tümünü seç atanamaz satırı seçmez", async () => {
+    render(<MissingInfoManager data={data()} activeField={null} />);
+    await userEvent.click(screen.getByRole("checkbox", { name: "Tümünü seç" }));
+    expect(screen.getByText("1 ürün seçildi")).toBeInTheDocument();
   });
 });
 

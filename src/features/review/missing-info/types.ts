@@ -1,18 +1,23 @@
 import type { Maturity, ProductStatus } from "@/shared/product-status";
 import type { PeriodOption } from "@/shared/periods/types";
 import type { SprintOption } from "@/shared/sprints/types";
-import { SPRINT_SOURCE } from "@/shared/product-rules/submission-checklist";
+import {
+  MISSING_INFO_KINDS,
+  MISSING_INFO_LABELS,
+  isSprintMissing,
+  sprintRequirement,
+  type MissingInfoCounts,
+  type MissingInfoKind,
+} from "@/shared/product-rules/missing-info";
 
-export const MISSING_FIELD_KINDS = ["team", "sprint", "period", "maturity"] as const;
+/** Eksik bilgi türleri ve sayaçları ortak tanımdan gelir (`shared/product-rules/missing-info`, T-172). */
+export const MISSING_FIELD_KINDS = MISSING_INFO_KINDS;
 
-export type MissingFieldKind = (typeof MISSING_FIELD_KINDS)[number];
+export type MissingFieldKind = MissingInfoKind;
 
-export const MISSING_FIELD_LABELS: Record<MissingFieldKind, string> = {
-  team: "Ekip",
-  sprint: "Sprint",
-  period: "Dönem",
-  maturity: "Olgunluk",
-};
+export const MISSING_FIELD_LABELS = MISSING_INFO_LABELS;
+
+export type { MissingInfoCounts };
 
 export type TeamOption = {
   id: string;
@@ -43,23 +48,6 @@ export const PERIOD_NOT_FOUND_ERROR =
  */
 export function canAssignMaturity(team: Pick<TeamOption, "is_active"> | null | undefined): boolean {
   return team != null && team.is_active === false;
-}
-
-/**
- * Sprint kuralı (T-169): sprint yalnız kaynak `sprint_case` iken zorunludur (AC-1.5.1-01; PO 10 Ara).
- * Sayaç, filtre (`queries.ts`) ve tablodaki Sprint hücresi (`MissingInfoManager`) bu fonksiyonları kullanır;
- * böylece filtredeki sayı tabloda "Eksik" görünen ürün sayısına eşit kalır.
- */
-export type SprintRequirement = "required" | "not_required" | "no_source";
-
-export function sprintRequirement(source: string | null): SprintRequirement {
-  if (source === null || source.trim() === "") return "no_source";
-  return source === SPRINT_SOURCE ? "required" : "not_required";
-}
-
-/** Sprint eksik mi? Yalnız sprint zorunluyken ve `sprint_id` boşken `true`. */
-export function isSprintMissing(source: string | null, sprint_id: number | null): boolean {
-  return sprintRequirement(source) === "required" && sprint_id === null;
 }
 
 /**
@@ -110,6 +98,14 @@ export type MissingInfoProductRow = {
   /** Dönem boş (AC-6.3.1-02): oluşturulma tarihine denk gelen dönem yoktu ya da boşaltıldı. */
   missing_period: boolean;
   missing_maturity: boolean;
+  /** Kategori "Diğer" (T-172). İçerik eksikleri Program Ekibi'nce atanamaz. */
+  missing_category: boolean;
+  /** Kapak görseli yok (T-172). */
+  missing_cover: boolean;
+  /** Detaylı açıklama 300 karakterden kısa (T-172). */
+  missing_description: boolean;
+  /** "Ata" ile doldurulabilecek en az bir eksik (ekip, sprint, dönem, olgunluk) var mı? */
+  can_assign: boolean;
   can_assign_maturity: boolean;
 };
 
@@ -117,15 +113,6 @@ export type MissingInfoFilter = {
   field: MissingFieldKind | null;
   /** Ürün adı ya da slug araması; yalnız doluyken vardır. */
   q?: string;
-};
-
-export type MissingInfoCounts = {
-  /** En az bir eksik alanı olan toplam ürün sayısı (tür filtresinden bağımsız). */
-  total: number;
-  team: number;
-  sprint: number;
-  period: number;
-  maturity: number;
 };
 
 export type MissingInfoListResult = {
