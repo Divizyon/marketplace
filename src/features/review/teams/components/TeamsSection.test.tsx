@@ -31,4 +31,15 @@ describe("TeamsSection · arama (CU-z8r3fee69f)", () => {
     render(await TeamsSection({ searchParams: Promise.resolve({}) }));
     expect(screen.getByText(/Henüz ekip yok/)).toBeInTheDocument();
   });
+
+  it("sayfalama (CU-z8r3fee69f): TeamTable'a yalnız o sayfanın 5 ekibi gider, bağlantılar aramayı korur", async () => {
+    const teams = Array.from({ length: 8 }, (_, index) => ({ id: `t-${index}` }));
+    listReviewTeams.mockResolvedValue({ ok: true, data: { teams, periods: [] } });
+    render(await TeamsSection({ searchParams: Promise.resolve({ q: "a", page: "2" }) }));
+    expect(screen.getByText("Sayfa 2 / 2")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Önceki" })).toHaveAttribute(
+      "href",
+      "/review/teams?q=a",
+    );
+  });
 });

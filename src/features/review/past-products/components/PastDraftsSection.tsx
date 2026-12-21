@@ -6,6 +6,8 @@ import { ListSearch } from "@/shared/ui/ListSearch";
 import { parseSearch } from "@/shared/ui/list-search";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
 import ui from "@/shared/ui/layout.module.css";
+import { Pager } from "../../components/pager";
+import { PAGE_SIZE, pageHref, paginate, parsePage } from "../../pagination";
 import { listManagedProducts, listPastProductDrafts } from "../queries";
 import { ManagedProductsList } from "./ManagedProductsList";
 import { PastDraftsTable } from "./PastDraftsTable";
@@ -17,7 +19,12 @@ import { PastDraftsTable } from "./PastDraftsTable";
 export async function PastDraftsSection({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string | string[]; dq?: string | string[] }>;
+  searchParams: Promise<{
+    q?: string | string[];
+    dq?: string | string[];
+    page?: string | string[];
+    dp?: string | string[];
+  }>;
 }) {
   try {
     await requireProgramTeam();
@@ -29,10 +36,29 @@ export async function PastDraftsSection({
   const raw = await searchParams;
   const q = parseSearch(raw.q);
   const dq = parseSearch(raw.dq);
+  const page = parsePage(raw.page);
+  const dpage = parsePage(raw.dp);
   const [drafts_result, managed_result] = await Promise.all([
     listPastProductDrafts(dq),
     listManagedProducts(q),
   ]);
+  const managed = paginate(managed_result.ok ? managed_result.data : [], page);
+  const drafts = paginate(drafts_result.ok ? drafts_result.data : [], dpage);
+  // Her listenin sayfa bağlantısı öbürünün aramasını ve sayfasını korur.
+  const view = { q, dq, page: String(page), dp: String(dpage) };
+  const href = (key: "page" | "dp", next: number, anchor: string) =>
+    pageHref(
+      "/review/past-products",
+      {
+        q,
+        dq,
+        page: key === "page" ? undefined : view.page === "1" ? undefined : view.page,
+        dp: key === "dp" ? undefined : view.dp === "1" ? undefined : view.dp,
+      },
+      key,
+      next,
+      anchor,
+    );
 
   return (
     <div className={ui.stack_loose}>
@@ -49,7 +75,7 @@ export async function PastDraftsSection({
           label="Yönettiğim ürünlerde ara"
           value={q}
           action="/review/past-products"
-          keep={{ dq: dq || undefined }}
+          keep={{ dq: dq || undefined, dp: dpage > 1 ? String(dpage) : undefined }}
         />
         {!managed_result.ok ? (
           <ErrorMessage message={managed_result.error} />
@@ -60,7 +86,16 @@ export async function PastDraftsSection({
               : "Program Ekibi yönetiminde yayımlanmış, kaldırılmış veya arşivlenmiş ürün bulunmuyor."}
           </p>
         ) : (
-          <ManagedProductsList products={managed_result.data} />
+          <>
+            <ManagedProductsList products={managed.items} />
+            <Pager
+              page={managed.page}
+              total={managed.total}
+              page_size={PAGE_SIZE}
+              label="Yönettiğim ürünler sayfaları"
+              href={(next) => href("page", next, "managed-products-title")}
+            />
+          </>
         )}
       </section>
 
@@ -72,7 +107,7 @@ export async function PastDraftsSection({
           label="Taslaklarda ara"
           value={dq}
           action="/review/past-products"
-          keep={{ q: q || undefined }}
+          keep={{ q: q || undefined, page: page > 1 ? String(page) : undefined }}
         />
         {!drafts_result.ok ? (
           <div className={ui.stack}>
@@ -90,7 +125,16 @@ export async function PastDraftsSection({
               : "Henüz geçmiş dönem taslağı yok. Yeni bir geçmiş dönem ürünü eklemek için yukarıdaki düğmeyi kullan."}
           </p>
         ) : (
-          <PastDraftsTable drafts={drafts_result.data} />
+          <>
+            <PastDraftsTable drafts={drafts.items} />
+            <Pager
+              page={drafts.page}
+              total={drafts.total}
+              page_size={PAGE_SIZE}
+              label="Taslaklar sayfaları"
+              href={(next) => href("dp", next, "past-drafts-title")}
+            />
+          </>
         )}
       </section>
     </div>

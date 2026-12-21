@@ -4,12 +4,18 @@ import { buttonClass } from "@/shared/ui/Button";
 import { ListSearch } from "@/shared/ui/ListSearch";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
 import ui from "@/shared/ui/layout.module.css";
+import { PAGE_SIZE, pageHref, paginate, parsePage } from "../../pagination";
+import { Pager } from "../../components/pager";
 import { listProductsWithMissingInfo } from "../queries";
 import { parseMissingInfoFilter } from "../schemas";
 import { MissingInfoManager, missingInfoHref } from "./MissingInfoManager";
 
 type MissingInfoSectionProps = {
-  searchParams: Promise<{ field?: string | string[]; q?: string | string[] }>;
+  searchParams: Promise<{
+    field?: string | string[];
+    q?: string | string[];
+    page?: string | string[];
+  }>;
 };
 
 /**
@@ -46,6 +52,7 @@ export async function MissingInfoSection({ searchParams }: MissingInfoSectionPro
     );
   }
 
+  const paged = paginate(result.data.items, parsePage(resolvedParams.page));
   return (
     <div className={ui.stack}>
       <ListSearch
@@ -56,10 +63,24 @@ export async function MissingInfoSection({ searchParams }: MissingInfoSectionPro
         keep={{ field: filter.field ?? undefined }}
       />
       <MissingInfoManager
-        key={`${filter.field}|${filter.q}`}
-        data={result.data}
+        key={`${filter.field}|${filter.q}|${paged.page}`}
+        data={{ ...result.data, items: paged.items }}
         activeField={filter.field}
         q={filter.q ?? ""}
+      />
+      <Pager
+        page={paged.page}
+        total={paged.total}
+        page_size={PAGE_SIZE}
+        label="Eksik bilgili ürünler sayfaları"
+        href={(next) =>
+          pageHref(
+            "/review/missing-info",
+            { field: filter.field ?? undefined, q: filter.q },
+            "page",
+            next,
+          )
+        }
       />
     </div>
   );

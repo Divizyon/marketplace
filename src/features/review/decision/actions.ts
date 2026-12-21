@@ -390,7 +390,7 @@ function stale(product_id: string): DecisionState {
 }
 
 function revalidate(product_id: string) {
-  revalidatePath("/review", "layout");
+  revalidatePath("/(program)/review", "layout");
   revalidatePath("/");
   revalidatePath("/showcase/[slug]", "page");
   revalidatePath(`/products/${product_id}`);

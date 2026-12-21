@@ -4,6 +4,8 @@ import { PROGRAM_TEAM_REQUIRED, requireProgramTeam } from "@/lib/auth/permission
 import { buttonClass } from "@/shared/ui/Button";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
 import ui from "@/shared/ui/layout.module.css";
+import { Pager } from "../../components/pager";
+import { PAGE_SIZE, pageHref, paginate, parsePage } from "../../pagination";
 import { createPeriodAction } from "../actions";
 import { listReviewPeriods } from "../queries";
 import { CreatePeriodForm } from "./CreatePeriodForm";
@@ -13,7 +15,11 @@ import { PeriodTable } from "./PeriodTable";
  * Dönem tanımlama (T-093 · US-6.3.2). Yalnız Program Ekibi; yetki sunucuda denetlenir, veritabanı
  * fonksiyonları da ayrıca denetler. Sayfada <Suspense> içinde kullanılır.
  */
-export async function PeriodsSection() {
+export async function PeriodsSection({
+  searchParams,
+}: {
+  searchParams: Promise<{ page?: string | string[] }>;
+}) {
   try {
     await requireProgramTeam();
   } catch (error) {
@@ -22,6 +28,7 @@ export async function PeriodsSection() {
   }
 
   const result = await listReviewPeriods();
+  const paged = paginate(result.ok ? result.data : [], parsePage((await searchParams).page));
 
   return (
     <div className={ui.stack_loose}>
@@ -44,7 +51,16 @@ export async function PeriodsSection() {
         ) : result.data.length === 0 ? (
           <p className={ui.muted}>Henüz dönem yok. İlk dönemi yukarıdaki formla ekle.</p>
         ) : (
-          <PeriodTable periods={result.data} />
+          <>
+            <PeriodTable periods={paged.items} />
+            <Pager
+              page={paged.page}
+              total={paged.total}
+              page_size={PAGE_SIZE}
+              label="Dönemler sayfaları"
+              href={(next) => pageHref("/review/periods", {}, "page", next)}
+            />
+          </>
         )}
       </section>
     </div>

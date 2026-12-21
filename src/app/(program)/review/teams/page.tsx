@@ -14,7 +14,7 @@ export const metadata: Metadata = { title: "Ekipler" };
 export default function TeamsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string | string[] }>;
+  searchParams: Promise<{ q?: string | string[]; page?: string | string[] }>;
 }) {
   return (
     <section className={ui.stack_loose}>

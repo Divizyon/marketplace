@@ -1,11 +1,17 @@
 import { render, screen } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ArchivedProduct } from "../types";
 
-const { list_archived_products } = vi.hoisted(() => ({ list_archived_products: vi.fn() }));
+const { list_archived_products, count_archived_products } = vi.hoisted(() => ({
+  list_archived_products: vi.fn(),
+  count_archived_products: vi.fn(),
+}));
 vi.mock("next/server", () => ({ connection: async () => {} }));
-vi.mock("../queries", () => ({ list_archived_products }));
+vi.mock("../queries", () => ({
+  list_archived_products,
+  count_archived_products,
+  PUBLISHED_PAGE_SIZE: 5,
+}));
 vi.mock("../past-products/queries", () => ({ listManagedProducts: vi.fn() }));
 vi.mock("../actions", () => ({ unarchive_product: vi.fn() }));
 vi.mock("../past-products/actions", () => ({ archiveManagedProductAction: vi.fn() }));
@@ -23,7 +29,10 @@ const PRODUCT: ArchivedProduct = {
   is_own_team: false,
 };
 
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => {
+  vi.clearAllMocks();
+  count_archived_products.mockResolvedValue(null);
+});
 
 describe("ArchivedProducts", () => {
   it('başka ekibin ürününde "Yayına Al" etkin, rozet ve açıklama yok', async () => {
@@ -60,7 +69,7 @@ describe("ArchivedProducts", () => {
   });
 });
 
-describe("ArchivedProducts · arama ve Diğer (CU-z8r3fee69f)", () => {
+describe("ArchivedProducts · arama ve sayfalama (CU-z8r3fee69f)", () => {
   const many = (count: number): ArchivedProduct[] =>
     Array.from({ length: count }, (_, index) => ({
       ...PRODUCT,
@@ -68,24 +77,28 @@ describe("ArchivedProducts · arama ve Diğer (CU-z8r3fee69f)", () => {
       name: `Arşiv ${index + 1}`,
     }));
 
-  it("ilk 5'ten sonrasını gizler, Diğer (N) ile açar; başlıkta sayaç var", async () => {
-    list_archived_products.mockResolvedValue({ ok: true, data: many(7) });
-    render(await ArchivedProducts());
+  it("sayfa başına 5 ürün: arşiv sayfası ap ile istenir, Sonraki bağlantısı yayındaki sayfayı korur", async () => {
+    list_archived_products.mockResolvedValue({ ok: true, data: many(5) });
+    count_archived_products.mockResolvedValue(11);
+    render(await ArchivedProducts({ p: 3, ap: 2 }));
 
-    expect(screen.getByRole("heading", { name: "Arşivlenmiş ürünler (7)" })).toBeInTheDocument();
+    expect(list_archived_products).toHaveBeenCalledWith("", 2);
+    expect(screen.getByRole("heading", { name: "Arşivlenmiş ürünler (11)" })).toBeInTheDocument();
     expect(screen.getAllByRole("button", { name: "Yayına Al" })).toHaveLength(5);
-    await userEvent.click(screen.getByRole("button", { name: "2 ürün daha göster" }));
-    expect(screen.getAllByRole("button", { name: "Yayına Al" })).toHaveLength(7);
+    expect(screen.getByText("Sayfa 2 / 3")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Sonraki" })).toHaveAttribute(
+      "href",
+      "/review/published?p=3&ap=3#archived",
+    );
   });
 
-  it("kendi ekibinin ürünü gizliyken açılınca da pasif düğme davranışı korunur", async () => {
+  it("kendi ekibinin ürününde pasif düğme davranışı sayfalamada da korunur", async () => {
     list_archived_products.mockResolvedValue({
       ok: true,
-      data: [...many(5), { ...PRODUCT, id: "x-own", name: "Gizli Kendi", is_own_team: true }],
+      data: [{ ...PRODUCT, id: "x-own", name: "Kendi", is_own_team: true }],
     });
     render(await ArchivedProducts());
-    await userEvent.click(screen.getByRole("button", { name: "1 ürün daha göster" }));
-    expect(screen.getAllByRole("button", { name: "Yayına Al" }).at(-1)).toHaveAttribute(
+    expect(screen.getByRole("button", { name: "Yayına Al" })).toHaveAttribute(
       "aria-disabled",
       "true",
     );
@@ -95,7 +108,7 @@ describe("ArchivedProducts · arama ve Diğer (CU-z8r3fee69f)", () => {
     list_archived_products.mockResolvedValue({ ok: true, data: [PRODUCT] });
     render(await ArchivedProducts({ q: "a", aq: "ISTANBUL" }));
 
-    expect(list_archived_products).toHaveBeenCalledWith("ISTANBUL");
+    expect(list_archived_products).toHaveBeenCalledWith("ISTANBUL", 1);
     expect(screen.getByRole("searchbox", { name: "Arşivde ara" })).toHaveValue("ISTANBUL");
     expect(
       screen.getByRole("heading", { name: "Arşivlenmiş ürünler (1 sonuç)" }),
