@@ -7,7 +7,6 @@ import { formatDate } from "@/shared/format";
 import { Button } from "@/shared/ui/Button";
 import { WarningIcon } from "@/shared/ui/icons";
 import form from "@/shared/ui/form.module.css";
-import { ShowMore } from "@/shared/ui/ShowMore";
 import table from "@/shared/ui/table.module.css";
 import { reviewProductComment } from "../actions";
 import type { PendingComment } from "../rpc";
@@ -35,11 +34,9 @@ export function CommentModerationTable({ comments }: { comments: readonly Pendin
           </tr>
         </thead>
         <tbody>
-          <ShowMore as="tr" colSpan={5} noun="yorum">
-            {comments.map((comment) => (
-              <CommentRow key={comment.id} comment={comment} />
-            ))}
-          </ShowMore>
+          {comments.map((comment) => (
+            <CommentRow key={comment.id} comment={comment} />
+          ))}
         </tbody>
       </table>
     </div>

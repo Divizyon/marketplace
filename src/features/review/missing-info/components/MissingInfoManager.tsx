@@ -10,7 +10,6 @@ import badge from "@/shared/ui/badge.module.css";
 import ui from "@/shared/ui/layout.module.css";
 import segmented from "@/shared/ui/segmented.module.css";
 import table from "@/shared/ui/table.module.css";
-import { showMoreLabel } from "@/shared/ui/ShowMore";
 import { MISSING_INFO_SUMMARY_LABELS, missingInfoHref } from "@/shared/product-rules/missing-info";
 import { MAX_BULK_ASSIGN_PRODUCTS } from "../schemas";
 import {
@@ -34,9 +33,6 @@ type MissingInfoManagerProps = {
   /** Adresteki doğrulanmış arama metni; tür bağlantılarında korunur. */
   q?: string;
 };
-
-/** İlk görünen satır sayısı; kalanı "Diğer (N)" ile açılır. */
-const INITIAL_ROWS = 5;
 
 /** Program Ekibi'nin atayamadığı içerik eksikleri (T-172): yalnız gösterilir, "İncele" ile açılır. */
 const CONTENT_GAPS = [
@@ -129,16 +125,8 @@ export function MissingInfoManager({ data, activeField, q = "" }: MissingInfoMan
   const [report, setReport] = useState<AssignmentReport | null>(null);
   const selectAllRef = useRef<HTMLInputElement>(null);
 
-  const [expanded, setExpanded] = useState(false);
-  // Toplu seçim yalnız ekranda görünen satırları kapsar: gizli satır seçilemez, "Tümünü seç" onları saymaz.
-  const shownItems = useMemo(
-    () => (expanded ? data.items : data.items.slice(0, INITIAL_ROWS)),
-    [data.items, expanded],
-  );
-  const hiddenCount = data.items.length - shownItems.length;
-
-  // Yalnız "Ata" ile doldurulabilecek eksiği olan satırlar seçilebilir (T-172).
-  const selectableItems = useMemo(() => shownItems.filter((item) => item.can_assign), [shownItems]);
+  // Sunucudan yalnız bu sayfa gelir. İçerik eksiği olan satırlar atanamıyorsa seçilmez.
+  const selectableItems = useMemo(() => data.items.filter((item) => item.can_assign), [data.items]);
   const visibleIdSet = useMemo(
     () => new Set(selectableItems.map((item) => item.id)),
     [selectableItems],
@@ -268,10 +256,10 @@ export function MissingInfoManager({ data, activeField, q = "" }: MissingInfoMan
                   ? `${visibleSelectedIds.length} ürün seçildi`
                   : "Toplu atama için satır seç"}
               </span>
-              {hiddenCount > 0 ? (
+              {data.filtered_count > data.items.length ? (
                 <span className={`${ui.small} ${ui.muted}`}>
-                  Tümünü seç yalnız görünen {shownItems.length} satırı kapsar; {hiddenCount} satır
-                  gizli.
+                  Tümünü seç bu sayfadaki atanabilir satırları kapsar; diğer sayfalardaki{" "}
+                  {data.filtered_count - data.items.length} satır seçilmez.
                 </span>
               ) : null}
               {visibleSelectedIds.length > 0 ? (
@@ -320,7 +308,7 @@ export function MissingInfoManager({ data, activeField, q = "" }: MissingInfoMan
                 </tr>
               </thead>
               <tbody>
-                {shownItems.map((item) => {
+                {data.items.map((item) => {
                   const productName = item.name?.trim() || "İsimsiz ürün";
                   return (
                     <tr key={item.id}>
@@ -420,17 +408,6 @@ export function MissingInfoManager({ data, activeField, q = "" }: MissingInfoMan
               </tbody>
             </table>
           </div>
-          {hiddenCount > 0 ? (
-            <div className={styles.more}>
-              <Button
-                variant="secondary"
-                onClick={() => setExpanded(true)}
-                aria-label={`${hiddenCount} ürün daha göster`}
-              >
-                {showMoreLabel(hiddenCount)}
-              </Button>
-            </div>
-          ) : null}
         </>
       )}
     </div>

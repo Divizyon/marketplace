@@ -397,8 +397,6 @@ describe("MissingInfoManager", () => {
       />,
     );
 
-    // "Tümünü seç" yalnız görünen satırları kapsar (CU-z8r3fee69f): önce gizli satırlar açılır.
-    fireEvent.click(screen.getByRole("button", { name: /daha göster/ }));
     fireEvent.click(screen.getByLabelText("Tümünü seç"));
 
     expect(screen.getByRole("alert")).toHaveTextContent("en fazla 200 ürün");
@@ -675,16 +673,17 @@ describe("MissingInfoManager · dönem ataması (T-085 · AC-5.2.3-01)", () => {
   });
 });
 
-describe("MissingInfoManager · Diğer ve toplu seçim (CU-z8r3fee69f)", () => {
+describe("MissingInfoManager · sayfa ve toplu seçim (CU-z8r3fee69f)", () => {
   const rows = (count: number): MissingInfoProductRow[] =>
     Array.from({ length: count }, (_, index) => ({
       ...PRODUCT_ACTIVE,
       id: `00000000-0000-4000-8000-0000000003${String(index).padStart(2, "0")}`,
       name: `Satır ${index + 1}`,
     }));
-  const big = () =>
+  // Bu sayfada 5 satır var; süzgeçte toplam 8 ürün (diğer sayfalarda 3 satır).
+  const page = () =>
     makeData({
-      items: rows(8),
+      items: rows(5),
       counts: {
         total: 8,
         team: 8,
@@ -698,34 +697,25 @@ describe("MissingInfoManager · Diğer ve toplu seçim (CU-z8r3fee69f)", () => {
       filtered_count: 8,
     });
 
-  it("ilk 5 satırı gösterir, kalanı Diğer (3) ile açar", async () => {
-    render(<MissingInfoManager data={big()} activeField={null} />);
-    expect(screen.getAllByRole("checkbox", { name: /ürününü seç/ })).toHaveLength(5);
-    await userEvent.click(screen.getByRole("button", { name: "3 ürün daha göster" }));
-    expect(screen.getAllByRole("checkbox", { name: /ürününü seç/ })).toHaveLength(8);
-    expect(screen.queryByRole("button", { name: /daha göster/ })).toBeNull();
-  });
-
-  it("Tümünü seç yalnız görünen satırları seçer ve gizli satır sayısını açıkça söyler", async () => {
-    render(<MissingInfoManager data={big()} activeField={null} />);
+  it("Tümünü seç yalnız bu sayfadaki satırları seçer ve diğer sayfalardakilerin seçilmediğini söyler", async () => {
+    render(<MissingInfoManager data={page()} activeField={null} />);
     await userEvent.click(screen.getByRole("checkbox", { name: "Tümünü seç" }));
     expect(screen.getByText("5 ürün seçildi")).toBeInTheDocument();
     expect(
-      screen.getByText("Tümünü seç yalnız görünen 5 satırı kapsar; 3 satır gizli."),
+      screen.getByText(
+        "Tümünü seç bu sayfadaki atanabilir satırları kapsar; diğer sayfalardaki 3 satır seçilmez.",
+      ),
     ).toBeInTheDocument();
   });
 
-  it("Diğer açılınca Tümünü seç hepsini kapsar ve gizli satır uyarısı kalkar", async () => {
-    render(<MissingInfoManager data={big()} activeField={null} />);
-    await userEvent.click(screen.getByRole("button", { name: "3 ürün daha göster" }));
-    await userEvent.click(screen.getByRole("checkbox", { name: "Tümünü seç" }));
-    expect(screen.getByText("8 ürün seçildi")).toBeInTheDocument();
-    expect(screen.queryByText(/satır gizli/)).toBeNull();
+  it("tek sayfaya sığan listede sayfa uyarısı çıkmaz", () => {
+    render(<MissingInfoManager data={makeData()} activeField={null} />);
+    expect(screen.queryByText(/diğer sayfalardaki/)).toBeNull();
   });
 
   it("tür bağlantıları aramayı korur; sonuç yoksa aranan metinle mesaj verir", () => {
     const { rerender } = render(
-      <MissingInfoManager data={big()} activeField={null} q="ıstanbul" />,
+      <MissingInfoManager data={page()} activeField={null} q="ıstanbul" />,
     );
     expect(screen.getByRole("link", { name: /^Ekip/ })).toHaveAttribute(
       "href",
@@ -821,5 +811,31 @@ describe("MissingInfoSection · arama (CU-z8r3fee69f)", () => {
     );
     expect(listProductsWithMissingInfo).toHaveBeenCalledWith({ field: "team", q: "ISTANBUL" });
     expect(screen.getByRole("searchbox", { name: "Ürün ara" })).toHaveValue("ISTANBUL");
+  });
+});
+
+describe("MissingInfoSection · sayfalama (CU-z8r3fee69f)", () => {
+  it("yöneticiye yalnız o sayfanın 5 satırı gider; bağlantılar tür ve aramayı korur", async () => {
+    requireProgramTeam.mockResolvedValue(undefined);
+    const items = Array.from({ length: 8 }, (_, index) => ({
+      ...PRODUCT_ACTIVE,
+      id: `00000000-0000-4000-8000-0000000004${String(index).padStart(2, "0")}`,
+      name: `Satır ${index + 1}`,
+    }));
+    listProductsWithMissingInfo.mockResolvedValue({
+      ok: true,
+      data: makeData({ items, filtered_count: 8 }),
+    });
+    render(
+      await MissingInfoSection({
+        searchParams: Promise.resolve({ field: "team", q: "x", page: "2" }),
+      }),
+    );
+    expect(screen.getAllByRole("checkbox", { name: /ürününü seç/ })).toHaveLength(3);
+    expect(screen.getByText("Sayfa 2 / 2")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Önceki" })).toHaveAttribute(
+      "href",
+      "/review/missing-info?field=team&q=x",
+    );
   });
 });

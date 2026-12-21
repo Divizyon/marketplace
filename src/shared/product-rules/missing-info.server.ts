@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { requireProgramTeam } from "@/lib/auth/permissions";
 import { createClient } from "@/lib/supabase/server";
 import { fail, ok, type Result } from "@/shared/result";
@@ -84,7 +85,7 @@ export type LoadMissingInfoOptions = {
  * verilir. Ürünler ve kapaklar 1.000'erli sayfalarla okunur (Supabase satır sınırı); sayfa sırası `id` ile
  * sabitlenir. Kategori sözlüğü okunamazsa "Diğer" sessizce 0 görünmesin diye hata döner.
  */
-export async function loadMissingInfoProducts(
+export const loadMissingInfoProducts = cache(async function loadMissingInfoProducts(
   options: LoadMissingInfoOptions = {},
 ): Promise<Result<MissingInfoProduct[]>> {
   await requireProgramTeam();
@@ -158,13 +159,13 @@ export async function loadMissingInfoProducts(
       ];
     }),
   );
-}
+});
 
 /** Tür başına ve toplam eksik bilgi sayıları (arama yok). T-171 sekme sayaçları da bunu kullanır. */
 export async function countMissingInfo(
-  options: Omit<LoadMissingInfoOptions, "q"> = {},
+  options?: Omit<LoadMissingInfoOptions, "q">,
 ): Promise<Result<MissingInfoCounts>> {
-  const result = await loadMissingInfoProducts(options);
+  const result = await (options ? loadMissingInfoProducts(options) : loadMissingInfoProducts());
   if (!result.ok) return result;
   return ok(countMissingInfoFlags(result.data.map((product) => product.missing)));
 }

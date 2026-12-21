@@ -202,19 +202,6 @@ describe("yönetim listesi (AC-8.1.4-04)", () => {
     last_activity_at: "2026-12-15T22:30:00+00:00",
   };
 
-  it("ilk 5 koleksiyonu gösterir, kalanı Diğer (2) ile açar (CU-z8r3fee69f)", () => {
-    const many = Array.from({ length: 7 }, (_, index) => ({
-      ...ITEM,
-      id: `many-${index}`,
-      title: `Koleksiyon ${index + 1}`,
-    }));
-    render(<CollectionList items={many} filtered={false} />);
-    expect(screen.getAllByRole("link", { name: /^Koleksiyon/ })).toHaveLength(5);
-    fireEvent.click(screen.getByRole("button", { name: "2 koleksiyon daha göster" }));
-    expect(screen.getAllByRole("link", { name: /^Koleksiyon/ })).toHaveLength(7);
-    expect(screen.queryByRole("button", { name: /daha göster/ })).toBeNull();
-  });
-
   it("tür, durum, öne çıkan, sayılar ve İstanbul gününü yazar", () => {
     render(
       <CollectionList items={[ITEM, { ...ITEM, id: "2", product_count: null }]} filtered={false} />,

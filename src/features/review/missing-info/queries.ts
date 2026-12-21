@@ -54,7 +54,7 @@ export async function listProductsWithMissingInfo(
   const marketplace = supabase.schema("marketplace");
 
   const [productsRes, teamsRes, sprintsRes, maturityRes, periodsRes] = await Promise.all([
-    loadMissingInfoProducts({ supabase, q: filter.q }),
+    filter.q ? loadMissingInfoProducts({ supabase, q: filter.q }) : loadMissingInfoProducts(),
     marketplace
       .from("teams")
       .select(TEAM_COLUMNS)

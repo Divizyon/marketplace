@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { SelectionListQuery } from "../list";
 import type { SelectionListItem } from "../types";
@@ -159,26 +159,19 @@ describe("sonuç yok mesajları (T-067 · AC-4.1.4-03 · TS-F4.1-025)", () => {
   });
 });
 
-describe("Diğer (CU-z8r3fee69f)", () => {
-  const many = Array.from({ length: 9 }, (_, index) =>
-    item(`00000000-0000-4000-8000-0000000001${String(index).padStart(2, "0")}`),
-  );
-
-  it("sayfanın ilk 5 seçkisini gösterir, kalanı Diğer (4) ile açar", () => {
-    render(<SelectionList items={many} query={EMPTY} filtered={false} />);
-    expect(screen.getAllByTestId(/^selection-row-/)).toHaveLength(5);
-    fireEvent.click(screen.getByRole("button", { name: "4 seçki daha göster" }));
-    expect(screen.getAllByTestId(/^selection-row-/)).toHaveLength(9);
-  });
-
-  it("sayfalama bağlantıları Diğer'in dışındadır, gizli satırlar varken de görünür", () => {
+describe("sayfalama (CU-z8r3fee69f)", () => {
+  it("verilen tüm satırları çizer; sayfa boyutu 5'tir ve sayfalama bağlantıları görünür, Diğer düğmesi yoktur", () => {
+    const five = Array.from({ length: 5 }, (_, index) =>
+      item(`00000000-0000-4000-8000-0000000001${String(index).padStart(2, "0")}`),
+    );
     render(
       <>
-        <SelectionList items={many} query={EMPTY} filtered={false} />
+        <SelectionList items={five} query={EMPTY} filtered={false} />
         <SelectionPagination query={EMPTY} hasNextPage />
       </>,
     );
     expect(screen.getAllByTestId(/^selection-row-/)).toHaveLength(5);
+    expect(screen.queryByRole("button", { name: /daha göster/ })).toBeNull();
     expect(screen.getByRole("link", { name: /Sonraki/ })).toBeInTheDocument();
   });
 });

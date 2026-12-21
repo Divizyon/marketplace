@@ -11,7 +11,12 @@ export const metadata: Metadata = { title: "Geçmiş dönem ürünleri" };
 export default function PastProductsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string | string[]; dq?: string | string[] }>;
+  searchParams: Promise<{
+    q?: string | string[];
+    dq?: string | string[];
+    page?: string | string[];
+    dp?: string | string[];
+  }>;
 }) {
   return (
     <section className={ui.stack_loose}>
