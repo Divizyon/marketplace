@@ -232,6 +232,10 @@ describe("sayfalama (CU-z8r3fee69f)", () => {
     query.range.mockResolvedValue({ data: [], error: null });
     await list_published_products("", 1);
     await list_archived_products("", 3);
+    expect(query.order).toHaveBeenNthCalledWith(1, "published_at", { ascending: false });
+    expect(query.order).toHaveBeenNthCalledWith(2, "id");
+    expect(query.order).toHaveBeenNthCalledWith(3, "updated_at", { ascending: false });
+    expect(query.order).toHaveBeenNthCalledWith(4, "id");
     expect(query.range).toHaveBeenNthCalledWith(1, 0, 4);
     expect(query.range).toHaveBeenNthCalledWith(2, 10, 14);
   });

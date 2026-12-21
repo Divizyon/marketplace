@@ -11,8 +11,8 @@ import { PublishPastDraftButton } from "./PublishPastDraftButton";
 /** Yayımlanmamış geçmiş dönem ürün taslakları tablosu (T-086 · AC-6.1.1-04/06). */
 export function PastDraftsTable({ drafts }: { drafts: PastDraftRow[] }) {
   return (
-    <div className={`${table.wrap} ${styles.scroll}`}>
-      <table className={`${table.table} ${styles.cards}`}>
+    <div className={table.wrap}>
+      <table className={table.table}>
         <caption className="visually_hidden">Geçmiş dönem ürün taslakları</caption>
         <thead>
           <tr>

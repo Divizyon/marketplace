@@ -64,7 +64,7 @@ export async function list_published_products(
     .eq("product_revisions.status", "pending");
   const searched = q ? query.or(searchFilter(q, SEARCH_COLUMNS)) : query;
   const ordered = searched.order("published_at", { ascending: false });
-  const { data, error } = await (page ? ordered.range(...page_range(page)) : ordered);
+  const { data, error } = await (page ? ordered.order("id").range(...page_range(page)) : ordered);
 
   if (error) {
     console.error("[review] list_published_products:", error.message);
@@ -104,7 +104,7 @@ export async function list_archived_products(
     .eq("is_deleted", false);
   const searched = q ? query.or(searchFilter(q, SEARCH_COLUMNS)) : query;
   const ordered = searched.order("updated_at", { ascending: false });
-  const { data, error } = await (page ? ordered.range(...page_range(page)) : ordered);
+  const { data, error } = await (page ? ordered.order("id").range(...page_range(page)) : ordered);
 
   if (error) {
     console.error("[review] list_archived_products:", error.message);

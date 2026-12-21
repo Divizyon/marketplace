@@ -12,8 +12,8 @@ import styles from "./PastDraftsTable.module.css";
  */
 export function ManagedProductsList({ products }: { products: ManagedProductRow[] }) {
   return (
-    <div className={`${table.wrap} ${styles.scroll}`}>
-      <table className={`${table.table} ${styles.cards}`}>
+    <div className={table.wrap}>
+      <table className={table.table}>
         <caption className="visually_hidden">Yönettiğim Ürünler</caption>
         <thead>
           <tr>
