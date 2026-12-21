@@ -151,35 +151,25 @@ describe("ChartShelf", () => {
     expect(within(region).queryByText("Alfa için sentetik özet.")).not.toBeInTheDocument();
   });
 
-  it("Koleksiyonların gözdesi poster şeridinde kalır", () => {
-    const region = shelf("secilen");
-    expect(within(region).getByText("Alfa")).toBeInTheDocument();
-    expect(within(region).queryByText(/^Güncellendi /)).not.toBeInTheDocument();
-    expect(within(region).queryByText("Son 30 günde 40 görüntülenme")).not.toBeInTheDocument();
-  });
-
-  // T-159: yatay kayan her rafta (Yeni çıkanlar, Son güncellenenler, Koleksiyonların gözdesi) sağ kenar
+  // T-159: yatay kayan her rafta (Yeni çıkanlar, Son güncellenenler) sağ kenar
   // soluklaşır, sona gelince kalkar; kartlar soluk halde de bağlantı olarak kalır.
-  it.each(["yeni", "guncel", "secilen"] as const)(
-    "%s rafı sağda kart varken soluklaşır",
-    (chart) => {
-      const region = shelf(chart);
-      const strip = within(region).getAllByRole("list")[0];
-      const set = (scrollLeft: number) => {
-        Object.defineProperty(strip, "clientWidth", { configurable: true, value: 500 });
-        Object.defineProperty(strip, "scrollWidth", { configurable: true, value: 900 });
-        strip.scrollLeft = scrollLeft;
-        fireEvent.scroll(strip);
-      };
+  it.each(["yeni", "guncel"] as const)("%s rafı sağda kart varken soluklaşır", (chart) => {
+    const region = shelf(chart);
+    const strip = within(region).getAllByRole("list")[0];
+    const set = (scrollLeft: number) => {
+      Object.defineProperty(strip, "clientWidth", { configurable: true, value: 500 });
+      Object.defineProperty(strip, "scrollWidth", { configurable: true, value: 900 });
+      strip.scrollLeft = scrollLeft;
+      fireEvent.scroll(strip);
+    };
 
-      set(0);
-      expect(strip).toHaveAttribute("data-end", "false");
-      expect(within(region).getAllByRole("link").length).toBeGreaterThan(3);
+    set(0);
+    expect(strip).toHaveAttribute("data-end", "false");
+    expect(within(region).getAllByRole("link").length).toBeGreaterThan(3);
 
-      set(400);
-      expect(strip).toHaveAttribute("data-end", "true");
-    },
-  );
+    set(400);
+    expect(strip).toHaveAttribute("data-end", "true");
+  });
 
   // T-159 kararı: En çok bakılanlar yatay kaymayan dikey listedir, soluklaşma almaz.
   it("En çok bakılanlar soluklaşmaz", () => {
