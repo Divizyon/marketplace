@@ -11,7 +11,6 @@ import {
 import { ArrowDownUp, SlidersHorizontal } from "lucide-react";
 import { buttonClass } from "@/shared/ui/Button";
 import form from "@/shared/ui/form.module.css";
-import segmented from "@/shared/ui/segmented.module.css";
 import {
   DEFAULT_SORT,
   FILTER_HINTS,
@@ -32,11 +31,12 @@ type Props = {
   options: FilterOptions;
   query: ShowcaseQuery;
   /**
-   * Vitrin "Tüm ürünler" (DESIGN.md · Vitrin, T-139): filtre paneli, kategori hapları ve sıralama
-   * yok; dönemler "Tümü"yle birlikte sekme olarak görünür. Adresteki diğer seçimler ve sıralama gizli
-   * alanla korunur, kaybolmaz. Form yine de çizilir: üst menüdeki canlı arama bu forma bağlıdır.
+   * Vitrin "Tüm ürünler" (DESIGN.md · Vitrin): filtre paneli, kategori hapları ve sıralama görünmez;
+   * dönemler listede bölüm olarak durur (21 Ara kararı, dönem sekmeleri kalktı). Adresteki seçimler ve
+   * sıralama gizli alanla korunur, kaybolmaz. Form yine de çizilir: üst menüdeki canlı arama bu forma
+   * bağlıdır.
    */
-  periodOnly?: boolean;
+  searchOnly?: boolean;
 };
 
 /** Yazma durduktan sonra aramanın çalışmasına kadar geçen süre (ms). */
@@ -60,7 +60,7 @@ const SEARCH_DELAY_MS = 300;
  * Arama metni bu yüzden denetimlidir: adresteki `q`, kendi gönderdiğimiz metinden farklıysa (geri
  * tuşu, arama etiketinin kaldırılması) üst menüdeki kutuya yazılır.
  */
-export function ShowcaseFilters({ options, query, periodOnly = false }: Props) {
+export function ShowcaseFilters({ options, query, searchOnly = false }: Props) {
   const go = useSafeNavigate();
   const [pending, startTransition] = useTransition();
   const [search, setSearch] = useState(query.q);
@@ -144,7 +144,7 @@ export function ShowcaseFilters({ options, query, periodOnly = false }: Props) {
       className={styles.form}
     >
       <input type="hidden" name={SEARCH_PARAM} value={search} />
-      {periodOnly ? (
+      {searchOnly ? (
         <>
           {FILTER_KEYS.flatMap((key) =>
             key === "period"
@@ -159,29 +159,27 @@ export function ShowcaseFilters({ options, query, periodOnly = false }: Props) {
         </>
       ) : null}
 
-      <div className={styles.toolbar}>
-        {!periodOnly && options.category.length > 0 ? (
-          <fieldset className={styles.categories}>
-            <legend className="visually_hidden">{FILTER_LABELS.category}</legend>
-            <div className={styles.chip_row}>
-              {options.category.map((option) => (
-                <label key={option.value} className={styles.chip}>
-                  <input
-                    type="checkbox"
-                    name="category"
-                    value={option.value}
-                    defaultChecked={query.category.includes(option.value)}
-                  />
-                  {option.label}
-                </label>
-              ))}
-            </div>
-          </fieldset>
-        ) : null}
+      {searchOnly ? null : (
+        <div className={styles.toolbar}>
+          {options.category.length > 0 ? (
+            <fieldset className={styles.categories}>
+              <legend className="visually_hidden">{FILTER_LABELS.category}</legend>
+              <div className={styles.chip_row}>
+                {options.category.map((option) => (
+                  <label key={option.value} className={styles.chip}>
+                    <input
+                      type="checkbox"
+                      name="category"
+                      value={option.value}
+                      defaultChecked={query.category.includes(option.value)}
+                    />
+                    {option.label}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          ) : null}
 
-        {periodOnly ? <PeriodTabs options={options.period} selected={query.period} /> : null}
-
-        {periodOnly ? null : (
           <div className={styles.controls}>
             <details className={styles.filters}>
               <summary className={styles.summary}>
@@ -196,7 +194,8 @@ export function ShowcaseFilters({ options, query, periodOnly = false }: Props) {
               </summary>
               <div className={styles.panel}>
                 {FILTER_KEYS.map((key) =>
-                  key === "category" || options[key].length === 0 ? null : (
+                  // Dönem süzgeci yok: vitrin adresteki dönemi okumaz (21 Ara kararı).
+                  key === "category" || key === "period" || options[key].length === 0 ? null : (
                     <fieldset key={key} className={styles.group}>
                       <legend className={styles.legend}>{FILTER_LABELS[key]}</legend>
                       {FILTER_HINTS[key] ? <p className={form.help}>{FILTER_HINTS[key]}</p> : null}
@@ -242,8 +241,8 @@ export function ShowcaseFilters({ options, query, periodOnly = false }: Props) {
               </select>
             </label>
           </div>
-        )}
-      </div>
+        </div>
+      )}
 
       {pending ? (
         <p className={styles.status} role="status">
@@ -251,46 +250,5 @@ export function ShowcaseFilters({ options, query, periodOnly = false }: Props) {
         </p>
       ) : null}
     </form>
-  );
-}
-
-/**
- * Dönem sekmeleri (T-139): "Tümü" ve Yayında ürünü olan dönemler, en yeni solda (`options.period`
- * sırası). Segment kontrolü görünümünde tek seçimli radyo grubu; seçim formun `onChange`'iyle anında
- * uygulanır, betik kapalıyken "Uygula" ile gönderilir. Adreste birden çok dönem varsa (eski bağlantı)
- * hiçbir dönem seçili görünmez; bir sekmeye basınca tek döneme iner. Dönem yoksa sekmeler çizilmez.
- */
-function PeriodTabs({
-  options,
-  selected,
-}: {
-  options: FilterOptions["period"];
-  selected: readonly string[];
-}) {
-  if (options.length === 0) return null;
-  const current = selected.length === 1 ? selected[0] : selected.length === 0 ? "" : null;
-  const tabs = [{ value: "", label: "Tümü" }, ...options];
-  return (
-    <fieldset className={styles.periods}>
-      <legend className="visually_hidden">{FILTER_LABELS.period}</legend>
-      <div className={`${segmented.segmented} ${styles.period_track}`}>
-        {tabs.map((tab) => (
-          <label key={tab.value || "all"} className={`${segmented.option} ${styles.period_tab}`}>
-            <input
-              type="radio"
-              name="period"
-              value={tab.value}
-              defaultChecked={current === tab.value}
-            />
-            {tab.label}
-          </label>
-        ))}
-      </div>
-      <noscript>
-        <button type="submit" className={buttonClass({ variant: "secondary" })}>
-          Uygula
-        </button>
-      </noscript>
-    </fieldset>
   );
 }

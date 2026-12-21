@@ -3,29 +3,58 @@
 import { fail, ok, type Result } from "@/shared/result";
 import { listUnitCategories, readUnit, unitCategoryCodes } from "@/shared/units/server";
 import { UNIT_PARAM } from "@/shared/units/units";
-import { parseShowcaseQuery, parseUncheckedShowcaseQuery, sameFilters } from "./filters";
 import {
+  isPeriodSectionMode,
+  parseShowcaseQuery,
+  parseUncheckedShowcaseQuery,
+  sameFilters,
+} from "./filters";
+import {
+  fetchPeriodRows,
   fetchPublishedRows,
   listPublicCoverUrls,
   listPublishedCoverKeys,
   loadShowcaseDictionaries,
   signPublicCoverUrls,
   toShowcasePage,
+  toShowcaseProducts,
   type CoverKeys,
   type PublishedRow,
 } from "./queries";
 import type { ShowcasePeriod } from "./periods";
 import { listProductViews } from "./views";
-import type { FilterOptions, ShowcasePage, ShowcaseQuery } from "./types";
+import type { FilterOptions, PeriodSection, ShowcasePage, ShowcaseQuery } from "./types";
+
+/** Vitrin ana listesinin dönem bölümleri (21 Ara kararı); arama ve kategori sayfasında yoktur. */
+export type PeriodSections = {
+  /** Yüklenmiş bölümler, en yeni dönem önce. İlk açılışta en fazla bir bölüm. */
+  items: PeriodSection[];
+  /** Sıradaki dönemin `options.period` içindeki yeri; dönem kalmadıysa `null`. */
+  next_index: number | null;
+};
 
 export type ShowcaseGridData = {
   options: FilterOptions;
   query: ShowcaseQuery;
+  /**
+   * Sayfalı liste (arama, kategori sayfası). Dönem bölümlerinde yüklenmiş bölümlerin ürünleridir
+   * (`hasNextPage` hep false): boş sonuç ve hata mesajları aynı yoldan çizilir.
+   */
   result: Result<ShowcasePage>;
+  /** Dönem bölümleri; arama ve kategori sayfasında `null`. */
+  sections: PeriodSections | null;
   covers: Map<string, string | null>;
   /** Ürün kimliğine göre dönem (AC-6.3.3-01); dönemsiz ürün haritada yoktur. */
   periods: Map<string, ShowcasePeriod>;
   /** Ürün kimliğine göre son 30 günün görüntülenmesi (T-140); okunamazsa `null`, göz ikonu çizilmez. */
+  views: Map<string, number> | null;
+};
+
+/** Bir dönem bölümü okuması: bölüm (kalan dönemlerin hepsi boşsa `null`), sıradaki yer, kapak, görüntülenme. */
+export type PeriodSectionChunk = {
+  section: PeriodSection | null;
+  next_index: number | null;
+  covers: Map<string, string | null>;
   views: Map<string, number> | null;
 };
 
@@ -34,6 +63,13 @@ type RowsAndCovers = {
   ids: string[];
   covers: Map<string, string | null>;
   views: Map<string, number> | null;
+};
+
+const EMPTY_CHUNK: PeriodSectionChunk = {
+  section: null,
+  next_index: null,
+  covers: new Map(),
+  views: null,
 };
 
 /**
@@ -71,14 +107,96 @@ async function loadRowsAndCovers(
   return { rows, ids, covers, views };
 }
 
+/** Kapaklar: ön okunmuş anahtar varsa imzalanır, yoksa (ya da ön okuma başarısızsa) ayrıca okunur. */
 async function loadCovers(
   ids: string[],
-  coverKeys: Promise<Result<CoverKeys>>,
+  coverKeys: Promise<Result<CoverKeys>> | null,
 ): Promise<Map<string, string | null>> {
-  const keys = await coverKeys;
-  if (keys.ok) return signPublicCoverUrls(ids, keys.data);
+  const keys = coverKeys ? await coverKeys : null;
+  if (keys?.ok) return signPublicCoverUrls(ids, keys.data);
   const covers = await listPublicCoverUrls(ids);
   return covers.ok ? covers.data : new Map();
+}
+
+/**
+ * `from` yerinden başlayıp seçimle eşleşen ürünü olan ilk dönem (21 Ara kararı). Dönemler
+ * `options.period` sırasıyla (en yeni önce) denenir; filtrenin boşalttığı dönem atlanır, bölüm olmaz.
+ * Her dönem tek okumadır (`fetchPeriodRows`, sayfalama yok). Dönemsiz ürünler hiçbir bölüme girmez.
+ */
+async function loadSectionFrom(
+  query: ShowcaseQuery,
+  options: FilterOptions,
+  from: number,
+  unitCodes: readonly string[] | null,
+  coverKeys: Promise<Result<CoverKeys>> | null,
+): Promise<Result<PeriodSectionChunk>> {
+  const periods = options.period;
+  const narrowed = await restrictToUnit(query, unitCodes);
+  if (!narrowed) return ok(EMPTY_CHUNK);
+
+  for (let index = from; index < periods.length; index += 1) {
+    const period = periods[index];
+    const rows = await fetchPeriodRows(narrowed, period.value);
+    if (!rows.ok) return rows;
+    const products = toShowcaseProducts(rows.data, options.platform);
+    if (products.length === 0) continue;
+
+    const ids = products.map((product) => product.id);
+    const [covers, views] = await Promise.all([loadCovers(ids, coverKeys), listProductViews(ids)]);
+    return ok({
+      section: { period_id: period.value, name: period.label, products },
+      next_index: index + 1 < periods.length ? index + 1 : null,
+      covers,
+      views,
+    });
+  }
+  return ok(EMPTY_CHUNK);
+}
+
+/**
+ * Filtre seçenekleri ve ürün dönemleri: sözlükler ve birimin kategorileri. Kategori seçenekleri yalnız
+ * aktif ve (birim seçiliyse) birimdeki kategorilerdir (T-145).
+ */
+async function loadOptions(unitCodes: Promise<string[] | null>): Promise<
+  Result<{
+    options: FilterOptions;
+    productPeriods: Map<string, ShowcasePeriod>;
+    codes: string[] | null;
+  }>
+> {
+  const [dictionaries, categories, codes] = await Promise.all([
+    loadShowcaseDictionaries(),
+    listUnitCategories(),
+    unitCodes,
+  ]);
+  if (!dictionaries.ok) return dictionaries;
+  const inactive = new Set(
+    (categories.ok ? categories.data : []).filter((c) => !c.isActive).map((c) => c.code),
+  );
+  const options: FilterOptions = {
+    ...dictionaries.data.options,
+    category: dictionaries.data.options.category.filter(
+      (c) => !inactive.has(c.value) && (!codes || codes.includes(c.value)),
+    ),
+  };
+  return ok({ options, productPeriods: dictionaries.data.productPeriods, codes });
+}
+
+function readParams(search: string) {
+  const params = new URLSearchParams(search);
+  const raw = Object.fromEntries(
+    [...new Set(params.keys())].map((key) => [key, params.getAll(key)]),
+  );
+  return { params, raw };
+}
+
+/**
+ * Adresteki dönem artık okunmaz (21 Ara kararı): eski `/?period=<id>` bağlantısı vitrini normal açar.
+ * Dönem bölümlerinde sayfa numarası da yoktur.
+ */
+function withoutPeriod(query: ShowcaseQuery): ShowcaseQuery {
+  const cleared = { ...query, period: [] };
+  return isPeriodSectionMode(cleared) ? { ...cleared, page: 1 } : cleared;
 }
 
 /**
@@ -95,61 +213,107 @@ async function loadCovers(
  *   kategorilerdir. Ekrandaki seçim (`query`) kullanıcının seçimidir, birim kodları eklenmez.
  * - Dönem etiketleri sözlük okumasından gelir, ayrı tur yoktur. Liste dönünce yalnızca kapak imzası
  *   kalır.
+ *
+ * Dönem bölümleri (aramasız, tek kategori sayfası olmayan ana liste; 21 Ara kararı): dönem listesi
+ * sözlükle geldiği için liste ön okunmaz. Seçimle eşleşen ürünü olan ilk dönem okunur; sonrakileri
+ * istemci kaydırdıkça `load_showcase_period_section` ile ister.
  */
 export async function load_showcase_grid(search: string): Promise<Result<ShowcaseGridData>> {
   if (typeof search !== "string") return fail("Arama ve filtre adresi geçersiz.");
 
-  const params = new URLSearchParams(search);
-  const raw = Object.fromEntries(
-    [...new Set(params.keys())].map((key) => [key, params.getAll(key)]),
-  );
-
+  const { params, raw } = readParams(search);
   const coverKeys = listPublishedCoverKeys();
   const unit = readUnit(params.get(UNIT_PARAM));
   const unitCodes = unit.then(unitCategoryCodes);
-  const unchecked = parseUncheckedShowcaseQuery(raw);
-  const early = unchecked ? loadRowsAndCovers(unchecked, coverKeys, unitCodes) : null;
+  const parsed = parseUncheckedShowcaseQuery(raw);
+  const unchecked = parsed ? withoutPeriod(parsed) : null;
+  const early =
+    unchecked && !isPeriodSectionMode(unchecked)
+      ? loadRowsAndCovers(unchecked, coverKeys, unitCodes)
+      : null;
   // Sözlük hatasında erken başlayan okumaların reddi sahipsiz kalmasın (hatalar Result döner; önlem).
   coverKeys.catch(() => undefined);
   unitCodes.catch(() => undefined);
   early?.catch(() => undefined);
 
-  const [dictionaries, categories, codes] = await Promise.all([
-    loadShowcaseDictionaries(),
-    listUnitCategories(),
-    unitCodes,
-  ]);
-  if (!dictionaries.ok) return dictionaries;
-  const { productPeriods } = dictionaries.data;
-  // Kategori seçenekleri: yalnız aktif ve (birim seçiliyse) birimdeki kategoriler (T-145).
-  const inactive = new Set(
-    (categories.ok ? categories.data : []).filter((c) => !c.isActive).map((c) => c.code),
-  );
-  const options: FilterOptions = {
-    ...dictionaries.data.options,
-    category: dictionaries.data.options.category.filter(
-      (c) => !inactive.has(c.value) && (!codes || codes.includes(c.value)),
-    ),
+  const loadedOptions = await loadOptions(unitCodes);
+  if (!loadedOptions.ok) return loadedOptions;
+  const { options, productPeriods, codes } = loadedOptions.data;
+  const query = withoutPeriod(parseShowcaseQuery(raw, options));
+
+  const periodsOf = (ids: readonly string[]) => {
+    const periods = new Map<string, ShowcasePeriod>();
+    for (const id of ids) {
+      const period = productPeriods.get(id);
+      if (period) periods.set(id, period);
+    }
+    return periods;
   };
 
-  const query = parseShowcaseQuery(raw, options);
+  if (isPeriodSectionMode(query)) {
+    const chunk = await loadSectionFrom(query, options, 0, codes, coverKeys);
+    if (!chunk.ok) {
+      return ok({
+        options,
+        query,
+        result: chunk,
+        sections: null,
+        covers: new Map(),
+        periods: new Map(),
+        views: null,
+      });
+    }
+    const { section, next_index, covers, views } = chunk.data;
+    const products = section?.products ?? [];
+    return ok({
+      options,
+      query,
+      result: ok({ products, hasNextPage: false }),
+      sections: { items: section ? [section] : [], next_index },
+      covers,
+      periods: periodsOf(products.map((product) => product.id)),
+      views,
+    });
+  }
+
   const loaded =
     early && unchecked && sameFilters(unchecked, query)
       ? await early
       : await loadRowsAndCovers(query, coverKeys, unitCodes);
 
-  const periods = new Map<string, ShowcasePeriod>();
-  for (const id of loaded.ids) {
-    const period = productPeriods.get(id);
-    if (period) periods.set(id, period);
-  }
-
   return ok({
     options,
     query,
     result: loaded.rows.ok ? ok(toShowcasePage(loaded.rows.data, options.platform)) : loaded.rows,
+    sections: null,
     covers: loaded.covers,
-    periods,
+    periods: periodsOf(loaded.ids),
     views: loaded.views,
   });
+}
+
+/**
+ * Vitrin ana listesinin sıradaki dönem bölümü (21 Ara kararı): istemci listenin sonuna yaklaşınca ister.
+ * Adres `load_showcase_grid` ile aynı kurallarla doğrulanır (sözlük, birim; dönem ve sayfa yok sayılır).
+ * `from_index`'ten başlayıp seçimle eşleşen ürünü olan ilk dönem döner; kalan dönemlerin hepsi boşsa
+ * `section` null, `next_index` null'dır. Arama ya da kategori sayfası adresinde bölüm yoktur.
+ */
+export async function load_showcase_period_section(
+  search: string,
+  from_index: number,
+): Promise<Result<PeriodSectionChunk>> {
+  if (typeof search !== "string" || !Number.isSafeInteger(from_index) || from_index < 0) {
+    return fail("Arama ve filtre adresi geçersiz.");
+  }
+
+  const { params, raw } = readParams(search);
+  const unitCodes = readUnit(params.get(UNIT_PARAM)).then(unitCategoryCodes);
+  unitCodes.catch(() => undefined);
+  const loadedOptions = await loadOptions(unitCodes);
+  if (!loadedOptions.ok) return loadedOptions;
+  const { options, codes } = loadedOptions.data;
+  const query = withoutPeriod(parseShowcaseQuery(raw, options));
+  if (!isPeriodSectionMode(query)) return ok(EMPTY_CHUNK);
+
+  return loadSectionFrom(query, options, from_index, codes, null);
 }

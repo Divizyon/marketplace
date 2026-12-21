@@ -10,9 +10,9 @@ import type { FilterKey, FilterOptions, ShowcaseQuery, SortKey } from "./types";
  * PO kararı (10 Ara): yalnızca kaynağı Sprint case olan ürünler eşleşir; bu kural veritabanı
  * fonksiyonundadır (`list_public_products` · `p_sprints`). Filtre kaynak seçiminden bağımsız görünür.
  *
- * Dönem filtresi (T-095, US-6.4.1) tekli veya çoklu seçimlidir; değerleri dönem kimlikleridir
- * (`public_periods.id`, uuid). Adres parametresi `period`'dur: `/?period=<id>`. T-094'ün dönem
- * etiketi bu adresi üretir; adı değişirse orası da değişmelidir.
+ * Dönem anahtarı (`period`, değerleri `public_periods.id`) seçim tipinde kalır, ama vitrin artık adresteki
+ * `period`'u okumaz: dönemler ana listede alt alta bölümlerdir (21 Ara kararı; eski `/?period=<id>`
+ * bağlantısı vitrini normal açar). Bkz. grid-actions · load_showcase_grid.
  */
 export const FILTER_KEYS = [
   "category",
@@ -165,6 +165,14 @@ function parseWith(raw: RawParams, pick: (key: FilterKey) => string[]): Showcase
     sort: isSortKey(sort) ? sort : DEFAULT_SORT,
     page: parsePage(all(raw[PAGE_PARAM])[0]),
   };
+}
+
+/**
+ * Vitrin ana listesi dönem bölümleriyle mi çizilir: arama yoksa ve tek kategori sayfası değilse. Arama
+ * sonuçları ve kategori sayfası (`?category=<tek kod>`) sayfalı kalır (21 Ara kararı).
+ */
+export function isPeriodSectionMode(query: Pick<ShowcaseQuery, "q" | "category">): boolean {
+  return query.q === "" && query.category.length !== 1;
 }
 
 export function hasActiveFilters(query: ShowcaseQuery): boolean {

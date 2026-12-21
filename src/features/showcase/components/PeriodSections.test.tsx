@@ -1,0 +1,194 @@
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { fail, ok, type Result } from "@/shared/result";
+import {
+  load_showcase_period_section,
+  type PeriodSectionChunk,
+  type PeriodSections as Sections,
+} from "../grid-actions";
+import type { PeriodSection, ShowcaseProduct } from "../types";
+import { PeriodSections } from "./PeriodSections";
+
+vi.mock("../grid-actions", () => ({ load_showcase_period_section: vi.fn() }));
+
+const load = vi.mocked(load_showcase_period_section);
+
+/** jsdom'da IntersectionObserver yok: gözlemcileri yakalayıp görünürlüğü elle bildiririz. */
+const observers: { callback: IntersectionObserverCallback; disconnected: boolean }[] = [];
+class FakeObserver {
+  entry: { callback: IntersectionObserverCallback; disconnected: boolean };
+  constructor(callback: IntersectionObserverCallback) {
+    this.entry = { callback, disconnected: false };
+    observers.push(this.entry);
+  }
+  observe() {}
+  unobserve() {}
+  disconnect() {
+    this.entry.disconnected = true;
+  }
+  takeRecords() {
+    return [];
+  }
+}
+
+/** Etkin gözlemciye "tetikleyici görünür" bildirir. */
+function reachEnd() {
+  const active = observers.filter((o) => !o.disconnected).at(-1);
+  if (!active) throw new Error("etkin gözlemci yok");
+  act(() => {
+    active.callback(
+      [{ isIntersecting: true } as IntersectionObserverEntry],
+      {} as IntersectionObserver,
+    );
+  });
+}
+
+function product(id: string, maturity: ShowcaseProduct["maturity"]): ShowcaseProduct {
+  return { id, slug: id, name: `Ürün ${id}`, summary: "", category: "web", maturity };
+}
+
+function section(id: string, name: string, products: ShowcaseProduct[]): PeriodSection {
+  return { period_id: id, name, products };
+}
+
+const FIRST = section("d1", "2026 Güz", [product("a", "demo"), product("b", null)]);
+const SECOND = section("d2", "2025 Bahar", [product("c", "demo")]);
+
+function chunk(next: PeriodSection | null, next_index: number | null): Result<PeriodSectionChunk> {
+  return ok({ section: next, next_index, covers: new Map(), views: null });
+}
+
+function renderSections(initial: Sections) {
+  return render(
+    <PeriodSections
+      initial={initial}
+      covers={new Map()}
+      views={null}
+      categoryLabels={new Map([["web", "Web"]])}
+    />,
+  );
+}
+
+beforeEach(() => {
+  observers.length = 0;
+  vi.stubGlobal("IntersectionObserver", FakeObserver);
+  vi.spyOn(navigator, "onLine", "get").mockReturnValue(true);
+  window.history.replaceState(null, "", "/?category=web&category=mobile");
+  load.mockReset();
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+describe("PeriodSections", () => {
+  it("dönem adı başlıktır; altında yalnız dolu olgunluk grupları durur", () => {
+    renderSections({ items: [FIRST], next_index: null });
+
+    const region = screen.getByRole("region", { name: "2026 Güz" });
+    expect(within(region).getByRole("heading", { level: 3, name: "2026 Güz" })).toBeVisible();
+    expect(
+      within(region)
+        .getAllByRole("heading", { level: 4 })
+        .map((h) => h.textContent),
+    ).toEqual(["Demolar", "Diğerleri"]);
+    expect(screen.queryByText("Beta sürümündekiler")).not.toBeInTheDocument();
+  });
+
+  it("dönem bölümlerinde grup başlığı kimlikleri tekildir", () => {
+    renderSections({ items: [FIRST, SECOND], next_index: null });
+
+    const ids = screen.getAllByRole("heading", { level: 4 }).map((h) => h.id);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it("liste sonuna yaklaşınca sıradaki dönem adresteki seçimle istenir ve altına eklenir", async () => {
+    load.mockResolvedValueOnce(chunk(SECOND, null));
+    renderSections({ items: [FIRST], next_index: 1 });
+
+    reachEnd();
+    expect(load).toHaveBeenCalledExactlyOnceWith("?category=web&category=mobile", 1);
+    expect(screen.getByRole("status")).toHaveTextContent("Dönem yükleniyor…");
+
+    expect(await screen.findByRole("region", { name: "2025 Bahar" })).toBeVisible();
+    expect(screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual([
+      "2026 Güz",
+      "2025 Bahar",
+    ]);
+    // Dönem kalmadı: tetikleyici ve gösterge kalkar.
+    expect(document.querySelector("[data-period-trigger]")).toBeNull();
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  });
+
+  it("tetikleyici art arda bildirse de aynı dönem bir kez istenir", async () => {
+    const pending = Promise.withResolvers<Result<PeriodSectionChunk>>();
+    load.mockReturnValueOnce(pending.promise);
+    renderSections({ items: [FIRST], next_index: 1 });
+
+    const active = observers.at(-1)!;
+    act(() => {
+      const entries = [{ isIntersecting: true } as IntersectionObserverEntry];
+      active.callback(entries, {} as IntersectionObserver);
+      active.callback(entries, {} as IntersectionObserver);
+    });
+    expect(load).toHaveBeenCalledTimes(1);
+
+    await act(async () => pending.resolve(chunk(SECOND, null)));
+  });
+
+  it("hata olursa mesaj ve Yeniden Dene çıkar; yeniden deneyince dönem gelir", async () => {
+    load
+      .mockResolvedValueOnce(fail("Ürünler şu an yüklenemiyor."))
+      .mockResolvedValueOnce(chunk(SECOND, null));
+    renderSections({ items: [FIRST], next_index: 1 });
+
+    reachEnd();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Ürünler şu an yüklenemiyor.");
+
+    fireEvent.click(screen.getByRole("button", { name: "Yeniden Dene" }));
+    expect(await screen.findByRole("region", { name: "2025 Bahar" })).toBeVisible();
+    expect(load).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("çevrimdışıyken istek gitmez, bağlantı hatası gösterilir", async () => {
+    vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    renderSections({ items: [FIRST], next_index: 1 });
+
+    reachEnd();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Bağlantı kesildi");
+    expect(load).not.toHaveBeenCalled();
+  });
+
+  it("kalan dönemlerin hepsi boşsa bölüm eklenmez, tetikleyici kalkar", async () => {
+    load.mockResolvedValueOnce(chunk(null, null));
+    renderSections({ items: [FIRST], next_index: 1 });
+
+    reachEnd();
+    await waitFor(() => expect(document.querySelector("[data-period-trigger]")).toBeNull());
+    expect(screen.getAllByRole("heading", { level: 3 })).toHaveLength(1);
+  });
+
+  it("filtre değişince (yeni ilk veri) liste ilk dönemden yeniden kurulur; eski yanıt yazılmaz", async () => {
+    const pending = Promise.withResolvers<Result<PeriodSectionChunk>>();
+    load.mockReturnValueOnce(pending.promise);
+    const { rerender } = renderSections({ items: [FIRST], next_index: 1 });
+
+    reachEnd();
+    const filtered = section("d1", "2026 Güz", [product("z", "demo")]);
+    rerender(
+      <PeriodSections
+        initial={{ items: [filtered], next_index: null }}
+        covers={new Map()}
+        views={null}
+        categoryLabels={new Map([["web", "Web"]])}
+      />,
+    );
+    await act(async () => pending.resolve(chunk(SECOND, null)));
+
+    expect(screen.queryByRole("region", { name: "2025 Bahar" })).not.toBeInTheDocument();
+    expect(screen.getByText("Ürün z")).toBeInTheDocument();
+    expect(screen.queryByText("Ürün a")).not.toBeInTheDocument();
+  });
+});

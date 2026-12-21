@@ -57,7 +57,7 @@ export function TeamProducts({ slug, query, periods, page }: Props) {
               <ProductCard
                 product={product}
                 coverUrl={cover_url}
-                period={period?.href ? { name: period.name, href: period.href } : undefined}
+                period={period ? { name: period.name } : undefined}
               />
               {archived ? (
                 <p className={styles.archived}>
