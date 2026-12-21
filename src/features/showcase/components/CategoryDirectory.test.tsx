@@ -49,4 +49,44 @@ describe("CategoryDirectory (T-145)", () => {
     );
     expect(screen.queryByRole("heading")).toBeNull();
   });
+
+  it("T-166 yeni kategorileri kendi görselleriyle eşleşir, Hareketli grafik görselini korur", () => {
+    const { container } = render(
+      <CategoryDirectory
+        categories={[
+          {
+            value: "new_media_graphic_design",
+            label: "Grafik Tasarım",
+            count: 0,
+            unit: "yeni_medya",
+          },
+          {
+            value: "animation_character_illustration",
+            label: "Karakter Tasarımı ve İllüstrasyon",
+            count: 0,
+            unit: "animasyon",
+          },
+          { value: "animation_preproduction", label: "Ön Yapım", count: 0, unit: "animasyon" },
+          {
+            value: "animation_modeling_rigging",
+            label: "Modelleme ve Rigging",
+            count: 0,
+            unit: "animasyon",
+          },
+          { value: "motion_graphics", label: "Hareketli grafik", count: 0, unit: "animasyon" },
+        ]}
+      />,
+    );
+
+    const srcs = Array.from(container.querySelectorAll("img")).map((img) =>
+      img.getAttribute("src"),
+    );
+    expect(srcs).toEqual([
+      "/categories/grafik.jpg",
+      "/categories/karakter.jpg",
+      "/categories/onyapim.jpg",
+      "/categories/modelleme.jpg",
+      "/categories/hareketli.jpg",
+    ]);
+  });
 });
