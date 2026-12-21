@@ -8,11 +8,12 @@ import styles from "./LoginScreen.module.css";
  * Tam ekran giriş sayfası: kullanıcı siteden ayrı bir yere girdiğini hemen anlar (T-162, Emine'nin
  * kararı). Renkler sitenin açık/koyu temasını izler. Kenar çubuğu ve sekme çubuğu bu sayfada gizlenir (`LoginChrome`).
  */
-export function LoginScreen({ next }: { next: string }) {
+export function LoginScreen({ next, children }: { next: string; children?: React.ReactNode }) {
   return (
     <div className={styles.screen} data-login-screen>
       <LoginChrome />
       <div className={styles.brand}>
+        {children}
         <div className={styles.mark}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
