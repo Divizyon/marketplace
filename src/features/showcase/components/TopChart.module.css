@@ -316,7 +316,7 @@
 
 @media (min-width: 901px) {
   .list[data-viewed-list] {
-    --row-icon-size: 76px;
+    --row-icon-size: 68px;
   }
 
   .list[data-viewed-list] .icon {
@@ -324,15 +324,22 @@
   }
 
   .list[data-viewed-list] .row {
-    padding-block: var(--space-4);
+    padding-block: 14px;
   }
 
   .list[data-viewed-list] .name {
-    font-size: var(--text-h3);
+    font-size: 16px;
   }
 
-  .list[data-viewed-list] .detail {
-    font-size: var(--text-small);
+  .list[data-viewed-list] .category,
+  .list[data-viewed-list] .get {
+    font-size: var(--text-caption);
+  }
+
+  .list[data-viewed-list] .get {
+    min-width: 58px;
+    min-height: 28px;
+    padding-inline: var(--space-2);
   }
 }
 
