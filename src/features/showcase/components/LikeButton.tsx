@@ -7,6 +7,7 @@ import { useState, useTransition } from "react";
 import { buttonClass } from "@/shared/ui/Button";
 import { Notice } from "@/shared/ui/Notice";
 import { setProductLike } from "../like-actions";
+import { useAfterSignIn } from "../useAfterSignIn";
 import styles from "./LikeButton.module.css";
 
 /**
@@ -32,13 +33,7 @@ export function LikeButton({
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
 
-  const toggle = () => {
-    if (!signedIn) {
-      router.push(`/login?next=${encodeURIComponent(`/showcase/${slug}`)}`);
-      return;
-    }
-    if (pending) return;
-    const next = !liked;
+  const apply = (next: boolean) => {
     setLiked(next);
     setError(null);
     start(async () => {
@@ -50,6 +45,20 @@ export function LikeButton({
       }
       router.refresh();
     });
+  };
+
+  // Girişten dönünce yalnız "beğenildi" yapar; zaten beğenilmişse dokunmaz, geri almaz.
+  useAfterSignIn("begen", signedIn, () => {
+    if (!liked) apply(true);
+  });
+
+  const toggle = () => {
+    if (!signedIn) {
+      router.push(`/login?next=${encodeURIComponent(`/showcase/${slug}?sonra=begen`)}`);
+      return;
+    }
+    if (pending) return;
+    apply(!liked);
   };
 
   return (

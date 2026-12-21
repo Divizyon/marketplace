@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { buttonClass } from "@/shared/ui/Button";
 import { forget, remember, usePersonalList, type PersonalProduct } from "../personal-store";
+import { useAfterSignIn } from "../useAfterSignIn";
 import styles from "./SaveButton.module.css";
 
 /**
@@ -16,9 +17,13 @@ export function SaveButton({ product, signedIn }: { product: PersonalProduct; si
   const router = useRouter();
   const saved = usePersonalList("saved").some((p) => p.slug === product.slug) && signedIn;
   const reduce = false as boolean;
+  // Zaten kayıtlıysa dokunmaz (yalnız ekler, kaldırmaz).
+  useAfterSignIn("kaydet", signedIn, () => {
+    if (!saved) remember("saved", product);
+  });
   const toggle = () => {
     if (!signedIn) {
-      router.push(`/login?next=${encodeURIComponent(`/showcase/${product.slug}`)}`);
+      router.push(`/login?next=${encodeURIComponent(`/showcase/${product.slug}?sonra=kaydet`)}`);
       return;
     }
     if (saved) forget("saved", product.slug);
