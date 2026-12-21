@@ -1,7 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/database.types";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, createPublicClient } from "@/lib/supabase/server";
 
 /*
  * Yerel tip: beğeni ve yorum nesneleri (divizyon-veri `sema/marketplace-begeni-yorum`, migration
@@ -90,5 +90,11 @@ export type EngagementDatabase = Omit<Database, "marketplace"> & {
 /** Kullanıcının oturumuyla `marketplace` şeması (RLS çalışır). */
 export async function engagementDb() {
   const supabase = await createClient();
+  return (supabase as unknown as SupabaseClient<EngagementDatabase>).schema("marketplace");
+}
+
+/** Oturumsuz herkese açık `marketplace` şeması (`"use cache"` fonksiyonları için). */
+export async function publicEngagementDb() {
+  const supabase = await createPublicClient();
   return (supabase as unknown as SupabaseClient<EngagementDatabase>).schema("marketplace");
 }

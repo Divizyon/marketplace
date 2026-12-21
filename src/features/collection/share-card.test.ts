@@ -21,10 +21,10 @@ beforeEach(() => {
   shared.read_collection_cover_data.mockReset().mockResolvedValue(null);
 });
 
-it("1200×630 PNG üretir, saklanmaz", async () => {
+it("1200×630 PNG üretir, CDN'de 5 dk saklanır", async () => {
   const response = await share_card_response("s");
   expect(response.status).toBe(200);
-  expect(response.headers.get("Cache-Control")).toBe("no-store");
+  expect(response.headers.get("Cache-Control")).toBe("public, s-maxage=300");
   expect(await sharp(await response.arrayBuffer()).metadata()).toMatchObject({
     format: "png",
     width: 1200,
@@ -51,9 +51,13 @@ it("koleksiyonun kapağı varsa onu okur, yoksa okumaz (AC-8.2.3-01)", async () 
   expect(shared.read_collection_cover_data).toHaveBeenCalledWith("k/kapak.jpg");
 }, 30_000);
 
-it("kapalı koleksiyonda 404, okuma hatasında 503", async () => {
+it("kapalı koleksiyonda 404, okuma hatasında 503 (no-store)", async () => {
   shared.get_shared_collection.mockResolvedValue(ok(null));
-  expect((await share_card_response("s")).status).toBe(404);
+  const notFound = await share_card_response("s");
+  expect(notFound.status).toBe(404);
+  expect(notFound.headers.get("Cache-Control")).toBe("no-store");
   shared.get_shared_collection.mockResolvedValue(fail("x"));
-  expect((await share_card_response("s")).status).toBe(503);
+  const error = await share_card_response("s");
+  expect(error.status).toBe(503);
+  expect(error.headers.get("Cache-Control")).toBe("no-store");
 });

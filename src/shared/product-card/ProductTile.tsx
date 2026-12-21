@@ -42,6 +42,7 @@ export function ProductTile({
   return (
     <Link
       href={`/showcase/${product.slug}`}
+      prefetch={false}
       className={styles.tile}
       aria-label={`${product.name} ürününü incele`}
     >

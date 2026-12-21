@@ -1,19 +1,22 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { set_editors_pick } from "./actions";
 
-const { createClient, requireProgramTeam, revalidatePath, rpc } = vi.hoisted(() => {
-  const rpc = vi.fn();
-  return {
-    rpc,
-    createClient: vi.fn(async () => ({ schema: vi.fn(() => ({ rpc })) })),
-    requireProgramTeam: vi.fn(),
-    revalidatePath: vi.fn(),
-  };
-});
+const { createClient, requireProgramTeam, revalidatePath, revalidateTag, updateTag, rpc } =
+  vi.hoisted(() => {
+    const rpc = vi.fn();
+    return {
+      rpc,
+      createClient: vi.fn(async () => ({ schema: vi.fn(() => ({ rpc })) })),
+      requireProgramTeam: vi.fn(),
+      revalidatePath: vi.fn(),
+      revalidateTag: vi.fn(),
+      updateTag: vi.fn(),
+    };
+  });
 
 vi.mock("@/lib/auth/permissions", () => ({ requireProgramTeam }));
 vi.mock("@/lib/supabase/server", () => ({ createClient }));
-vi.mock("next/cache", () => ({ revalidatePath }));
+vi.mock("next/cache", () => ({ revalidatePath, revalidateTag, updateTag }));
 
 const PRODUCT_ID = "00000000-0000-4000-8000-000000000137";
 
@@ -42,6 +45,8 @@ describe("set_editors_pick (T-137)", () => {
     });
     expect(revalidatePath).toHaveBeenCalledWith(`/review/${PRODUCT_ID}`);
     expect(revalidatePath).toHaveBeenCalledWith("/");
+    expect(updateTag).toHaveBeenCalledWith("showcase:products");
+    expect(updateTag).toHaveBeenCalledWith(`showcase:product-id:${PRODUCT_ID}`);
   });
 
   it("yetki hatasında yazmaz", async () => {
@@ -66,6 +71,7 @@ describe("set_editors_pick (T-137)", () => {
       error: "Yalnız Yayında ürün işaretlenebilir. Sayfayı yenileyip tekrar deneyin.",
     });
     expect(revalidatePath).not.toHaveBeenCalled();
+    expect(updateTag).not.toHaveBeenCalled();
   });
 
   it("veritabanı yetki hatasını ve diğer hataları ayırır", async () => {

@@ -5,6 +5,7 @@ import { requireProductMember } from "@/lib/auth/permissions";
 import { requireUser } from "@/lib/auth/session";
 import { refresh } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { expireShowcaseProducts } from "@/shared/cache/tags";
 import type { FormState } from "@/shared/result";
 import { hasLiveEligibleLink, listProductFormOptions } from "./queries";
 import { diffRevision } from "@/shared/revision/revision-diff";
@@ -325,6 +326,7 @@ export async function setPublishedMaturity(
   const supabase = await createClient();
   const result = await setProductMaturity(supabase, productId, maturity, productUpdatedAt);
   if (result.ok) {
+    expireShowcaseProducts({ id: productId });
     refresh(); // vitrin ve ekran yeni seviyeyi göstersin
     return { success: true, updatedAt: result.data };
   }

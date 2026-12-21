@@ -7,8 +7,10 @@ import { getPublicCoverImage, getPublicProductBySlug } from "./queries";
  *  - ürün detay sayfasıyla aynı kural (`getPublicProductBySlug` → `toLookup`): yalnızca Yayında ve
  *    Arşivlendi; diğer her durum ve silinmiş ürün 404
  *  - kapak `public_product_images`'tan; imzalı Storage adresi dışarı verilmez, görselin kendisi döner
- * `no-store`: uygulama ve CDN saklamaz, ürün yayından kalkınca bir sonraki istek 404 alır.
+ * `public, s-maxage=300`: 200 OK yanıtı CDN'de 5 dk saklanır; ürün yayından kalkınca en fazla 5 dk
+ * gecikir. 404 ve 503 yanıtları `no-store` ile döner.
  */
+const CACHE_PUBLIC = { "Cache-Control": "public, s-maxage=300" } as const;
 const NO_STORE = { "Cache-Control": "no-store" } as const;
 
 export async function coverImageResponse(slug: string): Promise<Response> {
@@ -21,6 +23,6 @@ export async function coverImageResponse(slug: string): Promise<Response> {
   if (!cover.data) return new Response(null, { status: 404, headers: NO_STORE });
 
   return new Response(cover.data.body, {
-    headers: { "Content-Type": cover.data.contentType, ...NO_STORE },
+    headers: { "Content-Type": cover.data.contentType, ...CACHE_PUBLIC },
   });
 }

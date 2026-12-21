@@ -2,16 +2,20 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createPeriodAction, deletePeriodAction, updatePeriodAction } from "./actions";
 import { HAS_PRODUCTS_ERROR, NO_PERMISSION_ERROR, SAVE_ERROR, STALE_ERROR } from "./errors";
 
-const { createClient, requireProgramTeam, revalidatePath } = vi.hoisted(() => ({
-  createClient: vi.fn(),
-  requireProgramTeam: vi.fn(),
-  revalidatePath: vi.fn(),
-}));
+const { createClient, requireProgramTeam, revalidatePath, revalidateTag, updateTag } = vi.hoisted(
+  () => ({
+    createClient: vi.fn(),
+    requireProgramTeam: vi.fn(),
+    revalidatePath: vi.fn(),
+    revalidateTag: vi.fn(),
+    updateTag: vi.fn(),
+  }),
+);
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/auth/permissions", () => ({ requireProgramTeam }));
 vi.mock("@/lib/supabase/server", () => ({ createClient }));
-vi.mock("next/cache", () => ({ revalidatePath }));
+vi.mock("next/cache", () => ({ revalidatePath, revalidateTag, updateTag }));
 
 const PERIOD_ID = "00000000-0000-4000-8000-0000000000p1";
 const UPDATED_AT = "2026-12-12T10:00:00.123456+00:00";
@@ -53,6 +57,8 @@ describe("createPeriodAction", () => {
     });
     expect(revalidatePath).toHaveBeenCalledWith("/review/periods");
     expect(revalidatePath).toHaveBeenCalledWith("/");
+    expect(updateTag).toHaveBeenCalledWith("showcase:dictionaries");
+    expect(updateTag).toHaveBeenCalledWith("showcase:products");
   });
 
   it("doğrulama hatasında veritabanına gitmez, girilenleri korur", async () => {
@@ -136,6 +142,8 @@ describe("updatePeriodAction", () => {
       p_expected_updated_at: UPDATED_AT,
     });
     expect(revalidatePath).toHaveBeenCalledWith("/review/periods");
+    expect(updateTag).toHaveBeenCalledWith("showcase:dictionaries");
+    expect(updateTag).toHaveBeenCalledWith("showcase:products");
   });
 
   it("null dönerse (başkası değiştirdi ya da silindi) yenileme ister", async () => {
@@ -169,6 +177,8 @@ describe("deletePeriodAction", () => {
       p_expected_updated_at: UPDATED_AT,
     });
     expect(revalidatePath).toHaveBeenCalledWith("/");
+    expect(updateTag).toHaveBeenCalledWith("showcase:dictionaries");
+    expect(updateTag).toHaveBeenCalledWith("showcase:products");
   });
 
   it("ürünü olan dönemde (23503) silinemez der", async () => {

@@ -5,6 +5,8 @@ vi.mock("server-only", () => ({}));
 const requireProgramTeam = vi.fn();
 const isProductMember = vi.fn();
 const revalidatePath = vi.fn();
+const revalidateTag = vi.fn();
+const updateTag = vi.fn();
 const createPastPeriodProductRpc = vi.fn();
 const updatePastPeriodProductRpc = vi.fn();
 const publishPastPeriodProductRpc = vi.fn();
@@ -14,7 +16,11 @@ const archiveProgramManagedProductRpc = vi.fn();
 
 const checkProductE6Scope = vi.fn();
 
-vi.mock("next/cache", () => ({ revalidatePath: (...a: unknown[]) => revalidatePath(...a) }));
+vi.mock("next/cache", () => ({
+  revalidatePath: (...a: unknown[]) => revalidatePath(...a),
+  revalidateTag: (...a: unknown[]) => revalidateTag(...a),
+  updateTag: (...a: unknown[]) => updateTag(...a),
+}));
 vi.mock("@/lib/auth/permissions", () => ({
   requireProgramTeam: () => requireProgramTeam(),
   isProductMember: (...a: unknown[]) => isProductMember(...a),
@@ -270,6 +276,10 @@ describe("past-products actions (T-086)", () => {
     expect(state.success).toBe(true);
     expect(revalidatePath).toHaveBeenCalledWith("/review/past-products/p-1");
     expect(revalidatePath).toHaveBeenCalledWith("/showcase/gecmis-urun");
+    expect(updateTag).toHaveBeenCalledWith("showcase:products");
+    expect(updateTag).toHaveBeenCalledWith("showcase:product-id:p-1");
+    expect(updateTag).toHaveBeenCalledWith("showcase:product:gecmis-urun");
+    expect(updateTag).toHaveBeenCalledWith("showcase:collections");
   });
 });
 
@@ -376,5 +386,8 @@ describe("archiveManagedProductAction (T-087 · TS-F6.1-010)", () => {
     });
     expect(revalidatePath).toHaveBeenCalledWith("/review/published");
     expect(revalidatePath).toHaveBeenCalledWith(`/review/past-products/${PRODUCT_ID}`);
+    expect(updateTag).toHaveBeenCalledWith("showcase:products");
+    expect(updateTag).toHaveBeenCalledWith(`showcase:product-id:${PRODUCT_ID}`);
+    expect(updateTag).toHaveBeenCalledWith("showcase:collections");
   });
 });

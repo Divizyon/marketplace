@@ -40,3 +40,21 @@ export async function createClient() {
     },
   );
 }
+
+/**
+ * Herkese açık, oturumsuz Supabase istemcisi (`"use cache"` fonksiyonları için).
+ * - `cookies()` ve `connection()` çağırmaz; Next.js önbellek kapsamı içinde güvenle çalışır.
+ * - Secret (service role) key KULLANILMAZ; yalnızca publishable key ile anon RLS çalışır.
+ * - Yalnız herkese açık vitrin görünümleri ve sözlük tablolarını okumak için kullanılır.
+ */
+export function createPublicClient() {
+  return createServerClient<Database>(
+    env.NEXT_PUBLIC_SUPABASE_URL,
+    env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
+    {
+      cookies: {
+        getAll: () => [],
+      },
+    },
+  );
+}

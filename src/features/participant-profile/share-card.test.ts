@@ -63,7 +63,7 @@ afterEach(() => {
 
 async function expectPng(response: Response) {
   expect(response.status).toBe(200);
-  expect(response.headers.get("Cache-Control")).toBe("no-store");
+  expect(response.headers.get("Cache-Control")).toBe("public, s-maxage=300");
   expect(await sharp(await response.arrayBuffer()).metadata()).toMatchObject({
     format: "png",
     width: 1200,
@@ -87,11 +87,15 @@ describe("profile_share_card_response (AC-7.1.1-05, PO kararı 17 Ara)", () => {
     expect(mocks.getPublicProfile).not.toHaveBeenCalled();
   });
 
-  it("kapalı ya da pasif profilde 404, okuma hatasında 503", async () => {
+  it("kapalı ya da pasif profilde 404, okuma hatasında 503 (no-store)", async () => {
     mocks.getPublicProfile.mockResolvedValue(ok(null));
-    expect((await profile_share_card_response(PROFILE.user_id, VERSION)).status).toBe(404);
+    const notFound = await profile_share_card_response(PROFILE.user_id, VERSION);
+    expect(notFound.status).toBe(404);
+    expect(notFound.headers.get("Cache-Control")).toBe("no-store");
     mocks.getPublicProfile.mockResolvedValue(fail("x"));
-    expect((await profile_share_card_response(PROFILE.user_id, VERSION)).status).toBe(503);
+    const error = await profile_share_card_response(PROFILE.user_id, VERSION);
+    expect(error.status).toBe(503);
+    expect(error.headers.get("Cache-Control")).toBe("no-store");
   });
 
   it("fotoğraf gizliyse (avatar_url boş) imza ve indirme yok, varsayılan görsel (koşul 1)", async () => {

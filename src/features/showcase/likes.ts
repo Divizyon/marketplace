@@ -1,5 +1,5 @@
 import "server-only";
-import { engagementDb } from "./engagement-db";
+import { engagementDb, publicEngagementDb } from "./engagement-db";
 
 /** Ürün sayfasındaki beğeni durumu. `likes: null`: sayı okunamadı, bilgi şeridinde hücre çizilmez. */
 export type LikeState = { likes: number | null; liked: boolean };
@@ -27,7 +27,7 @@ export async function getLikeState(productId: string, signedIn: boolean): Promis
 
 /** "En çok beğenilenler" için ürün başına beğeni sayısı; okunamazsa boş harita (liste boş kalır). */
 export async function listLikeCounts(limit: number): Promise<Map<string, number>> {
-  const db = await engagementDb();
+  const db = await publicEngagementDb();
   const { data, error } = await db
     .from("public_product_likes")
     .select("product_id, likes")
