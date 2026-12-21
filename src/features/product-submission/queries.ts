@@ -78,8 +78,8 @@ export async function listMyProducts(
     ids.length > 0
       ? db
           .from("product_images")
-          .select("product_id, storage_key")
-          .eq("kind", "cover")
+          .select("product_id, storage_key, kind")
+          .in("kind", ["cover", "logo"])
           .in("product_id", ids)
           // Ürün başına tek kapak beklenir; birden fazlaysa sonuç her istekte aynı olsun diye sıralı.
           .order("position")
@@ -92,8 +92,14 @@ export async function listMyProducts(
   if (categories.error)
     console.error("[product-submission] listMyProducts categories:", categories.error.message);
   const key_by_product = new Map<string, string>();
+  const logo_products = new Set<string>();
+  // İkon: logo varsa logo, yoksa kapak (T-156); aynı türde ilk satır kazanır.
   for (const c of covers?.data ?? []) {
-    if (!key_by_product.has(c.product_id)) key_by_product.set(c.product_id, c.storage_key); // ilk satır kazanır
+    const current = key_by_product.get(c.product_id);
+    if (!current || (c.kind === "logo" && !logo_products.has(c.product_id))) {
+      key_by_product.set(c.product_id, c.storage_key);
+      if (c.kind === "logo") logo_products.add(c.product_id);
+    }
   }
   // Yetki: liste zaten kullanıcının üyesi olduğu ürünlerle sınırlı; imza bundan sonra üretilir.
   // İmza yalnızca süs: beklenmedik istisna listeyi düşürmez, kartlar yer tutucuyla çıkar.

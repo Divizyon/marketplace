@@ -10,6 +10,7 @@ import {
   rankChart,
   topCategoryCode,
 } from "@/features/showcase/catalog";
+import { withLogoIcons } from "@/features/showcase/queries";
 import page from "@/features/showcase/components/CatalogPage.module.css";
 import { TopChartSkeleton } from "@/features/showcase/components/TopChart";
 import { CHART_LEADS, TopChartView } from "@/features/showcase/components/TopChartView";
@@ -97,5 +98,14 @@ async function Content({ searchParams }: { searchParams: SearchParams }) {
   const favorites =
     chart === "begenilen" ? rankChart(catalog.data.products, "secilen", category) : [];
   const covers = await chartCovers([...ranked, ...favorites]);
-  return <TopChartView catalog={catalog.data} chart={chart} category={category} covers={covers} />;
+  const icons = await withLogoIcons(covers);
+  return (
+    <TopChartView
+      catalog={catalog.data}
+      chart={chart}
+      category={category}
+      covers={covers}
+      icons={icons}
+    />
+  );
 }
