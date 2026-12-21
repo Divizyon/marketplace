@@ -64,7 +64,7 @@ async function createSelectionSafely(
  * - Geçmiş tarih yalnızca uyarıdır, gönderimi engellemez (AC-4.1.1-03). Aynı başlık engellenir (T-170 ·
  *   AC-4.1.1-03, PO kararı 21 Ara): her tuşta değil, yazmaya ara verince ya da başlık alanından çıkınca
  *   sunucuda kontrol edilir ve "Bu başlıkta bir seçki zaten var" alanın altında gösterilir; başlık değişince
- *   hata kalkar. Kontrol bitmeden gönderilirse aynı hatayı sunucu döner (createSelection).
+ *   hata kalkar. Gönderimde başlık sunucuda yeniden denetlenir (createSelection).
  * - Gönderim sürerken düğme kilitlenir; seçki id'si sayfada bir kez üretilir, tekrar basış aynı id'yi
  *   gönderir (çift kayıt engeli · AC-4.1.1-05). Bağlantı yokken form ekranda kalır (createSelectionSafely).
  */
@@ -116,10 +116,8 @@ export function SelectionCreateForm({ selectionId }: { selectionId: string }) {
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     setAttempted(true);
     setEditedSinceSubmit(false);
-    const found: SelectionFieldErrors = {
-      ...(sameTitle ? { title: SELECTION_DUPLICATE_TITLE } : {}),
-      ...fieldErrorsOf(values),
-    };
+    setTitleCheck(null);
+    const found = fieldErrorsOf(values);
     const first = FIELD_ORDER.find((field) => found[field]);
     if (first) {
       event.preventDefault();

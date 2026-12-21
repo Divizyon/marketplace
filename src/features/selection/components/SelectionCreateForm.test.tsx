@@ -123,7 +123,7 @@ describe("SelectionCreateForm · aynı başlık engellenir (T-170 · AC-4.1.1-03
     expect(checkSameSelectionTitle).toHaveBeenCalledTimes(2);
   });
 
-  it("aynı başlık bilinirken gönderim yapılmaz, başlık alanına odaklanılır", async () => {
+  it("eski başlık kontrolü geçerli başlığın gönderilmesini engellemez", async () => {
     checkSameSelectionTitle.mockResolvedValue(true);
     const ui = setup();
     await ui.user.type(ui.title(), "Demo Günü");
@@ -131,8 +131,8 @@ describe("SelectionCreateForm · aynı başlık engellenir (T-170 · AC-4.1.1-03
     expect(await screen.findByText(SELECTION_DUPLICATE_TITLE)).toBeInTheDocument();
 
     await ui.user.click(ui.submit());
-    expect(createSelection).not.toHaveBeenCalled();
-    expect(ui.title()).toHaveFocus();
+    await waitFor(() => expect(createSelection).toHaveBeenCalledOnce());
+    expect(screen.queryByText(SELECTION_DUPLICATE_TITLE)).not.toBeInTheDocument();
   });
 
   it("sunucu aynı başlık dönerse hata alanın altında gösterilir", async () => {
