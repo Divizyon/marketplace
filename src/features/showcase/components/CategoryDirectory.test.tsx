@@ -89,4 +89,22 @@ describe("CategoryDirectory (T-145)", () => {
       "/categories/hareketli.jpg",
     ]);
   });
+
+  it("Diğer görseli birime göre seçilir", () => {
+    const { container } = render(<CategoryDirectory categories={CATEGORIES} />);
+    const srcs = Array.from(container.querySelectorAll("img")).map((img) =>
+      img.getAttribute("src"),
+    );
+    expect(srcs).toContain("/categories/diger.jpg");
+    expect(srcs).toContain("/categories/diger-yeni-medya.jpg");
+
+    const anim = render(
+      <CategoryDirectory
+        categories={[{ value: "animation_other", label: "Diğer", count: 0, unit: "animasyon" }]}
+      />,
+    );
+    expect(anim.container.querySelector("img")?.getAttribute("src")).toBe(
+      "/categories/diger-animasyon.jpg",
+    );
+  });
 });
