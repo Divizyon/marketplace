@@ -658,6 +658,7 @@ function Thumbnail({
   image: ProductImageView;
   alt: string;
 }) {
+  const shape = image.kind === "cover" ? styles.cover : "";
   const [preview, setPreview] = useState<{ original: string | null; url: string }>();
   const [failedUrl, setFailedUrl] = useState<string>();
   const [refreshing, setRefreshing] = useState(false);
@@ -702,7 +703,7 @@ function Thumbnail({
 
   if (failed) {
     return (
-      <div className={styles.thumb_failed}>
+      <div className={`${styles.thumb_failed} ${shape}`}>
         <p className={form.help}>
           {alt}: önizleme şu an gösterilemiyor. Bağlantınızı kontrol edin.
         </p>
@@ -728,7 +729,7 @@ function Thumbnail({
       src={url}
       alt={alt}
       onError={() => setFailedUrl(url ?? undefined)}
-      className={styles.thumb}
+      className={`${styles.thumb} ${shape}`}
     />
   );
 }

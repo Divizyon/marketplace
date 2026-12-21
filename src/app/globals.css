@@ -69,6 +69,8 @@
   --radius-mobile-card: 22px;
   --radius-lg: 28px;
   --radius-icon: 23%;
+  /* Ürün kapağı oranı; image-rules.ts · COVER_ASPECT ile aynı (3:1). Kapak çizen her geniş alan bunu kullanır. */
+  --cover-aspect: 3 / 1;
   --radius-full: 9999px;
 
   /* gölge: yalnız yüzen katmanlarda */

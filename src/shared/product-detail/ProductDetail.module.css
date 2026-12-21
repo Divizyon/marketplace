@@ -9,7 +9,7 @@
 .cover {
   display: block;
   width: 100%;
-  aspect-ratio: 3 / 1;
+  aspect-ratio: var(--cover-aspect);
   object-fit: cover;
   margin-bottom: var(--space-8);
   background: var(--color-fill);

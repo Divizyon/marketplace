@@ -219,6 +219,15 @@ describe("ProductImages", () => {
     expect(screen.getByRole("img", { name: "Kapak görseli" })).toBeInTheDocument();
     expect(screen.queryByLabelText("Kapak görseli seç")).toBeNull();
   });
+
+  it("kapak önizlemesi kapak oranında çizilir, galeri önizlemesi değil", () => {
+    setup([
+      { id: "c", kind: "cover", position: 0, url: "https://imza.test/c" },
+      { id: "g1", kind: "gallery", position: 1, url: "https://imza.test/g1" },
+    ]);
+    expect(screen.getByRole("img", { name: "Kapak görseli" }).className).toMatch(/cover/);
+    expect(screen.getByRole("img", { name: "Galeri görseli 1" }).className).not.toMatch(/cover/);
+  });
 });
 
 describe("ProductImages · ekran kapanınca kuyruk durur (PR #49 inceleme yorumu, madde 2)", () => {
