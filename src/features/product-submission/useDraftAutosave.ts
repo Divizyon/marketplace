@@ -106,6 +106,14 @@ export function useDraftAutosave({
         ? interrupted
         : captureAttempt(form, queue, trigger === "manual");
     if (!attempt) return;
+    // Adsız yeni ürün otomatik kayıtla oluşmaz; elle kayıt eksik alanla da kaydeder (AC-1.1.1-05).
+    if (
+      trigger === "automatic" &&
+      attempt.data.get(DRAFT_VERSION_FIELDS.updatedAt) === "" &&
+      !String(attempt.data.get("name") ?? "").trim()
+    ) {
+      return;
+    }
     if (!navigator.onLine) {
       networkFailed(queue, trigger, attempt);
       return;
