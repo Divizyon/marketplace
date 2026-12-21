@@ -6,6 +6,12 @@ import { SiteSearch } from "./SiteSearch";
 
 const push = vi.fn();
 vi.mock("../safe-navigation", () => ({ useSafeNavigate: () => push }));
+vi.mock("../search-actions", () => ({
+  search_header_results: vi.fn(async (q: string) => ({
+    ok: true,
+    data: { query: q, products: [], hasMoreProducts: false, people: [], hasMorePeople: false },
+  })),
+}));
 
 // Arama kutusu üst menüdedir (SiteSearch); vitrin sayfasında olduğumuzu varsayıyoruz.
 const routerPush = vi.fn();

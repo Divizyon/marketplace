@@ -1,7 +1,9 @@
 "use client";
 
+import NextLink from "next/link";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { Button } from "@/shared/ui/Button";
+import { MemberAvatar } from "@/shared/participant-profile/MemberPreview";
+import { Button, buttonClass } from "@/shared/ui/Button";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
 import layout from "@/shared/ui/layout.module.css";
 import {
@@ -12,7 +14,8 @@ import {
   withoutSearchAndFilters,
 } from "../filters";
 import { load_showcase_grid, type ShowcaseGridData } from "../grid-actions";
-import { ShowcaseNavigation } from "../safe-navigation";
+import { personAvatarMix, personInitials, type ShowcasePerson } from "../people-search";
+import { SafeLink as Link, ShowcaseNavigation } from "../safe-navigation";
 import { ActiveFilters } from "./ActiveFilters";
 import { PRODUCTS_ANCHOR } from "@/shared/ui/category-href";
 import { ProductGridView } from "./ProductGridView";
@@ -122,6 +125,11 @@ export function ProductGridContent({
     load({ href, push: true, scroll: options.scroll });
 
   const { query, options, result, covers } = grid;
+  const searched = query.q !== "";
+  const people = searched && query.page === 1 ? (grid.people ?? []) : [];
+  const hasProducts = result.ok && result.data.products.length > 0;
+  const hasPeople = people.length > 0;
+  const emptySearch = searched && result.ok && query.page === 1 && !hasProducts && !hasPeople;
   // Dönem sekmesi (T-139) bir filtre gibi davranmaz: başlık ve vitrin üst alanı yerinde kalır, sayfa
   // zıplamaz. Seçili sekme dönemin kendisini gösterir.
   const filtered_beyond_period = hasActiveFilters({ ...query, period: [] });
@@ -203,21 +211,95 @@ export function ProductGridContent({
               <ActiveFilters options={options} query={query} hide={["period"]} />
             </>
           )}
-          {(result.ok || !message) && (
-            <ProductGridView
-              result={result}
-              pages={pages}
-              filtered={hasActiveFilters(query)}
-              searched={query.q !== ""}
-              resetHref={withoutSearchAndFilters(query)}
-              morph={!show_intro}
-              covers={covers}
-              categoryLabels={categoryLabels}
-              views={grid.views}
-            />
-          )}
+          {(result.ok || !message) &&
+            (searched ? (
+              emptySearch ? (
+                <div className={layout.stack}>
+                  <p className={layout.muted} role="status">
+                    Aramanızla eşleşen ürün veya kişi bulunamadı
+                  </p>
+                  <div>
+                    <Link
+                      href={withoutSearchAndFilters(query)}
+                      scroll={false}
+                      className={buttonClass({ variant: "text" })}
+                    >
+                      Aramayı ve Filtreleri Sıfırla
+                    </Link>
+                  </div>
+                </div>
+              ) : (
+                <div className={styles.result_groups}>
+                  {hasProducts || !result.ok || query.page > 1 ? (
+                    <section
+                      aria-labelledby="showcase-products-heading"
+                      className={styles.result_group}
+                    >
+                      <h3 id="showcase-products-heading" className={styles.group_title}>
+                        Ürünler
+                      </h3>
+                      <ProductGridView
+                        result={result}
+                        pages={pages}
+                        filtered={hasActiveFilters(query)}
+                        searched
+                        resetHref={withoutSearchAndFilters(query)}
+                        morph={!show_intro}
+                        covers={covers}
+                        categoryLabels={categoryLabels}
+                        views={grid.views}
+                      />
+                    </section>
+                  ) : null}
+                  {hasPeople ? <PeopleSearchResults people={people} /> : null}
+                </div>
+              )
+            ) : (
+              <ProductGridView
+                result={result}
+                pages={pages}
+                filtered={hasActiveFilters(query)}
+                searched={false}
+                resetHref={withoutSearchAndFilters(query)}
+                morph={!show_intro}
+                covers={covers}
+                categoryLabels={categoryLabels}
+                views={grid.views}
+              />
+            ))}
         </ShowcaseNavigation.Provider>
       </section>
     </>
+  );
+}
+
+function PeopleSearchResults({ people }: { people: readonly ShowcasePerson[] }) {
+  return (
+    <section aria-labelledby="showcase-people-heading" className={styles.result_group}>
+      <h3 id="showcase-people-heading" className={styles.group_title}>
+        Kişiler
+      </h3>
+      <ul className={styles.people_grid}>
+        {people.map((person) => (
+          <li key={person.user_id}>
+            <NextLink href={person.profile_href} className={styles.person_row}>
+              <MemberAvatar
+                src={person.photo_url}
+                initials={personInitials(person.name)}
+                avatar_mix={personAvatarMix(person.user_id)}
+                className={styles.person_avatar}
+              />
+              <span className={styles.person_text}>
+                <span className={styles.person_name}>{person.name}</span>
+                {person.headline ? (
+                  <span className={styles.person_headline}>{person.headline}</span>
+                ) : null}
+              </span>
+              <span className={styles.person_action}>Profili gör</span>
+            </NextLink>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

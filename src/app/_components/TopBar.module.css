@@ -12,10 +12,10 @@
     padding: var(--space-4) var(--page-x) 0;
     background: var(--color-bg);
   }
-  /* Arama ortada, ana eylem sağda: yan sütunlar eşit olduğundan arama içeriğin ortasına oturur. */
+  /* Arama merkezin biraz solunda, ana eylem sağda; dar masaüstünde sol boşluk 0'a inebilir. */
   .inner {
     display: grid;
-    grid-template-columns: minmax(10rem, 1fr) minmax(0, 440px) minmax(10rem, 1fr);
+    grid-template-columns: minmax(0, 0.55fr) minmax(0, 440px) minmax(max-content, 1.45fr);
     align-items: center;
     gap: var(--space-4);
     max-width: var(--page-max);
