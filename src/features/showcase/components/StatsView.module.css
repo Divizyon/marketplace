@@ -45,6 +45,12 @@
 .stack > .card {
   flex: 1 1 auto;
 }
+/* Kart komşusuyla aynı yüksekliğe uzayınca satırlar boşluğu paylaşır; altta boş alan kalmaz. */
+.pair > .card > .bars,
+.stack > .card > .bars {
+  flex: 1 1 auto;
+  justify-content: space-between;
+}
 
 .card_title {
   font-size: var(--text-h3);
@@ -268,9 +274,15 @@ a.bar_link:active {
 }
 
 .bar_label {
-  overflow: hidden;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
   font-size: var(--text-small);
   font-weight: 700;
+}
+.bar_name {
+  overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }

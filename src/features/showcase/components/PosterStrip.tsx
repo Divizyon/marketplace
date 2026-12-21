@@ -8,6 +8,7 @@ import { AppIcon } from "@/shared/product-card/AppIcon";
 import { initialOf, toneOf } from "@/shared/ui/CategoryGlyph";
 import tone from "@/shared/ui/tone.module.css";
 import { MATURITY_LABELS, type Maturity } from "@/shared/product-status";
+import { WheelStrip } from "@/shared/ui/WheelStrip";
 import styles from "./PosterStrip.module.css";
 
 export type PosterProduct = {
@@ -117,7 +118,7 @@ export function PosterStrip({ products }: { products: readonly PosterProduct[] }
 
   return (
     <>
-      <ul ref={strip} className={styles.strip} data-end={atEnd}>
+      <WheelStrip ref={strip} className={styles.strip} data-end={atEnd}>
         {products.map((product, index) => (
           <li key={product.id} style={{ "--i": Math.min(index, 6) } as CSSProperties}>
             <Link
@@ -135,7 +136,7 @@ export function PosterStrip({ products }: { products: readonly PosterProduct[] }
             </Link>
           </li>
         ))}
-      </ul>
+      </WheelStrip>
       {preview
         ? createPortal(
             <div
