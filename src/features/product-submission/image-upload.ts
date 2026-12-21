@@ -376,7 +376,9 @@ function insertFailure(
     case "23505": // product_images_one_cover_idx / one_logo_idx: üründe tek kapak, tek logo
       return failure(409, kind === "logo" ? IMAGE_MESSAGES.logoExists : IMAGE_MESSAGES.coverExists);
     case "23514": // product_images_limits tetikleyicisi: galeri en fazla 8
-      return failure(409, IMAGE_MESSAGES.galleryFull);
+      return kind === "gallery"
+        ? failure(409, IMAGE_MESSAGES.galleryFull)
+        : failure(500, MESSAGES.failed);
     case "42501": // RLS: ürün artık Taslak/Yayından Kaldırıldı değil
       return failure(409, MESSAGES.notUploadable);
     default:

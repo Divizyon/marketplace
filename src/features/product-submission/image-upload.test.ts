@@ -290,9 +290,11 @@ describe("uploadProductImage · kayıt", () => {
   it("galeri tetikleyicisi (23514) 409, beklenmeyen hata 500 döner", async () => {
     insertResult = { data: null, error: { code: "23514", message: "limit" } };
     expect((await uploadProductImage(PRODUCT_ID, request(GALLERY))).status).toBe(409);
+    const logo = { ...COVER, kind: "logo", crop_width: "256", crop_height: "256" };
+    expect((await uploadProductImage(PRODUCT_ID, request(logo))).status).toBe(500);
     insertResult = { data: null, error: { code: "XX000", message: "?" } };
     expect((await uploadProductImage(PRODUCT_ID, request(GALLERY))).status).toBe(500);
-    expect(remove).toHaveBeenCalledTimes(2);
+    expect(remove).toHaveBeenCalledTimes(3);
   });
 
   it("Storage kuralı reddederse (ör. onay bekleyen revizyon) 403 döner, satır eklenmez", async () => {
