@@ -487,12 +487,15 @@ async function read_covers(
     const { data, error } = await supabase
       .schema("marketplace")
       .from("public_product_images")
-      .select("product_id, storage_key")
-      .eq("kind", "cover")
+      .select("product_id, storage_key, kind")
+      .in("kind", ["cover", "logo"])
       .in("product_id", ids.slice(start, start + IN_CHUNK));
     if (error) console.error("[collection] public_product_images:", error.code, error.message);
+    // Listede yalnız ikon var: logo varsa logo, yoksa kapak (T-156).
     for (const row of data ?? []) {
-      if (row.product_id && row.storage_key) keys.set(row.product_id, row.storage_key);
+      if (!row.product_id || !row.storage_key) continue;
+      if (row.kind === "logo" || !keys.has(row.product_id))
+        keys.set(row.product_id, row.storage_key);
     }
   }
   const urls = await signStorageKeys(supabase, [...keys.values()]);

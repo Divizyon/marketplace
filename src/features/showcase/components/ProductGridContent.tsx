@@ -154,6 +154,7 @@ export function ProductGridContent({
       ? result.data.products.slice(0, CATEGORY_HERO_SIZE).map((product) => ({
           ...product,
           cover: covers.get(product.id) ?? null,
+          icon: grid.icons.get(product.id) ?? null,
         }))
       : [];
   const pages = {
@@ -246,6 +247,7 @@ export function ProductGridContent({
                         resetHref={withoutSearchAndFilters(query)}
                         morph={!show_intro}
                         covers={covers}
+                        icons={grid.icons}
                         categoryLabels={categoryLabels}
                         views={grid.views}
                       />
@@ -257,7 +259,7 @@ export function ProductGridContent({
             ) : sections && result.ok && sections.items.length > 0 ? (
               <PeriodSections
                 initial={sections}
-                covers={covers}
+                covers={grid.icons}
                 views={grid.views}
                 categoryLabels={categoryLabels}
                 morph={!show_intro}
@@ -271,6 +273,7 @@ export function ProductGridContent({
                 resetHref={withoutSearchAndFilters(query)}
                 morph={!show_intro}
                 covers={covers}
+                icons={grid.icons}
                 categoryLabels={categoryLabels}
                 views={grid.views}
               />

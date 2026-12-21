@@ -41,6 +41,7 @@ function grid(q = ""): ShowcaseGridData {
     result: ok({ products: [], hasNextPage: false }),
     sections: null,
     covers: new Map(),
+    icons: new Map(),
     periods: new Map(),
     views: null,
   };

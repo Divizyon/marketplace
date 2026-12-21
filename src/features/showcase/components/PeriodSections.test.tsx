@@ -55,7 +55,7 @@ const FIRST = section("d1", "2026 Güz", [product("a", "demo"), product("b", nul
 const SECOND = section("d2", "2025 Bahar", [product("c", "demo")]);
 
 function chunk(next: PeriodSection | null, next_index: number | null): Result<PeriodSectionChunk> {
-  return ok({ section: next, next_index, covers: new Map(), views: null });
+  return ok({ section: next, next_index, covers: new Map(), icons: new Map(), views: null });
 }
 
 function renderSections(initial: Sections) {

@@ -6,7 +6,13 @@ import { MATURITY_LABELS, type Maturity } from "@/shared/product-status";
 import { fail, ok, type Result } from "@/shared/result";
 import { TEAM_IMAGE_BUCKET } from "@/shared/team/bucket";
 import { team_schema } from "@/shared/team/database";
-import { listPublicCoverUrls, PAGE_SIZE, toShowcasePage, type PublishedRow } from "../queries";
+import {
+  listPublicCoverUrls,
+  PAGE_SIZE,
+  toShowcasePage,
+  withLogoIcons,
+  type PublishedRow,
+} from "../queries";
 import type {
   PublicTeam,
   TeamMember,
@@ -199,6 +205,8 @@ export async function list_team_products(
   );
   // Kapaklar süstür: okunamazsa yer tutucu çizilir (hata sorguda loglanır).
   const covers = await listPublicCoverUrls(list.products.map(({ id }) => id));
+  // Ekip kartında yalnız ikon var: logo varsa logo, yoksa kapak (T-156).
+  const icons = covers.ok ? await withLogoIcons(covers.data) : null;
   const row_by_id = new Map(rows.data.map((row) => [row.id, row]));
   const period_names = new Map(periods.map(({ id, name }) => [id, name]));
 
@@ -210,7 +218,7 @@ export async function list_team_products(
       return {
         ...product,
         archived: row?.status === "archived",
-        cover_url: covers.ok ? (covers.data.get(product.id) ?? null) : null,
+        cover_url: icons?.get(product.id) ?? null,
         // Dönem etiketi düz metindir (vitrinde `?period=` adresi yok, 21 Ara kararı).
         period: row?.period_id && period_name ? { name: period_name } : null,
       };

@@ -36,6 +36,7 @@ vi.mock("./queries", async (importOriginal) => ({
   loadShowcaseDictionaries: vi.fn(),
   searchPublicProfiles: vi.fn(),
   signPublicCoverUrls: vi.fn(),
+  withLogoIcons: vi.fn(async (covers: ReadonlyMap<string, string | null>) => new Map(covers)),
 }));
 vi.mock("./views", () => ({
   listProductViews: vi.fn(async (ids: readonly string[]) => new Map(ids.map((id) => [id, 7]))),
@@ -146,6 +147,7 @@ describe("load_showcase_grid · hız (AC-3.4.2-02, TS-F3.4-012)", () => {
         }),
         sections: null,
         covers: new Map([["p1", "https://imzali/kapak"]]),
+        icons: new Map([["p1", "https://imzali/kapak"]]),
         periods: new Map([["p1", PERIOD]]),
         views: new Map([["p1", 7]]),
         people: [],

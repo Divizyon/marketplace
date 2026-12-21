@@ -153,8 +153,8 @@ export const getPublicProfilePage = cache(
       db.from("platforms").select("code, label").order("position"),
       db
         .from("public_product_images")
-        .select("product_id, storage_key")
-        .eq("kind", "cover")
+        .select("product_id, storage_key, kind")
+        .in("kind", ["cover", "logo"])
         .in("product_id", product_ids),
       profile.show_periods ? listPeriods(supabase) : Promise.resolve(ok([])),
       profile.show_timeline
@@ -204,22 +204,26 @@ export const getPublicProfilePage = cache(
 
     // Üründe tek kapak vardır; yine de ilk kayıt esas alınır. İmzası üretilemeyen kapak `null`
     // döner, kart yer tutucu çizer.
+    // Logo (T-156) ayrı tutulur: büyük kart kapağı gösterir, ikon logoyu tercih eder.
     const key_by_product = new Map<string, string>();
-    for (const { product_id, storage_key } of covers_res.data ?? []) {
-      if (product_id && storage_key && !key_by_product.has(product_id)) {
-        key_by_product.set(product_id, storage_key);
-      }
+    const logo_by_product = new Map<string, string>();
+    for (const { product_id, storage_key, kind } of covers_res.data ?? []) {
+      if (!product_id || !storage_key) continue;
+      const target = kind === "logo" ? logo_by_product : key_by_product;
+      if (!target.has(product_id)) target.set(product_id, storage_key);
     }
     const collaborator_rows = collaborators_res.data ?? [];
     const avatar_keys = [profile.avatar_url, ...collaborator_rows.map((c) => c.avatar_url)].flatMap(
       (key) => (key ? [key] : []),
     );
     const [urls, photos] = await Promise.all([
-      signStorageKeys(supabase, [...key_by_product.values()]),
+      signStorageKeys(supabase, [...key_by_product.values(), ...logo_by_product.values()]),
       signAvatarKeys(supabase, avatar_keys),
     ]);
     const covers = new Map<string, string | null>();
     for (const [product_id, key] of key_by_product) covers.set(product_id, urls.get(key) ?? null);
+    const logos = new Map<string, string | null>();
+    for (const [product_id, key] of logo_by_product) logos.set(product_id, urls.get(key) ?? null);
 
     return ok(
       buildPublicProfilePage({
@@ -232,6 +236,7 @@ export const getPublicProfilePage = cache(
         ),
         periods: periods_res.data,
         covers,
+        logos,
         timeline_rows: profile.show_timeline ? (timeline_res.data ?? []) : null,
         photos,
         badge_rows: badges_res.data ?? [],

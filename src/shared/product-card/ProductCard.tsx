@@ -21,6 +21,8 @@ export type ProductCardData = {
    * - `null` ise (kapak yok ya da imzası üretilemedi) aynı harf ikonu yer tutucu olarak çizilir.
    */
   coverUrl?: string | null;
+  /** İkon (T-156): ürün logosu. Verilmezse ya da `null` ise ikon kapaktan çizilir. */
+  iconUrl?: string | null;
   /** Ürünün platformları (AC-3.3.1-02, T-001). Sözlük sırasıyla; boş ya da verilmezse çizilmez. */
   platforms?: readonly ProductCardPlatform[];
   /** Geçiş uyumu için tekil platform; `platforms` verilmediyse kullanılır. */
@@ -80,7 +82,7 @@ export function ProductCard({
     <div className={styles.card} data-card="">
       <AppIcon
         name={product.name}
-        coverUrl={product.coverUrl}
+        coverUrl={product.iconUrl ?? product.coverUrl}
         transitionName={iconTransitionName}
       />
       <div className={styles.body} data-card-body="">

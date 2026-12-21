@@ -10,7 +10,10 @@ const { createClient, rpc, maybeSingle, requireUser, notFound } = vi.hoisted(() 
   // İşlem geçmişi (T-068 · AC-4.1.5-05) `.order().limit()` ile okunur; varsayılan boş liste.
   const activity = vi.fn(async () => ({ data: [], error: null }));
   const from = vi.fn(() => ({
-    select: () => ({ eq: () => ({ maybeSingle, order: () => ({ limit: activity }) }) }),
+    // Ürün logoları (T-156) `.eq("kind", "logo").in()` ile okunur; varsayılan logo yok.
+    select: () => ({
+      eq: () => ({ maybeSingle, order: () => ({ limit: activity }), in: activity }),
+    }),
   }));
   const createClient = vi.fn(async () => ({ schema: () => ({ rpc, from }) }));
   const requireUser = vi.fn();

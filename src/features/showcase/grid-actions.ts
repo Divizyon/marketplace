@@ -13,6 +13,7 @@ import {
   fetchPeriodRows,
   fetchPublishedRows,
   listPublicCoverUrls,
+  withLogoIcons,
   listPublishedCoverKeys,
   loadShowcaseDictionaries,
   searchPublicProfiles,
@@ -46,6 +47,8 @@ export type ShowcaseGridData = {
   /** Dönem bölümleri; arama ve kategori sayfasında `null`. */
   sections: PeriodSections | null;
   covers: Map<string, string | null>;
+  /** İkonlar (T-156): logo varsa logo, yoksa kapak. */
+  icons: Map<string, string | null>;
   /** Ürün kimliğine göre dönem (AC-6.3.3-01); dönemsiz ürün haritada yoktur. */
   periods: Map<string, ShowcasePeriod>;
   /** Ürün kimliğine göre son 30 günün görüntülenmesi (T-140); okunamazsa `null`, göz ikonu çizilmez. */
@@ -59,6 +62,7 @@ export type PeriodSectionChunk = {
   section: PeriodSection | null;
   next_index: number | null;
   covers: Map<string, string | null>;
+  icons: Map<string, string | null>;
   views: Map<string, number> | null;
 };
 
@@ -66,6 +70,7 @@ type RowsAndCovers = {
   rows: Result<PublishedRow[]>;
   ids: string[];
   covers: Map<string, string | null>;
+  icons: Map<string, string | null>;
   views: Map<string, number> | null;
 };
 
@@ -73,6 +78,7 @@ const EMPTY_CHUNK: PeriodSectionChunk = {
   section: null,
   next_index: null,
   covers: new Map(),
+  icons: new Map(),
   views: null,
 };
 
@@ -103,12 +109,12 @@ async function loadRowsAndCovers(
   unitCodes: Promise<string[] | null>,
 ): Promise<RowsAndCovers> {
   const narrowed = await restrictToUnit(query, await unitCodes);
-  if (!narrowed) return { rows: ok([]), ids: [], covers: new Map(), views: null };
+  if (!narrowed) return { rows: ok([]), ids: [], covers: new Map(), icons: new Map(), views: null };
   const rows = await fetchPublishedRows(narrowed);
-  if (!rows.ok) return { rows, ids: [], covers: new Map(), views: null };
+  if (!rows.ok) return { rows, ids: [], covers: new Map(), icons: new Map(), views: null };
   const ids = toShowcasePage(rows.data).products.map((product) => product.id);
   const [covers, views] = await Promise.all([loadCovers(ids, coverKeys), listProductViews(ids)]);
-  return { rows, ids, covers, views };
+  return { rows, ids, covers, icons: await withLogoIcons(covers), views };
 }
 
 /** Kapaklar: ön okunmuş anahtar varsa imzalanır, yoksa (ya da ön okuma başarısızsa) ayrıca okunur. */
@@ -151,6 +157,7 @@ async function loadSectionFrom(
       section: { period_id: period.value, name: period.label, products },
       next_index: index + 1 < periods.length ? index + 1 : null,
       covers,
+      icons: await withLogoIcons(covers),
       views,
     });
   }
@@ -266,11 +273,12 @@ export async function load_showcase_grid(search: string): Promise<Result<Showcas
         result: chunk,
         sections: null,
         covers: new Map(),
+        icons: new Map(),
         periods: new Map(),
         views: null,
       });
     }
-    const { section, next_index, covers, views } = chunk.data;
+    const { section, next_index, covers, icons, views } = chunk.data;
     const products = section?.products ?? [];
     return ok({
       options,
@@ -278,6 +286,7 @@ export async function load_showcase_grid(search: string): Promise<Result<Showcas
       result: ok({ products, hasNextPage: false }),
       sections: { items: section ? [section] : [], next_index },
       covers,
+      icons,
       periods: periodsOf(products.map((product) => product.id)),
       views,
       people: [],
@@ -301,6 +310,7 @@ export async function load_showcase_grid(search: string): Promise<Result<Showcas
     result: loaded.rows.ok ? ok(toShowcasePage(loaded.rows.data, options.platform)) : loaded.rows,
     sections: null,
     covers: loaded.covers,
+    icons: loaded.icons,
     periods: periodsOf(loaded.ids),
     views: loaded.views,
     people: peopleResult.ok ? peopleResult.data : [],

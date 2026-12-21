@@ -107,6 +107,8 @@ export type PublicProfilePageInput = {
   /** Dönemler, en yeni önce (`listPeriods`). `show_periods` kapalıysa boş verilebilir. */
   periods: readonly ProfilePeriod[];
   covers: ReadonlyMap<string, string | null>;
+  /** Ürün logoları (T-156); logosu olmayan ürünün ikonu kapaktan çizilir. */
+  logos?: ReadonlyMap<string, string | null>;
   /** `public_profile_timeline` satırları; `show_timeline` kapalıysa okunmaz (`null`). */
   timeline_rows: readonly TimelineRow[] | null;
   /** Profil fotoğrafı ve kişi fotoğrafları: bucket'taki ad → imzalı adres (yoksa `null`). */
@@ -192,6 +194,7 @@ export function buildPublicProfilePage(input: PublicProfilePageInput): PublicPro
           maturity: isMaturity(product.maturity) ? product.maturity : null,
           platforms: input.platform_options.filter(({ code }) => platform_codes.has(code)),
           coverUrl: input.covers.get(product.id) ?? null,
+          iconUrl: input.logos?.get(product.id) ?? null,
         },
       },
     };
