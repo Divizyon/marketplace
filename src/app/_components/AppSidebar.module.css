@@ -229,3 +229,33 @@
     backdrop-filter: none;
   }
 }
+
+/* Toggle: dönen chevron animasyonu */
+.toggleIcon {
+  display: inline-flex;
+  transition: transform 300ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+:global(html[data-sidebar="collapsed"]) .toggleIcon {
+  transform: rotate(180deg);
+}
+
+.toggleIcon svg {
+  transition: transform 200ms ease;
+}
+
+.toggle:hover .toggleIcon svg,
+.toggle:focus-visible .toggleIcon svg {
+  transform: translateX(-2px);
+}
+
+.toggle:hover {
+  color: #f59e0b;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toggleIcon,
+  .toggleIcon svg {
+    transition: none;
+  }
+}

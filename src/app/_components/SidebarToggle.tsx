@@ -1,6 +1,6 @@
 "use client";
 
-import { PanelLeftClose, PanelLeftOpen, Plus } from "lucide-react";
+import { ChevronLeft, Plus } from "lucide-react";
 import Link from "next/link";
 import { useSyncExternalStore } from "react";
 import { buttonClass } from "@/shared/ui/Button";
@@ -33,11 +33,9 @@ export function SidebarToggle() {
       title={label}
       onClick={() => setSidebarCollapsed(!collapsed)}
     >
-      {collapsed ? (
-        <PanelLeftOpen size={20} strokeWidth={2} aria-hidden />
-      ) : (
-        <PanelLeftClose size={20} strokeWidth={2} aria-hidden />
-      )}
+      <span className={styles.toggleIcon} data-collapsed={collapsed || undefined}>
+        <ChevronLeft size={20} strokeWidth={2} aria-hidden />
+      </span>
     </button>
   );
 }
