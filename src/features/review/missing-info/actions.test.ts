@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { SHOWCASE_TAGS } from "@/shared/cache/tags";
 import { fillProductMissingInfoAction } from "./actions";
 import {
   AT_LEAST_ONE_FIELD_ERROR,
@@ -7,16 +8,20 @@ import {
   PERIOD_NOT_FOUND_ERROR,
 } from "./types";
 
-const { createClient, requireProgramTeam, revalidatePath } = vi.hoisted(() => ({
-  createClient: vi.fn(),
-  requireProgramTeam: vi.fn(),
-  revalidatePath: vi.fn(),
-}));
+const { createClient, requireProgramTeam, revalidatePath, updateTag, revalidateTag } = vi.hoisted(
+  () => ({
+    createClient: vi.fn(),
+    requireProgramTeam: vi.fn(),
+    revalidatePath: vi.fn(),
+    updateTag: vi.fn(),
+    revalidateTag: vi.fn(),
+  }),
+);
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/auth/permissions", () => ({ requireProgramTeam }));
 vi.mock("@/lib/supabase/server", () => ({ createClient }));
-vi.mock("next/cache", () => ({ revalidatePath }));
+vi.mock("next/cache", () => ({ revalidatePath, updateTag, revalidateTag }));
 
 const PRODUCT_1 = "00000000-0000-4000-8000-000000000001";
 const PRODUCT_2 = "00000000-0000-4000-8000-000000000002";
@@ -76,6 +81,10 @@ describe("fillProductMissingInfoAction", () => {
     expect(revalidatePath).toHaveBeenCalledWith("/showcase/[slug]", "page");
     expect(revalidatePath).toHaveBeenCalledWith(`/review/${PRODUCT_1}`);
     expect(revalidatePath).toHaveBeenCalledWith(`/products/${PRODUCT_1}`);
+    expect(updateTag).toHaveBeenCalledWith(SHOWCASE_TAGS.products);
+    expect(updateTag).toHaveBeenCalledWith(SHOWCASE_TAGS.collections);
+    expect(updateTag).toHaveBeenCalledWith(SHOWCASE_TAGS.dictionaries);
+    expect(updateTag).toHaveBeenCalledWith(SHOWCASE_TAGS.productById(PRODUCT_1));
   });
 
   it("toplu atamada tüm 6 sonuç kodunu doğru sayar ve Türkçe mesajlarla döner", async () => {
@@ -120,6 +129,7 @@ describe("fillProductMissingInfoAction", () => {
 
     expect(result.ok).toBe(true);
     expect(revalidatePath).not.toHaveBeenCalled();
+    expect(updateTag).not.toHaveBeenCalled();
   });
 
   it("yetki kontrolü düşerse DB'ye gitmez", async () => {
@@ -167,6 +177,11 @@ describe("fillProductMissingInfoAction", () => {
     expect(result.data.unchanged_count).toBe(1);
     expect(revalidatePath).toHaveBeenCalledWith(`/review/${PRODUCT_1}`);
     expect(revalidatePath).not.toHaveBeenCalledWith(`/review/${PRODUCT_2}`);
+    expect(updateTag).toHaveBeenCalledWith(SHOWCASE_TAGS.products);
+    expect(updateTag).toHaveBeenCalledWith(SHOWCASE_TAGS.collections);
+    expect(updateTag).toHaveBeenCalledWith(SHOWCASE_TAGS.dictionaries);
+    expect(updateTag).toHaveBeenCalledWith(SHOWCASE_TAGS.productById(PRODUCT_1));
+    expect(updateTag).not.toHaveBeenCalledWith(SHOWCASE_TAGS.productById(PRODUCT_2));
   });
 
   it("23503 (silinmiş ya da olmayan dönem) anlaşılır mesaja çevrilir, rotalar yenilenmez", async () => {
@@ -183,6 +198,7 @@ describe("fillProductMissingInfoAction", () => {
       await fillProductMissingInfoAction({ product_ids: [PRODUCT_1], period_id: PERIOD_ID }),
     ).toEqual({ ok: false, error: PERIOD_NOT_FOUND_ERROR });
     expect(revalidatePath).not.toHaveBeenCalled();
+    expect(updateTag).not.toHaveBeenCalled();
   });
 
   it("22023 'en az bir alan' mesajı ekip hatasıyla karışmaz", async () => {

@@ -6,7 +6,8 @@ import { getProfileCardData, type ProfileCardData } from "./card-data";
 import { PROFILE_CARD_DIMENSIONS, parseProfileCardSize, type ProfileCardSize } from "./paths";
 import { buildProfileShortUrl, resolveSiteOrigin } from "./short-link";
 
-const NO_STORE = { "Cache-Control": "no-store" };
+const CACHE_PUBLIC = { "Cache-Control": "public, s-maxage=300" } as const;
+const NO_STORE = { "Cache-Control": "no-store" } as const;
 /** Avatar zemini: `--color-accent` %30 + `--color-card` karışımının açık tema değeri (DESIGN.md). */
 const AVATAR_BG = "#f6e3c6";
 
@@ -467,7 +468,8 @@ function renderCardMarkup(
 /**
  * İndirilebilir profil paylaşım kartı yanıtı (T-116 · AC-7.2.4-01..03).
  * - Desteklenen boyutlar: `square` (1080×1080) ve `landscape` (1200×630).
- * - Kapalı, pasif veya olmayan profilde 404 (`no-store`).
+ * - 200 OK yanıtı `public, s-maxage=300` ile CDN'de 5 dk saklanır; profil kapanınca en fazla 5 dk
+ *   gecikir. 400, 404 ve 503 yanıtları `no-store` ile döner.
  * - Yalnız `public_profiles` / `public_profile_products` verisini kullanır (T-110 gizlilik uyumlu).
  */
 export async function profileCardResponse(
@@ -497,7 +499,7 @@ export async function profileCardResponse(
   return new ImageResponse(renderCardMarkup(result.data, size, shortUrl, qrSrc), {
     ...dimensions,
     headers: {
-      ...NO_STORE,
+      ...CACHE_PUBLIC,
       "Content-Disposition": `attachment; filename="${filename}"`,
       "X-Content-Type-Options": "nosniff",
     },

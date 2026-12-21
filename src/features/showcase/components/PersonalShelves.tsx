@@ -14,7 +14,7 @@ const TITLES: Record<PersonalList, string> = {
 
 function Item({ product }: { product: PersonalProduct }) {
   return (
-    <Link href={`/showcase/${product.slug}`} className={styles.item}>
+    <Link href={`/showcase/${product.slug}`} prefetch={false} className={styles.item}>
       <AppIcon name={product.name} coverUrl={null} size="md" />
       <span className={styles.text}>
         <span className={styles.name}>{product.name}</span>

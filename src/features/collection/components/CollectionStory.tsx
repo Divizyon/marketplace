@@ -25,7 +25,7 @@ export function CollectionStory({
 }) {
   return (
     <>
-      <Link href={PUBLIC_COLLECTION_PATH(collection.slug)} className={styles.hero}>
+      <Link href={PUBLIC_COLLECTION_PATH(collection.slug)} prefetch={false} className={styles.hero}>
         <CollectionCover
           title={collection.title}
           url={collection.cover_url}
@@ -52,6 +52,7 @@ export function CollectionStory({
             <li key={product.id}>
               <Link
                 href={`/showcase/${product.slug}`}
+                prefetch={false}
                 className={styles.product}
                 aria-label={`${product.name} ürününü incele`}
               >

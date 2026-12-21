@@ -123,6 +123,7 @@ export function PosterStrip({ products }: { products: readonly PosterProduct[] }
           <li key={product.id} style={{ "--i": Math.min(index, 6) } as CSSProperties}>
             <Link
               href={`/showcase/${product.slug}`}
+              prefetch={false}
               className={styles.poster}
               onPointerEnter={(event) => {
                 if (event.pointerType === "mouse") wait(product, event.currentTarget);
@@ -146,6 +147,7 @@ export function PosterStrip({ products }: { products: readonly PosterProduct[] }
             >
               <Link
                 href={`/showcase/${preview.product.slug}`}
+                prefetch={false}
                 className={styles.preview_link}
                 onClick={() => setPreview(null)}
               >

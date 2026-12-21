@@ -11,6 +11,7 @@ import {
 import { requireUser } from "@/lib/auth/session";
 import { optionalServerEnv } from "@/lib/env";
 import { createClient } from "@/lib/supabase/server";
+import { expireShowcaseProducts } from "@/shared/cache/tags";
 import { checkLink } from "@/shared/link-check/link-check";
 import { CHECKED_LINK_TYPES } from "@/shared/link-check/types";
 import { parseVideoUrl } from "@/shared/product-rules/links";
@@ -350,6 +351,13 @@ function succeed(
   event: DecisionEvent,
 ): DecisionState {
   if (product_id) revalidate(product_id);
+  if (event.kind === "published" || event.kind === "revision_approved") {
+    expireShowcaseProducts({
+      id: event.product_id,
+      slug: event.product_slug,
+      includeCollections: true,
+    });
+  }
   after(async () => {
     try {
       await notify_decision(event);

@@ -96,6 +96,10 @@ Kurallar:
 4. **Sheet:** alttan yay ile gelir, tutamaktan sürükleyerek kapanır (hız > 500 ya da yarı yükseklik).
 5. **Kenar çubuğu menüsü ("menü tekerleği"):** tıklanan alan sabit kalır; seçili olmayan satırın üzerine gelince satır ve komşuları yatayda 420ms `--ease-spring` ile, dikeyde ve ölçekte 260ms `--ease` ile kayar; hover hapı soldan sıkışır, boş kalan solda nokta belirir, ikon 1.28 büyür, etiket 3px sağa kayar. Seçili satırın üzerindeyken tekerlek çalışmaz; azaltılmış harekette yalnız renk ve opaklık kalır.
 
+### Açılış animasyonu
+
+Oturumun ilk girişinde (aynı sekmede sonraki yüklemelerde ve istemci gezintisinde oynamaz; işaret `sessionStorage` "site-intro") sayfanın üstünde tam ekran SVG sahne açılır (`SiteIntro`, `site-intro.ts`). Logo yerine oturmuş hazır durur (0.3 sn), site hazır olunca (veri, yazı tipleri, akıcı kareler; en geç 5 sn) harf boşlukları alttaki sayfaya açılır, turuncu sayfa rengine döner, logo Z'nin merkezine doğru ekrana yaklaşır ve sahne DOM'dan kalkar (1.2 sn). İki tema aynı sahneyi oynar: açık temada siyah zemin ve açık harfler, koyu temada beyaz zemin ve koyu harfler; sayfaya girdiği renk temanın zeminidir. Sahnenin zemini ilk boyamadan CSS ile gelir (site önce görünmez). Depolama kapalıysa hiç oynamaz.
+
 ## 8. Bileşenler
 
 - **Ürün ikonu (`AppIcon`):** sm 44 / md 64 / lg 96 / xl 128. Kapak varsa ortadan kırpılır, yoksa adın baş harfi altı tondan birinde (`toneOf`, `tone.module.css`).

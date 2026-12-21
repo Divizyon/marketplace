@@ -30,6 +30,7 @@ export function LikedPodium({
           >
             <Link
               href={`/showcase/${product.slug}`}
+              prefetch={false}
               className={styles.case}
               aria-label={`${index + 1}. ${product.name} ürününü incele`}
             >

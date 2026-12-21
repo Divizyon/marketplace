@@ -47,6 +47,7 @@ export function CollectionCard({
   return (
     <Link
       href={PUBLIC_COLLECTION_PATH(collection.slug)}
+      prefetch={false}
       className={
         collection.color_theme ? `${styles.card} ${theme[collection.color_theme]}` : styles.card
       }

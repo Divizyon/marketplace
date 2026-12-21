@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
+import { expireShowcaseProducts } from "@/shared/cache/tags";
 import { participantProfilePath, PROFILE_SETTINGS_PATH } from "./paths";
 import {
   insertProfileSettings,
@@ -50,6 +51,7 @@ export async function setProfileSectionAction(
   }
 
   revalidatePath(PROFILE_SETTINGS_PATH);
+  expireShowcaseProducts();
   return { success: true, section, visible };
 }
 

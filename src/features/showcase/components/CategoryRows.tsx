@@ -80,6 +80,7 @@ export function CategoryRows({
                 >
                   <Link
                     href={`/showcase/${product.slug}`}
+                    prefetch={false}
                     className={styles.row}
                     aria-label={`${product.name}, ${labelOf(product)}${product.maturity === "beta" ? ", Beta" : ""}${views ? `, son 30 günde ${views.get(product.id) ?? 0} görüntülenme` : ""}: ürünü incele`}
                   >

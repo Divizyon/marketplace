@@ -2,16 +2,27 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fake_db } from "./__fixtures__/db";
 
-const { db, storage, session, isProgramTeam, process_image, signStorageKeys } = vi.hoisted(() => ({
+const {
+  db,
+  storage,
+  session,
+  isProgramTeam,
+  process_image,
+  signStorageKeys,
+  revalidateTag,
+  updateTag,
+} = vi.hoisted(() => ({
   db: { current: null as unknown },
   storage: { upload: vi.fn(), remove: vi.fn(), bucket: [] as string[] },
   session: vi.fn(),
   isProgramTeam: vi.fn(),
   process_image: vi.fn(),
   signStorageKeys: vi.fn(),
+  revalidateTag: vi.fn(),
+  updateTag: vi.fn(),
 }));
 vi.mock("server-only", () => ({}));
-vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn(), revalidateTag, updateTag }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => db.current }));
 vi.mock("@/lib/auth/session", () => ({ getSessionUser: session }));
 vi.mock("@/lib/auth/permissions", () => ({ isProgramTeam, PROGRAM_TEAM_REQUIRED: "Yetki yok." }));
@@ -65,6 +76,8 @@ beforeEach(() => {
   process_image.mockReset().mockResolvedValue(PROCESSED);
   storage.upload.mockReset().mockResolvedValue({ error: null });
   storage.remove.mockReset().mockResolvedValue({ error: null });
+  revalidateTag.mockReset();
+  updateTag.mockReset();
   signStorageKeys
     .mockReset()
     .mockImplementation(
@@ -98,6 +111,9 @@ describe("upload_collection_cover (AC-8.1.1-01)", () => {
     expect(storage.bucket.every((bucket) => bucket === COLLECTION_COVER_BUCKET)).toBe(true);
     expect(signStorageKeys).toHaveBeenCalledWith(db.current, [path], COLLECTION_COVER_BUCKET);
     expect(body).toEqual({ ok: true, image: { path, url: `signed:${path}` }, updated_at: V2 });
+    expect(revalidateTag).toHaveBeenCalledWith("showcase:collections", "max");
+    expect(revalidateTag).toHaveBeenCalledWith(`showcase:collection-id:${ID}`, "max");
+    expect(updateTag).not.toHaveBeenCalled();
   });
 
   it("önceki kapak yoksa dosya silmez", async () => {

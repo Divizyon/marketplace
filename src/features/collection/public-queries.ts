@@ -1,6 +1,8 @@
 import "server-only";
+import { cacheLife, cacheTag } from "next/cache";
 import { cache } from "react";
-import { createClient } from "@/lib/supabase/server";
+import { createPublicClient } from "@/lib/supabase/server";
+import { PUBLIC_CACHE_LIFE, SHOWCASE_TAGS, SIGNED_CACHE_LIFE } from "@/shared/cache/tags";
 import { signStorageKeys } from "@/shared/product-images/signed-urls";
 import { MATURITY_LABELS, type Maturity } from "@/shared/product-status";
 import { fail, ok, type Result } from "@/shared/result";
@@ -25,8 +27,6 @@ import {
  * aralığı dışındaki koleksiyonu döndürmez; `public_products` yalnız Yayında ve Arşivlendi döner.
  */
 
-type Supabase = Awaited<ReturnType<typeof createClient>>;
-
 export const COLLECTION_PAGE_SIZE = 24;
 const OTHER_COLLECTIONS_LIMIT = 6;
 /** PostgREST `in` filtresi adrese yazılır; uzun listeler parçalanır. */
@@ -37,48 +37,63 @@ const SEARCH_MAX_CALLS = 20;
 
 const PRODUCT_COLUMNS = "id, slug, name, summary, category, maturity, platform, platforms" as const;
 
-function read_failure(scope: string, error: { code?: string; message?: string }): Result<never> {
+function throw_read_failure(scope: string, error: { code?: string; message?: string }): never {
   console.error(`[collection] ${scope}:`, error.code, error.message);
-  return fail(PUBLIC_COLLECTION_LOAD_FAILED);
+  throw new Error(PUBLIC_COLLECTION_LOAD_FAILED);
+}
+
+async function get_public_collection_cached(slug: string): Promise<PublicCollection | null> {
+  "use cache";
+  cacheLife(SIGNED_CACHE_LIFE);
+  cacheTag(SHOWCASE_TAGS.collections, SHOWCASE_TAGS.collectionBySlug(slug));
+
+  const supabase = createPublicClient();
+  const { data, error } = await supabase
+    .schema("marketplace")
+    .from("public_collections")
+    .select(
+      "id, slug, title, description, story_markdown, color_theme, kind, allow_embed, cover_path",
+    )
+    .eq("slug", slug)
+    .maybeSingle();
+  if (error) throw_read_failure("public_collections", error);
+  // Görünüm kolonları tiplerde null olabilir; tabloda bu alanlar zorunludur.
+  if (!data?.id || !data.slug || !data.title || !data.kind) return null;
+  // Görünüm yalnız yayındaki koleksiyonu döndürür; kapağını ziyaretçi okuyabilir.
+  const cover_url = data.cover_path
+    ? ((await sign_collection_covers(supabase, [data.cover_path])).get(data.cover_path) ?? null)
+    : // Yüklenmiş kapak yoksa kartlardaki gibi en çok beğenilen ürünün görseli.
+      ((await product_covers(supabase, [data.id])).get(data.id) ?? null);
+  return {
+    id: data.id,
+    slug: data.slug,
+    title: data.title,
+    description: data.description,
+    story_markdown: data.story_markdown,
+    color_theme: read_color_theme(data.color_theme),
+    kind: data.kind,
+    allow_embed: data.allow_embed === true,
+    cover_url,
+  };
 }
 
 /** Yayında değilse ya da yoksa `null`; ikisi ayırt edilmez. Sayfa ve metadata aynı okumayı paylaşır. */
 export const get_public_collection = cache(
   async (slug: string): Promise<Result<PublicCollection | null>> => {
-    const supabase = await createClient();
-    const { data, error } = await supabase
-      .schema("marketplace")
-      .from("public_collections")
-      .select(
-        "id, slug, title, description, story_markdown, color_theme, kind, allow_embed, cover_path",
-      )
-      .eq("slug", slug)
-      .maybeSingle();
-    if (error) return read_failure("public_collections", error);
-    // Görünüm kolonları tiplerde null olabilir; tabloda bu alanlar zorunludur.
-    if (!data?.id || !data.slug || !data.title || !data.kind) return ok(null);
-    // Görünüm yalnız yayındaki koleksiyonu döndürür; kapağını ziyaretçi okuyabilir.
-    const cover_url = data.cover_path
-      ? ((await sign_collection_covers(supabase, [data.cover_path])).get(data.cover_path) ?? null)
-      : // Yüklenmiş kapak yoksa kartlardaki gibi en çok beğenilen ürünün görseli.
-        ((await product_covers(supabase, [data.id])).get(data.id) ?? null);
-    return ok({
-      id: data.id,
-      slug: data.slug,
-      title: data.title,
-      description: data.description,
-      story_markdown: data.story_markdown,
-      color_theme: read_color_theme(data.color_theme),
-      kind: data.kind,
-      allow_embed: data.allow_embed === true,
-      cover_url,
-    });
+    try {
+      return ok(await get_public_collection_cached(slug));
+    } catch {
+      return fail(PUBLIC_COLLECTION_LOAD_FAILED);
+    }
   },
 );
 
-/** "Koleksiyon bulunamadı" ekranındaki bağlantılar: öne çıkan önce, sonra başlığa göre. */
-export async function list_other_collections(): Promise<Result<{ slug: string; title: string }[]>> {
-  const supabase = await createClient();
+async function list_other_collections_cached(): Promise<{ slug: string; title: string }[]> {
+  "use cache";
+  cacheLife(PUBLIC_CACHE_LIFE);
+  cacheTag(SHOWCASE_TAGS.collections);
+
+  const supabase = createPublicClient();
   const { data, error } = await supabase
     .schema("marketplace")
     .from("public_collections")
@@ -86,8 +101,17 @@ export async function list_other_collections(): Promise<Result<{ slug: string; t
     .order("is_featured", { ascending: false })
     .order("title")
     .limit(OTHER_COLLECTIONS_LIMIT);
-  if (error) return read_failure("public_collections.other", error);
-  return ok(data.flatMap(({ slug, title }) => (slug && title ? [{ slug, title }] : [])));
+  if (error) throw_read_failure("public_collections.other", error);
+  return data.flatMap(({ slug, title }) => (slug && title ? [{ slug, title }] : []));
+}
+
+/** "Koleksiyon bulunamadı" ekranındaki bağlantılar: öne çıkan önce, sonra başlığa göre. */
+export async function list_other_collections(): Promise<Result<{ slug: string; title: string }[]>> {
+  try {
+    return ok(await list_other_collections_cached());
+  } catch {
+    return fail(PUBLIC_COLLECTION_LOAD_FAILED);
+  }
 }
 
 /** Ürünün filtre değerleri. Platform birden fazla olabilir; `platform` eski tekil alandır. */
@@ -106,21 +130,17 @@ export async function get_public_collection_page(
   collection_id: string,
   raw: RawParams,
 ): Promise<Result<PublicCollectionPage>> {
-  const supabase = await createClient();
   const search = parse_search(raw);
   const [members, dictionaries, matches] = await Promise.all([
-    read_members(supabase, collection_id),
-    read_dictionaries(supabase),
-    search ? matching_ids(supabase, search) : ok(null),
+    read_members(collection_id),
+    read_dictionaries(),
+    search ? matching_ids(search) : ok(null),
   ]);
   if (!members.ok) return members;
   if (!dictionaries.ok) return dictionaries;
   if (!matches.ok) return matches;
 
-  const rows = await read_products(
-    supabase,
-    members.data.map((member) => member.product_id),
-  );
+  const rows = await read_products(members.data.map((member) => member.product_id));
   if (!rows.ok) return rows;
 
   const entries = members.data.flatMap((member) => {
@@ -149,10 +169,7 @@ export async function get_public_collection_page(
   );
   const start = (query.page - 1) * COLLECTION_PAGE_SIZE;
   const shown = matched.slice(start, start + COLLECTION_PAGE_SIZE);
-  const covers = await read_covers(
-    supabase,
-    shown.map(({ row }) => row.id),
-  );
+  const covers = await read_covers(shown.map(({ row }) => row.id));
   const category_labels = new Map(options.category.map(({ value, label }) => [value, label]));
 
   const products = shown.map(({ row, curator_note, archived }): PublicCollectionProduct => {
@@ -185,14 +202,18 @@ export async function get_public_collection_page(
   });
 }
 
-/**
- * Sprint ve Dönem koleksiyonunun özeti (T-132 · AC-8.2.4-01). Sayım ve sıra veritabanındadır
- * (`get_public_collection_summary`). Özet ek bilgidir: okunamazsa loglanır, şerit çizilmez.
- */
-export async function get_public_collection_summary(
+async function get_public_collection_summary_cached(
   collection_id: string,
 ): Promise<CollectionSummaryData | null> {
-  const supabase = await createClient();
+  "use cache";
+  cacheLife(PUBLIC_CACHE_LIFE);
+  cacheTag(
+    SHOWCASE_TAGS.collections,
+    SHOWCASE_TAGS.collectionById(collection_id),
+    SHOWCASE_TAGS.products,
+  );
+
+  const supabase = createPublicClient();
   const { data, error } = await supabase
     .schema("marketplace")
     .rpc("get_public_collection_summary", { p_collection_id: collection_id });
@@ -214,29 +235,54 @@ export async function get_public_collection_summary(
   };
 }
 
+/**
+ * Sprint ve Dönem koleksiyonunun özeti (T-132 · AC-8.2.4-01). Sayım ve sıra veritabanındadır
+ * (`get_public_collection_summary`). Özet ek bilgidir: okunamazsa loglanır, şerit çizilmez.
+ */
+export async function get_public_collection_summary(
+  collection_id: string,
+): Promise<CollectionSummaryData | null> {
+  return get_public_collection_summary_cached(collection_id);
+}
+
 type Member = { product_id: string; curator_note: string | null; archived: boolean };
 
-async function read_members(supabase: Supabase, collection_id: string): Promise<Result<Member[]>> {
+async function read_members_cached(collection_id: string): Promise<Member[]> {
+  "use cache";
+  cacheLife(PUBLIC_CACHE_LIFE);
+  cacheTag(
+    SHOWCASE_TAGS.collections,
+    SHOWCASE_TAGS.collectionById(collection_id),
+    SHOWCASE_TAGS.products,
+  );
+
+  const supabase = createPublicClient();
   const { data, error } = await supabase
     .schema("marketplace")
     .from("public_collection_products")
     .select("product_id, curator_note, product_status")
     .eq("collection_id", collection_id)
     .order("position");
-  if (error) return read_failure("public_collection_products", error);
-  return ok(
-    data.flatMap((row) =>
-      row.product_id
-        ? [
-            {
-              product_id: row.product_id,
-              curator_note: row.curator_note?.trim() || null,
-              archived: row.product_status === "archived",
-            },
-          ]
-        : [],
-    ),
+  if (error) throw_read_failure("public_collection_products", error);
+  return data.flatMap((row) =>
+    row.product_id
+      ? [
+          {
+            product_id: row.product_id,
+            curator_note: row.curator_note?.trim() || null,
+            archived: row.product_status === "archived",
+          },
+        ]
+      : [],
   );
+}
+
+async function read_members(collection_id: string): Promise<Result<Member[]>> {
+  try {
+    return ok(await read_members_cached(collection_id));
+  } catch {
+    return fail(PUBLIC_COLLECTION_LOAD_FAILED);
+  }
 }
 
 type ProductRow = {
@@ -250,13 +296,15 @@ type ProductRow = {
   platforms: string[] | null;
 };
 
-async function read_products(
-  supabase: Supabase,
-  ids: readonly string[],
-): Promise<Result<Map<string, ProductRow>>> {
+async function read_products_cached(sorted_ids: readonly string[]): Promise<ProductRow[]> {
+  "use cache";
+  cacheLife(PUBLIC_CACHE_LIFE);
+  cacheTag(SHOWCASE_TAGS.products);
+
+  const supabase = createPublicClient();
   const chunks: string[][] = [];
-  for (let start = 0; start < ids.length; start += IN_CHUNK) {
-    chunks.push(ids.slice(start, start + IN_CHUNK));
+  for (let start = 0; start < sorted_ids.length; start += IN_CHUNK) {
+    chunks.push(sorted_ids.slice(start, start + IN_CHUNK));
   }
   const results = await Promise.all(
     chunks.map((chunk) =>
@@ -267,32 +315,57 @@ async function read_products(
         .in("id", chunk),
     ),
   );
-  const rows = new Map<string, ProductRow>();
+  const rows: ProductRow[] = [];
   for (const { data, error } of results) {
-    if (error) return read_failure("public_products", error);
+    if (error) throw_read_failure("public_products", error);
     for (const { id, slug, name, ...rest } of data) {
-      if (id && slug && name) rows.set(id, { id, slug, name, ...rest });
+      if (id && slug && name) rows.push({ id, slug, name, ...rest });
     }
   }
-  return ok(rows);
+  return rows;
 }
 
-/** Filtre ve etiket sözlükleri, sözlükteki sırayla. */
-async function read_dictionaries(
-  supabase: Supabase,
-): Promise<Result<Record<CollectionFilterKey, CollectionFilterOption[]>>> {
-  const db = supabase.schema("marketplace");
+async function read_products(ids: readonly string[]): Promise<Result<Map<string, ProductRow>>> {
+  if (ids.length === 0) return ok(new Map());
+  const sorted_ids = [...new Set(ids)].sort();
+  try {
+    const rows = await read_products_cached(sorted_ids);
+    return ok(new Map(rows.map((row) => [row.id, row])));
+  } catch {
+    return fail(PUBLIC_COLLECTION_LOAD_FAILED);
+  }
+}
+
+async function read_dictionaries_cached(): Promise<
+  Record<CollectionFilterKey, CollectionFilterOption[]>
+> {
+  "use cache";
+  cacheLife(PUBLIC_CACHE_LIFE);
+  cacheTag(SHOWCASE_TAGS.dictionaries);
+
+  const db = createPublicClient().schema("marketplace");
   const results = await Promise.all([
     db.from("categories").select("code, label").order("position"),
     db.from("maturity_levels").select("code, label").order("position"),
     db.from("platforms").select("code, label").order("position"),
   ]);
   const failed = results.find((result) => result.error);
-  if (failed?.error) return read_failure("sözlükler", failed.error);
+  if (failed?.error) throw_read_failure("sözlükler", failed.error);
   const [category, maturity, platform] = results.map(({ data }) =>
     (data ?? []).map(({ code, label }) => ({ value: code, label })),
   );
-  return ok({ category, maturity, platform });
+  return { category, maturity, platform };
+}
+
+/** Filtre ve etiket sözlükleri, sözlükteki sırayla. */
+async function read_dictionaries(): Promise<
+  Result<Record<CollectionFilterKey, CollectionFilterOption[]>>
+> {
+  try {
+    return ok(await read_dictionaries_cached());
+  } catch {
+    return fail(PUBLIC_COLLECTION_LOAD_FAILED);
+  }
 }
 
 /**
@@ -300,7 +373,12 @@ async function read_dictionaries(
  * Bilinen sınır: `list_public_products` arşivlenen ürünü döndürmez, o ürün aramada çıkmaz.
  * Koleksiyona özel arama fonksiyonu (divizyon-veri migration) gelince bu kısım ona geçer.
  */
-async function matching_ids(supabase: Supabase, q: string): Promise<Result<Set<string>>> {
+async function matching_ids_cached(q: string): Promise<string[]> {
+  "use cache";
+  cacheLife(PUBLIC_CACHE_LIFE);
+  cacheTag(SHOWCASE_TAGS.products);
+
+  const supabase = createPublicClient();
   const ids = new Set<string>();
   for (let call = 0; call < SEARCH_MAX_CALLS; call += 1) {
     const { data, error } = await supabase.schema("marketplace").rpc("list_public_products", {
@@ -308,32 +386,49 @@ async function matching_ids(supabase: Supabase, q: string): Promise<Result<Set<s
       p_limit: SEARCH_LIMIT,
       p_offset: call * SEARCH_LIMIT,
     });
-    if (error) return read_failure("list_public_products", error);
+    if (error) throw_read_failure("list_public_products", error);
     const found = data ?? [];
     for (const { id } of found) ids.add(id);
-    if (found.length < SEARCH_LIMIT) return ok(ids);
+    if (found.length < SEARCH_LIMIT) return [...ids];
   }
   console.error("[collection] arama sonucu üst sınırda kesildi:", ids.size);
-  return ok(ids);
+  return [...ids];
 }
 
-/** Kapaklar süstür: okunamazsa yer tutucu gösterilir, liste yine açılır. */
-async function read_covers(
-  supabase: Supabase,
-  ids: readonly string[],
-): Promise<Map<string, string | null>> {
-  if (ids.length === 0) return new Map();
+async function matching_ids(q: string): Promise<Result<Set<string>>> {
+  try {
+    return ok(new Set(await matching_ids_cached(q)));
+  } catch {
+    return fail(PUBLIC_COLLECTION_LOAD_FAILED);
+  }
+}
+
+async function read_covers_cached(
+  sorted_ids: readonly string[],
+): Promise<[string, string | null][]> {
+  "use cache";
+  cacheLife(SIGNED_CACHE_LIFE);
+  cacheTag(SHOWCASE_TAGS.products);
+
+  const supabase = createPublicClient();
   const { data, error } = await supabase
     .schema("marketplace")
     .from("public_product_images")
     .select("product_id, storage_key")
     .eq("kind", "cover")
-    .in("product_id", ids);
+    .in("product_id", sorted_ids);
   if (error) console.error("[collection] public_product_images:", error.code, error.message);
   const keys = new Map<string, string>();
   for (const { product_id, storage_key } of data ?? []) {
     if (product_id && storage_key) keys.set(product_id, storage_key);
   }
   const urls = await signStorageKeys(supabase, [...keys.values()]);
-  return new Map([...keys].map(([id, key]) => [id, urls.get(key) ?? null]));
+  return [...keys].map(([id, key]) => [id, urls.get(key) ?? null]);
+}
+
+/** Kapaklar süstür: okunamazsa yer tutucu gösterilir, liste yine açılır. */
+async function read_covers(ids: readonly string[]): Promise<Map<string, string | null>> {
+  if (ids.length === 0) return new Map();
+  const sorted_ids = [...new Set(ids)].sort();
+  return new Map(await read_covers_cached(sorted_ids));
 }

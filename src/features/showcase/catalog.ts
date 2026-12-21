@@ -1,6 +1,8 @@
 import "server-only";
+import { cacheLife, cacheTag } from "next/cache";
 import { cache } from "react";
-import { createClient } from "@/lib/supabase/server";
+import { createPublicClient } from "@/lib/supabase/server";
+import { PUBLIC_CACHE_LIFE, SHOWCASE_TAGS } from "@/shared/cache/tags";
 import { listPeriods } from "@/shared/periods/queries";
 import { MATURITY_LABELS, type Maturity } from "@/shared/product-status";
 import { fail, ok, type Result } from "@/shared/result";
@@ -68,8 +70,12 @@ type Row = {
   team_slug: string | null;
 };
 
-export const loadCatalog = cache(async (): Promise<Result<Catalog>> => {
-  const supabase = await createClient();
+async function readCatalogCached(): Promise<Catalog> {
+  "use cache";
+  cacheLife(PUBLIC_CACHE_LIFE);
+  cacheTag(SHOWCASE_TAGS.products, SHOWCASE_TAGS.collections, SHOWCASE_TAGS.dictionaries);
+
+  const supabase = await createPublicClient();
   const db = supabase.schema("marketplace");
   const [products, memberships, views, picks, categories, likeCounts, periods] = await Promise.all([
     db
@@ -94,7 +100,7 @@ export const loadCatalog = cache(async (): Promise<Result<Catalog>> => {
 
   if (products.error) {
     console.error("[showcase] loadCatalog:", products.error.message);
-    return fail("Ürün bilgileri şu an yüklenemiyor.");
+    throw new Error(products.error.message);
   }
   // Koleksiyon sayısı okunamazsa sıralama yalnız onu kaybeder; sayfa çalışır.
   if (memberships.error)
@@ -149,7 +155,7 @@ export const loadCatalog = cache(async (): Promise<Result<Catalog>> => {
     if (p.category) perCategory.set(p.category, (perCategory.get(p.category) ?? 0) + 1);
   }
 
-  return ok({
+  return {
     products: list,
     categories: (categories.ok ? categories.data : []).map((c) => ({
       value: c.code,
@@ -160,7 +166,15 @@ export const loadCatalog = cache(async (): Promise<Result<Catalog>> => {
     })),
     // Dönem listesi okunamazsa (hata loglanır) ürünler "Dönemsiz" altında kalır.
     periods: periods.ok ? periods.data.map(({ id, name }) => ({ id, name })) : [],
-  });
+  };
+}
+
+export const loadCatalog = cache(async (): Promise<Result<Catalog>> => {
+  try {
+    return ok(await readCatalogCached());
+  } catch {
+    return fail("Ürün bilgileri şu an yüklenemiyor.");
+  }
 });
 
 /**

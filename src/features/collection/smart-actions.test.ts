@@ -2,17 +2,21 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fake_db } from "./__fixtures__/db";
 
-const { db, isProgramTeam, queries, read_rule_preview } = vi.hoisted(() => ({
-  db: { current: null as unknown },
-  isProgramTeam: vi.fn(),
-  queries: {
-    get_collection: vi.fn(),
-    list_collection_marks: vi.fn(),
-    list_smart_contents: vi.fn(),
-  },
-  read_rule_preview: vi.fn(),
-}));
-vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+const { db, isProgramTeam, queries, read_rule_preview, revalidateTag, updateTag } = vi.hoisted(
+  () => ({
+    db: { current: null as unknown },
+    isProgramTeam: vi.fn(),
+    revalidateTag: vi.fn(),
+    updateTag: vi.fn(),
+    queries: {
+      get_collection: vi.fn(),
+      list_collection_marks: vi.fn(),
+      list_smart_contents: vi.fn(),
+    },
+    read_rule_preview: vi.fn(),
+  }),
+);
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn(), revalidateTag, updateTag }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => db.current }));
 vi.mock("@/lib/auth/permissions", () => ({ isProgramTeam, PROGRAM_TEAM_REQUIRED: "Yetki yok." }));
 vi.mock("./queries", () => queries);
@@ -100,6 +104,8 @@ describe("kural", () => {
 
   it("ilk kaydı ekler; aynı anda eklenmişse üstüne yazmaz", async () => {
     expect(await save_rule(ID, WEB, null)).toEqual({ ok: true, contents: CONTENTS });
+    expect(updateTag).toHaveBeenCalledWith("showcase:collections");
+    expect(updateTag).toHaveBeenCalledWith(`showcase:collection-id:${ID}`);
     expect(fake.calls[0]).toMatchObject({
       target: "collection_rules.insert",
       payload: { collection_id: ID, category: "web", platform: null, sort_by: "newest" },
@@ -136,6 +142,8 @@ describe("sabit ve hariç", () => {
   it("boş olan ilk sıraya sabitler", async () => {
     marks(pin(P2, 1), pin(P3, 3));
     expect(await pin_product(ID, P1)).toMatchObject({ ok: true });
+    expect(updateTag).toHaveBeenCalledWith("showcase:collections");
+    expect(updateTag).toHaveBeenCalledWith(`showcase:collection-id:${ID}`);
     expect(fake.calls_to("collection_products.insert")[0].payload).toEqual({
       collection_id: ID,
       product_id: P1,

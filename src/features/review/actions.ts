@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { hasPermissionHint, isProductMember, requireProgramTeam } from "@/lib/auth/permissions";
 import { createClient } from "@/lib/supabase/server";
+import { expireShowcaseDictionaries, expireShowcaseProducts } from "@/shared/cache/tags";
 import type { FormState } from "@/shared/result";
 import { OWN_TEAM_PRODUCT } from "./own_team";
 import { PERIOD_MESSAGES } from "./product_period/messages";
@@ -62,6 +63,7 @@ function revalidate_product(product_id: string) {
   revalidatePath("/");
   revalidatePath("/showcase/[slug]", "page");
   revalidatePath(`/products/${product_id}`);
+  expireShowcaseProducts({ id: product_id, includeCollections: true });
 }
 
 export async function unpublish_product(
@@ -177,6 +179,8 @@ export async function set_product_past_period(
   }
 
   revalidatePath(`/review/${product_id}`);
+  expireShowcaseProducts({ id: product_id });
+  expireShowcaseDictionaries();
   return { success: true };
 }
 
@@ -220,5 +224,7 @@ export async function set_product_period(
   if (data === null) return { error: PERIOD_MESSAGES.changed };
 
   revalidatePath(`/review/${product_id}`);
+  expireShowcaseProducts({ id: product_id });
+  expireShowcaseDictionaries();
   return { success: true };
 }
