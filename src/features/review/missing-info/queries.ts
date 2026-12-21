@@ -21,6 +21,9 @@ import {
   type TeamOption,
 } from "./types";
 
+export const missing_info_filter =
+  "team_id.is.null,period_id.is.null,maturity.is.null,and(source.eq.sprint_case,sprint_id.is.null)";
+
 const PRODUCT_COLUMNS =
   "id, name, slug, status, source, team_id, sprint_id, period_id, maturity, updated_at" as const;
 const TEAM_COLUMNS = "id, name, is_active" as const;
@@ -56,9 +59,7 @@ export async function listProductsWithMissingInfo(
     .from("products")
     .select(PRODUCT_COLUMNS)
     .eq("is_deleted", false)
-    .or(
-      "team_id.is.null,period_id.is.null,maturity.is.null,and(source.eq.sprint_case,sprint_id.is.null)",
-    );
+    .or(missing_info_filter);
   // İkinci `or` birincisiyle VE'lenir (PostgREST aynı adlı parametreleri birleştirir).
   const searched = filter.q
     ? missing.or(searchFilter(filter.q, { text: ["name"], ascii: ["slug"] }))

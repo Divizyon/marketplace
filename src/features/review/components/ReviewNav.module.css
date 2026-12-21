@@ -3,10 +3,26 @@
   min-width: 0;
   /* Dar ekranda kanal sayfa kenarına kadar kayar; kaydırma çubuğu gizli. */
   margin: 0 calc(-1 * var(--page-x));
-  padding: 0 var(--page-x);
+  padding: 0 var(--space-2);
+  container-type: inline-size;
   overflow-x: auto;
-  scrollbar-width: none;
   overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.nav:is([data-left], [data-right]) {
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    black var(--fade-left, 0px),
+    black calc(100% - var(--fade-right, 0px)),
+    transparent
+  );
+}
+.nav[data-left] {
+  --fade-left: var(--space-2);
+}
+.nav[data-right] {
+  --fade-right: var(--space-2);
 }
 .nav::-webkit-scrollbar {
   display: none;
@@ -16,19 +32,25 @@
   display: flex;
   gap: 2px;
   width: max-content;
-  margin: 0;
-  padding: 4px;
+  margin: 0 auto;
+  padding: 3px;
   list-style: none;
   background: var(--color-fill);
   border-radius: var(--radius-full);
 }
 
+.track > li {
+  flex: none;
+}
+
 .link {
+  --reserve: var(--space-6);
+  --shift: 14px;
   position: relative;
   display: inline-flex;
   align-items: center;
-  min-height: 40px;
-  padding: 0 var(--space-4);
+  min-height: 36px;
+  padding: 0 var(--reserve);
   border-radius: var(--radius-full);
   color: var(--color-text-muted);
   font-size: var(--text-small);
@@ -66,10 +88,80 @@
 
 .label {
   position: relative;
+  transition: transform 0.5s var(--ease);
 }
 
-@media (max-width: 680px) {
+.link .count {
+  padding: 0 3px;
+  font-size: 11px;
+  line-height: 18px;
+  position: absolute;
+  right: 6px;
+  opacity: 0;
+  pointer-events: none;
+  transform-origin: right;
+  transform: scale(0.55);
+  transition:
+    opacity 0.5s var(--ease),
+    transform 0.5s var(--ease);
+}
+
+.link:focus-visible:has(.count) .label {
+  transform: translateX(calc(-1 * var(--shift)));
+}
+.link:focus-visible .count {
+  opacity: 1;
+  transform: scale(1);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .link:hover:has(.count) .label {
+    transform: translateX(calc(-1 * var(--shift)));
+  }
+  .link:hover .count {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@container (max-width: 1150px) {
+  .link {
+    --reserve: 19px;
+    font-size: var(--text-caption);
+  }
+  .track {
+    gap: 0;
+  }
+  .link .count {
+    right: 4px;
+    padding-inline: 2.5px;
+  }
+}
+@media (hover: none), (pointer: coarse) {
   .link {
     min-height: 44px;
+  }
+  .link .count {
+    position: relative;
+    right: auto;
+    margin-inline-start: var(--space-1);
+    opacity: 1;
+    transform: none;
+  }
+  .link:focus-visible:has(.count) .label {
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .link {
+    padding-inline: calc(var(--reserve) - var(--shift)) calc(var(--reserve) + var(--shift));
+  }
+  .link .label,
+  .link .count {
+    transition: none;
+    transform: none;
+  }
+  .link:is(:hover, :focus-visible):has(.count) .label {
+    transform: none;
   }
 }
