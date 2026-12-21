@@ -30,11 +30,13 @@ function make_builder(table: string) {
   return builder;
 }
 
+const mockClient = {
+  schema: () => ({ from: make_builder }),
+  storage: { from: storage_from },
+};
 vi.mock("@/lib/supabase/server", () => ({
-  createClient: async () => ({
-    schema: () => ({ from: make_builder }),
-    storage: { from: storage_from },
-  }),
+  createClient: async () => mockClient,
+  createPublicClient: () => mockClient,
 }));
 
 const {

@@ -7,6 +7,7 @@ import { after } from "next/server";
 import { isProductOwner, requireProductMember, requireProductOwner } from "@/lib/auth/permissions";
 import { requireUser } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
+import { expireShowcaseProducts } from "@/shared/cache/tags";
 import { getActiveParticipants, getProjectRoles } from "./team-queries";
 import {
   addProductMember,
@@ -184,6 +185,7 @@ export async function leaveTeam(productId: string): Promise<TeamActionState> {
   if (!result.ok) return { error: toMessage(result, TEAM_MESSAGES.leaveFailed, "leave_product") };
 
   revalidatePath("/products");
+  expireShowcaseProducts({ id: productId });
   redirect("/products");
 }
 
@@ -257,6 +259,7 @@ function teamPath(productId: string) {
 
 function done(productId: string): TeamActionState {
   revalidatePath(teamPath(productId));
+  expireShowcaseProducts({ id: productId });
   return { success: true };
 }
 

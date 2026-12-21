@@ -17,7 +17,13 @@ const SUPABASE = { marker: "server-client" };
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => SUPABASE }));
 
 const refresh = vi.fn();
-vi.mock("next/cache", () => ({ refresh: () => refresh() }));
+const revalidateTag = vi.fn();
+const updateTag = vi.fn();
+vi.mock("next/cache", () => ({
+  refresh: () => refresh(),
+  revalidateTag: (...a: unknown[]) => revalidateTag(...a),
+  updateTag: (...a: unknown[]) => updateTag(...a),
+}));
 
 const listProductFormOptions = vi.fn();
 const hasLiveEligibleLink = vi.fn();
@@ -182,6 +188,7 @@ describe("saveRevision", () => {
       hasChanges: true,
     });
     expect(refresh).not.toHaveBeenCalled();
+    expect(updateTag).not.toHaveBeenCalled();
   });
 
   it("açık taslak revizyonun sürümüyle kaydeder", async () => {
@@ -446,6 +453,7 @@ describe("submitRevision", () => {
       hasChanges: true,
     });
     expect(refresh).toHaveBeenCalledOnce();
+    expect(updateTag).not.toHaveBeenCalled();
   });
 
   it("değişikliksiz taslak gönderilmez", async () => {
@@ -613,6 +621,7 @@ describe("withdrawRevision", () => {
     expect(withdrawProductRevision).toHaveBeenCalledExactlyOnceWith(SUPABASE, REVISION_ID);
     expect(state).toEqual({ success: true });
     expect(refresh).toHaveBeenCalledOnce();
+    expect(updateTag).not.toHaveBeenCalled();
   });
 
   it("taslak revizyon geri çekilmez (vazgeç yok)", async () => {
@@ -670,6 +679,8 @@ describe("setPublishedMaturity", () => {
     expect(setProductMaturity).toHaveBeenCalledExactlyOnceWith(SUPABASE, PRODUCT_ID, "beta", V1);
     expect(state).toEqual({ success: true, updatedAt: V2 });
     expect(refresh).toHaveBeenCalledOnce();
+    expect(updateTag).toHaveBeenCalledWith("showcase:products");
+    expect(updateTag).toHaveBeenCalledWith(`showcase:product-id:${PRODUCT_ID}`);
   });
 
   it("'Yayında' uygun bağlantı yoksa reddedilir, varsa yazılır (AC-1.4.1-02)", async () => {
@@ -740,6 +751,7 @@ describe("setPublishedMaturity", () => {
     expect(state.error).toBeUndefined();
     expect(JSON.stringify(state)).not.toMatch(/iç metin/);
     expect(refresh).not.toHaveBeenCalled();
+    expect(updateTag).not.toHaveBeenCalled();
   });
 
   it("geçersiz ürün id'si", async () => {

@@ -26,7 +26,7 @@ describe("coverImageResponse", () => {
   it.each([
     ["Yayında", false],
     ["Arşivlendi", true],
-  ])("%s üründe kapağın kendisini no-store ile döndürür", async (_, isArchived) => {
+  ])("%s üründe kapağın kendisini public, s-maxage=300 ile döndürür", async (_, isArchived) => {
     getPublicProductBySlug.mockResolvedValue(found(isArchived));
     getPublicCoverImage.mockResolvedValue(cover);
 
@@ -34,7 +34,7 @@ describe("coverImageResponse", () => {
 
     expect(response.status).toBe(200);
     expect(response.headers.get("content-type")).toBe("image/png");
-    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(response.headers.get("cache-control")).toBe("public, s-maxage=300");
     expect(new Uint8Array(await response.arrayBuffer())).toEqual(new Uint8Array([7]));
     expect(getPublicCoverImage).toHaveBeenCalledWith(PRODUCT_ID);
   });

@@ -136,6 +136,7 @@ export function ShowcaseHero({
           <Link
             key={product.id}
             href={`/showcase/${product.slug}`}
+            prefetch={false}
             className={styles.slide}
             aria-roledescription="afiş"
             aria-label={`${i + 1} / ${products.length}: ${product.name}`}

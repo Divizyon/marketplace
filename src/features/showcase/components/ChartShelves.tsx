@@ -143,7 +143,7 @@ export function ChartShelf({
       <ul className={styles.strip}>
         {products.map((product, index) => (
           <li key={product.id} style={{ "--i": Math.min(index, 6) } as CSSProperties}>
-            <Link href={`/showcase/${product.slug}`} className={styles.item}>
+            <Link href={`/showcase/${product.slug}`} prefetch={false} className={styles.item}>
               <AppIcon
                 name={product.name}
                 coverUrl={cover(product)}

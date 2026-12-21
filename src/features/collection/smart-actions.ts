@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { isProgramTeam, PROGRAM_TEAM_REQUIRED } from "@/lib/auth/permissions";
 import { createClient } from "@/lib/supabase/server";
+import { expireShowcaseCollections } from "@/shared/cache/tags";
 import { fail, type Result } from "@/shared/result";
 import { COLLECTION_PATH, COLLECTIONS_PATH } from "./paths";
 import {
@@ -66,6 +67,7 @@ async function refuse(collection_id: unknown): Promise<string | null> {
 async function finish(collection_id: string, error: string | null): Promise<SmartResult> {
   revalidatePath(COLLECTIONS_PATH);
   revalidatePath(COLLECTION_PATH(collection_id));
+  expireShowcaseCollections({ id: collection_id });
   const contents = await list_smart_contents(collection_id);
   if (error !== null) {
     return { ok: false, error, contents: contents.ok ? contents.data : undefined };

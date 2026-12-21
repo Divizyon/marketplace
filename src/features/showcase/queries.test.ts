@@ -54,7 +54,10 @@ const query = {
 const from = vi.fn(() => query);
 const rpc = vi.fn();
 const schema = vi.fn(() => ({ from, rpc }));
-vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({ schema }) }));
+vi.mock("@/lib/supabase/server", () => ({
+  createClient: async () => ({ schema }),
+  createPublicClient: () => ({ schema }),
+}));
 
 // Dönem listesi ortak modülden gelir (T-093); kendi testleri oradadır.
 const listPeriods = vi.fn();
@@ -139,11 +142,11 @@ describe("listPublishedProducts", () => {
 
     expect(rpc).toHaveBeenCalledExactlyOnceWith("list_public_products", {
       p_query: "İstanbul",
-      p_categories: ["web", "mobile"],
+      p_categories: ["mobile", "web"],
       p_maturities: ["beta"],
       p_platforms: [],
       p_sources: ["hackathon"],
-      p_technologies: ["react", "next_js"],
+      p_technologies: ["next_js", "react"],
       p_sprints: [12, 7],
       p_periods: ["00000000-0000-4000-8000-0000000000a1"],
       p_sort: "name",

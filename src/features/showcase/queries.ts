@@ -1,7 +1,9 @@
 import "server-only";
+import { cacheLife, cacheTag } from "next/cache";
 import { cache } from "react";
 import type { Database } from "@/lib/database.types";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, createPublicClient } from "@/lib/supabase/server";
+import { PUBLIC_CACHE_LIFE, SHOWCASE_TAGS, SIGNED_CACHE_LIFE } from "@/shared/cache/tags";
 import { listPeriods } from "@/shared/periods/queries";
 import type {
   ProductDetailImage,
@@ -96,16 +98,15 @@ export type PublishedRow =
     platforms?: string[] | null;
   };
 
-/**
- * listPublishedProducts'ın veritabanı adımı: kartlara çevirmeden ham satırları döndürür (en fazla
- * PAGE_SIZE + 1). Platform etiketi gerektirmediği için filtre sözlükleriyle aynı anda çalışabilir
- * (grid-actions · load_showcase_grid).
- */
-export async function fetchPublishedRows(query: ShowcaseQuery): Promise<Result<PublishedRow[]>> {
-  const offset = (query.page - 1) * PAGE_SIZE;
-  if (offset > MAX_OFFSET) return ok([]);
+async function readPublishedRowsCached(
+  query: ShowcaseQuery,
+  offset: number,
+): Promise<PublishedRow[]> {
+  "use cache";
+  cacheLife(PUBLIC_CACHE_LIFE);
+  cacheTag(SHOWCASE_TAGS.products);
 
-  const supabase = await createClient();
+  const supabase = await createPublicClient();
   const { data, error } = await supabase.schema("marketplace").rpc("list_public_products", {
     p_query: query.q,
     p_categories: query.category,
@@ -123,9 +124,36 @@ export async function fetchPublishedRows(query: ShowcaseQuery): Promise<Result<P
 
   if (error) {
     console.error("[showcase] listPublishedProducts:", error.message);
+    throw new Error(error.message);
+  }
+  return data ?? [];
+}
+
+/**
+ * listPublishedProducts'ın veritabanı adımı: kartlara çevirmeden ham satırları döndürür (en fazla
+ * PAGE_SIZE + 1). Platform etiketi gerektirmediği için filtre sözlükleriyle aynı anda çalışabilir
+ * (grid-actions · load_showcase_grid).
+ */
+export async function fetchPublishedRows(query: ShowcaseQuery): Promise<Result<PublishedRow[]>> {
+  const offset = (query.page - 1) * PAGE_SIZE;
+  if (offset > MAX_OFFSET) return ok([]);
+
+  const normalized: ShowcaseQuery = {
+    ...query,
+    category: [...query.category].sort(),
+    maturity: [...query.maturity].sort(),
+    platform: [...query.platform].sort(),
+    source: [...query.source].sort(),
+    technology: [...query.technology].sort(),
+    sprint: [...query.sprint].sort(),
+    period: [...query.period].sort(),
+  };
+
+  try {
+    return ok(await readPublishedRowsCached(normalized, offset));
+  } catch {
     return fail("Ürünler şu an yüklenemiyor.");
   }
-  return ok(data ?? []);
 }
 
 /** listPublishedProducts'ın çeviri adımı: ham satırlardan bir vitrin sayfası. */
@@ -201,8 +229,17 @@ export type ShowcaseDictionaries = {
  * listesi yalnız Yayında ürün gösterdiği için etiket ayrı bir sıralı tur gerektirmez (AC-3.4.2-02,
  * TS-F3.4-012). `productPeriods` istemciye gönderilmez; `options` gönderilir.
  */
-export async function loadShowcaseDictionaries(): Promise<Result<ShowcaseDictionaries>> {
-  const supabase = await createClient();
+type CachedShowcaseDictionaries = {
+  options: FilterOptions;
+  productPeriods: [string, ShowcasePeriod][];
+};
+
+async function readShowcaseDictionariesCached(): Promise<CachedShowcaseDictionaries> {
+  "use cache";
+  cacheLife(PUBLIC_CACHE_LIFE);
+  cacheTag(SHOWCASE_TAGS.dictionaries, SHOWCASE_TAGS.products);
+
+  const supabase = await createPublicClient();
   const db = supabase.schema("marketplace");
   const [results, sprints, periodProducts, periods] = await Promise.all([
     Promise.all(
@@ -226,10 +263,10 @@ export async function loadShowcaseDictionaries(): Promise<Result<ShowcaseDiction
   const failed = [...results, sprints, periodProducts].find((r) => r.error);
   if (failed?.error) {
     console.error("[showcase] loadShowcaseDictionaries:", failed.error.message);
-    return fail("Filtreler şu an yüklenemiyor.");
+    throw new Error(failed.error.message);
   }
   // listPeriods hatayı kendisi loglar.
-  if (!periods.ok) return fail("Filtreler şu an yüklenemiyor.");
+  if (!periods.ok) throw new Error(periods.error);
 
   const toOptions = (rows: { code: string; label: string }[] | null): FilterOption[] =>
     (rows ?? []).map((r) => ({ value: r.code, label: r.label }));
@@ -253,24 +290,33 @@ export async function loadShowcaseDictionaries(): Promise<Result<ShowcaseDiction
     const trimmed = name.trim();
     if (trimmed) nameById.set(id, trimmed);
   }
-  const productPeriods = new Map<string, ShowcasePeriod>();
+  const productPeriods: [string, ShowcasePeriod][] = [];
   for (const { id, period_id } of periodProducts.data ?? []) {
     const name = period_id ? nameById.get(period_id) : undefined;
-    if (id && period_id && name) productPeriods.set(id, { name, href: periodHref(period_id) });
+    if (id && period_id && name) productPeriods.push([id, { name, href: periodHref(period_id) }]);
   }
 
-  return ok({
+  return {
     options: { category, maturity, platform, source, technology, sprint, period },
     productPeriods,
-  });
+  };
 }
 
-/**
- * Üst menüdeki Kategoriler paneli (DESIGN.md · Kategori paneli): kategori sözlüğü, sözlükteki
- * sırayla. Ürün sayısı yoktur; sayılar ayrı bir sorgu gerektirir (T-096 kapsam dışı).
- */
-export async function listShowcaseCategories(): Promise<Result<FilterOption[]>> {
-  const supabase = await createClient();
+export async function loadShowcaseDictionaries(): Promise<Result<ShowcaseDictionaries>> {
+  try {
+    const cached = await readShowcaseDictionariesCached();
+    return ok({ options: cached.options, productPeriods: new Map(cached.productPeriods) });
+  } catch {
+    return fail("Filtreler şu an yüklenemiyor.");
+  }
+}
+
+async function readShowcaseCategoriesCached(): Promise<FilterOption[]> {
+  "use cache";
+  cacheLife(PUBLIC_CACHE_LIFE);
+  cacheTag(SHOWCASE_TAGS.dictionaries);
+
+  const supabase = await createPublicClient();
   const { data, error } = await supabase
     .schema("marketplace")
     .from(DICTIONARIES.category)
@@ -279,9 +325,45 @@ export async function listShowcaseCategories(): Promise<Result<FilterOption[]>> 
 
   if (error) {
     console.error("[showcase] listShowcaseCategories:", error.message);
+    throw new Error(error.message);
+  }
+  return (data ?? []).map((r) => ({ value: r.code, label: r.label }));
+}
+
+/**
+ * Üst menüdeki Kategoriler paneli (DESIGN.md · Kategori paneli): kategori sözlüğü, sözlükteki
+ * sırayla. Ürün sayısı yoktur; sayılar ayrı bir sorgu gerektirir (T-096 kapsam dışı).
+ */
+export async function listShowcaseCategories(): Promise<Result<FilterOption[]>> {
+  try {
+    return ok(await readShowcaseCategoriesCached());
+  } catch {
     return fail("Kategoriler şu an yüklenemiyor.");
   }
-  return ok((data ?? []).map((r) => ({ value: r.code, label: r.label })));
+}
+
+async function readPublicProductBySlugCached(slug: string): Promise<ProductLookup> {
+  "use cache";
+  cacheLife(PUBLIC_CACHE_LIFE);
+  cacheTag(SHOWCASE_TAGS.products, SHOWCASE_TAGS.productBySlug(slug));
+
+  const supabase = await createPublicClient();
+  const { data, error } = (await supabase
+    .schema("marketplace")
+    .from(VIEW)
+    .select(DETAIL_COLUMNS)
+    .eq("slug", slug)
+    .maybeSingle()) as unknown as {
+    data: PublicProductRow | null;
+    error: { message: string } | null;
+  };
+
+  if (error) {
+    console.error("[showcase] getPublicProductBySlug:", error.message);
+    throw new Error(error.message);
+  }
+  if (!data?.id) return { kind: "not_found" };
+  return toLookup(data as PublicProductRow); // maturity: yukarıdaki not
 }
 
 /**
@@ -291,35 +373,20 @@ export async function listShowcaseCategories(): Promise<Result<FilterOption[]>> 
  */
 export const getPublicProductBySlug = cache(
   async (slug: string): Promise<Result<ProductLookup>> => {
-    const supabase = await createClient();
-    const { data, error } = (await supabase
-      .schema("marketplace")
-      .from(VIEW)
-      .select(DETAIL_COLUMNS)
-      .eq("slug", slug)
-      .maybeSingle()) as unknown as {
-      data: PublicProductRow | null;
-      error: { message: string } | null;
-    };
-
-    if (error) {
-      console.error("[showcase] getPublicProductBySlug:", error.message);
+    try {
+      return ok(await readPublicProductBySlugCached(slug));
+    } catch {
       return fail("Ürün yüklenemedi.");
     }
-    if (!data?.id) return ok({ kind: "not_found" });
-    return ok(toLookup(data as PublicProductRow)); // maturity: yukarıdaki not
   },
 );
 
-/**
- * Detay galerisi: kayıtlı sırayla galeri görselleri, kısa ömürlü imzalı URL ile (AC-3.1.1-02, AC-1.2.1-06).
- * Yalnızca `public_product_images` görünümünden okunur: görünüm yalnızca Yayında ve Arşivlendi,
- * silinmemiş ürünlerin canlı görsellerini döndürür. Durum kontrolü imzalamadan önce böylece yapılmış
- * olur (ADR v8 §4.3); onay bekleyen revizyon görseli görünümde yoktur, vitrinde görünmez (§4.4).
- * İmzası üretilemeyen görsel `url: null` döner ve bileşen onu çizmez.
- */
-export async function listPublicGallery(productId: string): Promise<Result<ProductDetailImage[]>> {
-  const supabase = await createClient();
+async function readPublicGalleryCached(productId: string): Promise<ProductDetailImage[]> {
+  "use cache";
+  cacheLife(SIGNED_CACHE_LIFE);
+  cacheTag(SHOWCASE_TAGS.products, SHOWCASE_TAGS.productById(productId));
+
+  const supabase = await createPublicClient();
   const { data, error } = await supabase
     .schema("marketplace")
     .from("public_product_images")
@@ -330,13 +397,28 @@ export async function listPublicGallery(productId: string): Promise<Result<Produ
 
   if (error) {
     console.error("[showcase] listPublicGallery:", error.message);
-    return fail("Görseller şu an yüklenemiyor.");
+    throw new Error(error.message);
   }
 
   const keys = data.flatMap(({ storage_key }) => (storage_key ? [storage_key] : []));
   const urls = await signStorageKeys(supabase, keys);
   // Görünümde satır kimliği yok; storage_key üründe benzersizdir ve anahtar olarak kullanılır.
-  return ok(keys.map((key) => ({ id: key, url: urls.get(key) ?? null })));
+  return keys.map((key) => ({ id: key, url: urls.get(key) ?? null }));
+}
+
+/**
+ * Detay galerisi: kayıtlı sırayla galeri görselleri, kısa ömürlü imzalı URL ile (AC-3.1.1-02, AC-1.2.1-06).
+ * Yalnızca `public_product_images` görünümünden okunur: görünüm yalnızca Yayında ve Arşivlendi,
+ * silinmemiş ürünlerin canlı görsellerini döndürür. Durum kontrolü imzalamadan önce böylece yapılmış
+ * olur (ADR v8 §4.3); onay bekleyen revizyon görseli görünümde yoktur, vitrinde görünmez (§4.4).
+ * İmzası üretilemeyen görsel `url: null` döner ve bileşen onu çizmez.
+ */
+export async function listPublicGallery(productId: string): Promise<Result<ProductDetailImage[]>> {
+  try {
+    return ok(await readPublicGalleryCached(productId));
+  } catch {
+    return fail("Görseller şu an yüklenemiyor.");
+  }
 }
 
 /** Paylaşım önizlemesinde dönen kapak görseli. */
@@ -406,13 +488,18 @@ export async function getPublicCoverImage(productId: string): Promise<Result<Cov
  * döner; kart bunun için nötr yer tutucu çizer. Okuma hatası `fail` döner: çağıran listeyi
  * bozmadan bütün kapakları yer tutucuyla gösterebilir.
  */
-export async function listPublicCoverUrls(
-  productIds: readonly string[],
-): Promise<Result<Map<string, string | null>>> {
-  const ids = [...new Set(productIds)];
-  if (ids.length === 0) return ok(new Map());
+async function readPublicCoverUrlsCached(
+  ids: readonly string[],
+): Promise<[string, string | null][]> {
+  "use cache";
+  cacheLife(SIGNED_CACHE_LIFE);
+  if (ids.length === 1) {
+    cacheTag(SHOWCASE_TAGS.products, SHOWCASE_TAGS.productById(ids[0]));
+  } else {
+    cacheTag(SHOWCASE_TAGS.products);
+  }
 
-  const supabase = await createClient();
+  const supabase = await createPublicClient();
   const { data, error } = await supabase
     .schema("marketplace")
     .from("public_product_images")
@@ -422,10 +509,29 @@ export async function listPublicCoverUrls(
 
   if (error) {
     console.error("[showcase] listPublicCoverUrls:", error.message);
-    return fail("Kapak görselleri şu an yüklenemiyor.");
+    throw new Error(error.message);
   }
 
-  return ok(await signCovers(supabase, productIds, toCoverKeys(data)));
+  const covers = await signCovers(supabase, ids, toCoverKeys(data));
+  return [...covers.entries()];
+}
+
+export async function listPublicCoverUrls(
+  productIds: readonly string[],
+): Promise<Result<Map<string, string | null>>> {
+  const ids = [...new Set(productIds)].sort();
+  if (ids.length === 0) return ok(new Map());
+
+  try {
+    const cached = new Map(await readPublicCoverUrlsCached(ids));
+    const ordered = new Map<string, string | null>();
+    for (const id of productIds) {
+      ordered.set(id, cached.get(id) ?? null);
+    }
+    return ok(ordered);
+  } catch {
+    return fail("Kapak görselleri şu an yüklenemiyor.");
+  }
 }
 
 /** Ürün kimliği → kapağın `storage_key`'i (`public_product_images`, `kind = 'cover'`). */
@@ -437,16 +543,14 @@ export type CoverKeys = Map<string, string>;
  */
 export const COVER_PREFETCH_LIMIT = 500;
 
-/**
- * Vitrin kapaklarının anahtarlarını ürün kimliğini beklemeden okur (AC-3.4.2-02, TS-F3.4-012):
- * liste sorgusuyla aynı anda başlar, liste dönünce yalnızca sayfadaki kapaklar imzalanır
- * (`signPublicCoverUrls`). Görünüm ve durum kontrolü `listPublicCoverUrls` ile aynıdır.
- * Anahtarlar istemciye gönderilmez.
- *
- * Okuma hatası ya da sınıra ulaşan sonuç `fail` döner: çağıran `listPublicCoverUrls`'e döner.
- */
-export async function listPublishedCoverKeys(): Promise<Result<CoverKeys>> {
-  const supabase = await createClient();
+async function readPublishedCoverKeysCached(): Promise<
+  { truncated: true } | { truncated: false; entries: [string, string][] }
+> {
+  "use cache";
+  cacheLife(PUBLIC_CACHE_LIFE);
+  cacheTag(SHOWCASE_TAGS.products);
+
+  const supabase = await createPublicClient();
   const { data, error } = await supabase
     .schema("marketplace")
     .from("public_product_images")
@@ -456,10 +560,43 @@ export async function listPublishedCoverKeys(): Promise<Result<CoverKeys>> {
 
   if (error) {
     console.error("[showcase] listPublishedCoverKeys:", error.message);
+    throw new Error(error.message);
+  }
+  if (data.length >= COVER_PREFETCH_LIMIT) return { truncated: true };
+  return { truncated: false, entries: [...toCoverKeys(data).entries()] };
+}
+
+/**
+ * Vitrin kapaklarının anahtarlarını ürün kimliğini beklemeden okur (AC-3.4.2-02, TS-F3.4-012):
+ * liste sorgusuyla aynı anda başlar, liste dönünce yalnızca sayfadaki kapaklar imzalanır
+ * (`signPublicCoverUrls`). Görünüm ve durum kontrolü `listPublicCoverUrls` ile aynıdır.
+ * Anahtarlar istemciye gönderilmez.
+ *
+ * Okuma hatası ya da sınıra ulaşan sonuç `fail` döner: çağıran `listPublicCoverUrls`'e döner.
+ */
+export async function listPublishedCoverKeys(): Promise<Result<CoverKeys>> {
+  try {
+    const cached = await readPublishedCoverKeysCached();
+    if (cached.truncated) return fail("Kapak ön okuması eksik kaldı.");
+    return ok(new Map(cached.entries));
+  } catch {
     return fail("Kapak görselleri şu an yüklenemiyor.");
   }
-  if (data.length >= COVER_PREFETCH_LIMIT) return fail("Kapak ön okuması eksik kaldı.");
-  return ok(toCoverKeys(data));
+}
+
+async function signPublicCoverUrlsCached(
+  pairs: readonly [string, string][],
+): Promise<[string, string | null][]> {
+  "use cache";
+  cacheLife(SIGNED_CACHE_LIFE);
+  cacheTag(SHOWCASE_TAGS.products);
+
+  const supabase = await createPublicClient();
+  const urls = await signStorageKeys(
+    supabase,
+    pairs.map(([, key]) => key),
+  );
+  return pairs.map(([id, key]) => [id, urls.get(key) ?? null]);
 }
 
 /**
@@ -471,7 +608,18 @@ export async function signPublicCoverUrls(
   coverKeys: CoverKeys,
 ): Promise<Map<string, string | null>> {
   if (productIds.length === 0) return new Map();
-  return signCovers(await createClient(), productIds, coverKeys);
+
+  const pairs = [...new Set(productIds)].sort().flatMap((id): [string, string][] => {
+    const key = coverKeys.get(id);
+    return key ? [[id, key]] : [];
+  });
+
+  const signed = pairs.length > 0 ? new Map(await signPublicCoverUrlsCached(pairs)) : new Map();
+  const covers = new Map<string, string | null>();
+  for (const id of productIds) {
+    covers.set(id, signed.get(id) ?? null);
+  }
+  return covers;
 }
 
 function toCoverKeys(
@@ -486,7 +634,7 @@ function toCoverKeys(
 }
 
 async function signCovers(
-  supabase: Awaited<ReturnType<typeof createClient>>,
+  supabase: ReturnType<typeof createPublicClient>,
   productIds: readonly string[],
   coverKeys: CoverKeys,
 ): Promise<Map<string, string | null>> {
@@ -511,17 +659,16 @@ export type ProductLabels = {
   partner: string | null;
 };
 
-/**
- * Kategori ve platform etiketleri ile partner adı sözlüklerden okunur (üçü de ziyaretçiye açık).
- * Kategori iç kodla değil okunur adla gösterilir (AC-3.1.1-02, TS-F3.1-004). Platformlar sözlük
- * `position` sırasıyla döner (T-001). Sözlük okunamazsa detay bozulmaz: hata loglanır.
- */
-export async function getProductLabels(
+async function readProductLabelsCached(
   category: string | null,
   platforms: readonly string[],
   partnerId: string | null,
 ): Promise<ProductLabels> {
-  const supabase = await createClient();
+  "use cache";
+  cacheLife(PUBLIC_CACHE_LIFE);
+  cacheTag(SHOWCASE_TAGS.dictionaries);
+
+  const supabase = await createPublicClient();
   const db = supabase.schema("marketplace");
 
   const [categoryResult, platformResult, partnerResult] = await Promise.all([
@@ -545,6 +692,9 @@ export async function getProductLabels(
   if (partnerResult?.error) {
     console.error("[showcase] getProductLabels partner:", partnerResult.error.message);
   }
+  if (categoryResult?.error || platformResult?.error || partnerResult?.error) {
+    throw new Error("Sözlük etiketleri okunamadı.");
+  }
 
   const selected = new Set(platforms);
   const platformLabels = (platformResult?.data ?? []).flatMap(({ code, label }) => {
@@ -560,13 +710,32 @@ export async function getProductLabels(
 }
 
 /**
- * Teknoloji etiketleri (AC-3.1.1-02, TS-F3.1-004): ürünün teknoloji kodları
- * `public_product_technologies` görünümünden okunur (yalnızca Yayında ve Arşivlendi ürünler),
- * görünen adlar `technologies` sözlüğünden, sözlükteki sırayla gelir. Sözlükte olmayan kod
- * gösterilmez. İç kod ziyaretçiye gösterilmediği için sözlük okunamazsa da hata döner.
+ * Kategori ve platform etiketleri ile partner adı sözlüklerden okunur (üçü de ziyaretçiye açık).
+ * Kategori iç kodla değil okunur adla gösterilir (AC-3.1.1-02, TS-F3.1-004). Platformlar sözlük
+ * `position` sırasıyla döner (T-001). Sözlük okunamazsa detay bozulmaz: hata loglanır.
  */
-export async function listPublicProductTechnologies(productId: string): Promise<Result<string[]>> {
-  const supabase = await createClient();
+export async function getProductLabels(
+  category: string | null,
+  platforms: readonly string[],
+  partnerId: string | null,
+): Promise<ProductLabels> {
+  try {
+    return await readProductLabelsCached(category, [...platforms].sort(), partnerId);
+  } catch {
+    return { category: null, platforms: [], partner: null };
+  }
+}
+
+async function readPublicProductTechnologiesCached(productId: string): Promise<string[]> {
+  "use cache";
+  cacheLife(PUBLIC_CACHE_LIFE);
+  cacheTag(
+    SHOWCASE_TAGS.products,
+    SHOWCASE_TAGS.productById(productId),
+    SHOWCASE_TAGS.dictionaries,
+  );
+
+  const supabase = await createPublicClient();
   const db = supabase.schema("marketplace");
   const [codes, dictionary] = await Promise.all([
     db.from("public_product_technologies").select("technology_code").eq("product_id", productId),
@@ -576,29 +745,43 @@ export async function listPublicProductTechnologies(productId: string): Promise<
   if (codes.error || dictionary.error) {
     const message = (codes.error ?? dictionary.error)?.message;
     console.error("[showcase] listPublicProductTechnologies:", message);
-    return fail("Teknoloji etiketleri şu an yüklenemiyor.");
+    throw new Error(message);
   }
 
   const selected = new Set(codes.data.map(({ technology_code }) => technology_code));
-  return ok(
-    dictionary.data.flatMap(({ code, label }) => {
-      const clean = label.trim();
-      return selected.has(code) && clean ? [clean] : [];
-    }),
-  );
+  return dictionary.data.flatMap(({ code, label }) => {
+    const clean = label.trim();
+    return selected.has(code) && clean ? [clean] : [];
+  });
+}
+
+/**
+ * Teknoloji etiketleri (AC-3.1.1-02, TS-F3.1-004): ürünün teknoloji kodları
+ * `public_product_technologies` görünümünden okunur (yalnızca Yayında ve Arşivlendi ürünler),
+ * görünen adlar `technologies` sözlüğünden, sözlükteki sırayla gelir. Sözlükte olmayan kod
+ * gösterilmez. İç kod ziyaretçiye gösterilmediği için sözlük okunamazsa da hata döner.
+ */
+export async function listPublicProductTechnologies(productId: string): Promise<Result<string[]>> {
+  try {
+    return ok(await readPublicProductTechnologiesCached(productId));
+  } catch {
+    return fail("Teknoloji etiketleri şu an yüklenemiyor.");
+  }
 }
 
 const isLinkType = (value: string): value is LinkType =>
   (LINK_TYPES as readonly string[]).includes(value);
 
-/**
- * Herkese açık bağlantılar (AC-3.2.1-01, AC-3.2.1-04). Kontrol sonucu ve zamanı görünümde yer almaz.
- * Yalnızca bilinen türde, başlıklı ve geçerli https adresli bağlantı döner (kural:
- * `@/shared/product-rules/links`); bozuk ya da boş bağlantı hiç gösterilmez. Sıra `LINK_TYPES`'tır.
- * Buton etiketi `link_types` sözlüğündendir; sözlük okunamazsa detay bozulmaz, başlık etiket olur.
- */
-export async function listPublicProductLinks(productId: string): Promise<Result<ShowcaseLink[]>> {
-  const supabase = await createClient();
+async function readPublicProductLinksCached(productId: string): Promise<ShowcaseLink[]> {
+  "use cache";
+  cacheLife(PUBLIC_CACHE_LIFE);
+  cacheTag(
+    SHOWCASE_TAGS.products,
+    SHOWCASE_TAGS.productById(productId),
+    SHOWCASE_TAGS.dictionaries,
+  );
+
+  const supabase = await createPublicClient();
   const db = supabase.schema("marketplace");
   const [links, types] = await Promise.all([
     db
@@ -611,25 +794,37 @@ export async function listPublicProductLinks(productId: string): Promise<Result<
 
   if (links.error) {
     console.error("[showcase] listPublicProductLinks:", links.error.message);
-    return fail("Bağlantılar şu an yüklenemiyor.");
+    throw new Error(links.error.message);
   }
   if (types.error) {
     console.error("[showcase] listPublicProductLinks link_types:", types.error.message);
   }
   const labels = new Map((types.data ?? []).map(({ code, label }) => [code, label.trim()]));
 
-  return ok(
-    links.data
-      .flatMap(({ link_type, title, url }) => {
-        const cleanTitle = title?.trim();
-        if (!link_type || !isLinkType(link_type) || !cleanTitle || !url) return [];
-        const checked = checkHttpsUrl(url);
-        if (!checked.ok) return [];
-        const label = labels.get(link_type) || cleanTitle;
-        return [{ link_type, label, title: cleanTitle, url: checked.url }];
-      })
-      .sort((a, b) => LINK_TYPES.indexOf(a.link_type) - LINK_TYPES.indexOf(b.link_type)),
-  );
+  return links.data
+    .flatMap(({ link_type, title, url }) => {
+      const cleanTitle = title?.trim();
+      if (!link_type || !isLinkType(link_type) || !cleanTitle || !url) return [];
+      const checked = checkHttpsUrl(url);
+      if (!checked.ok) return [];
+      const label = labels.get(link_type) || cleanTitle;
+      return [{ link_type, label, title: cleanTitle, url: checked.url }];
+    })
+    .sort((a, b) => LINK_TYPES.indexOf(a.link_type) - LINK_TYPES.indexOf(b.link_type));
+}
+
+/**
+ * Herkese açık bağlantılar (AC-3.2.1-01, AC-3.2.1-04). Kontrol sonucu ve zamanı görünümde yer almaz.
+ * Yalnızca bilinen türde, başlıklı ve geçerli https adresli bağlantı döner (kural:
+ * `@/shared/product-rules/links`); bozuk ya da boş bağlantı hiç gösterilmez. Sıra `LINK_TYPES`'tır.
+ * Buton etiketi `link_types` sözlüğündendir; sözlük okunamazsa detay bozulmaz, başlık etiket olur.
+ */
+export async function listPublicProductLinks(productId: string): Promise<Result<ShowcaseLink[]>> {
+  try {
+    return ok(await readPublicProductLinksCached(productId));
+  } catch {
+    return fail("Bağlantılar şu an yüklenemiyor.");
+  }
 }
 
 /**
@@ -659,10 +854,12 @@ function memberName({ name, surname, display_name }: PublicMemberRow): string | 
   return fullName || display_name?.trim() || null;
 }
 
-export async function listPublicProductMembers(
-  productId: string,
-): Promise<Result<ProductDetailMember[]>> {
-  const supabase = await createClient();
+async function readPublicProductMembersCached(productId: string): Promise<ProductDetailMember[]> {
+  "use cache";
+  cacheLife(SIGNED_CACHE_LIFE);
+  cacheTag(SHOWCASE_TAGS.products, SHOWCASE_TAGS.productById(productId));
+
+  const supabase = await createPublicClient();
   const db = supabase.schema("marketplace");
   const { data, error } = await db
     .from("public_product_members")
@@ -672,7 +869,7 @@ export async function listPublicProductMembers(
 
   if (error) {
     console.error("[showcase] listPublicProductMembers:", error.message);
-    return fail("Ürün ekibi şu an yüklenemiyor.");
+    throw new Error(error.message);
   }
 
   const rows: PublicMemberRow[] = data ?? [];
@@ -697,35 +894,43 @@ export async function listPublicProductMembers(
     ),
   );
 
-  return ok(
-    rows.map((row) => ({
-      ...(row.profile_user_id
-        ? {
-            user_id: row.profile_user_id,
-            profile_href: participantProfilePath(row.profile_user_id),
-            photo_url: row.avatar_url ? (photos.get(row.avatar_url) ?? null) : null,
-            headline: headlines.get(row.profile_user_id) ?? null,
-          }
-        : {}),
-      name: memberName(row),
-      project_role_label: row.role_label?.trim() || null,
-    })),
-  );
+  return rows.map((row) => ({
+    ...(row.profile_user_id
+      ? {
+          user_id: row.profile_user_id,
+          profile_href: participantProfilePath(row.profile_user_id),
+          photo_url: row.avatar_url ? (photos.get(row.avatar_url) ?? null) : null,
+          headline: headlines.get(row.profile_user_id) ?? null,
+        }
+      : {}),
+    name: memberName(row),
+    project_role_label: row.role_label?.trim() || null,
+  }));
+}
+
+export async function listPublicProductMembers(
+  productId: string,
+): Promise<Result<ProductDetailMember[]>> {
+  try {
+    return ok(await readPublicProductMembersCached(productId));
+  } catch {
+    return fail("Ürün ekibi şu an yüklenemiyor.");
+  }
 }
 
 /** Ürün detayındaki ekip: ad ve ekip sayfasının adresi. */
 export type ProductTeam = { name: string; slug: string | null };
 
-/**
- * Detaydaki sprint satırı (AC-3.1.1-02; PO notu, 16 Ara): yalnız kaynağı `sprint_case` olan üründe
- * gösterilir (PO kararı, 8 Ara). Kaynak ve sprint kimliği `public_products`'tan, sprint adı
- * `public_showcase_sprints`'ten okunur; ziyaretçi `ortak.sprints`'i okuyamaz. Etiket form, kuyruk ve
- * önizlemeyle aynı kuralla (`shared/sprints` · `withSprintLabels`) başlamış sprintlerin tamamı üzerinden
- * üretilir. Görünümde iterasyon adı olmadığı için aynı adlı sprintlerde yalnız ad görünür.
- * Okunamazsa ya da sprint listede yoksa `null` döner, satır çizilmez; hata loglanır.
- */
-export async function getPublicSprintName(productId: string): Promise<string | null> {
-  const supabase = await createClient();
+async function readPublicSprintNameCached(productId: string): Promise<string | null> {
+  "use cache";
+  cacheLife(PUBLIC_CACHE_LIFE);
+  cacheTag(
+    SHOWCASE_TAGS.products,
+    SHOWCASE_TAGS.productById(productId),
+    SHOWCASE_TAGS.dictionaries,
+  );
+
+  const supabase = await createPublicClient();
   const db = supabase.schema("marketplace");
   const { data: product, error } = await db
     .from("public_products")
@@ -735,7 +940,7 @@ export async function getPublicSprintName(productId: string): Promise<string | n
 
   if (error) {
     console.error("[showcase] getPublicSprintName product:", error.message);
-    return null;
+    throw new Error(error.message);
   }
   const sprintId = product?.sprint_id ?? null;
   if (product?.source !== "sprint_case" || sprintId === null) return null;
@@ -748,7 +953,7 @@ export async function getPublicSprintName(productId: string): Promise<string | n
 
   if (sprints.error) {
     console.error("[showcase] getPublicSprintName sprints:", sprints.error.message);
-    return null;
+    throw new Error(sprints.error.message);
   }
   // Görünüm sütunları tipte boş olabilir görünür; kimliği ya da adı olmayan satır etiket olamaz.
   const rows: SprintRow[] = (sprints.data ?? []).flatMap((row) =>
@@ -768,12 +973,27 @@ export async function getPublicSprintName(productId: string): Promise<string | n
 }
 
 /**
- * Vitrinde geliştiren ekip (T-088 · AC-6.2.1-02; bağlantı T-118 · AC-7.3.1-04): yalnızca
- * `public_products.team_name` ve `team_slug` görünüm kolonlarından okunur; `marketplace.teams`
- * tablosu `anon`'a açılmaz. Ekip satırı süstür: okunamazsa loglanır, `null` döner, detay bozulmaz.
+ * Detaydaki sprint satırı (AC-3.1.1-02; PO notu, 16 Ara): yalnız kaynağı `sprint_case` olan üründe
+ * gösterilir (PO kararı, 8 Ara). Kaynak ve sprint kimliği `public_products`'tan, sprint adı
+ * `public_showcase_sprints`'ten okunur; ziyaretçi `ortak.sprints`'i okuyamaz. Etiket form, kuyruk ve
+ * önizlemeyle aynı kuralla (`shared/sprints` · `withSprintLabels`) başlamış sprintlerin tamamı üzerinden
+ * üretilir. Görünümde iterasyon adı olmadığı için aynı adlı sprintlerde yalnız ad görünür.
+ * Okunamazsa ya da sprint listede yoksa `null` döner, satır çizilmez; hata loglanır.
  */
-export async function getPublicProductTeam(productId: string): Promise<ProductTeam | null> {
-  const supabase = await createClient();
+export async function getPublicSprintName(productId: string): Promise<string | null> {
+  try {
+    return await readPublicSprintNameCached(productId);
+  } catch {
+    return null;
+  }
+}
+
+async function readPublicProductTeamCached(productId: string): Promise<ProductTeam | null> {
+  "use cache";
+  cacheLife(PUBLIC_CACHE_LIFE);
+  cacheTag(SHOWCASE_TAGS.products, SHOWCASE_TAGS.productById(productId));
+
+  const supabase = await createPublicClient();
   const { data, error } = await team_schema(supabase)
     .from("public_products")
     .select("team_name, team_slug")
@@ -782,10 +1002,23 @@ export async function getPublicProductTeam(productId: string): Promise<ProductTe
 
   if (error) {
     console.error("[showcase] getPublicProductTeam:", error.message);
-    return null;
+    throw new Error(error.message);
   }
   const name = data?.team_name?.trim();
   return name ? { name, slug: data?.team_slug ?? null } : null;
+}
+
+/**
+ * Vitrinde geliştiren ekip (T-088 · AC-6.2.1-02; bağlantı T-118 · AC-7.3.1-04): yalnızca
+ * `public_products.team_name` ve `team_slug` görünüm kolonlarından okunur; `marketplace.teams`
+ * tablosu `anon`'a açılmaz. Ekip satırı süstür: okunamazsa loglanır, `null` döner, detay bozulmaz.
+ */
+export async function getPublicProductTeam(productId: string): Promise<ProductTeam | null> {
+  try {
+    return await readPublicProductTeamCached(productId);
+  } catch {
+    return null;
+  }
 }
 
 const PUBLIC_PROFILE_SEARCH_COLUMNS = "user_id, name, surname, headline, avatar_url" as const;

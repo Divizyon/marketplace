@@ -4,6 +4,7 @@ import type { PostgrestError } from "@supabase/supabase-js";
 import { revalidatePath } from "next/cache";
 import { requireProgramTeam } from "@/lib/auth/permissions";
 import { createClient } from "@/lib/supabase/server";
+import { expireShowcaseDictionaries, expireShowcaseProducts } from "@/shared/cache/tags";
 import { fillProductMissingInfoRpc } from "./rpc";
 import { parseFillMissingInfoInput } from "./schemas";
 import {
@@ -51,6 +52,8 @@ function revalidateUpdatedProducts(productIds: string[]) {
     revalidatePath(`/review/${productId}`);
     revalidatePath(`/products/${productId}`);
   }
+  expireShowcaseProducts({ ids: productIds, includeCollections: true });
+  expireShowcaseDictionaries();
 }
 
 /**

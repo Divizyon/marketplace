@@ -40,7 +40,10 @@ function makeBuilder(table: string) {
 }
 
 const schema = vi.fn(() => ({ from: makeBuilder }));
-vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({ schema }) }));
+vi.mock("@/lib/supabase/server", () => ({
+  createClient: async () => ({ schema }),
+  createPublicClient: () => ({ schema }),
+}));
 
 beforeEach(() => {
   calls = [];

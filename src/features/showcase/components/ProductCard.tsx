@@ -52,6 +52,7 @@ export function ProductCard({ product, coverUrl, period }: Props) {
       overlay={
         <Link
           href={`/showcase/${product.slug}`}
+          prefetch={false}
           className={productCardOverlayClass}
           aria-label={`${product.name} ürününü incele`}
         />

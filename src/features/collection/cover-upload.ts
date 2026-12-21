@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { isProgramTeam, PROGRAM_TEAM_REQUIRED } from "@/lib/auth/permissions";
 import { getSessionUser } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
+import { revalidateShowcaseCollections } from "@/shared/cache/tags";
 import { read_crop } from "@/shared/images/crop-form";
 import { process_image } from "@/shared/images/processing";
 import { FORM_OVERHEAD_BYTES, IMAGE_FILE_MESSAGES, MAX_IMAGE_BYTES } from "@/shared/images/rules";
@@ -104,6 +105,7 @@ export async function upload_collection_cover(
 
   if (current.data.cover_path) await remove_cover_file(supabase, current.data.cover_path);
   revalidatePath(COLLECTION_PATH(collection_id));
+  revalidateShowcaseCollections({ id: collection_id });
   const urls = await sign_collection_covers(supabase, [path]);
   return {
     status: 201,

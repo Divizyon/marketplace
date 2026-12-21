@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { isProgramTeam, PROGRAM_TEAM_REQUIRED } from "@/lib/auth/permissions";
 import { createClient } from "@/lib/supabase/server";
+import { expireShowcaseCollections } from "@/shared/cache/tags";
 import { istanbulToday } from "@/shared/sprints/types";
 import { remove_cover_file } from "./cover-upload";
 import { COLLECTION_PATH, COLLECTIONS_PATH } from "./paths";
@@ -95,6 +96,7 @@ async function write(
   if (!data) return STALE;
   revalidatePath(COLLECTIONS_PATH);
   revalidatePath(COLLECTION_PATH(id));
+  expireShowcaseCollections({ id });
   return { ok: true, updated_at: data.updated_at };
 }
 
@@ -208,6 +210,7 @@ export async function feature_collection(
       if (error && error.code !== UNIQUE_VIOLATION) failure("collections.refeature", error);
     }
     revalidatePath(COLLECTION_PATH(previous.data.id));
+    expireShowcaseCollections({ id: previous.data.id });
   }
   return result;
 }
@@ -235,5 +238,6 @@ export async function delete_collection(
   // Kapak dosyası koleksiyon silindikten sonra silinebilir (Storage kuralı).
   if (data.cover_path) await remove_cover_file(await createClient(), data.cover_path);
   revalidatePath(COLLECTIONS_PATH);
+  expireShowcaseCollections({ id });
   redirect(COLLECTIONS_PATH);
 }

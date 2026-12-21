@@ -2,12 +2,18 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const requireUser = vi.fn();
 const revalidatePath = vi.fn();
+const updateTag = vi.fn();
+const revalidateTag = vi.fn();
 const updateProfileSettings = vi.fn();
 const insertProfileSettings = vi.fn();
 const replaceFeaturedProducts = vi.fn();
 const listEligibleFeaturedProductIds = vi.fn();
 
-vi.mock("next/cache", () => ({ revalidatePath: (...a: unknown[]) => revalidatePath(...a) }));
+vi.mock("next/cache", () => ({
+  revalidatePath: (...a: unknown[]) => revalidatePath(...a),
+  updateTag: (...a: unknown[]) => updateTag(...a),
+  revalidateTag: (...a: unknown[]) => revalidateTag(...a),
+}));
 vi.mock("@/lib/auth/session", () => ({ requireUser: (...a: unknown[]) => requireUser(...a) }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn(async () => ({})) }));
 vi.mock("./rpc", () => ({
@@ -17,6 +23,7 @@ vi.mock("./rpc", () => ({
   listEligibleFeaturedProductIds: (...a: unknown[]) => listEligibleFeaturedProductIds(...a),
 }));
 
+import { SHOWCASE_TAGS } from "@/shared/cache/tags";
 import { setFeaturedProductsAction, setProfileSectionAction } from "./actions";
 
 const USER_ID = "00000000-0000-4000-8000-000000000001";
@@ -68,6 +75,7 @@ describe("profil kaydının ortak dalları (T-110)", () => {
       "no_row",
     );
     expect(revalidatePath).not.toHaveBeenCalled();
+    expect(updateTag).not.toHaveBeenCalled();
   });
 
   it("yeniden deneme güncellemesi hata verirse genel hata döner", async () => {
@@ -93,6 +101,7 @@ describe("profil kaydının ortak dalları (T-110)", () => {
       visible: false,
     });
     expect(revalidatePath).not.toHaveBeenCalled();
+    expect(updateTag).not.toHaveBeenCalled();
   });
 
   it("bölüm kaydında veritabanı hatası genel hata döner", async () => {
@@ -107,6 +116,7 @@ describe("profil kaydının ortak dalları (T-110)", () => {
     });
     expect(insertProfileSettings).not.toHaveBeenCalled();
     expect(revalidatePath).not.toHaveBeenCalled();
+    expect(updateTag).not.toHaveBeenCalled();
   });
 });
 
@@ -133,6 +143,7 @@ describe("setProfileSectionAction (T-110)", () => {
     expect(requireUser).toHaveBeenCalledWith("/profile/settings");
     expect(updateProfileSettings).toHaveBeenCalledWith({}, USER_ID, { show_badges: false });
     expect(revalidatePath).toHaveBeenCalledWith("/profile/settings");
+    expect(updateTag).toHaveBeenCalledWith(SHOWCASE_TAGS.products);
   });
 
   it("satır yoksa varsayılanlarla ve seçilen bölümle oluşturur", async () => {
@@ -143,6 +154,7 @@ describe("setProfileSectionAction (T-110)", () => {
 
     expect(state.success).toBe(true);
     expect(insertProfileSettings).toHaveBeenCalledWith({}, USER_ID, { show_photo: false });
+    expect(updateTag).toHaveBeenCalledWith(SHOWCASE_TAGS.products);
   });
 
   it.each([
@@ -155,6 +167,7 @@ describe("setProfileSectionAction (T-110)", () => {
 
     expect(state.error).toBeDefined();
     expect(updateProfileSettings).not.toHaveBeenCalled();
+    expect(updateTag).not.toHaveBeenCalled();
   });
 
   it("RLS reddi yetki hatası olarak döner", async () => {
@@ -168,6 +181,7 @@ describe("setProfileSectionAction (T-110)", () => {
       visible: false,
     });
     expect(revalidatePath).not.toHaveBeenCalled();
+    expect(updateTag).not.toHaveBeenCalled();
   });
 });
 
