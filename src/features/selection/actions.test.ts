@@ -462,25 +462,11 @@ describe("updateSelection", () => {
     });
   });
 
-  it("başka bir etkin seçkinin başlığı verilemez; seçkinin kendisi sayılmaz (T-170 · AC-4.1.1-03)", async () => {
-    const OTHER_ID = "00000000-0000-4000-8000-0000000000bb";
-    rpc.mockImplementation(async (name: string) =>
-      name === "list_selections"
-        ? { data: [{ id: OTHER_ID, title: VALID.title.toUpperCase() }], error: null }
-        : { data: NEW_VERSION, error: null },
-    );
-    expect(await updateSelection({}, formData(UPDATE_VALID))).toEqual({
-      values: VALUES,
-      fieldErrors: { title: SELECTION_DUPLICATE_TITLE },
-    });
-    expect(rpc).not.toHaveBeenCalledWith("update_selection", expect.anything());
+  it("başlığı değişmeyen düzenlemede ikinci bir başlık sorgusu açılmaz", async () => {
+    rpc.mockResolvedValue({ data: NEW_VERSION, error: null });
 
-    rpc.mockImplementation(async (name: string) =>
-      name === "list_selections"
-        ? { data: [{ id: SELECTION_ID, title: VALID.title }], error: null }
-        : { data: NEW_VERSION, error: null },
-    );
     expect(await updateSelection({}, formData(UPDATE_VALID))).toMatchObject({ success: true });
+    expect(rpc).toHaveBeenCalledExactlyOnceWith("update_selection", expect.anything());
   });
 
   it("eşzamanlı düzenlemede veritabanının 23505 / duplicate_title hatası alan hatasına çevrilir", async () => {
@@ -882,14 +868,15 @@ describe("unarchiveSelection · başlık çakışması (T-170 · PO kararı 21 A
     expect(revalidatePath).toHaveBeenCalledWith("/review/selections");
   });
 
-  it("yazılan ad da çakışırsa alan hatası ve yeni öneri döner", async () => {
+  it("yazılan ad da çakışırsa adı korur ve ek sorgu açmaz", async () => {
     mockDatabase(DUPLICATE, ["Demo Günü", "Demo Günü (2)"]);
 
     expect(await unarchiveSelection(SELECTION_ID, VERSION, "Demo Günü (2)")).toEqual({
       ok: false,
       error: SELECTION_UNARCHIVE_TITLE_CONFLICT,
-      title_conflict: { suggested_title: "Demo Günü (3)", field_error: SELECTION_DUPLICATE_TITLE },
+      title_conflict: { suggested_title: "Demo Günü (2)", field_error: SELECTION_DUPLICATE_TITLE },
     });
+    expect(rpc).toHaveBeenCalledExactlyOnceWith("unarchive_selection", expect.anything());
   });
 
   it("yazılan ad geçersizse veritabanına gidilmez, alan hatası döner (sınır oluşturmayla aynı)", async () => {

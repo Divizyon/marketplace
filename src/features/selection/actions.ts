@@ -195,10 +195,7 @@ export async function updateSelection(
   if (!validation.ok) return { values, fieldErrors: validation.fieldErrors };
 
   const { title, description, event_date } = validation.data;
-  // T-170 · AC-4.1.1-03: başka bir etkin seçkinin başlığı verilemez (seçkinin kendisi sayılmaz).
-  if (await sameTitleExists(title, id)) {
-    return { values, fieldErrors: { title: SELECTION_DUPLICATE_TITLE } };
-  }
+  // Başlık tekilliğini veritabanı aynı işlemde denetler.
   const { data, error } = await (
     await marketplace()
   ).rpc("update_selection", {
@@ -410,6 +407,7 @@ export async function unarchiveSelection(
 
   let newTitle: string | undefined;
   if (title !== undefined) {
+    if (typeof title !== "string") return { ok: false, error: INVALID_FORM_ERROR };
     const validation = validateSelectionTitle(title);
     if (!validation.ok) {
       return {
@@ -434,7 +432,7 @@ export async function unarchiveSelection(
         ok: false,
         error: SELECTION_UNARCHIVE_TITLE_CONFLICT,
         title_conflict: {
-          suggested_title: await suggestUnarchiveTitle(selectionId, newTitle),
+          suggested_title: newTitle ?? (await suggestUnarchiveTitle(selectionId)),
           ...(newTitle !== undefined ? { field_error: SELECTION_DUPLICATE_TITLE } : {}),
         },
       };
@@ -459,21 +457,18 @@ export async function unarchiveSelection(
 }
 
 /**
- * Geri getirmede önerilen ad: seçkinin başlığı (ya da pencerede çakışan ad) kök alınır, etkin seçkilerde
+ * Geri getirmede önerilen ad: seçkinin başlığı kök alınır, etkin seçkilerde
  * boş olan ilk "(N)" eklenir (`titles.ts · suggestFreeTitle`). Okuma hatasında yine "(2)" önerilir;
  * seçilen ad veritabanında yeniden denetlenir.
  */
-async function suggestUnarchiveTitle(selectionId: string, attempted?: string): Promise<string> {
-  let base = attempted;
-  if (base === undefined) {
-    const { data, error } = await (await marketplace()).rpc("get_selection", { p_id: selectionId });
-    if (error) console.error("[selection] get_selection:", error.code, error.message);
-    base = data?.[0]?.title ?? "";
-  }
+async function suggestUnarchiveTitle(selectionId: string): Promise<string> {
+  const { data, error } = await (await marketplace()).rpc("get_selection", { p_id: selectionId });
+  if (error) console.error("[selection] get_selection:", error.code, error.message);
+  const base = data?.[0]?.title ?? "";
   // Başlık okunamadıysa öneri boş gelir; kullanıcı adı kendisi yazar.
   if (!base.trim()) return "";
   try {
-    // Kök üzerinden aranır: "X (2)" çakıştıysa "X", "X (2)", "X (3)"… birlikte okunur.
+    // Kök başlık üzerinden numaralı adlar birlikte okunur.
     const found = await find_selection_titles(titleRoot(base));
     return suggestFreeTitle(base, found.ok ? found.data.map((row) => row.title) : []);
   } catch (error) {
