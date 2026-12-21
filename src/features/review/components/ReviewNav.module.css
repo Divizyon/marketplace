@@ -28,7 +28,7 @@
   display: inline-flex;
   align-items: center;
   min-height: 40px;
-  padding: 0 var(--space-4);
+  padding: 0 calc(var(--space-4) + 0.5em);
   border-radius: var(--radius-full);
   color: var(--color-text-muted);
   font-size: var(--text-small);
@@ -66,10 +66,50 @@
 
 .label {
   position: relative;
+  transition: transform 0.5s var(--ease);
 }
 
 @media (max-width: 680px) {
   .link {
     min-height: 44px;
+  }
+}
+
+.count {
+  position: absolute;
+  right: 0.5em;
+  font-size: var(--text-caption);
+  font-variant-numeric: tabular-nums;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.5s var(--ease);
+}
+
+.link:focus-visible:has(.count) .label {
+  transform: translateX(-0.6em);
+}
+.link:focus-visible .count {
+  opacity: 1;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .link:hover:has(.count) .label {
+    transform: translateX(-0.6em);
+  }
+  .link:hover .count {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .link {
+    padding-inline: var(--space-3) calc(var(--space-4) * 2);
+  }
+  .link .label,
+  .link .count {
+    transition: none;
+  }
+  .link:is(:hover, :focus-visible):has(.count) .label {
+    transform: none;
   }
 }
