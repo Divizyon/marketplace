@@ -210,6 +210,33 @@ describe("uploadProductImage · sınırlar", () => {
 });
 
 describe("uploadProductImage · kayıt", () => {
+  it("kapak ve 8 galeri görseli varken ayrı bir logo kaydeder", async () => {
+    imagesResult = {
+      data: [
+        { kind: "cover", position: 0 },
+        ...Array.from({ length: 8 }, (_, index) => ({ kind: "gallery", position: index + 1 })),
+      ],
+      error: null,
+    };
+    insertResult = {
+      data: { id: "logo-1", kind: "logo", position: 0, storage_key: "logo-key" },
+      error: null,
+    };
+    const logo = { ...COVER, kind: "logo", crop_width: "256", crop_height: "256" };
+
+    expect(await uploadProductImage(PRODUCT_ID, request(logo))).toMatchObject({
+      status: 201,
+      body: { ok: true, image: { kind: "logo", position: 0, url: "https://imza.test/logo-key" } },
+    });
+    expect(insert).toHaveBeenCalledExactlyOnceWith({
+      product_id: PRODUCT_ID,
+      kind: "logo",
+      position: 0,
+      storage_key: expect.stringMatching(KEY_PATTERN),
+    });
+    expect(remove).not.toHaveBeenCalled();
+  });
+
   it("kaydedilmiş kapak yanıtı kaybolunca aynı kaydı döndürür", async () => {
     const fields = { ...COVER, upload_id: "00000000-0000-4000-8000-000000000002" };
     const first = await uploadProductImage(PRODUCT_ID, request(fields));
