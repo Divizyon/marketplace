@@ -7,6 +7,14 @@ import styles from "./login_background.module.css";
 
 type Product = { id: string; name: string; url: string; category: string; maturity: string };
 
+const columns = [0, 1, 2, 3];
+
+function icon_scale(id: string) {
+  let index = 0;
+  for (const char of id) index = (index * 31 + char.charCodeAt(0)) % 5;
+  return (8 + index) / 10;
+}
+
 export function Login_background({ products }: { products: Product[] }) {
   const wall = useRef<HTMLDivElement>(null);
   const previous = useRef<string | undefined>(undefined);
@@ -64,19 +72,22 @@ export function Login_background({ products }: { products: Product[] }) {
   return (
     <>
       <div ref={wall} className={styles.wall} aria-hidden="true" data-running={running}>
-        {[0, 1, 2].map((column) => (
+        {columns.map((column) => (
           <div key={column} className={styles.track} data-front={active?.startsWith(column + "-")}>
             {[0, 1].map((copy) => (
               <div key={copy} className={styles.group}>
                 {Array.from({ length: 8 }, (_, row) => {
                   const product =
-                    products[(row * 3 + column + Math.floor(row / 4)) % products.length];
+                    products[
+                      (row * columns.length + column + Math.floor(row / 4)) % products.length
+                    ];
                   const slot = [column, copy, row].join("-");
                   return (
                     <div
                       key={slot}
                       data-slot={slot}
                       data-product={product.id}
+                      style={{ "--icon-scale": icon_scale(product.id) } as React.CSSProperties}
                       className={styles.slot}
                     >
                       <CoverImage

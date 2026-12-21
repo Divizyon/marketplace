@@ -43,6 +43,22 @@ function finish_animation(element: HTMLElement) {
   fireEvent(element, new Event("webkitAnimationEnd", { bubbles: true }));
 }
 
+it("dört sütunda ürünün tüm kopyaları aynı ölçekte kalır", () => {
+  const container = setup();
+  const slots = Array.from(container.querySelectorAll<HTMLElement>("[data-slot]"));
+  expect(new Set(slots.map((slot) => slot.dataset.slot?.split("-")[0])).size).toBe(4);
+  const scales = products.map(({ id }) => {
+    const values = slots
+      .filter((slot) => slot.dataset.product === id)
+      .map((slot) => Number(slot.style.getPropertyValue("--icon-scale")));
+    expect(new Set(values).size).toBe(1);
+    expect(values[0]).toBeGreaterThanOrEqual(0.8);
+    expect(values[0]).toBeLessThanOrEqual(1.2);
+    return values[0];
+  });
+  expect(scales[0]).not.toBe(scales[1]);
+});
+
 it("küçülme tamamlanmadan ikinci kart açmaz ve sıradaki ürünü değiştirir", () => {
   setup();
   tick();
