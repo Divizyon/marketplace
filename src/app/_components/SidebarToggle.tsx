@@ -33,7 +33,7 @@ export function SidebarToggle() {
       title={label}
       onClick={() => setSidebarCollapsed(!collapsed)}
     >
-      <span className={styles.toggleIcon} data-collapsed={collapsed || undefined}>
+      <span className={styles.toggleIcon}>
         <ChevronLeft size={20} strokeWidth={2} aria-hidden />
       </span>
     </button>
