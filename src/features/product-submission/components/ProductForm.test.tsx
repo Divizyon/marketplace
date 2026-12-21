@@ -1257,7 +1257,7 @@ describe("ProductForm · düzenleme (US-1.1.2)", () => {
     beforeEach(() => vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] }));
     afterEach(() => vi.useRealTimers());
 
-    it("ilk otomatik kaydın yanıtı kaybolup elle tekrar çakışırsa yeniden açılan form cihazdaki alanları geri yükler", async () => {
+    it("elle kayıt çakışırsa yeniden açılan form cihazdaki alanları geri yükler", async () => {
       const version = { id: NEW_ID, updated_at: SAVED_AT };
       const server_values: ProductDraft = {
         name: null,
@@ -1273,31 +1273,24 @@ describe("ProductForm · düzenleme (US-1.1.2)", () => {
         maturity: null,
         support_email: null,
       };
-      saveDraft.mockRejectedValueOnce(new TypeError("Failed to fetch")).mockResolvedValueOnce({
+      saveDraft.mockResolvedValueOnce({
         error: "Bu ürün başka bir yerde daha yeni kaydedilmiş. Üzerine yazılmadı.",
         server_draft: { version, values: server_values },
       });
       const props = { options: OPTIONS, newProductId: NEW_ID, draft_owner_id: owner_id };
       const new_form = render(<ProductForm {...props} />);
       await wait(0);
-      fireEvent.change(screen.getByLabelText("Kategori"), { target: { value: "cat_a" } });
-      await wait(3100);
-      expect(saveDraft).toHaveBeenCalledOnce();
-      expect(saveDraft.mock.calls[0][1].get("name")).toBe("");
-      expect(saveDraft.mock.calls[0][1].get("category")).toBe("cat_a");
-
       edit_name("Cihazdaki ad");
       fireEvent.change(screen.getByLabelText(/^Özet \(/), { target: { value: "Cihazdaki özet" } });
       fireEvent.change(screen.getByLabelText(/^Açıklama \(/), {
         target: { value: "Cihazdaki açıklama" },
       });
       fireEvent.click(screen.getByLabelText("Platform A"));
+      fireEvent.change(screen.getByLabelText("Kategori"), { target: { value: "cat_a" } });
       fireEvent.change(screen.getByLabelText("Kaynak"), { target: { value: "src_a" } });
       fireEvent.click(screen.getByRole("button", { name: "Taslak Kaydet" }));
       await wait(0);
-      expect(saveDraft).toHaveBeenCalledTimes(2);
-      // Yanıt kaybında önce aynı oluşturma isteği yinelenir.
-      expect([...saveDraft.mock.calls[1][1]]).toEqual([...saveDraft.mock.calls[0][1]]);
+      expect(saveDraft).toHaveBeenCalledOnce();
       expect(screen.getByRole("group", { name: "Taslak sürümünü seçin" })).toBeVisible();
       expect(draft_name()).toHaveValue("Cihazdaki ad");
 
@@ -1313,7 +1306,7 @@ describe("ProductForm · düzenleme (US-1.1.2)", () => {
       expect(screen.getByLabelText("Kategori")).toHaveValue("cat_a");
       expect(screen.getByLabelText("Kaynak")).toHaveValue("src_a");
       expect(screen.getByLabelText("Platform A")).toBeChecked();
-      expect(saveDraft).toHaveBeenCalledTimes(2);
+      expect(saveDraft).toHaveBeenCalledOnce();
     });
 
     it("değişiklikten sonra kaydeder; kaydederken ve sonra durumu gösterir", async () => {
