@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
@@ -80,5 +80,34 @@ describe("ChartShelf", () => {
     expect(within(region).getByText("Alfa")).toBeInTheDocument();
     expect(within(region).queryByText(/^Güncellendi /)).not.toBeInTheDocument();
     expect(within(region).queryByText("Son 30 günde 40 görüntülenme")).not.toBeInTheDocument();
+  });
+
+  // T-159: yatay kayan her rafta (Yeni çıkanlar, Son güncellenenler, Koleksiyonların gözdesi) sağ kenar
+  // soluklaşır, sona gelince kalkar; kartlar soluk halde de bağlantı olarak kalır.
+  it.each(["yeni", "guncel", "secilen"] as const)(
+    "%s rafı sağda kart varken soluklaşır",
+    (chart) => {
+      const region = shelf(chart);
+      const strip = within(region).getAllByRole("list")[0];
+      const set = (scrollLeft: number) => {
+        Object.defineProperty(strip, "clientWidth", { configurable: true, value: 500 });
+        Object.defineProperty(strip, "scrollWidth", { configurable: true, value: 900 });
+        strip.scrollLeft = scrollLeft;
+        fireEvent.scroll(strip);
+      };
+
+      set(0);
+      expect(strip).toHaveAttribute("data-end", "false");
+      expect(within(region).getAllByRole("link").length).toBeGreaterThan(3);
+
+      set(400);
+      expect(strip).toHaveAttribute("data-end", "true");
+    },
+  );
+
+  // T-159 kararı: En çok bakılanlar yatay kaymayan dikey listedir, soluklaşma almaz.
+  it("En çok bakılanlar soluklaşmaz", () => {
+    const region = shelf("bakilan");
+    expect(within(region).getAllByRole("list")[0]).not.toHaveAttribute("data-end");
   });
 });

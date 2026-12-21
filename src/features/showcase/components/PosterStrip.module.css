@@ -13,10 +13,6 @@
   scroll-snap-type: x mandatory;
   scrollbar-width: none;
 }
-/* Rafın sağında kart varken sağ kenar soluklaşır; sona gelince kalkar. Kartlar tıklanabilir kalır. */
-.strip[data-end="false"] {
-  mask-image: linear-gradient(to right, #000 82%, transparent);
-}
 .strip > li {
   min-width: 0;
   scroll-snap-align: start;
