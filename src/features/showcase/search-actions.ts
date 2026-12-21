@@ -5,7 +5,12 @@ import { fail, ok, type Result } from "@/shared/result";
 import { readUnit, unitCategoryCodes } from "@/shared/units/server";
 import { DEFAULT_SORT, normalizeSearch } from "./filters";
 import { HEADER_SEARCH_GROUP_LIMIT, type ShowcasePerson } from "./people-search";
-import { listPublicCoverUrls, listShowcaseCategories, searchPublicProfiles } from "./queries";
+import {
+  listPublicCoverUrls,
+  listShowcaseCategories,
+  searchPublicProfiles,
+  withLogoIcons,
+} from "./queries";
 
 export type HeaderSearchProduct = {
   id: string;
@@ -66,7 +71,10 @@ export async function search_header_results(
     visibleProducts.length > 0
       ? await listPublicCoverUrls(visibleProducts.map((p) => p.id))
       : ok(new Map<string, string | null>());
-  const covers = coverMapResult.ok ? coverMapResult.data : new Map<string, string | null>();
+  // Sonuç satırında yalnız ikon var: logo varsa logo, yoksa kapak (T-156).
+  const covers = await withLogoIcons(
+    coverMapResult.ok ? coverMapResult.data : new Map<string, string | null>(),
+  );
 
   const products: HeaderSearchProduct[] = visibleProducts.map((p) => ({
     id: p.id,

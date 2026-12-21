@@ -590,6 +590,20 @@ export function listPublicLogoUrls(
   return listPublicCoverUrls(productIds, "logo");
 }
 
+/**
+ * Kart ve liste ikonları (T-156): logo varsa logo, yoksa verilen kapak. Logolar okunamazsa
+ * kapaklar aynen döner (ikon bugünkü gibi kapaktan çizilir).
+ */
+export async function withLogoIcons(
+  covers: ReadonlyMap<string, string | null>,
+): Promise<Map<string, string | null>> {
+  const logos = await listPublicLogoUrls([...covers.keys()]);
+  const icons = new Map(covers);
+  if (!logos.ok) return icons;
+  for (const [id, logo] of logos.data) if (logo) icons.set(id, logo);
+  return icons;
+}
+
 /** Ürün kimliği → kapağın `storage_key`'i (`public_product_images`, `kind = 'cover'`). */
 export type CoverKeys = Map<string, string>;
 

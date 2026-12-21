@@ -201,6 +201,7 @@ function ProductList({
             <ProductTile
               product={{ ...item.card, slug: item.slug }}
               coverUrl={item.card.coverUrl}
+              iconUrl={item.card.iconUrl}
             />
           ) : (
             <ProductCard

@@ -20,6 +20,8 @@ export type PosterProduct = {
   maturity: Maturity | null;
   /** Kapak URL'si; `null` kapak yok ya da okunamadı (baş harf çizilir). */
   cover: string | null;
+  /** İkon (T-156): logo; yoksa ikon kapaktan çizilir. */
+  icon?: string | null;
 };
 
 /** İmleç bir posterin üzerinde bu kadar durursa ayrıntı kartı açılır (ürün sahibi isteği). */
@@ -140,7 +142,7 @@ export function PosterStrip({ products }: { products: readonly PosterProduct[] }
                   <span className={styles.preview_head}>
                     <AppIcon
                       name={preview.product.name}
-                      coverUrl={preview.product.cover}
+                      coverUrl={preview.product.icon ?? preview.product.cover}
                       size="sm"
                     />
                     <span className={styles.preview_titles}>

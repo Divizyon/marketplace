@@ -44,6 +44,17 @@ describe("ProductCard (shared)", () => {
     expect(screen.queryByTestId("cover-placeholder")).not.toBeInTheDocument();
   });
 
+  it("logo verilirse ikon logodan, verilmezse kapaktan çizilir (T-156)", () => {
+    const cover = "https://ornek.test/kapak.webp";
+    const logo = "https://ornek.test/logo.webp";
+    const { container, rerender } = render(
+      <ProductCard product={{ ...product, coverUrl: cover, iconUrl: logo }} />,
+    );
+    expect(container.querySelector("img")).toHaveAttribute("src", logo);
+    rerender(<ProductCard product={{ ...product, coverUrl: cover, iconUrl: null }} />);
+    expect(container.querySelector("img")).toHaveAttribute("src", cover);
+  });
+
   it("kapak yoksa ya da imzalanamadıysa nötr yer tutucu gösterir", () => {
     const { container } = render(<ProductCard product={{ ...product, coverUrl: null }} />);
 

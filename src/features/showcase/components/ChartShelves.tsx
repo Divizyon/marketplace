@@ -15,6 +15,7 @@ import {
   type CatalogProduct,
   type ChartKey,
 } from "../catalog";
+import { withLogoIcons } from "../queries";
 import { readUnit } from "@/shared/units/server";
 import { UNIT_PARAM } from "@/shared/units/units";
 import { chartHref } from "../top-chart-href";
@@ -43,6 +44,7 @@ async function unitCatalog(searchParams: SearchParams) {
 
 async function withCovers(products: readonly CatalogProduct[]): Promise<PosterProduct[]> {
   const covers = await chartCovers(products);
+  const icons = await withLogoIcons(covers);
   return products.map(({ id, slug, name, summary, category, maturity }) => ({
     id,
     slug,
@@ -51,6 +53,7 @@ async function withCovers(products: readonly CatalogProduct[]): Promise<PosterPr
     category,
     maturity,
     cover: covers.get(id) ?? null,
+    icon: icons.get(id) ?? null,
   }));
 }
 
@@ -91,6 +94,7 @@ export async function ChartShelves({ searchParams }: { searchParams: SearchParam
   })).filter((list) => list.items.length > 0);
   if (lists.length === 0) return null;
   const covers = await chartCovers(lists.flatMap((list) => list.items));
+  const icons = await withLogoIcons(covers);
   // Aynı ürün birden çok rafta olabilir; ikon geçiş adı sayfada tekil olmalı, ilk rafta kalır.
   const claimed = new Set<string>();
   const shelves = lists.map(({ key, items }) => {
@@ -102,7 +106,14 @@ export async function ChartShelves({ searchParams }: { searchParams: SearchParam
   return (
     <div className={styles.shelves}>
       {shelves.map(({ key, items, morphIds }) => (
-        <ChartShelf key={key} chart={key} products={items} covers={covers} morphIds={morphIds} />
+        <ChartShelf
+          key={key}
+          chart={key}
+          products={items}
+          covers={covers}
+          icons={icons}
+          morphIds={morphIds}
+        />
       ))}
     </div>
   );
@@ -116,16 +127,21 @@ export function ChartShelf({
   chart,
   products,
   covers,
+  icons,
   morphIds,
 }: {
   chart: ChartKey;
   products: readonly CatalogProduct[];
   covers: ReadonlyMap<string, string | null>;
+  /** İkonlar (T-156): logo varsa logo, yoksa kapak. Verilmezse ikonlar kapaktan çizilir. */
+  icons?: ReadonlyMap<string, string | null>;
   /** İkonu ürün sayfasına dönüşecek ürünler; verilmezse hepsi. */
   morphIds?: ReadonlySet<string>;
 }) {
   const id = `chart-shelf-${chart}`;
   const cover = (product: CatalogProduct) => covers.get(product.id) ?? null;
+  const iconMap = icons ?? covers;
+  const icon = (product: CatalogProduct) => iconMap.get(product.id) ?? null;
   const morph = (product: CatalogProduct) => !morphIds || morphIds.has(product.id);
   let body: ReactNode;
   if (chart === "yeni") {
@@ -133,13 +149,18 @@ export function ChartShelf({
       <WheelStrip className={styles.tiles}>
         {products.map((product, index) => (
           <li key={product.id} style={{ "--i": Math.min(index, 6) } as CSSProperties}>
-            <ProductTile product={product} coverUrl={cover(product)} morph={morph(product)} />
+            <ProductTile
+              product={product}
+              coverUrl={cover(product)}
+              iconUrl={icon(product)}
+              morph={morph(product)}
+            />
           </li>
         ))}
       </WheelStrip>
     );
   } else if (chart === "bakilan") {
-    body = <TopChart products={products} chart={chart} covers={covers} morphIds={morphIds} />;
+    body = <TopChart products={products} chart={chart} covers={iconMap} morphIds={morphIds} />;
   } else {
     body = (
       <WheelStrip className={styles.strip}>
@@ -148,7 +169,7 @@ export function ChartShelf({
             <Link href={`/showcase/${product.slug}`} prefetch={false} className={styles.item}>
               <AppIcon
                 name={product.name}
-                coverUrl={cover(product)}
+                coverUrl={icon(product)}
                 transitionName={morph(product) ? `icon-${product.slug}` : undefined}
               />
               <span className={styles.text}>

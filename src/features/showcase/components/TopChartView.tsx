@@ -45,6 +45,7 @@ export function TopChartView({
   chart,
   category,
   covers,
+  icons,
   base = "/top",
 }: {
   base?: string;
@@ -52,7 +53,11 @@ export function TopChartView({
   chart: ChartKey;
   category?: string;
   covers: ReadonlyMap<string, string | null>;
+  /** İkonlar (T-156): logo varsa logo, yoksa kapak. Verilmezse ikonlar kapaktan çizilir. */
+  icons?: ReadonlyMap<string, string | null>;
 }) {
+  // Büyük görsel (izlenenler podyumu) kapaktır; ikon satırları logoyu tercih eder.
+  const iconMap = icons ?? covers;
   const all = rankChart(catalog.products, chart, category);
   // Yeni çıkanlar ay ay gruplanır: tarihsiz ürün gösterilmez. `rankChart` tarihsizi sona atıp
   // CHART_SIZE'a kestiği için eleme tarihi dolu ürünlerden yer kapmaz (sayfalama yok).
@@ -74,22 +79,22 @@ export function TopChartView({
       {ranked.length > 0 ? (
         chart === "begenilen" ? (
           <>
-            <LikedPodium products={ranked.slice(0, 3)} covers={covers} />
+            <LikedPodium products={ranked.slice(0, 3)} covers={iconMap} />
             {ranked.length > 3 ? (
-              <TopChart products={ranked.slice(3)} chart={chart} covers={covers} offset={3} />
+              <TopChart products={ranked.slice(3)} chart={chart} covers={iconMap} offset={3} />
             ) : null}
           </>
         ) : chart === "bakilan" ? (
           <>
             <ViewedPodium products={ranked.slice(0, 5)} covers={covers} />
             {ranked.length > 5 ? (
-              <TopChart products={ranked.slice(5, 11)} chart={chart} covers={covers} offset={5} />
+              <TopChart products={ranked.slice(5, 11)} chart={chart} covers={iconMap} offset={5} />
             ) : null}
           </>
         ) : chart === "yeni" ? (
-          <NewReleasesTimeline products={ranked} covers={covers} />
+          <NewReleasesTimeline products={ranked} covers={iconMap} />
         ) : (
-          <TopChart products={ranked} chart={chart} covers={covers} />
+          <TopChart products={ranked} chart={chart} covers={iconMap} />
         )
       ) : (
         <div className={styles.empty} role="status">
@@ -122,7 +127,7 @@ export function TopChartView({
           <TopChart
             products={favorites}
             chart="secilen"
-            covers={covers}
+            covers={iconMap}
             morphIds={new Set(favorites.filter((p) => !likedIds.has(p.id)).map((p) => p.id))}
           />
           <ScrollToHash id={FAVORITES_SECTION_ID} />
