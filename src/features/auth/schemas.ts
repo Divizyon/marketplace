@@ -39,5 +39,21 @@ export function safeRedirectPath(value: unknown): string {
   }
   // Giriş sayfasının kendisine dönmek döngü olur.
   if (/^\/login(?:[/?#]|$)/.test(value)) return AFTER_SIGN_IN_PATH;
-  return value;
+  return keepOnlyValidAfterAction(value);
+}
+
+/**
+ * `?sonra=kaydet|begen` girişten dönünce ürün sayfasının bekleyen işlemidir (T-162). Yalnız
+ * `/showcase/<slug>` yolunda ve tek, bilinen değerle geçer; aksi halde `sonra` silinir, yol kalır.
+ */
+function keepOnlyValidAfterAction(value: string): string {
+  const url = new URL(value, "http://local");
+  if (!url.searchParams.has("sonra")) return value;
+  const only_sonra = [...url.searchParams.keys()].every((k) => k === "sonra");
+  const actions = url.searchParams.getAll("sonra");
+  const valid_path = /^\/showcase\/[^/]+$/.test(url.pathname);
+  if (valid_path && only_sonra && actions.length === 1 && /^(kaydet|begen)$/.test(actions[0]!))
+    return value;
+  url.searchParams.delete("sonra");
+  return url.pathname + url.search + url.hash;
 }

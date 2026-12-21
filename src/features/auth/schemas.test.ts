@@ -57,6 +57,36 @@ describe("safeRedirectPath", () => {
     expect(safeRedirectPath("/loginx")).toBe("/loginx");
   });
 
+  it("ürün sayfasında sonra=kaydet|begen değerlerini geçirir", () => {
+    expect(safeRedirectPath("/showcase/urun?sonra=kaydet")).toBe("/showcase/urun?sonra=kaydet");
+    expect(safeRedirectPath("/showcase/urun?sonra=begen")).toBe("/showcase/urun?sonra=begen");
+  });
+
+  it("geçersiz sonra değerini parametresiz yola çevirir", () => {
+    expect(safeRedirectPath("/showcase/urun?sonra=sil")).toBe("/showcase/urun");
+    expect(safeRedirectPath("/showcase/urun?sonra=")).toBe("/showcase/urun");
+    expect(safeRedirectPath("/showcase/urun?sonra=kaydet&sonra=begen")).toBe("/showcase/urun");
+    expect(safeRedirectPath("/showcase/urun?sonra=KAYDET")).toBe("/showcase/urun");
+  });
+
+  it("ürün sayfası dışında sonra parametresini siler", () => {
+    expect(safeRedirectPath("/products?sonra=kaydet")).toBe("/products");
+    expect(safeRedirectPath("/showcase?sonra=kaydet")).toBe("/showcase");
+    expect(safeRedirectPath("/showcase/urun/yorum?sonra=begen")).toBe("/showcase/urun/yorum");
+  });
+
+  it("sonra yanında başka sorgu parametresi varsa yalnız sonra silinir", () => {
+    expect(safeRedirectPath("/showcase/urun?yorum=1&sonra=kaydet")).toBe("/showcase/urun?yorum=1");
+  });
+
+  it("sonra için kaçış karakterleri ve döngü yine reddedilir", () => {
+    expect(safeRedirectPath("/showcase/urun?sonra=kaydet\n")).toBe("/products");
+    expect(safeRedirectPath("/showcase/urun?sonra=kay det")).toBe("/products");
+    expect(safeRedirectPath("/\t/showcase/urun?sonra=kaydet")).toBe("/products");
+    expect(safeRedirectPath("//kotu.site/showcase/urun?sonra=kaydet")).toBe("/products");
+    expect(safeRedirectPath("/login?next=%2Fshowcase%2Furun%3Fsonra%3Dkaydet")).toBe("/products");
+  });
+
   it("next yoksa Ürünlerim'e gider", () => {
     expect(safeRedirectPath(undefined)).toBe("/products");
     expect(safeRedirectPath(null)).toBe("/products");
