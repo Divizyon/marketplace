@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useSyncExternalStore, type CSSProperties } from "react";
 import { AppIcon } from "@/shared/product-card/AppIcon";
+import { WheelStrip } from "@/shared/ui/WheelStrip";
 import { usePersonalList, type PersonalList, type PersonalProduct } from "../personal-store";
 import styles from "./PersonalShelves.module.css";
 
@@ -30,13 +31,13 @@ function Shelf({ list, items }: { list: PersonalList; items: readonly PersonalPr
       <h2 id={id} className={styles.title}>
         {TITLES[list]}
       </h2>
-      <ul className={styles.strip}>
+      <WheelStrip className={styles.strip}>
         {items.map((product, index) => (
           <li key={product.slug} style={{ "--i": Math.min(index, 6) } as CSSProperties}>
             <Item product={product} />
           </li>
         ))}
-      </ul>
+      </WheelStrip>
     </section>
   );
 }

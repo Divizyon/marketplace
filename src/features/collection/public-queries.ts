@@ -6,6 +6,7 @@ import { MATURITY_LABELS, type Maturity } from "@/shared/product-status";
 import { fail, ok, type Result } from "@/shared/result";
 import { read_color_theme } from "./color-theme";
 import { sign_collection_covers } from "./cover-upload";
+import { product_covers } from "./discovery-queries";
 import type { CollectionSummaryData } from "./components/CollectionSummary";
 import { parse_collection_query, parse_search, type RawParams } from "./public-filters";
 import {
@@ -59,7 +60,8 @@ export const get_public_collection = cache(
     // Görünüm yalnız yayındaki koleksiyonu döndürür; kapağını ziyaretçi okuyabilir.
     const cover_url = data.cover_path
       ? ((await sign_collection_covers(supabase, [data.cover_path])).get(data.cover_path) ?? null)
-      : null;
+      : // Yüklenmiş kapak yoksa kartlardaki gibi en çok beğenilen ürünün görseli.
+        ((await product_covers(supabase, [data.id])).get(data.id) ?? null);
     return ok({
       id: data.id,
       slug: data.slug,

@@ -1,6 +1,7 @@
 import type { Result } from "@/shared/result";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
 import { RareText } from "@/shared/ui/RareText";
+import { WheelStrip } from "@/shared/ui/WheelStrip";
 import { buttonClass } from "@/shared/ui/Button";
 import layout from "@/shared/ui/layout.module.css";
 import { SafeLink as Link } from "../safe-navigation";
@@ -129,13 +130,13 @@ export function ProductGridView({
   return (
     <div className={styles.root}>
       {tiles.length > 0 ? (
-        <ul className={styles.tiles} aria-label="Öne çıkan ürünler">
+        <WheelStrip className={styles.tiles} aria-label="Öne çıkan ürünler">
           {tiles.map((product, index) => (
             <li key={product.id} style={{ "--i": index } as CSSProperties}>
               <ProductTile product={product} coverUrl={cover(product.id)} morph={morph} />
             </li>
           ))}
-        </ul>
+        </WheelStrip>
       ) : null}
       <CategoryRows
         products={rows}

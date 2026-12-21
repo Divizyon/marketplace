@@ -1,12 +1,45 @@
-import { ChevronDown } from "lucide-react";
+import {
+  ChevronDown,
+  CircleHelp,
+  CirclePause,
+  FlaskConical,
+  Layers,
+  Presentation,
+  Rocket,
+  type LucideIcon,
+} from "lucide-react";
 import Link from "next/link";
 import type { CSSProperties } from "react";
 import type { Result } from "@/shared/result";
+import { CategoryGlyph, toneOf } from "@/shared/ui/CategoryGlyph";
+import tone from "@/shared/ui/tone.module.css";
 import type { CatalogStats, StatRow } from "../catalog";
 import type { MissingRow } from "../missing-info";
 import styles from "./StatsView.module.css";
 
 const number = new Intl.NumberFormat("tr-TR");
+
+const MATURITY_ICONS: Record<string, LucideIcon> = {
+  Demo: Presentation,
+  Beta: FlaskConical,
+  Yayında: Rocket,
+  Durduruldu: CirclePause,
+  Belirtilmemiş: CircleHelp,
+};
+
+/** Çubuk satırının başındaki küçük ikon: kategori/birim kategori ikonuyla, olgunluk kendi ikonuyla. */
+type Glyph = "category" | "maturity";
+
+function RowGlyph({ glyph, label, group }: { glyph: Glyph; label: string; group?: boolean }) {
+  const icon = group ? Layers : glyph === "maturity" ? MATURITY_ICONS[label] : undefined;
+  if (!icon) return glyph === "category" && !group ? <CategoryGlyph label={label} /> : null;
+  const Icon = icon;
+  return (
+    <span aria-hidden data-tone={toneOf(label)} className={`${tone.tone} ${tone.glyph}`}>
+      <Icon className={tone.glyph_icon} strokeWidth={2.2} />
+    </span>
+  );
+}
 
 /**
  * Açılışta sıfırdan sayan sayı. Değer sunucuda yazılıdır; sayma yalnız CSS'tedir (`@property`),
@@ -103,11 +136,24 @@ function PeriodChart({ periods }: { periods: CatalogStats["periods"] }) {
 }
 
 /** Bir çubuk satırı: href varsa vitrini süzen bağlantı, yoksa düz satır. */
-function BarRow({ row, index, max }: { row: StatRow; index: number; max: number }) {
+function BarRow({
+  row,
+  index,
+  max,
+  glyph,
+}: {
+  row: StatRow;
+  index: number;
+  max: number;
+  glyph?: Glyph;
+}) {
   const style = { "--i": Math.min(index, 10), "--w": row.count / max } as CSSProperties;
   const content = (
     <>
-      <span className={styles.bar_label}>{row.label}</span>
+      <span className={styles.bar_label}>
+        {glyph ? <RowGlyph glyph={glyph} label={row.label} /> : null}
+        <span className={styles.bar_name}>{row.label}</span>
+      </span>
       <span className={styles.bar_track}>
         <span
           className={styles.bar}
@@ -139,10 +185,12 @@ function BarList({
   caption,
   head,
   rows,
+  glyph,
 }: {
   caption: string;
   head: [string, string];
   rows: readonly StatRow[];
+  glyph?: Glyph;
 }) {
   const max = Math.max(1, ...rows.flatMap((r) => r.group ?? [r]).map((r) => r.count));
   return (
@@ -155,7 +203,8 @@ function BarList({
               <details className={styles.bar_group}>
                 <summary className={`${styles.bar_row} ${styles.bar_summary}`} tabIndex={-1}>
                   <span className={styles.bar_label}>
-                    {row.label}
+                    {glyph ? <RowGlyph glyph={glyph} label={row.label} group /> : null}
+                    <span className={styles.bar_name}>{row.label}</span>
                     <ChevronDown className={styles.bar_chevron} size={14} aria-hidden />
                   </span>
                   <span className={styles.bar_track} />
@@ -164,13 +213,13 @@ function BarList({
                 <ul className={`${styles.bars} ${styles.bars_nested}`}>
                   {row.group.map((child, i) => (
                     <li key={child.href ?? child.label}>
-                      <BarRow row={child} index={i} max={max} />
+                      <BarRow row={child} index={i} max={max} glyph={glyph} />
                     </li>
                   ))}
                 </ul>
               </details>
             ) : (
-              <BarRow row={row} index={index} max={max} />
+              <BarRow row={row} index={index} max={max} glyph={glyph} />
             )}
           </li>
         ))}
@@ -286,6 +335,7 @@ export function StatsView({
             caption="Kategoriye göre ürün sayısı"
             head={["Kategori", "Ürün"]}
             rows={stats.categories}
+            glyph="category"
           />
         </section>
 
@@ -298,6 +348,7 @@ export function StatsView({
               caption="Olgunluğa göre ürün sayısı"
               head={["Olgunluk", "Ürün"]}
               rows={stats.maturity}
+              glyph="maturity"
             />
           </section>
 
@@ -309,6 +360,7 @@ export function StatsView({
               caption="Birime göre ürün sayısı"
               head={["Birim", "Ürün"]}
               rows={stats.units}
+              glyph="category"
             />
           </section>
         </div>

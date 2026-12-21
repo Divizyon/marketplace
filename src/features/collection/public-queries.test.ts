@@ -85,7 +85,11 @@ describe("get_public_collection", () => {
       ok: true,
       data: { id: ID, title: "AI", color_theme: "dark", allow_embed: false },
     });
-    expect(fake.calls.map(({ target }) => target)).toEqual(["public_collections.select"]);
+    // Kapak yüklenmemişse kapak ürünü için üyelik de okunur.
+    expect(fake.calls.map(({ target }) => target)).toEqual([
+      "public_collections.select",
+      "public_collection_products.select",
+    ]);
     expect(fake.calls[0].filters).toContainEqual(["eq", "slug", "ai"]);
   });
 

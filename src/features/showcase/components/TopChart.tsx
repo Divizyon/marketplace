@@ -33,17 +33,21 @@ export function TopChart({
   chart,
   covers,
   morphIds,
+  offset = 0,
 }: {
   products: readonly CatalogProduct[];
   chart: ChartKey;
   covers: ReadonlyMap<string, string | null>;
   morphIds?: ReadonlySet<string>;
+  /** Vitrin podyumu ilk ürünleri aldıysa sıra numarası bu kadar ileriden başlar. */
+  offset?: number;
 }) {
   const half = Math.ceil(products.length / 2);
   return (
     <ol role="list" className={styles.list} style={{ "--rows": half } as CSSProperties}>
       {products.map((product, index) => {
         const info = detail(product, chart);
+        const place = index + offset + 1;
         return (
           <li
             key={product.id}
@@ -53,10 +57,10 @@ export function TopChart({
             <Link
               href={`/showcase/${product.slug}`}
               className={styles.row}
-              aria-label={`${index + 1}. ${product.name} ürününü incele`}
+              aria-label={`${place}. ${product.name} ürününü incele`}
             >
-              <span className={styles.rank} data-top={index < 3 ? "" : undefined} aria-hidden>
-                {index + 1}
+              <span className={styles.rank} data-top={place <= 3 ? "" : undefined} aria-hidden>
+                {place}
               </span>
               <AppIcon
                 name={product.name}

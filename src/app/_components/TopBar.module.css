@@ -12,19 +12,21 @@
     padding: var(--space-4) var(--page-x) 0;
     background: var(--color-bg);
   }
+  /* Arama ortada, ana eylem sağda: yan sütunlar eşit olduğundan arama içeriğin ortasına oturur. */
   .inner {
-    display: flex;
+    display: grid;
+    grid-template-columns: minmax(10rem, 1fr) minmax(0, 440px) minmax(10rem, 1fr);
     align-items: center;
-    justify-content: space-between;
     gap: var(--space-4);
     max-width: var(--page-max);
     margin: 0 auto;
   }
   .search {
-    flex: 0 1 440px;
+    grid-column: 2;
     min-width: 0;
   }
   .cta {
-    flex: none;
+    grid-column: 3;
+    justify-self: end;
   }
 }

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { buttonClass } from "@/shared/ui/Button";
 import { CHARTS, type Catalog, type ChartKey, rankChart } from "../catalog";
+import { LikedPodium } from "./LikedPodium";
 import { TopChart } from "./TopChart";
 import { chartHref } from "../top-chart-href";
 import { TopChartControls } from "./TopChartControls";
@@ -59,7 +60,16 @@ export function TopChartView({
         base={base}
       />
       {ranked.length > 0 ? (
-        <TopChart products={ranked} chart={chart} covers={covers} />
+        chart === "begenilen" ? (
+          <>
+            <LikedPodium products={ranked.slice(0, 3)} covers={covers} />
+            {ranked.length > 3 ? (
+              <TopChart products={ranked.slice(3)} chart={chart} covers={covers} offset={3} />
+            ) : null}
+          </>
+        ) : (
+          <TopChart products={ranked} chart={chart} covers={covers} />
+        )
       ) : (
         <div className={styles.empty} role="status">
           <strong>Bu listede henüz ürün yok</strong>

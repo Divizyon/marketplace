@@ -120,7 +120,7 @@ const MEMBER_ROW_LIMIT = 5000;
  * beğenilenin görseli; beğeni eşitse en çok görüntülenen, o da eşitse koleksiyondaki ilk ürün.
  * Okunamazsa harita boş kalır, kart eskisi gibi renk zemininde çizilir.
  */
-async function product_covers(
+export async function product_covers(
   supabase: Supabase,
   collection_ids: readonly string[],
 ): Promise<Map<string, string>> {
