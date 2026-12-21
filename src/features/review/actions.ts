@@ -186,6 +186,9 @@ export async function set_product_past_period(
   });
 
   if (error?.code === "42501") return { error: "Geçmiş dönem işaretini değiştirme yetkiniz yok." };
+  if (error?.code === "22023" && error.hint === "current_period_past") {
+    return { error: PERIOD_MESSAGES.current_period_past };
+  }
   if (error) {
     console.error("[review] geçmiş dönem işareti:", error.message);
     return { error: "Geçmiş dönem işareti kaydedilemedi. Lütfen tekrar deneyin." };
@@ -242,6 +245,9 @@ export async function set_product_period(
 
   if (error?.code === "42501") return { error: PERIOD_MESSAGES.no_access };
   if (error?.code === "23503") return { error: PERIOD_MESSAGES.period_gone };
+  if (error?.code === "22023" && error.hint === "current_period_past") {
+    return { error: PERIOD_MESSAGES.current_period_past };
+  }
   if (error) {
     console.error("[review] dönem ataması:", error.message);
     return { error: PERIOD_MESSAGES.failed };

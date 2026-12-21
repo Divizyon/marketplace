@@ -120,6 +120,9 @@ export async function createPastProductAction(
     p_team_id: parsed.data.team_id,
   });
 
+  if (create_error?.code === "22023" && create_error.hint === "current_period_past") {
+    return { values: parsed.data, error: PERIOD_MESSAGES.current_period_past };
+  }
   if (create_error?.code === "42501") {
     return { values: parsed.data, error: mapE6PermissionError(create_error.hint) };
   }
@@ -239,6 +242,9 @@ export async function updatePastProductAction(
     p_team_id: parsed.data.team_id,
   });
 
+  if (error?.code === "22023" && error.hint === "current_period_past") {
+    return { values: parsed.data, error: PERIOD_MESSAGES.current_period_past };
+  }
   if (error?.code === "42501") {
     return { values: parsed.data, error: mapE6PermissionError(error.hint) };
   }

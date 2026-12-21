@@ -201,6 +201,21 @@ describe("fillProductMissingInfoAction", () => {
     expect(updateTag).not.toHaveBeenCalled();
   });
 
+  it("güncel dönem kuralı toplu atamayı durdurursa ortak hata mesajı gösterilir", async () => {
+    rpc.mockResolvedValueOnce({
+      data: null,
+      error: { code: "22023", hint: "current_period_past", message: "dönem kuralı" },
+    });
+
+    expect(
+      await fillProductMissingInfoAction({ product_ids: [PRODUCT_1], period_id: PERIOD_ID }),
+    ).toEqual({
+      ok: false,
+      error: "Güncel dönemdeki ürün geçmiş dönem ürünü olarak işaretlenemez",
+    });
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
+
   it("22023 'en az bir alan' mesajı ekip hatasıyla karışmaz", async () => {
     rpc.mockResolvedValueOnce({
       data: null,

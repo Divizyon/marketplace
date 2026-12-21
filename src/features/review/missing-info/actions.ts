@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { requireProgramTeam } from "@/lib/auth/permissions";
 import { createClient } from "@/lib/supabase/server";
 import { expireShowcaseDictionaries, expireShowcaseProducts } from "@/shared/cache/tags";
+import { PERIOD_MESSAGES } from "../product_period/messages";
 import { fillProductMissingInfoRpc } from "./rpc";
 import { parseFillMissingInfoInput } from "./schemas";
 import {
@@ -27,6 +28,7 @@ function mapRpcError(error: PostgrestError): string {
   if (error.code === "23503") return PERIOD_NOT_FOUND_ERROR;
 
   if (error.code === "22023") {
+    if (error.hint === "current_period_past") return PERIOD_MESSAGES.current_period_past;
     const message = error.message.toLowerCase();
     // "en az bir alan gerekli: ekip, sprint, …" metni "ekip" de içerdiği için önce bakılır.
     if (message.includes("alan")) return AT_LEAST_ONE_FIELD_ERROR;
