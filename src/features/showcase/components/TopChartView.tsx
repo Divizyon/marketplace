@@ -75,7 +75,7 @@ export function TopChartView({
         ) : chart === "yeni" ? (
           <NewReleasesTimeline products={ranked} covers={covers} />
         ) : (
-          <TopChart products={ranked} chart={chart} covers={covers} />
+          <TopChart products={ranked} chart={chart} covers={covers} compact_views_from={6} />
         )
       ) : (
         <div className={styles.empty} role="status">

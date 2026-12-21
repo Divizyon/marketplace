@@ -11,6 +11,9 @@ vi.mock("@/shared/units/server", () => ({
 }));
 vi.mock("../likes", () => ({ listLikeCounts: vi.fn() }));
 
+vi.mock("./TopChartControls", () => ({ TopChartControls: () => null }));
+
+const { TopChartView } = await import("./TopChartView");
 const { ChartShelf } = await import("./ChartShelves");
 type CatalogProduct = import("../catalog").CatalogProduct;
 
@@ -42,6 +45,33 @@ function shelf(chart: Parameters<typeof ChartShelf>[0]["chart"]) {
   render(<ChartShelf chart={chart} products={products} covers={covers} />);
   return screen.getByRole("region");
 }
+
+describe("TopChartView", () => {
+  it("bakılanlarda ilk beşi korur, altıncı sıradan itibaren göz ikonuyla görüntülenme gösterir", () => {
+    const items = Array.from({ length: 7 }, (_, i) => ({
+      ...product(`Test${i}`),
+      views30d: 1233 + i,
+      likes: 9,
+    }));
+    render(
+      <TopChartView
+        chart="bakilan"
+        catalog={{ products: items, categories: [], periods: [] }}
+        covers={covers}
+      />,
+    );
+
+    expect(screen.getAllByText(/^Son 30 günde /)).toHaveLength(5);
+    const sixth = screen.getByRole("link", { name: "6. Test1 ürününü incele" });
+    expect(sixth).toHaveAttribute("href", "/showcase/test1");
+    expect(within(sixth).getByText("Web")).toBeInTheDocument();
+    expect(within(sixth).getByText("İncele")).toBeInTheDocument();
+    const metric = within(sixth).getByText("1.234 görüntülenme");
+    expect(metric.querySelector("svg.lucide-eye")).toHaveAttribute("aria-hidden", "true");
+    expect(screen.getByText("1.233 görüntülenme")).toBeInTheDocument();
+    expect(screen.queryByText(/9 beğeni/)).not.toBeInTheDocument();
+  });
+});
 
 describe("ChartShelf", () => {
   it("başlık bağlantısı listeye gider", () => {

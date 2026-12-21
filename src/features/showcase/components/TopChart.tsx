@@ -1,4 +1,4 @@
-import { ThumbsUp } from "lucide-react";
+import { Eye, ThumbsUp } from "lucide-react";
 import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
 import { AppIcon } from "@/shared/product-card/AppIcon";
@@ -7,7 +7,15 @@ import type { CatalogProduct, ChartKey } from "../catalog";
 import styles from "./TopChart.module.css";
 
 /** Satırın ikinci bilgisi: listenin neye göre sıralandığı. */
-function detail(product: CatalogProduct, chart: ChartKey): ReactNode {
+function detail(product: CatalogProduct, chart: ChartKey, compact_views: boolean): ReactNode {
+  if (chart === "bakilan" && compact_views) {
+    return (
+      <>
+        <Eye size={12} strokeWidth={2.4} className={styles.detail_icon} aria-hidden />
+        {product.views30d.toLocaleString("tr-TR")} görüntülenme
+      </>
+    );
+  }
   if (chart === "begenilen") {
     return (
       <>
@@ -34,6 +42,7 @@ export function TopChart({
   covers,
   morphIds,
   offset = 0,
+  compact_views_from = Infinity,
 }: {
   products: readonly CatalogProduct[];
   chart: ChartKey;
@@ -41,13 +50,14 @@ export function TopChart({
   morphIds?: ReadonlySet<string>;
   /** Vitrin podyumu ilk ürünleri aldıysa sıra numarası bu kadar ileriden başlar. */
   offset?: number;
+  compact_views_from?: number;
 }) {
   const half = Math.ceil(products.length / 2);
   return (
     <ol role="list" className={styles.list} style={{ "--rows": half } as CSSProperties}>
       {products.map((product, index) => {
-        const info = detail(product, chart);
         const place = index + offset + 1;
+        const info = detail(product, chart, place >= compact_views_from);
         return (
           <li
             key={product.id}
