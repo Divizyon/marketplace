@@ -1,15 +1,16 @@
 .podium {
+  --podium-gap: var(--space-5);
   display: grid;
   grid-auto-flow: column;
-  grid-auto-columns: max(176px, calc((100% - 4 * var(--space-3)) / 5));
+  grid-auto-columns: max(160px, calc((100% - 4 * var(--podium-gap)) / 5));
   scroll-padding-inline: var(--space-2);
-  gap: var(--space-3);
+  gap: var(--podium-gap);
   overflow-x: auto;
   overflow-y: hidden;
   scroll-snap-type: x mandatory;
   scrollbar-width: thin;
   margin: 0 0 var(--space-6);
-  padding: var(--space-2);
+  padding: var(--space-2) var(--space-4) var(--space-2) var(--space-2);
   list-style: none;
 }
 
@@ -21,7 +22,7 @@
 .card {
   position: relative;
   display: block;
-  padding-left: 36%;
+  padding-left: 41%;
   color: var(--color-text);
   text-decoration: none;
   border-radius: var(--radius-sm);
@@ -29,16 +30,16 @@
 
 .rank {
   position: absolute;
-  top: 9cqi;
+  top: -3cqi;
   left: -25%;
   width: 100%;
   overflow: clip;
   display: grid;
   justify-content: center;
-  font-size: 118cqi;
+  font-size: 98cqi;
   font-weight: 800;
   line-height: 1;
-  transform: scaleX(0.76);
+  transform: scaleX(0.72);
   color: transparent;
   -webkit-text-stroke: 3px color-mix(in srgb, var(--color-text-muted) 68%, transparent);
 }
@@ -50,7 +51,7 @@
 .poster {
   display: block;
   position: relative;
-  aspect-ratio: 3 / 5;
+  aspect-ratio: 3 / 4;
   border-radius: var(--radius);
   overflow: hidden;
 }
@@ -84,7 +85,6 @@
   font-weight: 700;
 }
 
-.name,
 .badge {
   display: -webkit-box;
   -webkit-box-orient: vertical;
@@ -94,8 +94,12 @@
 }
 
 .name {
-  margin-top: var(--space-5);
-  font-size: var(--text-small);
+  display: block;
+  min-height: 2lh;
+  margin-top: var(--space-3);
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+  font-size: clamp(var(--text-small), 8cqi, var(--text-body));
   font-weight: 800;
   line-height: 1.3;
 }
@@ -105,38 +109,20 @@
   align-items: center;
   gap: var(--space-1);
   margin-top: var(--space-1);
+  margin-right: calc(-1 * var(--space-4));
   color: var(--color-text-muted);
   font-size: var(--text-caption);
   font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .views svg {
   flex: none;
 }
 
-@container (min-width: 180px) {
-  .card {
-    padding-left: 32%;
-  }
-
-  .poster {
-    aspect-ratio: 4 / 9;
-  }
-
-  .rank {
-    top: 8cqi;
-    font-size: 168cqi;
-    transform: scaleX(0.52);
-    -webkit-text-stroke-width: 4px;
-  }
-
-  .name {
-    font-size: var(--text-h3);
-  }
-
-  .views {
-    font-size: var(--text-small);
+@media (max-width: 680px) {
+  .podium {
+    grid-auto-columns: 192px;
   }
 }
 
