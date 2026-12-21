@@ -29,6 +29,9 @@ export function ReviewPreview({
 }) {
   const { product, content, state, revision } = preview;
   const hasVisibleImages = preview.images.some(({ url }) => Boolean(url));
+  // İkon: logo varsa logo, yoksa kapak (T-156). Logo galeride çizilmez.
+  const urlOf = (kind: string) => preview.images.find((image) => image.kind === kind)?.url ?? null;
+  const iconUrl = urlOf("logo") ?? urlOf("cover");
 
   return (
     <div className={ui.stack_loose}>
@@ -37,7 +40,9 @@ export function ReviewPreview({
           <ChevronLeft size={18} strokeWidth={2.4} aria-hidden />
           İnceleme kuyruğuna dön
         </Link>
-        <h1 className={styles.title}>İnceleme önizlemesi{product.name ? `: ${product.name}` : null}</h1>
+        <h1 className={styles.title}>
+          İnceleme önizlemesi{product.name ? `: ${product.name}` : null}
+        </h1>
         <p className={styles.lead}>
           {state.kind === "revision" ? "Yayındaki ürünün güncellemesi" : "İlk yayın başvurusu"} ·{" "}
           {PRODUCT_STATUS_LABELS[product.status]}
@@ -55,7 +60,9 @@ export function ReviewPreview({
       <div className={styles.layout}>
         <div className={ui.stack_loose}>
           <section aria-labelledby="preview-card-heading" className={ui.stack}>
-            <h2 id="preview-card-heading" className={styles.section_title}>Vitrin kartı</h2>
+            <h2 id="preview-card-heading" className={styles.section_title}>
+              Vitrin kartı
+            </h2>
             {/* Vitrinde kart bir bağlantıdır; önizlemede bağlantısız kapsayıcı kullanılır. */}
             <div className={styles.card_frame}>
               <ProductCard
@@ -70,35 +77,40 @@ export function ReviewPreview({
           </section>
 
           <section aria-labelledby="preview-detail-heading" className={ui.stack}>
-            <h2 id="preview-detail-heading" className={styles.section_title}>Ziyaretçinin göreceği sayfa</h2>
+            <h2 id="preview-detail-heading" className={styles.section_title}>
+              Ziyaretçinin göreceği sayfa
+            </h2>
             {/* Ürün ekibi (members) verilmez: ekip adlarının ziyaretçiye görünürlüğü açık konu
                 (Profil görünürlük izni, AGENTS.md · Açık konular). */}
             <div className={styles.page_frame}>
               <ProductDetail
-              product={{
-                name: content.name ?? "",
-                summary: content.summary ?? "",
-                description: content.description ?? "",
-                category: content.category ?? "",
-                maturity: product.maturity,
-                updatedAt: product.updated_at,
-                isArchived: product.status === "archived",
-              }}
-              images={preview.images.map((image) => ({ id: image.id, url: image.url }))}
-              links={preview.links.map((link) => ({
-                link_type: link.link_type,
-                label: link.label,
-                title: link.title,
-                url: link.url,
-              }))}
-              video_url={content.video_url}
-              support_email={content.support_email}
-              platform_labels={content.platform_labels}
-              source_label={content.source_label}
-              sprint_name={content.sprint_name}
-              partner_name={content.partner_name}
-              technology_labels={content.technology_labels}
-              highlightedFields={preview.changed_fields}
+                product={{
+                  name: content.name ?? "",
+                  summary: content.summary ?? "",
+                  description: content.description ?? "",
+                  category: content.category ?? "",
+                  maturity: product.maturity,
+                  updatedAt: product.updated_at,
+                  isArchived: product.status === "archived",
+                }}
+                icon_url={iconUrl}
+                images={preview.images
+                  .filter((image) => image.kind !== "logo")
+                  .map((image) => ({ id: image.id, url: image.url }))}
+                links={preview.links.map((link) => ({
+                  link_type: link.link_type,
+                  label: link.label,
+                  title: link.title,
+                  url: link.url,
+                }))}
+                video_url={content.video_url}
+                support_email={content.support_email}
+                platform_labels={content.platform_labels}
+                source_label={content.source_label}
+                sprint_name={content.sprint_name}
+                partner_name={content.partner_name}
+                technology_labels={content.technology_labels}
+                highlightedFields={preview.changed_fields}
               />
             </div>
           </section>
@@ -107,20 +119,20 @@ export function ReviewPreview({
         <div className={styles.aside}>
           {settings}
           <ReviewSidePanel
-          state={state}
-          links={preview.links}
-          changedFields={preview.changed_fields}
-          notOnPage={fieldsNotOnPage({
-            platform_labels: content.platform_labels,
-            source_label: content.source_label,
-            sprint_name: content.sprint_name,
-            partner_name: content.partner_name,
-            technology_labels: content.technology_labels,
-            // ProductDetail yalnızca URL'si olan görselleri çizer.
-            has_visible_images: hasVisibleImages,
-          })}
-          hasPartiallyVisibleImages={hasVisibleImages && preview.images.some(({ url }) => !url)}
-          checklist={preview.checklist}
+            state={state}
+            links={preview.links}
+            changedFields={preview.changed_fields}
+            notOnPage={fieldsNotOnPage({
+              platform_labels: content.platform_labels,
+              source_label: content.source_label,
+              sprint_name: content.sprint_name,
+              partner_name: content.partner_name,
+              technology_labels: content.technology_labels,
+              // ProductDetail yalnızca URL'si olan görselleri çizer.
+              has_visible_images: hasVisibleImages,
+            })}
+            hasPartiallyVisibleImages={hasVisibleImages && preview.images.some(({ url }) => !url)}
+            checklist={preview.checklist}
           />
         </div>
       </div>

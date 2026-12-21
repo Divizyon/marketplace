@@ -52,7 +52,7 @@ describe("parseRevisionImages", () => {
     ["nesne", {}],
     ["fazla alan (id, url)", [{ ...cover(), url: "https://x" }]],
     ["eksik alan", [{ storage_key: key(1), kind: "cover" }]],
-    ["bilinmeyen tür", [{ storage_key: key(1), kind: "logo", position: 0 }]],
+    ["bilinmeyen tür", [{ storage_key: key(1), kind: "icon", position: 0 }]],
     ["kapak sırası 0 değil", [{ ...cover(), position: 1 }]],
     ["ondalık sıra", [shot(2, 1.5)]],
     ["negatif sıra", [shot(2, -1)]],
@@ -158,5 +158,36 @@ describe("parseRevisionGalleryOrder", () => {
     expect(parseRevisionGalleryOrder([key(2), key(2)], PRODUCT_ID)).toBeNull();
     expect(parseRevisionGalleryOrder([key(2, "webp", OTHER_ID)], PRODUCT_ID)).toBeNull();
     expect(parseRevisionGalleryOrder("x", PRODUCT_ID)).toBeNull();
+  });
+});
+
+describe("ürün logosu (T-156)", () => {
+  const logo = (n = 30): RevisionImage => ({ storage_key: key(n), kind: "logo", position: 0 });
+  const full = [cover(), ...Array.from({ length: 8 }, (_, i) => shot(i + 2, i + 1))];
+
+  it("logo isteğe bağlıdır, 9 görsel sınırına sayılmaz", () => {
+    expect(parseRevisionImages([...full, logo()], PRODUCT_ID)).toEqual([...full, logo()]);
+    expect(parseRevisionImages([logo(), logo(31)], PRODUCT_ID)).toBeNull();
+    expect(parseRevisionImages([{ ...logo(), position: 1 }], PRODUCT_ID)).toBeNull();
+    expect(parseRevisionImages([...full, shot(20, 9), logo()], PRODUCT_ID)).toBeNull();
+  });
+
+  it("logo eklenir, ikinci logo reddedilir; sıra ve çıkarma logoyu korur", () => {
+    expect(addRevisionImage([cover()], "logo", key(30))).toEqual({
+      ok: true,
+      images: [cover(), logo()],
+    });
+    expect(addRevisionImage([logo()], "logo", key(31))).toEqual({
+      ok: false,
+      error: IMAGE_MESSAGES.logoExists,
+    });
+    const list = [cover(), shot(2, 1), shot(3, 2), logo()];
+    expect(reorderRevisionGallery(list, [key(3), key(2)])).toEqual([
+      cover(),
+      shot(3, 1),
+      shot(2, 2),
+      logo(),
+    ]);
+    expect(removeRevisionImage(list, key(2))).toEqual([cover(), shot(3, 1), logo()]);
   });
 });

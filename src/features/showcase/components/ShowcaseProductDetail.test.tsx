@@ -15,6 +15,7 @@ vi.mock("../queries", () => {
     getPublicProductTeam: async () => null,
     getPublicSprintName: async () => null,
     listPublicCoverUrls: async () => ({ ok: true, data: new Map() }),
+    listPublicLogoUrls: async () => ({ ok: true, data: new Map() }),
     listPublicGallery: empty,
     listPublicProductLinks: empty,
     listPublicProductMembers: empty,

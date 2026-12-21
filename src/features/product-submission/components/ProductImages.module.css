@@ -44,6 +44,11 @@
 .thumb_failed.cover {
   aspect-ratio: var(--cover-aspect);
 }
+/* Logo kare ve küçük gösterilir (ekip logosuyla aynı ölçü). */
+.thumb.logo {
+  width: 72px;
+  aspect-ratio: 1;
+}
 .thumb_failed {
   display: flex;
   flex-direction: column;

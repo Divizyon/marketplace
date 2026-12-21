@@ -14,11 +14,12 @@ export function isRevisionStorageKey(value: unknown, productId?: string): value 
 
 /**
  * `changes.images` değerini doğrular (çalışma anı; DB `check_revision_images` aynısını yeniden
- * denetler). Taslak kuralı: en fazla 1 kapak ve 8 galeri, kapak sırası 0, dosya ve sıra tekrarsız.
+ * denetler). Taslak kuralı: en fazla 1 kapak, 8 galeri ve 1 logo (T-156); kapak ve logo sırası 0,
+ * dosya ve sıra tekrarsız. Logo 9 görsel sınırına sayılmaz.
  * Tamlık (1 kapak, 2–8 galeri) burada aranmaz: `checkImagesComplete`. Geçersizse `null`.
  */
 export function parseRevisionImages(value: unknown, productId?: string): RevisionImage[] | null {
-  if (!Array.isArray(value) || value.length > GALLERY_LIMITS.max + 1) return null;
+  if (!Array.isArray(value) || value.length > GALLERY_LIMITS.max + 2) return null;
   const images: RevisionImage[] = [];
   for (const item of value) {
     if (typeof item !== "object" || item === null || Array.isArray(item)) return null;
@@ -26,16 +27,17 @@ export function parseRevisionImages(value: unknown, productId?: string): Revisio
     if (keys.length !== 3) return null;
     const { storage_key, kind, position } = item as Record<string, unknown>;
     if (!isRevisionStorageKey(storage_key, productId)) return null;
-    if (kind !== "cover" && kind !== "gallery") return null;
+    if (kind !== "cover" && kind !== "gallery" && kind !== "logo") return null;
     if (typeof position !== "number" || !Number.isInteger(position)) return null;
     if (position < 0 || position > MAX_POSITION) return null;
-    if (kind === "cover" && position !== REVISION_COVER_POSITION) return null;
+    if (kind !== "gallery" && position !== REVISION_COVER_POSITION) return null;
     images.push({ storage_key, kind, position });
   }
   const keys = new Set(images.map((i) => i.storage_key));
   const slots = new Set(images.map((i) => `${i.kind}:${i.position}`));
   if (keys.size !== images.length || slots.size !== images.length) return null;
   const covers = images.filter((i) => i.kind === "cover").length;
-  if (covers > 1 || images.length - covers > GALLERY_LIMITS.max) return null;
+  const logos = images.filter((i) => i.kind === "logo").length;
+  if (covers > 1 || logos > 1 || images.length - covers - logos > GALLERY_LIMITS.max) return null;
   return images;
 }

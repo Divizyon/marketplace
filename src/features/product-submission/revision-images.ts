@@ -21,7 +21,7 @@ import {
   type RevisionField,
   type RevisionImage,
 } from "@/shared/revision/revision-fields";
-import { COVER_POSITION, GALLERY_LIMITS, IMAGE_MESSAGES } from "./image-rules";
+import { COVER_POSITION, GALLERY_LIMITS, IMAGE_MESSAGES, LOGO_POSITION } from "./image-rules";
 import type { ImageKind } from "./image-types";
 
 /** Ekranda düzenlenen liste: açık taslaktaki öneri, yoksa yayındaki liste. */
@@ -55,7 +55,7 @@ export function changedFieldsOf(changes: RevisionChanges): RevisionField[] {
 export type RevisionImageEdit =
   { ok: true; images: RevisionImage[] } | { ok: false; error: string };
 
-/** Listeye yeni dosya ekler: kapak yoksa kapak, galeride en sona. */
+/** Listeye yeni dosya ekler: kapak ya da logo yoksa o tür, galeride en sona. */
 export function addRevisionImage(
   images: readonly RevisionImage[],
   kind: ImageKind,
@@ -66,10 +66,14 @@ export function addRevisionImage(
   if (kind === "cover" && current.some((i) => i.kind === "cover")) {
     return { ok: false, error: IMAGE_MESSAGES.coverExists };
   }
+  if (kind === "logo" && current.some((i) => i.kind === "logo")) {
+    return { ok: false, error: IMAGE_MESSAGES.logoExists };
+  }
   if (kind === "gallery" && gallery.length >= GALLERY_LIMITS.max) {
     return { ok: false, error: IMAGE_MESSAGES.galleryFull };
   }
-  const position = kind === "cover" ? COVER_POSITION : gallery.length + 1;
+  const position =
+    kind === "cover" ? COVER_POSITION : kind === "logo" ? LOGO_POSITION : gallery.length + 1;
   return {
     ok: true,
     images: normalizeRevisionImages([...current, { storage_key: storageKey, kind, position }]),
@@ -102,6 +106,7 @@ export function reorderRevisionGallery(
   return [
     ...current.filter((i) => i.kind === "cover"),
     ...orderedKeys.map((key, index) => ({ ...byKey.get(key)!, position: index + 1 })),
+    ...current.filter((i) => i.kind === "logo"),
   ];
 }
 

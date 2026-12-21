@@ -4,6 +4,7 @@ import {
   checkCoverCrop,
   checkFileBeforeUpload,
   checkImagesComplete,
+  checkLogoCrop,
   formatMegabytes,
   IMAGE_MESSAGES,
   isLargeEnoughForCover,
@@ -122,5 +123,21 @@ describe("moveItem", () => {
   it("sınırda diziyi değiştirmez", () => {
     expect(moveItem(["a", "b"], 0, -1)).toEqual(["a", "b"]);
     expect(moveItem(["a", "b"], 1, 1)).toEqual(["a", "b"]);
+  });
+});
+
+describe("checkLogoCrop (T-156)", () => {
+  it("kare ve en az 256×256 alanı kabul eder", () => {
+    expect(checkLogoCrop({ x: 0, y: 0, width: 256, height: 256 }, FULL_HD)).toBeNull();
+    expect(checkLogoCrop({ x: 0, y: 0, width: 1080, height: 1080 }, FULL_HD)).toBeNull();
+  });
+
+  it("kare olmayan ya da küçük alanı reddeder", () => {
+    expect(checkLogoCrop({ x: 0, y: 0, width: 512, height: 256 }, FULL_HD)).toBe(
+      IMAGE_MESSAGES.logoAspect,
+    );
+    expect(checkLogoCrop({ x: 0, y: 0, width: 200, height: 200 }, FULL_HD)).toBe(
+      IMAGE_MESSAGES.logoTooSmall,
+    );
   });
 });
