@@ -193,12 +193,17 @@ function changed_draft(server_draft: ServerDraft): SaveDraftState {
 }
 
 function same_draft_values(submitted: ProductDraft, saved: ProductDraft) {
-  const { technologies, ...text } = submitted;
+  const { technologies, platforms, ...text } = submitted;
   return (
     (Object.keys(text) as (keyof typeof text)[]).every((field) => text[field] === saved[field]) &&
-    technologies.length === saved.technologies.length &&
-    technologies.every((code) => saved.technologies.includes(code))
+    same_codes(technologies, saved.technologies) &&
+    same_codes(platforms, saved.platforms)
   );
+}
+
+// Sıra önemsiz: sunucu etiketleri farklı sırayla okuyabilir.
+function same_codes(a: readonly string[], b: readonly string[]) {
+  return a.length === b.length && a.every((code) => b.includes(code));
 }
 
 /** Mevcut taslak bilgisi her yanıtta geri döner: hata sonrası tekrar kaydetmek yeni ürün açmaz. */
