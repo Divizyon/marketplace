@@ -47,7 +47,7 @@ function shelf(chart: Parameters<typeof ChartShelf>[0]["chart"]) {
 }
 
 describe("TopChartView", () => {
-  it.each([1, 4, 5])("%i ürün için yalnızca podyumu ve kapak yedeklerini çizer", (count) => {
+  it.each([1, 3, 4, 5])("%i ürün için yalnızca podyumu ve kapak yedeklerini çizer", (count) => {
     const items = Array.from({ length: count }, (_, i) => product(`Deneme${i}`));
     render(
       <TopChartView
@@ -57,6 +57,7 @@ describe("TopChartView", () => {
       />,
     );
     const podium = screen.getByRole("list");
+    expect(podium).toHaveAccessibleName(`En çok bakılan ilk ${count} ürün`);
     expect(within(podium).getAllByRole("link")).toHaveLength(count);
     expect(within(podium).getAllByText("D")).toHaveLength(count);
   });
@@ -97,6 +98,7 @@ describe("TopChartView", () => {
     );
 
     const [podium, list] = screen.getAllByRole("list");
+    expect(podium).toHaveAccessibleName("En çok bakılan ilk 5 ürün");
     expect(within(podium).getAllByRole("link")).toHaveLength(5);
     const first = within(podium).getByRole("link", { name: /1\. Test6.*1\.239 görüntülenme/ });
     expect(first).toHaveAttribute("href", "/showcase/test6");

@@ -83,9 +83,6 @@
   background: var(--color-card);
   font-size: var(--text-caption);
   font-weight: 700;
-}
-
-.badge {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;

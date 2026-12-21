@@ -1,4 +1,4 @@
-﻿import { Eye } from "lucide-react";
+import { Eye } from "lucide-react";
 import Link from "next/link";
 import { CoverImage } from "@/shared/product-card/CoverImage";
 import { initialOf, toneOf } from "@/shared/ui/CategoryGlyph";
@@ -14,7 +14,11 @@ export function viewed_podium({
   covers: ReadonlyMap<string, string | null>;
 }) {
   return (
-    <ol className={styles.podium} role="list" aria-label="En çok bakılan ilk 5 ürün">
+    <ol
+      className={styles.podium}
+      role="list"
+      aria-label={`En çok bakılan ilk ${products.length} ürün`}
+    >
       {products.map((product, index) => {
         const cover = covers.get(product.id);
         const views = product.views30d.toLocaleString("tr-TR");
