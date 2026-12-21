@@ -137,9 +137,19 @@
     padding-inline: 2.5px;
   }
 }
-@media (pointer: coarse) {
+@media (hover: none), (pointer: coarse) {
   .link {
     min-height: 44px;
+  }
+  .link .count {
+    position: relative;
+    right: auto;
+    margin-inline-start: var(--space-1);
+    opacity: 1;
+    transform: none;
+  }
+  .link:focus-visible:has(.count) .label {
+    transform: none;
   }
 }
 @media (prefers-reduced-motion: reduce) {
