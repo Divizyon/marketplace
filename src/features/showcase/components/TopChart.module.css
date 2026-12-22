@@ -227,6 +227,23 @@
   font-size: var(--text-caption);
   font-variant-numeric: tabular-nums;
 }
+/* Bir haftalık sıra değişimi: ok + sayı ya da "Yeni". */
+.change {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  margin-left: var(--space-2);
+  color: var(--color-text-muted);
+  font-weight: 700;
+  vertical-align: -1px;
+}
+.change[data-direction="up"] {
+  color: var(--color-success);
+}
+.change[data-direction="new"] {
+  color: var(--color-accent-text);
+  vertical-align: baseline;
+}
 /* "En çok beğenilenler": sayının önündeki küçük başparmak (T-152). */
 .detail_icon {
   margin-right: 3px;

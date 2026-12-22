@@ -58,6 +58,17 @@ type EngagementViews = {
     ComputedFields: never;
     Relationships: [];
   };
+  // divizyon-veri `sema/marketplace-trend-ziyaretleri`: Trendler'in haftalık karşılaştırması.
+  public_product_view_trends: {
+    Row: {
+      product_id: string | null;
+      views_7d: number | null;
+      views_prev_7d: number | null;
+      views_30d_week_ago: number | null;
+    };
+    ComputedFields: never;
+    Relationships: [];
+  };
   public_product_likes: {
     Row: { product_id: string | null; likes: number | null };
     ComputedFields: never;

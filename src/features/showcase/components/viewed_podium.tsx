@@ -3,15 +3,18 @@ import Link from "next/link";
 import { CoverImage } from "@/shared/product-card/CoverImage";
 import { initialOf, toneOf } from "@/shared/ui/CategoryGlyph";
 import tone from "@/shared/ui/tone.module.css";
-import type { CatalogProduct } from "../catalog";
+import type { CatalogProduct, RankChange } from "../catalog";
+import { RankChangeMark, rankChangeLabel } from "./RankChangeMark";
 import styles from "./viewed_podium.module.css";
 
 export function viewed_podium({
   products,
   covers,
+  changes,
 }: {
   products: readonly CatalogProduct[];
   covers: ReadonlyMap<string, string | null>;
+  changes?: ReadonlyMap<string, RankChange>;
 }) {
   return (
     <ol
@@ -33,7 +36,7 @@ export function viewed_podium({
               href={`/showcase/${product.slug}`}
               prefetch={false}
               className={styles.card}
-              aria-label={`${index + 1}. ${product.name} ürününü incele, son 30 günde ${views} ziyaret`}
+              aria-label={`${index + 1}. ${product.name} ürününü incele, son 30 günde ${views} ziyaret${rankChangeLabel(changes?.get(product.id))}`}
             >
               <span className={styles.rank} aria-hidden>
                 {index + 1}
@@ -53,6 +56,7 @@ export function viewed_podium({
               <span className={styles.views}>
                 <Eye size={12} strokeWidth={2.4} aria-hidden />
                 {views} ziyaret
+                <RankChangeMark change={changes?.get(product.id)} />
               </span>
             </Link>
           </li>

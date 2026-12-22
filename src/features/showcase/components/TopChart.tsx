@@ -1,9 +1,10 @@
-import { Eye, ThumbsUp } from "lucide-react";
+import { Eye, ThumbsUp, TrendingUp } from "lucide-react";
 import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
 import { AppIcon } from "@/shared/product-card/AppIcon";
 import { formatDate } from "@/shared/format";
-import type { CatalogProduct, ChartKey } from "../catalog";
+import { type CatalogProduct, type ChartKey, type RankChange, viewGrowth } from "../catalog";
+import { RankChangeMark, rankChangeLabel } from "./RankChangeMark";
 import styles from "./TopChart.module.css";
 
 /** Satırın ikinci bilgisi: listenin neye göre sıralandığı. */
@@ -21,6 +22,14 @@ function detail(product: CatalogProduct, chart: ChartKey, compact_views: boolean
       <>
         <ThumbsUp size={12} strokeWidth={2.4} className={styles.detail_icon} aria-hidden />
         {product.likes} beğeni
+      </>
+    );
+  }
+  if (chart === "yukselen") {
+    return (
+      <>
+        <TrendingUp size={12} strokeWidth={2.4} className={styles.detail_icon} aria-hidden />+
+        {viewGrowth(product).toLocaleString("tr-TR")} ziyaret
       </>
     );
   }
@@ -42,6 +51,7 @@ export function TopChart({
   covers,
   morphIds,
   offset = 0,
+  changes,
 }: {
   products: readonly CatalogProduct[];
   chart: ChartKey;
@@ -49,6 +59,8 @@ export function TopChart({
   morphIds?: ReadonlySet<string>;
   /** Vitrin podyumu ilk ürünleri aldıysa sıra numarası bu kadar ileriden başlar. */
   offset?: number;
+  /** Bir haftalık sıra değişimi; verilmezse çizilmez. */
+  changes?: ReadonlyMap<string, RankChange>;
 }) {
   const half = Math.ceil(products.length / 2);
   return (
@@ -72,7 +84,7 @@ export function TopChart({
               href={`/showcase/${product.slug}`}
               prefetch={false}
               className={styles.row}
-              aria-label={`${place}. ${product.name} ürününü incele`}
+              aria-label={`${place}. ${product.name} ürününü incele${rankChangeLabel(changes?.get(product.id))}`}
             >
               <span className={styles.rank} data-top={place <= 3 ? "" : undefined} aria-hidden>
                 {place}
@@ -90,7 +102,12 @@ export function TopChart({
                 {product.category ? (
                   <span className={styles.category}>{product.category}</span>
                 ) : null}
-                {info ? <span className={styles.detail}>{info}</span> : null}
+                {info ? (
+                  <span className={styles.detail}>
+                    {info}
+                    <RankChangeMark change={changes?.get(product.id)} />
+                  </span>
+                ) : null}
               </span>
               <span className={styles.get} aria-hidden>
                 İncele

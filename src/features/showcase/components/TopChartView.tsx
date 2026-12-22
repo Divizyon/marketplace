@@ -1,6 +1,14 @@
 import Link from "next/link";
 import { buttonClass } from "@/shared/ui/Button";
-import { CHARTS, type Catalog, type ChartKey, rankChart, topTeams } from "../catalog";
+import {
+  CHARTS,
+  type Catalog,
+  type ChartKey,
+  hasTrends,
+  rankChanges,
+  rankChart,
+  topTeams,
+} from "../catalog";
 import { withPublishedDate } from "../group-by-month";
 import { LikedPodium } from "./LikedPodium";
 import { NewReleasesTimeline } from "./NewReleasesTimeline";
@@ -13,7 +21,10 @@ import { TopChartControls } from "./TopChartControls";
 import styles from "./TopChart.module.css";
 
 /** Trendler sekmeleri. Diğer listeler (yeni, guncel) vitrin raflarından açılır, sekmesizdir. */
-const TABS = (["bakilan", "begenilen"] as const).map((key) => ({ key, label: CHARTS[key] }));
+const TABS = (["bakilan", "yukselen", "begenilen"] as const).map((key) => ({
+  key,
+  label: CHARTS[key],
+}));
 const isTab = (chart: ChartKey) => TABS.some((tab) => tab.key === chart);
 
 /** Sayfa başlığı: sekmelerde "Trendler", diğer listelerde liste adı. */
@@ -26,6 +37,8 @@ export const CHART_LEADS: Record<ChartKey, string> = {
   guncel: "Ekiplerin en son güncellediği ürünler.",
   bakilan:
     "Son 30 gün: en çok ziyaret edilen ürünler. Bir vitrin önerisidir, puan ya da ödül değildir.",
+  yukselen:
+    "Son 7 gün: ziyareti önceki haftaya göre en çok artan ürünler. Bir vitrin önerisidir, puan ya da ödül değildir.",
   begenilen:
     "Tüm zamanlar: giriş yapan katılımcıların en çok beğendiği ürünler. Bir vitrin önerisidir, puan ya da ödül değildir.",
 };
@@ -58,10 +71,15 @@ export function TopChartView({
   const likedIds = new Set(ranked.map((p) => p.id));
   // Yalnız aktif ve ürünü olan kategoriler (T-145); birim seçiliyse katalog zaten daraltılmıştır.
   const categories = catalog.categories.filter((c) => c.count > 0 && c.isActive !== false);
+  const changes = chart === "bakilan" ? rankChanges(catalog.products, category) : undefined;
+  // Karşılaştırılacak hafta yoksa Yükselenler sekmesi gizlidir (adresle açılırsa görünür).
+  const tabs = TABS.filter(
+    ({ key }) => key !== "yukselen" || key === chart || hasTrends(catalog.products),
+  );
   return (
     <>
       <TopChartControls
-        charts={isTab(chart) ? TABS : []}
+        charts={isTab(chart) ? tabs : []}
         chart={chart}
         categories={categories}
         category={category}
@@ -77,9 +95,15 @@ export function TopChartView({
           </>
         ) : chart === "bakilan" ? (
           <>
-            <ViewedPodium products={ranked.slice(0, 5)} covers={covers} />
+            <ViewedPodium products={ranked.slice(0, 5)} covers={covers} changes={changes} />
             {ranked.length > 5 ? (
-              <TopChart products={ranked.slice(5, 11)} chart={chart} covers={iconMap} offset={5} />
+              <TopChart
+                products={ranked.slice(5, 11)}
+                chart={chart}
+                covers={iconMap}
+                offset={5}
+                changes={changes}
+              />
             ) : null}
           </>
         ) : chart === "yeni" ? (
@@ -95,7 +119,9 @@ export function TopChartView({
               ? "Ürün sayfaları ziyaret edildikçe burada sıralanır."
               : chart === "begenilen"
                 ? "Ürünler beğenildikçe burada sıralanır."
-                : "Bu kategoride vitrinde yayında ürün bulunmuyor."}
+                : chart === "yukselen"
+                  ? "Ziyareti önceki haftaya göre artan ürünler burada sıralanır."
+                  : "Bu kategoride vitrinde yayında ürün bulunmuyor."}
           </p>
           {category ? (
             <Link

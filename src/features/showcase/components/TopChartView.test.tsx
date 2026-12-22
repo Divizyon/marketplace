@@ -191,6 +191,38 @@ describe("TopChartView · Öne çıkan ekipler (T-200)", () => {
   });
 });
 
+describe("TopChartView · Yükselenler ve sıra değişimi (T-200)", () => {
+  const trending = (name: string, views30d: number, weekAgo: number, week: [number, number]) => ({
+    ...ranked(name, 0, 0),
+    views30d,
+    trend: { views30dWeekAgo: weekAgo, views7d: week[0], viewsPrev7d: week[1] },
+  });
+  const trendCatalog = catalog([
+    trending("Alfa", 9, 2, [8, 1]),
+    trending("Beta", 8, 7, [1, 5]),
+    trending("Gama", 3, 0, [3, 0]),
+  ]);
+  const tabs = () => TopChartControls.mock.lastCall![0].charts.map((c) => c.key);
+
+  it("önceki hafta varsa sekme görünür; liste artışı yazar", () => {
+    render(<TopChartView catalog={trendCatalog} chart="yukselen" covers={covers} />);
+    expect(tabs()).toEqual(["bakilan", "yukselen", "begenilen"]);
+    expect(topTitle("yukselen")).toBe("Trendler");
+    expect(screen.getAllByRole("link").map((l) => l.getAttribute("href"))).toEqual([
+      "/showcase/alfa",
+      "/showcase/gama",
+    ]);
+    expect(screen.getByText(/\+7 ziyaret/)).toBeInTheDocument();
+  });
+
+  it("ziyaret sekmesinde değişimi ekran okuyucuya da söyler", () => {
+    render(<TopChartView catalog={trendCatalog} chart="bakilan" covers={covers} />);
+    expect(screen.getByRole("link", { name: /Alfa.*bir haftada 1 sıra yükseldi/ })).toBeVisible();
+    expect(screen.getByRole("link", { name: /Beta.*bir haftada 1 sıra düştü/ })).toBeVisible();
+    expect(screen.getByRole("link", { name: /Gama.*listeye yeni girdi/ })).toBeVisible();
+  });
+});
+
 describe("TopChartView · Trendler sekmeleri (T-200)", () => {
   const tabs = () => TopChartControls.mock.lastCall![0].charts.map((c) => c.key);
 
