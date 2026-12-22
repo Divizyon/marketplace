@@ -45,6 +45,8 @@
   color: var(--color-text);
   background: transparent;
   white-space: normal;
+  /* Boşluksuz uzun ad sütunu genişletip işlem butonlarını kutudan itmesin. */
+  overflow-wrap: anywhere;
 }
 
 .period {

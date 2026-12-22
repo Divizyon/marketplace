@@ -19,6 +19,12 @@ const { createClient, requireProgramTeam, revalidatePath, updateTag, revalidateT
 );
 
 vi.mock("server-only", () => ({}));
+const { is_current_period, listPastPeriodProductIdsRpc } = vi.hoisted(() => ({
+  is_current_period: vi.fn(),
+  listPastPeriodProductIdsRpc: vi.fn(),
+}));
+vi.mock("../product_period/current_period", () => ({ is_current_period }));
+vi.mock("../past-products/rpc", () => ({ listPastPeriodProductIdsRpc }));
 vi.mock("@/lib/auth/permissions", () => ({ requireProgramTeam }));
 vi.mock("@/lib/supabase/server", () => ({ createClient }));
 vi.mock("next/cache", () => ({ revalidatePath, updateTag, revalidateTag }));
@@ -37,6 +43,8 @@ beforeEach(() => {
   vi.spyOn(console, "error").mockImplementation(() => {});
   requireProgramTeam.mockResolvedValue(undefined);
   createClient.mockResolvedValue({ schema });
+  is_current_period.mockResolvedValue({ ok: true, data: false });
+  listPastPeriodProductIdsRpc.mockResolvedValue({ data: [], error: null });
   rpc.mockResolvedValue({
     data: [{ product_id: PRODUCT_1, result: "updated", updated_at: UPDATED_AT }],
     error: null,
@@ -199,6 +207,22 @@ describe("fillProductMissingInfoAction", () => {
     ).toEqual({ ok: false, error: PERIOD_NOT_FOUND_ERROR });
     expect(revalidatePath).not.toHaveBeenCalled();
     expect(updateTag).not.toHaveBeenCalled();
+  });
+
+  it("geçmiş işaretli ürüne güncel dönemi veritabanı kuralı olmadan da atamaz (T-173)", async () => {
+    is_current_period.mockResolvedValueOnce({ ok: true, data: true });
+    listPastPeriodProductIdsRpc.mockResolvedValueOnce({ data: [PRODUCT_2], error: null });
+
+    expect(
+      await fillProductMissingInfoAction({
+        product_ids: [PRODUCT_1, PRODUCT_2],
+        period_id: PERIOD_ID,
+      }),
+    ).toEqual({
+      ok: false,
+      error: "Güncel dönemdeki ürün geçmiş dönem ürünü olarak işaretlenemez",
+    });
+    expect(rpc).not.toHaveBeenCalled();
   });
 
   it("güncel dönem kuralı toplu atamayı durdurursa ortak hata mesajı gösterilir", async () => {

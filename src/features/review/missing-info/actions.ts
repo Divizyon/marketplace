@@ -5,6 +5,8 @@ import { revalidatePath } from "next/cache";
 import { requireProgramTeam } from "@/lib/auth/permissions";
 import { createClient } from "@/lib/supabase/server";
 import { expireShowcaseDictionaries, expireShowcaseProducts } from "@/shared/cache/tags";
+import { listPastPeriodProductIdsRpc } from "../past-products/rpc";
+import { is_current_period } from "../product_period/current_period";
 import { PERIOD_MESSAGES } from "../product_period/messages";
 import { fillProductMissingInfoRpc } from "./rpc";
 import { parseFillMissingInfoInput } from "./schemas";
@@ -81,6 +83,17 @@ export async function fillProductMissingInfoAction(
   }
 
   const supabase = await createClient();
+
+  // T-173: geçmiş işaretli ürüne güncel dönem atanamaz; veritabanındaki kuralla aynı, ikisi de hiç yazmaz.
+  const current = await is_current_period(supabase, parsed.data.period_id);
+  if (!current.ok) return { ok: false, error: current.error };
+  if (current.data) {
+    const past = await listPastPeriodProductIdsRpc(supabase);
+    if (past.error) return { ok: false, error: PERIOD_MESSAGES.read_failed };
+    if (parsed.data.product_ids.some((id) => past.data?.includes(id))) {
+      return { ok: false, error: PERIOD_MESSAGES.current_period_past };
+    }
+  }
 
   const { data, error } = await fillProductMissingInfoRpc(supabase, {
     p_product_ids: parsed.data.product_ids,
