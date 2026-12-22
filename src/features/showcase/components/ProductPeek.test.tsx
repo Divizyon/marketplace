@@ -29,8 +29,20 @@ const enter = (node: Element, pointerType = "mouse") =>
   fireEvent.pointerEnter(node, { pointerType });
 const wait = (ms: number) => act(() => vi.advanceTimersByTime(ms));
 
-beforeEach(() => vi.useFakeTimers());
-afterEach(() => vi.useRealTimers());
+/** jsdom fareyi izlemez: kartın hâlâ farenin altında olup olmadığını test söyler. */
+let hovered = true;
+beforeEach(() => {
+  vi.useFakeTimers();
+  hovered = true;
+  const matches = Element.prototype.matches;
+  vi.spyOn(Element.prototype, "matches").mockImplementation(function (this: Element, selector) {
+    return selector === ":hover" ? hovered : matches.call(this, selector);
+  });
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
 
 describe("ProductPeek (T-183)", () => {
   it("fare 1,5 sn durunca açılır, daha önce açılmaz; bilgileri ve ürün bağlantısını taşır", () => {
@@ -47,11 +59,10 @@ describe("ProductPeek (T-183)", () => {
     expect(peek()?.querySelector("a")).toHaveAttribute("href", "/showcase/kara-masal");
   });
 
-  it("erken ayrılınca, kaydırınca ya da basınca açılmaz", () => {
+  it("erken ayrılınca ya da basınca açılmaz", () => {
     const card = setup();
     for (const interrupt of [
       () => fireEvent.pointerLeave(card),
-      () => fireEvent.scroll(document),
       () => fireEvent.pointerDown(card),
     ]) {
       enter(card);
@@ -61,6 +72,54 @@ describe("ProductPeek (T-183)", () => {
       expect(peek()).toBeNull();
       fireEvent.pointerLeave(card);
     }
+  });
+
+  it("sayfa kayınca sayaç baştan başlar; fare hâlâ karttaysa kart büyür", () => {
+    enter(setup());
+    wait(1000);
+    fireEvent.scroll(document);
+    wait(1400);
+    expect(peek()).toBeNull();
+    wait(100);
+    expect(peek()).not.toBeNull();
+    // Açıkken kayınca kapanır, fare kartta kaldıysa yeniden büyür.
+    fireEvent.scroll(document);
+    expect(peek()).toBeNull();
+    wait(1500);
+    expect(peek()).not.toBeNull();
+  });
+
+  it("kaydırınca kart farenin altından çıktıysa büyümez", () => {
+    enter(setup());
+    fireEvent.scroll(document);
+    hovered = false;
+    wait(3000);
+    expect(peek()).toBeNull();
+  });
+
+  it("farenin altındaki örtü (giriş animasyonu) kalkınca da kart büyür", () => {
+    const card = setup();
+    // Örtü DOM'dan silinince tarayıcı pointerout göndermez; React girişi yalnız pointerover'dan görür.
+    fireEvent.pointerOver(card, {
+      pointerType: "mouse",
+      relatedTarget: screen.getByTestId("baska-kaydirici"),
+    });
+    wait(1500);
+    expect(peek()).not.toBeNull();
+  });
+
+  it("Esc ile kapatılan kart, fare karttan çıkıp dönene kadar yeniden büyümez", () => {
+    const card = setup();
+    enter(card);
+    wait(1500);
+    fireEvent.keyDown(window, { key: "Escape" });
+    fireEvent.pointerOver(card, { pointerType: "mouse", relatedTarget: card.parentElement });
+    wait(3000);
+    expect(peek()).toBeNull();
+    fireEvent.pointerLeave(card);
+    enter(card);
+    wait(1500);
+    expect(peek()).not.toBeNull();
   });
 
   it("kartı taşımayan bir kabın kayması (vitrin karuseli) sayacı bozmaz", () => {

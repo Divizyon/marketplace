@@ -1,7 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type PointerEvent,
+  type ReactNode,
+} from "react";
 import { createPortal } from "react-dom";
 import { AppIcon } from "@/shared/product-card/AppIcon";
 import { MATURITY_LABELS, type Maturity } from "@/shared/product-status";
@@ -25,29 +32,30 @@ export type PeekProduct = {
 
 /** Fare kartın üzerinde bu kadar durursa bilgi kartı açılır (T-183, ürün sahibi kararı). */
 const PREVIEW_DELAY_MS = 1500;
-const MIN_WIDTH = 380;
+const MIN_WIDTH = 480;
+const GROWTH = 1.4;
 const EDGE = 12;
 
-/** Bilgi kartı, kartın ortasından ve boyundan büyür; ekranın dışına taşmaz. */
+/** Bilgi kartı, kartın ortasından ve boyundan büyür; ekranın yanlarından taşmaz. */
 function placeOver(card: DOMRect): CSSProperties {
-  const width = Math.min(Math.max(card.width * 1.15, MIN_WIDTH), window.innerWidth - 2 * EDGE);
+  const width = Math.min(Math.max(card.width * GROWTH, MIN_WIDTH), window.innerWidth - 2 * EDGE);
   const center = card.left + card.width / 2;
   const left = Math.min(Math.max(center - width / 2, EDGE), window.innerWidth - width - EDGE);
-  const top = Math.max(card.top - 24, EDGE);
   return {
     left,
-    top,
+    top: card.top + card.height / 2,
     width,
-    transformOrigin: `${center - left}px ${card.top + card.height / 2 - top}px`,
+    transformOrigin: `${center - left}px 50%`,
     "--from": card.width / width,
   } as CSSProperties;
 }
 
-/** Kart ekranın altına taşıyorsa yukarı kaydırılır (boyu ancak çizilince bilinir). */
-function keepOnScreen(node: HTMLElement | null) {
+/** Dikeyde karta ortalar ve ekranda tutar (boyu ancak çizilince bilinir). */
+function centerOnScreen(node: HTMLElement | null) {
   if (!node) return;
-  const highest = window.innerHeight - node.offsetHeight - EDGE;
-  if (node.offsetTop > highest) node.style.top = `${Math.max(highest, EDGE)}px`;
+  const lowest = window.innerHeight - node.offsetHeight - EDGE;
+  const top = Math.min(node.offsetTop - node.offsetHeight / 2, lowest);
+  node.style.top = `${Math.max(top, EDGE)}px`;
 }
 
 /**
@@ -62,23 +70,42 @@ export function ProductPeek({ product, children }: { product: PeekProduct; child
   const [card, setCard] = useState<Element | null>(null);
   const [place, setPlace] = useState<CSSProperties | null>(null);
 
+  // Esc ya da basmayla kapatıldı: fare çıkıp dönene kadar yeniden büyümez.
+  const dismissed = useRef(false);
+
   const close = () => {
     setCard(null);
     setPlace(null);
   };
 
+  const dismiss = () => {
+    dismissed.current = true;
+    close();
+  };
+  const arm = (event: PointerEvent<HTMLElement>) => {
+    if (event.pointerType === "mouse" && !dismissed.current) {
+      setCard(event.currentTarget.firstElementChild);
+    }
+  };
+
   useEffect(() => {
     if (!card) return;
-    const timer = window.setTimeout(
-      () => setPlace(placeOver(card.getBoundingClientRect())),
-      PREVIEW_DELAY_MS,
-    );
-    // Yalnız kartı taşıyan kap kayınca kapanır; vitrin karuseli kendi kendine kayar, o sayılmaz.
+    // Kaydırma kartı farenin altından çekmiş olabilir ve tarayıcı bunu her zaman bildirmez.
+    const open = () =>
+      card.matches(":hover") ? setPlace(placeOver(card.getBoundingClientRect())) : close();
+    let timer = window.setTimeout(open, PREVIEW_DELAY_MS);
+    // Kartı taşıyan kap kayınca kapanır, sayaç baştan başlar: fare aynı kartta kalınca tarayıcı
+    // yeni bir giriş olayı göndermez. Vitrin karuseli kendi kendine kayar, o sayılmaz.
     const onScroll = (event: Event) => {
-      if ((event.target as Node).contains(card)) close();
+      if (!(event.target as Node).contains(card)) return;
+      setPlace(null);
+      window.clearTimeout(timer);
+      timer = window.setTimeout(open, PREVIEW_DELAY_MS);
     };
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") close();
+      if (event.key !== "Escape") return;
+      dismissed.current = true;
+      close();
     };
     window.addEventListener("scroll", onScroll, { capture: true, passive: true });
     window.addEventListener("resize", close);
@@ -95,18 +122,21 @@ export function ProductPeek({ product, children }: { product: PeekProduct; child
     <div
       className={styles.anchor}
       onPointerEnter={(event) => {
-        if (event.pointerType === "mouse") setCard(event.currentTarget.firstElementChild);
+        dismissed.current = false;
+        arm(event);
       }}
+      // Farenin altındaki öğe silinince (giriş animasyonu, bilgi kartı) pointerenter gelmez.
+      onPointerOver={arm}
       onPointerLeave={close}
       onPointerDown={() => {
-        if (!place) close();
+        if (!place) dismiss();
       }}
-      onClick={close}
+      onClick={dismiss}
     >
       {children}
       {place
         ? createPortal(
-            <div ref={keepOnScreen} className={styles.peek} style={place} data-product-peek="">
+            <div ref={centerOnScreen} className={styles.peek} style={place} data-product-peek="">
               {/* Aynı ürünün klavye durağı karttadır; bilgi kartı ikinci bir durak eklemez. */}
               <Link
                 href={`/showcase/${product.slug}`}
