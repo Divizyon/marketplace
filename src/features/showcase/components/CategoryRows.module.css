@@ -17,9 +17,14 @@
   flex-direction: column;
   gap: 2px;
 }
+/* Dönem bölümünde h4'tür: tarayıcı boşluğu sıfırlanır, h3 ile aynı görünür. */
 .title {
+  margin: 0;
+  font-family: var(--font-display);
   font-size: var(--text-h3);
+  font-weight: 800;
   letter-spacing: -0.02em;
+  line-height: 1.25;
 }
 .note {
   color: var(--color-text-muted);
