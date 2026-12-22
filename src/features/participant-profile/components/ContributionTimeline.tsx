@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { AppIcon } from "@/shared/product-card/AppIcon";
 import { formatDate } from "@/shared/format";
-import { MATURITY_LABELS } from "@/shared/product-status";
+import { MATURITY_LABELS, type Maturity } from "@/shared/product-status";
 import badge from "@/shared/ui/badge.module.css";
 import layout from "@/shared/ui/layout.module.css";
 import type { TimelineGroup, TimelineNode } from "../timeline";
@@ -10,6 +10,14 @@ import styles from "./ContributionTimeline.module.css";
 export const NO_PERIOD_LABEL = "Dönem belirtilmemiş";
 export const EMPTY_TIMELINE_TEXT = "Yolculukta gösterilecek ürün henüz yok.";
 export const ESTIMATED_TEXT = "tahmini";
+
+const MATURITY_PATH: readonly Maturity[] = ["demo", "beta", "live"];
+
+/** Son adımdan sonra gelinmemiş seviyeler; kaydı olmayan ya da durdurulan üründe yoktur. */
+function upcomingSteps(current: Maturity | undefined): readonly Maturity[] {
+  const index = current ? MATURITY_PATH.indexOf(current) : -1;
+  return index < 0 ? [] : MATURITY_PATH.slice(index + 1);
+}
 
 /**
  * Katkı zaman çizelgesi (T-112 · AC-7.1.2-01..04). Ürünler dönemlere göre gruplanır; her düğümde
@@ -57,6 +65,7 @@ function PeriodHeading({ group }: { group: TimelineGroup }) {
 }
 
 function Node({ node }: { node: TimelineNode }) {
+  const last_step = node.maturity_steps.at(-1);
   return (
     <article className={styles.card}>
       <AppIcon name={node.name} coverUrl={node.icon_url} className={styles.icon} />
@@ -98,7 +107,13 @@ function Node({ node }: { node: TimelineNode }) {
             {node.maturity_steps.map((step) => (
               <li
                 key={`${step.occurred_at}-${step.maturity}`}
-                className={step.is_estimated ? `${styles.step} ${styles.estimated}` : styles.step}
+                className={[
+                  styles.step,
+                  step.is_estimated && styles.estimated,
+                  step === last_step && styles.current,
+                ]
+                  .filter(Boolean)
+                  .join(" ")}
               >
                 <span className={styles.step_dot} aria-hidden="true" />
                 <span className={styles.step_label}>{MATURITY_LABELS[step.maturity]}</span>
@@ -108,6 +123,15 @@ function Node({ node }: { node: TimelineNode }) {
                 {step.is_estimated ? (
                   <span className={styles.estimated_text}>({ESTIMATED_TEXT})</span>
                 ) : null}
+              </li>
+            ))}
+            {upcomingSteps(last_step?.maturity).map((maturity) => (
+              <li key={maturity} className={`${styles.step} ${styles.upcoming}`}>
+                <span className={styles.step_dot} aria-hidden="true" />
+                <span className={styles.step_label}>
+                  {MATURITY_LABELS[maturity]}
+                  <span className="visually_hidden"> (henüz gelinmedi)</span>
+                </span>
               </li>
             ))}
           </ol>

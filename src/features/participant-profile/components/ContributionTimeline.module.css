@@ -98,7 +98,7 @@
   font-size: var(--text-small);
 }
 
-/* Olgunluk ilerlemesi: satırda üç adım; içi dolu nokta son adımdır. */
+/* Olgunluk ilerlemesi: satırda üç adım; içi dolu nokta şimdiki, gri olanlar sıradaki adımdır. */
 .steps {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -132,8 +132,19 @@
   border: 2px solid var(--color-accent);
   border-radius: var(--radius-full);
 }
-.step:last-child .step_dot {
+.current .step_dot {
   background: var(--color-accent);
+}
+.current:not(:last-child)::before,
+.upcoming:not(:last-child)::before {
+  background: var(--color-border);
+}
+.upcoming .step_dot {
+  border-color: var(--color-border);
+}
+.upcoming .step_label {
+  color: var(--color-text-muted);
+  font-weight: 500;
 }
 /* Tahmini başlangıç: kesik kenarlı işaret ve "(tahmini)" metni (yalnız renge dayanmaz). */
 .estimated .step_dot {

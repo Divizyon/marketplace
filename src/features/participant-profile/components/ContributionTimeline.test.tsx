@@ -73,11 +73,12 @@ describe("ContributionTimeline (T-112 · AC-7.1.2)", () => {
     const steps = within(screen.getByRole("list", { name: "Olgunluk ilerlemesi" })).getAllByRole(
       "listitem",
     );
-    expect(steps).toHaveLength(2);
+    expect(steps).toHaveLength(3);
     expect(steps[0]).toHaveTextContent("Demo");
     expect(steps[0]).toHaveTextContent(`(${ESTIMATED_TEXT})`);
     expect(steps[1]).toHaveTextContent("Beta");
     expect(steps[1]).not.toHaveTextContent(ESTIMATED_TEXT);
+    expect(steps[2]).toHaveTextContent("Yayında (henüz gelinmedi)");
   });
 
   it("arşivdeki ürün 'Arşiv' rozetiyle; ilk yayını yoksa tarih satırı yok", () => {
@@ -90,6 +91,17 @@ describe("ContributionTimeline (T-112 · AC-7.1.2)", () => {
   it("rol değişimi yoksa güncel rol yazılır", () => {
     render(<ContributionTimeline groups={[{ ...GROUPS[0], nodes: [node("b")] }]} />);
     expect(screen.getByText("Rolü:", { exact: false }).parentElement).toHaveTextContent("Frontend");
+  });
+
+  it.each(["live", "discontinued"] as const)("%s üründe sıradaki adım çizilmez", (maturity) => {
+    const step = { maturity, occurred_at: "2026-04-01T09:00:00Z", is_estimated: false };
+    render(
+      <ContributionTimeline
+        groups={[{ ...GROUPS[0], nodes: [node("b", { maturity_steps: [step] })] }]}
+      />,
+    );
+    const list = screen.getByRole("list", { name: "Olgunluk ilerlemesi" });
+    expect(within(list).getAllByRole("listitem")).toHaveLength(1);
   });
 
   it("grup yoksa boş durum metni", () => {
