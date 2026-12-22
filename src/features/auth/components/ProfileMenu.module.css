@@ -63,23 +63,6 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-/* Girişten sonraki ilk sayfa: karşılama hafifçe iner (DESIGN.md · Bildirim). */
-.trigger_label[data-welcome] {
-  animation: welcome-in var(--duration-slow) var(--ease) both;
-}
-@keyframes welcome-in {
-  from {
-    opacity: 0;
-    transform: translateY(-4px);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  @keyframes welcome-in {
-    from {
-      opacity: 0;
-    }
-  }
-}
 .trigger_icon {
   flex: none;
   color: var(--color-text-muted);

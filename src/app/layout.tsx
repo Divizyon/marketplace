@@ -4,6 +4,7 @@ import { CircleUserRound } from "lucide-react";
 import { Suspense } from "react";
 import { AccountAvatar } from "@/features/auth/components/AccountAvatar";
 import { UserMenu } from "@/features/auth/components/UserMenu";
+import { WelcomeNotice } from "@/features/auth/components/WelcomeNotice";
 import { hasPublicProfile } from "@/features/participant-profile/queries";
 import { SIDEBAR_SCRIPT } from "@/shared/ui/sidebar";
 import { THEME_SCRIPT } from "@/shared/ui/theme";
@@ -105,6 +106,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               </Suspense>
             }
           />
+        </Suspense>
+        <Suspense fallback={null}>
+          <WelcomeNotice />
         </Suspense>
         <Konami />
         <SmoothScroll />

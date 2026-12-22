@@ -3,12 +3,12 @@
 import { ChevronDown, LayoutDashboard, Package, UserRound, UserRoundCog } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
-import { useEffect, useId, type ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 import { MemberAvatar } from "@/shared/participant-profile/MemberPreview";
 import { buttonClass } from "@/shared/ui/Button";
 import { ThemeCycle } from "@/shared/ui/ThemeSwitcher";
 import { useDisclosure } from "@/shared/ui/useDisclosure";
-import { firstNameOf, WELCOME_COOKIE } from "../account";
+import { firstNameOf } from "../account";
 import { signOut } from "../actions";
 import styles from "./ProfileMenu.module.css";
 
@@ -19,27 +19,12 @@ type Props = {
   /** Avatar: fotoğraf yoksa kimlikten çizilen robot (T-197). */
   user_id: string;
   photo_url: string | null;
-  /** Girişten sonraki ilk sayfa: bir kez "Hoş geldin, Ad". */
-  welcome: boolean;
   showProgramPanel: boolean;
   /** Kendi profil sayfası; vitrine açık ürünü yoksa `null` ve bağlantı pasif görünür (T-150). */
   profileHref: string | null;
 };
 
 export const PROFILE_CLOSED_NOTE = "Profilin, bir ürünün yayına çıkınca açılır";
-
-/** Karşılama bir kez gösterilir: çerez ilk çizimden sonra silinir, sonraki yüklemede yoktur. */
-function useClearWelcome(welcome: boolean) {
-  useEffect(() => {
-    if (welcome) document.cookie = `${WELCOME_COOKIE}=; Max-Age=0; path=/`;
-  }, [welcome]);
-}
-
-function greeting(name: string | null, welcome: boolean): string {
-  if (!welcome) return name ?? "Hesabım";
-  const first = firstNameOf(name);
-  return first ? `Hoş geldin, ${first}` : "Hoş geldin";
-}
 
 /**
  * Hesap bağlantıları, tema ve çıkış: üst çubuk menüsü ve mobil "Hesap" sayfası paylaşır.
@@ -48,7 +33,6 @@ function greeting(name: string | null, welcome: boolean): string {
 export function AccountLinks({
   email,
   name,
-  welcome,
   showProgramPanel,
   profileHref,
   onNavigate,
@@ -62,13 +46,11 @@ export function AccountLinks({
   productsTag?: ReactNode;
   reviewTag?: ReactNode;
 }) {
-  useClearWelcome(welcome);
   const noteId = useId();
-  const title = name || welcome ? greeting(name, welcome) : null;
   return (
     <>
       <div className={styles.identity}>
-        {title ? <p className={styles.identity_name}>{title}</p> : null}
+        {name ? <p className={styles.identity_name}>{name}</p> : null}
         <p className={styles.email}>{email}</p>
       </div>
       <nav aria-label="Hesabım" className={styles.links}>
@@ -130,14 +112,13 @@ export function AccountLinks({
 }
 
 /**
- * Üst çubuğun sağındaki hesap düğmesi: fotoğraf ya da robot, ilk ad (girişten sonra bir kez
- * "Hoş geldin, Ad") ve aşağı ok; tam ad ve e-posta menüdedir. Menü düğmenin altında, sağa hizalı,
+ * Üst çubuğun sağındaki hesap düğmesi: fotoğraf ya da robot, ilk ad
+ * (yoksa "Hesabım") ve aşağı ok; tam ad ve e-posta menüdedir. Menü düğmenin altında, sağa hizalı,
  * düğmeden büyüyerek açılır (`transform-origin` sağ üst). Açılır panel davranışı `useDisclosure`'dan gelir.
  */
 export function ProfileMenu(props: Props) {
-  const { name, user_id, photo_url, welcome } = props;
+  const { name, user_id, photo_url } = props;
   const { open, close, rootRef, buttonProps, panelProps } = useDisclosure();
-  useClearWelcome(welcome);
   const reduce = false as boolean;
 
   return (
@@ -152,15 +133,13 @@ export function ProfileMenu(props: Props) {
             exit={{ opacity: 0, scale: reduce ? 1 : 0.98, transition: { duration: 0.12 } }}
             transition={{ type: "spring", bounce: 0, duration: 0.24 }}
           >
-            <AccountLinks {...props} welcome={false} onNavigate={() => close()} theme={false} />
+            <AccountLinks {...props} onNavigate={() => close()} theme={false} />
           </motion.div>
         ) : null}
       </AnimatePresence>
       <button {...buttonProps} className={styles.trigger}>
         <MemberAvatar src={photo_url} user_id={user_id} className={styles.avatar} />
-        <span className={styles.trigger_label} data-welcome={welcome || undefined}>
-          {greeting(firstNameOf(name), welcome)}
-        </span>
+        <span className={styles.trigger_label}>{firstNameOf(name) ?? "Hesabım"}</span>
         <ChevronDown size={16} aria-hidden className={styles.trigger_icon} />
       </button>
     </div>

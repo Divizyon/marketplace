@@ -17,7 +17,6 @@ vi.mock("server-only", () => ({}));
 vi.mock("next/server", () => ({ connection: async () => undefined }));
 vi.mock("@/lib/auth/session", () => ({ getSessionUser }));
 vi.mock("@/lib/auth/permissions", () => ({ canViewProgramPanel }));
-vi.mock("next/headers", () => ({ cookies: async () => ({ has: () => false }) }));
 vi.mock("@/features/auth/actions", () => ({ signOut: vi.fn() }));
 vi.mock("@/features/auth/queries", () => ({
   getAccount: async () => ({ name: "Ayşe Kaya", photo_url: null }),

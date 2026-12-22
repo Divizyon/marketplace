@@ -1,6 +1,5 @@
 import { LogIn } from "lucide-react";
 import Link from "next/link";
-import { cookies } from "next/headers";
 import { connection } from "next/server";
 import type { ReactNode } from "react";
 import { canViewProgramPanel } from "@/lib/auth/permissions";
@@ -8,7 +7,6 @@ import { getSessionUser } from "@/lib/auth/session";
 import { participantProfilePath } from "@/shared/participant-profile/paths";
 import { buttonClass } from "@/shared/ui/Button";
 import { ThemeCycle } from "@/shared/ui/ThemeSwitcher";
-import { WELCOME_COOKIE } from "../account";
 import { getAccount } from "../queries";
 import { AccountLinks, ProfileMenu } from "./ProfileMenu";
 import styles from "./ProfileMenu.module.css";
@@ -71,10 +69,9 @@ export async function UserMenu({
     );
   }
 
-  const [showProgramPanel, { name, photo_url }, jar, profileOpen] = await Promise.all([
+  const [showProgramPanel, { name, photo_url }, profileOpen] = await Promise.all([
     canViewProgramPanel(),
     getAccount(user.id),
-    cookies(),
     hasPublicProfile(user.id),
   ]);
   const account = {
@@ -82,7 +79,6 @@ export async function UserMenu({
     name,
     user_id: user.id,
     photo_url,
-    welcome: jar.has(WELCOME_COOKIE),
     showProgramPanel,
     profileHref: profileOpen ? participantProfilePath(user.id) : null,
   };
