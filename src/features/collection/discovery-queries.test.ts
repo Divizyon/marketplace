@@ -15,8 +15,8 @@ import { PUBLIC_COLLECTION_PATH } from "./paths";
 vi.mock("server-only", () => ({}));
 
 const sign = vi.fn();
-vi.mock("@/shared/product-images/signed-urls", () => ({
-  signStorageKeys: (...args: unknown[]) => sign(...args),
+vi.mock("@/shared/product-images/public-signed-urls", () => ({
+  signPublicStorageKeys: (...args: unknown[]) => sign(...args),
 }));
 
 /** Sorgu zincirini kaydeder; cevabı `answer` tabloya ve çağrılara göre verir. */
@@ -122,7 +122,7 @@ describe("load_home_collections", () => {
       }
       return { data: [], count: 0 };
     };
-    sign.mockImplementation(async (_client: unknown, keys: string[], bucket?: string) =>
+    sign.mockImplementation(async (keys: string[], bucket?: string) =>
       bucket === COLLECTION_COVER_BUCKET
         ? new Map(keys.map((key) => [key, `imzali:${key}`]))
         : new Map(),
@@ -135,7 +135,7 @@ describe("load_home_collections", () => {
       ["c1", "imzali:c1/kapak.jpg"],
       ["c2", null],
     ]);
-    expect(sign).toHaveBeenCalledWith(expect.anything(), ["c1/kapak.jpg"], COLLECTION_COVER_BUCKET);
+    expect(sign).toHaveBeenCalledWith(["c1/kapak.jpg"], COLLECTION_COVER_BUCKET);
   });
 
   it("öne çıkan yoksa null döner; şerit sınırlıdır", async () => {
@@ -237,8 +237,7 @@ describe("list_discovery_page", () => {
       return { data: [] };
     };
     sign.mockImplementation(
-      async (_: unknown, keys: string[]) =>
-        new Map(keys.map((key) => [key, `https://imzali/${key}`])),
+      async (keys: string[]) => new Map(keys.map((key) => [key, `https://imzali/${key}`])),
     );
     const result = await list_discovery_page(1);
     if (!result.ok) throw new Error(result.error);

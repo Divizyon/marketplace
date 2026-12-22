@@ -3,11 +3,11 @@ import { cacheLife, cacheTag } from "next/cache";
 import { cache } from "react";
 import { createPublicClient } from "@/lib/supabase/server";
 import { PUBLIC_CACHE_LIFE, SHOWCASE_TAGS, SIGNED_CACHE_LIFE } from "@/shared/cache/tags";
-import { signStorageKeys } from "@/shared/product-images/signed-urls";
+import { signPublicStorageKeys } from "@/shared/product-images/public-signed-urls";
 import { MATURITY_LABELS, type Maturity } from "@/shared/product-status";
 import { fail, ok, type Result } from "@/shared/result";
 import { read_color_theme } from "./color-theme";
-import { sign_collection_covers } from "./cover-upload";
+import { COLLECTION_COVER_BUCKET } from "./cover-rules";
 import { product_covers } from "./discovery-queries";
 import type { CollectionSummaryData } from "./components/CollectionSummary";
 import { parse_collection_query, parse_search, type RawParams } from "./public-filters";
@@ -61,7 +61,9 @@ async function get_public_collection_cached(slug: string): Promise<PublicCollect
   if (!data?.id || !data.slug || !data.title || !data.kind) return null;
   // Görünüm yalnız yayındaki koleksiyonu döndürür; kapağını ziyaretçi okuyabilir.
   const cover_url = data.cover_path
-    ? ((await sign_collection_covers(supabase, [data.cover_path])).get(data.cover_path) ?? null)
+    ? ((await signPublicStorageKeys([data.cover_path], COLLECTION_COVER_BUCKET)).get(
+        data.cover_path,
+      ) ?? null)
     : // Yüklenmiş kapak yoksa kartlardaki gibi en çok beğenilen ürünün görseli.
       ((await product_covers(supabase, [data.id])).get(data.id) ?? null);
   return {
@@ -424,7 +426,7 @@ async function read_covers_cached(
     if (!product_id || !storage_key) continue;
     if (kind === "logo" || !keys.has(product_id)) keys.set(product_id, storage_key);
   }
-  const urls = await signStorageKeys(supabase, [...keys.values()]);
+  const urls = await signPublicStorageKeys([...keys.values()]);
   return [...keys].map(([id, key]) => [id, urls.get(key) ?? null]);
 }
 
