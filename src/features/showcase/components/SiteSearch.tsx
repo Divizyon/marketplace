@@ -8,7 +8,6 @@ import { AppIcon } from "@/shared/product-card/AppIcon";
 import { Button } from "@/shared/ui/Button";
 import { CloseIcon, SearchIcon } from "@/shared/ui/icons";
 import { SEARCH_MAX_LENGTH, SEARCH_PARAM, normalizeSearch } from "../filters";
-import { personAvatarMix, personInitials } from "../people-search";
 import { search_header_results, type HeaderSearchResults } from "../search-actions";
 import { SEARCH_SYNC_EVENT, sendSearchInput, type SearchSyncDetail } from "../search-bridge";
 import styles from "./SiteSearch.module.css";
@@ -364,8 +363,7 @@ export function SiteSearch() {
                             >
                               <MemberAvatar
                                 src={person.photo_url}
-                                initials={personInitials(person.name)}
-                                avatar_mix={personAvatarMix(person.user_id)}
+                                user_id={person.user_id}
                                 className={styles.person_avatar}
                               />
                               <span className={styles.item_text}>

@@ -1,0 +1,227 @@
+/* Dönem göstergesi (DESIGN.md · Dönem göstergesi). Listenin solundaki boşluğu kaplar, listeden yer almaz. */
+.rail {
+  /* Sayfa sütununun solunda kalan boşluk + sayfa kenar payı; 16px kaydırma çubuğu payıdır. */
+  --gutter: calc(max(0px, (100vw - 16px - var(--sidebar-w) - var(--page-max)) / 2) + var(--page-x));
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  right: 100%;
+  bottom: 0;
+  width: var(--gutter);
+  container-type: inline-size;
+  pointer-events: none;
+}
+
+/* Liste ekrandayken üst çubuğun hemen altında durur. Hat aşağı doğru ekran boyunca uzar; dönem çoksa
+   duraklar sıklaşır, ekrandan taşmaz. */
+.list {
+  --hit: 44px;
+  --row: min(160px, (100vh - 200px) / (var(--count) - 1));
+  position: sticky;
+  top: 64px;
+  width: 44px;
+  height: calc((var(--count) - 1) * var(--row) + var(--hit));
+  /* Nokta sütunu + ad için ayrılan yer; ad uzunluğu değişince noktalar yerinden oynamaz. */
+  margin: 0 calc(min(100cqw, 270px) - 44px) 0 auto;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: var(--hit);
+  transform: translateY(calc(var(--i) * var(--row)));
+}
+
+/* Duraktan sıradakine inen çizgi; okudukça amberle dolar. `--at`: okunan yer (1,5 = ikinci dönemin yarısı). */
+.line {
+  position: absolute;
+  top: 50%;
+  left: calc(50% - 1px);
+  width: 2px;
+  height: var(--row);
+  background: var(--color-border);
+}
+.line::after {
+  position: absolute;
+  inset: 0;
+  background: var(--color-accent);
+  content: "";
+  transform: scaleY(clamp(0, var(--at, 0) - var(--i), 1));
+  transform-origin: top;
+  transition: transform var(--duration-fast) var(--ease);
+}
+
+.button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--color-text-muted);
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: manipulation;
+}
+/* Geçilmiş durak da hat gibi amberdir. */
+.button[data-past] {
+  color: var(--color-accent);
+}
+.button:disabled,
+.button[aria-current] {
+  cursor: default;
+}
+
+/* Durak: zemin rengindeki halka hattı noktanın çevresinde keser. Uzak dönemler daha küçüktür. */
+.dot {
+  width: 10px;
+  height: 10px;
+  border-radius: var(--radius-full);
+  background: currentColor;
+  box-shadow: 0 0 0 4px var(--color-bg);
+  transition: transform var(--duration-base) var(--ease);
+}
+.button:disabled .dot {
+  transform: scale(0.6);
+}
+.button:enabled:active .dot {
+  transform: scale(0.85);
+}
+
+/* Okunan dönem: tek parça amber nokta hat üzerinde kayar. */
+.marker {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: var(--hit);
+  transform: translateY(calc(var(--index) * var(--row)));
+  transition: transform var(--duration-wheel-y) var(--ease);
+}
+.marker::before {
+  width: 20px;
+  height: 20px;
+  border-radius: var(--radius-full);
+  background: var(--color-accent);
+  box-shadow: 0 0 0 5px var(--color-bg);
+  content: "";
+}
+
+/* Yalnız okunan dönemin adı, noktanın yanında bölüm başlığının yazısıyla. */
+.label {
+  /* Uzun ad iki satıra bölünür; ona da sığmazsa kısalır. */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  position: absolute;
+  top: 50%;
+  left: 100%;
+  width: max-content;
+  max-width: calc(min(100cqw, 270px) - 44px - var(--space-6));
+  /* Sağ pay: dar harf aralığında son harfin kenarı kırpılmasın. */
+  padding: 0 var(--space-2) 0 var(--space-1);
+  overflow: hidden;
+  color: var(--color-text);
+  font-family: var(--font-display);
+  font-size: var(--text-h3);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+  text-align: start;
+  text-wrap: balance;
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(calc(-1 * var(--space-2)), -50%);
+  transition:
+    opacity var(--duration-fast) var(--ease),
+    transform var(--duration-fast) var(--ease);
+}
+.button[aria-current] .label {
+  opacity: 1;
+  transform: translate(0, -50%);
+  transition-duration: var(--duration-base);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .button:enabled:not([aria-current], [data-past]):hover {
+    color: var(--color-text);
+  }
+  .button:enabled:not([aria-current], :active):hover .dot {
+    transform: scale(1.4);
+  }
+}
+
+/* Solda ada yer yoksa ad, listedeki sabit dönem başlığıdır (PeriodSections · .title, aynı eşik). Amber nokta
+   hep başlığın hizasında durur; dönem değişince nokta yerine hat kayar. Geçilen duraklar 28px arayla
+   toplanır: bir önceki, üst çubukla başlık arasında görünür, daha eskiler çubuğun arkasında kalır. */
+@media (max-width: 1715px) {
+  .list {
+    --hit: 28px;
+    top: 82px;
+    width: 100%;
+    height: var(--hit);
+    margin: 0;
+  }
+  .item {
+    --step: calc(var(--i) - var(--index));
+    transform: translateY(calc(max(var(--step), 0) * var(--row) + min(var(--step), 0) * 28px));
+    transition: transform var(--duration-wheel-y) var(--ease);
+  }
+  .line {
+    clip-path: inset(0);
+    transition: clip-path var(--duration-wheel-y) var(--ease);
+  }
+  .item[data-past] .line {
+    clip-path: inset(0 0 calc(100% - 28px) 0);
+  }
+  .marker {
+    transform: none;
+  }
+  .button,
+  .marker {
+    width: 100%;
+  }
+  .marker::before {
+    width: 16px;
+    height: 16px;
+    box-shadow: 0 0 0 4px var(--color-bg);
+  }
+  .dot {
+    width: 8px;
+    height: 8px;
+    box-shadow: 0 0 0 3px var(--color-bg);
+  }
+  .button[aria-current] .label,
+  .label {
+    display: none;
+  }
+}
+
+@media (max-width: 680px) {
+  .rail {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .item,
+  .line,
+  .line::after,
+  .marker,
+  .dot {
+    transition: none;
+  }
+  .label {
+    transition-property: opacity;
+  }
+}

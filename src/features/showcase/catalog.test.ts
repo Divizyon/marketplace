@@ -12,7 +12,7 @@ vi.mock("@/shared/units/server", () => ({
 }));
 vi.mock("./likes", () => ({ listLikeCounts: vi.fn() }));
 
-const { CHART_SIZE, computeStats, isChartKey, narrowCatalog, rankChart } =
+const { CHART_SIZE, computeStats, hasTrends, isChartKey, narrowCatalog, rankChart } =
   await import("./catalog");
 type CatalogProduct = import("./catalog").CatalogProduct;
 
@@ -35,6 +35,24 @@ function product(over: Partial<CatalogProduct> & { name: string }): CatalogProdu
     ...over,
   };
 }
+
+describe("Yükselenler (T-200)", () => {
+  const p = (name: string, views7d: number, viewsPrev7d: number) =>
+    product({ name, trend: { views7d, viewsPrev7d } });
+
+  it("artışa göre sıralar, artmayanı göstermez; eşit artışta son haftası çok olan önce", () => {
+    const list = [p("Az", 5, 2), p("Çok", 9, 1), p("Eşit", 8, 5), p("Düşen", 1, 4)];
+    expect(rankChart(list, "yukselen").map((x) => x.name)).toEqual(["Çok", "Eşit", "Az"]);
+  });
+
+  it("önceki haftanın ziyareti yoksa ya da eğilim okunamadıysa karşılaştırma yoktur", () => {
+    expect(hasTrends([p("Ada", 5, 0)])).toBe(false);
+    expect(hasTrends([p("Ada", 5, 1)])).toBe(true);
+    const unread = [product({ name: "Ada", views30d: 5 })];
+    expect(hasTrends(unread)).toBe(false);
+    expect(rankChart(unread, "yukselen")).toEqual([]);
+  });
+});
 
 describe("rankChart", () => {
   const list = [

@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { PublicTeam, TeamPeriod, TeamProduct } from "../types";
 import { TeamHeader } from "./TeamHeader";
@@ -118,6 +118,28 @@ describe("TeamMembers (AC-7.3.1-03)", () => {
     );
     expect(screen.queryByRole("link", { name: "Deniz Örnek" })).toBeNull();
     expect(screen.getByText("ve 3 ekip üyesi")).toBeInTheDocument();
+  });
+
+  it("açık profilde fotoğraf, yoksa ya da açılamazsa robot; hesapsız üyede baş harfler (T-197)", () => {
+    render(
+      <TeamMembers
+        list={{
+          members: [
+            { name: "Çağla Örnek", profile_id: "u1", avatar_url: "https://ornek.test/a.png" },
+            { name: "Ece Örnek", profile_id: "u2", avatar_url: null },
+            { name: "Deniz Örnek", profile_id: null, avatar_url: null },
+          ],
+          hidden_count: 0,
+        }}
+      />,
+    );
+    const [photo, robot, guest] = screen.getAllByRole("listitem");
+    expect(photo.querySelector("svg")).toBeNull();
+    fireEvent.error(screen.getByTestId("member-photo"));
+    expect(photo.querySelector("svg")).not.toBeNull();
+    expect(robot.querySelector("svg")).not.toBeNull();
+    expect(guest.querySelector("svg")).toBeNull();
+    expect(guest).toHaveTextContent("DÖ");
   });
 
   it("hiç açık profil yoksa yalnız sayı yazar", () => {

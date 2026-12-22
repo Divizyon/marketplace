@@ -77,12 +77,7 @@ export function PublicProfile({
 
       <header className={styles.header}>
         <span className={styles.avatar}>
-          <ProfileAvatar
-            user_id={profile.user_id}
-            name={profile.name}
-            surname={profile.surname}
-            src={page.photo_url}
-          />
+          <ProfileAvatar user_id={profile.user_id} src={page.photo_url} />
         </span>
         <div className={styles.identity}>
           <h1 className={styles.name}>{full_name}</h1>

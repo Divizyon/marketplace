@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   filterAndRankPeople,
   foldTurkishSearch,
-  personInitials,
   type PublicProfileSearchRow,
 } from "./people-search";
 
@@ -86,12 +85,5 @@ describe("filterAndRankPeople", () => {
   it("boş sorguda boş liste döner ve limit uygular", () => {
     expect(filterAndRankPeople(rows, "   ")).toEqual([]);
     expect(filterAndRankPeople(rows, "i", 1)).toHaveLength(1);
-  });
-});
-
-describe("personInitials", () => {
-  it("Türkçe büyük harfle baş harf üretir", () => {
-    expect(personInitials("İbrahim Işık")).toBe("İI");
-    expect(personInitials("ilker")).toBe("İL");
   });
 });

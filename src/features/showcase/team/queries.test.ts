@@ -118,6 +118,60 @@ describe("list_team_members (AC-7.3.1-03)", () => {
         hidden_count: 2,
       },
     });
+    expect(createSignedUrls).not.toHaveBeenCalled();
+  });
+
+  describe("üye fotoğrafları (T-197)", () => {
+    const person = (id: string, name: string, avatar_url: string | null) => ({
+      profile_user_id: id,
+      name,
+      surname: "Örnek",
+      avatar_url,
+      display_name: null,
+    });
+    beforeEach(() => {
+      results.public_team_members = {
+        data: [
+          person("u1", "Ada", "u1/a.jpg"),
+          person("u2", "Bora", "u2/b.jpg"),
+          person("u3", "Cem", null),
+        ],
+        error: null,
+      };
+    });
+
+    it("tek seferde imzalar; fotoğrafı olmayan ya da imzalanamayan üyede null", async () => {
+      createSignedUrls.mockResolvedValue({
+        data: [
+          { path: "u1/a.jpg", signedUrl: "https://ornek.test/u1", error: null },
+          { path: "u2/b.jpg", signedUrl: "", error: "Object not found" },
+        ],
+        error: null,
+      });
+      await expect(list_team_members(TEAM)).resolves.toMatchObject({
+        ok: true,
+        data: {
+          members: [
+            { profile_id: "u1", avatar_url: "https://ornek.test/u1" },
+            { profile_id: "u2", avatar_url: null },
+            { profile_id: "u3", avatar_url: null },
+          ],
+        },
+      });
+      expect(storage_from).toHaveBeenCalledWith("avatars");
+      expect(createSignedUrls).toHaveBeenCalledExactlyOnceWith(
+        ["u1/a.jpg", "u2/b.jpg"],
+        expect.any(Number),
+      );
+    });
+
+    it("imzalama tümden başarısızsa liste yine gelir", async () => {
+      createSignedUrls.mockResolvedValue({ data: null, error: { message: "depo yok" } });
+      await expect(list_team_members(TEAM)).resolves.toMatchObject({
+        ok: true,
+        data: { members: [{ avatar_url: null }, { avatar_url: null }, { avatar_url: null }] },
+      });
+    });
   });
 });
 

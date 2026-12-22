@@ -145,7 +145,7 @@ describe("PublicProfile (T-111 · AC-7.1.1)", () => {
     expect(container.textContent).not.toMatch(/@|\+90|e-posta|telefon/i);
   });
 
-  it("fotoğraf varsa başlıkta fotoğraf, yoksa baş harfler", () => {
+  it("fotoğraf varsa başlıkta fotoğraf, yoksa robot", () => {
     const { unmount } = render(
       <PublicProfile page={{ ...PAGE, photo_url: "https://example.invalid/u1.jpg" }} />,
     );
@@ -154,9 +154,9 @@ describe("PublicProfile (T-111 · AC-7.1.1)", () => {
       "https://example.invalid/u1.jpg",
     );
     unmount();
-    render(<PublicProfile page={PAGE} />);
+    const { container } = render(<PublicProfile page={PAGE} />);
     expect(screen.queryByTestId("profile-photo")).not.toBeInTheDocument();
-    expect(screen.getByText("AY")).toBeInTheDocument();
+    expect(container.querySelector("header svg")).toBeInTheDocument();
   });
 });
 

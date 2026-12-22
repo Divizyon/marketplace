@@ -1,10 +1,3 @@
-/** Avatar zemini: kişiye göre %18–46 arasından sabit oran (DESIGN.md · Avatar ve katılımcı). */
-export function avatarMix(key: string): string {
-  let hash = 0;
-  for (const char of key) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
-  return `${18 + (hash % 29)}%`;
-}
-
 const STARTS_WITH_LETTER = /^\p{L}/u;
 
 /**

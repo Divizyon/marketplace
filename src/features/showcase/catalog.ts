@@ -8,6 +8,7 @@ import { MATURITY_LABELS, type Maturity } from "@/shared/product-status";
 import { fail, ok, type Result } from "@/shared/result";
 import { listUnitCategories, unitCategoryCodes } from "@/shared/units/server";
 import { UNIT_ALL, UNIT_PARAM, UNITS, type UnitCode } from "@/shared/units/units";
+import { publicEngagementDb } from "./engagement-db";
 import { listLikeCounts } from "./likes";
 import { PRODUCTS_ANCHOR } from "@/shared/ui/category-href";
 import { OTHER_CATEGORY_LABEL } from "./other-category";
@@ -35,6 +36,8 @@ export type CatalogProduct = ShowcaseProduct & {
   collectionCount: number;
   /** Son 30 günün görüntülenmesi; sayaç okunamazsa 0. Vitrin önerisidir, ödül ya da puan değil. */
   views30d: number;
+  /** Haftalık karşılaştırma (`public_product_view_trends`); görünüm okunamazsa yoktur. */
+  trend?: { views7d: number; viewsPrev7d: number };
   /** Beğeni sayısı (`public_product_likes`, T-152); okunamazsa 0. */
   likes: number;
 
@@ -80,26 +83,31 @@ async function readCatalogCached(): Promise<Catalog> {
 
   const supabase = await createPublicClient();
   const db = supabase.schema("marketplace");
-  const [products, memberships, views, picks, categories, likeCounts, periods] = await Promise.all([
-    db
-      .from("public_products")
-      .select(
-        "id, slug, name, summary, category, maturity, period_id, published_at, updated_at, team_slug, team_name",
-      )
-      .eq("status", "published")
-      .limit(ROW_LIMIT),
-    db
-      .from("public_collection_products")
-      .select("product_id")
-      .eq("product_status", "published")
-      .limit(ROW_LIMIT),
-    db.from("public_product_views_30d").select("product_id, views_30d").limit(ROW_LIMIT),
-    db.from("public_editors_picks").select("product_id, picked_at").limit(ROW_LIMIT),
-    listUnitCategories(),
-    // Beğeni okunamazsa yalnız "En çok beğenilenler" boş kalır; sayfa çalışır.
-    listLikeCounts(ROW_LIMIT),
-    listPeriods(supabase),
-  ]);
+  const [products, memberships, views, picks, categories, likeCounts, periods, trends] =
+    await Promise.all([
+      db
+        .from("public_products")
+        .select(
+          "id, slug, name, summary, category, maturity, period_id, published_at, updated_at, team_slug, team_name",
+        )
+        .eq("status", "published")
+        .limit(ROW_LIMIT),
+      db
+        .from("public_collection_products")
+        .select("product_id")
+        .eq("product_status", "published")
+        .limit(ROW_LIMIT),
+      db.from("public_product_views_30d").select("product_id, views_30d").limit(ROW_LIMIT),
+      db.from("public_editors_picks").select("product_id, picked_at").limit(ROW_LIMIT),
+      listUnitCategories(),
+      // Beğeni okunamazsa yalnız "En çok beğenilenler" boş kalır; sayfa çalışır.
+      listLikeCounts(ROW_LIMIT),
+      listPeriods(supabase),
+      (await publicEngagementDb())
+        .from("public_product_view_trends")
+        .select("product_id, views_7d, views_prev_7d")
+        .limit(ROW_LIMIT),
+    ]);
 
   if (products.error) {
     console.error("[showcase] loadCatalog:", products.error.message);
@@ -115,6 +123,10 @@ async function readCatalogCached(): Promise<Catalog> {
   for (const v of views.data ?? []) {
     if (v.product_id) viewCounts.set(v.product_id, v.views_30d ?? 0);
   }
+
+  // Eğilim okunamazsa (görünüm henüz yoksa da) yalnız Yükselenler çizilmez.
+  if (trends.error) console.error("[showcase] loadCatalog eğilim:", trends.error.message);
+  const trendRows = new Map((trends.data ?? []).map((t) => [t.product_id, t]));
 
   // Editörün seçimi okunamazsa (görünüm henüz yoksa da) yalnız o bölüm çizilmez; sayfa çalışır.
   if (picks.error) console.error("[showcase] loadCatalog editörün seçimi:", picks.error.message);
@@ -147,6 +159,12 @@ async function readCatalogCached(): Promise<Catalog> {
             teamName: p.team_name,
             collectionCount: inCollections.get(p.id) ?? 0,
             views30d: viewCounts.get(p.id) ?? 0,
+            trend: trends.error
+              ? undefined
+              : {
+                  views7d: trendRows.get(p.id)?.views_7d ?? 0,
+                  viewsPrev7d: trendRows.get(p.id)?.views_prev_7d ?? 0,
+                },
             likes: likeCounts.get(p.id) ?? 0,
             editorsPickAt: pickedAt.get(p.id) ?? null,
           },
@@ -209,6 +227,9 @@ export const CHARTS = {
   guncel: "Son güncellenenler",
   bakilan: "En çok ziyaret edilenler",
   begenilen: "En çok beğenilenler",
+  yukselen: "Haftanın yükselenleri",
+  /** Ürün değil ekip sıralar (`topTeams`); `rankChart` boş döner. */
+  ekipler: "En çok bakılan ekipler",
 } as const;
 export type ChartKey = keyof typeof CHARTS;
 export const CHART_SIZE = 20;
@@ -219,6 +240,17 @@ export function isChartKey(value: unknown): value is ChartKey {
 
 const time = (value: string | null) => (value ? Date.parse(value) || 0 : 0);
 
+const byNewest = (a: CatalogProduct, b: CatalogProduct) =>
+  time(b.publishedAt) - time(a.publishedAt) || a.name.localeCompare(b.name, "tr");
+
+/** Son 7 günde önceki 7 güne göre artan ziyaret; eğilim okunamadıysa 0. */
+export const viewGrowth = ({ trend }: CatalogProduct) =>
+  trend ? trend.views7d - trend.viewsPrev7d : 0;
+
+/** Önceki haftanın ziyareti var mı; yoksa her ürün yükselmiş görünür, Yükselenler gösterilmez. */
+export const hasTrends = (products: readonly CatalogProduct[]) =>
+  products.some((p) => (p.trend?.viewsPrev7d ?? 0) > 0);
+
 /**
  * Bir listenin sırası. Eşitlikte yeni yayımlanan önce, sonra ada göre (kararlı sıra). `category`
  * kategori kodudur.
@@ -228,9 +260,8 @@ export function rankChart(
   chart: ChartKey,
   category?: string,
 ): CatalogProduct[] {
+  if (chart === "ekipler") return [];
   const pool = category ? products.filter((p) => p.categoryCode === category) : [...products];
-  const byNewest = (a: CatalogProduct, b: CatalogProduct) =>
-    time(b.publishedAt) - time(a.publishedAt) || a.name.localeCompare(b.name, "tr");
   const sorted =
     chart === "bakilan"
       ? pool.filter((p) => p.views30d > 0).sort((a, b) => b.views30d - a.views30d || byNewest(a, b))
@@ -242,14 +273,30 @@ export function rankChart(
               .sort((a, b) => b.collectionCount - a.collectionCount || byNewest(a, b))
           : chart === "guncel"
             ? pool.sort((a, b) => time(b.updatedAt) - time(a.updatedAt) || byNewest(a, b))
-            : pool.sort(byNewest);
+            : chart === "yukselen"
+              ? pool
+                  .filter((p) => viewGrowth(p) > 0)
+                  .sort(
+                    (a, b) =>
+                      viewGrowth(b) - viewGrowth(a) ||
+                      (b.trend?.views7d ?? 0) - (a.trend?.views7d ?? 0) ||
+                      byNewest(a, b),
+                  )
+              : pool.sort(byNewest);
   return sorted.slice(0, CHART_SIZE);
 }
 
-export type TopTeam = { slug: string; name: string; views: number; products: number };
+export type TopTeam = {
+  slug: string;
+  name: string;
+  views: number;
+  products: number;
+  /** Ekibin en çok ziyaret edilen ürünü; kartın kapağı ve alt satırı. */
+  top: CatalogProduct;
+};
 
 /**
- * Öne çıkan ekipler: ürünlerinin son 30 günlük ziyaret toplamına göre ilk 6. Eşitlikte ada göre;
+ * Ekipler: ürünlerinin son 30 günlük ziyaret toplamına göre ilk 20. Eşitlikte ada göre;
  * ziyareti olmayan ekip listelenmez. `products` ekibin bu süzgeçteki ürün sayısıdır.
  */
 export function topTeams(products: readonly CatalogProduct[], category?: string): TopTeam[] {
@@ -261,7 +308,9 @@ export function topTeams(products: readonly CatalogProduct[], category?: string)
       name: p.teamName,
       views: 0,
       products: 0,
+      top: p,
     };
+    if (p.views30d > team.top.views30d) team.top = p;
     team.views += p.views30d;
     team.products += 1;
     teams.set(p.teamSlug, team);
@@ -269,7 +318,7 @@ export function topTeams(products: readonly CatalogProduct[], category?: string)
   return [...teams.values()]
     .filter((team) => team.views > 0)
     .sort((a, b) => b.views - a.views || a.name.localeCompare(b.name, "tr"))
-    .slice(0, 6);
+    .slice(0, CHART_SIZE);
 }
 
 /** Editörün seçtikleri (T-137): yalnız işaretli ürünler, en yeni işaret önce. */

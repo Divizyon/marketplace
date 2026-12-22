@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import type { ShowcaseProduct } from "../types";
 import { CategoryRows } from "./CategoryRows";
@@ -36,31 +36,25 @@ describe("CategoryRows sıralaması", () => {
     expect(order()).toEqual(["/showcase/a", "/showcase/b", "/showcase/c"]);
   });
 
-  it("limit bütün gruplara birlikte uygulanır; sıra kesmeden önce kurulur", () => {
+  it("paged: her grup kendi içinde sayfalıdır, sıralama bütün gruba uygulanır; tek sayfada ok yok", () => {
+    const many = Array.from({ length: 13 }, (_, i) => product(`u${i}`));
     render(
       <CategoryRows
-        products={[...PRODUCTS, product("e", "live")]}
-        views={VIEWS}
+        products={[...many, product("e", "live")]}
+        views={new Map([["u12", 9]])}
         categoryLabels={LABELS}
         sortByViews
-        limit={2}
+        paged
       />,
     );
-    expect(order()).toEqual(["/showcase/e", "/showcase/b"]);
-  });
-
-  it("offset sonraki sayfayı verir: gruplar kaldığı yerden sürer", () => {
-    render(
-      <CategoryRows
-        products={[...PRODUCTS, product("e", "live")]}
-        views={VIEWS}
-        categoryLabels={LABELS}
-        sortByViews
-        offset={2}
-        limit={2}
-      />,
-    );
-    expect(order()).toEqual(["/showcase/c", "/showcase/a"]);
+    expect(order()).toHaveLength(14);
+    expect(order().slice(0, 2)).toEqual(["/showcase/e", "/showcase/u12"]);
+    const pages = within(screen.getByRole("group", { name: "Demolar sayfaları" }));
+    // Sayfada en çok 6 ürün: 13 ürün 3 sayfadır.
+    expect(pages.getByText(/1 \/ 3/)).toBeVisible();
+    expect(pages.getByRole("button", { name: "Önceki sayfa" })).toBeDisabled();
+    expect(pages.getByRole("button", { name: "Sonraki sayfa" })).toBeEnabled();
+    expect(screen.queryByRole("group", { name: "Yayında olanlar sayfaları" })).toBeNull();
   });
 });
 
