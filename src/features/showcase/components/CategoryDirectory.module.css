@@ -1,4 +1,4 @@
-/* Kategoriler: üstte görsel, altında ad ve ürün sayısı (DESIGN.md · Kategoriler). */
+/* Kategoriler: dış kartın içinde yazısız kare görsel, altında ad ve ürün sayısı (DESIGN.md · Kategoriler). */
 .list {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -19,12 +19,13 @@
   }
 }
 
+/* İç köşe = dış köşe (20) - pay (8) = 12: iki çerçeve eş merkezli durur. */
 .tile {
   position: relative;
   display: flex;
   flex-direction: column;
   height: 100%;
-  overflow: hidden;
+  padding: var(--space-2);
   border-radius: var(--radius);
   background: var(--color-card);
   box-shadow: var(--shadow-card);
@@ -40,12 +41,14 @@
   outline-offset: 3px;
 }
 
-/* Kare görselin alt %16'sında ad yazılıdır; üstten %84'ü gösterilir, ad yalnız şeritte okunur. */
 .frame {
   position: relative;
   display: block;
-  aspect-ratio: 100 / 84;
+  flex: none;
+  aspect-ratio: 1 / 1;
   overflow: hidden;
+  border-radius: var(--radius-sm);
+  isolation: isolate;
   background: var(--color-fill);
 }
 .art {
@@ -54,8 +57,6 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: top;
-  transform-origin: top;
   transition:
     transform var(--duration-slow) var(--ease),
     opacity var(--duration-slow) var(--ease);
@@ -84,14 +85,16 @@ span.art {
   }
 }
 
-/* Yazı şeridi. */
+/* Uzun ad iki satıra iner; aynı sıradaki kartlar eş boydadır, yazı kalan alanda ortalanır. */
 .label {
   display: flex;
   flex: 1;
   flex-direction: column;
   gap: 2px;
-  margin: var(--space-2);
-  padding: var(--space-2) var(--space-3);
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-3) var(--space-2) var(--space-2);
+  text-align: center;
 }
 /* Web kartı: çerçeve bütün kartı sarar, görselin de üstünde durur. */
 .tile[data-framed]::after {
@@ -107,7 +110,8 @@ span.art {
   font-size: var(--text-h3);
   font-weight: 800;
   letter-spacing: -0.02em;
-  line-height: 1.2;
+  line-height: 1.25;
+  text-wrap: balance;
   overflow-wrap: anywhere;
 }
 .count {
@@ -121,9 +125,6 @@ span.art {
 }
 
 .skeleton {
-  aspect-ratio: 5 / 6;
-  border-radius: var(--radius);
-  background: var(--color-fill);
   animation: pulse 1.6s ease-in-out infinite;
 }
 @keyframes pulse {

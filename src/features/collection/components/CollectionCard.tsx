@@ -4,6 +4,7 @@ import tone from "@/shared/ui/tone.module.css";
 import type { CountedCollection } from "../discovery-queries";
 import { PUBLIC_COLLECTION_PATH } from "../paths";
 import styles from "./CollectionCard.module.css";
+import { CollectionCardCover } from "./CollectionCardCover";
 import theme from "./CollectionTheme.module.css";
 
 /**
@@ -34,7 +35,7 @@ export function CollectionCover({
 
 /**
  * Koleksiyon afişi (AC-8.2.2-02): dikey kart, kapak tüm yüzeyde, başlık ve ürün sayısı altta
- * okunurluk karartısının üstünde. Kartın tamamı bağlantıdır; seçilen renk teması karta uygulanır.
+ * okunurluk geçişinin üstünde; açık kapakta yazı koyu, geçiş beyazdır. Kartın tamamı bağlantıdır; seçilen renk teması karta uygulanır.
  */
 export function CollectionCard({
   collection,
@@ -52,7 +53,14 @@ export function CollectionCard({
         collection.color_theme ? `${styles.card} ${theme[collection.color_theme]}` : styles.card
       }
     >
-      <CollectionCover title={collection.title} url={collection.cover_url} />
+      {collection.cover_url ? (
+        <CollectionCardCover
+          url={collection.cover_url}
+          className={`${styles.cover} ${styles.image}`}
+        />
+      ) : (
+        <CollectionCover title={collection.title} url={null} />
+      )}
       <span className={styles.shade} aria-hidden />
       <span className={styles.body}>
         <Heading className={styles.title}>{collection.title}</Heading>

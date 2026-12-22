@@ -71,8 +71,8 @@ function CategoryArt({ label, unit }: { label: string; unit?: string | null }) {
 }
 
 /**
- * Kategoriler ekranı (DESIGN.md · Kategoriler): üstte görsel, altında kategori adı ve ürün
- * sayısı (T-184). Masaüstünde 4, ortada 3, mobilde 2 sütun. Kart vitrini o
+ * Kategoriler ekranı (DESIGN.md · Kategoriler): dış kartın içinde yazısız kare
+ * görsel, altında kategori adı ve ürün sayısı (T-184). Masaüstünde 4, ortada 3, mobilde 2 sütun. Kart vitrini o
  * kategoriyle süzer. Sözlük sırası korunur. `grouped`: birim seçilmemişken (Tümü) kartlar birim
  * başlıklarıyla gruplanır (T-145); birimsiz sözlükte (migration öncesi) tek liste kalır.
  */
@@ -143,7 +143,13 @@ export function CategoryDirectorySkeleton() {
       <span className="visually_hidden">Kategoriler yükleniyor…</span>
       <ul className={styles.list} aria-hidden>
         {Array.from({ length: 8 }, (_, index) => (
-          <li key={index} className={styles.skeleton} />
+          <li key={index} className={styles.tile}>
+            <span className={`${styles.frame} ${styles.skeleton}`} />
+            <span className={styles.label}>
+              <span className={styles.name}>&nbsp;</span>
+              <span className={styles.count}>&nbsp;</span>
+            </span>
+          </li>
         ))}
       </ul>
     </div>

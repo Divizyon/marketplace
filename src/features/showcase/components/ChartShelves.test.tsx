@@ -57,7 +57,7 @@ describe("TopChartView", () => {
       />,
     );
     const podium = screen.getByRole("list");
-    expect(podium).toHaveAccessibleName(`En çok bakılan ilk ${count} ürün`);
+    expect(podium).toHaveAccessibleName(`En çok ziyaret edilen ilk ${count} ürün`);
     expect(within(podium).getAllByRole("link")).toHaveLength(count);
     expect(within(podium).getAllByText("D")).toHaveLength(count);
   });
@@ -83,7 +83,7 @@ describe("TopChartView", () => {
     });
   });
 
-  it("bakılanlarda ilk beşi podyumda gösterir, altıncı sıradan itibaren göz ikonuyla görüntülenme gösterir", () => {
+  it("bakılanlarda ilk beşi podyumda gösterir, altıncı sıradan itibaren göz ikonuyla ziyaret gösterir", () => {
     const items = Array.from({ length: 7 }, (_, i) => ({
       ...product(`Test${i}`),
       views30d: 1233 + i,
@@ -98,13 +98,13 @@ describe("TopChartView", () => {
     );
 
     const [podium, list] = screen.getAllByRole("list");
-    expect(podium).toHaveAccessibleName("En çok bakılan ilk 5 ürün");
+    expect(podium).toHaveAccessibleName("En çok ziyaret edilen ilk 5 ürün");
     expect(within(podium).getAllByRole("link")).toHaveLength(5);
-    const first = within(podium).getByRole("link", { name: /1\. Test6.*1\.239 görüntülenme/ });
+    const first = within(podium).getByRole("link", { name: /1\. Test6.*1\.239 ziyaret/ });
     expect(first).toHaveAttribute("href", "/showcase/test6");
     expect(within(first).getByText("Web")).toBeInTheDocument();
     expect(
-      within(first).getByText("1.239 görüntülenme").querySelector("svg.lucide-eye"),
+      within(first).getByText("1.239 ziyaret").querySelector("svg.lucide-eye"),
     ).toBeInTheDocument();
     expect(list).toHaveAttribute("start", "6");
     expect(within(list).getAllByRole("link")).toHaveLength(2);
@@ -112,9 +112,9 @@ describe("TopChartView", () => {
     expect(sixth).toHaveAttribute("href", "/showcase/test1");
     expect(within(sixth).getByText("Web")).toBeInTheDocument();
     expect(within(sixth).getByText("İncele")).toBeInTheDocument();
-    const metric = within(sixth).getByText("1.234 görüntülenme");
+    const metric = within(sixth).getByText("1.234 ziyaret");
     expect(metric.querySelector("svg.lucide-eye")).toHaveAttribute("aria-hidden", "true");
-    expect(screen.getByText("1.233 görüntülenme")).toBeInTheDocument();
+    expect(screen.getByText("1.233 ziyaret")).toBeInTheDocument();
     expect(screen.queryByText(/9 beğeni/)).not.toBeInTheDocument();
   });
 });
@@ -137,12 +137,12 @@ describe("ChartShelf", () => {
     );
   });
 
-  it("En çok bakılanlar numaralı sıra ve görüntülenme gösterir", () => {
+  it("En çok ziyaret edilenler numaralı sıra ve ziyaret gösterir", () => {
     const region = shelf("bakilan");
     expect(
       within(region).getByRole("link", { name: "1. Alfa ürününü incele" }),
     ).toBeInTheDocument();
-    expect(within(region).getAllByText("Son 30 günde 40 görüntülenme")).toHaveLength(3);
+    expect(within(region).getAllByText("Son 30 günde 40 ziyaret")).toHaveLength(3);
   });
 
   it("Son güncellenenler güncelleme tarihini gösterir", () => {
@@ -171,14 +171,14 @@ describe("ChartShelf", () => {
     expect(strip).toHaveAttribute("data-end", "true");
   });
 
-  // T-159 kararı: En çok bakılanlar yatay kaymayan dikey listedir, soluklaşma almaz.
-  it("En çok bakılanlar soluklaşmaz", () => {
+  // T-159 kararı: En çok ziyaret edilenler yatay kaymayan dikey listedir, soluklaşma almaz.
+  it("En çok ziyaret edilenler soluklaşmaz", () => {
     const region = shelf("bakilan");
     expect(within(region).getAllByRole("list")[0]).not.toHaveAttribute("data-end");
   });
 });
 
-it("bilgi kartında 0 görüntülenme yazılmaz: sayaç okunamamış olabilir (T-183)", () => {
+it("bilgi kartında 0 ziyaret yazılmaz: sayaç okunamamış olabilir (T-183)", () => {
   vi.useFakeTimers();
   vi.spyOn(Element.prototype, "matches").mockReturnValue(true);
   const { container } = render(
@@ -188,7 +188,7 @@ it("bilgi kartında 0 görüntülenme yazılmaz: sayaç okunamamış olabilir (T
   act(() => vi.advanceTimersByTime(1500));
   const peek = document.querySelector("[data-product-peek]");
   expect(peek).toHaveTextContent("Alfa");
-  expect(peek).not.toHaveTextContent("görüntülendi");
+  expect(peek).not.toHaveTextContent("ziyaret edildi");
   vi.useRealTimers();
   vi.restoreAllMocks();
 });

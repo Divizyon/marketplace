@@ -125,16 +125,34 @@ describe("SidebarNav", () => {
     expect(vitrin).not.toHaveAttribute("data-hovered");
   });
 
-  it("Listeler'de 'En çok beğenilenler' 'En çok bakılanlar'ın hemen altındadır (T-152)", () => {
-    useSearchParams.mockReturnValue(new URLSearchParams("chart=begenilen"));
+  it("Keşfet'te Vitrin'den hemen sonra tek Trendler satırı durur, liste satırları yoktur (T-200)", () => {
+    render(<SidebarNav signedIn />);
+
+    expect(screen.getAllByRole("link").map((link) => link.textContent)).toEqual([
+      "Vitrin",
+      "Trendler",
+      "Kategoriler",
+      "Koleksiyonlar",
+      "İstatistikler",
+      "Kaydettiklerin",
+      "Son baktıkların",
+    ]);
+    expect(screen.getByRole("link", { name: "Trendler" })).toHaveAttribute("href", "/top");
+  });
+
+  it.each([
+    ["", "Trendler"],
+    ["chart=bakilan", "Trendler"],
+    ["chart=begenilen&category=web", "Trendler"],
+    ["chart=yeni", "Vitrin"],
+    ["chart=guncel", "Vitrin"],
+  ])("/top?%s açıkken yalnız %s seçilidir (T-200)", (query, label) => {
     usePathname.mockReturnValue("/top");
+    useSearchParams.mockReturnValue(new URLSearchParams(query));
     render(<SidebarNav />);
 
-    const liked = screen.getByRole("link", { name: "En çok beğenilenler" });
-    expect(liked).toHaveAttribute("href", "/top?chart=begenilen");
-    expect(liked).toHaveAttribute("aria-current", "page");
-    const viewed = screen.getByRole("link", { name: "En çok bakılanlar" });
-    expect(viewed.closest("li")?.nextElementSibling).toBe(liked.closest("li"));
+    const current = screen.getAllByRole("link").filter((l) => l.hasAttribute("aria-current"));
+    expect(current.map((link) => link.textContent)).toEqual([label]);
   });
 
   describe("kişisel listeler (T-153)", () => {
@@ -153,21 +171,15 @@ describe("SidebarNav", () => {
       expect(labels().slice(-2)).toEqual(["Kaydettiklerin", "Son baktıkların"]);
     });
 
-    it.each([
-      ["girişsiz", {}],
-      ["girişli", { signedIn: true }],
-    ])(
-      "Listeler başlığı satır sayısından bağımsız olarak Yeni çıkanlar'ın önünde (%s)",
-      (_, props) => {
-        render(<SidebarNav {...props} />);
+    it("Listelerin başlığı yalnız girişte ve Kaydettiklerin'in önünde çizilir", () => {
+      const { rerender } = render(<SidebarNav />);
+      expect(screen.queryByText("Listelerin")).toBeNull();
 
-        const title = screen.getByText("Listeler");
-        expect(title.nextElementSibling).toContainElement(
-          screen.getByRole("link", { name: "Yeni çıkanlar" }),
-        );
-        expect(screen.getAllByText("Listeler")).toHaveLength(1);
-      },
-    );
+      rerender(<SidebarNav signedIn />);
+      expect(screen.getByText("Listelerin").nextElementSibling).toContainElement(
+        screen.getByRole("link", { name: "Kaydettiklerin" }),
+      );
+    });
 
     it("seçili satır süzülmüş listeye göre bulunur", () => {
       usePathname.mockReturnValue("/recent");

@@ -259,6 +259,7 @@ export function ProductGridContent({
             ) : sections && result.ok && sections.items.length > 0 ? (
               <PeriodSections
                 initial={sections}
+                periods={options.period}
                 sortByViews={query.sort === DEFAULT_SORT}
                 covers={covers}
                 icons={grid.icons}
