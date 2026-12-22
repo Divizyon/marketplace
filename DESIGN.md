@@ -95,6 +95,7 @@ Kurallar:
 3. **Seçili göstergesi:** sekme çubuğundaki seçili zemin motion `layoutId` yayıyla kayar; kenar çubuğunda tek parça CSS katmanı dikeyde 260ms `--ease` ile kayar, yatayda tekerleğe uyar.
 4. **Sheet:** alttan yay ile gelir, tutamaktan sürükleyerek kapanır (hız > 500 ya da yarı yükseklik).
 5. **Kenar çubuğu menüsü ("menü tekerleği"):** tıklanan alan sabit kalır; seçili olmayan satırın üzerine gelince satır ve komşuları yatayda 420ms `--ease-spring` ile, dikeyde ve ölçekte 260ms `--ease` ile kayar; hover hapı soldan sıkışır, boş kalan solda nokta belirir, ikon 1.28 büyür, etiket 3px sağa kayar. Seçili satırın üzerindeyken tekerlek çalışmaz; azaltılmış harekette yalnız renk ve opaklık kalır.
+6. **Sayfa kaydırması:** fare tekerleği sayfayı süzülerek kaydırır (`SmoothScroll`, 120ms zaman sabitli üstel yavaşlama); sayfa içi bağlantılar ve listede başa dönüş de yumuşaktır. Dokunmatik yüzey, pencere, sheet ve kendi içinde kayan alanlar tarayıcının kaydırmasında kalır; sayfa değişiminde kayma olmaz.
 
 ### Açılış animasyonu
 

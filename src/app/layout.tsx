@@ -10,6 +10,7 @@ import { THEME_SCRIPT } from "@/shared/ui/theme";
 import { AppSidebar } from "./_components/AppSidebar";
 import { INTRO_HOLD_SCRIPT, SiteIntro } from "./_components/SiteIntro";
 import { Konami } from "./_components/Konami";
+import { SmoothScroll } from "./_components/SmoothScroll";
 import { TabBar } from "./_components/TabBar";
 import { TopBar } from "./_components/TopBar";
 import styles from "./layout.module.css";
@@ -49,7 +50,13 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     // data-theme sunucuda yoktur, boyamadan önce istemcide eklenir (DESIGN.md · Tema).
-    <html lang="tr" className={`${manrope.variable} ${gabarito.variable}`} suppressHydrationWarning>
+    // data-scroll-behavior: sayfa değişince Next yumuşak kaydırmayı kapatır, yeni sayfa en üstten açılır.
+    <html
+      lang="tr"
+      className={`${manrope.variable} ${gabarito.variable}`}
+      data-scroll-behavior="smooth"
+      suppressHydrationWarning
+    >
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
         <script dangerouslySetInnerHTML={{ __html: SIDEBAR_SCRIPT }} />
@@ -82,6 +89,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         </Suspense>
         <SiteIntro />
         <Konami />
+        <SmoothScroll />
       </body>
     </html>
   );
