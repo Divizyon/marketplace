@@ -1,25 +1,23 @@
 "use client";
 
-import { type CSSProperties, useEffect, useRef, useState } from "react";
-import { avatarMix, initials } from "../avatar";
+import { useEffect, useRef, useState } from "react";
+import { RobotAvatar } from "@/shared/participant-profile/RobotAvatar";
 import styles from "./ProfileAvatar.module.css";
 
 type Props = {
   user_id: string;
-  name: string;
-  surname: string;
-  /** İmzalı fotoğraf adresi; yoksa baş harfler çizilir. */
+  /** İmzalı fotoğraf adresi; yoksa robot avatar çizilir. */
   src: string | null;
   /** `large` profil başlığı (112px, mobilde 88px), `small` kişi kartı (44px). */
   size?: "large" | "small";
 };
 
 /**
- * Profil avatarı (T-111 · AC-7.1.1-02, T-113 · AC-7.1.3-03): fotoğraf varsa fotoğraf, yoksa baş
- * harfler. İmzalı adresin süresi dolarsa ya da dosya silinmişse baş harflere döner (`CoverImage`
+ * Profil avatarı (T-111 · AC-7.1.1-02, T-113 · AC-7.1.3-03): fotoğraf varsa fotoğraf, yoksa
+ * robot (T-197). İmzalı adresin süresi dolarsa ya da dosya silinmişse robota döner (`CoverImage`
  * kalıbı). Ad yanında yazılı olduğu için avatar süstür (`aria-hidden`).
  */
-export function ProfileAvatar({ user_id, name, surname, src, size = "large" }: Props) {
+export function ProfileAvatar({ user_id, src, size = "large" }: Props) {
   const [failed, setFailed] = useState(false);
   const ref = useRef<HTMLImageElement>(null);
 
@@ -29,11 +27,7 @@ export function ProfileAvatar({ user_id, name, surname, src, size = "large" }: P
   }, []);
 
   return (
-    <span
-      className={`${styles.avatar} ${styles[size]}`}
-      aria-hidden="true"
-      style={{ "--avatar-mix": avatarMix(user_id) } as CSSProperties}
-    >
+    <span className={`${styles.avatar} ${styles[size]}`} aria-hidden="true">
       {src && !failed ? (
         // İmzalı URL kısa ömürlü ve dış kaynaklı: next/image optimizasyonu kullanılmaz.
         // eslint-disable-next-line @next/next/no-img-element
@@ -47,7 +41,7 @@ export function ProfileAvatar({ user_id, name, surname, src, size = "large" }: P
           onError={() => setFailed(true)}
         />
       ) : (
-        initials(name, surname)
+        <RobotAvatar user_id={user_id} />
       )}
     </span>
   );

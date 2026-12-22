@@ -237,6 +237,25 @@ describe("ProductDetail", () => {
     expect(nameless.querySelector("a")).toBeNull();
   });
 
+  it("kimliği bilinen adlı üyede robot, adsız ya da kimliksiz üyede değil (T-197)", () => {
+    render(
+      <ProductDetail
+        product={base}
+        members={[
+          { user_id: "u1", name: "Deneme Kişi", project_role_label: null },
+          { user_id: "u2", name: null, project_role_label: null },
+          { name: "Örnek Üye", project_role_label: null },
+        ]}
+      />,
+    );
+    const robotOf = (name: string) =>
+      screen.getByText(name).closest("li")?.querySelector('svg[viewBox="0 0 100 100"]');
+    expect(robotOf("Deneme Kişi")).toBeInTheDocument();
+    expect(robotOf("Ekip üyesi")).not.toBeInTheDocument();
+    expect(robotOf("Örnek Üye")).not.toBeInTheDocument();
+    expect(screen.getByText("ÖÜ")).toBeInTheDocument();
+  });
+
   it("platform ve partner verilince satırlarını gösterir, verilmezse çizmez", () => {
     const { rerender } = render(
       <ProductDetail product={base} platform_label="Web" partner_name="Örnek Partner" />,

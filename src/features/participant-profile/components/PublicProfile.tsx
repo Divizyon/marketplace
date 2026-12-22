@@ -23,7 +23,7 @@ export const NO_FILTERED_PRODUCTS_TEXT = "Bu yetkinlikle eşleşen ürün yok.";
 /**
  * Herkese açık katılımcı profili (T-111 · AC-7.1.1-01..05). DESIGN.md · Sayfa şablonları · Detay:
  * breadcrumb → başlık bloğu (avatar + ad + başlık) → kısa tanıtım → bölümler.
- * Fotoğraf `show_photo` açıksa imzalı adresle, yoksa baş harflerle gösterilir (divizyon-veri #283).
+ * Fotoğraf `show_photo` açıksa imzalı adresle, yoksa robotla gösterilir (divizyon-veri #283).
  * E-posta ve telefon hiç gösterilmez (AC-7.1.1-02).
  *
  * T-112: `show_timeline` açıksa başlık ve tanıtımın altında "Profil" ve "Yolculuk" sekmeleri vardır;
@@ -52,12 +52,7 @@ export function PublicProfile({
 
       <header className={styles.header}>
         <span className={styles.avatar}>
-          <ProfileAvatar
-            user_id={profile.user_id}
-            name={profile.name}
-            surname={profile.surname}
-            src={page.photo_url}
-          />
+          <ProfileAvatar user_id={profile.user_id} src={page.photo_url} />
         </span>
         <div className={styles.identity}>
           <h1 className={styles.name}>{full_name}</h1>

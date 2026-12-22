@@ -41,33 +41,20 @@
 }
 
 .avatar {
-  display: grid;
-  place-items: center;
   flex: none;
   width: 36px;
   height: 36px;
+  overflow: hidden;
   border-radius: var(--radius-full);
-  background: var(--color-accent);
-  color: var(--color-on-primary);
-  font-family: var(--font-display);
-  font-size: var(--text-small);
-  font-weight: 800;
-  letter-spacing: -0.02em;
 }
 
-/* Mobil sekme çubuğunda "Hesap" ikonunun yerine baş harfler (ikonla aynı 22px kutu payı). */
+/* Mobil sekme çubuğunda "Hesap" ikonunun yerine fotoğraf ya da robot (ikonla aynı 22px kutu payı). */
 .tab_avatar {
-  display: grid;
-  place-items: center;
+  display: block;
   width: 24px;
   height: 24px;
+  overflow: hidden;
   border-radius: var(--radius-full);
-  background: var(--color-accent);
-  color: var(--color-on-primary);
-  font-family: var(--font-display);
-  font-size: 10px;
-  font-weight: 800;
-  line-height: 1;
 }
 
 .trigger_text {
