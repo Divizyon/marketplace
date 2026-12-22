@@ -47,7 +47,7 @@ const DIGER_ART: Record<string, string> = {
   yeni_medya: "diger-yeni-medya",
 };
 
-/** Web kartı yazısındaki çerçeveyle ilk bakışta ayrılır (22 Ara revize notu 15). */
+/** Web kartı çerçevesiyle ilk bakışta ayrılır (22 Ara revize notu 15). */
 const WEB_ART = "/categories/web.jpg";
 
 function artOf(label: string, unit?: string | null): string | null {
@@ -115,14 +115,15 @@ function Tiles({ categories }: { categories: readonly DirectoryCategory[] }) {
     <ul role="list" className={styles.list}>
       {categories.map((category, index) => (
         <li key={category.value} style={{ "--i": Math.min(index, 12) } as CSSProperties}>
-          <Link href={category_href(category.value)} className={styles.tile}>
+          <Link
+            href={category_href(category.value)}
+            className={styles.tile}
+            data-framed={artOf(category.label) === WEB_ART ? "" : undefined}
+          >
             <span className={styles.frame}>
               <CategoryArt label={category.label} unit={category.unit} />
             </span>
-            <span
-              className={styles.label}
-              data-framed={artOf(category.label) === WEB_ART ? "" : undefined}
-            >
+            <span className={styles.label}>
               <span className={styles.name}>{category.label}</span>{" "}
               <span className={styles.count}>{category.count} ürün</span>
             </span>

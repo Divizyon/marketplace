@@ -50,13 +50,13 @@ describe("CategoryDirectory (T-145)", () => {
     expect(screen.getByRole("link", { name: "Robotik 0 ürün" })).toBeVisible();
   });
 
-  it("yalnız web kartının yazısı çerçevelidir (T-184)", () => {
+  it("yalnız web kartı çerçevelidir ve çerçeve bütün kartı sarar (T-184)", () => {
     render(
       <CategoryDirectory
         categories={[...CATEGORIES, { value: "mobile", label: "Mobil", count: 3, unit: "yazilim" }]}
       />,
     );
-    const framed = screen.getAllByRole("link").filter((a) => a.querySelector("[data-framed]"));
+    const framed = screen.getAllByRole("link").filter((a) => a.matches("[data-framed]"));
     expect(framed.map((a) => a.textContent)).toEqual(["Web 2 ürün"]);
   });
 
