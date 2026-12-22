@@ -1,6 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
+import { signAvatarKeys } from "@/shared/participant-profile/avatar-urls";
 import { signStorageKeys } from "@/shared/product-images/signed-urls";
 import { MATURITY_LABELS, type Maturity } from "@/shared/product-status";
 import { fail, ok, type Result } from "@/shared/result";
@@ -141,7 +142,10 @@ export async function get_team_summary(team_id: string): Promise<Result<TeamSumm
   });
 }
 
-/** Üyeler, ada göre. Adı dönmeyen satır yalnız sayıya girer (AC-7.3.1-03). */
+/**
+ * Üyeler, ada göre. Adı dönmeyen satır yalnız sayıya girer (AC-7.3.1-03). Fotoğraflar tek
+ * seferde imzalanır; imza alınamazsa `avatar_url` boş kalır ve robot çizilir (T-197).
+ */
 export async function list_team_members(team_id: string): Promise<Result<TeamMemberList>> {
   const supabase = await createClient();
   const { data, error } = await team_schema(supabase)
@@ -150,6 +154,10 @@ export async function list_team_members(team_id: string): Promise<Result<TeamMem
     .eq("team_id", team_id);
   if (error) return read_failure("public_team_members", error);
 
+  const photos = await signAvatarKeys(
+    supabase,
+    data.flatMap((row) => (row.profile_user_id && row.avatar_url ? [row.avatar_url] : [])),
+  );
   const members: TeamMember[] = [];
   let hidden_count = 0;
   for (const row of data) {
@@ -158,7 +166,7 @@ export async function list_team_members(team_id: string): Promise<Result<TeamMem
       members.push({
         name: profile_name,
         profile_id: row.profile_user_id,
-        avatar_url: row.avatar_url,
+        avatar_url: row.avatar_url ? (photos.get(row.avatar_url) ?? null) : null,
       });
     } else if (row.display_name?.trim()) {
       members.push({ name: row.display_name.trim(), profile_id: null, avatar_url: null });

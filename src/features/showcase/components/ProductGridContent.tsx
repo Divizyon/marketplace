@@ -14,7 +14,7 @@ import {
   withoutSearchAndFilters,
 } from "../filters";
 import { load_showcase_grid, type ShowcaseGridData } from "../grid-actions";
-import { personAvatarMix, personInitials, type ShowcasePerson } from "../people-search";
+import { type ShowcasePerson } from "../people-search";
 import { SafeLink as Link, ShowcaseNavigation } from "../safe-navigation";
 import { ActiveFilters } from "./ActiveFilters";
 import { PRODUCTS_ANCHOR } from "@/shared/ui/category-href";
@@ -299,8 +299,7 @@ function PeopleSearchResults({ people }: { people: readonly ShowcasePerson[] }) 
             <NextLink href={person.profile_href} className={styles.person_row}>
               <MemberAvatar
                 src={person.photo_url}
-                initials={personInitials(person.name)}
-                avatar_mix={personAvatarMix(person.user_id)}
+                user_id={person.user_id}
                 className={styles.person_avatar}
               />
               <span className={styles.person_text}>

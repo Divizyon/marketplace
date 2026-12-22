@@ -4,11 +4,12 @@ import { ChevronsUpDown, LayoutDashboard, Package, UserRound, UserRoundCog } fro
 import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
 import { useEffect, useId, useSyncExternalStore } from "react";
+import { MemberAvatar } from "@/shared/participant-profile/MemberPreview";
 import { buttonClass } from "@/shared/ui/Button";
 import { readSidebarCollapsed, subscribeSidebarCollapsed } from "@/shared/ui/sidebar";
 import { ThemeCycle } from "@/shared/ui/ThemeSwitcher";
 import { useDisclosure } from "@/shared/ui/useDisclosure";
-import { firstNameOf, initialsOf, WELCOME_COOKIE } from "../account";
+import { firstNameOf, WELCOME_COOKIE } from "../account";
 import { signOut } from "../actions";
 import styles from "./ProfileMenu.module.css";
 
@@ -16,6 +17,9 @@ type Props = {
   email: string;
   /** `ortak.users`'taki "Ad Soyad"; okunamadıysa `null`, görünüm e-postaya düşer. */
   name: string | null;
+  /** Avatar: fotoğraf yoksa kimlikten çizilen robot (T-197). */
+  user_id: string;
+  photo_url: string | null;
   /** Girişten sonraki ilk sayfa: bir kez "Hoş geldin, Ad". */
   welcome: boolean;
   showProgramPanel: boolean;
@@ -117,12 +121,12 @@ export function AccountLinks({
 }
 
 /**
- * Kenar çubuğunun altındaki hesap düğmesi: baş harfli avatar, ad (girişten sonra bir kez
+ * Kenar çubuğunun altındaki hesap düğmesi: fotoğraf ya da robot, ad (girişten sonra bir kez
  * "Hoş geldin, Ad") ve e-posta. Menü düğmenin üstünde, düğmeden büyüyerek açılır
  * (`transform-origin` alt kenar). Açılır panel davranışı `useDisclosure`'dan gelir.
  */
 export function ProfileMenu(props: Props) {
-  const { email, name, welcome } = props;
+  const { email, name, user_id, photo_url, welcome } = props;
   const { open, close, rootRef, buttonProps, panelProps } = useDisclosure();
   const collapsed = useSyncExternalStore(
     subscribeSidebarCollapsed,
@@ -155,9 +159,7 @@ export function ProfileMenu(props: Props) {
         aria-label={collapsed ? triggerLabel : undefined}
         title={collapsed ? triggerLabel : undefined}
       >
-        <span className={styles.avatar} aria-hidden>
-          {initialsOf(name, email)}
-        </span>
+        <MemberAvatar src={photo_url} user_id={user_id} className={styles.avatar} />
         <span className={styles.trigger_text}>
           <span className={styles.trigger_label} data-welcome={welcome || undefined}>
             {greeting(name, welcome)}

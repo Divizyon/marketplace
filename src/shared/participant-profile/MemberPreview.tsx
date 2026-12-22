@@ -13,6 +13,7 @@ import {
   useState,
 } from "react";
 import { buttonClass } from "@/shared/ui/Button";
+import { RobotAvatar } from "./RobotAvatar";
 import styles from "./MemberPreview.module.css";
 
 /** Fareyle üzerine gelince açılma ve ayrılınca kapanma gecikmesi (tasarımcı kararı, 17 Ara). */
@@ -31,19 +32,22 @@ const EDGE_GAP_PX = 8;
 const POINTER_FOCUS_WINDOW_MS = 1000;
 
 type AvatarProps = {
-  /** İmzalı fotoğraf adresi; yoksa ya da yüklenemezse baş harfler çizilir. */
+  /** İmzalı fotoğraf adresi; yoksa ya da yüklenemezse robot ya da baş harfler çizilir. */
   src: string | null;
-  initials: string;
+  /** Biliniyorsa fotoğrafın yedeği robottur (T-197); yoksa `initials` çizilir. */
+  user_id?: string | null;
+  initials?: string;
   /** Baş harf zemininin oranı (DESIGN.md · Avatar ve katılımcı). */
-  avatar_mix: string;
+  avatar_mix?: string;
   className?: string;
 };
 
 /**
- * Ekip üyesi avatarı (T-114 · AC-7.1.4): fotoğraf varsa fotoğraf, yoksa baş harfler. İmzalı adresin
- * süresi dolarsa ya da dosya silinmişse baş harflere döner. Ad yanında yazılı olduğu için süstür.
+ * Ekip üyesi avatarı (T-114 · AC-7.1.4): fotoğraf varsa fotoğraf, yoksa robot; kimliği bilinmeyen
+ * üyede baş harfler. İmzalı adresin süresi dolarsa ya da dosya silinmişse de yedeğe döner. Ad
+ * yanında yazılı olduğu için süstür. Kapsayıcı sınıf daireyi verir (`overflow: hidden`).
  */
-export function MemberAvatar({ src, initials, avatar_mix, className }: AvatarProps) {
+export function MemberAvatar({ src, user_id, initials, avatar_mix, className }: AvatarProps) {
   const [failed, setFailed] = useState(false);
   const ref = useRef<HTMLImageElement>(null);
 
@@ -66,10 +70,13 @@ export function MemberAvatar({ src, initials, avatar_mix, className }: AvatarPro
           src={src}
           alt=""
           loading="lazy"
+          referrerPolicy="no-referrer"
           className={styles.photo}
           data-testid="member-photo"
           onError={() => setFailed(true)}
         />
+      ) : user_id ? (
+        <RobotAvatar user_id={user_id} />
       ) : (
         initials
       )}
@@ -82,6 +89,7 @@ type PreviewProps = {
   name: string;
   headline: string | null;
   photo_url: string | null;
+  user_id?: string;
   initials: string;
   avatar_mix: string;
   /** Satırın kapsayıcısı (avatar, ad bağlantısı ve rol); fare ve odak burada izlenir. */
@@ -93,7 +101,7 @@ type Placement = { above: boolean; shift: number };
 
 /**
  * Ürün detayındaki ekip üyesi önizleme kartı (T-114 · AC-7.1.4-02). Tasarımcı kararı (17 Ara):
- * DESIGN.md · Katılımcı popup'ı görünümü; 48px fotoğraf ya da baş harfler, ad, başlık ve "Profili gör".
+ * DESIGN.md · Katılımcı popup'ı görünümü; 48px fotoğraf ya da robot, ad, başlık ve "Profili gör".
  *
  * - Fare: üzerine gelince 300ms sonra açılır, ayrılınca 150ms sonra kapanır; kartın üzerinde açık kalır.
  * - Klavye: odak satıra gelince hemen açılır; odak satırdan çıkınca kapanır.
@@ -109,6 +117,7 @@ export function MemberPreview({
   name,
   headline,
   photo_url,
+  user_id,
   initials,
   avatar_mix,
   className,
@@ -245,6 +254,7 @@ export function MemberPreview({
           <div className={styles.head}>
             <MemberAvatar
               src={photo_url}
+              user_id={user_id}
               initials={initials}
               avatar_mix={avatar_mix}
               className={styles.avatar}

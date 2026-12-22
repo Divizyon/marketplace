@@ -142,11 +142,7 @@
   height: 36px;
   overflow: hidden;
   border-radius: var(--radius-full);
-  background: color-mix(in srgb, var(--color-accent) var(--avatar-mix, 30%), var(--color-card));
-  color: var(--color-text);
-  font-family: var(--font-display);
-  font-size: var(--text-caption);
-  font-weight: 800;
+  background: color-mix(in srgb, var(--color-accent) 30%, var(--color-card));
 }
 
 .item_text {

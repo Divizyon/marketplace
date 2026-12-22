@@ -46,23 +46,6 @@ export function formatPersonName(name: string | null, surname: string | null): s
     .join(" ");
 }
 
-/** Avatar baş harfleri: ilk ve son sözcüğün baş harfi, tek sözcükte ilk iki harf. */
-export function personInitials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  const letters =
-    parts.length > 1
-      ? [...parts[0]][0] + [...parts[parts.length - 1]][0]
-      : [...(parts[0] ?? "?")].slice(0, 2).join("");
-  return letters.toLocaleUpperCase("tr-TR");
-}
-
-/** Avatar zemini: kişiye göre %18–46 arasından sabit oran (ProductDetail ile aynı kalıp). */
-export function personAvatarMix(key: string): string {
-  let hash = 0;
-  for (const char of key) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
-  return `${18 + (hash % 29)}%`;
-}
-
 export type MatchedPublicProfile = {
   user_id: string;
   name: string;

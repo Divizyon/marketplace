@@ -33,16 +33,17 @@ describe("Collaborators (T-113 · AC-7.1.3-03)", () => {
     expect(within(links[0]).getByText("2 ortak ürün")).toBeInTheDocument();
   });
 
-  it("fotoğraf varsa fotoğraf, yoksa baş harfler; fotoğraf açılamazsa baş harflere döner", () => {
+  it("fotoğraf varsa fotoğraf, yoksa robot; fotoğraf açılamazsa robota döner", () => {
     render(<Collaborators people={PEOPLE} />);
     const [first, second] = screen.getAllByRole("link");
     const photo = within(first).getByTestId("profile-photo");
     expect(photo).toHaveAttribute("src", "https://example.invalid/u2.jpg");
-    expect(within(second).getByText("CK")).toBeInTheDocument();
+    expect(second.querySelector("svg")).toBeInTheDocument();
+    expect(first.querySelector("svg")).not.toBeInTheDocument();
 
     fireEvent.error(photo);
     expect(within(first).queryByTestId("profile-photo")).not.toBeInTheDocument();
-    expect(within(first).getByText("DA")).toBeInTheDocument();
+    expect(first.querySelector("svg")).toBeInTheDocument();
   });
 
   it("kişi yoksa bölüm başlığıyla birlikte çizilmez", () => {

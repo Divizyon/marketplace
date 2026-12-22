@@ -9,7 +9,7 @@ import {
 } from "./MemberPreview";
 
 // Sentetik veri (repo public, gerçek kişi verisi kullanılmaz).
-function renderPreview(photo_url: string | null = null) {
+function renderPreview(photo_url: string | null = null, user_id?: string) {
   render(
     <ul>
       <li>
@@ -18,6 +18,7 @@ function renderPreview(photo_url: string | null = null) {
           name="Deneme Kişi"
           headline="Sentetik başlık"
           photo_url={photo_url}
+          user_id={user_id}
           initials="DK"
           avatar_mix="30%"
         >
@@ -133,16 +134,27 @@ describe("MemberPreview (T-114 · AC-7.1.4-02)", () => {
     expect(card()).not.toBeInTheDocument();
   });
 
-  it("fotoğraf varsa kartta fotoğraf, yoksa baş harfler", () => {
-    const { trigger } = renderPreview("https://example.invalid/u1.jpg");
+  it("fotoğraf varsa kartta fotoğraf, açılamazsa robot", () => {
+    const { trigger } = renderPreview("https://example.invalid/u1.jpg", "u1");
     act(() => trigger.focus());
     expect(screen.getByTestId("member-photo")).toHaveAttribute(
       "src",
       "https://example.invalid/u1.jpg",
     );
+    expect(card()?.querySelector("svg")).not.toBeInTheDocument();
+    fireEvent.error(screen.getByTestId("member-photo"));
+    expect(screen.queryByTestId("member-photo")).not.toBeInTheDocument();
+    expect(card()?.querySelector("svg")).toBeInTheDocument();
   });
 
-  it("fotoğraf yoksa baş harfler çizilir", () => {
+  it("fotoğraf yoksa ve kimlik biliniyorsa robot çizilir (T-197)", () => {
+    const { trigger } = renderPreview(null, "u1");
+    act(() => trigger.focus());
+    expect(card()?.querySelector("svg")).toBeInTheDocument();
+    expect(card()).not.toHaveTextContent("DK");
+  });
+
+  it("fotoğraf ve kimlik yoksa baş harfler çizilir", () => {
     const { trigger } = renderPreview(null);
     act(() => trigger.focus());
     expect(screen.queryByTestId("member-photo")).not.toBeInTheDocument();

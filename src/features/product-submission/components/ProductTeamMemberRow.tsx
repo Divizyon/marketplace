@@ -1,10 +1,9 @@
 "use client";
 
 import { startTransition, useActionState, useRef, type FormEvent } from "react";
+import { RobotAvatar } from "@/shared/participant-profile/RobotAvatar";
 import badge from "@/shared/ui/badge.module.css";
 import { Button } from "@/shared/ui/Button";
-import { initialOf, toneOf } from "@/shared/ui/CategoryGlyph";
-import tone from "@/shared/ui/tone.module.css";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
 import form from "@/shared/ui/form.module.css";
 import { WarningIcon } from "@/shared/ui/icons";
@@ -84,8 +83,8 @@ export function ProductTeamMemberRow({
   return (
     <li className={`${layout.box} ${styles.member}`} aria-label={name}>
       <p className={styles.head}>
-        <span aria-hidden className={`${styles.avatar} ${tone.tone}`} data-tone={toneOf(name)}>
-          {initialOf(name)}
+        <span aria-hidden className={styles.avatar}>
+          <RobotAvatar user_id={member.user_id} />
         </span>
         <strong className={styles.name}>{name}</strong>{" "}
         {member.is_owner ? (

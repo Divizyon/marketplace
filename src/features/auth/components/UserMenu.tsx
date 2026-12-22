@@ -8,7 +8,7 @@ import { participantProfilePath } from "@/shared/participant-profile/paths";
 import { buttonClass } from "@/shared/ui/Button";
 import { ThemeCycle } from "@/shared/ui/ThemeSwitcher";
 import { WELCOME_COOKIE } from "../account";
-import { getAccountName } from "../queries";
+import { getAccount } from "../queries";
 import { AccountLinks, ProfileMenu } from "./ProfileMenu";
 import styles from "./ProfileMenu.module.css";
 
@@ -63,15 +63,17 @@ export async function UserMenu({
     ) : null;
   }
 
-  const [showProgramPanel, name, jar, profileOpen] = await Promise.all([
+  const [showProgramPanel, { name, photo_url }, jar, profileOpen] = await Promise.all([
     canViewProgramPanel(),
-    getAccountName(user.id),
+    getAccount(user.id),
     cookies(),
     hasPublicProfile(user.id),
   ]);
   const account = {
     email: user.email ?? "",
     name,
+    user_id: user.id,
+    photo_url,
     welcome: jar.has(WELCOME_COOKIE),
     showProgramPanel,
     profileHref: profileOpen ? participantProfilePath(user.id) : null,

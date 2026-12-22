@@ -51,7 +51,7 @@ export type ProductDetailLink = { link_type: string; title: string; url: string;
  * `profile_href` verilirse ad, katılımcının herkese açık profiline giden bağlantı olur
  * (AC-3.2.1-03, AC-7.1.4-01) ve satırda önizleme kartı açılır (AC-7.1.4-02, `MemberPreview`). Yalnız
  * profili açık, hesabı etkin ve adı görünen üyede verilir; çağıran karar verir (vitrinde görünüm).
- * `photo_url` imzalı profil fotoğrafıdır, yoksa baş harfler; `headline` önizleme kartındaki başlıktır.
+ * `photo_url` imzalı profil fotoğrafıdır, yoksa robot ya da baş harfler; `headline` önizleme kartındaki başlıktır.
  */
 export type ProductDetailMember = {
   user_id?: string;
@@ -456,10 +456,13 @@ export function ProductDetail({
                 const avatar_mix = avatarMix(member.user_id ?? name);
                 // Profil bağlantısı ve fotoğraf yalnız adı görünen üyede: adsız üye "Ekip üyesi" kalır.
                 const linked = Boolean(member.name && member.profile_href);
+                // Robot da kimliği ele verir: adsız üyede çizilmez (T-197).
+                const robot_id = member.name ? member.user_id : undefined;
                 const avatar = (
                   <MemberAvatar
                     className={styles.avatar}
                     src={linked ? (member.photo_url ?? null) : null}
+                    user_id={robot_id}
                     initials={member_initials}
                     avatar_mix={avatar_mix}
                   />
@@ -480,6 +483,7 @@ export function ProductDetail({
                         name={member.name}
                         headline={member.headline ?? null}
                         photo_url={member.photo_url ?? null}
+                        user_id={robot_id}
                         initials={member_initials}
                         avatar_mix={avatar_mix}
                       >

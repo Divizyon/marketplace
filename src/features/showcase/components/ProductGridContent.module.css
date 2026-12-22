@@ -101,11 +101,7 @@
   height: 48px;
   overflow: hidden;
   border-radius: var(--radius-full);
-  background: color-mix(in srgb, var(--color-accent) var(--avatar-mix, 30%), var(--color-card));
-  color: var(--color-text);
-  font-family: var(--font-display);
-  font-size: var(--text-small);
-  font-weight: 800;
+  background: color-mix(in srgb, var(--color-accent) 30%, var(--color-card));
 }
 
 .person_text {
