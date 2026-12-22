@@ -3,13 +3,11 @@ import { Suspense } from "react";
 import { firstNameOf } from "@/features/auth/account";
 import { getAccount } from "@/features/auth/queries";
 import { read_product_icons } from "@/features/product-submission/queries";
-import { summarize_work } from "@/features/product-submission/work-summary";
-import { summarize_queue } from "@/features/review/queue-summary";
 import { canCreateProduct } from "@/lib/auth/permissions";
 import { AppIcon } from "@/shared/product-card/AppIcon";
 import { buttonClass } from "@/shared/ui/Button";
 import { SignedInOnly } from "./session";
-import { viewer_work } from "./work";
+import { summarize_viewer_work, viewer_work, type ViewerWork } from "./work";
 import styles from "./WelcomeCard.module.css";
 
 /** Divizyon robotu: herkeste ve iki temada aynı, hareketsiz; süstür. */
@@ -47,14 +45,10 @@ function ActionLink({ action, className }: { action: Action; className: string }
 }
 
 /** Özet: iş okunamazsa `null`, kart yalnız "Merhaba Ad" ile çizilir. */
-async function summary_of(work: NonNullable<Awaited<ReturnType<typeof viewer_work>>>) {
-  if (work.kind === "program") {
-    return work.queue.ok ? summarize_queue(work.queue.data, new Date()) : null;
-  }
-  if (!work.products.ok) return null;
-  const products = work.products.data;
+async function summary_of(work: ViewerWork) {
   // Oluşturma yetkisi yalnız "İlk ürününü ekle" için gerekir.
-  return summarize_work(products, products.length === 0 && (await canCreateProduct()));
+  const no_product = work.kind === "team" && work.products.ok && work.products.data.length === 0;
+  return summarize_viewer_work(work, no_product && (await canCreateProduct()));
 }
 
 export async function WelcomeContent() {

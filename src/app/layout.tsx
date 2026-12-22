@@ -10,6 +10,7 @@ import { THEME_SCRIPT } from "@/shared/ui/theme";
 import { AppSidebar } from "./_components/AppSidebar";
 import { ENTRANCE_SCRIPT } from "./_components/entrance";
 import { Konami } from "./_components/Konami";
+import { PendingWorkDot, WorkTag } from "./_components/PendingWork";
 import { SmoothScroll } from "./_components/SmoothScroll";
 import { TabBar } from "./_components/TabBar";
 import { TopBar } from "./_components/TopBar";
@@ -76,13 +77,31 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <Suspense fallback={null}>
           <TabBar
             accountIcon={
-              <Suspense fallback={ACCOUNT_ICON}>
-                <AccountAvatar fallback={ACCOUNT_ICON} />
-              </Suspense>
+              <>
+                <Suspense fallback={ACCOUNT_ICON}>
+                  <AccountAvatar fallback={ACCOUNT_ICON} />
+                </Suspense>
+                <Suspense fallback={null}>
+                  <PendingWorkDot />
+                </Suspense>
+              </>
             }
             account={
               <Suspense fallback={null}>
-                <UserMenu variant="sheet" hasPublicProfile={hasPublicProfile} />
+                <UserMenu
+                  variant="sheet"
+                  hasPublicProfile={hasPublicProfile}
+                  productsTag={
+                    <Suspense fallback={null}>
+                      <WorkTag kind="team" />
+                    </Suspense>
+                  }
+                  reviewTag={
+                    <Suspense fallback={null}>
+                      <WorkTag kind="program" />
+                    </Suspense>
+                  }
+                />
               </Suspense>
             }
           />

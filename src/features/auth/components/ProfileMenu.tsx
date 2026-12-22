@@ -3,7 +3,7 @@
 import { ChevronDown, LayoutDashboard, Package, UserRound, UserRoundCog } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
-import { useEffect, useId } from "react";
+import { useEffect, useId, type ReactNode } from "react";
 import { MemberAvatar } from "@/shared/participant-profile/MemberPreview";
 import { buttonClass } from "@/shared/ui/Button";
 import { ThemeCycle } from "@/shared/ui/ThemeSwitcher";
@@ -53,7 +53,15 @@ export function AccountLinks({
   profileHref,
   onNavigate,
   theme = true,
-}: Props & { onNavigate?: () => void; theme?: boolean }) {
+  productsTag,
+  reviewTag,
+}: Props & {
+  onNavigate?: () => void;
+  theme?: boolean;
+  /** Satırın sağındaki kısa iş etiketi (T-198); boş düğümde görünmez. */
+  productsTag?: ReactNode;
+  reviewTag?: ReactNode;
+}) {
   useClearWelcome(welcome);
   const noteId = useId();
   const title = name || welcome ? greeting(name, welcome) : null;
@@ -88,6 +96,7 @@ export function AccountLinks({
         <Link href="/products" className={styles.link} onClick={onNavigate}>
           <Package size={18} aria-hidden />
           Ürünlerim
+          {productsTag ? <span className={styles.link_tag}>{productsTag}</span> : null}
         </Link>
         <Link href="/profile/settings" className={styles.link} onClick={onNavigate}>
           <UserRoundCog size={18} aria-hidden />
@@ -101,6 +110,7 @@ export function AccountLinks({
           >
             <LayoutDashboard size={18} aria-hidden />
             İnceleme paneli
+            {reviewTag ? <span className={styles.link_tag}>{reviewTag}</span> : null}
           </Link>
         ) : null}
       </nav>

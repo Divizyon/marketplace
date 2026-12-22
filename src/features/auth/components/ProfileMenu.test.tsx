@@ -95,6 +95,23 @@ describe("Profilim bağlantısı (T-150)", () => {
   });
 });
 
+describe("Hesap satırlarındaki iş etiketi (T-198)", () => {
+  it("etiketler kendi satırında çizilir", () => {
+    render(
+      <AccountLinks
+        {...base}
+        name="Ayşe Kaya"
+        welcome={false}
+        showProgramPanel
+        productsTag="1 düzeltme"
+        reviewTag="4"
+      />,
+    );
+    expect(screen.getByRole("link", { name: /Ürünlerim/ })).toHaveTextContent("1 düzeltme");
+    expect(screen.getByRole("link", { name: /İnceleme paneli/ })).toHaveTextContent("4");
+  });
+});
+
 describe("Menüdeki İnceleme paneli bağlantısı", () => {
   it("Program Ekibi'ne çizilir; masaüstünde gizleyen sınıfı yalnız o taşır", () => {
     render(<AccountLinks {...base} name="Ayşe Kaya" welcome={false} showProgramPanel />);

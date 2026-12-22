@@ -163,6 +163,12 @@
 .link[aria-disabled="true"]:active {
   transform: none;
 }
+.link_tag {
+  margin-left: auto;
+  color: var(--color-accent-text);
+  font-size: var(--text-small);
+  font-variant-numeric: tabular-nums;
+}
 .link_note {
   margin: 0;
   padding: 0 var(--space-2) var(--space-2);

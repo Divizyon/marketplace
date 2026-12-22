@@ -2,6 +2,7 @@ import { LogIn } from "lucide-react";
 import Link from "next/link";
 import { cookies } from "next/headers";
 import { connection } from "next/server";
+import type { ReactNode } from "react";
 import { canViewProgramPanel } from "@/lib/auth/permissions";
 import { getSessionUser } from "@/lib/auth/session";
 import { participantProfilePath } from "@/shared/participant-profile/paths";
@@ -34,6 +35,8 @@ function GuestLoginLink() {
 export async function UserMenu({
   variant = "topbar",
   hasPublicProfile,
+  productsTag,
+  reviewTag,
 }: {
   variant?: "topbar" | "sheet";
   /**
@@ -41,6 +44,9 @@ export async function UserMenu({
    * import etmediği için app katmanı verir.
    */
   hasPublicProfile: (user_id: string) => Promise<boolean>;
+  /** Mobil sayfada "Ürünlerim" ve "İnceleme paneli" satırlarının etiketi; app katmanı verir (T-198). */
+  productsTag?: ReactNode;
+  reviewTag?: ReactNode;
 }) {
   // Oturum belirteci süresi Date.now() ile kontrol edilir; istek zamanına ertele (ön üretimi bloklamasın).
   await connection();
@@ -82,7 +88,7 @@ export async function UserMenu({
   };
   return variant === "sheet" ? (
     <div className={styles.sheet}>
-      <AccountLinks {...account} />
+      <AccountLinks {...account} productsTag={productsTag} reviewTag={reviewTag} />
     </div>
   ) : (
     <ProfileMenu {...account} />
