@@ -175,7 +175,7 @@ export function playIntro(
   const lt = dark,
     FG = lt ? INK : GRAY,
     BG = lt ? "#ffffff" : "#000000",
-    PAGE = lt ? "#000000" : "#f7f8f9";
+    PAGE = lt ? "#141416" : "#f7f8f9";
   svg.style.background = "none"; // ilk boyamadaki CSS zemini sahnenin kendi zeminine devreder
   svg.style.animation = "none"; // emniyet gizlemesi (CSS) iptal: animasyon artık JS'te
   const defs = el("defs", {}, svg);

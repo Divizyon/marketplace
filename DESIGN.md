@@ -24,9 +24,9 @@ Açık, koyu ve sistem. Değerler `:root` (açık), `prefers-color-scheme: dark`
 
 | Token                                 | Açık              | Koyu              | Kullanım                                             |
 | ------------------------------------- | ----------------- | ----------------- | ---------------------------------------------------- |
-| `--color-bg`                          | #f7f8f9           | #000000           | Sayfa zemini                                         |
-| `--color-card`                        | #ffffff           | #151515           | Kart, pencere, açılır panel                          |
-| `--color-fill`                        | #eef0f2           | #202020           | Form alanı, ikincil düğme, iskelet, segment kanalı   |
+| `--color-bg`                          | #f7f8f9           | #141416           | Sayfa zemini                                         |
+| `--color-card`                        | #ffffff           | #1f1f22           | Kart, pencere, açılır panel                          |
+| `--color-fill`                        | #eef0f2           | #2a2a2d           | Form alanı, ikincil düğme, iskelet, segment kanalı   |
 | `--color-text` / `--color-text-muted` | #111317 / #4a4e55 | #fff / #b8b8b8    | Metin                                                |
 | `--color-accent`                      | #e1a041           | #e1a041           | Birincil düğme zemini, seçili durum                  |
 | `--color-accent-text`                 | amber %55 + siyah | amber             | Zemin üstünde amber metin (AA)                       |
