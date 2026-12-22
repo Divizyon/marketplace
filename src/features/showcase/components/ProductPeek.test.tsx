@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ProductPeek, type PeekProduct } from "./ProductPeek";
 
@@ -159,6 +159,12 @@ describe("ProductPeek (T-183)", () => {
     wait(3000);
     expect(peek()).toBeNull();
     vi.unstubAllGlobals();
+  });
+
+  it("logosuz üründe ikon çizilmez, baş harf yalnız kapakta durur", () => {
+    enter(setup());
+    wait(1500);
+    expect(within(peek() as HTMLElement).getAllByText("K")).toHaveLength(1);
   });
 
   it("dokunmatikte açılmaz", () => {

@@ -24,7 +24,7 @@ export type PeekProduct = {
   category: string;
   maturity: Maturity | null;
   cover: string | null;
-  /** İkon (T-156): logo; yoksa ikon kapaktan çizilir. */
+  /** İkon (T-156): logo; yoksa ya da kapakla aynıysa ikon çizilmez. */
   icon: string | null;
   /** Son 30 günün görüntülenmesi; verilmezse çizilmez. */
   views?: number;
@@ -160,7 +160,9 @@ export function ProductPeek({ product, children }: { product: PeekProduct; child
               >
                 <ProductCover name={product.name} src={product.cover} className={styles.cover} />
                 <span className={styles.head}>
-                  <AppIcon name={product.name} coverUrl={product.icon ?? product.cover} />
+                  {product.icon && product.icon !== product.cover ? (
+                    <AppIcon name={product.name} coverUrl={product.icon} />
+                  ) : null}
                   <span className={styles.titles}>
                     <span className={styles.name}>{product.name}</span>
                     <span className={styles.meta}>

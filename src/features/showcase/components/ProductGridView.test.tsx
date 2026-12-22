@@ -139,7 +139,7 @@ describe("ProductGridView", () => {
     expect(cards[0].querySelector("img")).toHaveAttribute("src", "https://example.test/kapak.webp");
     expect(within(cards[1]).getByTestId("cover-placeholder")).toBeInTheDocument();
     // Logo verilmedi: büyük kapak ve ondan kırpılan ikon.
-    expect(container.querySelectorAll("img")).toHaveLength(2);
+    expect(container.querySelectorAll("img")).toHaveLength(1);
   });
 
   it("kapak haritası verilmezse görsel istenmez, baş harf çizilir", () => {

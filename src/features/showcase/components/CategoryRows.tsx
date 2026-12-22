@@ -43,7 +43,7 @@ export function CategoryRows({
   products: readonly ShowcaseProduct[];
   /** Kapaklar; haritada olmayan ya da `null` olan üründe ton zemininde baş harf çizilir. */
   covers?: ReadonlyMap<string, string | null>;
-  /** İkonlar (T-156): logo varsa logo, yoksa kapak. Verilmezse ikon kapaktan çizilir. */
+  /** İkonlar (T-156): logo varsa logo, yoksa kapak. Kapakla aynıysa ikon çizilmez. */
   icons?: ReadonlyMap<string, string | null>;
   /** Son 30 günün görüntülenmesi (T-140); verilmezse göz ikonu çizilmez. */
   views?: ReadonlyMap<string, number> | null;
@@ -127,15 +127,15 @@ export function CategoryRows({
                         />
                       </span>
                       <span className={styles.body}>
-                        <AppIcon
-                          name={product.name}
-                          coverUrl={
-                            icons?.get(product.id) ??
-                            (covers ? (covers.get(product.id) ?? null) : undefined)
-                          }
-                          size="sm"
-                          transitionName={morph ? `icon-${product.slug}` : undefined}
-                        />
+                        {icons?.get(product.id) &&
+                        icons.get(product.id) !== covers?.get(product.id) ? (
+                          <AppIcon
+                            name={product.name}
+                            coverUrl={icons.get(product.id)}
+                            size="sm"
+                            transitionName={morph ? `icon-${product.slug}` : undefined}
+                          />
+                        ) : null}
                         <span className={styles.text}>
                           <span className={styles.name}>{product.name}</span>
                           <span className={styles.category}>{labelOf(product)}</span>

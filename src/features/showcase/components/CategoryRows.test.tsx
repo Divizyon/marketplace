@@ -85,18 +85,19 @@ describe("CategoryRows kartı", () => {
     expect(screen.getByText("Demo")).toBeVisible();
   });
 
-  it("logo yoksa ikon kapaktan çizilir; kapak da yoksa baş harf görünür", () => {
+  it("logo yoksa ikon çizilmez, kapak yinelenmez; kapak da yoksa baş harf bir kez görünür", () => {
     const { container, rerender } = render(
       <CategoryRows
         products={[product("a")]}
         covers={new Map([["a", "https://ornek.test/kapak.jpg"]])}
+        icons={new Map([["a", "https://ornek.test/kapak.jpg"]])}
         categoryLabels={LABELS}
       />,
     );
-    expect(container.querySelectorAll('img[src="https://ornek.test/kapak.jpg"]')).toHaveLength(2);
+    expect(container.querySelectorAll("img")).toHaveLength(1);
 
     rerender(<CategoryRows products={[product("a")]} covers={new Map()} categoryLabels={LABELS} />);
     expect(container.querySelector("img")).toBeNull();
-    expect(screen.getAllByText("Ü").length).toBe(2);
+    expect(screen.getAllByText("Ü")).toHaveLength(1);
   });
 });
