@@ -1,0 +1,106 @@
+/* Büyüyen bilgi kartı (DESIGN.md · Bilgi kartı): kartın yerinden büyür, sayfanın üstünde yüzer. */
+/* Sarmalayıcı kutu çizmez: kart, listedeki yerini ve boyunu korur. */
+.anchor {
+  display: contents;
+}
+
+.peek {
+  position: fixed;
+  z-index: 60;
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  background: var(--color-card);
+  box-shadow: var(--shadow-popover);
+  animation: peek-in var(--duration-slow) var(--ease-drawer) both;
+}
+@keyframes peek-in {
+  from {
+    opacity: 0.4;
+    transform: scale(var(--from, 0.8));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .peek {
+    animation-name: peek-fade;
+  }
+}
+@keyframes peek-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+.link {
+  display: flex;
+  flex-direction: column;
+  color: inherit;
+  text-decoration: none;
+}
+.link:active {
+  transform: scale(0.98);
+}
+
+.cover {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: var(--cover-aspect);
+  object-fit: cover;
+  font-family: var(--font-display);
+  font-size: 72px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-width: 0;
+  padding: var(--space-5) var(--space-5) 0;
+}
+.titles {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.name {
+  font-family: var(--font-display);
+  font-size: var(--text-h2);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.12;
+  overflow-wrap: anywhere;
+}
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+}
+.maturity {
+  padding: 1px var(--space-2);
+  border-radius: var(--radius-full);
+  background: var(--color-tint);
+  color: var(--color-accent-text);
+  font-size: var(--text-caption);
+  font-weight: 700;
+}
+/* Özet kısaltılmaz: kartta kesilen metin burada tam okunur. */
+.summary {
+  padding: var(--space-4) var(--space-5) 0;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.action {
+  margin: var(--space-5);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-full);
+  background: var(--color-accent);
+  color: var(--color-on-primary);
+  font-weight: 800;
+  text-align: center;
+}

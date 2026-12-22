@@ -1,11 +1,10 @@
 import Link from "next/link";
 import type { CSSProperties } from "react";
 import { AppIcon } from "@/shared/product-card/AppIcon";
-import { CoverImage } from "@/shared/product-card/CoverImage";
 import { MATURITY_LABELS, type Maturity } from "@/shared/product-status";
-import { initialOf, toneOf } from "@/shared/ui/CategoryGlyph";
-import tone from "@/shared/ui/tone.module.css";
 import type { ShowcaseProduct } from "../types";
+import { ProductCover } from "./ProductCover";
+import { ProductPeek } from "./ProductPeek";
 import { ViewCount } from "./ViewCount";
 import styles from "./CategoryRows.module.css";
 
@@ -96,53 +95,69 @@ export function CategoryRows({
                   key={product.id}
                   style={{ "--i": Math.min(index + g * 3, 10) } as CSSProperties}
                 >
-                  <Link
-                    href={`/showcase/${product.slug}`}
-                    prefetch={false}
-                    className={styles.card}
-                    data-product-card=""
-                    data-top={rankBy && index < 3 ? "" : undefined}
-                    aria-label={`${rankBy ? `${index + 1}. sırada, ` : ""}${product.name}, ${labelOf(product)}${product.maturity === "beta" ? ", Beta" : ""}${views ? `, son 30 günde ${views.get(product.id) ?? 0} görüntülenme` : ""}: ürünü incele`}
+                  <ProductPeek
+                    product={{
+                      ...product,
+                      category: labelOf(product),
+                      cover: covers?.get(product.id) ?? null,
+                      icon: icons?.get(product.id) ?? null,
+                      views: views ? (views.get(product.id) ?? 0) : undefined,
+                    }}
                   >
-                    <span className={styles.frame} data-card-cover="">
-                      <Cover name={product.name} src={covers?.get(product.id)} />
-                    </span>
-                    {rankBy ? (
-                      <span
-                        className={styles.rank}
-                        data-rank=""
-                        data-top={index < 3 ? "" : undefined}
-                        aria-hidden
-                      >
-                        {index + 1}
+                    <Link
+                      href={`/showcase/${product.slug}`}
+                      prefetch={false}
+                      className={styles.card}
+                      data-product-card=""
+                      data-top={rankBy && index < 3 ? "" : undefined}
+                      aria-label={`${rankBy ? `${index + 1}. sırada, ` : ""}${product.name}, ${labelOf(product)}${product.maturity === "beta" ? ", Beta" : ""}${views ? `, son 30 günde ${views.get(product.id) ?? 0} görüntülenme` : ""}: ürünü incele`}
+                    >
+                      <span className={styles.frame} data-card-cover="">
+                        <ProductCover
+                          name={product.name}
+                          src={covers?.get(product.id)}
+                          className={styles.cover}
+                        />
                       </span>
-                    ) : null}
-                    <span className={styles.body}>
-                      <AppIcon
-                        name={product.name}
-                        coverUrl={
-                          icons?.get(product.id) ??
-                          (covers ? (covers.get(product.id) ?? null) : undefined)
-                        }
-                        size="sm"
-                        transitionName={morph ? `icon-${product.slug}` : undefined}
-                      />
-                      <span className={styles.text}>
-                        <span className={styles.name}>{product.name}</span>
-                        <span className={styles.category}>{labelOf(product)}</span>
-                      </span>
-                    </span>
-                    {product.summary ? (
-                      <span className={styles.summary}>{product.summary}</span>
-                    ) : null}
-                    <span className={styles.footer}>
-                      {product.maturity ? (
-                        <span className={styles.maturity}>{MATURITY_LABELS[product.maturity]}</span>
+                      {rankBy ? (
+                        <span
+                          className={styles.rank}
+                          data-rank=""
+                          data-top={index < 3 ? "" : undefined}
+                          aria-hidden
+                        >
+                          {index + 1}
+                        </span>
                       ) : null}
-                      {views ? <ViewCount count={views.get(product.id) ?? 0} /> : null}
-                      <span className={styles.action}>İncele</span>
-                    </span>
-                  </Link>
+                      <span className={styles.body}>
+                        <AppIcon
+                          name={product.name}
+                          coverUrl={
+                            icons?.get(product.id) ??
+                            (covers ? (covers.get(product.id) ?? null) : undefined)
+                          }
+                          size="sm"
+                          transitionName={morph ? `icon-${product.slug}` : undefined}
+                        />
+                        <span className={styles.text}>
+                          <span className={styles.name}>{product.name}</span>
+                          <span className={styles.category}>{labelOf(product)}</span>
+                        </span>
+                      </span>
+                      {product.summary ? (
+                        <span className={styles.summary}>{product.summary}</span>
+                      ) : null}
+                      <span className={styles.footer}>
+                        {product.maturity ? (
+                          <span className={styles.maturity}>
+                            {MATURITY_LABELS[product.maturity]}
+                          </span>
+                        ) : null}
+                        {views ? <ViewCount count={views.get(product.id) ?? 0} /> : null}
+                        <span className={styles.action}>İncele</span>
+                      </span>
+                    </Link>
+                  </ProductPeek>
                 </li>
               ))}
             </ul>
@@ -150,19 +165,5 @@ export function CategoryRows({
         );
       })}
     </div>
-  );
-}
-
-/** 3:1 kapak; kapak yoksa ya da yüklenemezse ürüne özgü tonda baş harf. */
-function Cover({ name, src }: { name: string; src?: string | null }) {
-  const placeholder = (
-    <span aria-hidden data-tone={toneOf(name)} className={`${styles.cover} ${tone.tone}`}>
-      {initialOf(name)}
-    </span>
-  );
-  return src ? (
-    <CoverImage src={src} className={styles.cover} fallback={placeholder} />
-  ) : (
-    placeholder
   );
 }

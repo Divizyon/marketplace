@@ -47,3 +47,39 @@ for (const selector of ["[data-product-card]", "[data-product-tile]"]) {
     await expect(card).toHaveCSS("transform", "none");
   });
 }
+
+for (const selector of ["[data-product-card]", "[data-product-tile]"]) {
+  test(`${selector}: 1,5 sn durunca bilgi kartı açılır, tıklama ürün sayfasını açar (T-183)`, async ({
+    page,
+  }) => {
+    await page.goto("/");
+    const card = page.locator(selector).first();
+    await card.scrollIntoViewIfNeeded();
+    const href = await card.getAttribute("href");
+    const peek = page.locator("[data-product-peek]");
+
+    await card.hover();
+    await page.waitForTimeout(1000);
+    await expect(peek).toHaveCount(0);
+    await expect(peek).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(peek).toHaveCount(0);
+
+    await page.mouse.move(0, 0);
+    await card.hover();
+    await expect(peek).toBeVisible();
+    await peek.getByRole("link").click();
+    await expect(page).toHaveURL(new RegExp(`${href}$`));
+  });
+}
+
+test("karta hemen tıklayınca bilgi kartı beklenmeden ürün sayfası açılır (T-183)", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const card = page.locator("[data-product-card]").first();
+  await card.scrollIntoViewIfNeeded();
+  const href = await card.getAttribute("href");
+  await card.click();
+  await expect(page).toHaveURL(new RegExp(`${href}$`));
+});

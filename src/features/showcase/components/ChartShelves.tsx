@@ -20,6 +20,7 @@ import { readUnit } from "@/shared/units/server";
 import { UNIT_PARAM } from "@/shared/units/units";
 import { chartHref } from "../top-chart-href";
 import type { PosterProduct } from "./PosterStrip";
+import { ProductPeek } from "./ProductPeek";
 import { ShowcaseHero } from "./ShowcaseHero";
 import { TopChart } from "./TopChart";
 import styles from "./PersonalShelves.module.css";
@@ -149,12 +150,25 @@ export function ChartShelf({
       <WheelStrip className={styles.tiles}>
         {products.map((product, index) => (
           <li key={product.id} style={{ "--i": Math.min(index, 6) } as CSSProperties}>
-            <ProductTile
-              product={product}
-              coverUrl={cover(product)}
-              iconUrl={icon(product)}
-              morph={morph(product)}
-            />
+            <ProductPeek
+              product={{
+                slug: product.slug,
+                name: product.name,
+                summary: product.summary,
+                category: product.category,
+                maturity: product.maturity,
+                cover: cover(product),
+                icon: icon(product),
+                views: product.views30d,
+              }}
+            >
+              <ProductTile
+                product={product}
+                coverUrl={cover(product)}
+                iconUrl={icon(product)}
+                morph={morph(product)}
+              />
+            </ProductPeek>
           </li>
         ))}
       </WheelStrip>
