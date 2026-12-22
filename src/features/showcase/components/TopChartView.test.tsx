@@ -179,6 +179,19 @@ describe("TopChartView · Ekipler sekmesi (T-200)", () => {
     expect(screen.getByText("Alfa ve 1 ürün daha")).toBeInTheDocument();
   });
 
+  it.each([
+    ["Kara Masal", "Kara Masal Ekibi"],
+    ["IŞIK", "Işık"],
+    ["Ada (Webflow)", "Ada"],
+  ])("ürün %s, ekip %s: aynı ad ikinci kez yazılmaz, ürün sayısı görünür", (product, team) => {
+    render(
+      <TopChartView catalog={catalog([of(product, team, 3)])} chart="ekipler" covers={covers} />,
+    );
+    expect(screen.getByText(team)).toBeInTheDocument();
+    expect(screen.queryByText(product)).toBeNull();
+    expect(screen.getByText("1 ürün")).toBeInTheDocument();
+  });
+
   it("kategori süzgecine uyar; ziyaret sekmesinde ekip çizilmez, ziyaret yoksa boş durum görünür", () => {
     const { rerender } = render(
       <TopChartView catalog={teamCatalog} chart="ekipler" category="oyun" covers={covers} />,
