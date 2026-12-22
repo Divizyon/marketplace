@@ -53,7 +53,7 @@ export function AreaCollections({ collections }: { collections: readonly AreaCol
   });
 
   // Her geçişten (kendiliğinden ya da elle) sonra sayaç baştan başlar. Aralıklı: kart gizliyken
-  // (site intro'su `display:none`) `go` kaymadan döner; aralık bir sonraki turda yeniden dener.
+  // (`display:none`) `go` kaymadan döner; aralık bir sonraki turda yeniden dener.
   const paused = hovered || focused;
   const count = collections.length;
   useEffect(() => {
