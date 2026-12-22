@@ -2,6 +2,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { ReviewNav } from "./ReviewNav";
 
+const read_waiting_counts = vi.hoisted(() => vi.fn());
+vi.mock("../count_actions", () => ({ read_waiting_counts }));
 vi.mock("next/navigation", () => ({ usePathname: () => "/review/comments" }));
 
 describe("ReviewNav", () => {

@@ -1,8 +1,3 @@
-/* Üst çubuktaki "İnceleme paneli": ikincil düğme; aktif sayfada amber metin. */
-.link[aria-current="page"] {
-  color: var(--color-accent-text);
-}
-
 /* Dar masaüstünde (üst çubuk ≤680px'te zaten yok) yalnız ikon: 44px yuvarlak, ad aria-label'da. */
 @media (max-width: 960px) {
   .link {

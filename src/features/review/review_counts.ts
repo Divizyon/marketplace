@@ -56,21 +56,20 @@ async function count_selections(client: Client) {
   }
 }
 
-/** ReviewPanel, isProgramTeam kontrolünden sonra çağırır. Her sekme ayrı yüklenir. */
-export function review_counts() {
-  const client = createClient();
-  function load(query: (session: Client) => Promise<number | null>) {
-    return client.then(query).catch(() => null);
-  }
-  function products(session: Client) {
-    return session
-      .schema("marketplace")
-      .from("products")
-      .select("id", exact)
-      .eq("is_deleted", false);
-  }
+type Session = ReturnType<typeof createClient>;
+
+function load(client: Session, query: (session: Client) => Promise<number | null>) {
+  return client.then(query).catch(() => null);
+}
+
+function products(session: Client) {
+  return session.schema("marketplace").from("products").select("id", exact).eq("is_deleted", false);
+}
+
+/** Karar bekleyen işler. Çağıran Program Ekibi yetkisini önceden kontrol eder. */
+export function waiting_counts(client: Session = createClient()) {
   return {
-    queue: load((session) =>
+    queue: load(client, (session) =>
       sum_counts(
         read_count(products(session).eq("status", "pending_review")),
         read_count(
@@ -83,22 +82,30 @@ export function review_counts() {
         ),
       ),
     ),
-    published: load((session) => read_count(products(session).eq("status", "published"))),
+    comments: countPendingComments(),
+  };
+}
+
+/** ReviewPanel, isProgramTeam kontrolünden sonra çağırır. Her sekme ayrı yüklenir. */
+export function review_counts() {
+  const client = createClient();
+  return {
+    ...waiting_counts(client),
+    published: load(client, (session) => read_count(products(session).eq("status", "published"))),
     missing: countMissingInfo().then(
       (result) => (result.ok ? result.data.total : null),
       () => null,
     ),
-    selections: load(count_selections),
-    collections: load((session) =>
+    selections: load(client, count_selections),
+    collections: load(client, (session) =>
       read_count(session.schema("marketplace").from("collections").select("id", exact)),
     ),
-    periods: load((session) =>
+    periods: load(client, (session) =>
       read_count(session.schema("marketplace").rpc("list_periods", {}, exact)),
     ),
-    teams: load((session) =>
+    teams: load(client, (session) =>
       read_count(session.schema("marketplace").from("teams").select("id", exact)),
     ),
-    past: load(count_past),
-    comments: countPendingComments(),
+    past: load(client, count_past),
   };
 }

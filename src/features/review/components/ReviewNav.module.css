@@ -28,6 +28,13 @@
   display: none;
 }
 
+/* Masaüstünde bölümler kenar çubuğundadır. */
+@media (min-width: 681px) {
+  .nav {
+    display: none;
+  }
+}
+
 .track {
   display: flex;
   gap: 2px;

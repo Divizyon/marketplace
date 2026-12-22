@@ -21,6 +21,7 @@ import {
   useSyncExternalStore,
   type CSSProperties,
   type PointerEvent,
+  type ReactNode,
 } from "react";
 import { readSidebarCollapsed, subscribeSidebarCollapsed } from "./sidebar";
 import styles from "./SidebarNav.module.css";
@@ -30,7 +31,19 @@ const under = (base: string) => (p: string) => p === base || p.startsWith(`${bas
 const chart = (key: string) => (p: string, q: URLSearchParams) =>
   p === "/top" && (q.get("chart") ?? "yeni") === key;
 
-const LINKS = [
+export type SidebarLink = {
+  href: string;
+  label: string;
+  Icon: typeof Store;
+  match: (p: string, q: URLSearchParams) => boolean;
+  /** Satırın üstündeki küçük grup başlığı. */
+  group?: string;
+  personal?: boolean;
+  /** Satırın sağında duran sayı; daraltılmış görünümde gizlenir. */
+  badge?: ReactNode;
+};
+
+const LINKS: SidebarLink[] = [
   // "Keşfet" başlığı Vitrin'in üstünde durur.
   { href: "/", label: "Vitrin", Icon: Store, match: (p: string) => p === "/", group: "Keşfet" },
   { href: "/categories", label: "Kategoriler", Icon: Shapes, match: under("/categories") },
@@ -72,45 +85,31 @@ const LINKS = [
     match: under("/recent"),
     personal: true,
   },
-] satisfies {
-  href: string;
-  label: string;
-  Icon: typeof Store;
-  match: (p: string, q: URLSearchParams) => boolean;
-  /** Satırın üstündeki küçük grup başlığı. */
-  group?: string;
-  personal?: boolean;
-}[];
-
-type NavLink = (typeof LINKS)[number];
+];
 
 /** Menü satırı. */
-type NavRow = {
-  id: string;
-  href: string;
-  label: string;
-  Icon: typeof Store;
-  group?: string;
-};
+type NavRow = Pick<SidebarLink, "href" | "label" | "Icon" | "group" | "badge"> & { id: string };
 
 /**
  * Oturum açık mı; kişisel liste satırları yalnız o zaman görünür. `collapsed`: daraltılmış görünüm
  * (verilmezse `html[data-sidebar]`'dan okunur). Oturumu çağıran (sunucu) okur.
+ * `links`: vitrin menüsü yerine çizilecek satırlar (Program Ekibi paneli).
  */
-export type SidebarNavProps = { signedIn?: boolean; collapsed?: boolean };
+export type SidebarNavProps = { signedIn?: boolean; collapsed?: boolean; links?: SidebarLink[] };
 
 /** Görünen sayfa satırları. Satır sayısı değişse de grup başlıkları kendi satırına bağlı kalır. */
-function visibleLinks({ signedIn = false }: SidebarNavProps): NavLink[] {
-  return LINKS.filter((link) => !("personal" in link) || signedIn);
+function visibleLinks({ signedIn = false, links = LINKS }: SidebarNavProps): SidebarLink[] {
+  return links.filter((link) => !link.personal || signedIn);
 }
 
 function rows(props: SidebarNavProps): NavRow[] {
-  return visibleLinks(props).map(({ href, label, Icon, ...rest }) => ({
+  return visibleLinks(props).map(({ href, label, Icon, group, badge }) => ({
     id: href,
     href,
     label,
     Icon,
-    group: "group" in rest ? rest.group : undefined,
+    group,
+    badge,
   }));
 }
 
@@ -173,6 +172,7 @@ function Row({
   href,
   label,
   Icon,
+  badge,
   current,
   hovered,
   offset,
@@ -200,6 +200,7 @@ function Row({
           <span className={styles.label} hidden={collapsed}>
             {label}
           </span>
+          {badge && !collapsed ? <span className={styles.badge}>{badge}</span> : null}
         </span>
       </span>
     </Link>
