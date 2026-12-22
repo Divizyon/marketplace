@@ -125,7 +125,7 @@ describe("SidebarNav", () => {
     expect(vitrin).not.toHaveAttribute("data-hovered");
   });
 
-  it("Keşfet'te Vitrin'den hemen sonra tek Trendler satırı durur, liste satırları yoktur (T-200)", () => {
+  it("Keşfet'te Vitrin'den hemen sonra tek Trendler satırı, en sonda Listeler durur (T-200)", () => {
     render(<SidebarNav signedIn />);
 
     expect(screen.getAllByRole("link").map((link) => link.textContent)).toEqual([
@@ -134,10 +134,12 @@ describe("SidebarNav", () => {
       "Kategoriler",
       "Koleksiyonlar",
       "İstatistikler",
+      "Listeler",
       "Kaydettiklerin",
       "Son baktıkların",
     ]);
     expect(screen.getByRole("link", { name: "Trendler" })).toHaveAttribute("href", "/top");
+    expect(screen.getByRole("link", { name: "Listeler" })).toHaveAttribute("href", "/lists");
   });
 
   it.each([
