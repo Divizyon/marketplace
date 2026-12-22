@@ -31,6 +31,7 @@ function product(n: number, archived = false): TeamProduct {
     name: `Ürün ${n}`,
     summary: "",
     category: "",
+    category_code: "",
     maturity: null,
     archived,
     cover_url: null,

@@ -90,7 +90,10 @@ describe("load_home_collections", () => {
           ? { data: [{ product_id: "p2" }, { product_id: "p1" }] }
           : { count: 7 };
       }
-      if (table === "public_products") return { data: [product("p1"), product("p2")] };
+      if (table === "categories") return { data: [{ code: "web", label: "Web uygulaması" }] };
+      if (table === "public_products") {
+        return { data: [product("p1"), { ...product("p2"), category: "unknown" }] };
+      }
       return { data: [{ product_id: "p2", storage_key: "p2/kapak.webp" }] };
     };
     sign.mockResolvedValue(new Map([["p2/kapak.webp", "https://imzali"]]));
@@ -98,6 +101,7 @@ describe("load_home_collections", () => {
     const { featured, strip } = await load_home_collections();
 
     expect(featured).toMatchObject({ id: "c1", description: null });
+    expect(featured?.products.map(({ category }) => category)).toEqual(["Diğer", "Web uygulaması"]);
     expect(featured?.products.map(({ id, coverUrl }) => [id, coverUrl])).toEqual([
       ["p2", "https://imzali"],
       ["p1", null],

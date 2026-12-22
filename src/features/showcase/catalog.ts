@@ -11,7 +11,7 @@ import { UNIT_ALL, UNIT_PARAM, UNITS, type UnitCode } from "@/shared/units/units
 import { publicEngagementDb } from "./engagement-db";
 import { listLikeCounts } from "./likes";
 import { PRODUCTS_ANCHOR } from "@/shared/ui/category-href";
-import { OTHER_CATEGORY_LABEL } from "./other-category";
+import { category_label, OTHER_CATEGORY_LABEL } from "./other-category";
 import { listPublicCoverUrls } from "./queries";
 import type { StatsExtras } from "./stats-extras";
 import type { ShowcaseProduct } from "./types";
@@ -149,7 +149,7 @@ async function readCatalogCached(): Promise<Catalog> {
             slug: p.slug,
             name: p.name ?? "",
             summary: p.summary ?? "",
-            category: labels.get(p.category ?? "") ?? p.category ?? "",
+            category: category_label(p.category, labels.get(p.category ?? "")),
             categoryCode: p.category ?? "",
             periodId: p.period_id,
             maturity: (p.maturity as Maturity | null) ?? null,

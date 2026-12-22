@@ -330,7 +330,7 @@ describe("fetchPeriodRows (dönem bölümü, 21 Ara kararı)", () => {
 });
 
 describe("listShowcaseCategories", () => {
-  it("kategori sözlüğünü kullanıcı oturumuyla, sözlük sırasıyla okur ve seçeneklere çevirir", async () => {
+  it("kategori sözlüğünü ortak kaynaktan, sözlük sırasıyla okur ve seçeneklere çevirir", async () => {
     query.order.mockResolvedValueOnce({
       data: [
         { code: "web", label: "Web" },
@@ -348,7 +348,7 @@ describe("listShowcaseCategories", () => {
     });
     expect(schema).toHaveBeenCalledWith("marketplace");
     expect(from).toHaveBeenCalledExactlyOnceWith("categories");
-    expect(query.select).toHaveBeenCalledWith("code, label");
+    expect(query.select).toHaveBeenCalledWith("code, label, unit, is_active");
     expect(query.order).toHaveBeenCalledExactlyOnceWith("position");
   });
 
@@ -358,15 +358,13 @@ describe("listShowcaseCategories", () => {
   });
 
   it("hatada ayrıntıyı kaydeder, kullanıcıya genel mesaj döner", async () => {
-    query.order.mockResolvedValueOnce({ data: null, error: { message: "bağlantı yok" } });
+    const failure = { data: null, error: { message: "bağlantı yok" } };
+    query.order.mockResolvedValueOnce(failure).mockResolvedValueOnce(failure);
     await expect(listShowcaseCategories()).resolves.toEqual({
       ok: false,
       error: "Kategoriler şu an yüklenemiyor.",
     });
-    expect(console.error).toHaveBeenCalledWith(
-      "[showcase] listShowcaseCategories:",
-      "bağlantı yok",
-    );
+    expect(console.error).toHaveBeenCalledWith("[units] listUnitCategories:", "bağlantı yok");
   });
 });
 
@@ -379,13 +377,13 @@ describe("loadShowcaseDictionaries", () => {
 
   /** Beş boş sözlük ve boş sprint listesi (sprint sorgusu iki sıralama alır). */
   function emptyDictionariesAndSprints() {
-    for (let i = 0; i < 5; i++) query.order.mockResolvedValueOnce({ data: [], error: null });
+    for (let i = 0; i < 4; i++) query.order.mockResolvedValueOnce({ data: [], error: null });
     query.order.mockReturnValueOnce(query).mockResolvedValueOnce({ data: [], error: null });
+    query.order.mockResolvedValueOnce({ data: [], error: null });
   }
 
   it("beş sözlüğü sözlük sırasıyla, sprintleri en yeniden eskiye okur ve seçeneklere çevirir", async () => {
     query.order
-      .mockResolvedValueOnce({ data: [{ code: "web", label: "Web" }], error: null })
       .mockResolvedValueOnce({ data: [{ code: "beta", label: "Beta" }], error: null })
       .mockResolvedValueOnce({ data: [], error: null })
       .mockResolvedValueOnce({ data: [{ code: "hackathon", label: "Hackathon" }], error: null })
@@ -400,7 +398,8 @@ describe("loadShowcaseDictionaries", () => {
           { id: 7, name: "Sprint 2" },
         ],
         error: null,
-      });
+      })
+      .mockResolvedValueOnce({ data: [{ code: "web", label: "Web" }], error: null });
 
     await expect(listShowcaseFilterOptions()).resolves.toEqual({
       ok: true,
@@ -418,18 +417,18 @@ describe("loadShowcaseDictionaries", () => {
       },
     });
     expect(from.mock.calls).toEqual([
-      ["categories"],
       ["maturity_levels"],
       ["platforms"],
       ["sources"],
       ["technologies"],
       ["public_showcase_sprints"],
       ["public_products"],
+      ["categories"],
     ]);
     expect(query.select).toHaveBeenCalledWith("code, label");
     expect(query.select).toHaveBeenCalledWith("id, name");
     expect(query.order).toHaveBeenCalledWith("position");
-    expect(query.order.mock.calls.slice(5)).toEqual([
+    expect(query.order.mock.calls.slice(4, 6)).toEqual([
       ["starts_on", { ascending: false }],
       ["id", { ascending: false }],
     ]);
@@ -548,14 +547,11 @@ describe("loadShowcaseDictionaries", () => {
   });
 
   it("sprintler okunamazsa kullanıcı mesajı döner", async () => {
+    for (let i = 0; i < 4; i++) query.order.mockResolvedValueOnce({ data: [], error: null });
     query.order
-      .mockResolvedValueOnce({ data: [], error: null })
-      .mockResolvedValueOnce({ data: [], error: null })
-      .mockResolvedValueOnce({ data: [], error: null })
-      .mockResolvedValueOnce({ data: [], error: null })
-      .mockResolvedValueOnce({ data: [], error: null })
       .mockReturnValueOnce(query)
-      .mockResolvedValueOnce({ data: null, error: { message: "permission denied" } });
+      .mockResolvedValueOnce({ data: null, error: { message: "permission denied" } })
+      .mockResolvedValueOnce({ data: [], error: null });
 
     await expect(listShowcaseFilterOptions()).resolves.toEqual({
       ok: false,
@@ -892,9 +888,7 @@ describe("getPublicCoverImage", () => {
 
 describe("getProductLabels", () => {
   it("kategori ve platform etiketlerini, partner adını sözlüklerden okur", async () => {
-    maybeSingle
-      .mockResolvedValueOnce({ data: { label: " Web " }, error: null })
-      .mockResolvedValueOnce({ data: { name: "Örnek Partner" }, error: null });
+    maybeSingle.mockResolvedValueOnce({ data: { name: "Örnek Partner" }, error: null });
     (query.order as unknown as Mock).mockResolvedValueOnce({
       data: [
         { code: "web", label: "Web" },
@@ -903,6 +897,7 @@ describe("getProductLabels", () => {
       error: null,
     });
 
+    query.order.mockResolvedValueOnce({ data: [{ code: "web", label: " Web " }], error: null });
     await expect(getProductLabels("web", ["mobile", "web"], "partner-1")).resolves.toEqual({
       category: "Web",
       platforms: ["Web", "Mobil"],
@@ -911,7 +906,7 @@ describe("getProductLabels", () => {
     expect(from).toHaveBeenCalledWith("categories");
     expect(from).toHaveBeenCalledWith("platforms");
     expect(from).toHaveBeenCalledWith("partners");
-    expect(query.eq).toHaveBeenCalledWith("code", "web");
+    expect(query.eq).not.toHaveBeenCalledWith("code", "web");
     expect(query.order).toHaveBeenCalledWith("position");
     expect(query.eq).toHaveBeenCalledWith("id", "partner-1");
   });
@@ -926,11 +921,8 @@ describe("getProductLabels", () => {
   });
 
   it("sözlük okunamazsa etiketi boş bırakır, hata fırlatmaz", async () => {
-    maybeSingle.mockResolvedValueOnce({ data: null, error: { message: "boom" } });
-    (query.order as unknown as Mock).mockResolvedValueOnce({
-      data: null,
-      error: { message: "boom" },
-    });
+    query.order.mockResolvedValueOnce({ data: null, error: { message: "boom" } });
+    query.order.mockResolvedValueOnce({ data: [], error: null });
 
     await expect(getProductLabels("web", ["web"], null)).resolves.toEqual({
       category: null,

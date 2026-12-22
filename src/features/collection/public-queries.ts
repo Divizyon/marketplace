@@ -6,6 +6,7 @@ import { PUBLIC_CACHE_LIFE, SHOWCASE_TAGS, SIGNED_CACHE_LIFE } from "@/shared/ca
 import { signStorageKeys } from "@/shared/product-images/signed-urls";
 import { MATURITY_LABELS, type Maturity } from "@/shared/product-status";
 import { fail, ok, type Result } from "@/shared/result";
+import { listUnitCategories } from "@/shared/units/server";
 import { read_color_theme } from "./color-theme";
 import { sign_collection_covers } from "./cover-upload";
 import { product_covers } from "./discovery-queries";
@@ -179,7 +180,7 @@ export async function get_public_collection_page(
       slug: row.slug,
       name: row.name,
       summary: row.summary ?? "",
-      category: row.category ? (category_labels.get(row.category) ?? row.category) : "",
+      category: row.category ? category_labels.get(row.category)?.trim() || "Diğer" : "",
       maturity:
         row.maturity && Object.hasOwn(MATURITY_LABELS, row.maturity)
           ? (row.maturity as Maturity)
@@ -344,14 +345,16 @@ async function read_dictionaries_cached(): Promise<
   cacheTag(SHOWCASE_TAGS.dictionaries);
 
   const db = createPublicClient().schema("marketplace");
-  const results = await Promise.all([
-    db.from("categories").select("code, label").order("position"),
+  const [categories, ...results] = await Promise.all([
+    listUnitCategories(),
     db.from("maturity_levels").select("code, label").order("position"),
     db.from("platforms").select("code, label").order("position"),
   ]);
   const failed = results.find((result) => result.error);
   if (failed?.error) throw_read_failure("sözlükler", failed.error);
-  const [category, maturity, platform] = results.map(({ data }) =>
+  if (!categories.ok) throw new Error(categories.error);
+  const category = categories.data.map(({ code, label }) => ({ value: code, label }));
+  const [maturity, platform] = results.map(({ data }) =>
     (data ?? []).map(({ code, label }) => ({ value: code, label })),
   );
   return { category, maturity, platform };

@@ -130,6 +130,10 @@ describe("load_showcase_grid · hız (AC-3.4.2-02, TS-F3.4-012)", () => {
     expect(loaded).toEqual(
       ok({
         options: OPTIONS,
+        category_labels: new Map([
+          ["web", "Web"],
+          ["mobile", "Mobil"],
+        ]),
         query: expect.objectContaining({ q: "QA", category: ["web"] }),
         result: ok({
           products: [
@@ -312,6 +316,7 @@ describe("load_showcase_grid · birim (T-145)", () => {
     );
     const all = await load_showcase_grid("");
     expect(all.ok && all.data.options.category).toEqual([]);
+    expect(all.ok && all.data.category_labels.get("blockchain")).toBe("Blockchain");
   });
 });
 
