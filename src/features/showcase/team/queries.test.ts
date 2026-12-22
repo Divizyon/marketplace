@@ -12,7 +12,11 @@ type Call = { table: string; steps: unknown[][] };
 let calls: Call[] = [];
 let results: Record<string, Result> = {};
 const createSignedUrls = vi.fn();
-const storage_from = vi.fn<(bucket: string) => object>(() => ({ createSignedUrls }));
+const createSignedUrl = vi.fn();
+const storage_from = vi.fn<(bucket: string) => object>(() => ({
+  createSignedUrls,
+  createSignedUrl,
+}));
 
 function make_builder(table: string) {
   const call: Call = { table, steps: [] };
@@ -56,6 +60,7 @@ beforeEach(() => {
   calls = [];
   results = {};
   createSignedUrls.mockReset();
+  createSignedUrl.mockReset();
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
 
@@ -74,10 +79,11 @@ describe("get_public_team", () => {
 
 describe("sign_team_images", () => {
   it("ekip bucket'ından imzalar; imzalanamayan görsel null olur", async () => {
-    createSignedUrls.mockResolvedValue({
-      data: [{ path: "a/logo.png", signedUrl: "https://ornek.test/logo", error: null }],
-      error: null,
-    });
+    createSignedUrl.mockImplementation(async (key: string) =>
+      key === "a/logo.png"
+        ? { data: { signedUrl: "https://ornek.test/logo" }, error: null }
+        : { data: null, error: { message: "bulunamadı" } },
+    );
     await expect(
       sign_team_images({ logo_path: "a/logo.png", cover_path: "a/kapak.png" }),
     ).resolves.toEqual({ logo_url: "https://ornek.test/logo", cover_url: null });
@@ -86,7 +92,7 @@ describe("sign_team_images", () => {
 
   it("görsel yoksa Storage'a gidilmez", async () => {
     await sign_team_images({ logo_path: null, cover_path: null });
-    expect(createSignedUrls).not.toHaveBeenCalled();
+    expect(createSignedUrl).not.toHaveBeenCalled();
   });
 });
 

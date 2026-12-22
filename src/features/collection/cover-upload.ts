@@ -127,8 +127,8 @@ export async function remove_cover_file(supabase: Supabase, path: string): Promi
 }
 
 /**
- * Kapaklar için kısa ömürlü imzalı adres. Çağıran önce okuma yetkisini denetlemiş olmalıdır:
- * yönetim ekranında Program Ekibi, vitrinde `public_collections` (yalnız yayındaki koleksiyon).
+ * Yönetim ekranındaki kapaklar için kısa ömürlü imzalı adres. Çağıran önce Program Ekibi yetkisini
+ * denetlemiş olmalıdır. Vitrin `signPublicStorageKeys` kullanır.
  */
 export function sign_collection_covers(
   supabase: Supabase,

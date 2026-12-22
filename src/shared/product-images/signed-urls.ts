@@ -12,16 +12,16 @@ export const SIGNED_URL_TTL_SECONDS = 5 * 60;
 
 /**
  * `storage_key`'ler için kısa ömürlü imzalı URL üretir (T-056 · AC-06). Ürün düzenleme, inceleme
- * önizlemesi ve vitrin aynı yardımcıyı kullanır.
+ * önizlemesi ve diğer oturumlu ekranlar kullanır; vitrin `signPublicStorageKeys` kullanır
+ * (public-signed-urls.ts).
  *
- * Oturum: `supabase` çağıranın istemcisidir (kullanıcının oturumu ya da ziyaretçi). Storage imza
- * üretirken `storage.objects` select kuralına (`marketplace.can_read_product_image`) bakar; bu
- * yardımcı kendi istemcisini açmaz, secret key kullanmaz.
+ * Oturum: `supabase` çağıranın istemcisidir. Storage imza üretirken `storage.objects` select
+ * kuralına (`marketplace.can_read_product_image`) bakar; bu yardımcı kendi istemcisini açmaz,
+ * secret key kullanmaz.
  *
  * Yetki: çağıran, imzalamadan ÖNCE kendi kontrolünü yapar (ADR v8 §4.3):
  *   - ürün düzenleme: `requireProductMember`
  *   - inceleme önizlemesi: `requireProgramTeam`
- *   - vitrin: ürün Yayında ya da Arşivlendi (`public_products` / `public_product_images`)
  *
  * `bucket`: varsayılan ürün görselleri; ekip görselleri kendi bucket'ını verir (T-118).
  *

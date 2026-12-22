@@ -9,7 +9,7 @@ import type {
   ProductDetailImage,
   ProductDetailMember,
 } from "@/shared/product-detail/ProductDetail";
-import { signStorageKeys } from "@/shared/product-images/signed-urls";
+import { signPublicStorageKeys } from "@/shared/product-images/public-signed-urls";
 import { signAvatarKeys } from "@/shared/participant-profile/avatar-urls";
 import { participantProfilePath } from "@/shared/participant-profile/paths";
 import { checkHttpsUrl, LINK_TYPES, type LinkType } from "@/shared/product-rules/links";
@@ -445,13 +445,13 @@ async function readPublicGalleryCached(productId: string): Promise<ProductDetail
   }
 
   const keys = data.flatMap(({ storage_key }) => (storage_key ? [storage_key] : []));
-  const urls = await signStorageKeys(supabase, keys);
+  const urls = await signPublicStorageKeys(keys);
   // Görünümde satır kimliği yok; storage_key üründe benzersizdir ve anahtar olarak kullanılır.
   return keys.map((key) => ({ id: key, url: urls.get(key) ?? null }));
 }
 
 /**
- * Detay galerisi: kayıtlı sırayla galeri görselleri, kısa ömürlü imzalı URL ile (AC-3.1.1-02, AC-1.2.1-06).
+ * Detay galerisi: kayıtlı sırayla galeri görselleri, imzalı URL ile (AC-3.1.1-02, AC-1.2.1-06).
  * Yalnızca `public_product_images` görünümünden okunur: görünüm yalnızca Yayında ve Arşivlendi,
  * silinmemiş ürünlerin canlı görsellerini döndürür. Durum kontrolü imzalamadan önce böylece yapılmış
  * olur (ADR v8 §4.3); onay bekleyen revizyon görseli görünümde yoktur, vitrinde görünmez (§4.4).
@@ -497,7 +497,7 @@ export async function getPublicCoverImage(productId: string): Promise<Result<Cov
 
   const key = data[0]?.storage_key;
   if (!key) return ok(null);
-  const url = (await signStorageKeys(supabase, [key])).get(key);
+  const url = (await signPublicStorageKeys([key])).get(key);
   if (!url) return ok(null);
 
   try {
@@ -523,7 +523,7 @@ export async function getPublicCoverImage(productId: string): Promise<Result<Cov
 
 /**
  * Vitrin kartlarının kapakları (AC-3.3.1-02): bir sayfadaki ürünlerin kapakları tek sorguda okunur
- * ve tek çağrıda kısa ömürlü imzalı URL'ye çevrilir. Kapaklar `public_product_images`
+ * ve tek çağrıda imzalı URL'ye çevrilir. Kapaklar `public_product_images`
  * görünümünden gelir: görünüm yalnızca Yayında ve Arşivlendi, silinmemiş ürünlerin canlı
  * görsellerini döndürür, imzadan önceki durum kontrolü böylece yapılmış olur (ADR v8 §4.3).
  * Onay bekleyen revizyon kapağı görünümde yoktur, kartta önceki onaylı kapak görünür (§4.4).
@@ -557,7 +557,7 @@ async function readPublicCoverUrlsCached(
     throw new Error(error.message);
   }
 
-  const covers = await signCovers(supabase, ids, toCoverKeys(data));
+  const covers = await signCovers(ids, toCoverKeys(data));
   return [...covers.entries()];
 }
 
@@ -661,11 +661,7 @@ async function signPublicCoverUrlsCached(
   cacheLife(SIGNED_CACHE_LIFE);
   cacheTag(SHOWCASE_TAGS.products);
 
-  const supabase = await createPublicClient();
-  const urls = await signStorageKeys(
-    supabase,
-    pairs.map(([, key]) => key),
-  );
+  const urls = await signPublicStorageKeys(pairs.map(([, key]) => key));
   return pairs.map(([id, key]) => [id, urls.get(key) ?? null]);
 }
 
@@ -704,7 +700,6 @@ function toCoverKeys(
 }
 
 async function signCovers(
-  supabase: ReturnType<typeof createPublicClient>,
   productIds: readonly string[],
   coverKeys: CoverKeys,
 ): Promise<Map<string, string | null>> {
@@ -714,7 +709,7 @@ async function signCovers(
     const key = coverKeys.get(id);
     if (key) keyByProduct.set(id, key);
   }
-  const urls = await signStorageKeys(supabase, [...keyByProduct.values()]);
+  const urls = await signPublicStorageKeys([...keyByProduct.values()]);
   for (const [productId, key] of keyByProduct) covers.set(productId, urls.get(key) ?? null);
   return covers;
 }

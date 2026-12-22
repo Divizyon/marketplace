@@ -2,7 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { signAvatarKeys } from "@/shared/participant-profile/avatar-urls";
-import { signStorageKeys } from "@/shared/product-images/signed-urls";
+import { signPublicStorageKeys } from "@/shared/product-images/public-signed-urls";
 import { MATURITY_LABELS, type Maturity } from "@/shared/product-status";
 import { fail, ok, type Result } from "@/shared/result";
 import { TEAM_IMAGE_BUCKET } from "@/shared/team/bucket";
@@ -63,14 +63,14 @@ export const get_public_team = cache(async (slug: string): Promise<Result<Public
   });
 });
 
-/** Logo ve kapak için kısa ömürlü adresler. Görsel süstür: imzalanamazsa `null` döner, sayfa açılır. */
+/** Logo ve kapak için imzalı adresler. Görsel süstür: imzalanamazsa `null` döner, sayfa açılır. */
 export async function sign_team_images(
   team: Pick<PublicTeam, "logo_path" | "cover_path">,
 ): Promise<{ logo_url: string | null; cover_url: string | null }> {
   const { logo_path, cover_path } = team;
   const keys = [logo_path, cover_path].filter((path) => path !== null);
   if (keys.length === 0) return { logo_url: null, cover_url: null };
-  const urls = await signStorageKeys(await createClient(), keys, TEAM_IMAGE_BUCKET);
+  const urls = await signPublicStorageKeys(keys, TEAM_IMAGE_BUCKET);
   return {
     logo_url: (logo_path && urls.get(logo_path)) || null,
     cover_url: (cover_path && urls.get(cover_path)) || null,

@@ -2,7 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { listPeriods } from "@/shared/periods/queries";
-import { signStorageKeys } from "@/shared/product-images/signed-urls";
+import { signPublicStorageKeys } from "@/shared/product-images/public-signed-urls";
 import { fail, ok, type Result } from "@/shared/result";
 import { listUnitCategories } from "@/shared/units/server";
 import { signAvatarKeys } from "@/shared/participant-profile/avatar-urls";
@@ -111,8 +111,7 @@ async function readCollections(
     logError("collections", (collections_res.error ?? members_res.error)?.message ?? "");
     return [];
   }
-  const cover_urls = await signStorageKeys(
-    supabase,
+  const cover_urls = await signPublicStorageKeys(
     collections_res.data.flatMap((c) => (c.cover_path ? [c.cover_path] : [])),
     COLLECTION_COVER_BUCKET,
   );
@@ -240,7 +239,7 @@ export const getPublicProfilePage = cache(
       (key) => (key ? [key] : []),
     );
     const [urls, photos] = await Promise.all([
-      signStorageKeys(supabase, [...key_by_product.values(), ...logo_by_product.values()]),
+      signPublicStorageKeys([...key_by_product.values(), ...logo_by_product.values()]),
       signAvatarKeys(supabase, avatar_keys),
     ]);
     const covers = new Map<string, string | null>();

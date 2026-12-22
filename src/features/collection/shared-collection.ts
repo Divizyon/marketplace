@@ -1,10 +1,10 @@
 import "server-only";
 import sharp from "sharp";
 import { createClient } from "@/lib/supabase/server";
-import { signStorageKeys } from "@/shared/product-images/signed-urls";
+import { signPublicStorageKeys } from "@/shared/product-images/public-signed-urls";
 import { MATURITY_LABELS } from "@/shared/product-status";
 import { fail, ok, type Result } from "@/shared/result";
-import { sign_collection_covers } from "./cover-upload";
+import { COLLECTION_COVER_BUCKET } from "./cover-rules";
 import { COLLECTION_LOAD_FAILED } from "./types";
 
 /**
@@ -73,8 +73,7 @@ export async function get_shared_collection(
  * görünüm yalnız yayındaki koleksiyonu döndürür.
  */
 export async function read_collection_cover_data(cover_path: string): Promise<string | null> {
-  const supabase = await createClient();
-  const url = (await sign_collection_covers(supabase, [cover_path])).get(cover_path);
+  const url = (await signPublicStorageKeys([cover_path], COLLECTION_COVER_BUCKET)).get(cover_path);
   return url ? to_data_url(url) : null;
 }
 
@@ -149,7 +148,7 @@ async function read_cover_data(
   for (const row of data ?? []) {
     if (row.product_id && row.storage_key) keys.set(row.product_id, row.storage_key);
   }
-  const urls = await signStorageKeys(supabase, [...keys.values()]);
+  const urls = await signPublicStorageKeys([...keys.values()]);
   const covers = await Promise.all(
     [...keys].map(async ([id, key]) => {
       const url = urls.get(key);
