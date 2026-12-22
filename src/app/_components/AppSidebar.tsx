@@ -1,12 +1,11 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { SiteSearch, SiteSearchFallback } from "@/features/showcase/components/SiteSearch";
-import { canViewProgramPanel } from "@/lib/auth/permissions";
 import { ThemeCycle } from "@/shared/ui/ThemeSwitcher";
 import { AddProductLink } from "./AddProductLink";
 import styles from "./AppSidebar.module.css";
 import { HideOnScroll } from "./HideOnScroll";
-import { isSignedIn } from "./session";
+import { is_program_viewer, isSignedIn } from "./session";
 import { SidebarMenu, SidebarMenuFallback } from "./SidebarMenu";
 import { SidebarToggle } from "./SidebarToggle";
 
@@ -99,7 +98,7 @@ export function BrandLockup() {
 export async function SidebarNavForSession() {
   const signed_in = await isSignedIn();
   return (
-    <SidebarMenu signed_in={signed_in} program_team={signed_in && (await canViewProgramPanel())} />
+    <SidebarMenu signed_in={signed_in} program_team={signed_in && (await is_program_viewer())} />
   );
 }
 
