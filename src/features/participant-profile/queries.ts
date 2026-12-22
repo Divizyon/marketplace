@@ -17,7 +17,6 @@ export const DEFAULT_PROFILE_SETTINGS: ProfileSettings = {
   bio: null,
   show_photo: true,
   show_periods: true,
-  show_badges: true,
   show_collaborators: true,
   show_timeline: true,
   accepts_contact_requests: false,

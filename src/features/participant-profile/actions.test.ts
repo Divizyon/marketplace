@@ -49,12 +49,12 @@ describe("profil kaydının ortak dalları (T-110)", () => {
 
   it("istemciden gelen user_id yok sayılır, oturum kullanıcısı yazılır", async () => {
     updateProfileSettings.mockResolvedValue({ data: [{ user_id: USER_ID }], error: null });
-    const form_data = section_fd("show_badges", "true");
+    const form_data = section_fd("show_collaborators", "true");
     form_data.set("user_id", "00000000-0000-4000-8000-000000000999");
 
     await setProfileSectionAction({}, form_data);
 
-    expect(updateProfileSettings).toHaveBeenCalledWith({}, USER_ID, { show_badges: true });
+    expect(updateProfileSettings).toHaveBeenCalledWith({}, USER_ID, { show_collaborators: true });
   });
 
   it("23505 sonrası yeniden deneme satır bulamazsa (no_row) genel hata döner", async () => {
@@ -93,11 +93,11 @@ describe("profil kaydının ortak dalları (T-110)", () => {
     updateProfileSettings.mockResolvedValue({ data: [], error: null });
     insertProfileSettings.mockResolvedValue({ error: { code: "42501" } });
 
-    const state = await setProfileSectionAction({}, section_fd("show_badges", "false"));
+    const state = await setProfileSectionAction({}, section_fd("show_collaborators", "false"));
 
     expect(state).toEqual({
       error: "Bu ayarı yalnızca profil sahibi değiştirebilir.",
-      section: "show_badges",
+      section: "show_collaborators",
       visible: false,
     });
     expect(revalidatePath).not.toHaveBeenCalled();
@@ -137,11 +137,11 @@ describe("setProfileSectionAction (T-110)", () => {
   it("yalnız seçilen bölümü günceller (AC-7.2.2-01/04)", async () => {
     updateProfileSettings.mockResolvedValue({ data: [{ user_id: USER_ID }], error: null });
 
-    const state = await setProfileSectionAction({}, section_fd("show_badges", "false"));
+    const state = await setProfileSectionAction({}, section_fd("show_collaborators", "false"));
 
-    expect(state).toEqual({ success: true, section: "show_badges", visible: false });
+    expect(state).toEqual({ success: true, section: "show_collaborators", visible: false });
     expect(requireUser).toHaveBeenCalledWith("/profile/settings");
-    expect(updateProfileSettings).toHaveBeenCalledWith({}, USER_ID, { show_badges: false });
+    expect(updateProfileSettings).toHaveBeenCalledWith({}, USER_ID, { show_collaborators: false });
     expect(revalidatePath).toHaveBeenCalledWith("/profile/settings");
     expect(updateTag).toHaveBeenCalledWith(SHOWCASE_TAGS.products);
   });
@@ -160,7 +160,7 @@ describe("setProfileSectionAction (T-110)", () => {
   it.each([
     ["is_public", "true"],
     ["accepts_contact_requests", "true"],
-    ["show_badges", "on"],
+    ["show_collaborators", "on"],
     ["", "false"],
   ])("geçersiz gönderim kaydedilmez (%s=%s)", async (section, visible) => {
     const state = await setProfileSectionAction({}, section_fd(section, visible));

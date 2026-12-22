@@ -10,7 +10,7 @@ type Props = {
   surname: string;
   /** İmzalı fotoğraf adresi; yoksa baş harfler çizilir. */
   src: string | null;
-  /** `large` profil başlığı (112px, mobilde 88px), `small` kişi kartı (44px). */
+  /** `large` profil başlığı (144px, mobilde 104px), `small` kişi kartı (44px). */
   size?: "large" | "small";
 };
 

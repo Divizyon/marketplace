@@ -13,14 +13,14 @@
   letter-spacing: -0.02em;
 }
 
-/* Profil başlığı. */
+/* Profil başlığı: amber şeride biner, sayfa renginde halka ayırır. */
 .large {
-  width: 112px;
-  height: 112px;
-  font-size: 40px;
-  box-shadow:
-    inset 0 0 0 1px var(--color-hairline),
-    var(--shadow-card);
+  width: 144px;
+  height: 144px;
+  border: 7px solid var(--color-bg);
+  background: var(--color-card);
+  color: var(--color-accent-text);
+  font-size: 48px;
 }
 
 /* Kişi satırı. */
@@ -38,8 +38,9 @@
 
 @media (max-width: 680px) {
   .large {
-    width: 88px;
-    height: 88px;
-    font-size: 32px;
+    width: 104px;
+    height: 104px;
+    border-width: 6px;
+    font-size: 34px;
   }
 }

@@ -27,7 +27,6 @@ const PROFILE: PublicProfile = {
   headline: "Ön yüz geliştirici",
   bio: null,
   show_periods: true,
-  show_badges: true,
   show_collaborators: true,
   show_timeline: true,
   accepts_contact_requests: false,

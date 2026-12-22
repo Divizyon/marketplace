@@ -2,7 +2,6 @@
 export const PROFILE_SECTIONS = [
   "show_photo",
   "show_periods",
-  "show_badges",
   "show_collaborators",
   "show_timeline",
 ] as const;

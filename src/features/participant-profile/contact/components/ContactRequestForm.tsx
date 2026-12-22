@@ -14,7 +14,7 @@ const INITIAL_STATE: ContactRequestFormState = {};
 
 /**
  * Herkese açık profilde "İletişime geç" formu (T-115 · AC-7.2.3-02/03).
- * Katılımcının e-posta adresi bu bileşene hiç gelmez ve HTML'de yer almaz.
+ * Başlık, formu açan sayfadadır (`ContactRequestButton`). Katılımcının e-posta adresi bu bileşene hiç gelmez ve HTML'de yer almaz.
  */
 export function ContactRequestForm({
   recipient_id,
@@ -42,14 +42,11 @@ export function ContactRequestForm({
   }, [state]);
 
   return (
-    <section aria-labelledby="profile-contact-title" className={layout.stack}>
-      <div className={layout.stack_tight}>
-        <h2 id="profile-contact-title">İletişime geç</h2>
-        <p className={layout.muted}>
-          {recipient_name} ile iletişim kurmak için mesajını bırak. Mesajın doğrudan katılımcıya
-          iletilir.
-        </p>
-      </div>
+    <div className={layout.stack}>
+      <p className={layout.muted}>
+        {recipient_name} ile iletişim kurmak için mesajını bırak. Mesajın doğrudan katılımcıya
+        iletilir.
+      </p>
 
       {state.sent ? <Notice tone="info">İletişim isteğin gönderildi.</Notice> : null}
       {state.error ? <ErrorMessage message={state.error} /> : null}
@@ -112,6 +109,6 @@ export function ContactRequestForm({
           </Button>
         </div>
       </form>
-    </section>
+    </div>
   );
 }

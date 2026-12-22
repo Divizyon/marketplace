@@ -11,7 +11,6 @@ export type ProfileSettings = {
   bio: string | null;
   show_photo: boolean;
   show_periods: boolean;
-  show_badges: boolean;
   show_collaborators: boolean;
   show_timeline: boolean;
   accepts_contact_requests: boolean;

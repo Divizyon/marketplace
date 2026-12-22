@@ -17,7 +17,6 @@ export const SAVING_TEXT = "Kaydediliyor…";
 const SECTION_LABELS: Record<ProfileSection, { label: string; name: string; help?: string }> = {
   show_photo: { label: "Fotoğrafımı göster", name: "Fotoğraf" },
   show_periods: { label: "Dönemlerimi göster", name: "Dönemler", help: PENDING_SECTION_HELP },
-  show_badges: { label: "Yetkinlik rozetlerimi göster", name: "Yetkinlik rozetleri" },
   show_collaborators: { label: "Birlikte çalıştıklarımı göster", name: "Birlikte çalıştıkları" },
   show_timeline: {
     label: "Zaman çizelgemi göster",
@@ -32,7 +31,7 @@ type Sections = Record<ProfileSection, boolean>;
 
 /**
  * Bölüm bazında Göster/Gizle (T-110 · AC-7.2.2-01/04). Tasarım kararıyla (16 Ara) her bölüm bir
- * onay kutusudur: işaretli "Göster", boş "Gizle"; varsayılan işaretli. Beşi "Profilimde görünen
+ * onay kutusudur: işaretli "Göster", boş "Gizle"; varsayılan işaretli. Dördü "Profilimde görünen
  * bölümler" fieldset'inde toplanır (DESIGN.md · Form alanı).
  * Seçim anında kaydedilir; kayıt sürerken iyimser değer ve "Kaydediliyor…" gösterilir, hata olursa
  * sunucudaki değere döner. Kayıt sürerken kutular `disabled` değil `aria-disabled` olur ve

@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
 import { render, screen, within } from "@testing-library/react";
-import badge from "@/shared/ui/badge.module.css";
 import { describe, expect, it } from "vitest";
 import type { TimelineGroup, TimelineNode } from "../timeline";
 import {
@@ -18,6 +17,7 @@ function node(id: string, overrides: Partial<TimelineNode> = {}): TimelineNode {
     name: `Ürün ${id}`,
     role_label: "Frontend",
     archived: false,
+    icon_url: null,
     first_published_at: "2026-03-01T09:00:00Z",
     maturity_steps: [],
     role_changes: [],
@@ -49,24 +49,22 @@ const GROUPS: TimelineGroup[] = [
 describe("ContributionTimeline (T-112 · AC-7.1.2)", () => {
   it("dönemleri sırayla, dönemsiz grubu 'Dönem belirtilmemiş' başlığıyla gösterir", () => {
     render(<ContributionTimeline groups={GROUPS} />);
-    expect(screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual([
+    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual([
       "2026 Bahar",
       NO_PERIOD_LABEL,
     ]);
   });
 
-  it("düğümde ürün bağlantısı, rol, ilk yayın ve rol değişimi etiketi", () => {
+  it("düğümde ürün bağlantısı, ilk yayın ve rol değişimi; rol tekrar yazılmaz", () => {
     render(<ContributionTimeline groups={GROUPS} />);
     const card = screen.getByRole("link", { name: "Ürün a" }).closest("article") as HTMLElement;
     expect(within(card).getByRole("link", { name: "Ürün a" })).toHaveAttribute(
       "href",
       "/showcase/urun-a",
     );
-    expect(within(card).getByText("Rolü:", { exact: false })).toBeInTheDocument();
-    // Rol değişimi normal rozettir; amber dolgu yok (tasarımcı kararı 17 Ara · Okunabilirlik).
-    const role_change = within(card).getByText(/Tasarım → Frontend/);
-    expect(role_change).toHaveClass(badge.badge);
-    expect(role_change).not.toHaveClass(badge.accent);
+    expect(within(card).getByText(/Tasarım → Frontend/)).toBeInTheDocument();
+    // Güncel rol değişimin son adımıysa ikinci kez yazılmaz (T-194).
+    expect(within(card).queryByText("Rolü:", { exact: false })).not.toBeInTheDocument();
     expect(within(card).getByText(/İlk yayın:/)).toHaveTextContent("İlk yayın: 1 Mar 2026");
   });
 
@@ -87,6 +85,11 @@ describe("ContributionTimeline (T-112 · AC-7.1.2)", () => {
     const card = screen.getByRole("link", { name: "Ürün x" }).closest("article") as HTMLElement;
     expect(within(card).getByText("Arşiv")).toBeInTheDocument();
     expect(within(card).queryByText(/İlk yayın:/)).not.toBeInTheDocument();
+  });
+
+  it("rol değişimi yoksa güncel rol yazılır", () => {
+    render(<ContributionTimeline groups={[{ ...GROUPS[0], nodes: [node("b")] }]} />);
+    expect(screen.getByText("Rolü:", { exact: false }).parentElement).toHaveTextContent("Frontend");
   });
 
   it("grup yoksa boş durum metni", () => {
