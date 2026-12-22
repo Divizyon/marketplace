@@ -47,6 +47,9 @@ const DIGER_ART: Record<string, string> = {
   yeni_medya: "diger-yeni-medya",
 };
 
+/** Web kartı yazısındaki çerçeveyle ilk bakışta ayrılır (22 Ara revize notu 15). */
+const WEB_ART = "/categories/web.jpg";
+
 function artOf(label: string, unit?: string | null): string | null {
   const words = label.toLocaleLowerCase("tr-TR").split(/[^\p{L}\p{N}]+/u);
   const file = ART.find(([key]) => words.some((word) => word.startsWith(key)))?.[1];
@@ -68,8 +71,8 @@ function CategoryArt({ label, unit }: { label: string; unit?: string | null }) {
 }
 
 /**
- * Kategoriler ekranı (DESIGN.md · Kategoriler): App Store kategori kartları gibi; görsel önde,
- * sol altta yalnız kategori adı. Masaüstünde 4, ortada 3, mobilde 2 sütun. Kart vitrini o
+ * Kategoriler ekranı (DESIGN.md · Kategoriler): üstte görsel, altında kategori adı ve ürün
+ * sayısı (T-184). Masaüstünde 4, ortada 3, mobilde 2 sütun. Kart vitrini o
  * kategoriyle süzer. Sözlük sırası korunur. `grouped`: birim seçilmemişken (Tümü) kartlar birim
  * başlıklarıyla gruplanır (T-145); birimsiz sözlükte (migration öncesi) tek liste kalır.
  */
@@ -113,16 +116,16 @@ function Tiles({ categories }: { categories: readonly DirectoryCategory[] }) {
       {categories.map((category, index) => (
         <li key={category.value} style={{ "--i": Math.min(index, 12) } as CSSProperties}>
           <Link href={category_href(category.value)} className={styles.tile}>
-            <CategoryArt label={category.label} unit={category.unit} />
-            {/* Görselin içinde ad yazılıdır (kare gösterilir): ad yalnız ekran okuyucu için kalır. */}
-            {artOf(category.label, category.unit) ? (
-              <span className="visually_hidden">{category.label}</span>
-            ) : (
-              <>
-                <span className={styles.shade} aria-hidden />
-                <span className={styles.name}>{category.label}</span>
-              </>
-            )}
+            <span className={styles.frame}>
+              <CategoryArt label={category.label} unit={category.unit} />
+            </span>
+            <span
+              className={styles.label}
+              data-framed={artOf(category.label) === WEB_ART ? "" : undefined}
+            >
+              <span className={styles.name}>{category.label}</span>{" "}
+              <span className={styles.count}>{category.count} ürün</span>
+            </span>
           </Link>
         </li>
       ))}
