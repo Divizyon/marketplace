@@ -1,6 +1,9 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { WELCOME_COOKIE } from "../account";
+import styles from "./ProfileMenu.module.css";
 
 // Sunucu eylemi çizimde çağrılmaz; import zinciri sunucu modüllerine inmesin.
 vi.mock("../actions", () => ({ signOut: vi.fn() }));
@@ -81,5 +84,31 @@ describe("Profilim bağlantısı (T-150)", () => {
     expect(link).toHaveAttribute("aria-disabled", "true");
     expect(link).not.toHaveAttribute("href");
     expect(link).toHaveAccessibleDescription(PROFILE_CLOSED_NOTE);
+  });
+});
+
+describe("Menüdeki İnceleme paneli bağlantısı", () => {
+  it("Program Ekibi'ne çizilir; masaüstünde gizleyen sınıfı yalnız o taşır", () => {
+    render(<AccountLinks {...base} name="Ayşe Kaya" welcome={false} showProgramPanel />);
+    const link = screen.getByRole("link", { name: "İnceleme paneli" });
+    expect(link).toHaveAttribute("href", "/review");
+    expect(styles.review_link).toBeTruthy();
+    const hidden = screen
+      .getAllByRole("link")
+      .filter((item) => item.classList.contains(styles.review_link));
+    expect(hidden).toEqual([link]);
+  });
+
+  it("yetkisi olmayana çizilmez", () => {
+    render(<AccountLinks {...base} name="Ayşe Kaya" welcome={false} />);
+    expect(screen.queryByRole("link", { name: "İnceleme paneli" })).not.toBeInTheDocument();
+  });
+
+  it("yalnız 681px ve üstünde display: none olur", () => {
+    // Vitest medya sorgusu uygulamaz; kural CSS dosyasından okunur.
+    const css = readFileSync(path.resolve(import.meta.dirname, "ProfileMenu.module.css"), "utf8");
+    const [mobile, desktop] = css.split("@media (min-width: 681px) {");
+    expect(mobile).not.toContain(".review_link");
+    expect(desktop).toMatch(/\.review_link\s*\{\s*display:\s*none;\s*\}/);
   });
 });

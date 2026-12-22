@@ -10,10 +10,20 @@ import { HideOnScroll } from "./HideOnScroll";
 import { isSignedIn } from "./session";
 import { SidebarMenu, SidebarMenuFallback } from "./SidebarMenu";
 import { SidebarToggle } from "./SidebarToggle";
+import { StatsLink, StatsLinkFallback } from "./StatsLink";
+
+/** Vitrin girişinde ayrı ayrı gelen parçalar: her biri görselin bir dilimi [baş %, son %]. */
+const MARK_ROWS = [
+  [0, 35],
+  [35, 64],
+  [64, 100],
+];
+const WORD_CUTS = [0, 13.7, 23.6, 31.2, 40.3, 49.3, 57.2, 67.4, 73.2, 82.4, 91, 100];
 
 /**
  * Solda Divizyon logosu, yanında "Marketplace" yazısı: her ikisinin de iki sürümünden tema uygun
  * olanı görünür. Her sayfada sol üstte sabit durur (DESIGN.md · Kabuk).
+ * Vitrin girişinde görsellerin yerine dilimleri oynar, son halleri aynıdır (DESIGN.md · Vitrin girişi).
  */
 export function BrandLockup() {
   return (
@@ -23,24 +33,33 @@ export function BrandLockup() {
       className={styles.lockup}
       draggable={false}
     >
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src="/brand/divizyon-light.png"
-        alt=""
-        width={40}
-        height={40}
-        draggable={false}
-        className={`${styles.mark} ${styles.brand_light}`}
-      />
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src="/brand/divizyon-dark.png"
-        alt=""
-        width={40}
-        height={40}
-        draggable={false}
-        className={`${styles.mark} ${styles.brand_dark}`}
-      />
+      <span className={styles.mark_box} aria-hidden>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src="/brand/divizyon-light.png"
+          alt=""
+          width={40}
+          height={40}
+          draggable={false}
+          className={`${styles.mark} ${styles.brand_light}`}
+        />
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src="/brand/divizyon-dark.png"
+          alt=""
+          width={40}
+          height={40}
+          draggable={false}
+          className={`${styles.mark} ${styles.brand_dark}`}
+        />
+        {MARK_ROWS.map(([from, to], i) => (
+          <i
+            key={from}
+            className={styles.mark_part}
+            style={{ clipPath: `inset(${from}% 0 ${100 - to}%)`, animationDelay: `${i * 50}ms` }}
+          />
+        ))}
+      </span>
       <span className={styles.brand} aria-hidden>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
@@ -60,6 +79,16 @@ export function BrandLockup() {
           draggable={false}
           className={styles.brand_dark}
         />
+        {WORD_CUTS.slice(1).map((to, i) => (
+          <i
+            key={to}
+            className={styles.word_part}
+            style={{
+              clipPath: `inset(0 ${100 - to}% 0 ${WORD_CUTS[i]}%)`,
+              animationDelay: `${70 + i * 20}ms`,
+            }}
+          />
+        ))}
       </span>
     </Link>
   );
@@ -79,7 +108,7 @@ export async function SidebarNavForSession() {
 /**
  * Masaüstü kenar çubuğu (DESIGN.md · Kenar çubuğu): marka ve yanında daralt düğmesi, ana bağlantılar
  * (Kaydettiklerin ve Son baktıkların yalnız oturumla); en altta tek düğmeli tema seçici ve hesap yan yana.
- * Arama ve ana eylem ("Ürün ekle" ya da "Giriş yap") masaüstünde `TopBar`dadır. Mobilde yalnız marka ve arama kalır (üst çubuk); gezinme alttaki
+ * Arama ve ana eylem ("Ürün ekle" ya da "Giriş yap") masaüstünde `TopBar`dadır. Mobilde yalnız marka, İstatistikler ve arama kalır (üst çubuk); gezinme alttaki
  * sekme çubuğundadır; üst çubuk aşağı kaydırınca gizlenir, yukarı kaydırınca geri gelir (`HideOnScroll`).
  * Oturum, adres ve veri okuyan parçalar kendi <Suspense> sınırındadır.
  */
@@ -89,8 +118,11 @@ export function AppSidebar() {
       <HideOnScroll />
       <div className={styles.top}>
         <BrandLockup />
-        {/* Yalnız mobil üst çubukta; masaüstünde arama TopBar'dadır. */}
-        <div className={styles.search_wrap}>
+        {/* Yalnız mobil üst çubukta; masaüstünde İstatistikler kenar çubuğunda, arama TopBar'dadır. */}
+        <div className={styles.mobile_actions}>
+          <Suspense fallback={<StatsLinkFallback />}>
+            <StatsLink />
+          </Suspense>
           <Suspense fallback={<SiteSearchFallback />}>
             <SiteSearch />
           </Suspense>

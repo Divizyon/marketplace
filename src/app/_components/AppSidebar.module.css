@@ -27,8 +27,8 @@
   gap: var(--space-2);
 }
 
-/* Masaüstünde arama TopBar'dadır; bu kutu yalnız mobil üst çubukta görünür. */
-.search_wrap {
+/* İstatistikler ve arama: yalnız mobil üst çubukta (masaüstünde kenar çubuğu ve TopBar'dadır). */
+.mobile_actions {
   display: none;
 }
 
@@ -102,16 +102,22 @@
   transform: scale(0.97);
 }
 .brand {
+  position: relative;
   display: inline-flex;
 }
 .brand img {
   width: 112px;
   height: auto;
 }
+.mark_box {
+  position: relative;
+  flex: none;
+  width: 40px;
+  height: 40px;
+}
 .mark {
   width: 40px;
   height: 40px;
-  flex: none;
 }
 .brand_dark {
   display: none;
@@ -128,6 +134,67 @@
   }
   :root:not([data-theme="light"]) .brand_dark {
     display: block;
+  }
+}
+
+/* Vitrin girişi: görseller gizlenir, aynı yerde dilimleri oynar (`entrance.ts`). */
+.mark_part,
+.word_part {
+  display: none;
+  position: absolute;
+  inset: 0;
+  background: var(--part) 0 0 / 100% 100% no-repeat;
+  animation: mark-in 380ms var(--ease) both;
+}
+.mark_part {
+  --part: url("/brand/divizyon-light.png");
+}
+.word_part {
+  --part: url("/brand/marketplace-light.svg");
+  animation-name: word-in;
+}
+:root[data-theme="dark"] .mark_part {
+  --part: url("/brand/divizyon-dark.png");
+}
+:root[data-theme="dark"] .word_part {
+  --part: url("/brand/marketplace-dark.svg");
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .mark_part {
+    --part: url("/brand/divizyon-dark.png");
+  }
+  :root:not([data-theme="light"]) .word_part {
+    --part: url("/brand/marketplace-dark.svg");
+  }
+}
+:root[data-entrance] .lockup img {
+  visibility: hidden;
+}
+:root[data-entrance] .lockup i {
+  display: block;
+}
+@keyframes mark-in {
+  from {
+    opacity: 0;
+    transform: translateY(-7px);
+  }
+}
+@keyframes word-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@keyframes part-fade {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mark_part,
+  .word_part {
+    animation: part-fade 150ms both;
+    animation-delay: 0s !important;
   }
 }
 
@@ -171,7 +238,7 @@
   border-top: 1px solid var(--color-hairline);
 }
 
-/* Mobil: yalnız marka + arama, yarı saydam yüzen üst çubuk. */
+/* Mobil: marka + İstatistikler + arama, yarı saydam yüzen üst çubuk. */
 @media (max-width: 680px) {
   .sidebar {
     flex-direction: row;
@@ -188,8 +255,16 @@
   .top {
     width: 100%;
   }
-  .search_wrap {
-    display: block;
+  .mobile_actions {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    /* İki 44px düğme: arama sonradan yüklenince İstatistikler yerinden kaymaz. */
+    min-width: calc(88px + var(--space-2));
+  }
+  .mobile_actions a[aria-current="page"] {
+    background: var(--color-tint);
+    color: var(--color-accent-text);
   }
   .toggle {
     display: none;

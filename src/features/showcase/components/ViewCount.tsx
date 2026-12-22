@@ -10,7 +10,7 @@ export function formatViewCount(count: number): string {
 }
 
 /**
- * Göz ikonu ve son 30 günün görüntülenme sayısı (T-140). Ekran okuyucu tam cümleyi okur.
+ * Göz ikonu ve son 30 günün ziyaret sayısı (T-140). Ekran okuyucu tam cümleyi okur.
  * Vitrin önerisidir; ödül ya da puan değildir.
  */
 export function ViewCount({ count, className }: { count: number; className?: string }) {
@@ -18,7 +18,7 @@ export function ViewCount({ count, className }: { count: number; className?: str
     <span className={className ? `${styles.count} ${className}` : styles.count}>
       <Eye size={14} strokeWidth={2.25} aria-hidden />
       <span aria-hidden>{formatViewCount(count)}</span>
-      <span className="visually_hidden">Son 30 günde {FULL.format(count)} kez görüntülendi</span>
+      <span className="visually_hidden">Son 30 günde {FULL.format(count)} kez ziyaret edildi</span>
     </span>
   );
 }

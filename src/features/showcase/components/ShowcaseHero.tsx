@@ -86,7 +86,7 @@ export function ShowcaseHero({
 
   const paused = hovered || focused;
   const count = products.length;
-  // Aralıklı: karusel gizliyken (site intro'su `display:none`) `go` kaymadan döner; tek seferlik
+  // Aralıklı: karusel gizliyken (`display:none`) `go` kaymadan döner; tek seferlik
   // zamanlayıcı orada ölür, aralık bir sonraki turda yeniden dener.
   useEffect(() => {
     if (paused || count < 2) return;

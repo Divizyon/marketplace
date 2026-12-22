@@ -64,12 +64,8 @@
     0 1px 2px rgb(0 0 0 / 0.12),
     inset 0 0 0 1px var(--color-hairline);
 }
-.segment_label,
-.segment_short {
+.segment_label {
   position: relative;
-}
-.segment_short {
-  display: none;
 }
 
 .filter {
@@ -361,13 +357,11 @@
   }
   .segment {
     flex: 1;
-    padding: 0 var(--space-3);
-  }
-  .segment_label {
-    display: none;
-  }
-  .segment_short {
-    display: inline;
+    min-height: 44px;
+    padding: var(--space-1) var(--space-2);
+    line-height: 1.2;
+    text-align: center;
+    white-space: normal;
   }
   .select {
     width: 100%;
@@ -383,13 +377,6 @@
   }
   .get {
     min-width: 56px;
-  }
-}
-
-/* Kenar çubuğu görünürken liste seçimi oradadır; segment yalnız mobilde. */
-@media (min-width: 681px) {
-  .segments {
-    display: none;
   }
 }
 

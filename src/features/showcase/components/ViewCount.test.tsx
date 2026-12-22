@@ -5,7 +5,7 @@ import { ViewCount, formatViewCount } from "./ViewCount";
 describe("ViewCount (T-140)", () => {
   it("kısa sayıyı gösterir, ekran okuyucuya tam cümleyi verir", () => {
     const { container } = render(<ViewCount count={1234} />);
-    expect(screen.getByText("Son 30 günde 1.234 kez görüntülendi")).toBeInTheDocument();
+    expect(screen.getByText("Son 30 günde 1.234 kez ziyaret edildi")).toBeInTheDocument();
     const visible = container.querySelector("span > span[aria-hidden]");
     expect(visible?.textContent).toBe(formatViewCount(1234));
   });
