@@ -6,6 +6,7 @@ const { push, list_other_collections } = vi.hoisted(() => ({
   list_other_collections: vi.fn(),
 }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }));
+vi.mock("next/server", () => ({ connection: async () => {} }));
 vi.mock("../public-queries", () => ({ list_other_collections }));
 
 import { EMPTY_COLLECTION_QUERY } from "../public-filters";

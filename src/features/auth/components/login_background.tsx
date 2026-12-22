@@ -22,6 +22,7 @@ export function Login_background({ products }: { products: Product[] }) {
   const [active, set_active] = useState<string | null>(null);
   const [paused, set_paused] = useState(false);
   const [visible, set_visible] = useState(false);
+  const [expired, set_expired] = useState(false);
 
   useEffect(() => {
     const media = window.matchMedia(
@@ -42,7 +43,7 @@ export function Login_background({ products }: { products: Product[] }) {
 
   const running = visible && !paused;
   useEffect(() => {
-    if (!running || active !== null) return;
+    if (!running || expired || active !== null) return;
     // Yalnız seçim anında ölç. Kopya şeritlerde bile tek bir hücre büyür.
     const timer = window.setInterval(() => {
       const panel = wall.current;
@@ -67,12 +68,22 @@ export function Login_background({ products }: { products: Product[] }) {
       }
     }, 900);
     return () => window.clearInterval(timer);
-  }, [running, active]);
+  }, [running, expired, active]);
 
   if (!products.length) return null;
   return (
     <>
-      <div ref={wall} className={styles.wall} aria-hidden="true" data-running={running}>
+      <div
+        ref={wall}
+        className={styles.wall}
+        aria-hidden="true"
+        data-running={running}
+        // İmzalı adreslerin süresi dolunca her yeni kart 400 alır; ilk hatada kart açmayı bırak.
+        onErrorCapture={() => {
+          set_expired(true);
+          set_active(null);
+        }}
+      >
         {columns.map((column) => (
           <div key={column} className={styles.track} data-front={active?.startsWith(column + "-")}>
             {[0, 1].map((copy) => (

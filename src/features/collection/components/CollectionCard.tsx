@@ -23,7 +23,7 @@ export function CollectionCover({
   if (url) {
     // İmzalı adres kısa ömürlü ve dış kaynaklı: next/image optimizasyonu kullanılmaz.
     // eslint-disable-next-line @next/next/no-img-element
-    return <img src={url} alt="" className={`${classes} ${styles.image}`} />;
+    return <img src={url} alt="" loading="lazy" className={`${classes} ${styles.image}`} />;
   }
   return (
     <div aria-hidden="true" data-tone={toneOf(title)} className={`${classes} ${tone.tone}`}>

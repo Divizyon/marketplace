@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { connection } from "next/server";
 import { Suspense } from "react";
 import { buttonClass } from "@/shared/ui/Button";
 import { LoadingBlock } from "@/shared/ui/LoadingBlock";
@@ -25,6 +26,8 @@ export function CollectionNotFound() {
 
 /** Okunamazsa ya da yayında koleksiyon yoksa bölüm çizilmez. */
 export async function OtherCollections() {
+  // Veritabanı yavaşken build düşmesin: veri build'de değil, istekte okunur.
+  await connection();
   const others = await list_other_collections();
   if (!others.ok || others.data.length === 0) return null;
   return (
