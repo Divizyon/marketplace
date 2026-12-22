@@ -12,8 +12,8 @@ import styles from "./PastDraftsTable.module.css";
  */
 export function ManagedProductsList({ products }: { products: ManagedProductRow[] }) {
   return (
-    <div className={table.wrap}>
-      <table className={table.table}>
+    <div className={`${table.wrap} ${styles.wrap}`}>
+      <table className={`${table.table} ${styles.table}`}>
         <caption className="visually_hidden">Yönettiğim Ürünler</caption>
         <thead>
           <tr>
@@ -29,8 +29,10 @@ export function ManagedProductsList({ products }: { products: ManagedProductRow[
         <tbody>
           {products.map((product) => (
             <tr key={`${product.id}:${product.updated_at}`}>
-              <th scope="row">
-                <span className={styles.name}>{product.name}</span>
+              <th scope="row" className={styles.name_cell}>
+                <span className={styles.name}>
+                  <span>{product.name}</span>
+                </span>
               </th>
               <td data-label="Durum">
                 <span
@@ -46,12 +48,12 @@ export function ManagedProductsList({ products }: { products: ManagedProductRow[
                 </span>
               </td>
               <td data-label="Dönem">
-                <span className={styles.name}>
-                  <span>{product.period_name ?? "—"}</span>
+                <div className={styles.period}>
+                  {product.period_name ?? "—"}
                   {product.is_past_period ? (
                     <span className={badge.badge}>Geçmiş dönem</span>
                   ) : null}
-                </span>
+                </div>
               </td>
               <td data-label="Ekip">
                 {product.team_name ? (

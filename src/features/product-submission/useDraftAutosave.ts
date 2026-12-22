@@ -234,7 +234,9 @@ export function useDraftAutosave({
     clearTimer(queue);
     queue.next = null;
     queue.retry = null;
-    queue.paused = unsaved;
+    // Sunucudaki taslağın üzerine elle kayda kadar yazılmaz (AC-1.6.1-05). Henüz sunucuda olmayan
+    // üründe korunacak kayıt yoktur; duraksarsa ilk taslak hiç oluşmaz (T-165).
+    queue.paused = unsaved && product !== undefined;
     queue.result = { product };
     setRetryAvailable(false);
     setDirty(unsaved);

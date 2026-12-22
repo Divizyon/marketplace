@@ -35,4 +35,15 @@ describe("ManagedProductsList (T-173)", () => {
     ).toBeInTheDocument();
     expect(within(past_only).queryByText("Pasif")).toBeNull();
   });
+
+  it("dar ekran kartı için hücreler etiketlidir; ürün adı satır başlığıdır (T-173)", () => {
+    render(<ManagedProductsList products={[row({ name: "Etiketli" })]} />);
+    const tr = screen.getByText("Etiketli").closest("tr")!;
+    const labels = [...tr.querySelectorAll("td[data-label]")].map((td) =>
+      td.getAttribute("data-label"),
+    );
+    expect(labels).toEqual(["Durum", "Dönem", "Ekip"]);
+    expect(within(tr).getByRole("rowheader")).toHaveTextContent("Etiketli");
+    expect(within(tr).getByRole("link", { name: "Yönet" })).toBeInTheDocument();
+  });
 });

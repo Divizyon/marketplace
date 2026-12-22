@@ -15,6 +15,7 @@ const findSimilarProductsRpc = vi.fn();
 const archiveProgramManagedProductRpc = vi.fn();
 
 const checkProductE6Scope = vi.fn();
+const is_current_period = vi.fn();
 
 vi.mock("next/cache", () => ({
   revalidatePath: (...a: unknown[]) => revalidatePath(...a),
@@ -36,6 +37,9 @@ vi.mock("./scope", () => ({
   PAST_PERIOD_SCOPE_REQUIRED_ERROR: "Bu işlem yalnızca geçmiş dönem ürünlerinde yapılabilir.",
   checkProductE6Scope: (...a: unknown[]) => checkProductE6Scope(...a),
 }));
+vi.mock("../product_period/current_period", () => ({
+  is_current_period: (...a: unknown[]) => is_current_period(...a),
+}));
 vi.mock("./queries", () => ({
   loadCategoryUnits: async () =>
     new Map<string, string | null>([
@@ -52,6 +56,7 @@ vi.mock("./rpc", () => ({
   archiveProgramManagedProductRpc: (...a: unknown[]) => archiveProgramManagedProductRpc(...a),
 }));
 
+import { PERIOD_MESSAGES } from "../product_period/messages";
 import {
   archiveManagedProductAction,
   checkSimilarProductsAction,
@@ -82,6 +87,7 @@ function fullForm(intent: "draft" | "publish"): FormData {
 describe("past-products actions (T-086)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    is_current_period.mockResolvedValue({ ok: true, data: false });
     requireProgramTeam.mockResolvedValue(undefined);
     isProductMember.mockResolvedValue(false);
     checkProductE6Scope.mockResolvedValue({
@@ -166,6 +172,60 @@ describe("past-products actions (T-086)", () => {
 
     expect(await publishPastDraftAction("p-1", "2026-12-13T10:00:00Z")).toEqual({ success: true });
     expect(await deletePastDraftAction("p-1", "2026-12-13T10:00:00Z")).toEqual({ success: true });
+  });
+
+  it("güncel dönemi her zaman reddeder: yeni geçmiş dönem ürünü RPC'siz hata döner (T-173)", async () => {
+    is_current_period.mockResolvedValue({ ok: true, data: true });
+
+    const state = await createPastProductAction({}, fullForm("draft"));
+    expect(state.error).toBe(PERIOD_MESSAGES.current_period_past);
+    expect(is_current_period).toHaveBeenCalledWith(expect.anything(), PERIOD_ID);
+    expect(createPastPeriodProductRpc).not.toHaveBeenCalled();
+  });
+
+  it("dönem okunamazsa yeni ürün oluşturmaz (T-173)", async () => {
+    is_current_period.mockResolvedValue({ ok: false, error: "Dönem listesi şu an okunamadı." });
+
+    const state = await createPastProductAction({}, fullForm("draft"));
+    expect(state.error).toBe("Dönem listesi şu an okunamadı.");
+    expect(createPastPeriodProductRpc).not.toHaveBeenCalled();
+  });
+
+  it("geçmiş işaretli ürünü güncel döneme almayı reddeder; Pasif ekipli, işaretsiz ürün serbest (T-173)", async () => {
+    is_current_period.mockResolvedValue({ ok: true, data: true });
+    checkProductE6Scope.mockResolvedValue({
+      ok: true,
+      status: "draft",
+      is_past_period: true,
+      is_passive_team: false,
+      is_program_managed: true,
+    });
+    const blocked = await updatePastProductAction(
+      "p-1",
+      "2026-12-13T10:00:00Z",
+      {},
+      fullForm("draft"),
+    );
+    expect(blocked.error).toBe(PERIOD_MESSAGES.current_period_past);
+    expect(updatePastPeriodProductRpc).not.toHaveBeenCalled();
+
+    is_current_period.mockClear();
+    checkProductE6Scope.mockResolvedValue({
+      ok: true,
+      status: "published",
+      is_past_period: false,
+      is_passive_team: true,
+      is_program_managed: true,
+    });
+    updatePastPeriodProductRpc.mockResolvedValue({ data: "2026-12-13T11:30:00Z", error: null });
+    const allowed = await updatePastProductAction(
+      "p-2",
+      "2026-12-13T10:00:00Z",
+      {},
+      fullForm("draft"),
+    );
+    expect(allowed.success).toBe(true);
+    expect(is_current_period).not.toHaveBeenCalled();
   });
 
   it("benzer ad araması sonuçları döndürür", async () => {

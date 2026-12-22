@@ -6,6 +6,8 @@ import { createClient } from "@/lib/supabase/server";
 import { expireShowcaseProducts } from "@/shared/cache/tags";
 import type { FormState } from "@/shared/result";
 import { OWN_TEAM_PRODUCT } from "../own_team";
+import { is_current_period } from "../product_period/current_period";
+import { PERIOD_MESSAGES } from "../product_period/messages";
 import { parse_unpublish_input, UNPUBLISH_REASON_ERROR } from "../schemas";
 import { evaluatePastProductPublishChecklist } from "./checklist";
 import {
@@ -95,6 +97,11 @@ export async function createPastProductAction(
   }
 
   const supabase = await createClient();
+  // T-173: bu form her zaman geçmiş dönem ürünü yazar; güncel dönem seçilemez.
+  const current = await is_current_period(supabase, parsed.data.period_id);
+  if (!current.ok) return { values: parsed.data, error: current.error };
+  if (current.data) return { values: parsed.data, error: PERIOD_MESSAGES.current_period_past };
+
   const { data: created, error: create_error } = await createPastPeriodProductRpc(supabase, {
     p_name: parsed.data.name,
     p_summary: parsed.data.summary,
@@ -113,6 +120,9 @@ export async function createPastProductAction(
     p_team_id: parsed.data.team_id,
   });
 
+  if (create_error?.code === "22023" && create_error.hint === "current_period_past") {
+    return { values: parsed.data, error: PERIOD_MESSAGES.current_period_past };
+  }
   if (create_error?.code === "42501") {
     return { values: parsed.data, error: mapE6PermissionError(create_error.hint) };
   }
@@ -184,6 +194,13 @@ export async function updatePastProductAction(
     return { values: parsed.data, error: E6_SCOPE_REQUIRED_ERROR };
   }
 
+  // T-173: yalnızca geçmiş işaretli ürün güncel döneme alınamaz (Pasif ekipli ürün serbest).
+  if (scope.is_past_period) {
+    const current = await is_current_period(supabase, parsed.data.period_id);
+    if (!current.ok) return { values: parsed.data, error: current.error };
+    if (current.data) return { values: parsed.data, error: PERIOD_MESSAGES.current_period_past };
+  }
+
   if (scope.is_past_period && (scope.status === "published" || scope.status === "archived")) {
     const units = await loadCategoryUnits();
     const checklist = evaluatePastProductPublishChecklist(
@@ -225,6 +242,9 @@ export async function updatePastProductAction(
     p_team_id: parsed.data.team_id,
   });
 
+  if (error?.code === "22023" && error.hint === "current_period_past") {
+    return { values: parsed.data, error: PERIOD_MESSAGES.current_period_past };
+  }
   if (error?.code === "42501") {
     return { values: parsed.data, error: mapE6PermissionError(error.hint) };
   }

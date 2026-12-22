@@ -1324,6 +1324,27 @@ describe("ProductForm · düzenleme (US-1.1.2)", () => {
       expect(screen.getByText("Taslak kaydedildi.")).toBeInTheDocument();
     });
 
+    it.each([false, true])(
+      "yeni üründe ad yazılınca ilk taslak oluşur (adsız yedek geri yüklendi: %s) (T-165)",
+      async (restored) => {
+        const props = { options: OPTIONS, newProductId: NEW_ID, draft_owner_id: owner_id };
+        if (restored) {
+          const earlier = render(<ProductForm {...props} />);
+          await wait(0);
+          fireEvent.change(screen.getByLabelText("Kategori"), { target: { value: "cat_a" } });
+          await wait(3100);
+          earlier.unmount();
+        }
+        render(<ProductForm {...props} />);
+        await wait(0);
+        expect(saveDraft).not.toHaveBeenCalled();
+        edit_name("QA T-165 Test");
+        await wait(3100);
+        expect(saveDraft).toHaveBeenCalledOnce();
+        expect(saveDraft.mock.calls[0][1].get("name")).toBe("QA T-165 Test");
+      },
+    );
+
     it("çevrimdışıyken kaydetmez, başarı göstermez ve bağlantı dönünce kaydeder", async () => {
       const online = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
       await mount();
