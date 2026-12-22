@@ -5,9 +5,8 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import { buttonClass } from "@/shared/ui/Button";
 import styles from "./ProductPages.module.css";
 
-/** Bir sayfadaki satır sayısı; sütun sayısı ekrana göre CSS'ten gelir (`--cols`: 3, 2, 1). */
-export const PAGE_ROWS = 4;
-const MAX_COLS = 3;
+/** Bir sayfadaki en çok ürün; ekrana göre 3 × 2, 2 × 3 ya da 1 × 6 dizilir (ProductPages.module.css). */
+export const PAGE_SIZE = 6;
 /** Fare bu kadar piksel oynamadan tıklama sayılır, sürükleme başlamaz. */
 const DRAG_THRESHOLD = 5;
 /** Bırakınca sayfa değişmesi için: genişliğin bu oranı kadar çekiş ya da hızlı bir savurma (px/ms). */
@@ -27,10 +26,7 @@ type Props = {
 function measure(el: HTMLElement) {
   const css = getComputedStyle(el);
   const px = (value: string) => parseFloat(value) || 0;
-  return {
-    step: el.clientWidth - px(css.paddingLeft) - px(css.paddingRight) + px(css.columnGap),
-    cols: Number(css.getPropertyValue("--cols")) || MAX_COLS,
-  };
+  return el.clientWidth - px(css.paddingLeft) - px(css.paddingRight) + px(css.columnGap);
 }
 
 function slide(el: HTMLElement, left: number) {
@@ -39,7 +35,7 @@ function slide(el: HTMLElement, left: number) {
 }
 
 /**
- * Yatay sayfalı ürün grubu (DESIGN.md · Ürün sayfaları): sayfada en çok 4 satır, kalanlar sağda
+ * Yatay sayfalı ürün grubu (DESIGN.md · Ürün sayfaları): sayfada en çok 6 ürün, kalanlar sağda
  * sayfa sayfa durur. Dokunmatikte ve yatay tekerlekte tarayıcının kendi snap'li kaydırmasıdır,
  * fareyle oklar kullanılır ya da liste tutulup çekilir; dikey tekerlek sayfayı kaydırmaya devam eder. Tek sayfada oklar çizilmez.
  */
@@ -47,10 +43,8 @@ export function ProductPages({ title, head, count, children }: Props) {
   const list = useRef<HTMLUListElement>(null);
   // Okla gidilen sayfa: kayma sürerken aradaki konumlar sayıyı geri almaz, art arda tıklama birikir.
   const target = useRef<number | null>(null);
-  const [{ page, pages }, set_state] = useState({
-    page: 0,
-    pages: Math.ceil(count / (PAGE_ROWS * MAX_COLS)),
-  });
+  const pages = Math.ceil(count / PAGE_SIZE);
+  const [page, set_page] = useState(0);
 
   useEffect(() => {
     const el = list.current;
@@ -61,19 +55,13 @@ export function ProductPages({ title, head, count, children }: Props) {
       el.style.scrollSnapType = "";
     };
     const update = () => {
-      const { step, cols } = measure(el);
+      const step = measure(el);
       if (step <= 0) return;
       if (target.current !== null) {
         if (Math.abs(el.scrollLeft - target.current * step) > 2) return;
         release();
       }
-      const next_pages = Math.ceil(count / (PAGE_ROWS * cols));
-      const next_page = Math.min(Math.round(el.scrollLeft / step), next_pages - 1);
-      set_state((prev) =>
-        prev.page === next_page && prev.pages === next_pages
-          ? prev
-          : { page: next_page, pages: next_pages },
-      );
+      set_page(Math.min(Math.round(el.scrollLeft / step), pages - 1));
     };
     const resize = () => {
       release();
@@ -85,7 +73,7 @@ export function ProductPages({ title, head, count, children }: Props) {
       release();
       if (event.pointerType !== "mouse" || event.button !== 0) return;
       if (el.scrollWidth <= el.clientWidth) return;
-      const { step } = measure(el);
+      const step = measure(el);
       drag = {
         x: event.clientX,
         left: el.scrollLeft,
@@ -118,11 +106,10 @@ export function ProductPages({ title, head, count, children }: Props) {
       window.setTimeout(() => el.removeEventListener("click", block, { capture: true }), 0);
 
       const dx = event.clientX - x;
-      const { step, cols } = measure(el);
+      const step = measure(el);
       const speed = Math.abs(dx) / Math.max(event.timeStamp - time, 1);
       const turned = Math.abs(dx) > step * DRAG_RATIO || speed > FLICK_SPEED;
-      const last = Math.ceil(count / (PAGE_ROWS * cols)) - 1;
-      const next = Math.min(Math.max(from - (turned ? Math.sign(dx) : 0), 0), last);
+      const next = Math.min(Math.max(from - (turned ? Math.sign(dx) : 0), 0), pages - 1);
       target.current = next;
       slide(el, next * step);
       // Zaten yerindeyse kaydırma olayı gelmez.
@@ -150,14 +137,14 @@ export function ProductPages({ title, head, count, children }: Props) {
       el.removeEventListener("dragstart", no_native_drag);
       observer?.disconnect();
     };
-  }, [count]);
+  }, [pages]);
 
   const go = (next: number) => {
     const el = list.current;
     if (!el) return;
     target.current = next;
-    set_state((prev) => ({ ...prev, page: next }));
-    slide(el, next * measure(el).step);
+    set_page(next);
+    slide(el, next * measure(el));
   };
 
   return (
@@ -199,6 +186,6 @@ export function ProductPages({ title, head, count, children }: Props) {
 
 /** Son sayfa eksikse de tam genişlikte kalsın: boş öğe son sayfanın son sütununda durur. */
 function end_place(count: number) {
-  const end = (cols: number) => Math.ceil(count / (PAGE_ROWS * cols)) * cols;
+  const end = (cols: number) => Math.ceil(count / PAGE_SIZE) * cols;
   return { "--c3": end(3), "--c2": end(2), "--c1": end(1) } as CSSProperties;
 }

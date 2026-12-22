@@ -4,7 +4,7 @@ import { AppIcon } from "@/shared/product-card/AppIcon";
 import { MATURITY_LABELS, type Maturity } from "@/shared/product-status";
 import type { ShowcaseProduct } from "../types";
 import { ProductCover } from "./ProductCover";
-import { PAGE_ROWS, ProductPages } from "./ProductPages";
+import { PAGE_SIZE, ProductPages } from "./ProductPages";
 import { ProductPeek } from "./ProductPeek";
 import { ViewCount } from "./ViewCount";
 import styles from "./CategoryRows.module.css";
@@ -26,10 +26,9 @@ const KNOWN = new Set(GROUPS.map((group) => group.maturity));
 /** Sayfalı grupta satırın yeri: 3, 2 ve 1 sütunlu düzen için sütun ve satır; soldan sağa dizilir. */
 function page_place(index: number) {
   const place = (cols: number) => {
-    const size = PAGE_ROWS * cols;
-    const within = index % size;
+    const within = index % PAGE_SIZE;
     return {
-      [`--c${cols}`]: Math.floor(index / size) * cols + (within % cols) + 1,
+      [`--c${cols}`]: Math.floor(index / PAGE_SIZE) * cols + (within % cols) + 1,
       [`--r${cols}`]: Math.floor(within / cols) + 1,
     };
   };
@@ -73,7 +72,7 @@ export function CategoryRows({
    * görüntülenme okunamadığında gelen sıra (en yeni önce) korunur. Sayfalı listede kullanılmaz: sıra yalnız o sayfayı kapsardı.
    */
   sortByViews?: boolean;
-  /** true: grup 4 satırlık yatay sayfalara bölünür (dönem bölümleri). */
+  /** true: grup 6 ürünlük yatay sayfalara bölünür (dönem bölümleri). */
   paged?: boolean;
 }) {
   const Heading = headingLevel === 4 ? "h4" : "h3";

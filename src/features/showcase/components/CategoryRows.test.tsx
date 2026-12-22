@@ -50,6 +50,8 @@ describe("CategoryRows sıralaması", () => {
     expect(order()).toHaveLength(14);
     expect(order().slice(0, 2)).toEqual(["/showcase/e", "/showcase/u12"]);
     const pages = within(screen.getByRole("group", { name: "Demolar sayfaları" }));
+    // Sayfada en çok 6 ürün: 13 ürün 3 sayfadır.
+    expect(pages.getByText(/1 \/ 3/)).toBeVisible();
     expect(pages.getByRole("button", { name: "Önceki sayfa" })).toBeDisabled();
     expect(pages.getByRole("button", { name: "Sonraki sayfa" })).toBeEnabled();
     expect(screen.queryByRole("group", { name: "Yayında olanlar sayfaları" })).toBeNull();

@@ -35,11 +35,11 @@
     background: var(--color-bg);
   }
 }
-/* Geniş ekran: son dönem kısa olsa da başlığı okuma çizgisine (ekranın %40'ı) çıkabilsin; yoksa göstergedeki
-   çizgi dolmadan sayfa biter. */
+/* Geniş ekran: son dönem kısa olsa da başlığı üst çubuğun altına çıkabilsin; yoksa göstergedeki çizgi
+   dolmadan sayfa biter. */
 @media (min-width: 1716px) {
   .section:last-child {
-    min-height: calc(60vh - var(--space-16) + var(--space-2));
+    min-height: calc(100vh - 72px - var(--space-16));
   }
 }
 /* Dar masaüstü: başlığın üstünde bir önceki dönemin noktasına yer kalır. Son dönem kısa olsa da başlığı

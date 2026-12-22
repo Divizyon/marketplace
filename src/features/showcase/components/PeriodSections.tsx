@@ -15,14 +15,11 @@ const CONNECTION_ERROR = "Bağlantı kesildi. Dönem yüklenemedi.";
 /** Tetikleyici görünmeden bu kadar önce sıradaki dönem istenir: kullanıcı sona varmadan gelir. */
 const PRELOAD_MARGIN = "0px 0px 600px 0px";
 
-/** Okuma çizgisi: üst kenarı ekranın bu oranını geçen son bölüm "okunan dönem"dir. */
-const READING_LINE = 0.4;
 /**
- * Dar ekranda ad sabit başlıktadır: dönem, başlığı üst çubuğun altındaki yerine gelince değişir ki
- * nokta ile ad hep aynı dönemi göstersin (PeriodSections.module.css · .title, aynı eşik).
+ * Okuma çizgisi (px): dönem, bölümü üst çubuğun altındaki yerine gelince değişir; önceki dönemin
+ * ürünleri ekrandan çıkmadan nokta ilerlemez.
  */
-const PINNED_TITLE = "(max-width: 1715px)";
-const PINNED_LINE = 112;
+const READING_LINE = 112;
 /** Bölümler arası boşluk (--space-10). */
 const SECTION_GAP = 40;
 
@@ -166,9 +163,8 @@ export function PeriodSections(props: Props) {
   const rail = useRef<HTMLUListElement>(null);
 
   const measure = useCallback(() => {
-    const { items, next_index } = current;
-    const pinned = window.matchMedia?.(PINNED_TITLE).matches ?? false;
-    const line = pinned ? PINNED_LINE : window.innerHeight * READING_LINE;
+    const { items } = current;
+    const line = READING_LINE;
     const rect = (index: number) =>
       items[index] &&
       document.getElementById(section_id(items[index].period_id))?.getBoundingClientRect();
@@ -178,17 +174,10 @@ export function PeriodSections(props: Props) {
     if (locked) {
       index = items.findIndex((item) => item.period_id === locked.period_id);
     } else {
-      const at_end =
-        !pinned &&
-        next_index === null &&
-        window.scrollY > 0 &&
-        window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2;
-      index = at_end
-        ? items.length - 1
-        : Math.max(
-            items.findLastIndex((_, i) => (rect(i)?.top ?? Infinity) <= line),
-            0,
-          );
+      index = Math.max(
+        items.findLastIndex((_, i) => (rect(i)?.top ?? Infinity) <= line),
+        0,
+      );
       set_active(items[index]?.period_id ?? null);
     }
 
