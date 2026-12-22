@@ -20,7 +20,8 @@ import styles from "./HomeCollections.module.css";
  * ürün listesiyle aynı <Suspense> içinde kaldığı için liste sonradan aşağı kaymaz. `lead` (vitrin
  * karuseli) solda; sağında alanı seçilmiş koleksiyonlar döner (T-137), alan seçilmiş koleksiyon
  * yoksa öne çıkan koleksiyon durur. Biri yoksa diğeri tüm genişliği alır.
- * `children` (ürün rafları) üst satırla koleksiyon rafı arasına girer: önce ürünler gelir.
+ * `children` (ürün rafları) üst satırla koleksiyon rafı arasına girer: önce ürünler gelir. Masaüstünde
+ * raflar kaydırdıkça üst üste biner (`.stack`); yığına giren raf `data-shelf` taşır.
  */
 export async function HomeCollections({
   data,
@@ -46,8 +47,12 @@ export async function HomeCollections({
           {side}
         </div>
       ) : null}
-      {children}
-      {strip.length > 0 ? <CollectionStrip collections={strip} /> : null}
+      {children || strip.length > 0 ? (
+        <div className={styles.stack}>
+          {children}
+          {strip.length > 0 ? <CollectionStrip collections={strip} /> : null}
+        </div>
+      ) : null}
     </>
   );
 }
@@ -79,7 +84,7 @@ export function FeaturedCollection({ collection }: { collection: FeaturedCollect
  */
 export function CollectionStrip({ collections }: { collections: readonly CountedCollection[] }) {
   return (
-    <section aria-labelledby="collections-title" className={styles.shelf}>
+    <section aria-labelledby="collections-title" className={styles.shelf} data-shelf>
       <div className={styles.shelf_header}>
         <h2 id="collections-title">
           <Link href={DISCOVERY_PATH} className={styles.shelf_link}>

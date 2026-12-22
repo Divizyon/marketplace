@@ -104,16 +104,19 @@ export async function ChartShelves({ searchParams }: { searchParams: SearchParam
   });
 
   return (
-    <div className={styles.shelves}>
+    <div className={styles.shelves} data-shelf-group>
       {shelves.map(({ key, items, morphIds }) => (
-        <ChartShelf
-          key={key}
-          chart={key}
-          products={items}
-          covers={covers}
-          icons={icons}
-          morphIds={morphIds}
-        />
+        <div key={key} data-shelf-item>
+          <ChartShelf
+            chart={key}
+            products={items}
+            covers={covers}
+            icons={icons}
+            morphIds={morphIds}
+          />
+          {/* Sıradaki rafın yerini ölçer: raf yığınının küçülmesi buna bağlıdır (HomeCollections.module.css). */}
+          <span data-shelf-mark aria-hidden />
+        </div>
       ))}
     </div>
   );
@@ -187,7 +190,7 @@ export function ChartShelf({
     );
   }
   return (
-    <section aria-labelledby={id} className={styles.shelf}>
+    <section aria-labelledby={id} className={styles.shelf} data-shelf>
       <ShelfHeader id={id} title={CHARTS[chart]} href={chartHref(chart)} />
       {body}
     </section>
