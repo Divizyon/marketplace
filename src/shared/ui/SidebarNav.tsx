@@ -3,14 +3,11 @@
 import {
   Bookmark,
   ChartNoAxesColumn,
-  Eye,
   History,
   LibraryBig,
-  RefreshCw,
   Shapes,
-  Sparkles,
   Store,
-  ThumbsUp,
+  TrendingUp,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
@@ -27,9 +24,9 @@ import { readSidebarCollapsed, subscribeSidebarCollapsed } from "./sidebar";
 import styles from "./SidebarNav.module.css";
 
 const under = (base: string) => (p: string) => p === base || p.startsWith(`${base}/`);
-/** Top liste satırı: /top?chart=…; liste seçilmemişse Yeni çıkanlar sayılır. */
-const chart = (key: string) => (p: string, q: URLSearchParams) =>
-  p === "/top" && (q.get("chart") ?? "yeni") === key;
+/** Vitrin raflarının listeleri (/top?chart=yeni|guncel): Trendler değil, Vitrin seçili görünür. */
+export const isShelfList = (p: string, q: URLSearchParams) =>
+  p === "/top" && ["yeni", "guncel"].includes(q.get("chart") ?? "");
 
 export type SidebarLink = {
   href: string;
@@ -45,36 +42,22 @@ export type SidebarLink = {
 
 const LINKS: SidebarLink[] = [
   // "Keşfet" başlığı Vitrin'in üstünde durur.
-  { href: "/", label: "Vitrin", Icon: Store, match: (p: string) => p === "/", group: "Keşfet" },
+  {
+    href: "/",
+    label: "Vitrin",
+    Icon: Store,
+    match: (p, q) => p === "/" || isShelfList(p, q),
+    group: "Keşfet",
+  },
+  {
+    href: "/top",
+    label: "Trendler",
+    Icon: TrendingUp,
+    match: (p, q) => under("/top")(p) && !isShelfList(p, q),
+  },
   { href: "/categories", label: "Kategoriler", Icon: Shapes, match: under("/categories") },
   { href: "/collections", label: "Koleksiyonlar", Icon: LibraryBig, match: under("/collections") },
   { href: "/stats", label: "İstatistikler", Icon: ChartNoAxesColumn, match: under("/stats") },
-  {
-    href: "/top?chart=yeni",
-    label: "Yeni çıkanlar",
-    Icon: Sparkles,
-    match: chart("yeni"),
-    // Bu satırdan itibaren satırlar "Listeler" başlığı altında durur.
-    group: "Listeler",
-  },
-  {
-    href: "/top?chart=bakilan",
-    label: "En çok ziyaret edilenler",
-    Icon: Eye,
-    match: chart("bakilan"),
-  },
-  {
-    href: "/top?chart=begenilen",
-    label: "En çok beğenilenler",
-    Icon: ThumbsUp,
-    match: chart("begenilen"),
-  },
-  {
-    href: "/top?chart=guncel",
-    label: "Son güncellenenler",
-    Icon: RefreshCw,
-    match: chart("guncel"),
-  },
   // Kişinin bu tarayıcıdaki listeleri (personal-store); yalnız girişte görünür (T-153).
   {
     href: "/saved",
@@ -82,6 +65,7 @@ const LINKS: SidebarLink[] = [
     Icon: Bookmark,
     match: under("/saved"),
     personal: true,
+    group: "Listelerin",
   },
   {
     href: "/recent",

@@ -12,7 +12,7 @@ function detail(product: CatalogProduct, chart: ChartKey, compact_views: boolean
     return (
       <>
         <Eye size={12} strokeWidth={2.4} className={styles.detail_icon} aria-hidden />
-        {product.views30d.toLocaleString("tr-TR")} görüntülenme
+        {product.views30d.toLocaleString("tr-TR")} ziyaret
       </>
     );
   }
@@ -24,7 +24,7 @@ function detail(product: CatalogProduct, chart: ChartKey, compact_views: boolean
       </>
     );
   }
-  if (chart === "bakilan") return `Son 30 günde ${product.views30d} görüntülenme`;
+  if (chart === "bakilan") return `Son 30 günde ${product.views30d} ziyaret`;
   if (chart === "secilen") return `${product.collectionCount} koleksiyonda`;
   const date = chart === "guncel" ? product.updatedAt : product.publishedAt;
   if (!date) return null;

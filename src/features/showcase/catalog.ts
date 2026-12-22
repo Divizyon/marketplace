@@ -31,6 +31,7 @@ export type CatalogProduct = ShowcaseProduct & {
   publishedAt: string | null;
   updatedAt: string | null;
   teamSlug: string | null;
+  teamName?: string | null;
   collectionCount: number;
   /** Son 30 günün görüntülenmesi; sayaç okunamazsa 0. Vitrin önerisidir, ödül ya da puan değil. */
   views30d: number;
@@ -69,6 +70,7 @@ type Row = {
   published_at: string | null;
   updated_at: string | null;
   team_slug: string | null;
+  team_name: string | null;
 };
 
 async function readCatalogCached(): Promise<Catalog> {
@@ -82,7 +84,7 @@ async function readCatalogCached(): Promise<Catalog> {
     db
       .from("public_products")
       .select(
-        "id, slug, name, summary, category, maturity, period_id, published_at, updated_at, team_slug",
+        "id, slug, name, summary, category, maturity, period_id, published_at, updated_at, team_slug, team_name",
       )
       .eq("status", "published")
       .limit(ROW_LIMIT),
@@ -142,6 +144,7 @@ async function readCatalogCached(): Promise<Catalog> {
             publishedAt: p.published_at,
             updatedAt: p.updated_at,
             teamSlug: p.team_slug,
+            teamName: p.team_name,
             collectionCount: inCollections.get(p.id) ?? 0,
             views30d: viewCounts.get(p.id) ?? 0,
             likes: likeCounts.get(p.id) ?? 0,
@@ -241,6 +244,32 @@ export function rankChart(
             ? pool.sort((a, b) => time(b.updatedAt) - time(a.updatedAt) || byNewest(a, b))
             : pool.sort(byNewest);
   return sorted.slice(0, CHART_SIZE);
+}
+
+export type TopTeam = { slug: string; name: string; views: number; products: number };
+
+/**
+ * Öne çıkan ekipler: ürünlerinin son 30 günlük ziyaret toplamına göre ilk 6. Eşitlikte ada göre;
+ * ziyareti olmayan ekip listelenmez. `products` ekibin bu süzgeçteki ürün sayısıdır.
+ */
+export function topTeams(products: readonly CatalogProduct[], category?: string): TopTeam[] {
+  const teams = new Map<string, TopTeam>();
+  for (const p of products) {
+    if (!p.teamSlug || !p.teamName || (category && p.categoryCode !== category)) continue;
+    const team = teams.get(p.teamSlug) ?? {
+      slug: p.teamSlug,
+      name: p.teamName,
+      views: 0,
+      products: 0,
+    };
+    team.views += p.views30d;
+    team.products += 1;
+    teams.set(p.teamSlug, team);
+  }
+  return [...teams.values()]
+    .filter((team) => team.views > 0)
+    .sort((a, b) => b.views - a.views || a.name.localeCompare(b.name, "tr"))
+    .slice(0, 6);
 }
 
 /** Editörün seçtikleri (T-137): yalnız işaretli ürünler, en yeni işaret önce. */

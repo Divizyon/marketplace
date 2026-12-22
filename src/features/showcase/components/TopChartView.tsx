@@ -1,32 +1,23 @@
 import Link from "next/link";
 import { buttonClass } from "@/shared/ui/Button";
-import { CHARTS, type Catalog, type ChartKey, rankChart } from "../catalog";
+import { CHARTS, type Catalog, type ChartKey, rankChart, topTeams } from "../catalog";
 import { withPublishedDate } from "../group-by-month";
 import { LikedPodium } from "./LikedPodium";
 import { NewReleasesTimeline } from "./NewReleasesTimeline";
 import { ScrollToHash } from "./ScrollToHash";
 import { viewed_podium as ViewedPodium } from "./viewed_podium";
 import { TopChart } from "./TopChart";
+import { TopTeams } from "./TopTeams";
 import { FAVORITES_SECTION_ID, chartHref } from "../top-chart-href";
 import { TopChartControls } from "./TopChartControls";
 import styles from "./TopChart.module.css";
 
-// Koleksiyonların gözdesi ayrı liste değil, En çok beğenilenler sayfasında bölümdür (T-168).
-type SegmentKey = Exclude<ChartKey, "secilen">;
+/** Trendler sekmeleri. Diğer listeler (yeni, guncel) vitrin raflarından açılır, sekmesizdir. */
+const TABS = (["bakilan", "begenilen"] as const).map((key) => ({ key, label: CHARTS[key] }));
+const isTab = (chart: ChartKey) => TABS.some((tab) => tab.key === chart);
 
-/** Dar ekranda segmentte görünen kısa ad. */
-const SHORT: Record<SegmentKey, string> = {
-  yeni: "Yeni",
-  guncel: "Güncel",
-  bakilan: "Ziyaret edilen",
-  begenilen: "Beğeni",
-};
-
-const CHART_OPTIONS = (Object.keys(SHORT) as SegmentKey[]).map((key) => ({
-  key,
-  label: CHARTS[key],
-  short: SHORT[key],
-}));
+/** Sayfa başlığı: sekmelerde "Trendler", diğer listelerde liste adı. */
+export const topTitle = (chart: ChartKey) => (isTab(chart) ? "Trendler" : CHARTS[chart]);
 
 /** Listenin ne olduğunu söyleyen tek cümle (sayfa açıklaması). */
 export const CHART_LEADS: Record<ChartKey, string> = {
@@ -34,9 +25,9 @@ export const CHART_LEADS: Record<ChartKey, string> = {
   secilen: "Herkese açık koleksiyonlarda en çok yer alan ürünler.",
   guncel: "Ekiplerin en son güncellediği ürünler.",
   bakilan:
-    "Son 30 günde en çok görüntülenen ürünler. Bir vitrin önerisidir, puan ya da ödül değildir.",
+    "Son 30 gün: en çok ziyaret edilen ürünler. Bir vitrin önerisidir, puan ya da ödül değildir.",
   begenilen:
-    "Giriş yapan katılımcıların en çok beğendiği ürünler. Bir vitrin önerisidir, puan ya da ödül değildir.",
+    "Tüm zamanlar: giriş yapan katılımcıların en çok beğendiği ürünler. Bir vitrin önerisidir, puan ya da ödül değildir.",
 };
 
 /** Seçilen liste için kontroller + sıra ya da boş durum. Sayfa ve önizleme ortak kullanır. */
@@ -70,7 +61,7 @@ export function TopChartView({
   return (
     <>
       <TopChartControls
-        charts={CHART_OPTIONS}
+        charts={isTab(chart) ? TABS : []}
         chart={chart}
         categories={categories}
         category={category}
@@ -101,7 +92,7 @@ export function TopChartView({
           <strong>Bu listede henüz ürün yok</strong>
           <p>
             {chart === "bakilan"
-              ? "Ürün sayfaları görüntülendikçe burada sıralanır."
+              ? "Ürün sayfaları ziyaret edildikçe burada sıralanır."
               : chart === "begenilen"
                 ? "Ürünler beğenildikçe burada sıralanır."
                 : "Bu kategoride vitrinde yayında ürün bulunmuyor."}
@@ -116,6 +107,7 @@ export function TopChartView({
           ) : null}
         </div>
       )}
+      {chart === "bakilan" ? <TopTeams teams={topTeams(catalog.products, category)} /> : null}
       {favorites.length > 0 ? (
         <section
           id={FAVORITES_SECTION_ID}
