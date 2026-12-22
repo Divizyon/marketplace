@@ -5,7 +5,6 @@ import { describe, expect, it, vi } from "vitest";
 const USER_ID = "11111111-1111-4111-8111-111111111111";
 const { canViewProgramPanel } = vi.hoisted(() => ({ canViewProgramPanel: vi.fn() }));
 vi.mock("next/server", () => ({ connection: async () => {} }));
-vi.mock("next/headers", () => ({ cookies: async () => ({ has: () => false }) }));
 vi.mock("@/lib/auth/permissions", () => ({ canViewProgramPanel }));
 vi.mock("@/lib/auth/session", () => ({ getSessionUser: async () => ({ id: USER_ID }) }));
 vi.mock("../queries", () => ({ getAccount: async () => ({ name: "Ayşe Kaya", photo_url: null }) }));
