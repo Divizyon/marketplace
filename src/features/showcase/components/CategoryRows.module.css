@@ -39,15 +39,15 @@
   padding: 0;
   list-style: none;
 }
-.grid > li {
+.item {
   position: relative;
   min-width: 0;
   animation: enter var(--duration-slow) var(--ease) both;
   animation-delay: calc(var(--i, 0) * 28ms);
 }
 /* Büyüyen kart komşusunun üstünde kalır. */
-.grid > li:hover,
-.grid > li:focus-within {
+.item:hover,
+.item:focus-within {
   z-index: 1;
 }
 @keyframes enter {
