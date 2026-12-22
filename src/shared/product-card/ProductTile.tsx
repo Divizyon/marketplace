@@ -47,6 +47,7 @@ export function ProductTile({
       href={`/showcase/${product.slug}`}
       prefetch={false}
       className={styles.tile}
+      data-product-tile=""
       aria-label={`${product.name} ürününü incele`}
     >
       <span className={styles.frame}>

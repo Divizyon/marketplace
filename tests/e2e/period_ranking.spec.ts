@@ -17,3 +17,33 @@ test("ilk dönemin ilk kartında kapak ve sıra numarası görünür, kart zemin
   const background = (node: Element) => getComputedStyle(node).backgroundColor;
   expect(await card.evaluate(background)).not.toBe(await page.locator("body").evaluate(background));
 });
+
+for (const selector of ["[data-product-card]", "[data-product-tile]"]) {
+  test(`${selector}: üzerine gelince kart büyür ve gölgesi derinleşir (T-182)`, async ({
+    page,
+  }) => {
+    await page.goto("/");
+    const card = page.locator(selector).first();
+    await card.scrollIntoViewIfNeeded();
+    const style = (node: Element) => {
+      const { transform, boxShadow } = getComputedStyle(node);
+      return { transform, boxShadow };
+    };
+    const before = await card.evaluate(style);
+    expect(before.transform).toBe("none");
+
+    await card.hover();
+    await expect(card).toHaveCSS("transform", "matrix(1.03, 0, 0, 1.03, 0, 0)");
+    expect((await card.evaluate(style)).boxShadow).not.toBe(before.boxShadow);
+  });
+
+  test(`${selector}: azaltılmış harekette büyümez (T-182)`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/");
+    const card = page.locator(selector).first();
+    await card.scrollIntoViewIfNeeded();
+    await card.hover();
+    await page.waitForTimeout(400);
+    await expect(card).toHaveCSS("transform", "none");
+  });
+}
