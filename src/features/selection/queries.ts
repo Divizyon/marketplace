@@ -568,9 +568,11 @@ export async function list_selection_page(
 }
 
 /**
- * Başlıkta kısmi eşleşen seçkilerin id ve başlıkları, Arşiv dahil (AC-4.1.1-03 · aynı başlık uyarısı).
- * Tam eşleşme uygulamada `hasSameTitle` ile aranır; en fazla 100 seçki okunur. id, oluşturmada aynı
- * id ile tekrar gönderilen seçkinin kendisiyle eşleşmemesi için döner.
+ * Başlıkta kısmi eşleşen etkin (arşivde olmayan) seçkilerin id ve başlıkları (T-170 · AC-4.1.1-03: aynı
+ * başlık yalnız etkin seçkiler arasında engellenir). Tam eşleşme uygulamada `titles.ts · hasSameTitle` ile
+ * aranır; en fazla 100 seçki okunur. Bu yalnız ön kontrol ve ad önerisidir: asıl garanti veritabanındaki
+ * tekil indekstir. id, aynı id ile tekrar gönderilen seçkinin ya da düzenlenen seçkinin kendisiyle
+ * eşleşmemesi için döner.
  */
 export async function find_selection_titles(
   title: string,
@@ -580,7 +582,7 @@ export async function find_selection_titles(
   if (!q) return ok([]);
   const supabase = await createClient();
   const { data, error } = await supabase.schema("marketplace").rpc("list_selections", {
-    p_statuses: [...SELECTION_STATUSES],
+    p_statuses: SELECTION_STATUSES.filter((status) => status !== "archived"),
     p_q: q,
     p_limit: SAME_TITLE_SCAN_LIMIT,
     p_offset: 0,

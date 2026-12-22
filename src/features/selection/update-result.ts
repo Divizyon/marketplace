@@ -38,6 +38,7 @@ const FIELD_HINTS: Partial<Record<SelectionHint, keyof SelectionFieldErrors>> = 
   title_length: "title",
   description_length: "description",
   event_date_required: "event_date",
+  duplicate_title: "title",
 };
 
 /**

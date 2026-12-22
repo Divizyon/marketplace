@@ -15,11 +15,12 @@ import {
   SELECTION_STALE_HELP,
   SELECTION_UNARCHIVED,
   type SelectionStatus,
-  type SelectionStatusActionResult,
+  type UnarchiveSelectionResult,
 } from "../types";
 import { unpublishedProductsText } from "../warnings";
 import styles from "./SelectionStatusActions.module.css";
 import { SelectionStatusDialog } from "./SelectionStatusDialog";
+import { SelectionUnarchiveDialog } from "./SelectionUnarchiveDialog";
 
 type Props = {
   selectionId: string;
@@ -36,7 +37,10 @@ type Props = {
 type Kind = "publish" | "close" | "archive" | "unarchive";
 type Pending = Kind | null;
 
-const ACTIONS: Record<Kind, typeof publishSelection> = {
+/** Geri getirme sonucu başlık çakışması (`title_conflict`) da taşıyabilir; diğerleri onun alt kümesidir. */
+type ActionResult = UnarchiveSelectionResult;
+
+const ACTIONS: Record<Kind, (selectionId: string, version: string) => Promise<ActionResult>> = {
   publish: publishSelection,
   close: closeSelection,
   archive: archiveSelection,
@@ -54,7 +58,8 @@ const SUCCESS: Record<Kind, string> = {
  * Seçkinin durum eylemleri (T-068 · AC-4.1.5-01, -04; T-069 · AC-4.1.6-01, -03). Hepsi onay ister.
  * - Taslak ve Kapalı: "Yayınla" ve "Arşive Kaldır".
  * - Yayında: "Kapat"; arşiv butonu yerine önce kapatılması gerektiği yazar (sunucu da reddeder).
- * - Arşiv: yalnız "Geri Getir"; seçki önceki durumuna döner.
+ * - Arşiv: yalnız "Geri Getir"; seçki önceki durumuna döner. Etkin bir seçki aynı başlığı taşıyorsa
+ *   (T-170 · PO kararı 21 Ara) yeni ad penceresi açılır, önerilen ad dolu gelir (SelectionUnarchiveDialog).
  * Durum istemcide yazılmaz: geçiş sunucuda koşullu yapılır, sayfa sunucudan yeniden çizilir (ADR v8 §4.2).
  */
 export function SelectionStatusActions({
@@ -68,7 +73,9 @@ export function SelectionStatusActions({
 }: Props) {
   const [dialog, setDialog] = useState<Pending>(null);
   const [saving, startSaving] = useTransition();
-  const [result, setResult] = useState<{ done: Kind; outcome: SelectionStatusActionResult }>();
+  const [result, setResult] = useState<{ done: Kind; outcome: ActionResult }>();
+  // Geri getirmede başlık çakıştı: yeni ad penceresi bu öneriyle açılır.
+  const [rename, setRename] = useState<string | null>(null);
   const reasonId = useId();
 
   const archived = status === "archived";
@@ -78,9 +85,14 @@ export function SelectionStatusActions({
   function run(kind: Kind) {
     startSaving(async () => {
       const outcome = await ACTIONS[kind](selectionId, version);
+      setDialog(null);
+      if (!outcome.ok && outcome.title_conflict) {
+        setResult(undefined);
+        setRename(outcome.title_conflict.suggested_title);
+        return;
+      }
       if (outcome.ok) onVersionChange(outcome.updated_at);
       setResult({ done: kind, outcome });
-      setDialog(null);
     });
   }
 
@@ -146,6 +158,24 @@ export function SelectionStatusActions({
         onConfirm={run}
         onCancel={() => setDialog(null)}
       />
+      {rename !== null ? (
+        <SelectionUnarchiveDialog
+          key={rename}
+          selectionId={selectionId}
+          version={version}
+          suggestedTitle={rename}
+          onUnarchived={(updatedAt) => {
+            setRename(null);
+            onVersionChange(updatedAt);
+            setResult({ done: "unarchive", outcome: { ok: true, updated_at: updatedAt } });
+          }}
+          onFailed={(failed) => {
+            setRename(null);
+            setResult({ done: "unarchive", outcome: failed });
+          }}
+          onCancel={() => setRename(null)}
+        />
+      ) : null}
     </section>
   );
 }

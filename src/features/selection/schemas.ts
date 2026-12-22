@@ -3,10 +3,12 @@
  * kuralı kullanır; sunucu ekran kontrolleri atlansa da geçersiz kaydı reddeder.
  * Kurallar veritabanıyla aynıdır (divizyon-veri #220 · assert_selection_fields): başlık kırpılmış
  * hâliyle 3–100, kısa açıklama en fazla 300 karakter, etkinlik tarihi zorunlu.
- * Geçmiş tarih ve aynı başlık burada hata değildir; yalnızca uyarıdır (warnings.ts · AC-4.1.1-03).
+ * Geçmiş tarih burada hata değildir; yalnızca uyarıdır (warnings.ts · AC-4.1.1-03). Aynı başlık engellenir
+ * ama başka seçkilere bakmayı gerektirdiği için sunucuda ve veritabanında denetlenir (titles.ts · T-170).
  */
 import { normalizeRaw, normalizeText } from "@/shared/text";
 import {
+  COPY_TITLE_AUTO_FIELD,
   SELECTION_LIMITS,
   type SelectionFieldErrors,
   type SelectionFormValues,
@@ -114,6 +116,17 @@ function eventDateError(eventDate: string): string | undefined {
   return undefined;
 }
 
+export type TitleValidation = { ok: true; title: string } | { ok: false; error: string };
+
+/**
+ * Yalnız başlık (T-170 · arşivden geri getirmede yeni ad): oluşturmadaki sınırla aynı, 3–100 karakter.
+ * Geçerliyse kırpılmış başlık döner.
+ */
+export function validateSelectionTitle(value: string): TitleValidation {
+  const error = titleError(value);
+  return error ? { ok: false, error } : { ok: true, title: normalizeText(value) };
+}
+
 export type NoteValidation = { ok: true; note: string | null } | { ok: false; error: string };
 
 /**
@@ -163,11 +176,14 @@ export function validateSelection(values: SelectionFormValues): SelectionValidat
 export function readSelectionCopyForm(formData: FormData): {
   id: string;
   source_id: string;
+  /** Başlık varsayılan öneri olarak kaldı: veritabanı benzersiz "(Kopya N)" adını seçer (T-170). */
+  title_auto: boolean;
   values: { title: string; event_date: string };
 } {
   return {
     id: readString(formData, "id").trim(),
     source_id: readString(formData, "source_id").trim(),
+    title_auto: readString(formData, COPY_TITLE_AUTO_FIELD) === "1",
     values: {
       title: readString(formData, "title"),
       event_date: readString(formData, "event_date").trim(),
