@@ -56,7 +56,7 @@ Amber üstündeki metin siyahtır (`--color-on-primary`). Açık temada amber me
 ## 6. Şekil, gölge
 
 - Yarıçap hiyerarşisi: `--radius-sm` 12 (alan, küçük kutu), `--radius` 20 (kart, satır), `--radius-lg` 28 (pencere, hikâye kartı), `--radius-full` (hap, düğme), `--radius-icon` 23% (ürün ikonu, sincap köşe hissi).
-- Gölge yalnız yüzen katmanda: `--shadow-card` (kart), `--shadow-lift` (pencere, sheet), `--shadow-popover` (menü). Koyu temada gölge yerine kıl çizgisi.
+- Gölge yalnız yüzen katmanda: `--shadow-card` (kart), `--shadow-lift` (pencere, sheet), `--shadow-popover` (menü). Koyu temada siyah gölge görünmediği için aynı tokenlar kıl çizgisi + kartın altında yumuşak açık haledir (T-181). Vitrin karuseli ve hikâye kartı da `--shadow-card` taşır; kaydırma kabı gölgeyi kesmesin diye altta pay bırakır.
 
 ## 7. Hareket
 

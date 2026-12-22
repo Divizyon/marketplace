@@ -157,8 +157,8 @@
   grid-auto-flow: column;
   grid-auto-columns: minmax(260px, calc((100% - 2 * var(--space-4)) / 3));
   gap: var(--space-4);
-  margin: calc(-1 * var(--space-2)) 0 0;
-  padding: var(--space-2) 0 var(--space-4);
+  margin: calc(-1 * var(--space-2)) 0 calc(-1 * var(--space-6));
+  padding: var(--space-2) 0 var(--space-10);
   list-style: none;
   overflow-x: auto;
   scroll-snap-type: x mandatory;
