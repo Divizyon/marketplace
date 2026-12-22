@@ -1,26 +1,23 @@
 "use client";
 
 import { useState } from "react";
-import { Button, buttonClass } from "@/shared/ui/Button";
-import { profileCardPath, profileShortLinkPath } from "../paths";
+import { Button } from "@/shared/ui/Button";
+import { profileShortLinkPath } from "../paths";
 import styles from "./ProfileShareCardActions.module.css";
 
 /**
- * Profil paylaşım kartı ve kısa bağlantı araçları (T-116 · AC-7.2.4-01..03).
- * Yalnız profil sahibine gösterilir (`PublicProfile` içinde `is_owner` kontrolüyle).
+ * Profil kısa bağlantısını kopyalama aracı (T-116 · AC-7.2.4-03).
+ * Yalnız profil sahibine gösterilir (`PublicProfile` içinde `is_owner` kontrolüyle);
+ * kısa kod yoksa hiçbir şey çizilmez.
  */
-export function ProfileShareCardActions({
-  user_id,
-  short_code,
-}: {
-  user_id: string;
-  short_code?: string | null;
-}) {
+export function ProfileShareCardActions({ short_code }: { short_code?: string | null }) {
   const [status, setStatus] = useState<string | null>(null);
 
+  if (!short_code) return null;
+  const short_path = profileShortLinkPath(short_code);
+
   async function handleCopyShortLink() {
-    if (!short_code) return;
-    const url = `${window.location.origin}${profileShortLinkPath(short_code)}`;
+    const url = `${window.location.origin}${short_path}`;
     try {
       await navigator.clipboard.writeText(url);
       setStatus("Kısa bağlantı kopyalandı.");
@@ -31,25 +28,9 @@ export function ProfileShareCardActions({
 
   return (
     <div className={styles.bar} aria-label="Profil paylaşım araçları">
-      <a
-        href={profileCardPath(user_id, "square")}
-        download="profil-karti-1080x1080.png"
-        className={buttonClass({ variant: "secondary", compact: true })}
-      >
-        Kart indir (1080×1080)
-      </a>
-      <a
-        href={profileCardPath(user_id, "landscape")}
-        download="profil-karti-1200x630.png"
-        className={buttonClass({ variant: "secondary", compact: true })}
-      >
-        Kart indir (1200×630)
-      </a>
-      {short_code ? (
-        <Button variant="text" compact onClick={handleCopyShortLink}>
-          Kısa bağlantıyı kopyala
-        </Button>
-      ) : null}
+      <Button variant="text" compact onClick={handleCopyShortLink}>
+        Kısa bağlantıyı kopyala
+      </Button>
       {status ? (
         <p role="status" className={styles.status}>
           {status}
