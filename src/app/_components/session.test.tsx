@@ -4,7 +4,6 @@ import { renderToReadableStream } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AddProductLink } from "./AddProductLink";
 import { SidebarNavForSession } from "./AppSidebar";
-import { ReviewPanelButton } from "./ReviewPanelButton";
 import { SignedInOnly } from "./session";
 
 const { getSessionUser, canViewProgramPanel, nav } = vi.hoisted(() => ({
@@ -77,41 +76,17 @@ describe("Oturuma bağlı parçalar (T-153)", () => {
   });
 });
 
-describe("Üst çubukta İnceleme paneli düğmesi", () => {
-  it("Program Ekibi: Ürün ekle'nin solunda /review bağlantısı çizilir", async () => {
+describe("Üst çubuğun sağı", () => {
+  it("Program Ekibi: Ürün ekle ve İnceleme paneli çizilmez", async () => {
     getSessionUser.mockResolvedValue({ id: "seed-program" });
     canViewProgramPanel.mockResolvedValue(true);
-
-    const top = await html(await AddProductLink());
-    expect(top).toContain('href="/review"');
-    expect(top).toContain('aria-label="İnceleme paneli"');
-    expect(top.indexOf('href="/review"')).toBeLessThan(top.indexOf('href="/products/new"'));
+    expect(await AddProductLink()).toBeNull();
   });
 
-  it("Program Ekibi olmayan girişli kullanıcıya çizilmez", async () => {
-    getSessionUser.mockResolvedValue({ id: "seed-katilimci" });
-    canViewProgramPanel.mockResolvedValue(false);
-
-    const top = await html(await AddProductLink());
-    expect(top).toContain('href="/products/new"');
-    expect(top).not.toContain('href="/review"');
-    expect(top).not.toContain("İnceleme paneli");
-  });
-
-  it("ziyaretçiye çizilmez ve yetki sorgusu yapılmaz", async () => {
+  it("ziyaretçide yetki sorgusu yapılmaz", async () => {
     getSessionUser.mockResolvedValue(null);
-
-    const top = await html(await AddProductLink());
-    expect(top).not.toContain('href="/review"');
+    await AddProductLink();
     expect(canViewProgramPanel).not.toHaveBeenCalled();
-  });
-
-  it("/review altındayken çizilmez, başka sayfada çizilir", async () => {
-    nav.pathname = "/review/published";
-    expect(await html(<ReviewPanelButton />)).not.toContain("İnceleme paneli");
-
-    nav.pathname = "/reviews";
-    expect(await html(<ReviewPanelButton />)).toContain("İnceleme paneli");
   });
 });
 

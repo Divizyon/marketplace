@@ -5,7 +5,7 @@ import styles from "./TopBar.module.css";
 
 /**
  * Masaüstü üst çubuğu (içerik sütununun tepesi): solda arama, sağda ana eylem ("Giriş yap" ya da
- * "Ürün ekle"). Mobilde yoktur; arama ve giriş orada üst çubuk ile Hesap sekmesindedir.
+ * "Ürün ekle"; Program Ekibi'nde boş). Mobilde yoktur; arama ve giriş orada üst çubuk ile Hesap sekmesindedir.
  */
 export function TopBar() {
   return (
