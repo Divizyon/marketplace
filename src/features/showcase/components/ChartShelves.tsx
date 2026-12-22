@@ -159,7 +159,8 @@ export function ChartShelf({
                 maturity: product.maturity,
                 cover: cover(product),
                 icon: icon(product),
-                views: product.views30d,
+                // Katalog okunamayan sayacı 0 verir; 0 "görüntülenmedi" demek olmayabilir, yazılmaz.
+                views: product.views30d || undefined,
               }}
             >
               <ProductTile

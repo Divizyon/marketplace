@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type ComponentProps } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/shared/ui/Button";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
 import layout from "@/shared/ui/layout.module.css";
@@ -26,6 +26,8 @@ type Props = {
   views: ReadonlyMap<string, number> | null;
   categoryLabels: ReadonlyMap<string, string>;
   morph?: boolean;
+  /** false: adreste sıralama seçilidir, sunucunun sırası korunur. */
+  sortByViews?: boolean;
 };
 
 type State = {
@@ -33,6 +35,8 @@ type State = {
   source: Sections;
   items: PeriodSection[];
   next_index: number | null;
+  /** Dönemde görünen ürün sayısı; "Daha fazla göster"e basılmayan dönemde `PAGE_SIZE`. */
+  limits: Record<string, number>;
   covers: Map<string, string | null>;
   icons: Map<string, string | null>;
   views: Map<string, number> | null;
@@ -45,32 +49,13 @@ function fresh({ initial, covers, icons, views }: Props): State {
     source: initial,
     items: initial.items,
     next_index: initial.next_index,
+    limits: {},
     covers: new Map(covers),
     icons: new Map(icons),
     views: views ? new Map(views) : null,
     status: "idle",
     error: null,
   };
-}
-
-/** Dönemin ürünleri: ilk açılışta az ürün, devamı düğmeyle. Ürünler zaten yüklü, istek gitmez. */
-function PeriodProducts(props: ComponentProps<typeof CategoryRows>) {
-  const [limit, set_limit] = useState(PAGE_SIZE);
-  const hidden = props.products.length - limit;
-  return (
-    <>
-      <CategoryRows {...props} headingLevel={4} sortByViews limit={limit} />
-      {hidden > 0 ? (
-        <Button
-          variant="secondary"
-          className={styles.more}
-          onClick={() => set_limit(limit + PAGE_SIZE)}
-        >
-          Daha fazla göster ({hidden})
-        </Button>
-      ) : null}
-    </>
-  );
 }
 
 /**
@@ -81,7 +66,7 @@ function PeriodProducts(props: ComponentProps<typeof CategoryRows>) {
  * Betik kapalıyken yalnız ilk dönem görünür (kabul edildi).
  */
 export function PeriodSections(props: Props) {
-  const { initial, categoryLabels, morph = true } = props;
+  const { initial, categoryLabels, morph = true, sortByViews = true } = props;
   const [state, set_state] = useState<State>(() => fresh(props));
   // Filtre değişince ProductGridContent yeni `initial` verir: liste ilk dönemden yeniden kurulur.
   const current = state.source === initial ? state : fresh(props);
@@ -154,12 +139,14 @@ export function PeriodSections(props: Props) {
     <div className={styles.sections}>
       {current.items.map((section) => {
         const id = `period-${section.period_id}`;
+        const limit = current.limits[section.period_id] ?? PAGE_SIZE;
+        const hidden = section.products.length - limit;
         return (
           <section key={section.period_id} aria-labelledby={id} className={styles.section}>
             <h3 id={id} className={styles.title}>
               {section.name}
             </h3>
-            <PeriodProducts
+            <CategoryRows
               products={section.products}
               covers={current.covers}
               icons={current.icons}
@@ -167,7 +154,24 @@ export function PeriodSections(props: Props) {
               categoryLabels={categoryLabels}
               morph={morph}
               idPrefix={`${id}-`}
+              headingLevel={4}
+              sortByViews={sortByViews}
+              limit={limit}
             />
+            {hidden > 0 ? (
+              <Button
+                variant="secondary"
+                className={styles.more}
+                onClick={() =>
+                  set_state((prev) => ({
+                    ...prev,
+                    limits: { ...prev.limits, [section.period_id]: limit + PAGE_SIZE },
+                  }))
+                }
+              >
+                Daha fazla göster ({hidden})
+              </Button>
+            ) : null}
           </section>
         );
       })}

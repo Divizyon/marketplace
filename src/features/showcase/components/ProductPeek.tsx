@@ -35,6 +35,8 @@ const PREVIEW_DELAY_MS = 1500;
 const MIN_WIDTH = 480;
 const GROWTH = 1.4;
 const EDGE = 12;
+/** Mobil düzenin sınırı (layout.module.css): altında üst ve sekme çubuğu yüzer, kart açılmaz. */
+const MOBILE_MAX = 680;
 
 /** İçerik alanı: kenar menüsünün sağı, yapışkan üst çubuğun altı. */
 function contentArea() {
@@ -95,7 +97,7 @@ export function ProductPeek({ product, children }: { product: PeekProduct; child
     close();
   };
   const arm = (event: PointerEvent<HTMLElement>) => {
-    if (event.pointerType === "mouse" && !dismissed.current) {
+    if (event.pointerType === "mouse" && window.innerWidth > MOBILE_MAX && !dismissed.current) {
       setCard(event.currentTarget.firstElementChild);
     }
   };

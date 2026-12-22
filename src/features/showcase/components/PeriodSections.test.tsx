@@ -220,6 +220,41 @@ describe("PeriodSections", () => {
     expect(screen.queryByRole("button", { name: /Daha fazla göster/ })).toBeNull();
   });
 
+  it("filtre değişince açılmış dönem yine ilk 12 ürüne döner", () => {
+    const many = Array.from({ length: 30 }, (_, i) => product(`u${i}`, "demo"));
+    const sections = (): Sections => ({
+      items: [section("d1", "2026 Güz", many)],
+      next_index: null,
+    });
+    const props = { covers: new Map(), icons: new Map(), views: null, categoryLabels: new Map() };
+    const { rerender } = render(<PeriodSections initial={sections()} {...props} />);
+    fireEvent.click(screen.getByRole("button", { name: /Daha fazla göster/ }));
+    expect(screen.getAllByRole("link")).toHaveLength(24);
+
+    rerender(<PeriodSections initial={sections()} {...props} />);
+    expect(screen.getAllByRole("link")).toHaveLength(12);
+  });
+
+  it("adreste sıralama seçiliyse sunucunun sırası korunur", () => {
+    render(
+      <PeriodSections
+        initial={{
+          items: [section("d1", "2026 Güz", [product("a", "demo"), product("b", "demo")])],
+          next_index: null,
+        }}
+        covers={new Map()}
+        icons={new Map()}
+        views={new Map([["b", 9]])}
+        categoryLabels={new Map()}
+        sortByViews={false}
+      />,
+    );
+    expect(screen.getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual([
+      "/showcase/a",
+      "/showcase/b",
+    ]);
+  });
+
   it("filtre değişince (yeni ilk veri) liste ilk dönemden yeniden kurulur; eski yanıt yazılmaz", async () => {
     const pending = Promise.withResolvers<Result<PeriodSectionChunk>>();
     load.mockReturnValueOnce(pending.promise);

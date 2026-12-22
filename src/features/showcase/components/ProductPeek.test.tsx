@@ -153,6 +153,14 @@ describe("ProductPeek (T-183)", () => {
     expect(peek()).not.toBeNull();
   });
 
+  it("mobil düzende (dar pencere) fareyle de açılmaz", () => {
+    vi.stubGlobal("innerWidth", 680);
+    enter(setup());
+    wait(3000);
+    expect(peek()).toBeNull();
+    vi.unstubAllGlobals();
+  });
+
   it("dokunmatikte açılmaz", () => {
     enter(setup(), "touch");
     wait(3000);
