@@ -14,7 +14,7 @@ import type { SharedCollection, SharedProduct } from "./shared-collection";
 const THEME_TOKENS: Record<EmbedTheme, string> = {
   light:
     "color-scheme:light;--bg:#f7f8f9;--card:#ffffff;--fill:#eef0f2;--border:#d5d8dc;--text:#111317;--muted:#4a4e55",
-  dark: "color-scheme:dark;--bg:#141416;--card:#1f1f22;--fill:#2a2a2d;--border:#444448;--text:#ffffff;--muted:#b8b8b8",
+  dark: "color-scheme:dark;--bg:#000000;--card:#151515;--fill:#202020;--border:#3a3a3a;--text:#ffffff;--muted:#b8b8b8",
 };
 
 const STYLES = `
