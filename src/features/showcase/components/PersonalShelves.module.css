@@ -30,13 +30,13 @@
 .strip > li {
   min-width: 0;
   scroll-snap-align: start;
-  animation: shelf-in 480ms var(--ease) both;
-  animation-delay: calc(var(--i, 0) * 40ms);
+  animation: shelf-in 420ms var(--ease) both;
+  animation-delay: calc(150ms + var(--i, 0) * 45ms);
 }
 @keyframes shelf-in {
   from {
     opacity: 0;
-    transform: translateX(16px);
+    transform: translateX(24px);
   }
 }
 .item {
@@ -169,8 +169,8 @@
   position: relative;
   min-width: 0;
   scroll-snap-align: start;
-  animation: shelf-in 480ms var(--ease) both;
-  animation-delay: calc(var(--i, 0) * 40ms);
+  animation: shelf-in 420ms var(--ease) both;
+  animation-delay: calc(150ms + var(--i, 0) * 45ms);
 }
 .tiles > li:hover,
 .tiles > li:focus-within {
@@ -182,5 +182,18 @@
     margin-inline: calc(-1 * var(--page-x));
     padding-inline: var(--page-x);
     scroll-padding: 0 var(--page-x);
+  }
+}
+
+@keyframes shelf-fade {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .strip > li,
+  .grid > li,
+  .tiles > li {
+    animation: shelf-fade 150ms both;
   }
 }

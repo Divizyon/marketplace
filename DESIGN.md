@@ -98,9 +98,9 @@ Kurallar:
 5. **Kenar çubuğu menüsü ("menü tekerleği"):** tıklanan alan sabit kalır; seçili olmayan satırın üzerine gelince satır ve komşuları yatayda 420ms `--ease-spring` ile, dikeyde ve ölçekte 260ms `--ease` ile kayar; hover hapı soldan sıkışır, boş kalan solda nokta belirir, ikon 1.28 büyür, etiket 3px sağa kayar. Seçili satırın üzerindeyken tekerlek çalışmaz; azaltılmış harekette yalnız renk ve opaklık kalır.
 6. **Sayfa kaydırması:** fare tekerleği sayfayı süzülerek kaydırır (`SmoothScroll`, 120ms zaman sabitli üstel yavaşlama); sayfa içi bağlantılar ve listede başa dönüş de yumuşaktır. Dokunmatik yüzey, pencere, sheet ve kendi içinde kayan alanlar tarayıcının kaydırmasında kalır; sayfa değişiminde kayma olmaz.
 
-### Açılış animasyonu
+### Vitrin girişi
 
-Oturumun ilk girişinde (aynı sekmede sonraki yüklemelerde ve istemci gezintisinde oynamaz; işaret `sessionStorage` "site-intro") sayfanın üstünde tam ekran SVG sahne açılır (`SiteIntro`, `site-intro.ts`). Logo yerine oturmuş hazır durur (0.3 sn), site hazır olunca (veri, yazı tipleri, akıcı kareler; en geç 5 sn) harf boşlukları alttaki sayfaya açılır, turuncu sayfa rengine döner, logo Z'nin merkezine doğru ekrana yaklaşır ve sahne DOM'dan kalkar (1.2 sn). İki tema aynı sahneyi oynar: açık temada siyah zemin ve açık harfler, koyu temada beyaz zemin ve koyu harfler; sayfaya girdiği renk temanın zeminidir. Sahnenin zemini ilk boyamadan CSS ile gelir (site önce görünmez). Depolama kapalıysa hiç oynamaz.
+Tam ekran açılış ya da preload ekranı yoktur; sayfa kendi zemininde hemen görünür ve vitrin yerinde kurulur (toplam ~0,8 sn, hiçbir şey tıklamayı engellemez). Sol üstte Divizyon işareti üç satır hâlinde yukarıdan (50ms arayla), "Marketplace" harfleri aşağıdan (20ms arayla) yerine oturur (380ms); logo yalnız vitrinde ve oturumda bir kez oynar (`entrance.ts`, işaret `sessionStorage` "entrance"; depolama kapalıysa oynamaz). Afiş (520ms) ve hikâye kartı (70ms sonra) yükselir, raf kartları 150ms sonra 45ms arayla soldan sağa dizilir (420ms); bunlar içerik her geldiğinde oynar. Veri gecikirse iskelet görünür, hareket içerik gelince başlar. Azaltılmış harekette yalnız 150ms belirme kalır.
 
 ## 8. Bileşenler
 

@@ -79,7 +79,7 @@ describe("AreaCollections", () => {
     expect(current()).toBe(0);
   });
 
-  it("ilk tur gizliyken (site intro'su) geçse de sonraki turda kaymaya başlar", async () => {
+  it("ilk tur gizliyken geçse de sonraki turda kaymaya başlar", async () => {
     Object.defineProperty(HTMLElement.prototype, "clientWidth", { configurable: true, value: 0 });
     try {
       render(<AreaCollections collections={collections} />);
