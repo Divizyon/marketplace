@@ -1,17 +1,10 @@
 import Link from "next/link";
 import { buttonClass } from "@/shared/ui/Button";
-import {
-  CHARTS,
-  type Catalog,
-  type ChartKey,
-  hasTrends,
-  rankChanges,
-  rankChart,
-  topTeams,
-} from "../catalog";
+import { CHARTS, type Catalog, type ChartKey, hasTrends, rankChart, topTeams } from "../catalog";
 import { withPublishedDate } from "../group-by-month";
 import { LikedPodium } from "./LikedPodium";
 import { NewReleasesTimeline } from "./NewReleasesTimeline";
+import { RisingBoard } from "./RisingBoard";
 import { ScrollToHash } from "./ScrollToHash";
 import { viewed_podium as ViewedPodium } from "./viewed_podium";
 import { TopChart } from "./TopChart";
@@ -21,7 +14,7 @@ import { TopChartControls } from "./TopChartControls";
 import styles from "./TopChart.module.css";
 
 /** Trendler sekmeleri. Diğer listeler (yeni, guncel) vitrin raflarından açılır, sekmesizdir. */
-const TABS = (["bakilan", "yukselen", "begenilen"] as const).map((key) => ({
+const TABS = (["bakilan", "yukselen", "begenilen", "ekipler"] as const).map((key) => ({
   key,
   label: CHARTS[key],
 }));
@@ -39,6 +32,8 @@ export const CHART_LEADS: Record<ChartKey, string> = {
     "Son 30 gün: en çok ziyaret edilen ürünler. Bir vitrin önerisidir, puan ya da ödül değildir.",
   yukselen:
     "Son 7 gün: ziyareti önceki haftaya göre en çok artan ürünler. Bir vitrin önerisidir, puan ya da ödül değildir.",
+  ekipler:
+    "Son 30 gün: ürünleri toplamda en çok ziyaret edilen ekipler. Bir vitrin önerisidir, puan ya da ödül değildir.",
   begenilen:
     "Tüm zamanlar: giriş yapan katılımcıların en çok beğendiği ürünler. Bir vitrin önerisidir, puan ya da ödül değildir.",
 };
@@ -71,7 +66,7 @@ export function TopChartView({
   const likedIds = new Set(ranked.map((p) => p.id));
   // Yalnız aktif ve ürünü olan kategoriler (T-145); birim seçiliyse katalog zaten daraltılmıştır.
   const categories = catalog.categories.filter((c) => c.count > 0 && c.isActive !== false);
-  const changes = chart === "bakilan" ? rankChanges(catalog.products, category) : undefined;
+  const teams = chart === "ekipler" ? topTeams(catalog.products, category) : [];
   // Karşılaştırılacak hafta yoksa Yükselenler sekmesi gizlidir (adresle açılırsa görünür).
   const tabs = TABS.filter(
     ({ key }) => key !== "yukselen" || key === chart || hasTrends(catalog.products),
@@ -85,7 +80,9 @@ export function TopChartView({
         category={category}
         base={base}
       />
-      {ranked.length > 0 ? (
+      {teams.length > 0 ? (
+        <TopTeams teams={teams} covers={covers} />
+      ) : ranked.length > 0 ? (
         chart === "begenilen" ? (
           <>
             <LikedPodium products={ranked.slice(0, 3)} covers={iconMap} />
@@ -95,17 +92,13 @@ export function TopChartView({
           </>
         ) : chart === "bakilan" ? (
           <>
-            <ViewedPodium products={ranked.slice(0, 5)} covers={covers} changes={changes} />
+            <ViewedPodium products={ranked.slice(0, 5)} covers={covers} />
             {ranked.length > 5 ? (
-              <TopChart
-                products={ranked.slice(5, 11)}
-                chart={chart}
-                covers={iconMap}
-                offset={5}
-                changes={changes}
-              />
+              <TopChart products={ranked.slice(5, 11)} chart={chart} covers={iconMap} offset={5} />
             ) : null}
           </>
+        ) : chart === "yukselen" ? (
+          <RisingBoard products={ranked} covers={covers} icons={iconMap} />
         ) : chart === "yeni" ? (
           <NewReleasesTimeline products={ranked} covers={iconMap} />
         ) : (
@@ -113,9 +106,9 @@ export function TopChartView({
         )
       ) : (
         <div className={styles.empty} role="status">
-          <strong>Bu listede henüz ürün yok</strong>
+          <strong>Bu listede henüz {chart === "ekipler" ? "ekip" : "ürün"} yok</strong>
           <p>
-            {chart === "bakilan"
+            {chart === "bakilan" || chart === "ekipler"
               ? "Ürün sayfaları ziyaret edildikçe burada sıralanır."
               : chart === "begenilen"
                 ? "Ürünler beğenildikçe burada sıralanır."
@@ -133,7 +126,6 @@ export function TopChartView({
           ) : null}
         </div>
       )}
-      {chart === "bakilan" ? <TopTeams teams={topTeams(catalog.products, category)} /> : null}
       {favorites.length > 0 ? (
         <section
           id={FAVORITES_SECTION_ID}

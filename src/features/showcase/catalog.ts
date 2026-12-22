@@ -37,7 +37,7 @@ export type CatalogProduct = ShowcaseProduct & {
   /** Son 30 günün görüntülenmesi; sayaç okunamazsa 0. Vitrin önerisidir, ödül ya da puan değil. */
   views30d: number;
   /** Haftalık karşılaştırma (`public_product_view_trends`); görünüm okunamazsa yoktur. */
-  trend?: { views7d: number; viewsPrev7d: number; views30dWeekAgo: number };
+  trend?: { views7d: number; viewsPrev7d: number };
   /** Beğeni sayısı (`public_product_likes`, T-152); okunamazsa 0. */
   likes: number;
 
@@ -105,7 +105,7 @@ async function readCatalogCached(): Promise<Catalog> {
       listPeriods(supabase),
       (await publicEngagementDb())
         .from("public_product_view_trends")
-        .select("product_id, views_7d, views_prev_7d, views_30d_week_ago")
+        .select("product_id, views_7d, views_prev_7d")
         .limit(ROW_LIMIT),
     ]);
 
@@ -124,7 +124,7 @@ async function readCatalogCached(): Promise<Catalog> {
     if (v.product_id) viewCounts.set(v.product_id, v.views_30d ?? 0);
   }
 
-  // Eğilim okunamazsa (görünüm henüz yoksa da) yalnız Yükselenler ve sıra değişimi çizilmez.
+  // Eğilim okunamazsa (görünüm henüz yoksa da) yalnız Yükselenler çizilmez.
   if (trends.error) console.error("[showcase] loadCatalog eğilim:", trends.error.message);
   const trendRows = new Map((trends.data ?? []).map((t) => [t.product_id, t]));
 
@@ -164,7 +164,6 @@ async function readCatalogCached(): Promise<Catalog> {
               : {
                   views7d: trendRows.get(p.id)?.views_7d ?? 0,
                   viewsPrev7d: trendRows.get(p.id)?.views_prev_7d ?? 0,
-                  views30dWeekAgo: trendRows.get(p.id)?.views_30d_week_ago ?? 0,
                 },
             likes: likeCounts.get(p.id) ?? 0,
             editorsPickAt: pickedAt.get(p.id) ?? null,
@@ -228,7 +227,9 @@ export const CHARTS = {
   guncel: "Son güncellenenler",
   bakilan: "En çok ziyaret edilenler",
   begenilen: "En çok beğenilenler",
-  yukselen: "Yükselenler",
+  yukselen: "Haftanın yükselenleri",
+  /** Ürün değil ekip sıralar (`topTeams`); `rankChart` boş döner. */
+  ekipler: "En çok bakılan ekipler",
 } as const;
 export type ChartKey = keyof typeof CHARTS;
 export const CHART_SIZE = 20;
@@ -250,33 +251,6 @@ export const viewGrowth = ({ trend }: CatalogProduct) =>
 export const hasTrends = (products: readonly CatalogProduct[]) =>
   products.some((p) => (p.trend?.viewsPrev7d ?? 0) > 0);
 
-/** Sıra değişimi: + yükseldi, - düştü, 0 aynı; "new" bir hafta önce listede yoktu. */
-export type RankChange = number | "new";
-
-/**
- * En çok ziyaret edilenlerde ürünün bir hafta önceki sırasına göre değişimi, aynı kategori ve birim
- * içinde. Bir hafta önce hiç ziyaret yoksa karşılaştırma yapılamaz, boş döner.
- */
-export function rankChanges(
-  products: readonly CatalogProduct[],
-  category?: string,
-): Map<string, RankChange> {
-  const weekAgo = (p: CatalogProduct) => p.trend?.views30dWeekAgo ?? 0;
-  const before = new Map(
-    products
-      .filter((p) => weekAgo(p) > 0 && (!category || p.categoryCode === category))
-      .sort((a, b) => weekAgo(b) - weekAgo(a) || byNewest(a, b))
-      .map((p, index) => [p.id, index]),
-  );
-  if (before.size === 0) return new Map();
-  return new Map(
-    rankChart(products, "bakilan", category).map((p, index) => {
-      const old = before.get(p.id);
-      return [p.id, old === undefined ? "new" : old - index];
-    }),
-  );
-}
-
 /**
  * Bir listenin sırası. Eşitlikte yeni yayımlanan önce, sonra ada göre (kararlı sıra). `category`
  * kategori kodudur.
@@ -286,6 +260,7 @@ export function rankChart(
   chart: ChartKey,
   category?: string,
 ): CatalogProduct[] {
+  if (chart === "ekipler") return [];
   const pool = category ? products.filter((p) => p.categoryCode === category) : [...products];
   const sorted =
     chart === "bakilan"
@@ -311,10 +286,17 @@ export function rankChart(
   return sorted.slice(0, CHART_SIZE);
 }
 
-export type TopTeam = { slug: string; name: string; views: number; products: number };
+export type TopTeam = {
+  slug: string;
+  name: string;
+  views: number;
+  products: number;
+  /** Ekibin en çok ziyaret edilen ürünü; kartın kapağı ve alt satırı. */
+  top: CatalogProduct;
+};
 
 /**
- * Öne çıkan ekipler: ürünlerinin son 30 günlük ziyaret toplamına göre ilk 6. Eşitlikte ada göre;
+ * Ekipler: ürünlerinin son 30 günlük ziyaret toplamına göre ilk 20. Eşitlikte ada göre;
  * ziyareti olmayan ekip listelenmez. `products` ekibin bu süzgeçteki ürün sayısıdır.
  */
 export function topTeams(products: readonly CatalogProduct[], category?: string): TopTeam[] {
@@ -326,7 +308,9 @@ export function topTeams(products: readonly CatalogProduct[], category?: string)
       name: p.teamName,
       views: 0,
       products: 0,
+      top: p,
     };
+    if (p.views30d > team.top.views30d) team.top = p;
     team.views += p.views30d;
     team.products += 1;
     teams.set(p.teamSlug, team);
@@ -334,7 +318,7 @@ export function topTeams(products: readonly CatalogProduct[], category?: string)
   return [...teams.values()]
     .filter((team) => team.views > 0)
     .sort((a, b) => b.views - a.views || a.name.localeCompare(b.name, "tr"))
-    .slice(0, 6);
+    .slice(0, CHART_SIZE);
 }
 
 /** Editörün seçtikleri (T-137): yalnız işaretli ürünler, en yeni işaret önce. */

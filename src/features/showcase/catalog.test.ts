@@ -12,7 +12,7 @@ vi.mock("@/shared/units/server", () => ({
 }));
 vi.mock("./likes", () => ({ listLikeCounts: vi.fn() }));
 
-const { CHART_SIZE, computeStats, hasTrends, isChartKey, narrowCatalog, rankChanges, rankChart } =
+const { CHART_SIZE, computeStats, hasTrends, isChartKey, narrowCatalog, rankChart } =
   await import("./catalog");
 type CatalogProduct = import("./catalog").CatalogProduct;
 
@@ -36,48 +36,21 @@ function product(over: Partial<CatalogProduct> & { name: string }): CatalogProdu
   };
 }
 
-describe("Yükselenler ve sıra değişimi (T-200)", () => {
-  const p = (
-    name: string,
-    views30d: number,
-    views30dWeekAgo: number,
-    week = [0, 0],
-    code = "web",
-  ) =>
-    product({
-      name,
-      views30d,
-      categoryCode: code,
-      trend: { views30dWeekAgo, views7d: week[0], viewsPrev7d: week[1] },
-    });
+describe("Yükselenler (T-200)", () => {
+  const p = (name: string, views7d: number, viewsPrev7d: number) =>
+    product({ name, trend: { views7d, viewsPrev7d } });
 
-  it("Yükselenler: artışa göre sıralar, artmayanı göstermez; eşit artışta son haftası çok olan önce", () => {
-    const list = [
-      p("Az", 0, 0, [5, 2]),
-      p("Çok", 0, 0, [9, 1]),
-      p("Eşit", 0, 0, [8, 5]),
-      p("Düşen", 0, 0, [1, 4]),
-    ];
+  it("artışa göre sıralar, artmayanı göstermez; eşit artışta son haftası çok olan önce", () => {
+    const list = [p("Az", 5, 2), p("Çok", 9, 1), p("Eşit", 8, 5), p("Düşen", 1, 4)];
     expect(rankChart(list, "yukselen").map((x) => x.name)).toEqual(["Çok", "Eşit", "Az"]);
   });
 
   it("önceki haftanın ziyareti yoksa ya da eğilim okunamadıysa karşılaştırma yoktur", () => {
-    expect(hasTrends([p("Ada", 5, 0, [5, 0])])).toBe(false);
-    expect(hasTrends([p("Ada", 5, 0, [5, 1])])).toBe(true);
+    expect(hasTrends([p("Ada", 5, 0)])).toBe(false);
+    expect(hasTrends([p("Ada", 5, 1)])).toBe(true);
     const unread = [product({ name: "Ada", views30d: 5 })];
     expect(hasTrends(unread)).toBe(false);
     expect(rankChart(unread, "yukselen")).toEqual([]);
-    expect(rankChanges(unread).size).toBe(0);
-  });
-
-  it("sıra değişimi: yükselen +, düşen -, aynı 0, yeni giren new", () => {
-    const list = [p("A", 9, 1), p("B", 8, 9), p("C", 7, 0), p("D", 6, 0.5)];
-    expect(Object.fromEntries(rankChanges(list))).toEqual({ A: 1, B: -1, C: "new", D: -1 });
-  });
-
-  it("sıra değişimi yalnız süzülen kategori içinde hesaplanır", () => {
-    const list = [p("A", 9, 9, [0, 0], "oyun"), p("B", 8, 1), p("C", 7, 2)];
-    expect(Object.fromEntries(rankChanges(list, "web"))).toEqual({ B: 1, C: -1 });
   });
 });
 

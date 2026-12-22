@@ -64,7 +64,6 @@ type EngagementViews = {
       product_id: string | null;
       views_7d: number | null;
       views_prev_7d: number | null;
-      views_30d_week_ago: number | null;
     };
     ComputedFields: never;
     Relationships: [];
