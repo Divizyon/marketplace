@@ -165,8 +165,10 @@ describe("computeStats", () => {
   });
 
   it("K2: kategori ve olgunluk satırları vitrinin mevcut süzgeç adreslerine bağlanır", () => {
-    expect(stats.categories[0].href).toBe("/?category=saglik#urunler");
-    expect(stats.maturity.find((m) => m.label === "Demo")?.href).toBe("/?maturity=demo#urunler");
+    expect(stats.categories[0].href).toBe("/?birim=tumu&category=saglik#urunler");
+    expect(stats.maturity.find((m) => m.label === "Demo")?.href).toBe(
+      "/?birim=tumu&maturity=demo#urunler",
+    );
   });
 
   it("D2: olgunluk her olgunluğu (sıfır olsa da) sayar, boşları gri Belirtilmemiş satırında toplar, toplam tutar", () => {
@@ -220,7 +222,7 @@ describe("computeStats kategoriler (D3, D4)", () => {
       label: "Diğer",
       count: 13,
       muted: true,
-      href: "/?category=other&category=new_media_other#urunler",
+      href: "/?birim=tumu&category=other&category=new_media_other#urunler",
     });
     expect(stats.categories.slice(0, -1).every((r) => !r.muted)).toBe(true);
     expect(total(stats.categories)).toBe(stats.total);
@@ -240,7 +242,7 @@ describe("computeStats kategoriler (D3, D4)", () => {
     const group = stats.categories[1];
     expect(group.count).toBe(3);
     expect(group.group?.map((r) => r.label)).toEqual(["Araç/Kütüphane", "Ses ve podcast", "Video"]);
-    expect(group.group?.every((r) => r.href?.startsWith("/?category="))).toBe(true);
+    expect(group.group?.every((r) => r.href?.startsWith("/?birim=tumu&category="))).toBe(true);
     expect(stats.categories.at(-1)).toMatchObject({ label: "Diğer", count: 1, muted: true });
     expect(stats.categories.reduce((sum, r) => sum + r.count, 0)).toBe(stats.total);
   });
@@ -336,6 +338,24 @@ describe("computeStats öne çıkanlar (K5)", () => {
   it("hiç görüntülenme yoksa boş liste", () => {
     const empty = { ...catalog, products: [product({ name: "A" })] };
     expect(computeStats(empty).topViewed).toEqual([]);
+  });
+
+  it("T-163: kaydedilme ve koleksiyona eklenme kimliğe göre eşlenir; vitrinde olmayan ürün düşer", () => {
+    const stats = computeStats(catalog, {
+      people: { participants: 4, mentors: 1 },
+      saves: new Map([
+        ["C", 2],
+        ["A", 6],
+        ["vitrinde-yok", 99],
+      ]),
+      collectionAdds: new Map([["G", 3]]),
+    });
+    expect(stats.people).toEqual({ participants: 4, mentors: 1 });
+    expect(stats.topSaved).toEqual([
+      { label: "A", count: 6, href: "/showcase/a" },
+      { label: "C", count: 2, href: "/showcase/c" },
+    ]);
+    expect(stats.topCollected).toEqual([{ label: "G", count: 3, href: "/showcase/g" }]);
   });
 });
 

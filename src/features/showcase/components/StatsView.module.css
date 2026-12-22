@@ -219,6 +219,39 @@ a.column:active {
   font-size: var(--text-caption);
 }
 
+.people {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* ---------- Son 30 günün öne çıkanları ---------- */
+.highlights {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-8);
+}
+.highlight {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+.highlight_title {
+  font-size: var(--text-body);
+}
+/* Dar sütunda çubuk adın altında tam genişlikte durur; yan yana kalırsa çubuk birkaç piksele iner. */
+.highlight .bar_row {
+  grid-template-columns: minmax(0, 1fr) 3ch;
+  row-gap: var(--space-1);
+}
+.highlight .bar_track {
+  grid-column: 1 / -1;
+  grid-row: 2;
+}
+
 /* ---------- Yatay çubuklar ---------- */
 .bars {
   display: flex;
@@ -421,6 +454,10 @@ a.bar_link:active {
 
 @media (max-width: 1000px) {
   .rhythm {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-6);
+  }
+  .highlights {
     grid-template-columns: minmax(0, 1fr);
     gap: var(--space-6);
   }

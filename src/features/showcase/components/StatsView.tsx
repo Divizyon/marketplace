@@ -266,6 +266,65 @@ function MissingInfoCard({ missing }: { missing: Result<MissingRow[]> }) {
   );
 }
 
+/** İnsan sayıları (T-163): ekip sayısı bilgi şeridiyle aynı kaynaktan. Okunamadıysa kart çizilmez. */
+function PeopleCard({ people, teams }: { people: CatalogStats["people"]; teams: number }) {
+  if (!people) return null;
+  const items = [
+    { label: "Katılımcı", value: people.participants, sub: "ürün ekiplerinde" },
+    { label: "Mentor", value: people.mentors, sub: "bu ekiplere eşlik eden" },
+    { label: "Ekip", value: teams, sub: "ürün çıkaran" },
+  ];
+  return (
+    <section className={`${styles.card} ${styles.wide}`} aria-labelledby="stats-people">
+      <div>
+        <h2 id="stats-people" className={styles.card_title}>
+          İnsan sayıları
+        </h2>
+        <p className={styles.note}>Vitrinde yayında olan ürünleri çıkaranlar.</p>
+      </div>
+      <ul role="list" className={styles.people}>
+        {items.map((item) => (
+          <li key={item.label} className={styles.fact}>
+            <span className={styles.fact_label}>{item.label}</span>
+            <span className={styles.fact_value}>
+              <Count value={item.value} />
+            </span>
+            <span className={styles.fact_sub}>{item.sub}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** Son 30 günün bir listesi: başlık ve ilk 5 ürün; boşsa tek cümle. */
+function Highlight({
+  title,
+  unit,
+  rows,
+  empty,
+}: {
+  title: string;
+  unit: string;
+  rows: readonly StatRow[];
+  empty: string;
+}) {
+  return (
+    <div className={styles.highlight}>
+      <h3 className={styles.highlight_title}>{title}</h3>
+      {rows.length > 0 ? (
+        <BarList
+          caption={`Son 30 günde ${title.toLocaleLowerCase("tr")}`}
+          head={["Ürün", unit]}
+          rows={rows}
+        />
+      ) : (
+        <p className={styles.note}>{empty}</p>
+      )}
+    </div>
+  );
+}
+
 /**
  * İstatistikler (DESIGN.md · İstatistikler): dönemlere göre ürün sütunları, bilgi şeridi (toplam, ekip,
  * kategori, koleksiyonlarda), kategoriye ve olgunluğa göre dağılım. Yalnız vitrindeki Yayında
@@ -318,6 +377,8 @@ export function StatsView({
         ))}
       </ul>
 
+      <PeopleCard people={stats.people} teams={stats.teams} />
+
       <div className={styles.pair}>
         <section className={styles.card} aria-labelledby="stats-categories">
           <h2 id="stats-categories" className={styles.card_title}>
@@ -358,22 +419,33 @@ export function StatsView({
         </div>
       </div>
 
-      <section className={`${styles.card} ${styles.wide}`} aria-labelledby="stats-top-viewed">
+      <section className={`${styles.card} ${styles.wide}`} aria-labelledby="stats-highlights">
         <div>
-          <h2 id="stats-top-viewed" className={styles.card_title}>
+          <h2 id="stats-highlights" className={styles.card_title}>
             Son 30 günün öne çıkanları
           </h2>
-          <p className={styles.note}>En çok bakılan ilk 5 ürün.</p>
+          <p className={styles.note}>Her listede ilk 5 ürün.</p>
         </div>
-        {stats.topViewed.length > 0 ? (
-          <BarList
-            caption="Son 30 günde en çok bakılan ürünler"
-            head={["Ürün", "Görüntülenme"]}
+        <div className={styles.highlights}>
+          <Highlight
+            title="En çok bakılanlar"
+            unit="Görüntülenme"
             rows={stats.topViewed}
+            empty="Son 30 günde görüntülenen ürün yok."
           />
-        ) : (
-          <p className={styles.note}>Son 30 günde görüntülenen ürün yok.</p>
-        )}
+          <Highlight
+            title="En çok kaydedilenler"
+            unit="Kaydetme"
+            rows={stats.topSaved}
+            empty="Son 30 günde kaydedilen ürün yok."
+          />
+          <Highlight
+            title="Koleksiyona eklenenler"
+            unit="Koleksiyon"
+            rows={stats.topCollected}
+            empty="Son 30 günde koleksiyona eklenen ürün yok."
+          />
+        </div>
       </section>
 
       {missing ? <MissingInfoCard missing={missing} /> : null}
