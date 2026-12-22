@@ -80,7 +80,12 @@ export async function UserMenu({
     user_id: user.id,
     photo_url,
     showProgramPanel,
-    profileHref: profileOpen ? participantProfilePath(user.id) : null,
+    // Program Ekibi'nin kendi profil sayfası vardır; vitrinde ürünü olması gerekmez.
+    profileHref: showProgramPanel
+      ? "/profile/program"
+      : profileOpen
+        ? participantProfilePath(user.id)
+        : null,
   };
   return variant === "sheet" ? (
     <div className={styles.sheet}>
