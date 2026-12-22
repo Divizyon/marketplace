@@ -186,7 +186,7 @@ describe("computeStats", () => {
   });
 });
 
-describe("computeStats kategoriler (D3, D4)", () => {
+describe("computeStats kategoriler (D3)", () => {
   const cat = (value: string, label: string, count: number) => ({ value, label, count });
   const make = (categories: ReturnType<typeof cat>[]) => ({
     products: categories.flatMap((c) =>
@@ -228,28 +228,24 @@ describe("computeStats kategoriler (D3, D4)", () => {
     expect(total(stats.categories)).toBe(stats.total);
   });
 
-  it("D4: 1 ürünlü kategoriler tek '+N kategori' satırında toplanır, N veriden gelir, Diğer yine en altta", () => {
+  it("1 ürünlü kategoriler de ayrı satırdır; eşitlikte ada göre, Diğer yine en altta", () => {
     const stats = computeStats(
       make([
+        cat("video", "Video", 1),
         cat("web", "Web", 5),
         cat("tool_library", "Araç/Kütüphane", 1),
-        cat("video", "Video", 1),
         cat("audio", "Ses ve podcast", 1),
-        cat("other", "Diğer", 1),
+        cat("other", "Diğer", 9),
       ]),
     );
-    expect(stats.categories.map((r) => r.label)).toEqual(["Web", "+3 kategori", "Diğer"]);
-    const group = stats.categories[1];
-    expect(group.count).toBe(3);
-    expect(group.group?.map((r) => r.label)).toEqual(["Araç/Kütüphane", "Ses ve podcast", "Video"]);
-    expect(group.group?.every((r) => r.href?.startsWith("/?birim=tumu&category="))).toBe(true);
-    expect(stats.categories.at(-1)).toMatchObject({ label: "Diğer", count: 1, muted: true });
-    expect(stats.categories.reduce((sum, r) => sum + r.count, 0)).toBe(stats.total);
-  });
-
-  it("D4: tek bir 1 ürünlü kategori toplanmaz, olduğu gibi kalır", () => {
-    const stats = computeStats(make([cat("web", "Web", 5), cat("video", "Video", 1)]));
-    expect(stats.categories.map((r) => r.label)).toEqual(["Web", "Video"]);
+    expect(stats.categories.map((r) => r.label)).toEqual([
+      "Web",
+      "Araç/Kütüphane",
+      "Ses ve podcast",
+      "Video",
+      "Diğer",
+    ]);
+    expect(total(stats.categories)).toBe(stats.total);
   });
 });
 

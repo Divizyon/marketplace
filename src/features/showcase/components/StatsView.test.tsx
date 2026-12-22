@@ -72,27 +72,6 @@ describe("StatsView · Döneme göre (D1)", () => {
   });
 });
 
-describe("StatsView · +N kategori (D4)", () => {
-  it("toplanan kategoriler açılır satırın içinde durur ve vitrin süzgecine bağlanır", () => {
-    const grouped: CatalogStats = {
-      ...stats,
-      categories: [
-        {
-          label: "+2 kategori",
-          count: 2,
-          group: [
-            { label: "Video", count: 1, href: "/?category=video#urunler" },
-            { label: "Ses ve podcast", count: 1, href: "/?category=audio#urunler" },
-          ],
-        },
-      ],
-    };
-    const { container } = render(<StatsView stats={grouped} />);
-    expect(container.querySelector("details summary")).toHaveTextContent("+2 kategori");
-    expect(container.querySelectorAll("details a")).toHaveLength(2);
-  });
-});
-
 describe("StatsView · Ekip etiketi (D5)", () => {
   it("sayının ekip sayısı olduğunu, kişi sayısı olmadığını açıkça yazar", () => {
     render(<StatsView stats={stats} />);

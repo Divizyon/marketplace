@@ -277,8 +277,6 @@ export type StatRow = {
   count: number;
   href?: string;
   muted?: boolean;
-  /** Varsa satır açılır: içindeki satırlar tıklayınca görünür ("+6 kategori"). */
-  group?: StatRow[];
 };
 
 /**
@@ -356,21 +354,10 @@ export function computeStats(catalog: Catalog, extras?: StatsExtras): CatalogSta
   // "Diğer" her birimde ayrı koddur: tek gri satırda toplanır ve en altta durur.
   const active = catalog.categories.filter((c) => c.count > 0);
   const others = active.filter((c) => c.label === OTHER_CATEGORY_LABEL);
-  const named: StatRow[] = active
+  const categories: StatRow[] = active
     .filter((c) => c.label !== OTHER_CATEGORY_LABEL)
-    .sort((a, b) => b.count - a.count)
+    .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label, "tr"))
     .map(({ value, label, count }) => ({ label, count, href: statHref("category", [value]) }));
-  // 1 ürünlü kategoriler tek açılır satırda toplanır; tek başına olan toplanmaz.
-  const singles = named
-    .filter((r) => r.count === 1)
-    .sort((a, b) => a.label.localeCompare(b.label, "tr"));
-  const categories: StatRow[] =
-    singles.length < 2
-      ? named
-      : [
-          ...named.filter((r) => r.count !== 1),
-          { label: `+${singles.length} kategori`, count: singles.length, group: singles },
-        ];
   if (others.length > 0) {
     categories.push({
       label: OTHER_CATEGORY_LABEL,

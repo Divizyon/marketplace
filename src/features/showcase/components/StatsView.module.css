@@ -51,6 +51,15 @@
   flex: 1 1 auto;
   justify-content: space-between;
 }
+/* Uzun liste kartı uzatmaz: yanındaki sütunun boyunu doldurur, fazlası kartın içinde kayar. */
+.pair > .card > .bars_scroll {
+  flex: 1 1 320px;
+  min-height: 0;
+  padding-right: var(--space-3);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-text-muted) transparent;
+}
 
 .card_title {
   font-size: var(--text-h3);
@@ -280,30 +289,6 @@ a.bar_link:active {
   a.bar_link:hover .bar_label {
     color: var(--color-accent-text);
   }
-}
-
-.bar_summary {
-  cursor: pointer;
-  list-style: none;
-}
-.bar_summary::-webkit-details-marker {
-  display: none;
-}
-.bar_summary:active {
-  transform: scale(0.98);
-}
-.bar_chevron {
-  display: inline-block;
-  margin-left: var(--space-1);
-  vertical-align: -2px;
-  transition: transform var(--duration-base) var(--ease);
-}
-.bar_group[open] .bar_chevron {
-  transform: rotate(180deg);
-}
-.bars_nested {
-  margin-top: var(--space-3);
-  padding-left: var(--space-4);
 }
 
 .bar_label {

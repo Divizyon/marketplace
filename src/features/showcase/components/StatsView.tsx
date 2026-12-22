@@ -1,9 +1,7 @@
 import {
-  ChevronDown,
   CircleHelp,
   CirclePause,
   FlaskConical,
-  Layers,
   Presentation,
   Rocket,
   type LucideIcon,
@@ -31,9 +29,9 @@ const MATURITY_ICONS: Record<string, LucideIcon> = {
 /** Çubuk satırının başındaki küçük ikon: kategori/birim kategori ikonuyla, olgunluk kendi ikonuyla. */
 type Glyph = "category" | "maturity";
 
-function RowGlyph({ glyph, label, group }: { glyph: Glyph; label: string; group?: boolean }) {
-  const icon = group ? Layers : glyph === "maturity" ? MATURITY_ICONS[label] : undefined;
-  if (!icon) return glyph === "category" && !group ? <CategoryGlyph label={label} /> : null;
+function RowGlyph({ glyph, label }: { glyph: Glyph; label: string }) {
+  const icon = glyph === "maturity" ? MATURITY_ICONS[label] : undefined;
+  if (!icon) return glyph === "category" ? <CategoryGlyph label={label} /> : null;
   const Icon = icon;
   return (
     <span aria-hidden data-tone={toneOf(label)} className={`${tone.tone} ${tone.glyph}`}>
@@ -181,47 +179,32 @@ function BarRow({
   );
 }
 
-/** Yatay çubuk listesi: ad, çubuk, sayı. `group` içeren satır açılır ("+6 kategori"). */
+/** Yatay çubuk listesi: ad, çubuk, sayı. `scroll`: uzun liste kartın içinde kayar. */
 function BarList({
   caption,
   head,
   rows,
   glyph,
+  scroll,
 }: {
   caption: string;
   head: [string, string];
   rows: readonly StatRow[];
   glyph?: Glyph;
+  scroll?: boolean;
 }) {
-  const max = Math.max(1, ...rows.flatMap((r) => r.group ?? [r]).map((r) => r.count));
+  const max = Math.max(1, ...rows.map((r) => r.count));
   return (
     <>
-      <DataTable caption={caption} head={head} rows={rows.flatMap((r) => r.group ?? [r])} />
-      <ul className={styles.bars} aria-hidden>
+      <DataTable caption={caption} head={head} rows={rows} />
+      <ul
+        className={scroll ? `${styles.bars} ${styles.bars_scroll}` : styles.bars}
+        tabIndex={scroll ? -1 : undefined}
+        aria-hidden
+      >
         {rows.map((row, index) => (
           <li key={row.href ?? row.label}>
-            {row.group ? (
-              <details className={styles.bar_group}>
-                <summary className={`${styles.bar_row} ${styles.bar_summary}`} tabIndex={-1}>
-                  <span className={styles.bar_label}>
-                    {glyph ? <RowGlyph glyph={glyph} label={row.label} group /> : null}
-                    <span className={styles.bar_name}>{row.label}</span>
-                    <ChevronDown className={styles.bar_chevron} size={14} aria-hidden />
-                  </span>
-                  <span className={styles.bar_track} />
-                  <span className={styles.bar_value}>{row.count}</span>
-                </summary>
-                <ul className={`${styles.bars} ${styles.bars_nested}`}>
-                  {row.group.map((child, i) => (
-                    <li key={child.href ?? child.label}>
-                      <BarRow row={child} index={i} max={max} glyph={glyph} />
-                    </li>
-                  ))}
-                </ul>
-              </details>
-            ) : (
-              <BarRow row={row} index={index} max={max} glyph={glyph} />
-            )}
+            <BarRow row={row} index={index} max={max} glyph={glyph} />
           </li>
         ))}
       </ul>
@@ -388,6 +371,7 @@ export function StatsView({
             caption="Kategoriye göre ürün sayısı"
             head={["Kategori", "Ürün"]}
             rows={stats.categories}
+            scroll
             glyph="category"
           />
         </section>
