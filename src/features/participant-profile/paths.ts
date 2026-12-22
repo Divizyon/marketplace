@@ -7,3 +7,6 @@ export const PROFILE_SETTINGS_PATH = "/profile/settings";
  * da verilir.
  */
 export { participantProfilePath } from "@/shared/participant-profile/paths";
+
+/** Program Ekibi üyesinin kendi profil sayfası; yalnız kendisi görür. */
+export const PROGRAM_PROFILE_PATH = "/profile/program";
