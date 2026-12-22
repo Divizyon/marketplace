@@ -10,6 +10,16 @@ import { team_href } from "../team/links";
 import styles from "./TopTeams.module.css";
 
 /**
+ * Ürün satırı. Ürünün adını taşıyan ekipte ("Kara Masal Ekibi" · "Kara Masal") aynı ad ikinci kez
+ * yazılmaz, yalnız ürün sayısı kalır.
+ */
+function productsLine({ name, products, top }: TopTeam) {
+  const [team, product] = [name, top.name].map((s) => s.trim().toLocaleLowerCase("tr"));
+  if (team.startsWith(product) || product.startsWith(team)) return `${products} ürün`;
+  return products > 1 ? `${top.name} ve ${products - 1} ürün daha` : top.name;
+}
+
+/**
  * "En çok bakılan ekipler" (DESIGN.md · Top listeler): ekip profil kartları. Kapak, ekibin en çok
  * ziyaret edilen ürünündendir; birinci ekibin kartı iki sütun kaplar. Kart ekip sayfasını açar.
  */
@@ -50,10 +60,7 @@ export function TopTeams({
                   {index + 1}
                 </span>
                 <span className={styles.name}>{team.name}</span>
-                <span className={styles.products}>
-                  {team.top.name}
-                  {team.products > 1 ? ` ve ${team.products - 1} ürün daha` : ""}
-                </span>
+                <span className={styles.products}>{productsLine(team)}</span>
                 <span className={styles.views}>
                   <Eye size={14} strokeWidth={2.4} aria-hidden />
                   {views} ziyaret
