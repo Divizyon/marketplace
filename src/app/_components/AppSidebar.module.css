@@ -90,12 +90,17 @@
   :root[data-sidebar="collapsed"] .lockup {
     display: none;
   }
-  :root[data-sidebar="collapsed"] .account {
+  :root[data-sidebar="collapsed"] .actions {
     flex-direction: column;
-    gap: var(--space-2);
   }
-  :root[data-sidebar="collapsed"] .account > :last-child {
+  /* Yalnız artı ikonu; adı `aria-label`dan okunur. */
+  :root[data-sidebar="collapsed"] .add_product {
     flex: none;
+    width: 44px;
+    padding: 0;
+  }
+  :root[data-sidebar="collapsed"] .add_product span {
+    display: none;
   }
 }
 .lockup:active {
@@ -212,21 +217,15 @@
   scrollbar-width: none;
 }
 
-/* En alt satır: solda tema düğmesi, sağda hesap (Giriş yap ya da Hesabım menüsü). */
-.account {
+/* En alt satır: solda tema düğmesi, sağda "Ürün ekle" (yalnız katılımcı). */
+.actions {
   display: flex;
   align-items: center;
   gap: var(--space-2);
 }
-.account > :last-child:not(:first-child) {
+.add_product {
   flex: 1;
   min-width: 0;
-}
-
-.account_skeleton {
-  border-radius: var(--radius-sm);
-  background: var(--color-fill);
-  height: 44px;
 }
 
 .bottom {

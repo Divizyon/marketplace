@@ -26,9 +26,9 @@ afterEach(() => {
 });
 
 describe("Giriş yapıldığı hissedilir (geri bildirim 12)", () => {
-  it("hesap düğmesinde ad ve robot avatar görünür (T-197)", () => {
+  it("hesap düğmesinde yalnız ilk ad ve robot avatar görünür (T-197, T-204)", () => {
     render(<ProfileMenu {...base} name="Ayşe Kaya" welcome={false} />);
-    expect(screen.getByText("Ayşe Kaya")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Ayşe" })).toBeInTheDocument();
     expect(robot()).toBeInTheDocument();
   });
 
@@ -45,6 +45,14 @@ describe("Giriş yapıldığı hissedilir (geri bildirim 12)", () => {
     render(<ProfileMenu {...base} name={null} welcome={false} />);
     expect(screen.getByText("Hesabım")).toBeInTheDocument();
     expect(robot()).toBeInTheDocument();
+  });
+
+  it("tam ad ve e-posta düğmede değil, açılan menüdedir (T-204)", () => {
+    render(<ProfileMenu {...base} name="Ayşe Kaya" welcome={false} />);
+    expect(screen.queryByText(base.email)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Ayşe" }));
+    expect(screen.getByText("Ayşe Kaya")).toBeInTheDocument();
+    expect(screen.getByText(base.email)).toBeInTheDocument();
   });
 
   it("girişten sonra bir kez Hoş geldin der ve karşılama çerezini siler", () => {

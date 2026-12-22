@@ -1,12 +1,11 @@
 "use client";
 
-import { ChevronsUpDown, LayoutDashboard, Package, UserRound, UserRoundCog } from "lucide-react";
+import { ChevronDown, LayoutDashboard, Package, UserRound, UserRoundCog } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
-import { useEffect, useId, useSyncExternalStore } from "react";
+import { useEffect, useId } from "react";
 import { MemberAvatar } from "@/shared/participant-profile/MemberPreview";
 import { buttonClass } from "@/shared/ui/Button";
-import { readSidebarCollapsed, subscribeSidebarCollapsed } from "@/shared/ui/sidebar";
 import { ThemeCycle } from "@/shared/ui/ThemeSwitcher";
 import { useDisclosure } from "@/shared/ui/useDisclosure";
 import { firstNameOf, WELCOME_COOKIE } from "../account";
@@ -43,8 +42,8 @@ function greeting(name: string | null, welcome: boolean): string {
 }
 
 /**
- * Hesap bağlantıları, tema ve çıkış: kenar çubuğu menüsü ve mobil "Hesap" sayfası paylaşır.
- * Kenar çubuğunda tema seçici zaten açıkta durduğu için menüde gösterilmez (`theme={false}`).
+ * Hesap bağlantıları, tema ve çıkış: üst çubuk menüsü ve mobil "Hesap" sayfası paylaşır.
+ * Masaüstünde tema seçici kenar çubuğunda açıkta durduğu için menüde gösterilmez (`theme={false}`).
  */
 export function AccountLinks({
   email,
@@ -121,21 +120,15 @@ export function AccountLinks({
 }
 
 /**
- * Kenar çubuğunun altındaki hesap düğmesi: fotoğraf ya da robot, ad (girişten sonra bir kez
- * "Hoş geldin, Ad") ve e-posta. Menü düğmenin üstünde, düğmeden büyüyerek açılır
- * (`transform-origin` alt kenar). Açılır panel davranışı `useDisclosure`'dan gelir.
+ * Üst çubuğun sağındaki hesap düğmesi: fotoğraf ya da robot, ilk ad (girişten sonra bir kez
+ * "Hoş geldin, Ad") ve aşağı ok; tam ad ve e-posta menüdedir. Menü düğmenin altında, sağa hizalı,
+ * düğmeden büyüyerek açılır (`transform-origin` sağ üst). Açılır panel davranışı `useDisclosure`'dan gelir.
  */
 export function ProfileMenu(props: Props) {
-  const { email, name, user_id, photo_url, welcome } = props;
+  const { name, user_id, photo_url, welcome } = props;
   const { open, close, rootRef, buttonProps, panelProps } = useDisclosure();
-  const collapsed = useSyncExternalStore(
-    subscribeSidebarCollapsed,
-    readSidebarCollapsed,
-    () => false,
-  );
   useClearWelcome(welcome);
   const reduce = false as boolean;
-  const triggerLabel = greeting(name, welcome);
 
   return (
     <div ref={rootRef} className={styles.root}>
@@ -144,7 +137,7 @@ export function ProfileMenu(props: Props) {
           <motion.div
             id={panelProps.id}
             className={styles.panel}
-            initial={{ opacity: 0, scale: reduce ? 1 : 0.96, y: reduce ? 0 : 6 }}
+            initial={{ opacity: 0, scale: reduce ? 1 : 0.96, y: reduce ? 0 : -6 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: reduce ? 1 : 0.98, transition: { duration: 0.12 } }}
             transition={{ type: "spring", bounce: 0, duration: 0.24 }}
@@ -153,20 +146,12 @@ export function ProfileMenu(props: Props) {
           </motion.div>
         ) : null}
       </AnimatePresence>
-      <button
-        {...buttonProps}
-        className={styles.trigger}
-        aria-label={collapsed ? triggerLabel : undefined}
-        title={collapsed ? triggerLabel : undefined}
-      >
+      <button {...buttonProps} className={styles.trigger}>
         <MemberAvatar src={photo_url} user_id={user_id} className={styles.avatar} />
-        <span className={styles.trigger_text}>
-          <span className={styles.trigger_label} data-welcome={welcome || undefined}>
-            {greeting(name, welcome)}
-          </span>
-          <span className={styles.trigger_email}>{email}</span>
+        <span className={styles.trigger_label} data-welcome={welcome || undefined}>
+          {greeting(firstNameOf(name), welcome)}
         </span>
-        <ChevronsUpDown size={16} aria-hidden className={styles.trigger_icon} />
+        <ChevronDown size={16} aria-hidden className={styles.trigger_icon} />
       </button>
     </div>
   );

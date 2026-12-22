@@ -1,9 +1,7 @@
 "use client";
 
-import { ChevronLeft, Plus } from "lucide-react";
-import Link from "next/link";
+import { ChevronLeft } from "lucide-react";
 import { useSyncExternalStore } from "react";
-import { buttonClass } from "@/shared/ui/Button";
 import {
   readSidebarCollapsed,
   setSidebarCollapsed,
@@ -37,15 +35,5 @@ export function SidebarToggle() {
         <ChevronLeft size={20} strokeWidth={2} aria-hidden />
       </span>
     </button>
-  );
-}
-
-/** Üst çubuğun sağındaki "Ürün ekle" bağlantısı (oturum açmış kişi; Program Ekibi hariç). */
-export function AddProductButton() {
-  return (
-    <Link href="/products/new" className={buttonClass({ variant: "primary" })}>
-      <Plus size={18} strokeWidth={2.5} aria-hidden />
-      Ürün ekle
-    </Link>
   );
 }

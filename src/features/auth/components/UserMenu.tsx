@@ -13,7 +13,7 @@ import { AccountLinks, ProfileMenu } from "./ProfileMenu";
 import styles from "./ProfileMenu.module.css";
 
 /** Üst çubuğun sağındaki "Giriş yap" (ziyaretçi). */
-export function GuestLoginLink() {
+function GuestLoginLink() {
   return (
     <Link
       href="/login"
@@ -27,15 +27,15 @@ export function GuestLoginLink() {
 }
 
 /**
- * Hesap bölümü: oturum yoksa mobil sayfada "Giriş yap" (kenar çubuğunda giriş düğmesi en üsttedir), varsa hesap menüsü. `variant="sidebar"` kenar çubuğunun
- * altındaki açılır menüdür; `variant="sheet"` mobil "Hesap" sayfasının içeriğidir.
+ * Hesap bölümü: oturum yoksa "Giriş yap", varsa hesap menüsü. `variant="topbar"` masaüstü üst
+ * çubuğunun sağındaki açılır menüdür; `variant="sheet"` mobil "Hesap" sayfasının içeriğidir.
  * Oturum okuduğu için <Suspense> içinde kullanılır.
  */
 export async function UserMenu({
-  variant = "sidebar",
+  variant = "topbar",
   hasPublicProfile,
 }: {
-  variant?: "sidebar" | "sheet";
+  variant?: "topbar" | "sheet";
   /**
    * Profil sayfası açık mı (T-150). Koşul `participant-profile`'dadır; feature'lar birbirinden
    * import etmediği için app katmanı verir.
@@ -60,7 +60,9 @@ export async function UserMenu({
           <ThemeCycle />
         </div>
       </div>
-    ) : null;
+    ) : (
+      <GuestLoginLink />
+    );
   }
 
   const [showProgramPanel, { name, photo_url }, jar, profileOpen] = await Promise.all([
