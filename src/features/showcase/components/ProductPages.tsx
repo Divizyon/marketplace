@@ -84,6 +84,11 @@ export function ProductPages({ title, head, count, children }: Props) {
     };
     const move = (event: PointerEvent) => {
       if (!drag) return;
+      // Düğme liste dışında bırakıldıysa pointerup buraya gelmez.
+      if (!(event.buttons & 1)) {
+        drag = null;
+        return;
+      }
       const dx = event.clientX - drag.x;
       if (!drag.moved) {
         if (Math.abs(dx) < DRAG_THRESHOLD) return;
