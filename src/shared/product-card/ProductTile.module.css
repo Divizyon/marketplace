@@ -95,6 +95,11 @@ img.media[data-loaded="true"] {
   min-width: 0;
 }
 
+/* Logosuz ürün: ikon yok, yazı kapaktan ayrılsın. */
+.frame + .text {
+  padding-top: var(--space-5);
+}
+
 .category {
   color: var(--color-accent-text);
   font-size: var(--text-caption);

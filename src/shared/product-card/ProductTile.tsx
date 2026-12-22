@@ -16,8 +16,8 @@ export type ProductTileData = {
 };
 
 /**
- * Büyük ürün kartı (DESIGN.md · Büyük kart): kapak görseli, kapağın alt kenarına binen ikon,
- * kategori, ad, özet; alt satırda olgunluk rozeti ve "İncele". Vitrinin ilk sayfasında listenin başındaki ürünler bu kartla açılır. Kartın tamamı tek
+ * Büyük ürün kartı (DESIGN.md · Büyük kart): kapak görseli, logosu varsa kapağın alt kenarına binen
+ * ikon, kategori, ad, özet; alt satırda olgunluk rozeti ve "İncele". Vitrinin ilk sayfasında listenin başındaki ürünler bu kartla açılır. Kartın tamamı tek
  * bağlantıdır; ikon ürün sayfasındaki ikona dönüşür (`morph={false}`: aynı ürün sayfada başka yerde
  * de varsa geçiş adı yalnız birinde olabilir).
  */
@@ -29,7 +29,7 @@ export function ProductTile({
 }: {
   product: ProductTileData;
   coverUrl?: string | null;
-  /** İkon (T-156): ürün logosu. Verilmezse ya da `null` ise ikon kapaktan çizilir. */
+  /** İkon (T-156): ürün logosu. Yoksa ya da kapağın kendisiyse ikon çizilmez. */
   iconUrl?: string | null;
   morph?: boolean;
 }) {
@@ -57,14 +57,16 @@ export function ProductTile({
           placeholder
         )}
       </span>
-      <span className={styles.icon}>
-        <AppIcon
-          name={product.name}
-          coverUrl={iconUrl ?? coverUrl}
-          size="md"
-          transitionName={morph ? `icon-${product.slug}` : undefined}
-        />
-      </span>
+      {iconUrl && iconUrl !== coverUrl ? (
+        <span className={styles.icon}>
+          <AppIcon
+            name={product.name}
+            coverUrl={iconUrl}
+            size="md"
+            transitionName={morph ? `icon-${product.slug}` : undefined}
+          />
+        </span>
+      ) : null}
       <span className={styles.text}>
         {product.category ? <span className={styles.category}>{product.category}</span> : null}
         <span className={styles.name}>{product.name}</span>
