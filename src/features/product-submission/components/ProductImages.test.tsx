@@ -505,3 +505,26 @@ describe("ProductImages · yarıda kalan yükleme (AC-1.6.1-06)", () => {
     expect(await warning("yarim.png")).toBeInTheDocument();
   });
 });
+
+describe("ProductImages · logo (T-156)", () => {
+  it("logo isteğe bağlıdır: seçilince kare kırpma alanı açılır, alan seçilmeden yüklenmez", async () => {
+    setup([
+      { id: "c", kind: "cover", position: 0, url: "https://imza.test/c" },
+      galleryImage(1),
+      galleryImage(2),
+    ]);
+    expect(screen.queryByRole("status")).toBeNull();
+    await userEvent.upload(screen.getByLabelText("Logo seç"), png("logo.png"));
+    expect(screen.getByTestId("logo-cropper")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Logoyu yükle" })).toBeDisabled();
+  });
+
+  it("logo varsa yenisini seçtirmez, tek tıkla silinir", async () => {
+    setup([{ id: "l", kind: "logo", position: 0, url: "https://imza.test/l" }]);
+    expect(screen.getByRole("img", { name: "Logo" }).className).toMatch(/logo/);
+    expect(screen.queryByLabelText("Logo seç")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Logoyu sil" }));
+    expect(deleteImage).toHaveBeenCalledWith(ID, "l");
+    expect(screen.getByLabelText("Logo seç")).toBeInTheDocument();
+  });
+});

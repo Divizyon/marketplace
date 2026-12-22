@@ -414,13 +414,15 @@ async function read_covers_cached(
   const { data, error } = await supabase
     .schema("marketplace")
     .from("public_product_images")
-    .select("product_id, storage_key")
-    .eq("kind", "cover")
+    .select("product_id, storage_key, kind")
+    .in("kind", ["cover", "logo"])
     .in("product_id", sorted_ids);
   if (error) console.error("[collection] public_product_images:", error.code, error.message);
   const keys = new Map<string, string>();
-  for (const { product_id, storage_key } of data ?? []) {
-    if (product_id && storage_key) keys.set(product_id, storage_key);
+  // Kartta yalnız ikon var: logo varsa logo, yoksa kapak (T-156).
+  for (const { product_id, storage_key, kind } of data ?? []) {
+    if (!product_id || !storage_key) continue;
+    if (kind === "logo" || !keys.has(product_id)) keys.set(product_id, storage_key);
   }
   const urls = await signStorageKeys(supabase, [...keys.values()]);
   return [...keys].map(([id, key]) => [id, urls.get(key) ?? null]);

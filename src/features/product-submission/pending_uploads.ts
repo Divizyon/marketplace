@@ -35,7 +35,7 @@ export function read_pending_uploads(product_id: string): PendingUpload[] {
       try {
         const entry = JSON.parse(storage.getItem(key) ?? "") as Partial<PendingUpload> | null;
         if (
-          (entry?.kind === "cover" || entry?.kind === "gallery") &&
+          (entry?.kind === "cover" || entry?.kind === "gallery" || entry?.kind === "logo") &&
           typeof entry.id === "string" &&
           key === `${prefix(product_id)}${entry.id}` &&
           typeof entry.file_name === "string" &&

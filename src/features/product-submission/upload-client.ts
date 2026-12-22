@@ -44,7 +44,7 @@ export function uploadImage({
   if (uploadId) form_data.append(IMAGE_UPLOAD_FIELDS.uploadId, uploadId);
   form_data.append(IMAGE_UPLOAD_FIELDS.kind, kind);
   form_data.append(IMAGE_UPLOAD_FIELDS.file, file);
-  if (kind === "cover" && crop) appendCrop(form_data, crop);
+  if (kind !== "gallery" && crop) appendCrop(form_data, crop);
   if (revisionUpdatedAt !== undefined) {
     form_data.append(IMAGE_UPLOAD_FIELDS.revisionUpdatedAt, revisionUpdatedAt ?? "");
   }

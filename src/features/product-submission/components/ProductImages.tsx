@@ -1,6 +1,7 @@
 "use client";
 
 import { ImagePlus } from "lucide-react";
+import { ImageCropSelector } from "@/shared/images/ImageCropSelector";
 import { useCallback, useEffect, useRef, useState, useTransition, type ChangeEvent } from "react";
 import { Button } from "@/shared/ui/Button";
 import form from "@/shared/ui/form.module.css";
@@ -13,11 +14,15 @@ import {
   checkCoverCrop,
   checkFileBeforeUpload,
   checkImagesComplete,
+  checkLogoCrop,
   COVER_MIN_SIZE,
   formatMegabytes,
   GALLERY_LIMITS,
   IMAGE_MESSAGES,
   isLargeEnoughForCover,
+  isLargeEnoughForLogo,
+  LOGO_CROP_RULE,
+  LOGO_MIN_SIZE,
   MAX_IMAGE_BYTES,
   moveItem,
 } from "../image-rules";
@@ -51,7 +56,7 @@ type UploadItem = {
 type CoverDraft = { file: File; url: string; area: CropArea | null; image: ImageSize | null };
 
 const ACCEPT = ACCEPTED_IMAGE_TYPES.join(",");
-const KIND_LABEL: Record<ImageKind, string> = { cover: "Kapak", gallery: "Galeri" };
+const KIND_LABEL: Record<ImageKind, string> = { cover: "Kapak", gallery: "Galeri", logo: "Logo" };
 
 /**
  * Kapak ve galeri görseli yükleme (US-1.2.1 · AC-1.2.1-01…04). Taslak ve Yayından Kaldırıldı ürünün
@@ -108,6 +113,7 @@ export function ProductImages({
   const [items, setItemsState] = useState<UploadItem[]>([]);
   const [rejected, setRejected] = useState<string[]>([]);
   const [coverDraft, setCoverDraft] = useState<CoverDraft | null>(null);
+  const [logoDraft, setLogoDraft] = useState<CoverDraft | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [managing, startManaging] = useTransition();
   // Önceki oturumda yarıda kalmış yüklemeler (AC-1.6.1-06); localStorage açılıştan sonra okunur.
@@ -138,6 +144,7 @@ export function ProductImages({
   const runningRef = useRef(false);
   const currentRef = useRef<UploadHandle | null>(null);
   const draftUrlRef = useRef<string | null>(null);
+  const logoUrlRef = useRef<string | null>(null);
   const unmountedRef = useRef(false);
   // Sıra kaydedilirken yeni yükleme başlatılmaz (PR #49 inceleme yorumu, 7 Ara): seçilen ya da
   // tekrar denenen dosyalar kuyrukta bekler, sıra kaydı bitince kuyruk devam eder.
@@ -152,6 +159,7 @@ export function ProductImages({
       unmountedRef.current = true;
       currentRef.current?.abort();
       if (draftUrlRef.current) URL.revokeObjectURL(draftUrlRef.current);
+      if (logoUrlRef.current) URL.revokeObjectURL(logoUrlRef.current);
     };
   }, []);
 
@@ -223,7 +231,7 @@ export function ProductImages({
     dismiss_interrupted(
       (entry) =>
         entry.kind === kind &&
-        (kind === "cover" || files.some(({ file }) => file.name === entry.file_name)),
+        (kind !== "gallery" || files.some(({ file }) => file.name === entry.file_name)),
     );
     setItems((current) => [
       ...current,
@@ -253,6 +261,8 @@ export function ProductImages({
   const cover = images.find((i) => i.kind === "cover") ?? null;
   const gallery = images.filter((i) => i.kind === "gallery");
   const coverPending = items.some((i) => i.kind === "cover");
+  const logo = images.find((i) => i.kind === "logo") ?? null;
+  const logoPending = items.some((i) => i.kind === "logo");
   const galleryPending = items.filter((i) => i.kind === "gallery").length;
   const galleryRoom = GALLERY_LIMITS.max - gallery.length - galleryPending;
   const uploading = items.some((i) => i.state.status !== "failed");
@@ -351,6 +361,42 @@ export function ProductImages({
     closeCoverDraft();
   }
 
+  function onLogoFile(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    const error = checkFileBeforeUpload(file);
+    if (error) {
+      setRejected([`${file.name}: ${error}`]);
+      return;
+    }
+    setRejected([]);
+    closeLogoDraft();
+    const url = URL.createObjectURL(file);
+    logoUrlRef.current = url;
+    setLogoDraft({ file, url, area: null, image: null });
+  }
+
+  function closeLogoDraft() {
+    if (logoUrlRef.current) URL.revokeObjectURL(logoUrlRef.current);
+    logoUrlRef.current = null;
+    setLogoDraft(null);
+  }
+
+  function uploadLogo() {
+    if (!logoDraft?.area) return;
+    enqueue("logo", [{ file: logoDraft.file, crop: logoDraft.area }]);
+    closeLogoDraft();
+  }
+
+  const logoDraftError = logoDraft?.image
+    ? isLargeEnoughForLogo(logoDraft.image)
+      ? logoDraft.area
+        ? checkLogoCrop(logoDraft.area, logoDraft.image)
+        : null
+      : IMAGE_MESSAGES.logoTooSmall
+    : null;
+
   const coverDraftError = coverDraft?.image
     ? isLargeEnoughForCover(coverDraft.image)
       ? coverDraft.area
@@ -359,7 +405,9 @@ export function ProductImages({
       : IMAGE_MESSAGES.coverTooSmall
     : null;
 
-  if (locked) return <LockedImages productId={productId} cover={cover} gallery={gallery} />;
+  if (locked) {
+    return <LockedImages productId={productId} cover={cover} gallery={gallery} logo={logo} />;
+  }
 
   return (
     <section className={styles.section} aria-labelledby="product-images-title">
@@ -450,6 +498,67 @@ export function ProductImages({
         )}
         <InterruptedUploads
           entries={interrupted.filter((e) => e.kind === "cover")}
+          onDismiss={(id) => dismiss_interrupted((e) => e.id === id)}
+        />
+      </div>
+
+      <div className={layout.stack_tight}>
+        <h3>Logo (isteğe bağlı)</h3>
+        <p className={form.help}>
+          Ürün ikonunda kapağın yerine görünür; yüklemezseniz kapak kullanılır. Kare ve en az{" "}
+          {LOGO_MIN_SIZE.width}×{LOGO_MIN_SIZE.height} piksel olmalı.
+        </p>
+        {logo ? (
+          <>
+            <Thumbnail productId={productId} image={logo} alt="Logo" />
+            <div className={form.actions}>
+              <Button
+                variant="secondary"
+                onClick={() => removeImage(logo)}
+                disabled={removeDisabled}
+              >
+                Logoyu sil
+              </Button>
+              <span className={form.help}>
+                Logoyu değiştirmek için önce silin, sonra yenisini yükleyin.
+              </span>
+            </div>
+          </>
+        ) : logoDraft ? (
+          <div className={layout.stack_tight}>
+            <ImageCropSelector
+              src={logoDraft.url}
+              rule={LOGO_CROP_RULE}
+              help="Alanı sürükleyerek logoda görünecek kare bölümü seçin."
+              test_id="logo-cropper"
+              onChange={(area, image) =>
+                setLogoDraft((draft) => (draft ? { ...draft, area, image } : draft))
+              }
+            />
+            {logoDraftError ? (
+              <p role="alert" className={form.error}>
+                <WarningIcon size={16} />
+                <span>{logoDraftError}</span>
+              </p>
+            ) : null}
+            <div className={form.actions}>
+              <Button
+                variant="secondary"
+                onClick={uploadLogo}
+                disabled={!logoDraft.area || logoDraftError !== null}
+              >
+                Logoyu yükle
+              </Button>
+              <Button variant="text" onClick={closeLogoDraft}>
+                Vazgeç
+              </Button>
+            </div>
+          </div>
+        ) : logoPending ? null : (
+          <FilePicker id="logo-file" label="Logo seç" onChange={onLogoFile} />
+        )}
+        <InterruptedUploads
+          entries={interrupted.filter((e) => e.kind === "logo")}
           onDismiss={(id) => dismiss_interrupted((e) => e.id === id)}
         />
       </div>
@@ -579,10 +688,12 @@ function LockedImages({
   productId,
   cover,
   gallery,
+  logo,
 }: {
   productId: string;
   cover: ProductImageView | null;
   gallery: ProductImageView[];
+  logo: ProductImageView | null;
 }) {
   return (
     <section className={styles.section} aria-labelledby="product-images-title">
@@ -605,6 +716,12 @@ function LockedImages({
       ) : (
         <p className={layout.muted}>Galeri görseli yok.</p>
       )}
+      {logo ? (
+        <>
+          <h3>Logo</h3>
+          <Thumbnail productId={productId} image={logo} alt="Logo" />
+        </>
+      ) : null}
     </section>
   );
 }
@@ -658,7 +775,7 @@ function Thumbnail({
   image: ProductImageView;
   alt: string;
 }) {
-  const shape = image.kind === "cover" ? styles.cover : "";
+  const shape = image.kind === "cover" ? styles.cover : image.kind === "logo" ? styles.logo : "";
   const [preview, setPreview] = useState<{ original: string | null; url: string }>();
   const [failedUrl, setFailedUrl] = useState<string>();
   const [refreshing, setRefreshing] = useState(false);

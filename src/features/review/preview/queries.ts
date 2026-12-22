@@ -45,12 +45,14 @@ const PRODUCT_COLUMNS =
 
 const REVISION_COLUMNS = "id, status, submitted_at, updated_at, changes" as const;
 
-/** Ürün düzenleme sayfasıyla aynı sıra: kapak önce, sonra galeri `position` sırasıyla. */
+/** Ürün düzenleme sayfasıyla aynı sıra: kapak önce, sonra galeri `position` sırasıyla, logo en sonda. */
+const KIND_ORDER: Record<string, number> = { cover: 0, gallery: 1, logo: 2 };
+
 function byKindThenPosition(
   a: { kind: string; position: number },
   b: { kind: string; position: number },
 ): number {
-  if (a.kind !== b.kind) return a.kind === "cover" ? -1 : 1;
+  if (a.kind !== b.kind) return (KIND_ORDER[a.kind] ?? 3) - (KIND_ORDER[b.kind] ?? 3);
   return a.position - b.position;
 }
 
@@ -193,7 +195,9 @@ export async function getReviewPreview(productId: string): Promise<Result<Review
   // sürümü) tutar; bekleyen güncelleme product_revisions.changes içindedir.
   const published: RevisionValues = {
     images: row.product_images.flatMap(({ kind, position, storage_key }): RevisionImage[] =>
-      kind === "cover" || kind === "gallery" ? [{ kind, position, storage_key }] : [],
+      kind === "cover" || kind === "gallery" || kind === "logo"
+        ? [{ kind, position, storage_key }]
+        : [],
     ),
     name: row.name,
     summary: row.summary,

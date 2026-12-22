@@ -92,7 +92,11 @@ export function LiveSelectionView({ view, reconnecting }: Props) {
                 className={styles.item}
                 style={{ "--i": Math.min(index, 8) } as CSSProperties}
               >
-                <AppIcon name={product.name} coverUrl={product.cover_url} size="sm" />
+                <AppIcon
+                  name={product.name}
+                  coverUrl={product.icon_url ?? product.cover_url}
+                  size="sm"
+                />
                 <div className={styles.item_text}>
                   <p className={styles.name}>{product.name}</p>
                   {product.team_name ? <p className={styles.team}>{product.team_name}</p> : null}

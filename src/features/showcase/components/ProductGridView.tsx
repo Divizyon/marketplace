@@ -42,6 +42,8 @@ type Props = {
    * kart nötr yer tutucu çizer. Verilmezse kartlarda kapak alanı yoktur.
    */
   covers?: ReadonlyMap<string, string | null>;
+  /** İkonlar (T-156): logo varsa logo, yoksa kapak. Verilmezse ikon kapaktan çizilir. */
+  icons?: ReadonlyMap<string, string | null>;
   /** Aramasız, filtresiz ilk sayfa: ilk üç ürün büyük kartla açılır (DESIGN.md · Vitrin kartı). */
   featured?: boolean;
   /** Kategori kodu → görünen ad; satırlar olgunluğa göre küçük bölümlerde, sade (CategoryRows). */
@@ -62,6 +64,7 @@ export function ProductGridView({
   resetHref = "/",
   morph = true,
   covers,
+  icons,
   featured = false,
   categoryLabels = new Map(),
   views,
@@ -133,14 +136,19 @@ export function ProductGridView({
         <WheelStrip className={styles.tiles} aria-label="Öne çıkan ürünler">
           {tiles.map((product, index) => (
             <li key={product.id} style={{ "--i": index } as CSSProperties}>
-              <ProductTile product={product} coverUrl={cover(product.id)} morph={morph} />
+              <ProductTile
+                product={product}
+                coverUrl={cover(product.id)}
+                iconUrl={icons?.get(product.id)}
+                morph={morph}
+              />
             </li>
           ))}
         </WheelStrip>
       ) : null}
       <CategoryRows
         products={rows}
-        covers={covers}
+        covers={icons ?? covers}
         categoryLabels={categoryLabels}
         views={views}
         morph={morph}

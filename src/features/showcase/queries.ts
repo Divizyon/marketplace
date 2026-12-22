@@ -534,6 +534,7 @@ export async function getPublicCoverImage(productId: string): Promise<Result<Cov
  */
 async function readPublicCoverUrlsCached(
   ids: readonly string[],
+  kind: "cover" | "logo" = "cover",
 ): Promise<[string, string | null][]> {
   "use cache";
   cacheLife(SIGNED_CACHE_LIFE);
@@ -548,7 +549,7 @@ async function readPublicCoverUrlsCached(
     .schema("marketplace")
     .from("public_product_images")
     .select("product_id, storage_key")
-    .eq("kind", "cover")
+    .eq("kind", kind)
     .in("product_id", ids);
 
   if (error) {
@@ -562,12 +563,13 @@ async function readPublicCoverUrlsCached(
 
 export async function listPublicCoverUrls(
   productIds: readonly string[],
+  kind: "cover" | "logo" = "cover",
 ): Promise<Result<Map<string, string | null>>> {
   const ids = [...new Set(productIds)].sort();
   if (ids.length === 0) return ok(new Map());
 
   try {
-    const cached = new Map(await readPublicCoverUrlsCached(ids));
+    const cached = new Map(await readPublicCoverUrlsCached(ids, kind));
     const ordered = new Map<string, string | null>();
     for (const id of productIds) {
       ordered.set(id, cached.get(id) ?? null);
@@ -576,6 +578,30 @@ export async function listPublicCoverUrls(
   } catch {
     return fail("Kapak görselleri şu an yüklenemiyor.");
   }
+}
+
+/**
+ * Ürün logoları (T-156): `listPublicCoverUrls` ile aynı görünüm, durum kontrolü ve imza; yalnız
+ * `kind = 'logo'`. Logosu olmayan ürün `null` döner, çağıran ikonda kapağa düşer.
+ */
+export function listPublicLogoUrls(
+  productIds: readonly string[],
+): Promise<Result<Map<string, string | null>>> {
+  return listPublicCoverUrls(productIds, "logo");
+}
+
+/**
+ * Kart ve liste ikonları (T-156): logo varsa logo, yoksa verilen kapak. Logolar okunamazsa
+ * kapaklar aynen döner (ikon bugünkü gibi kapaktan çizilir).
+ */
+export async function withLogoIcons(
+  covers: ReadonlyMap<string, string | null>,
+): Promise<Map<string, string | null>> {
+  const logos = await listPublicLogoUrls([...covers.keys()]);
+  const icons = new Map(covers);
+  if (!logos.ok) return icons;
+  for (const [id, logo] of logos.data) if (logo) icons.set(id, logo);
+  return icons;
 }
 
 /** Ürün kimliği → kapağın `storage_key`'i (`public_product_images`, `kind = 'cover'`). */

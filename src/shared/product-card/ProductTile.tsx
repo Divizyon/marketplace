@@ -24,10 +24,13 @@ export type ProductTileData = {
 export function ProductTile({
   product,
   coverUrl,
+  iconUrl,
   morph = true,
 }: {
   product: ProductTileData;
   coverUrl?: string | null;
+  /** İkon (T-156): ürün logosu. Verilmezse ya da `null` ise ikon kapaktan çizilir. */
+  iconUrl?: string | null;
   morph?: boolean;
 }) {
   const placeholder = (
@@ -61,7 +64,7 @@ export function ProductTile({
       <span className={styles.footer}>
         <AppIcon
           name={product.name}
-          coverUrl={coverUrl}
+          coverUrl={iconUrl ?? coverUrl}
           size="sm"
           transitionName={morph ? `icon-${product.slug}` : undefined}
         />

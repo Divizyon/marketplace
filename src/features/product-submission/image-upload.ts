@@ -16,6 +16,7 @@ import {
   COVER_POSITION,
   GALLERY_LIMITS,
   IMAGE_MESSAGES,
+  LOGO_POSITION,
   MAX_IMAGE_BYTES,
   MAX_IMAGES_PER_PRODUCT,
 } from "./image-rules";
@@ -128,10 +129,17 @@ export async function uploadProductImage(
   if (kind === "cover" && existing.data.some((r) => r.kind === "cover")) {
     return failure(409, IMAGE_MESSAGES.coverExists);
   }
+  if (kind === "logo" && existing.data.some((r) => r.kind === "logo")) {
+    return failure(409, IMAGE_MESSAGES.logoExists);
+  }
   if (kind === "gallery" && gallery.length >= GALLERY_LIMITS.max) {
     return failure(409, IMAGE_MESSAGES.galleryFull);
   }
-  if (existing.data.length >= MAX_IMAGES_PER_PRODUCT) {
+  // Logo 9 görsel sınırına sayılmaz (T-156).
+  if (
+    kind !== "logo" &&
+    existing.data.filter((r) => r.kind !== "logo").length >= MAX_IMAGES_PER_PRODUCT
+  ) {
     return failure(409, IMAGE_MESSAGES.productFull);
   }
 
@@ -161,7 +169,9 @@ export async function uploadProductImage(
   const position =
     kind === "cover"
       ? COVER_POSITION
-      : Math.max(COVER_POSITION, ...gallery.map((r) => r.position)) + 1;
+      : kind === "logo"
+        ? LOGO_POSITION
+        : Math.max(COVER_POSITION, ...gallery.map((r) => r.position)) + 1;
   const inserted = await supabase
     .schema("marketplace")
     .from("product_images")
@@ -190,7 +200,7 @@ export async function uploadProductImage(
     }
     if (replay?.data) return savedProductImage(supabase, replay.data, 200);
     log("product_images.insert", inserted.error.message);
-    return insertFailure(inserted.error.code);
+    return insertFailure(inserted.error.code, kind);
   }
 
   return savedProductImage(supabase, inserted.data, 201);
@@ -358,12 +368,17 @@ async function readUpload(request: Request): Promise<ReadUpload> {
 }
 
 /** Veritabanı hata kodu → kullanıcı mesajı (eşzamanlı ikinci yükleme bu kısıtlara takılır). */
-function insertFailure(code: string | undefined): ImageUploadOutcome {
+function insertFailure(
+  code: string | undefined,
+  kind: ParsedImageUpload["kind"],
+): ImageUploadOutcome {
   switch (code) {
-    case "23505": // product_images_one_cover_idx: üründe tek kapak
-      return failure(409, IMAGE_MESSAGES.coverExists);
+    case "23505": // product_images_one_cover_idx / one_logo_idx: üründe tek kapak, tek logo
+      return failure(409, kind === "logo" ? IMAGE_MESSAGES.logoExists : IMAGE_MESSAGES.coverExists);
     case "23514": // product_images_limits tetikleyicisi: galeri en fazla 8
-      return failure(409, IMAGE_MESSAGES.galleryFull);
+      return kind === "gallery"
+        ? failure(409, IMAGE_MESSAGES.galleryFull)
+        : failure(500, MESSAGES.failed);
     case "42501": // RLS: ürün artık Taslak/Yayından Kaldırıldı değil
       return failure(409, MESSAGES.notUploadable);
     default:

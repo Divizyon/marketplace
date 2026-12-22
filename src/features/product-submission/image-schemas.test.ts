@@ -39,7 +39,7 @@ describe("parseImageUpload", () => {
   });
 
   it("bilinmeyen türü ve eksik/boş dosyayı reddeder", () => {
-    expect(parseImageUpload(form({ kind: "logo" })).ok).toBe(false);
+    expect(parseImageUpload(form({ kind: "icon", ...CROP })).ok).toBe(false);
     expect(parseImageUpload(form({ kind: "gallery" }, null)).ok).toBe(false);
     expect(parseImageUpload(form({ kind: "gallery" }, new File([], "bos.png"))).ok).toBe(false);
   });
@@ -83,5 +83,14 @@ describe("parseRevisionVersionField (T-008)", () => {
     );
     expect(parseRevisionVersionField(withVersion("dün"))).toBeUndefined();
     expect(parseRevisionVersionField(withVersion("1"))).toBeUndefined();
+  });
+});
+
+describe("parseImageUpload · logo (T-156)", () => {
+  it("logo kırpma alanını okur, alan yoksa reddeder", () => {
+    const result = parseImageUpload(form({ kind: "logo", ...CROP }));
+    expect(result.ok && result.data.kind).toBe("logo");
+    expect(result.ok && result.data.crop).toEqual({ x: 10, y: 20, width: 1280, height: 720 });
+    expect(parseImageUpload(form({ kind: "logo" })).ok).toBe(false);
   });
 });

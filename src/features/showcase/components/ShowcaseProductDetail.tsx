@@ -9,6 +9,7 @@ import {
   getPublicProductTeam,
   getPublicSprintName,
   listPublicCoverUrls,
+  listPublicLogoUrls,
   listPublicGallery,
   listPublicProductLinks,
   listPublicProductMembers,
@@ -87,6 +88,7 @@ export async function ShowcaseProductDetail({
     team,
     sprintName,
     covers,
+    logos,
     likeState,
     viewer,
     views,
@@ -100,6 +102,7 @@ export async function ShowcaseProductDetail({
     getPublicProductTeam(productId),
     getPublicSprintName(productId),
     listPublicCoverUrls([productId]),
+    listPublicLogoUrls([productId]),
     getLikeState(productId, signedIn),
     signedIn && !product.isArchived ? readViewer(productId) : NO_VIEWER,
     listProductViews([productId]),
@@ -113,12 +116,14 @@ export async function ShowcaseProductDetail({
   };
 
   const cover_url = covers.ok ? (covers.data.get(productId) ?? null) : null;
+  // İkon: logo varsa logo, yoksa kapak (T-156). Banner her zaman kapaktır.
+  const icon_url = (logos.ok ? logos.data.get(productId) : null) ?? cover_url;
 
   return (
     <div className={styles.page}>
       <Breadcrumb items={[{ label: "Vitrin", href: "/" }, { label: product.name }]} />
       <ProductDetail
-        icon_url={cover_url}
+        icon_url={icon_url}
         cover_url={cover_url}
         icon_transition_name={`icon-${slug}`}
         byline={

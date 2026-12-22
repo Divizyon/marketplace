@@ -1,5 +1,8 @@
-/** Görsel türü: `product_images.kind` (divizyon-veri · `product_images_kind_check`). */
-export type ImageKind = "cover" | "gallery";
+/**
+ * Görsel türü: `product_images.kind` (divizyon-veri · `product_images_kind_check`). Logo (T-156)
+ * isteğe bağlıdır; ikon olarak kapağın yerine geçer.
+ */
+export type ImageKind = "cover" | "gallery" | "logo";
 
 export type { CropArea, ImageSize } from "@/shared/images/types";
 

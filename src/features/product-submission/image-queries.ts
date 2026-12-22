@@ -80,7 +80,10 @@ export async function toRevisionImageViews(
   }));
 }
 
+/** Kapak, galeri, logo; bilinmeyen tür en sonda. */
+const KIND_ORDER: Record<string, number> = { cover: 0, gallery: 1, logo: 2 };
+
 function byKindThenPosition(a: ImageRow, b: ImageRow): number {
-  if (a.kind !== b.kind) return a.kind === "cover" ? -1 : 1;
+  if (a.kind !== b.kind) return (KIND_ORDER[a.kind] ?? 3) - (KIND_ORDER[b.kind] ?? 3);
   return a.position - b.position;
 }

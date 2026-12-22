@@ -13,6 +13,7 @@ vi.mock("@/shared/units/server", () => ({
 }));
 vi.mock("./queries", () => ({
   listPublicCoverUrls: vi.fn(),
+  withLogoIcons: vi.fn(async (covers: ReadonlyMap<string, string | null>) => new Map(covers)),
   listShowcaseCategories: vi.fn(),
   searchPublicProfiles: vi.fn(),
 }));

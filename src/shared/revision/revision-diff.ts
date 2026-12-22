@@ -36,7 +36,7 @@ function sameCodes(a: readonly string[], b: readonly string[]): boolean {
 }
 
 /**
- * Görsel listesinin kanonik biçimi: kapak önce, galeri sırasıyla ve 1'den ardışık. Karşılaştırma ve
+ * Görsel listesinin kanonik biçimi: kapak önce, galeri sırasıyla ve 1'den ardışık, logo en sonda. Karşılaştırma ve
  * kayıt bu biçimle yapılır; yalnızca sıra numarası boşluğu farkı değişiklik sayılmaz.
  */
 export function normalizeRevisionImages(images: readonly RevisionImage[]): RevisionImage[] {
@@ -47,7 +47,10 @@ export function normalizeRevisionImages(images: readonly RevisionImage[]): Revis
     .filter((i) => i.kind === "gallery")
     .sort((a, b) => a.position - b.position)
     .map((i, index) => ({ ...i, position: index + 1 }));
-  return [...cover, ...gallery];
+  const logo = images
+    .filter((i) => i.kind === "logo")
+    .map((i) => ({ ...i, position: REVISION_COVER_POSITION }));
+  return [...cover, ...gallery, ...logo];
 }
 
 /** İki liste aynı dosyaları aynı tür ve sırayla mı içeriyor? */

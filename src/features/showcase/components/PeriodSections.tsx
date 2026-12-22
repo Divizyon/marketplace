@@ -17,6 +17,7 @@ const PRELOAD_MARGIN = "0px 0px 600px 0px";
 type Props = {
   /** Sunucunun yüklediği ilk bölüm ve sıradaki dönemin yeri. Değişince liste baştan kurulur. */
   initial: Sections;
+  /** Satır ikonları: logo varsa logo, yoksa kapak (T-156; sunucudaki `icons`). */
   covers: ReadonlyMap<string, string | null>;
   views: ReadonlyMap<string, number> | null;
   categoryLabels: ReadonlyMap<string, string>;
@@ -86,7 +87,7 @@ export function PeriodSections({ initial, covers, views, categoryLabels, morph =
         apply((prev) => ({ ...prev, status: "error", error: response.error }));
         return;
       }
-      const { section, covers: more_covers, views: more_views } = response.data;
+      const { section, icons: more_covers, views: more_views } = response.data;
       apply((prev) => ({
         ...prev,
         items: section ? [...prev.items, section] : prev.items,

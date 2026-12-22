@@ -88,7 +88,10 @@ export function SelectionProductPicker({
               const added = addedIds.has(product.id);
               return (
                 <li key={product.id} className={styles.row}>
-                  <SelectionProductThumb name={product.name} coverUrl={product.cover_url} />
+                  <SelectionProductThumb
+                    name={product.name}
+                    coverUrl={product.icon_url ?? product.cover_url}
+                  />
                   <div className={styles.text}>
                     <span className={styles.name}>{product.name}</span>
                     <span className={styles.team}>{product.team_name ?? "Ekip atanmamış"}</span>

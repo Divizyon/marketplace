@@ -274,8 +274,8 @@ async function list_first_products(
       .in("id", ids),
     db
       .from("public_product_images")
-      .select("product_id, storage_key")
-      .eq("kind", "cover")
+      .select("product_id, storage_key, kind")
+      .in("kind", ["cover", "logo"])
       .in("product_id", ids),
   ]);
   if (products.error) {
@@ -285,11 +285,12 @@ async function list_first_products(
   // Kapak okunamazsa kart yer tutucuyla çizilir.
   if (covers.error) log("ürün kapakları", covers.error);
 
-  const keys = new Map(
-    (covers.data ?? []).flatMap(({ product_id, storage_key }) =>
-      product_id && storage_key ? [[product_id, storage_key] as const] : [],
-    ),
-  );
+  // İkon: logo varsa logo, yoksa kapak (T-156).
+  const keys = new Map<string, string>();
+  for (const { product_id, storage_key, kind } of covers.data ?? []) {
+    if (!product_id || !storage_key) continue;
+    if (kind === "logo" || !keys.has(product_id)) keys.set(product_id, storage_key);
+  }
   const urls = await signStorageKeys(supabase, [...keys.values()]);
   const by_id = new Map(products.data.map((row) => [row.id, row]));
   return ids.flatMap((id) => {
@@ -467,9 +468,7 @@ async function read_product_collections(
   return to_collections(data);
 }
 
-async function list_product_collections_cached(
-  product_id: string,
-): Promise<DiscoveryCollection[]> {
+async function list_product_collections_cached(product_id: string): Promise<DiscoveryCollection[]> {
   "use cache";
   cacheLife(PUBLIC_CACHE_LIFE);
   cacheTag(

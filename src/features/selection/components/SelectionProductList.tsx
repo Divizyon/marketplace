@@ -151,7 +151,10 @@ export function SelectionProductList({
                 <span className={styles.position} aria-hidden="true">
                   {item.position}
                 </span>
-                <SelectionProductThumb name={product.name} coverUrl={product.cover_url} />
+                <SelectionProductThumb
+                  name={product.name}
+                  coverUrl={product.icon_url ?? product.cover_url}
+                />
                 <div className={styles.text}>
                   <span className={styles.name}>
                     <span className="visually_hidden">{item.position}. </span>

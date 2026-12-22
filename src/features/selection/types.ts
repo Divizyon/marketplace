@@ -100,6 +100,8 @@ export type SelectionCandidate = {
   team_name: string | null;
   maturity: Maturity | null;
   cover_url: string | null;
+  /** Kare ikon (T-156): onaylı logo; yoksa ikon `cover_url`'ün ortasından kırpılır. */
+  icon_url?: string | null;
 };
 
 /**
