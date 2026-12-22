@@ -1,0 +1,58 @@
+/* Aynı robot iki temada: açıkta açık zemin ve renkli kafa, koyuda renkli zemin ve açık kafa. */
+.robot {
+  --robot-ground: color-mix(in srgb, var(--robot-color) 24%, #fff);
+  --robot-head: var(--robot-color);
+  --robot-detail: color-mix(in srgb, var(--robot-color) 65%, #000);
+  --robot-accent: var(--robot-detail);
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+}
+
+:global(:root[data-theme="dark"]) .robot {
+  --robot-ground: var(--robot-color);
+  --robot-head: #f4f1ea;
+  --robot-detail: color-mix(in srgb, var(--robot-color) 60%, #000);
+  --robot-accent: #f0b254;
+}
+@media (prefers-color-scheme: dark) {
+  :global(:root:not([data-theme="light"])) .robot {
+    --robot-ground: var(--robot-color);
+    --robot-head: #f4f1ea;
+    --robot-detail: color-mix(in srgb, var(--robot-color) 60%, #000);
+    --robot-accent: #f0b254;
+  }
+}
+
+.ground {
+  fill: var(--robot-ground);
+}
+.head {
+  fill: var(--robot-head);
+}
+.detail {
+  fill: var(--robot-detail);
+}
+.accent {
+  fill: var(--robot-accent);
+}
+.stem {
+  fill: none;
+  stroke: var(--robot-head);
+  stroke-width: 3.6;
+  stroke-linecap: round;
+}
+.screen {
+  fill: #17151c;
+}
+.face {
+  fill: #fff;
+}
+.line {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 3.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
