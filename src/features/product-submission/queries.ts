@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import type { Tables } from "@/lib/database.types";
 import type { ProductStatus } from "@/shared/product-status";
 import { createClient } from "@/lib/supabase/server";
@@ -19,10 +20,96 @@ import type {
   SelectOption,
   StatusBarData,
 } from "./types";
+import type { WorkProduct } from "./work-summary";
 
 // product_members!inner: yalnızca kullanıcının üyesi olduğu ürünler (AC-1.1.3-01).
 const COLUMNS =
   "id, name, category, status, rejection_reason, updated_at, product_members!inner(user_id)" as const;
+
+type ServerClient = Awaited<ReturnType<typeof createClient>>;
+
+/**
+ * Ürünlerin ikon adresleri: logo varsa logo, yoksa kapak (T-156). Süstür: okunamayan ya da
+ * imzalanamayan ikon `null` olur, hata loglanır. Yetki: çağıran yalnız okuma hakkı doğrulanmış
+ * ürünleri verir; imza bundan sonra üretilir.
+ */
+async function sign_product_icons(
+  supabase: ServerClient,
+  ids: string[],
+): Promise<Map<string, string | null>> {
+  if (ids.length === 0) return new Map();
+  const covers = await supabase
+    .schema("marketplace")
+    .from("product_images")
+    .select("product_id, storage_key, kind")
+    .in("kind", ["cover", "logo"])
+    .in("product_id", ids)
+    // Ürün başına tek kapak beklenir; birden fazlaysa sonuç her istekte aynı olsun diye sıralı.
+    .order("position")
+    .order("created_at", { ascending: false });
+  if (covers.error) console.error("[product-submission] ürün ikonları:", covers.error.message);
+  const key_by_product = new Map<string, string>();
+  const logo_products = new Set<string>();
+  // Aynı türde ilk satır kazanır.
+  for (const c of covers.data ?? []) {
+    const current = key_by_product.get(c.product_id);
+    if (!current || (c.kind === "logo" && !logo_products.has(c.product_id))) {
+      key_by_product.set(c.product_id, c.storage_key);
+      if (c.kind === "logo") logo_products.add(c.product_id);
+    }
+  }
+  // Beklenmedik istisna listeyi düşürmez, kartlar yer tutucuyla çıkar.
+  let urls = new Map<string, string | null>();
+  try {
+    urls = await signStorageKeys(supabase, [...key_by_product.values()]);
+  } catch (e) {
+    console.error("[product-submission] ürün ikonları imza:", e);
+  }
+  return new Map([...key_by_product].map(([id, key]) => [id, urls.get(key) ?? null]));
+}
+
+/**
+ * Karşılama kartındaki satırların ikonları (T-198). Kimlikler `read_work_products` ya da
+ * `read_waiting_queue` sonucundan gelir; ikisi de oturum ve yetkiyle okunur.
+ */
+export async function read_product_icons(ids: string[]): Promise<Map<string, string | null>> {
+  return ids.length === 0 ? new Map() : sign_product_icons(await createClient(), ids);
+}
+
+const WORK_COLUMNS =
+  "id, name, slug, status, rejection_reason, updated_at, product_members!inner(user_id), product_revisions(status)" as const;
+
+/**
+ * Kişinin silinmemiş bütün ürünleri, yalnız iş özetinin kolonlarıyla (T-198): tek sorgu, görsel ve
+ * sözlük okunmaz. Her sayfada çalışır; aynı istekte tek sonuç paylaşılır (`cache`).
+ * `user_id` çağıranın aldığı oturum kullanıcısıdır; üyelik süzmesi liste kapsamıdır (listMyProducts).
+ */
+export const read_work_products = cache(async (user_id: string): Promise<Result<WorkProduct[]>> => {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .schema("marketplace")
+    .from("products")
+    .select(WORK_COLUMNS)
+    .eq("is_deleted", false)
+    .eq("product_members.user_id", user_id)
+    // Gömülü satırları süzer, ürünü elemez: yalnız bekleyen revizyon gelir.
+    .eq("product_revisions.status", "pending");
+  if (error) {
+    console.error("[product-submission] read_work_products:", error.message);
+    return fail("Ürünleriniz şu an yüklenemiyor.");
+  }
+  return ok(
+    data.map((p) => ({
+      id: p.id,
+      name: p.name?.trim() ?? "",
+      slug: p.slug,
+      status: p.status as ProductStatus,
+      rejection_reason: p.rejection_reason,
+      updated_at: p.updated_at,
+      has_pending_revision: p.status === "published" && p.product_revisions.length > 0,
+    })),
+  );
+});
 
 /**
  * Ürünlerim listesi (AC-1.1.3-01…04): silinmemiş, en son güncellenen üstte, 20'lik sayfa.
@@ -74,41 +161,13 @@ export async function listMyProducts(
   // (kapaksız kart yer tutucu, kategori kodla görünür), hata loglanır.
   const db = supabase.schema("marketplace");
   const ids = data.map((p) => p.id);
-  const [covers, categories] = await Promise.all([
-    ids.length > 0
-      ? db
-          .from("product_images")
-          .select("product_id, storage_key, kind")
-          .in("kind", ["cover", "logo"])
-          .in("product_id", ids)
-          // Ürün başına tek kapak beklenir; birden fazlaysa sonuç her istekte aynı olsun diye sıralı.
-          .order("position")
-          .order("created_at", { ascending: false })
-      : null,
+  // Yetki: liste zaten kullanıcının üyesi olduğu ürünlerle sınırlı; imza bundan sonra üretilir.
+  const [icons, categories] = await Promise.all([
+    sign_product_icons(supabase, ids),
     db.from("categories").select("code, label"),
   ]);
-  if (covers?.error)
-    console.error("[product-submission] listMyProducts covers:", covers.error.message);
   if (categories.error)
     console.error("[product-submission] listMyProducts categories:", categories.error.message);
-  const key_by_product = new Map<string, string>();
-  const logo_products = new Set<string>();
-  // İkon: logo varsa logo, yoksa kapak (T-156); aynı türde ilk satır kazanır.
-  for (const c of covers?.data ?? []) {
-    const current = key_by_product.get(c.product_id);
-    if (!current || (c.kind === "logo" && !logo_products.has(c.product_id))) {
-      key_by_product.set(c.product_id, c.storage_key);
-      if (c.kind === "logo") logo_products.add(c.product_id);
-    }
-  }
-  // Yetki: liste zaten kullanıcının üyesi olduğu ürünlerle sınırlı; imza bundan sonra üretilir.
-  // İmza yalnızca süs: beklenmedik istisna listeyi düşürmez, kartlar yer tutucuyla çıkar.
-  let urls = new Map<string, string | null>();
-  try {
-    urls = await signStorageKeys(supabase, [...key_by_product.values()]);
-  } catch (e) {
-    console.error("[product-submission] listMyProducts sign:", e);
-  }
   const label_by_code = new Map((categories.data ?? []).map((c) => [c.code, c.label]));
 
   return ok({
@@ -118,7 +177,7 @@ export async function listMyProducts(
       // Taslakta ad henüz boş olabilir (şema v1: nullable).
       name: p.name ?? "",
       category: label_by_code.get(p.category ?? "") ?? p.category ?? "",
-      cover_url: urls.get(key_by_product.get(p.id) ?? "") ?? null,
+      cover_url: icons.get(p.id) ?? null,
       // Üretilen tipte check kısıtlı kolon string gelir; değer kümesini veritabanı kısıtı garanti eder.
       status: p.status as ProductStatus,
       updated_at: p.updated_at,

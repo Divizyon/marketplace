@@ -1,0 +1,164 @@
+/* Karşılama kartı (DESIGN.md · Karşılama kartı). Satır düzeni ekrana değil kartın genişliğine bakar. */
+.card {
+  container-type: inline-size;
+  padding: var(--space-5);
+  border: 1px solid var(--color-hairline);
+  border-radius: var(--radius-lg);
+  background: var(--color-card);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+.robot {
+  flex: none;
+  width: 56px;
+  height: 56px;
+}
+.text {
+  flex: 1;
+  min-width: 0;
+}
+.title {
+  font-size: var(--text-h2);
+  overflow-wrap: anywhere;
+}
+.sentence {
+  margin: var(--space-1) 0 0;
+  color: var(--color-text-muted);
+}
+.desktop_action {
+  flex: none;
+}
+.head .mobile_action {
+  display: none;
+}
+
+/* 1, 2 ya da 3 satır genişliği eşit bölüşür. */
+.rows {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: var(--space-3);
+  margin: var(--space-4) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 68px;
+  padding: var(--space-3);
+  border-radius: var(--radius);
+  background: var(--color-bg);
+}
+.row_text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.row_name,
+.row_status {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.row_name {
+  font-weight: 700;
+}
+.row_status {
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+}
+.row_status[data-urgent] {
+  color: var(--color-accent-text);
+  font-weight: 600;
+}
+.row .row_action {
+  flex: none;
+  min-height: 36px;
+  padding: 0 var(--space-4);
+  font-size: var(--text-small);
+}
+
+/* Orta genişlik: düğme ürün adının altına iner. */
+@container (max-width: 860px) {
+  .row {
+    flex-wrap: wrap;
+  }
+  .row_text {
+    /* 44px ikon ve aralık düşülür; ad ikonun yanında kalır, düğme alt satıra geçer. */
+    flex-basis: calc(100% - 44px - var(--space-3));
+  }
+  .row .row_action {
+    flex: 1 0 100%;
+  }
+}
+/* Dar kart: satırlar alt alta, düğme yine sağda. */
+@container (max-width: 540px) {
+  .rows {
+    grid-auto-flow: row;
+  }
+  .row {
+    flex-wrap: nowrap;
+  }
+  .row_text {
+    flex-basis: 0;
+  }
+  .row .row_action {
+    flex: none;
+  }
+}
+
+.skeleton .robot {
+  border-radius: 23%;
+  background: var(--color-fill);
+}
+/* Düğme alta inince satır uzar: 44px ikon + aralık + 36px düğme + iç boşluk. */
+@container (min-width: 540.02px) and (max-width: 860px) {
+  .skeleton .row {
+    min-height: 116px;
+  }
+}
+.skeleton .robot,
+.skeleton .row {
+  animation: welcome-pulse 1.6s ease-in-out infinite;
+}
+@keyframes welcome-pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+@media (max-width: 680px) {
+  .card {
+    padding: var(--space-4);
+  }
+  .head {
+    gap: var(--space-3);
+  }
+  .robot {
+    width: 46px;
+    height: 46px;
+  }
+  .title {
+    font-size: var(--text-h3);
+  }
+  .sentence {
+    font-size: var(--text-small);
+  }
+  .detail,
+  .rows,
+  .head .desktop_action {
+    display: none;
+  }
+  .head .mobile_action {
+    display: inline-flex;
+    flex: none;
+    padding: 0 var(--space-4);
+  }
+}
