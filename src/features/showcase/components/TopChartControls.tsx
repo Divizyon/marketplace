@@ -9,10 +9,10 @@ import { chartHref } from "../top-chart-href";
 import { CategoryPicker } from "./CategoryPicker";
 import styles from "./TopChart.module.css";
 
-type Option = { key: string; label: string; short: string };
+type Option = { key: string; label: string };
 
 /**
- * Top listelerin üst satırı: liste seçimi (segment, bağlantı) ve kategori süzgeci. Seçili segmentin
+ * Top listelerin üst satırı: Trendler sekmeleri (segment, bağlantı) ve kategori süzgeci. Seçili segmentin
  * zemini segmentten segmente yayla kayar. Süzgeç betik yoksa "Uygula" düğmesiyle çalışır.
  */
 export function TopChartControls({
@@ -24,6 +24,7 @@ export function TopChartControls({
 }: {
   /** Önizleme sayfası kendi adresini verir. */
   base?: string;
+  /** Sekmeler; boşsa yalnız kategori süzgeci çizilir. */
   charts: readonly Option[];
   chart: string;
   /** Kategori kodları; birimliyse birim başlıklarıyla gruplanır (T-145). */
@@ -34,31 +35,32 @@ export function TopChartControls({
   const [pending, start] = useTransition();
   return (
     <div className={styles.controls} data-pending={pending ? "" : undefined}>
-      <nav aria-label="Listeler" className={styles.segments}>
-        {charts.map((option) => {
-          const current = option.key === chart;
-          return (
-            <Link
-              key={option.key}
-              href={chartHref(option.key, category, base)}
-              className={styles.segment}
-              aria-current={current ? "page" : undefined}
-              scroll={false}
-            >
-              {current ? (
-                <motion.span
-                  layoutId="top-chart-segment"
-                  className={styles.segment_bg}
-                  transition={{ type: "spring", bounce: 0.15, duration: 0.4 }}
-                  aria-hidden
-                />
-              ) : null}
-              <span className={styles.segment_label}>{option.label}</span>
-              <span className={styles.segment_short}>{option.short}</span>
-            </Link>
-          );
-        })}
-      </nav>
+      {charts.length > 0 ? (
+        <nav aria-label="Trendler" className={styles.segments}>
+          {charts.map((option) => {
+            const current = option.key === chart;
+            return (
+              <Link
+                key={option.key}
+                href={chartHref(option.key, category, base)}
+                className={styles.segment}
+                aria-current={current ? "page" : undefined}
+                scroll={false}
+              >
+                {current ? (
+                  <motion.span
+                    layoutId="top-chart-segment"
+                    className={styles.segment_bg}
+                    transition={{ type: "spring", bounce: 0.15, duration: 0.4 }}
+                    aria-hidden
+                  />
+                ) : null}
+                <span className={styles.segment_label}>{option.label}</span>
+              </Link>
+            );
+          })}
+        </nav>
+      ) : null}
       <form action={base} method="get" className={styles.filter}>
         <input type="hidden" name="chart" value={chart} />
         <CategoryPicker

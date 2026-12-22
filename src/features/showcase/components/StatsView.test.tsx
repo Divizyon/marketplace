@@ -81,12 +81,12 @@ describe("StatsView · Ekip etiketi (D5)", () => {
 });
 
 describe("StatsView · Son 30 günün öne çıkanları (K5)", () => {
-  it("görüntülenme varken liste, yokken açıklama gösterir", () => {
+  it("ziyaret varken liste, yokken açıklama gösterir", () => {
     const { rerender } = render(<StatsView stats={stats} />);
     expect(screen.getByText("Son 30 günün öne çıkanları")).toBeInTheDocument();
-    expect(screen.queryByText("Son 30 günde görüntülenen ürün yok.")).not.toBeInTheDocument();
+    expect(screen.queryByText("Son 30 günde ziyaret edilen ürün yok.")).not.toBeInTheDocument();
     rerender(<StatsView stats={{ ...stats, topViewed: [] }} />);
-    expect(screen.getByText("Son 30 günde görüntülenen ürün yok.")).toBeInTheDocument();
+    expect(screen.getByText("Son 30 günde ziyaret edilen ürün yok.")).toBeInTheDocument();
   });
 
   it("T-163: kaydedilenler listelenir, koleksiyona eklenen yoksa açıklama yazar", () => {

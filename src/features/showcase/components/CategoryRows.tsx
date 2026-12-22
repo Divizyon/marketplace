@@ -117,7 +117,7 @@ export function CategoryRows({
                       prefetch={false}
                       className={styles.card}
                       data-product-card=""
-                      aria-label={`${product.name}, ${labelOf(product)}${product.maturity === "beta" ? ", Beta" : ""}${views ? `, son 30 günde ${views.get(product.id) ?? 0} görüntülenme` : ""}: ürünü incele`}
+                      aria-label={`${product.name}, ${labelOf(product)}${product.maturity === "beta" ? ", Beta" : ""}${views ? `, son 30 günde ${views.get(product.id) ?? 0} ziyaret` : ""}: ürünü incele`}
                     >
                       <span className={styles.frame} data-card-cover="">
                         <ProductCover
