@@ -456,6 +456,10 @@ a.bar_link:active {
   .card {
     padding: var(--space-5);
   }
+  /* Telefonda önce önemli sayılar, sonra grafikler (T-209). */
+  .facts {
+    order: -1;
+  }
   .pair {
     grid-template-columns: minmax(0, 1fr);
     gap: var(--space-4);
@@ -464,7 +468,11 @@ a.bar_link:active {
     gap: var(--space-4);
   }
   .rhythm {
-    padding: var(--space-6) var(--space-5);
+    gap: var(--space-5);
+    padding: var(--space-5);
+  }
+  .statement {
+    font-size: var(--text-h2);
   }
   .column_track {
     height: 128px;
@@ -477,14 +485,35 @@ a.bar_link:active {
     row-gap: var(--space-5);
     padding: var(--space-5) 0;
   }
-  .fact:nth-child(3) {
+  .facts > .fact:nth-child(3) {
     border-left: 0;
   }
+  .people > .fact {
+    padding-inline: var(--space-2);
+  }
   .fact_value {
-    font-size: 28px;
+    font-size: var(--text-h1);
+  }
+  /* Ad ve sayı üstte, çubuk altta tam genişlikte: uzun adlar kesilmez. */
+  .bars {
+    gap: var(--space-3);
   }
   .bar_row {
-    grid-template-columns: minmax(0, 7.5rem) minmax(0, 1fr) 3ch;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-content: center;
+    min-height: 44px;
+    row-gap: var(--space-2);
+  }
+  .bar_track {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    height: 8px;
+  }
+  /* Liste sayfayla birlikte kayar; kartın içinde ikinci bir kaydırma alanı olmaz. */
+  .pair > .card > .bars_scroll {
+    flex: none;
+    padding-right: 0;
+    overflow-y: visible;
   }
   .skeleton {
     grid-template-columns: minmax(0, 1fr);
