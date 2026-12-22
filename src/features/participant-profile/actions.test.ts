@@ -24,7 +24,11 @@ vi.mock("./rpc", () => ({
 }));
 
 import { SHOWCASE_TAGS } from "@/shared/cache/tags";
-import { setFeaturedProductsAction, setProfileSectionAction } from "./actions";
+import {
+  setFeaturedProductsAction,
+  setProfileAboutAction,
+  setProfileSectionAction,
+} from "./actions";
 
 const USER_ID = "00000000-0000-4000-8000-000000000001";
 
@@ -247,5 +251,51 @@ describe("setFeaturedProductsAction (T-111 · AC-7.1.1-04)", () => {
     const state = await setFeaturedProductsAction({}, featured({ featured_1: A }));
     expect(replaceFeaturedProducts).not.toHaveBeenCalled();
     expect(state.error).toMatch(/kaydedilemedi/);
+  });
+});
+
+describe("setProfileAboutAction (T-194 · AC-7.1.1-02)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    requireUser.mockResolvedValue({ id: USER_ID });
+  });
+
+  function about_fd(headline: string, bio: string): FormData {
+    const form_data = new FormData();
+    form_data.set("headline", headline);
+    form_data.set("bio", bio);
+    return form_data;
+  }
+
+  it("kırpılmış metni oturum kullanıcısına yazar; boş alan null olur", async () => {
+    updateProfileSettings.mockResolvedValue({ data: [{ user_id: USER_ID }], error: null });
+    const form_data = about_fd("  ", " Merhaba\r\ndünya ");
+    form_data.set("user_id", "00000000-0000-4000-8000-000000000999");
+
+    expect(await setProfileAboutAction({}, form_data)).toEqual({ success: true });
+    expect(updateProfileSettings).toHaveBeenCalledWith({}, USER_ID, {
+      headline: null,
+      bio: "Merhaba\ndünya",
+    });
+    expect(revalidatePath).toHaveBeenCalledWith(`/participants/${USER_ID}`);
+  });
+
+  it("sınırı aşan metin kaydedilmez, tam sınır kaydedilir", async () => {
+    const state = await setProfileAboutAction({}, about_fd("a".repeat(81), "b".repeat(301)));
+    expect(state.fieldErrors?.headline).toContain("80");
+    expect(state.fieldErrors?.bio).toContain("300");
+    expect(updateProfileSettings).not.toHaveBeenCalled();
+
+    updateProfileSettings.mockResolvedValue({ data: [{ user_id: USER_ID }], error: null });
+    expect(await setProfileAboutAction({}, about_fd("a".repeat(80), "b".repeat(300)))).toEqual({
+      success: true,
+    });
+  });
+
+  it("veritabanı hatası mesaj olarak döner", async () => {
+    updateProfileSettings.mockResolvedValue({ data: [], error: { code: "XX000" } });
+    expect((await setProfileAboutAction({}, about_fd("Animatör", ""))).error).toBeDefined();
+    expect(revalidatePath).not.toHaveBeenCalled();
   });
 });

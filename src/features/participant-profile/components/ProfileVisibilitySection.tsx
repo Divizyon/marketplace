@@ -3,7 +3,11 @@ import { requireUser } from "@/lib/auth/session";
 import { buttonClass } from "@/shared/ui/Button";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
 import styles from "./profile_settings.module.css";
-import { setFeaturedProductsAction, setProfileSectionAction } from "../actions";
+import {
+  setFeaturedProductsAction,
+  setProfileAboutAction,
+  setProfileSectionAction,
+} from "../actions";
 import { participantProfilePath, PROFILE_SETTINGS_PATH } from "../paths";
 import { getProfileSettings } from "../queries";
 import {
@@ -15,10 +19,11 @@ import { ContactInboxSection } from "../contact/components/ContactInboxSection";
 import { ContactSettingsForm } from "../contact/components/ContactSettingsForm";
 import { getContactInbox } from "../contact/queries";
 import { FeaturedProductsForm } from "./FeaturedProductsForm";
+import { ProfileAboutForm } from "./ProfileAboutForm";
 import { ProfileSectionsForm } from "./ProfileSectionsForm";
 
 /**
- * Profil ayarlarının bölümleri: bölüm gizliliği (T-110), öne çıkanlar (T-111) ve iletişim (T-115).
+ * Profil ayarlarının bölümleri: tanıtım (T-194), bölüm gizliliği (T-110), öne çıkanlar (T-111) ve iletişim (T-115).
  * Profil tümden gizlenemez (T-150, PO kararı 19 Ara 2026). Oturum burada da doğrulanır
  * (proxy'ye tek başına güvenilmez); veri bir kez, kullanıcının oturumuyla okunur.
  */
@@ -29,10 +34,18 @@ export async function ProfileVisibilitySection() {
     getContactInbox(user.id),
   ]);
   if (!result.ok) return <ErrorMessage message={result.error} />;
-  const { has_public_profile, accepts_contact_requests, privacy, featured } = result.data;
+  const { has_public_profile, about, accepts_contact_requests, privacy, featured } = result.data;
 
   return (
     <div className={styles.page}>
+      <section aria-labelledby="profile-about-settings-title" className={styles.card}>
+        <div className={styles.head}>
+          <h2 id="profile-about-settings-title">Tanıtım</h2>
+          <p>Profilinde herkese görünür. Boş bıraktığın alan profilinde çıkmaz.</p>
+        </div>
+        <ProfileAboutForm about={about} action={setProfileAboutAction} />
+      </section>
+
       <section aria-labelledby="profile-sections-title" className={styles.card}>
         <div className={styles.head}>
           <h2 id="profile-sections-title">Profil bölümleri</h2>

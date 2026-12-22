@@ -16,10 +16,15 @@ export type ProfileSettings = {
   accepts_contact_requests: boolean;
 };
 
-/** Bir kayıtta değiştirilebilen profil ayarları: iletişim ya da tek bir bölüm (T-110, T-115). */
+/** Bir kayıtta değiştirilebilen ayarlar: iletişim, bir bölüm ya da tanıtım (T-110, T-115, T-194). */
 export type ProfileSettingsPatch = Partial<
-  Pick<ProfileSettings, "accepts_contact_requests" | ProfileSection>
+  Pick<ProfileSettings, "headline" | "bio" | "accepts_contact_requests" | ProfileSection>
 >;
+
+/** Kısa başlık ve Hakkında yazısı (AC-7.1.1-02, T-194). */
+export type ProfileAbout = Pick<ProfileSettings, "headline" | "bio">;
+
+export type SetProfileAboutAction = (state: FormState, form_data: FormData) => Promise<FormState>;
 
 /** Bölüm bazında Göster/Gizle ayarları (T-110 · AC-7.2.2-01). */
 export type ProfilePrivacyData = {
@@ -42,6 +47,7 @@ export type FeaturedProductsData = {
 export type ProfileSettingsData = {
   user_id: string;
   has_public_profile: boolean;
+  about: ProfileAbout;
   accepts_contact_requests: boolean;
   privacy: ProfilePrivacyData;
   featured: FeaturedProductsData;
