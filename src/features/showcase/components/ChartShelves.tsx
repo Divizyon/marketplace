@@ -20,13 +20,14 @@ import { readUnit } from "@/shared/units/server";
 import { UNIT_PARAM } from "@/shared/units/units";
 import { chartHref } from "../top-chart-href";
 import type { PosterProduct } from "./PosterStrip";
+import { ProductPeek } from "./ProductPeek";
 import { ShowcaseHero } from "./ShowcaseHero";
 import { TopChart } from "./TopChart";
 import styles from "./PersonalShelves.module.css";
 
 /**
  * Vitrinde gösterilen listeler, bu sırayla (T-137: üstteki karuseldeki Editörün seçtiklerinden sonra
- * Yeni çıkanlar, sonra En çok bakılanlar). Katalogda tanımlı olmayan liste atlanır. Koleksiyonların
+ * Yeni çıkanlar, sonra En çok ziyaret edilenler). Katalogda tanımlı olmayan liste atlanır. Koleksiyonların
  * gözdesi vitrinde raf değildir, En çok beğenilenler sayfasında bölümdür (T-168, PO kararı).
  */
 const SHELVES = ["yeni", "bakilan", "guncel"].filter(isChartKey);
@@ -123,7 +124,7 @@ export async function ChartShelves({ searchParams }: { searchParams: SearchParam
 }
 
 /**
- * Tek liste rafı, listeye göre biçim: Yeni çıkanlar büyük kartlar (kapak + özet), En çok bakılanlar
+ * Tek liste rafı, listeye göre biçim: Yeni çıkanlar büyük kartlar (kapak + özet), En çok ziyaret edilenler
  * numaralı sıra (iki sütun), Son güncellenenler güncelleme tarihli ikon satırları.
  */
 export function ChartShelf({
@@ -152,12 +153,26 @@ export function ChartShelf({
       <WheelStrip className={styles.tiles}>
         {products.map((product, index) => (
           <li key={product.id} style={{ "--i": Math.min(index, 6) } as CSSProperties}>
-            <ProductTile
-              product={product}
-              coverUrl={cover(product)}
-              iconUrl={icon(product)}
-              morph={morph(product)}
-            />
+            <ProductPeek
+              product={{
+                slug: product.slug,
+                name: product.name,
+                summary: product.summary,
+                category: product.category,
+                maturity: product.maturity,
+                cover: cover(product),
+                icon: icon(product),
+                // Katalog okunamayan sayacı 0 verir; 0 "görüntülenmedi" demek olmayabilir, yazılmaz.
+                views: product.views30d || undefined,
+              }}
+            >
+              <ProductTile
+                product={product}
+                coverUrl={cover(product)}
+                iconUrl={icon(product)}
+                morph={morph(product)}
+              />
+            </ProductPeek>
           </li>
         ))}
       </WheelStrip>

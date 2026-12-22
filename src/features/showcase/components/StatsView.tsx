@@ -68,23 +68,26 @@ function DataTable({
   rows: readonly StatRow[];
 }) {
   return (
-    <table className="visually_hidden">
-      <caption>{caption}</caption>
-      <thead>
-        <tr>
-          <th scope="col">{head[0]}</th>
-          <th scope="col">{head[1]}</th>
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map((row) => (
-          <tr key={row.href ?? row.label}>
-            <th scope="row">{row.href ? <Link href={row.href}>{row.label}</Link> : row.label}</th>
-            <td>{row.count}</td>
+    // Tablo 1px genişliğe inmez, uzun ad sayfayı yana taşırır: gizleyen kutu dışarıdadır.
+    <div className="visually_hidden">
+      <table>
+        <caption>{caption}</caption>
+        <thead>
+          <tr>
+            <th scope="col">{head[0]}</th>
+            <th scope="col">{head[1]}</th>
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {rows.map((row) => (
+            <tr key={row.href ?? row.label}>
+              <th scope="row">{row.href ? <Link href={row.href}>{row.label}</Link> : row.label}</th>
+              <td>{row.count}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
@@ -412,10 +415,10 @@ export function StatsView({
         </div>
         <div className={styles.highlights}>
           <Highlight
-            title="En çok bakılanlar"
-            unit="Görüntülenme"
+            title="En çok ziyaret edilenler"
+            unit="Ziyaret"
             rows={stats.topViewed}
-            empty="Son 30 günde görüntülenen ürün yok."
+            empty="Son 30 günde ziyaret edilen ürün yok."
           />
           <Highlight
             title="En çok kaydedilenler"

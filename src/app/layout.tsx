@@ -8,7 +8,7 @@ import { hasPublicProfile } from "@/features/participant-profile/queries";
 import { SIDEBAR_SCRIPT } from "@/shared/ui/sidebar";
 import { THEME_SCRIPT } from "@/shared/ui/theme";
 import { AppSidebar } from "./_components/AppSidebar";
-import { INTRO_HOLD_SCRIPT, SiteIntro } from "./_components/SiteIntro";
+import { ENTRANCE_SCRIPT } from "./_components/entrance";
 import { Konami } from "./_components/Konami";
 import { SmoothScroll } from "./_components/SmoothScroll";
 import { TabBar } from "./_components/TabBar";
@@ -61,7 +61,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
         <script dangerouslySetInnerHTML={{ __html: SIDEBAR_SCRIPT }} />
         <script dangerouslySetInnerHTML={{ __html: NO_TAB_SCRIPT }} />
-        <script dangerouslySetInnerHTML={{ __html: INTRO_HOLD_SCRIPT }} />
+        <script dangerouslySetInnerHTML={{ __html: ENTRANCE_SCRIPT }} />
       </head>
       <body className={styles.body}>
         <div className={styles.shell}>
@@ -87,7 +87,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             }
           />
         </Suspense>
-        <SiteIntro />
         <Konami />
         <SmoothScroll />
       </body>

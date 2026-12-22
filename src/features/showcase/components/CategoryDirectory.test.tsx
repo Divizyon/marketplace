@@ -37,10 +37,27 @@ describe("CategoryDirectory (T-145)", () => {
     const { container } = render(<CategoryDirectory categories={CATEGORIES} grouped />);
     const others = screen.getAllByText("Diğer");
     expect(others).toHaveLength(2);
-    others.forEach((name) => expect(name).toHaveClass("visually_hidden"));
-    // Görseli olmayan kategori adı kartta görünür (yedek kart).
-    expect(screen.getByText("Robotik")).not.toHaveClass("visually_hidden");
+    expect(screen.getByText("Robotik")).toBeVisible();
     expect(container.querySelectorAll("img").length).toBeGreaterThan(0);
+  });
+
+  it("her kartın altında kategori adı ve ürün sayısı yazar; ad bir kez geçer (T-184)", () => {
+    render(<CategoryDirectory categories={CATEGORIES} />);
+    const web = screen.getByRole("link", { name: "Web 2 ürün" });
+    expect(within(web).getAllByText("Web")).toHaveLength(1);
+    expect(within(web).getByText("Web")).not.toHaveClass("visually_hidden");
+    expect(within(web).getByText("2 ürün")).toBeVisible();
+    expect(screen.getByRole("link", { name: "Robotik Henüz ürün yok" })).toBeVisible();
+  });
+
+  it("yalnız web kartı çerçevelidir ve çerçeve bütün kartı sarar (T-184)", () => {
+    render(
+      <CategoryDirectory
+        categories={[...CATEGORIES, { value: "mobile", label: "Mobil", count: 3, unit: "yazilim" }]}
+      />,
+    );
+    const framed = screen.getAllByRole("link").filter((a) => a.matches("[data-framed]"));
+    expect(framed.map((a) => a.textContent)).toEqual(["Web 2 ürün"]);
   });
 
   it("birimsiz sözlükte (migration öncesi) başlıksız tek liste kalır", () => {

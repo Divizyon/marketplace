@@ -21,12 +21,22 @@
   background: var(--color-card);
   box-shadow: var(--shadow-card);
   color: var(--color-text);
-  animation: story-in 700ms var(--ease) 90ms both;
+  animation: story-in 520ms var(--ease) 70ms both;
 }
 @keyframes story-in {
   from {
     opacity: 0;
-    transform: translateY(18px) scale(0.985);
+    transform: translateY(24px) scale(0.985);
+  }
+}
+@keyframes story-fade {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .story {
+    animation: story-fade 150ms both;
   }
 }
 

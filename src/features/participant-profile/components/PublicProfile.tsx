@@ -66,9 +66,7 @@ export function PublicProfile({
         </div>
       </header>
 
-      {is_owner ? (
-        <ProfileShareCardActions user_id={profile.user_id} short_code={short_code} />
-      ) : null}
+      {is_owner ? <ProfileShareCardActions short_code={short_code} /> : null}
 
       {timeline ? (
         <div className={styles.tabs}>

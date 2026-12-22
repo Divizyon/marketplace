@@ -91,7 +91,11 @@ export function AccountLinks({
           Profil ayarları
         </Link>
         {showProgramPanel ? (
-          <Link href="/review" className={styles.link} onClick={onNavigate}>
+          <Link
+            href="/review"
+            className={`${styles.link} ${styles.review_link}`}
+            onClick={onNavigate}
+          >
             <LayoutDashboard size={18} aria-hidden />
             İnceleme paneli
           </Link>
