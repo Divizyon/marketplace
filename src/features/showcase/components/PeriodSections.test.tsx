@@ -171,7 +171,7 @@ describe("PeriodSections", () => {
     expect(screen.getAllByRole("heading", { level: 3 })).toHaveLength(1);
   });
 
-  it("dönemler görüntülenmeye göre numaralanır; sonradan yüklenen dönem de sıralı gelir", async () => {
+  it("dönemler görüntülenmeye göre sıralanır; sonradan yüklenen dönem de sıralı gelir", async () => {
     const later = section("d2", "2025 Bahar", [product("c", "demo"), product("d", "demo")]);
     load.mockResolvedValueOnce(
       ok({
@@ -197,13 +197,27 @@ describe("PeriodSections", () => {
     expect(
       within(region)
         .getAllByRole("link")
-        .map((link) => link.getAttribute("aria-label")?.split(",").slice(0, 2).join(",")),
-    ).toEqual(["1. sırada, Ürün d", "2. sırada, Ürün c"]);
+        .map((link) => link.getAttribute("href")),
+    ).toEqual(["/showcase/d", "/showcase/c"]);
     // Yeni dönemin kapağı da logosu da gelir.
     expect([...region.querySelectorAll("img")].map((img) => img.getAttribute("src"))).toEqual([
       "https://ornek.test/d-kapak.jpg",
       "https://ornek.test/d-logo.png",
     ]);
+  });
+
+  it("dönemde ilk 12 ürün görünür; düğme 12 ürün daha açar, ürün kalmayınca kalkar", () => {
+    const many = Array.from({ length: 30 }, (_, i) => product(`u${i}`, "demo"));
+    renderSections({ items: [section("d1", "2026 Güz", many), SECOND], next_index: null });
+    const region = within(screen.getByRole("region", { name: "2026 Güz" }));
+
+    expect(region.getAllByRole("link")).toHaveLength(12);
+    fireEvent.click(region.getByRole("button", { name: "Daha fazla göster (18)" }));
+    expect(region.getAllByRole("link")).toHaveLength(24);
+    fireEvent.click(region.getByRole("button", { name: "Daha fazla göster (6)" }));
+    expect(region.getAllByRole("link")).toHaveLength(30);
+    // Az ürünlü dönemde düğme hiç çizilmez.
+    expect(screen.queryByRole("button", { name: /Daha fazla göster/ })).toBeNull();
   });
 
   it("filtre değişince (yeni ilk veri) liste ilk dönemden yeniden kurulur; eski yanıt yazılmaz", async () => {

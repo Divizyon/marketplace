@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ComponentProps } from "react";
 import { Button } from "@/shared/ui/Button";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
 import layout from "@/shared/ui/layout.module.css";
@@ -8,6 +8,9 @@ import { load_showcase_period_section, type PeriodSections as Sections } from ".
 import type { PeriodSection } from "../types";
 import { CategoryRows } from "./CategoryRows";
 import styles from "./PeriodSections.module.css";
+
+/** Dönemde ilk görünen ürün sayısı; "Daha fazla göster" her basışta bu kadar ekler (4 satır). */
+const PAGE_SIZE = 12;
 
 const CONNECTION_ERROR = "Bağlantı kesildi. Dönem yüklenemedi.";
 
@@ -48,6 +51,26 @@ function fresh({ initial, covers, icons, views }: Props): State {
     status: "idle",
     error: null,
   };
+}
+
+/** Dönemin ürünleri: ilk açılışta az ürün, devamı düğmeyle. Ürünler zaten yüklü, istek gitmez. */
+function PeriodProducts(props: ComponentProps<typeof CategoryRows>) {
+  const [limit, set_limit] = useState(PAGE_SIZE);
+  const hidden = props.products.length - limit;
+  return (
+    <>
+      <CategoryRows {...props} headingLevel={4} sortByViews limit={limit} />
+      {hidden > 0 ? (
+        <Button
+          variant="secondary"
+          className={styles.more}
+          onClick={() => set_limit(limit + PAGE_SIZE)}
+        >
+          Daha fazla göster ({hidden})
+        </Button>
+      ) : null}
+    </>
+  );
 }
 
 /**
@@ -136,7 +159,7 @@ export function PeriodSections(props: Props) {
             <h3 id={id} className={styles.title}>
               {section.name}
             </h3>
-            <CategoryRows
+            <PeriodProducts
               products={section.products}
               covers={current.covers}
               icons={current.icons}
@@ -144,8 +167,6 @@ export function PeriodSections(props: Props) {
               categoryLabels={categoryLabels}
               morph={morph}
               idPrefix={`${id}-`}
-              headingLevel={4}
-              ranked
             />
           </section>
         );

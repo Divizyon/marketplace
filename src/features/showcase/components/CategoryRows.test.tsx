@@ -16,47 +16,37 @@ const VIEWS = new Map([
 const LABELS = new Map([["web", "Web"]]);
 
 const order = () => screen.getAllByRole("link").map((link) => link.getAttribute("href"));
-const ranks = () =>
-  [...document.querySelectorAll("[data-rank]")].map((node) => node.textContent?.trim());
 
 describe("CategoryRows sıralaması", () => {
-  it("ranked: görüntülenmeye göre azalan; eşitlikte gelen sıra korunur", () => {
-    render(<CategoryRows products={PRODUCTS} views={VIEWS} categoryLabels={LABELS} ranked />);
+  it("sortByViews: görüntülenmeye göre azalan; eşitlikte gelen sıra korunur, numara yazılmaz", () => {
+    render(<CategoryRows products={PRODUCTS} views={VIEWS} categoryLabels={LABELS} sortByViews />);
     expect(order()).toEqual(["/showcase/b", "/showcase/c", "/showcase/a"]);
-    expect(ranks()).toEqual(["1", "2", "3"]);
-    expect(screen.getAllByRole("link")[0]).toHaveAccessibleName(/1\. sırada/);
+    expect(screen.getAllByRole("link")[0]).toHaveAccessibleName(/^Ürün b, Web/);
+    expect(document.querySelector("[data-rank], [data-top]")).toBeNull();
   });
 
-  it("ranked: numara her olgunluk grubunda 1'den başlar, ilk üç işaretlenir", () => {
-    const demos = ["a", "b", "c", "d"].map((id) => product(id));
-    render(
-      <CategoryRows
-        products={[...demos, product("e", "live")]}
-        views={VIEWS}
-        categoryLabels={LABELS}
-        ranked
-      />,
-    );
-    // Yayında olanlar önce çizilir.
-    expect(ranks()).toEqual(["1", "1", "2", "3", "4"]);
-    const top = [...document.querySelectorAll("[data-rank]")].map((n) =>
-      n.hasAttribute("data-top"),
-    );
-    expect(top).toEqual([true, true, true, true, false]);
-  });
-
-  it("görüntülenme okunamadıysa ya da ranked değilse sıra değişmez, numara yok", () => {
+  it("görüntülenme okunamadıysa ya da sortByViews değilse gelen sıra korunur", () => {
     const { unmount } = render(
-      <CategoryRows products={PRODUCTS} views={null} categoryLabels={LABELS} ranked />,
+      <CategoryRows products={PRODUCTS} views={null} categoryLabels={LABELS} sortByViews />,
     );
     expect(order()).toEqual(["/showcase/a", "/showcase/b", "/showcase/c"]);
-    expect(ranks()).toEqual([]);
     unmount();
 
     render(<CategoryRows products={PRODUCTS} views={VIEWS} categoryLabels={LABELS} />);
     expect(order()).toEqual(["/showcase/a", "/showcase/b", "/showcase/c"]);
-    expect(ranks()).toEqual([]);
-    expect(screen.getAllByRole("link")[0]).not.toHaveAccessibleName(/sırada/);
+  });
+
+  it("limit bütün gruplara birlikte uygulanır; sıra kesmeden önce kurulur", () => {
+    render(
+      <CategoryRows
+        products={[...PRODUCTS, product("e", "live")]}
+        views={VIEWS}
+        categoryLabels={LABELS}
+        sortByViews
+        limit={2}
+      />,
+    );
+    expect(order()).toEqual(["/showcase/e", "/showcase/b"]);
   });
 });
 

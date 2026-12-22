@@ -111,15 +111,6 @@
 .card:focus-visible {
   outline-offset: 3px;
 }
-/* Sıralı listede ilk üç: ince amber kenar, kapağın da üstünde. */
-.card[data-top]::after {
-  position: absolute;
-  inset: 0;
-  border: 1.5px solid var(--color-accent);
-  border-radius: inherit;
-  content: "";
-  pointer-events: none;
-}
 
 .frame {
   display: block;
@@ -143,31 +134,6 @@
 }
 img.cover[data-loaded="false"] {
   opacity: 0;
-}
-
-/* Sıra numarası kapağın sol üstünde; ilk üç amber. */
-.rank {
-  position: absolute;
-  top: var(--space-3);
-  left: var(--space-3);
-  display: grid;
-  place-items: center;
-  min-width: 32px;
-  height: 32px;
-  padding: 0 var(--space-2);
-  border-radius: var(--radius-full);
-  background: var(--color-card);
-  box-shadow: var(--shadow-card);
-  color: var(--color-text);
-  font-family: var(--font-display);
-  font-size: var(--text-body);
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-  line-height: 1;
-}
-.rank[data-top] {
-  background: var(--color-accent);
-  color: var(--color-on-primary);
 }
 
 .body {

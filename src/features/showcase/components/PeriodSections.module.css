@@ -18,6 +18,10 @@
   font-size: var(--text-h2);
 }
 
+.more {
+  align-self: center;
+}
+
 /* Sıradaki dönemi isteyen tetikleyici: boşken de gözlemcinin görebileceği bir yüksekliği vardır. */
 .trigger {
   min-height: 1px;

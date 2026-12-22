@@ -1,15 +1,15 @@
 import { expect, test } from "@playwright/test";
 
-// Vitrin dönem bölümleri: numaralı, kapaklı ürün kartları (T-179).
+// Vitrin dönem bölümleri: kapaklı ürün kartları (T-179).
 
-test("ilk dönemin ilk kartında kapak ve sıra numarası görünür, kart zeminden ayrışır", async ({
+test("ilk dönemin kartında kapak görünür, numara yoktur, kart zeminden ayrışır", async ({
   page,
 }) => {
   await page.goto("/");
   const card = page.locator("[data-product-card]").first();
   await card.scrollIntoViewIfNeeded();
   await expect(card).toBeVisible();
-  await expect(card.locator("[data-rank]")).toHaveText("1");
+  await expect(page.locator("[data-rank]")).toHaveCount(0);
 
   const cover = await card.locator("[data-card-cover]").boundingBox();
   expect(cover!.width / cover!.height).toBeCloseTo(3, 1);
@@ -72,6 +72,37 @@ for (const selector of ["[data-product-card]", "[data-product-tile]"]) {
     await expect(page).toHaveURL(new RegExp(`${href}$`));
   });
 }
+
+test("tekerlekle kaydırdıktan sonra da duran farenin altındaki kart belirgin büyür (T-183)", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const card = page.locator("[data-product-card]").first();
+  await card.scrollIntoViewIfNeeded();
+  const box = (await card.boundingBox())!;
+  await page.mouse.move(box.x + 150, box.y + 100);
+  await page.waitForTimeout(300);
+  await page.mouse.wheel(0, 40);
+  const peek = page.locator("[data-product-peek]");
+  await expect(peek).toBeVisible();
+  await expect.poll(async () => (await peek.boundingBox())!.width / box.width).toBeGreaterThan(1.3);
+});
+
+test("dönemde ilk 12 ürün görünür, düğme devamını açar", async ({ page }) => {
+  await page.goto("/");
+  const period = page.locator('section[aria-labelledby^="period-"]', {
+    has: page.getByRole("button", { name: /Daha fazla göster/ }),
+  });
+  const cards = period.first().locator("[data-product-card]");
+  await expect(cards).toHaveCount(12);
+  const id = await period.first().getAttribute("aria-labelledby");
+  await period
+    .first()
+    .getByRole("button", { name: /Daha fazla göster/ })
+    .click();
+  const opened = page.locator(`section[aria-labelledby="${id}"] [data-product-card]`);
+  expect(await opened.count()).toBeGreaterThan(12);
+});
 
 test("karta hemen tıklayınca bilgi kartı beklenmeden ürün sayfası açılır (T-183)", async ({
   page,

@@ -36,7 +36,8 @@ export function CategoryRows({
   morph = true,
   idPrefix = "",
   headingLevel = 3,
-  ranked = false,
+  sortByViews = false,
+  limit = Infinity,
 }: {
   products: readonly ShowcaseProduct[];
   /** Kapaklar; haritada olmayan ya da `null` olan üründe ton zemininde baş harf çizilir. */
@@ -54,28 +55,33 @@ export function CategoryRows({
   /** Grup başlığının seviyesi; dönem bölümünde başlık h3 olduğu için gruplar h4'tür. */
   headingLevel?: 3 | 4;
   /**
-   * true: her grup son 30 günün görüntülenmesine göre sıralanır ve numaralanır (dönem bölümleri).
-   * Eşitlikte gelen sıra (en yeni önce) korunur; görüntülenme okunamadıysa sıra ve numara yoktur.
-   * Sayfalı listede kullanılmaz: sıra yalnız o sayfayı kapsardı.
+   * true: her grup son 30 günün görüntülenmesine göre sıralanır (dönem bölümleri). Eşitlikte ve
+   * görüntülenme okunamadığında gelen sıra (en yeni önce) korunur. Sayfalı listede kullanılmaz: sıra yalnız o sayfayı kapsardı.
    */
-  ranked?: boolean;
+  sortByViews?: boolean;
+  /** Bütün gruplarda toplam en çok bu kadar ürün çizilir (dönem bölümleri). */
+  limit?: number;
 }) {
   const Heading = headingLevel === 4 ? "h4" : "h3";
   const labelOf = (product: ShowcaseProduct) =>
     categoryLabels.get(product.category) ?? product.category;
-  const rankBy = ranked && views ? views : null;
-  const ordered = rankBy
-    ? [...products].sort((a, b) => (rankBy.get(b.id) ?? 0) - (rankBy.get(a.id) ?? 0))
-    : products;
+  const ordered =
+    sortByViews && views
+      ? [...products].sort((a, b) => (views.get(b.id) ?? 0) - (views.get(a.id) ?? 0))
+      : products;
   // Bilinmeyen olgunluk "Diğerleri"ne düşer: hiçbir ürün kaybolmaz.
-  const groups = GROUPS.map((group) => ({
+  const grouped = GROUPS.map((group) => ({
     ...group,
     items: ordered.filter((p) =>
       group.maturity === null
         ? !KNOWN.has(p.maturity) || p.maturity === null
         : p.maturity === group.maturity,
     ),
-  })).filter((group) => group.items.length > 0);
+  }));
+  const visible = new Set(grouped.flatMap((group) => group.items).slice(0, limit));
+  const groups = grouped
+    .map((group) => ({ ...group, items: group.items.filter((p) => visible.has(p)) }))
+    .filter((group) => group.items.length > 0);
 
   return (
     <div className={styles.groups}>
@@ -109,8 +115,7 @@ export function CategoryRows({
                       prefetch={false}
                       className={styles.card}
                       data-product-card=""
-                      data-top={rankBy && index < 3 ? "" : undefined}
-                      aria-label={`${rankBy ? `${index + 1}. sırada, ` : ""}${product.name}, ${labelOf(product)}${product.maturity === "beta" ? ", Beta" : ""}${views ? `, son 30 günde ${views.get(product.id) ?? 0} görüntülenme` : ""}: ürünü incele`}
+                      aria-label={`${product.name}, ${labelOf(product)}${product.maturity === "beta" ? ", Beta" : ""}${views ? `, son 30 günde ${views.get(product.id) ?? 0} görüntülenme` : ""}: ürünü incele`}
                     >
                       <span className={styles.frame} data-card-cover="">
                         <ProductCover
@@ -119,16 +124,6 @@ export function CategoryRows({
                           className={styles.cover}
                         />
                       </span>
-                      {rankBy ? (
-                        <span
-                          className={styles.rank}
-                          data-rank=""
-                          data-top={index < 3 ? "" : undefined}
-                          aria-hidden
-                        >
-                          {index + 1}
-                        </span>
-                      ) : null}
                       <span className={styles.body}>
                         <AppIcon
                           name={product.name}
