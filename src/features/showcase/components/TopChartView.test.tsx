@@ -14,7 +14,7 @@ vi.mock("../likes", () => ({ listLikeCounts: vi.fn() }));
 const TopChartControls = vi.fn<(props: { charts: { key: string }[] }) => null>(() => null);
 vi.mock("./TopChartControls", () => ({ TopChartControls }));
 
-const { TopChartView, CHART_LEADS } = await import("./TopChartView");
+const { TopChartView, CHART_LEADS, topTitle } = await import("./TopChartView");
 type CatalogProduct = import("../catalog").CatalogProduct;
 type Catalog = import("../catalog").Catalog;
 
@@ -149,11 +149,68 @@ describe("TopChartView · Koleksiyonların gözdesi bölümü (T-168)", () => {
     expect(within(favorites()!).getByText("2 koleksiyonda")).toBeInTheDocument();
   });
 
-  it("diğer listelerde çizilmez, liste seçiminde de yer almaz", () => {
+  it("diğer listelerde çizilmez", () => {
     render(<TopChartView catalog={likedCatalog} chart="guncel" covers={covers} />);
     expect(favorites()).toBeNull();
-    const charts = TopChartControls.mock.lastCall![0].charts.map((c) => c.key);
-    expect(charts).not.toContain("secilen");
-    expect(charts).toContain("begenilen");
+  });
+});
+
+describe("TopChartView · Öne çıkan ekipler (T-200)", () => {
+  const of = (name: string, team: string, views30d: number, categoryCode = "web") => ({
+    ...ranked(name, 1, 0, categoryCode),
+    teamSlug: team.toLowerCase(),
+    teamName: team,
+    views30d,
+  });
+  const teamCatalog = catalog([
+    of("Alfa", "Mavi", 5),
+    of("Beta", "Mavi", 4, "oyun"),
+    of("Gama", "Yeşil", 7),
+    of("Delta", "Boş", 0),
+  ]);
+  const teams = () =>
+    within(screen.getByRole("region", { name: "Öne çıkan ekipler" }))
+      .getAllByRole("link")
+      .map((link) => link.getAttribute("aria-label"));
+
+  it("ürünlerinin ziyaret toplamına göre sıralar, ziyaretsiz ekibi göstermez", () => {
+    render(<TopChartView catalog={teamCatalog} chart="bakilan" covers={covers} />);
+    expect(teams()).toEqual([
+      "1. Mavi sayfasını aç, 9 ziyaret",
+      "2. Yeşil sayfasını aç, 7 ziyaret",
+    ]);
+  });
+
+  it("kategori süzgecine uyar, beğeni sekmesinde çizilmez", () => {
+    const { rerender } = render(
+      <TopChartView catalog={teamCatalog} chart="bakilan" category="oyun" covers={covers} />,
+    );
+    expect(teams()).toEqual(["1. Mavi sayfasını aç, 4 ziyaret"]);
+    rerender(<TopChartView catalog={teamCatalog} chart="begenilen" covers={covers} />);
+    expect(screen.queryByRole("region", { name: "Öne çıkan ekipler" })).toBeNull();
+  });
+});
+
+describe("TopChartView · Trendler sekmeleri (T-200)", () => {
+  const tabs = () => TopChartControls.mock.lastCall![0].charts.map((c) => c.key);
+
+  it.each(["bakilan", "begenilen"] as const)("%s: iki sekme, başlık Trendler", (chart) => {
+    render(<TopChartView catalog={likedCatalog} chart={chart} covers={covers} />);
+    expect(tabs()).toEqual(["bakilan", "begenilen"]);
+    expect(topTitle(chart)).toBe("Trendler");
+  });
+
+  it.each([
+    ["yeni", "Yeni çıkanlar"],
+    ["guncel", "Son güncellenenler"],
+  ] as const)("%s: sekme yok, başlık liste adı", (chart, title) => {
+    render(<TopChartView catalog={likedCatalog} chart={chart} covers={covers} />);
+    expect(tabs()).toEqual([]);
+    expect(topTitle(chart)).toBe(title);
+  });
+
+  it("açıklama dönemi belirtir", () => {
+    expect(CHART_LEADS.bakilan).toMatch(/^Son 30 gün/);
+    expect(CHART_LEADS.begenilen).toMatch(/^Tüm zamanlar/);
   });
 });

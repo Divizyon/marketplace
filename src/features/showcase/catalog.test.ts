@@ -68,7 +68,7 @@ describe("rankChart", () => {
     expect(rankChart(list, "secilen").map((p) => p.name)).toEqual(["Bal", "Ada", "Dal"]);
   });
 
-  it("En çok bakılanlar: 30 günlük görüntülenmeye göre, hiç bakılmayan listelenmez", () => {
+  it("En çok ziyaret edilenler: 30 günlük görüntülenmeye göre, hiç bakılmayan listelenmez", () => {
     const viewed = [
       product({ name: "Ada", views30d: 3 }),
       product({ name: "Bal", views30d: 9 }),

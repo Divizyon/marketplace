@@ -26,7 +26,7 @@ import styles from "./PersonalShelves.module.css";
 
 /**
  * Vitrinde gösterilen listeler, bu sırayla (T-137: üstteki karuseldeki Editörün seçtiklerinden sonra
- * Yeni çıkanlar, sonra En çok bakılanlar). Katalogda tanımlı olmayan liste atlanır. Koleksiyonların
+ * Yeni çıkanlar, sonra En çok ziyaret edilenler). Katalogda tanımlı olmayan liste atlanır. Koleksiyonların
  * gözdesi vitrinde raf değildir, En çok beğenilenler sayfasında bölümdür (T-168, PO kararı).
  */
 const SHELVES = ["yeni", "bakilan", "guncel"].filter(isChartKey);
@@ -123,7 +123,7 @@ export async function ChartShelves({ searchParams }: { searchParams: SearchParam
 }
 
 /**
- * Tek liste rafı, listeye göre biçim: Yeni çıkanlar büyük kartlar (kapak + özet), En çok bakılanlar
+ * Tek liste rafı, listeye göre biçim: Yeni çıkanlar büyük kartlar (kapak + özet), En çok ziyaret edilenler
  * numaralı sıra (iki sütun), Son güncellenenler güncelleme tarihli ikon satırları.
  */
 export function ChartShelf({
