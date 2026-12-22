@@ -17,7 +17,7 @@ export function viewed_podium({
     <ol
       className={styles.podium}
       role="list"
-      aria-label={`En çok bakılan ilk ${products.length} ürün`}
+      aria-label={`En çok ziyaret edilen ilk ${products.length} ürün`}
     >
       {products.map((product, index) => {
         const cover = covers.get(product.id);
@@ -33,7 +33,7 @@ export function viewed_podium({
               href={`/showcase/${product.slug}`}
               prefetch={false}
               className={styles.card}
-              aria-label={`${index + 1}. ${product.name} ürününü incele, son 30 günde ${views} görüntülenme`}
+              aria-label={`${index + 1}. ${product.name} ürününü incele, son 30 günde ${views} ziyaret`}
             >
               <span className={styles.rank} aria-hidden>
                 {index + 1}
@@ -52,7 +52,7 @@ export function viewed_podium({
               <span className={styles.name}>{product.name}</span>
               <span className={styles.views}>
                 <Eye size={12} strokeWidth={2.4} aria-hidden />
-                {views} görüntülenme
+                {views} ziyaret
               </span>
             </Link>
           </li>

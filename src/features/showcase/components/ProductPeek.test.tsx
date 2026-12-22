@@ -55,7 +55,7 @@ describe("ProductPeek (T-183)", () => {
     expect(peek()).toHaveTextContent("Oyun");
     expect(peek()).toHaveTextContent("Beta");
     expect(peek()).toHaveTextContent("İki kişilik dövüş oyunu.");
-    expect(peek()).toHaveTextContent("Son 30 günde 7 kez görüntülendi");
+    expect(peek()).toHaveTextContent("Son 30 günde 7 kez ziyaret edildi");
     expect(peek()?.querySelector("a")).toHaveAttribute("href", "/showcase/kara-masal");
   });
 

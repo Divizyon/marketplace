@@ -415,10 +415,10 @@ export function StatsView({
         </div>
         <div className={styles.highlights}>
           <Highlight
-            title="En çok bakılanlar"
-            unit="Görüntülenme"
+            title="En çok ziyaret edilenler"
+            unit="Ziyaret"
             rows={stats.topViewed}
-            empty="Son 30 günde görüntülenen ürün yok."
+            empty="Son 30 günde ziyaret edilen ürün yok."
           />
           <Highlight
             title="En çok kaydedilenler"
