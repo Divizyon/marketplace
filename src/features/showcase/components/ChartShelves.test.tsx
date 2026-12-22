@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
@@ -176,4 +176,19 @@ describe("ChartShelf", () => {
     const region = shelf("bakilan");
     expect(within(region).getAllByRole("list")[0]).not.toHaveAttribute("data-end");
   });
+});
+
+it("bilgi kartında 0 görüntülenme yazılmaz: sayaç okunamamış olabilir (T-183)", () => {
+  vi.useFakeTimers();
+  vi.spyOn(Element.prototype, "matches").mockReturnValue(true);
+  const { container } = render(
+    <ChartShelf chart="yeni" products={[{ ...product("Alfa"), views30d: 0 }]} covers={covers} />,
+  );
+  fireEvent.pointerEnter(container.querySelector("[data-product-tile]")!, { pointerType: "mouse" });
+  act(() => vi.advanceTimersByTime(1500));
+  const peek = document.querySelector("[data-product-peek]");
+  expect(peek).toHaveTextContent("Alfa");
+  expect(peek).not.toHaveTextContent("görüntülendi");
+  vi.useRealTimers();
+  vi.restoreAllMocks();
 });

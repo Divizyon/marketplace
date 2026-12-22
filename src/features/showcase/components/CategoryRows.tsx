@@ -1,8 +1,10 @@
 import Link from "next/link";
 import type { CSSProperties } from "react";
 import { AppIcon } from "@/shared/product-card/AppIcon";
-import type { Maturity } from "@/shared/product-status";
+import { MATURITY_LABELS, type Maturity } from "@/shared/product-status";
 import type { ShowcaseProduct } from "../types";
+import { ProductCover } from "./ProductCover";
+import { ProductPeek } from "./ProductPeek";
 import { ViewCount } from "./ViewCount";
 import styles from "./CategoryRows.module.css";
 
@@ -21,21 +23,28 @@ const GROUPS: { maturity: Maturity | null; title: string; note?: string }[] = [
 const KNOWN = new Set(GROUPS.map((group) => group.maturity));
 
 /**
- * Vitrin ve kategori sayfasının uygulama satırları (DESIGN.md · Uygulama satırları): olgunluğa göre küçük
- * bölümler, her bölümde ikon, ad, tür (ve betaysa "Beta") ile "İncele". Satırın tamamı ürün
- * sayfasını açar; satırda tıklanabilir başka öğe yoktur.
+ * Vitrin ve kategori sayfasının listeleme kartları (DESIGN.md · Listeleme kartı): olgunluğa göre
+ * küçük bölümler; kartta kapak, ikon, ad, özet, kategori, olgunluk rozeti, görüntülenme ve
+ * "İncele". Kartın tamamı ürün sayfasını açar; içinde tıklanabilir başka öğe yoktur.
  */
 export function CategoryRows({
   products,
   covers,
+  icons,
   categoryLabels,
   views,
   morph = true,
   idPrefix = "",
   headingLevel = 3,
+  sortByViews = false,
+  offset = 0,
+  limit = Infinity,
 }: {
   products: readonly ShowcaseProduct[];
+  /** Kapaklar; haritada olmayan ya da `null` olan üründe ton zemininde baş harf çizilir. */
   covers?: ReadonlyMap<string, string | null>;
+  /** İkonlar (T-156): logo varsa logo, yoksa kapak. Kapakla aynıysa ikon çizilmez. */
+  icons?: ReadonlyMap<string, string | null>;
   /** Son 30 günün görüntülenmesi (T-140); verilmezse göz ikonu çizilmez. */
   views?: ReadonlyMap<string, number> | null;
   /** Kategori kodu → görünen ad (satırda ham kod yerine); bilinmeyen kod olduğu gibi yazılır. */
@@ -46,19 +55,35 @@ export function CategoryRows({
   idPrefix?: string;
   /** Grup başlığının seviyesi; dönem bölümünde başlık h3 olduğu için gruplar h4'tür. */
   headingLevel?: 3 | 4;
+  /**
+   * true: her grup son 30 günün görüntülenmesine göre sıralanır (dönem bölümleri). Eşitlikte ve
+   * görüntülenme okunamadığında gelen sıra (en yeni önce) korunur. Sayfalı listede kullanılmaz: sıra yalnız o sayfayı kapsardı.
+   */
+  sortByViews?: boolean;
+  /** Sayfa (dönem bölümleri): bütün gruplarda toplam, `offset`ten başlayıp en çok `limit` ürün. */
+  offset?: number;
+  limit?: number;
 }) {
   const Heading = headingLevel === 4 ? "h4" : "h3";
   const labelOf = (product: ShowcaseProduct) =>
     categoryLabels.get(product.category) ?? product.category;
+  const ordered =
+    sortByViews && views
+      ? [...products].sort((a, b) => (views.get(b.id) ?? 0) - (views.get(a.id) ?? 0))
+      : products;
   // Bilinmeyen olgunluk "Diğerleri"ne düşer: hiçbir ürün kaybolmaz.
-  const groups = GROUPS.map((group) => ({
+  const grouped = GROUPS.map((group) => ({
     ...group,
-    items: products.filter((p) =>
+    items: ordered.filter((p) =>
       group.maturity === null
         ? !KNOWN.has(p.maturity) || p.maturity === null
         : p.maturity === group.maturity,
     ),
-  })).filter((group) => group.items.length > 0);
+  }));
+  const visible = new Set(grouped.flatMap((group) => group.items).slice(offset, offset + limit));
+  const groups = grouped
+    .map((group) => ({ ...group, items: group.items.filter((p) => visible.has(p)) }))
+    .filter((group) => group.items.length > 0);
 
   return (
     <div className={styles.groups}>
@@ -78,30 +103,58 @@ export function CategoryRows({
                   key={product.id}
                   style={{ "--i": Math.min(index + g * 3, 10) } as CSSProperties}
                 >
-                  <Link
-                    href={`/showcase/${product.slug}`}
-                    prefetch={false}
-                    className={styles.row}
-                    aria-label={`${product.name}, ${labelOf(product)}${product.maturity === "beta" ? ", Beta" : ""}${views ? `, son 30 günde ${views.get(product.id) ?? 0} görüntülenme` : ""}: ürünü incele`}
+                  <ProductPeek
+                    product={{
+                      ...product,
+                      category: labelOf(product),
+                      cover: covers?.get(product.id) ?? null,
+                      icon: icons?.get(product.id) ?? null,
+                      views: views ? (views.get(product.id) ?? 0) : undefined,
+                    }}
                   >
-                    <AppIcon
-                      name={product.name}
-                      coverUrl={covers ? (covers.get(product.id) ?? null) : undefined}
-                      size="md"
-                      transitionName={morph ? `icon-${product.slug}` : undefined}
-                    />
-                    <span className={styles.text}>
-                      <span className={styles.name}>{product.name}</span>
-                      <span className={styles.meta}>
-                        <span className={styles.category}>{labelOf(product)}</span>
-                        {product.maturity === "beta" ? (
-                          <span className={styles.beta}>Beta</span>
+                    <Link
+                      href={`/showcase/${product.slug}`}
+                      prefetch={false}
+                      className={styles.card}
+                      data-product-card=""
+                      aria-label={`${product.name}, ${labelOf(product)}${product.maturity === "beta" ? ", Beta" : ""}${views ? `, son 30 günde ${views.get(product.id) ?? 0} görüntülenme` : ""}: ürünü incele`}
+                    >
+                      <span className={styles.frame} data-card-cover="">
+                        <ProductCover
+                          name={product.name}
+                          src={covers?.get(product.id)}
+                          className={styles.cover}
+                        />
+                      </span>
+                      <span className={styles.body}>
+                        {icons?.get(product.id) &&
+                        icons.get(product.id) !== covers?.get(product.id) ? (
+                          <AppIcon
+                            name={product.name}
+                            coverUrl={icons.get(product.id)}
+                            size="sm"
+                            transitionName={morph ? `icon-${product.slug}` : undefined}
+                          />
+                        ) : null}
+                        <span className={styles.text}>
+                          <span className={styles.name}>{product.name}</span>
+                          <span className={styles.category}>{labelOf(product)}</span>
+                        </span>
+                      </span>
+                      {product.summary ? (
+                        <span className={styles.summary}>{product.summary}</span>
+                      ) : null}
+                      <span className={styles.footer}>
+                        {product.maturity ? (
+                          <span className={styles.maturity}>
+                            {MATURITY_LABELS[product.maturity]}
+                          </span>
                         ) : null}
                         {views ? <ViewCount count={views.get(product.id) ?? 0} /> : null}
+                        <span className={styles.action}>İncele</span>
                       </span>
-                    </span>
-                    <span className={styles.action}>İncele</span>
-                  </Link>
+                    </Link>
+                  </ProductPeek>
                 </li>
               ))}
             </ul>
