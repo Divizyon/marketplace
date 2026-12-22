@@ -139,6 +139,7 @@ export function PeriodSections({ initial, covers, views, categoryLabels, morph =
               morph={morph}
               idPrefix={`${id}-`}
               headingLevel={4}
+              ranked
             />
           </section>
         );

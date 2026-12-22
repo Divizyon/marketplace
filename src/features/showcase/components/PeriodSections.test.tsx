@@ -170,6 +170,35 @@ describe("PeriodSections", () => {
     expect(screen.getAllByRole("heading", { level: 3 })).toHaveLength(1);
   });
 
+  it("dönemler görüntülenmeye göre numaralanır; sonradan yüklenen dönem de sıralı gelir", async () => {
+    const later = section("d2", "2025 Bahar", [product("c", "demo"), product("d", "demo")]);
+    load.mockResolvedValueOnce(
+      ok({
+        section: later,
+        next_index: null,
+        covers: new Map(),
+        icons: new Map(),
+        views: new Map([["d", 4]]),
+      }),
+    );
+    render(
+      <PeriodSections
+        initial={{ items: [FIRST], next_index: 1 }}
+        covers={new Map()}
+        views={new Map([["a", 1]])}
+        categoryLabels={new Map([["web", "Web"]])}
+      />,
+    );
+
+    reachEnd();
+    const region = await screen.findByRole("region", { name: "2025 Bahar" });
+    expect(
+      within(region)
+        .getAllByRole("link")
+        .map((link) => link.getAttribute("aria-label")?.split(",").slice(0, 2).join(",")),
+    ).toEqual(["1. sırada, Ürün d", "2. sırada, Ürün c"]);
+  });
+
   it("filtre değişince (yeni ilk veri) liste ilk dönemden yeniden kurulur; eski yanıt yazılmaz", async () => {
     const pending = Promise.withResolvers<Result<PeriodSectionChunk>>();
     load.mockReturnValueOnce(pending.promise);

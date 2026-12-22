@@ -33,6 +33,7 @@ export function CategoryRows({
   morph = true,
   idPrefix = "",
   headingLevel = 3,
+  ranked = false,
 }: {
   products: readonly ShowcaseProduct[];
   covers?: ReadonlyMap<string, string | null>;
@@ -46,14 +47,24 @@ export function CategoryRows({
   idPrefix?: string;
   /** Grup başlığının seviyesi; dönem bölümünde başlık h3 olduğu için gruplar h4'tür. */
   headingLevel?: 3 | 4;
+  /**
+   * true: her grup son 30 günün görüntülenmesine göre sıralanır ve numaralanır (dönem bölümleri).
+   * Eşitlikte gelen sıra (en yeni önce) korunur; görüntülenme okunamadıysa sıra ve numara yoktur.
+   * Sayfalı listede kullanılmaz: sıra yalnız o sayfayı kapsardı.
+   */
+  ranked?: boolean;
 }) {
   const Heading = headingLevel === 4 ? "h4" : "h3";
   const labelOf = (product: ShowcaseProduct) =>
     categoryLabels.get(product.category) ?? product.category;
+  const rankBy = ranked && views ? views : null;
+  const ordered = rankBy
+    ? [...products].sort((a, b) => (rankBy.get(b.id) ?? 0) - (rankBy.get(a.id) ?? 0))
+    : products;
   // Bilinmeyen olgunluk "Diğerleri"ne düşer: hiçbir ürün kaybolmaz.
   const groups = GROUPS.map((group) => ({
     ...group,
-    items: products.filter((p) =>
+    items: ordered.filter((p) =>
       group.maturity === null
         ? !KNOWN.has(p.maturity) || p.maturity === null
         : p.maturity === group.maturity,
@@ -82,8 +93,18 @@ export function CategoryRows({
                     href={`/showcase/${product.slug}`}
                     prefetch={false}
                     className={styles.row}
-                    aria-label={`${product.name}, ${labelOf(product)}${product.maturity === "beta" ? ", Beta" : ""}${views ? `, son 30 günde ${views.get(product.id) ?? 0} görüntülenme` : ""}: ürünü incele`}
+                    aria-label={`${rankBy ? `${index + 1}. sırada, ` : ""}${product.name}, ${labelOf(product)}${product.maturity === "beta" ? ", Beta" : ""}${views ? `, son 30 günde ${views.get(product.id) ?? 0} görüntülenme` : ""}: ürünü incele`}
                   >
+                    {rankBy ? (
+                      <span
+                        className={styles.rank}
+                        data-rank=""
+                        data-top={index < 3 ? "" : undefined}
+                        aria-hidden
+                      >
+                        {index + 1}
+                      </span>
+                    ) : null}
                     <AppIcon
                       name={product.name}
                       coverUrl={covers ? (covers.get(product.id) ?? null) : undefined}
