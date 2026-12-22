@@ -103,6 +103,12 @@
   transform: translateX(3px);
 }
 
+/* Satırın sağındaki sayı. */
+.badge {
+  position: relative;
+  margin-left: auto;
+}
+
 /* Kayan satırın boş kalan yeri: küçük nokta. */
 .dot {
   position: absolute;
@@ -209,7 +215,7 @@
     gap: 0;
     padding: 0;
   }
-  :root[data-sidebar="collapsed"] .list .label {
+  :root[data-sidebar="collapsed"] .list :is(.label, .badge) {
     display: none;
   }
   :root[data-sidebar="collapsed"] .list .group {

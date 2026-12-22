@@ -106,11 +106,40 @@ describe("Üst çubukta İnceleme paneli düğmesi", () => {
     expect(canViewProgramPanel).not.toHaveBeenCalled();
   });
 
-  it("/review altındayken aktif, başka sayfada değil", async () => {
+  it("/review altındayken çizilmez, başka sayfada çizilir", async () => {
     nav.pathname = "/review/published";
-    expect(await html(<ReviewPanelButton />)).toContain('aria-current="page"');
+    expect(await html(<ReviewPanelButton />)).not.toContain("İnceleme paneli");
 
     nav.pathname = "/reviews";
-    expect(await html(<ReviewPanelButton />)).not.toContain("aria-current");
+    expect(await html(<ReviewPanelButton />)).toContain("İnceleme paneli");
+  });
+});
+
+describe("Program Ekibi kenar çubuğu", () => {
+  it("/review altında panel menüsü, vitrinde eski menü çizilir", async () => {
+    getSessionUser.mockResolvedValue({ id: "seed-program" });
+    canViewProgramPanel.mockResolvedValue(true);
+
+    nav.pathname = "/review/teams";
+    const panel = await html(await SidebarNavForSession());
+    expect(panel).toContain("Marketplace&#x27;i keşfet");
+    expect(panel).toContain('href="/review/past-products"');
+    expect(panel).not.toContain('href="/categories"');
+
+    nav.pathname = "/";
+    const showcase = await html(await SidebarNavForSession());
+    expect(showcase).toContain('href="/categories"');
+    expect(showcase).toContain('href="/saved"');
+    expect(showcase).toContain("İnceleme paneline dön");
+    expect(showcase).toContain('href="/review"');
+    expect(showcase).not.toContain("Marketplace&#x27;i keşfet");
+  });
+
+  it("yetkisi olmayana /review altında da panel menüsü çizilmez", async () => {
+    getSessionUser.mockResolvedValue({ id: "seed-katilimci" });
+    nav.pathname = "/review";
+    const menu = await html(await SidebarNavForSession());
+    expect(menu).toContain('href="/categories"');
+    expect(menu).not.toContain('href="/review');
   });
 });

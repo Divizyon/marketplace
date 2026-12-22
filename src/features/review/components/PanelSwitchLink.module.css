@@ -1,0 +1,86 @@
+/* Panel ↔ vitrin geçiş düğmesi: vurgulu rozetle aynı amber çerçeve ve yazı (shared/ui/badge · accent). */
+.switch {
+  flex: none;
+  margin-bottom: var(--space-4);
+  padding: 0 var(--space-3);
+  background: var(--color-tint);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-accent) 55%, transparent);
+  color: var(--color-accent-text);
+  font-size: var(--text-small);
+}
+
+.content {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* Düğmenin dolu hali üstte durur ve basılan noktadan açılan daireyle görünür; yazı kenarda renk değiştirir. */
+.fill {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: inherit;
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  pointer-events: none;
+  clip-path: circle(0 at var(--x, 50%) var(--y, 50%));
+  transition: clip-path var(--duration-slow) var(--ease);
+}
+.fill[data-on] {
+  transition-duration: var(--duration-base);
+  clip-path: circle(150% at var(--x, 50%) var(--y, 50%));
+}
+
+/* Geçişten sonra yeni yazı alttan gelir, ikon hafifçe yaylanır. */
+.content[data-switched] {
+  transition:
+    opacity var(--duration-base) var(--ease),
+    transform var(--duration-base) var(--ease);
+}
+.content[data-switched] .icon {
+  transition: transform var(--duration-slow) var(--ease-spring);
+}
+@starting-style {
+  .content[data-switched] {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  .content[data-switched] .icon {
+    transform: scale(0.7) rotate(-12deg);
+  }
+}
+
+@media (min-width: 681px) {
+  :root[data-sidebar="collapsed"] .switch {
+    padding: 0;
+  }
+  :root[data-sidebar="collapsed"] .label {
+    display: none;
+  }
+}
+
+/* Azaltılmış hareket: daire ve kayma yok, dolgu ve yazı yalnız solar. */
+@media (prefers-reduced-motion: reduce) {
+  .fill,
+  .fill[data-on] {
+    clip-path: none;
+    transition: opacity var(--duration-base) var(--ease);
+  }
+  .fill:not([data-on]) {
+    opacity: 0;
+  }
+  .content[data-switched],
+  .content[data-switched] .icon {
+    transform: none;
+    transition: opacity var(--duration-base) var(--ease);
+  }
+  @starting-style {
+    .content[data-switched],
+    .content[data-switched] .icon {
+      transform: none;
+    }
+  }
+}

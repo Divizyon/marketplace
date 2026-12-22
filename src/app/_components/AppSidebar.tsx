@@ -3,11 +3,12 @@ import { Suspense } from "react";
 import { UserMenu } from "@/features/auth/components/UserMenu";
 import { hasPublicProfile } from "@/features/participant-profile/queries";
 import { SiteSearch, SiteSearchFallback } from "@/features/showcase/components/SiteSearch";
-import { SidebarNav, SidebarNavFallback } from "@/shared/ui/SidebarNav";
+import { canViewProgramPanel } from "@/lib/auth/permissions";
 import { ThemeCycle } from "@/shared/ui/ThemeSwitcher";
 import styles from "./AppSidebar.module.css";
 import { HideOnScroll } from "./HideOnScroll";
 import { isSignedIn } from "./session";
+import { SidebarMenu, SidebarMenuFallback } from "./SidebarMenu";
 import { SidebarToggle } from "./SidebarToggle";
 
 /**
@@ -65,11 +66,14 @@ export function BrandLockup() {
 }
 
 /**
- * Ana bağlantılar; Kaydettiklerin ve Son baktıkların yalnız oturumla (T-153). <Suspense> içinde
- * kullanılır.
+ * Ana bağlantılar; Kaydettiklerin ve Son baktıkların yalnız oturumla (T-153). Program Ekibi
+ * `/review` altında panel menüsünü görür (`SidebarMenu`). <Suspense> içinde kullanılır.
  */
 export async function SidebarNavForSession() {
-  return <SidebarNav signedIn={await isSignedIn()} />;
+  const signed_in = await isSignedIn();
+  return (
+    <SidebarMenu signed_in={signed_in} program_team={signed_in && (await canViewProgramPanel())} />
+  );
 }
 
 /**
@@ -94,7 +98,13 @@ export function AppSidebar() {
         <SidebarToggle />
       </div>
       <nav id="app-sidebar-nav" aria-label="Ana menü" className={styles.nav}>
-        <Suspense fallback={<SidebarNavFallback />}>
+        <Suspense
+          fallback={
+            <Suspense fallback={null}>
+              <SidebarMenuFallback />
+            </Suspense>
+          }
+        >
           <SidebarNavForSession />
         </Suspense>
       </nav>

@@ -3,36 +3,23 @@
 import { motion } from "motion/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Suspense, use, useLayoutEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import type { review_counts } from "../review_counts";
 import badge from "@/shared/ui/badge.module.css";
+import { read_waiting_counts } from "../count_actions";
+import {
+  clear_review_counts,
+  read_review_counts,
+  read_server_review_counts,
+  set_review_count,
+  subscribe_review_counts,
+} from "./review_count_store";
+import { currentHref, REVIEW_LINKS } from "./review_links";
 import styles from "./ReviewNav.module.css";
-
-const LINKS = [
-  { href: "/review", label: "İnceleme kuyruğu", key: "queue", unit: "başvuru bekliyor" },
-  { href: "/review/published", label: "Yayındaki ürünler", key: "published", unit: "ürün" },
-  { href: "/review/missing-info", label: "Eksik bilgiler", key: "missing", unit: "ürün" },
-  { href: "/review/selections", label: "Seçkiler", key: "selections", unit: "seçki" },
-  { href: "/review/collections", label: "Koleksiyonlar", key: "collections", unit: "koleksiyon" },
-  { href: "/review/periods", label: "Dönemler", key: "periods", unit: "dönem" },
-  { href: "/review/teams", label: "Ekipler", key: "teams", unit: "ekip" },
-  { href: "/review/past-products", label: "Geçmiş ürünler", key: "past", unit: "ürün" },
-  { href: "/review/comments", label: "Yorumlar", key: "comments", unit: "yorum onay bekliyor" },
-] as const;
-
-/** En uzun eşleşen bölüm seçilidir; `/review/<id>` önizlemesi kuyruğun altındadır. */
-function currentHref(pathname: string) {
-  const match = LINKS.filter(
-    ({ href }) => href !== "/review" && (pathname === href || pathname.startsWith(`${href}/`)),
-  );
-  return match.length > 0 ? match[match.length - 1].href : "/review";
-}
 
 type Counts = Partial<ReturnType<typeof review_counts>>;
 
-function TabCount({ value, unit }: { value: Promise<number | null>; unit: string }) {
-  const count = use(value);
-  if (count === null || count <= 0) return null;
+function TabCount({ count, unit }: { count: number; unit: string }) {
   return (
     <>
       <span className={`${badge.count} ${styles.count}`} aria-hidden>
@@ -43,10 +30,50 @@ function TabCount({ value, unit }: { value: Promise<number | null>; unit: string
   );
 }
 
-export function ReviewNav({ counts = {} }: { counts?: Counts }) {
+const NO_COUNTS: Counts = {};
+
+/** Mobil bölüm şeridi. Masaüstünde gizlidir; bölümler kenar çubuğundadır (`ReviewSidebarNav`). */
+export function ReviewNav({ counts = NO_COUNTS }: { counts?: Counts }) {
   // Sunucu testinde yol bilinmeyebilir; kuyruk varsayılır.
   const current = currentHref(usePathname() ?? "/review");
+  const values = useSyncExternalStore(
+    subscribe_review_counts,
+    read_review_counts,
+    read_server_review_counts,
+  );
   const nav_ref = useRef<HTMLElement>(null);
+  useEffect(() => {
+    let active = true;
+    for (const { key } of REVIEW_LINKS) {
+      counts[key]?.then((value) => {
+        if (active) set_review_count(key, value);
+      });
+    }
+    return () => {
+      active = false;
+    };
+  }, [counts]);
+  useEffect(() => clear_review_counts, []);
+
+  // Bekleyen işler başkalarının başvurusuyla da değişir: bölüm değişince yalnız o ikisi yenilenir.
+  const last_section = useRef(current);
+  useEffect(() => {
+    if (last_section.current === current) return;
+    last_section.current = current;
+    let active = true;
+    read_waiting_counts().then(
+      (fresh) => {
+        if (!active || !fresh) return;
+        // Okunamayan sayı (`null`) ekrandakini silmesin.
+        if (fresh.queue !== null) set_review_count("queue", fresh.queue);
+        if (fresh.comments !== null) set_review_count("comments", fresh.comments);
+      },
+      () => {},
+    );
+    return () => {
+      active = false;
+    };
+  }, [current]);
   useLayoutEffect(() => {
     const nav = nav_ref.current;
     if (!nav) return;
@@ -80,8 +107,8 @@ export function ReviewNav({ counts = {} }: { counts?: Counts }) {
   return (
     <nav ref={nav_ref} aria-label="İnceleme paneli" className={styles.nav}>
       <ul className={styles.track}>
-        {LINKS.map(({ href, label, key, unit }) => {
-          const value = counts[key];
+        {REVIEW_LINKS.map(({ href, label, key, unit }) => {
+          const count = values[key] ?? 0;
           const active = href === current;
           return (
             <li key={href}>
@@ -95,11 +122,7 @@ export function ReviewNav({ counts = {} }: { counts?: Counts }) {
                   />
                 ) : null}
                 <span className={styles.label}>{label}</span>
-                {value && (
-                  <Suspense fallback={null}>
-                    <TabCount value={value} unit={unit} />
-                  </Suspense>
-                )}
+                {count > 0 ? <TabCount count={count} unit={unit} /> : null}
               </Link>
             </li>
           );

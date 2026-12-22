@@ -2,6 +2,7 @@
 
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { canViewProgramPanel } from "@/lib/auth/permissions";
 import { createClient } from "@/lib/supabase/server";
 import type { FormState } from "@/shared/result";
 import { WELCOME_COOKIE } from "./account";
@@ -34,7 +35,10 @@ export async function signIn(_prev: FormState, formData: FormData): Promise<Form
     secure: process.env.NODE_ENV === "production",
   });
 
-  redirect(safeRedirectPath(formData.get("next")));
+  const next = formData.get("next");
+  // Belirli bir sayfadan gelinmediyse Program Ekibi doğrudan inceleme paneline düşer.
+  if (!next && (await canViewProgramPanel())) redirect("/review");
+  redirect(safeRedirectPath(next));
 }
 
 export async function signOut() {

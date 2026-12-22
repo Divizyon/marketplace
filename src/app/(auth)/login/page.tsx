@@ -20,7 +20,8 @@ export default function LoginPage({ searchParams }: Props) {
 async function Screen({ searchParams }: Props) {
   const { next } = await searchParams;
   return (
-    <LoginScreen next={safeRedirectPath(next)}>
+    // Adres verilmediyse boş gider: nereye düşüleceğini girişte rol belirler (`signIn`).
+    <LoginScreen next={next === undefined ? "" : safeRedirectPath(next)}>
       <Suspense fallback={null}>
         <Background />
       </Suspense>
