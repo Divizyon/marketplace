@@ -88,6 +88,27 @@ test("tekerlekle kaydırdıktan sonra da duran farenin altındaki kart belirgin 
   await expect.poll(async () => (await peek.boundingBox())!.width / box.width).toBeGreaterThan(1.3);
 });
 
+test("bilgi kartı içerik alanında kalır: kenar menüsünü ve üst çubuğu örtmez (T-183)", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const card = page.locator("[data-product-card]").first();
+  await card.evaluate((node) => node.scrollIntoView({ block: "start" }));
+  await page.mouse.wheel(0, -90);
+  await card.hover();
+  const peek = page.locator("[data-product-peek]");
+  await expect(peek).toBeVisible();
+  await page.waitForTimeout(600);
+  const box = (await peek.boundingBox())!;
+  const main = (await page.locator("main").boundingBox())!;
+  const bar = await page.evaluate(
+    () => document.querySelector("main")!.previousElementSibling!.getBoundingClientRect().bottom,
+  );
+  expect(box.x).toBeGreaterThanOrEqual(main.x);
+  expect(box.x + box.width).toBeLessThanOrEqual(main.x + main.width);
+  expect(box.y).toBeGreaterThanOrEqual(bar);
+});
+
 test("dönemde ilk 12 ürün görünür, düğme devamını açar", async ({ page }) => {
   await page.goto("/");
   const period = page.locator('section[aria-labelledby^="period-"]', {

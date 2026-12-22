@@ -36,11 +36,23 @@ const MIN_WIDTH = 480;
 const GROWTH = 1.4;
 const EDGE = 12;
 
-/** Bilgi kartı, kartın ortasından ve boyundan büyür; ekranın yanlarından taşmaz. */
+/** İçerik alanı: kenar menüsünün sağı, yapışkan üst çubuğun altı. */
+function contentArea() {
+  const main = document.querySelector("main");
+  const box = main?.getBoundingClientRect();
+  return {
+    left: (box?.left ?? 0) + EDGE,
+    right: (box?.right ?? window.innerWidth) - EDGE,
+    top: Math.max(main?.previousElementSibling?.getBoundingClientRect().bottom ?? 0, 0) + EDGE,
+  };
+}
+
+/** Bilgi kartı, kartın ortasından ve boyundan büyür; içerik alanının yanlarından taşmaz. */
 function placeOver(card: DOMRect): CSSProperties {
-  const width = Math.min(Math.max(card.width * GROWTH, MIN_WIDTH), window.innerWidth - 2 * EDGE);
+  const area = contentArea();
+  const width = Math.min(Math.max(card.width * GROWTH, MIN_WIDTH), area.right - area.left);
   const center = card.left + card.width / 2;
-  const left = Math.min(Math.max(center - width / 2, EDGE), window.innerWidth - width - EDGE);
+  const left = Math.min(Math.max(center - width / 2, area.left), area.right - width);
   return {
     left,
     top: card.top + card.height / 2,
@@ -50,12 +62,12 @@ function placeOver(card: DOMRect): CSSProperties {
   } as CSSProperties;
 }
 
-/** Dikeyde karta ortalar ve ekranda tutar (boyu ancak çizilince bilinir). */
+/** Dikeyde karta ortalar, üst çubuğun altında ve ekranda tutar (boyu ancak çizilince bilinir). */
 function centerOnScreen(node: HTMLElement | null) {
   if (!node) return;
   const lowest = window.innerHeight - node.offsetHeight - EDGE;
   const top = Math.min(node.offsetTop - node.offsetHeight / 2, lowest);
-  node.style.top = `${Math.max(top, EDGE)}px`;
+  node.style.top = `${Math.max(top, contentArea().top)}px`;
 }
 
 /**
