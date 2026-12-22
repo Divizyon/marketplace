@@ -9,12 +9,22 @@
   background: var(--color-fill);
   box-shadow: var(--shadow-card);
   isolation: isolate;
-  animation: hero-in 700ms var(--ease) both;
+  animation: hero-in 520ms var(--ease) both;
 }
 @keyframes hero-in {
   from {
     opacity: 0;
-    transform: translateY(18px) scale(0.985);
+    transform: translateY(24px) scale(0.985);
+  }
+}
+@keyframes hero-fade {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero {
+    animation: hero-fade 150ms both;
   }
 }
 

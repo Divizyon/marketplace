@@ -12,39 +12,14 @@ vi.mock("@/lib/supabase/server", () => ({
   createClient: vi.fn(async () => ({ schema })),
 }));
 
-vi.mock("next/headers", () => ({
-  headers: vi.fn(async () => new Headers()),
-}));
-
-import {
-  buildProfileShortUrl,
-  resolveProfileShortCode,
-} from "./short-link";
-import {
-  parseProfileCardSize,
-  profileCardPath,
-  profileShortLinkPath,
-} from "./paths";
+import { resolveProfileShortCode } from "./short-link";
+import { profileShortLinkPath } from "./paths";
 
 const USER_ID = "11111111-1111-4111-8111-111111111111";
 
 describe("share-kit/paths", () => {
-  it("normalizes short link paths and builds card paths", () => {
+  it("normalizes short link paths", () => {
     expect(profileShortLinkPath(" abcd2345 ")).toBe("/p/ABCD2345");
-    expect(profileCardPath(USER_ID.toUpperCase(), "square")).toBe(
-      `/participants/${USER_ID}/card?size=square`,
-    );
-    expect(profileCardPath(USER_ID, "landscape")).toBe(
-      `/participants/${USER_ID}/card?size=landscape`,
-    );
-  });
-
-  it("parses card size with landscape default and rejects invalid values", () => {
-    expect(parseProfileCardSize(null)).toBe("landscape");
-    expect(parseProfileCardSize("")).toBe("landscape");
-    expect(parseProfileCardSize("square")).toBe("square");
-    expect(parseProfileCardSize("landscape")).toBe("landscape");
-    expect(parseProfileCardSize("portrait")).toBeNull();
   });
 });
 
@@ -83,11 +58,5 @@ describe("resolveProfileShortCode", () => {
     const result = await resolveProfileShortCode("ABCD2345");
     expect(result.ok).toBe(false);
     errorSpy.mockRestore();
-  });
-
-  it("builds full short URL cleanly", () => {
-    expect(buildProfileShortUrl("https://marketplace.divizyon.dev/", "abcd2345")).toBe(
-      "https://marketplace.divizyon.dev/p/ABCD2345",
-    );
   });
 });

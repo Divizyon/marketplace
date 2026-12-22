@@ -118,7 +118,7 @@ describe("ShowcaseHero", () => {
       expect(current()).toBe(2);
     });
 
-    it("ilk tur gizliyken (site intro'su) geçse de sonraki turda kaymaya başlar", async () => {
+    it("ilk tur gizliyken geçse de sonraki turda kaymaya başlar", async () => {
       vi.useFakeTimers();
       Object.defineProperty(HTMLElement.prototype, "clientWidth", { configurable: true, value: 0 });
       try {
