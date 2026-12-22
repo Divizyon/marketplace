@@ -40,7 +40,7 @@ export function SidebarToggle() {
   );
 }
 
-/** Üst çubuğun sağındaki "Ürün ekle" bağlantısı (oturum açmış kişi). */
+/** Üst çubuğun sağındaki "Ürün ekle" bağlantısı (oturum açmış kişi; Program Ekibi hariç). */
 export function AddProductButton() {
   return (
     <Link href="/products/new" className={buttonClass({ variant: "primary" })}>
