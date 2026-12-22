@@ -57,7 +57,12 @@ const LINKS: SidebarLink[] = [
     // Bu satırdan itibaren satırlar "Listeler" başlığı altında durur.
     group: "Listeler",
   },
-  { href: "/top?chart=bakilan", label: "En çok bakılanlar", Icon: Eye, match: chart("bakilan") },
+  {
+    href: "/top?chart=bakilan",
+    label: "En çok ziyaret edilenler",
+    Icon: Eye,
+    match: chart("bakilan"),
+  },
   {
     href: "/top?chart=begenilen",
     label: "En çok beğenilenler",

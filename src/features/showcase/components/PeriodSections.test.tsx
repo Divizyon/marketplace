@@ -53,6 +53,8 @@ function section(id: string, name: string, products: ShowcaseProduct[]): PeriodS
 
 const FIRST = section("d1", "2026 Güz", [product("a", "demo"), product("b", null)]);
 const SECOND = section("d2", "2025 Bahar", [product("c", "demo")]);
+const THIRD = section("d3", "2025 Güz", [product("d", "demo")]);
+const PERIODS = [FIRST, SECOND, THIRD].map((s) => ({ value: s.period_id, label: s.name }));
 
 function chunk(next: PeriodSection | null, next_index: number | null): Result<PeriodSectionChunk> {
   return ok({ section: next, next_index, covers: new Map(), icons: new Map(), views: null });
@@ -62,6 +64,7 @@ function renderSections(initial: Sections) {
   return render(
     <PeriodSections
       initial={initial}
+      periods={PERIODS}
       covers={new Map()}
       icons={new Map()}
       views={null}
@@ -185,6 +188,7 @@ describe("PeriodSections", () => {
     render(
       <PeriodSections
         initial={{ items: [FIRST], next_index: 1 }}
+        periods={PERIODS}
         covers={new Map()}
         icons={new Map()}
         views={new Map([["a", 1]])}
@@ -206,46 +210,6 @@ describe("PeriodSections", () => {
     ]);
   });
 
-  it("dönem 12'şerlik numaralı sayfalara bölünür; sayfa değişince dönem başına dönülür", () => {
-    const scrolled = vi.fn();
-    Element.prototype.scrollIntoView = scrolled;
-    const many = Array.from({ length: 30 }, (_, i) => product(`u${i}`, "demo"));
-    renderSections({ items: [section("d1", "2026 Güz", many), SECOND], next_index: null });
-    const region = within(screen.getByRole("region", { name: "2026 Güz" }));
-    const pages = within(region.getByRole("navigation", { name: "2026 Güz sayfaları" }));
-    const hrefs = () => region.getAllByRole("link").map((link) => link.getAttribute("href"));
-
-    expect(hrefs()).toEqual(many.slice(0, 12).map((p) => `/showcase/${p.slug}`));
-    expect(pages.getByRole("button", { name: "Sayfa 1" })).toHaveAttribute("aria-current", "page");
-    expect(pages.getByRole("button", { name: "Önceki sayfa" })).toBeDisabled();
-
-    fireEvent.click(pages.getByRole("button", { name: "Sayfa 3" }));
-    expect(hrefs()).toEqual(many.slice(24).map((p) => `/showcase/${p.slug}`));
-    expect(pages.getByRole("button", { name: "Sonraki sayfa" })).toBeDisabled();
-    expect(scrolled).toHaveBeenCalledOnce();
-
-    fireEvent.click(pages.getByRole("button", { name: "Önceki sayfa" }));
-    expect(hrefs()).toEqual(many.slice(12, 24).map((p) => `/showcase/${p.slug}`));
-    // Tek sayfalık dönemde sayfa numarası çizilmez.
-    expect(screen.getAllByRole("navigation")).toHaveLength(1);
-  });
-
-  it("filtre değişince dönem ilk sayfasına döner", () => {
-    const many = Array.from({ length: 30 }, (_, i) => product(`u${i}`, "demo"));
-    const sections = (): Sections => ({
-      items: [section("d1", "2026 Güz", many)],
-      next_index: null,
-    });
-    Element.prototype.scrollIntoView = vi.fn();
-    const props = { covers: new Map(), icons: new Map(), views: null, categoryLabels: new Map() };
-    const { rerender } = render(<PeriodSections initial={sections()} {...props} />);
-    fireEvent.click(screen.getByRole("button", { name: "Sayfa 3" }));
-    expect(screen.getAllByRole("link")).toHaveLength(6);
-
-    rerender(<PeriodSections initial={sections()} {...props} />);
-    expect(screen.getAllByRole("link")).toHaveLength(12);
-  });
-
   it("adreste sıralama seçiliyse sunucunun sırası korunur", () => {
     render(
       <PeriodSections
@@ -253,6 +217,7 @@ describe("PeriodSections", () => {
           items: [section("d1", "2026 Güz", [product("a", "demo"), product("b", "demo")])],
           next_index: null,
         }}
+        periods={PERIODS}
         covers={new Map()}
         icons={new Map()}
         views={new Map([["b", 9]])}
@@ -276,6 +241,7 @@ describe("PeriodSections", () => {
     rerender(
       <PeriodSections
         initial={{ items: [filtered], next_index: null }}
+        periods={PERIODS}
         covers={new Map()}
         icons={new Map()}
         views={null}
@@ -287,5 +253,139 @@ describe("PeriodSections", () => {
     expect(screen.queryByRole("region", { name: "2025 Bahar" })).not.toBeInTheDocument();
     expect(screen.getByText("Ürün z")).toBeInTheDocument();
     expect(screen.queryByText("Ürün a")).not.toBeInTheDocument();
+  });
+
+  describe("dönem göstergesi", () => {
+    const scrolled: string[] = [];
+    const rail = () => screen.getByRole("navigation", { name: "Dönemler" });
+    const names = () =>
+      within(rail())
+        .getAllByRole("button")
+        .map((b) => b.textContent);
+    const active = () => rail().querySelector("[aria-current]")?.textContent;
+    const pick = (name: string) => fireEvent.click(within(rail()).getByRole("button", { name }));
+
+    beforeEach(() => {
+      scrolled.length = 0;
+      Element.prototype.scrollIntoView = function () {
+        // Kimliksiz öğe yükleme göstergesidir; burada yalnız bölümlere kayış izlenir.
+        if (this.id) scrolled.push(this.id);
+      };
+    });
+    afterEach(() => {
+      Reflect.deleteProperty(Element.prototype, "scrollIntoView");
+    });
+
+    it("yüklenmemiş dönemler de baştan görünür", () => {
+      renderSections({ items: [FIRST], next_index: 1 });
+      expect(names()).toEqual(["2026 Güz", "2025 Bahar", "2025 Güz"]);
+      expect(active()).toBe("2026 Güz");
+    });
+
+    it("boş çıkan dönem düşer; tek dönem kalınca gösterge kalkar", async () => {
+      load.mockResolvedValueOnce(chunk(THIRD, null));
+      const { unmount } = renderSections({ items: [FIRST], next_index: 1 });
+      reachEnd();
+      await waitFor(() => expect(names()).toEqual(["2026 Güz", "2025 Güz"]));
+      unmount();
+
+      renderSections({ items: [FIRST], next_index: null });
+      expect(screen.queryByRole("navigation", { name: "Dönemler" })).not.toBeInTheDocument();
+    });
+
+    it("kaydırınca okuma çizgisini geçen son dönem etkin olur", async () => {
+      const tops: Record<string, number> = { d1: 0, d2: 900, d3: 1800 };
+      vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (
+        this: Element,
+      ) {
+        return { top: tops[this.id.replace("period-section-", "")] ?? 0 } as DOMRect;
+      });
+      renderSections({ items: [FIRST, SECOND, THIRD], next_index: null });
+      await waitFor(() => expect(active()).toBe("2026 Güz"));
+
+      Object.assign(tops, { d1: -800, d2: 100, d3: 1000 });
+      fireEvent.scroll(window);
+      await waitFor(() => expect(active()).toBe("2025 Bahar"));
+
+      // Dönem okundukça sıradaki durağa inen çizgi dolar.
+      const at = () => Number(rail().querySelector("ul")?.style.getPropertyValue("--at"));
+      const before = at();
+      expect(before).toBeGreaterThan(1);
+      Object.assign(tops, { d1: -1200, d2: -300, d3: 600 });
+      fireEvent.scroll(window);
+      await waitFor(() => expect(at()).toBeGreaterThan(before));
+      expect(at()).toBeLessThan(2);
+    });
+
+    it("yalnız etkin dönem ile bir üstü ve bir altı tıklanabilir", () => {
+      const fourth = { value: "d4", label: "2024 Güz" };
+      const near = () => [...rail().querySelectorAll("button:enabled")].map((b) => b.textContent);
+      render(
+        <PeriodSections
+          initial={{ items: [FIRST, SECOND, THIRD], next_index: 3 }}
+          periods={[...PERIODS, fourth]}
+          covers={new Map()}
+          icons={new Map()}
+          views={null}
+          categoryLabels={new Map()}
+        />,
+      );
+      expect(near()).toEqual(["2026 Güz", "2025 Bahar"]);
+      pick("2025 Bahar");
+      expect(near()).toEqual(["2026 Güz", "2025 Bahar", "2025 Güz"]);
+    });
+
+    it("yüklü döneme tıklayınca istek gitmeden oraya kayar", () => {
+      renderSections({ items: [FIRST, SECOND], next_index: 2 });
+      pick("2025 Bahar");
+      expect(scrolled).toEqual(["period-section-d2"]);
+      expect(active()).toBe("2025 Bahar");
+      expect(load).not.toHaveBeenCalled();
+    });
+
+    it("yüklenmemiş alt döneme tıklayınca yüklenir, sonra kayar", async () => {
+      load.mockResolvedValueOnce(chunk(SECOND, 2));
+      renderSections({ items: [FIRST], next_index: 1 });
+      pick("2025 Bahar");
+      await waitFor(() => expect(scrolled).toEqual(["period-section-d2"]));
+      expect(load.mock.calls.map(([, index]) => index)).toEqual([1]);
+      expect(active()).toBe("2025 Bahar");
+    });
+
+    it("kayıştan sonra alta dönem gelirse aynı döneme yeniden hizalanır", async () => {
+      load.mockResolvedValueOnce(chunk(SECOND, 2)).mockResolvedValueOnce(chunk(THIRD, null));
+      renderSections({ items: [FIRST], next_index: 1 });
+      pick("2025 Bahar");
+      await waitFor(() => expect(scrolled).toEqual(["period-section-d2"]));
+      reachEnd();
+      expect(await screen.findByRole("region", { name: "2025 Güz" })).toBeVisible();
+      expect(scrolled).toEqual(["period-section-d2", "period-section-d2"]);
+    });
+
+    it("hata atlamayı bitirir", async () => {
+      load
+        .mockResolvedValueOnce(fail("Ürünler şu an yüklenemiyor."))
+        .mockResolvedValueOnce(chunk(SECOND, 2));
+      renderSections({ items: [FIRST], next_index: 1 });
+      pick("2025 Bahar");
+      expect(await screen.findByRole("alert")).toBeVisible();
+      await waitFor(() => expect(active()).toBe("2026 Güz"));
+
+      fireEvent.click(screen.getByRole("button", { name: "Yeniden Dene" }));
+      expect(await screen.findByRole("region", { name: "2025 Bahar" })).toBeVisible();
+      expect(load).toHaveBeenCalledTimes(2);
+      expect(scrolled).toEqual([]);
+    });
+
+    it("kullanıcı kaydırırsa bekleyen atlama bırakılır", async () => {
+      const pending = Promise.withResolvers<Result<PeriodSectionChunk>>();
+      load.mockReturnValueOnce(pending.promise);
+      renderSections({ items: [FIRST], next_index: 1 });
+      pick("2025 Bahar");
+      fireEvent.wheel(window);
+      await act(async () => pending.resolve(chunk(SECOND, null)));
+      expect(await screen.findByRole("region", { name: "2025 Bahar" })).toBeVisible();
+      expect(scrolled).toEqual([]);
+    });
   });
 });

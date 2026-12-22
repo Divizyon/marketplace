@@ -17,7 +17,7 @@ export function viewed_podium({
     <ol
       className={styles.podium}
       role="list"
-      aria-label={`En çok bakılan ilk ${products.length} ürün`}
+      aria-label={`En çok ziyaret edilen ilk ${products.length} ürün`}
     >
       {products.map((product, index) => {
         const cover = covers.get(product.id);

@@ -18,7 +18,7 @@ type SegmentKey = Exclude<ChartKey, "secilen">;
 const SHORT: Record<SegmentKey, string> = {
   yeni: "Yeni",
   guncel: "Güncel",
-  bakilan: "Bakılan",
+  bakilan: "Ziyaret edilen",
   begenilen: "Beğeni",
 };
 

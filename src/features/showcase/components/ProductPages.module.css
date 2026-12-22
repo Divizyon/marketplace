@@ -1,0 +1,85 @@
+/* Yatay sayfalı ürün grubu (DESIGN.md · Ürün sayfaları). */
+/* Listenin altında, ortada. Satır yükseklikleri bütün sayfalarda ortaktır; oklar sayfa değişince oynamaz. */
+.controls {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+}
+.count {
+  min-width: 48px;
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+/* Sütunlar sağa doğru eklenir; her `--cols` sütun bir sayfadır. Pay, büyüyen kart ve gölgesi (T-182)
+   kırpılmasın diyedir; listeyi yerinden oynatmaz. Yan pay sütun arasını geçmez, yoksa komşu sayfa görünür. */
+.pages {
+  --cols: 3;
+  --gap: var(--space-5);
+  /* Komşu kartın kenar çizgisi de görünmesin. */
+  --side: calc(var(--gap) - 2px);
+  display: grid;
+  grid-auto-columns: calc((100% - (var(--cols) - 1) * var(--gap)) / var(--cols));
+  gap: var(--gap);
+  margin: calc(-1 * var(--gap)) calc(-1 * var(--side)) calc(-1 * var(--space-10));
+  padding: var(--gap) var(--side) var(--space-10);
+  overflow: auto hidden;
+  overscroll-behavior-x: contain;
+  scroll-padding-inline: var(--side);
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  list-style: none;
+  /* Sürükleme sütun arasından başlayınca metin seçilmesin. */
+  -webkit-user-select: none;
+  user-select: none;
+}
+.pages::-webkit-scrollbar {
+  display: none;
+}
+
+.pages > li {
+  position: relative;
+  grid-row: var(--r3);
+  grid-column: var(--c3);
+  min-width: 0;
+}
+.pages > li.end {
+  grid-row: 1;
+  height: 0;
+  visibility: hidden;
+}
+
+@media (min-width: 1101px) {
+  .pages > li:nth-child(12n + 1) {
+    scroll-snap-align: start;
+  }
+}
+@media (min-width: 681px) and (max-width: 1100px) {
+  .pages {
+    --cols: 2;
+  }
+  .pages > li {
+    grid-row: var(--r2);
+    grid-column: var(--c2);
+  }
+  .pages > li:nth-child(8n + 1) {
+    scroll-snap-align: start;
+  }
+}
+@media (max-width: 680px) {
+  .pages {
+    --cols: 1;
+  }
+  .pages > li {
+    grid-row: var(--r1);
+    grid-column: var(--c1);
+  }
+  .pages > li:nth-child(4n + 1) {
+    scroll-snap-align: start;
+  }
+}

@@ -107,7 +107,7 @@ async function readCatalogCached(): Promise<Catalog> {
   if (memberships.error)
     console.error("[showcase] loadCatalog koleksiyon:", memberships.error.message);
 
-  // Görüntülenme okunamazsa yalnız "En çok bakılanlar" boş kalır; sayfa çalışır.
+  // Görüntülenme okunamazsa yalnız "En çok ziyaret edilenler" boş kalır; sayfa çalışır.
   if (views.error) console.error("[showcase] loadCatalog görüntülenme:", views.error.message);
   const viewCounts = new Map<string, number>();
   for (const v of views.data ?? []) {
@@ -204,7 +204,7 @@ export const CHARTS = {
   yeni: "Yeni çıkanlar",
   secilen: "Koleksiyonların gözdesi",
   guncel: "Son güncellenenler",
-  bakilan: "En çok bakılanlar",
+  bakilan: "En çok ziyaret edilenler",
   begenilen: "En çok beğenilenler",
 } as const;
 export type ChartKey = keyof typeof CHARTS;

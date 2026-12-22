@@ -57,7 +57,7 @@ describe("TopChartView", () => {
       />,
     );
     const podium = screen.getByRole("list");
-    expect(podium).toHaveAccessibleName(`En çok bakılan ilk ${count} ürün`);
+    expect(podium).toHaveAccessibleName(`En çok ziyaret edilen ilk ${count} ürün`);
     expect(within(podium).getAllByRole("link")).toHaveLength(count);
     expect(within(podium).getAllByText("D")).toHaveLength(count);
   });
@@ -98,7 +98,7 @@ describe("TopChartView", () => {
     );
 
     const [podium, list] = screen.getAllByRole("list");
-    expect(podium).toHaveAccessibleName("En çok bakılan ilk 5 ürün");
+    expect(podium).toHaveAccessibleName("En çok ziyaret edilen ilk 5 ürün");
     expect(within(podium).getAllByRole("link")).toHaveLength(5);
     const first = within(podium).getByRole("link", { name: /1\. Test6.*1\.239 görüntülenme/ });
     expect(first).toHaveAttribute("href", "/showcase/test6");
@@ -137,7 +137,7 @@ describe("ChartShelf", () => {
     );
   });
 
-  it("En çok bakılanlar numaralı sıra ve görüntülenme gösterir", () => {
+  it("En çok ziyaret edilenler numaralı sıra ve görüntülenme gösterir", () => {
     const region = shelf("bakilan");
     expect(
       within(region).getByRole("link", { name: "1. Alfa ürününü incele" }),
@@ -171,8 +171,8 @@ describe("ChartShelf", () => {
     expect(strip).toHaveAttribute("data-end", "true");
   });
 
-  // T-159 kararı: En çok bakılanlar yatay kaymayan dikey listedir, soluklaşma almaz.
-  it("En çok bakılanlar soluklaşmaz", () => {
+  // T-159 kararı: En çok ziyaret edilenler yatay kaymayan dikey listedir, soluklaşma almaz.
+  it("En çok ziyaret edilenler soluklaşmaz", () => {
     const region = shelf("bakilan");
     expect(within(region).getAllByRole("list")[0]).not.toHaveAttribute("data-end");
   });

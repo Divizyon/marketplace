@@ -1,5 +1,6 @@
 /* Vitrin dönem bölümleri: dönemler alt alta, her birinde olgunluk grupları (DESIGN.md · Vitrin). */
 .sections {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: var(--space-10);
@@ -7,12 +8,11 @@
 }
 
 .section {
+  scroll-margin-top: 72px;
   display: flex;
   flex-direction: column;
   gap: var(--space-5);
   min-width: 0;
-  /* Sayfa değişince dönem başı yapışkan üst çubuğun altında durur. */
-  scroll-margin-top: 88px;
 }
 
 /* Dönem adı: listenin bölüm başlığı boyutu (ProductGridContent · .title). */
@@ -20,19 +20,66 @@
   font-size: var(--text-h2);
 }
 
-/* Dönemin sayfa numaraları; açık sayfa amber. */
-.pages {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: var(--space-2);
+/* Göstergede ada yer yokken (PeriodRail, aynı eşik) başlık üst çubuğun altında sabit durur; sıradaki
+   dönemin başlığı onu yukarı iter. Üst pay çubuğun arkasında kalır, arada boşluk görünmez. */
+@media (max-width: 1715px) {
+  .title {
+    position: sticky;
+    z-index: 2;
+    top: 52px;
+    margin-block: calc(-1 * var(--space-4)) calc(-1 * var(--space-2));
+    /* Kartların kenar çizgisi başlığın yanından taşmasın. */
+    margin-inline: calc(-1 * var(--space-2));
+    padding-inline: var(--space-2);
+    padding-block: var(--space-4) var(--space-2);
+    background: var(--color-bg);
+  }
 }
-.pages .page[aria-current] {
-  background: var(--color-accent);
-  color: var(--color-on-primary);
+/* Geniş ekran: son dönem kısa olsa da başlığı okuma çizgisine (ekranın %40'ı) çıkabilsin; yoksa göstergedeki
+   çizgi dolmadan sayfa biter. */
+@media (min-width: 1716px) {
+  .section:last-child {
+    min-height: calc(60vh - var(--space-16) + var(--space-2));
+  }
 }
-
-/* Sıradaki dönemi isteyen tetikleyici: boşken de gözlemcinin görebileceği bir yüksekliği vardır. */
-.trigger {
-  min-height: 1px;
+/* Dar masaüstü: başlığın üstünde bir önceki dönemin noktasına yer kalır. Son dönem kısa olsa da başlığı
+   üst çubuğun altına kadar çıkabilsin diye ekran boyunca uzar (:last-child: dönem kaldıkça tetikleyici sondadır). */
+@media (min-width: 681px) and (max-width: 1715px) {
+  .title {
+    margin-top: -30px;
+    padding-top: 30px;
+  }
+  .section {
+    scroll-margin-top: 82px;
+  }
+  .section:last-child {
+    min-height: calc(100vh - 82px - var(--space-16));
+  }
+}
+/* Altından geçen yazı keskin kesilmez, zemine karışarak kaybolur. */
+@media (max-width: 1715px) {
+  .title::after {
+    position: absolute;
+    top: 100%;
+    right: 0;
+    left: 0;
+    height: var(--space-5);
+    background: linear-gradient(var(--color-bg), transparent);
+    content: "";
+    pointer-events: none;
+  }
+}
+/* Mobil üst çubuk aşağı kaydırınca gizlenir (data-topbar-hidden); başlık onun yerine çıkar. */
+@media (max-width: 680px) {
+  .title {
+    transition: top var(--duration-base) var(--ease);
+  }
+  :root[data-topbar-hidden] .title {
+    top: 0;
+  }
+}
+@media (max-width: 680px) and (prefers-reduced-motion: reduce) {
+  .title {
+    transition: none;
+  }
 }
