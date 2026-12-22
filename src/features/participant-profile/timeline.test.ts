@@ -14,6 +14,7 @@ function product(id: string, overrides: Partial<TimelineProduct> = {}): Timeline
     name: `Ürün ${id}`,
     role_label: "Frontend",
     archived: false,
+    icon_url: null,
     ...overrides,
   };
 }

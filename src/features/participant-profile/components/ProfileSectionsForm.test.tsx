@@ -17,7 +17,6 @@ afterEach(cleanup);
 const ALL_VISIBLE: Record<ProfileSection, boolean> = {
   show_photo: true,
   show_periods: true,
-  show_badges: true,
   show_collaborators: true,
   show_timeline: true,
 };
@@ -25,7 +24,6 @@ const ALL_VISIBLE: Record<ProfileSection, boolean> = {
 const LABELS = [
   "Fotoğrafımı göster",
   "Dönemlerimi göster",
-  "Yetkinlik rozetlerimi göster",
   "Birlikte çalıştıklarımı göster",
   "Zaman çizelgemi göster",
 ];
@@ -35,7 +33,7 @@ function checkbox(name: string) {
 }
 
 describe("ProfileSectionsForm (T-110)", () => {
-  it("beş bölüm ayrı onay kutusudur, bir fieldset'te toplanır ve varsayılan işaretlidir (AC-7.2.2-01)", () => {
+  it("dört bölüm ayrı onay kutusudur, bir fieldset'te toplanır ve varsayılan işaretlidir (AC-7.2.2-01)", () => {
     render(<ProfileSectionsForm sections={ALL_VISIBLE} action={vi.fn()} />);
 
     const group = screen.getByRole("group", { name: SECTIONS_LEGEND });
@@ -46,10 +44,13 @@ describe("ProfileSectionsForm (T-110)", () => {
 
   it("gizli bölümün kutusu boştur", () => {
     render(
-      <ProfileSectionsForm sections={{ ...ALL_VISIBLE, show_badges: false }} action={vi.fn()} />,
+      <ProfileSectionsForm
+        sections={{ ...ALL_VISIBLE, show_collaborators: false }}
+        action={vi.fn()}
+      />,
     );
 
-    expect(checkbox("Yetkinlik rozetlerimi göster")).not.toBeChecked();
+    expect(checkbox("Birlikte çalıştıklarımı göster")).not.toBeChecked();
     expect(checkbox("Fotoğrafımı göster")).toBeChecked();
   });
 
@@ -64,19 +65,19 @@ describe("ProfileSectionsForm (T-110)", () => {
   it("kutu boşaltılınca yalnız o bölüm anında 'gizle' olarak kaydedilir (AC-7.2.2-04)", async () => {
     const action = vi.fn<SetProfileSectionAction>(async () => ({
       success: true,
-      section: "show_badges",
+      section: "show_collaborators",
       visible: false,
     }));
     render(<ProfileSectionsForm sections={ALL_VISIBLE} action={action} />);
 
-    await userEvent.click(checkbox("Yetkinlik rozetlerimi göster"));
+    await userEvent.click(checkbox("Birlikte çalıştıklarımı göster"));
 
     await waitFor(() => expect(action).toHaveBeenCalledTimes(1));
     const form_data = action.mock.calls[0][1];
-    expect(form_data.get("section")).toBe("show_badges");
+    expect(form_data.get("section")).toBe("show_collaborators");
     expect(form_data.get("visible")).toBe("false");
     expect(
-      await screen.findByText("Kaydedildi: Yetkinlik rozetleri bölümü gizlenir."),
+      await screen.findByText("Kaydedildi: Birlikte çalıştıkları bölümü gizlenir."),
     ).toBeInTheDocument();
   });
 
@@ -125,9 +126,9 @@ describe("ProfileSectionsForm (T-110)", () => {
     expect(photo).toHaveFocus();
     expect(photo).not.toBeChecked();
 
-    await userEvent.click(checkbox("Yetkinlik rozetlerimi göster"));
+    await userEvent.click(checkbox("Birlikte çalıştıklarımı göster"));
     expect(action).toHaveBeenCalledTimes(1);
-    expect(checkbox("Yetkinlik rozetlerimi göster")).toBeChecked();
+    expect(checkbox("Birlikte çalıştıklarımı göster")).toBeChecked();
 
     resolve({ success: true, section: "show_photo", visible: false });
     await waitFor(() => expect(photo).toHaveAttribute("aria-disabled", "false"));

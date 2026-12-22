@@ -29,6 +29,8 @@ export type TimelineProduct = {
   /** Kişinin bu üründeki güncel rolü (`public_profile_products.role_label`). */
   role_label: string | null;
   archived: boolean;
+  /** Logo, yoksa kapak; ikisi de yoksa `null` (baş harf çizilir). */
+  icon_url: string | null;
 };
 
 export type TimelineMaturityStep = {

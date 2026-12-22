@@ -1,33 +1,28 @@
 import Link from "next/link";
-import { ProductTile } from "@/shared/product-card/ProductTile";
-import { ProductCard, productCardOverlayClass } from "@/shared/product-card/ProductCard";
-import badge from "@/shared/ui/badge.module.css";
-import { Breadcrumb } from "@/shared/ui/Breadcrumb";
+import { UNITS } from "@/shared/units/units";
 import { buttonClass } from "@/shared/ui/Button";
-import layout from "@/shared/ui/layout.module.css";
-import { profileBadgeHref } from "../competencies";
-import type { ProfileProductCard, PublicProfilePage } from "../public-profile";
+import { ContactRequestButton } from "../contact/components/ContactRequestButton";
+import type { SendContactRequestAction } from "../contact/types";
+import { PROFILE_SETTINGS_PATH } from "../paths";
+import type { PublicProfilePage } from "../public-profile";
+import { ProfileShareCardActions } from "../share-kit/components/ProfileShareCardActions";
 import { Collaborators } from "./Collaborators";
-import { CompetencyBadges } from "./CompetencyBadges";
 import { ContributionTimeline } from "./ContributionTimeline";
 import { ProfileAvatar } from "./ProfileAvatar";
+import { ProfileCollections } from "./ProfileCollections";
+import { ProfileProducts } from "./ProfileProducts";
 import { type ProfileTab, ProfileTabs } from "./ProfileTabs";
-import { ContactRequestForm } from "../contact/components/ContactRequestForm";
-import type { SendContactRequestAction } from "../contact/types";
-import { ProfileShareCardActions } from "../share-kit/components/ProfileShareCardActions";
+import actions from "./profile_actions.module.css";
 import styles from "./PublicProfile.module.css";
 
-export const NO_PRODUCTS_TEXT = "Henüz vitrinde ürünü yok.";
-export const NO_FILTERED_PRODUCTS_TEXT = "Bu yetkinlikle eşleşen ürün yok.";
-
 /**
- * Herkese açık katılımcı profili (T-111 · AC-7.1.1-01..05). DESIGN.md · Sayfa şablonları · Detay:
- * breadcrumb → başlık bloğu (avatar + ad + başlık) → kısa tanıtım → bölümler.
- * Fotoğraf `show_photo` açıksa imzalı adresle, yoksa robotla gösterilir (divizyon-veri #283).
- * E-posta ve telefon hiç gösterilmez (AC-7.1.1-02).
+ * Herkese açık katılımcı profili (T-111 · AC-7.1.1-01..05, T-194 tasarımı; DESIGN.md · Sayfa
+ * şablonları · Profil): amber şerit ve avatar, ad ve bilgi satırı, "Hakkında", işlemler, sayılar,
+ * sekmeler, "Birlikte çalıştıkları". HTML sırası mobil sıradır; masaüstünde CSS ızgarası "Hakkında"
+ * ve "Birlikte çalıştıkları"nı sol sütuna alır.
  *
- * T-112: `show_timeline` açıksa başlık ve tanıtımın altında "Profil" ve "Yolculuk" sekmeleri vardır;
- * kapalıysa sekme çubuğu çizilmez ve yalnızca profil bölümleri görünür.
+ * Sekmeler: Ürünler, Koleksiyonlar (en az bir koleksiyon varsa), Yolculuk (`show_timeline` açıksa).
+ * Verisi olmayan sekmenin adresi Ürünler'i açar. E-posta ve telefon hiç gösterilmez (AC-7.1.1-02).
  */
 export function PublicProfile({
   page,
@@ -42,13 +37,43 @@ export function PublicProfile({
   short_code?: string | null;
   contact_action?: SendContactRequestAction;
 }) {
-  const { profile, timeline } = page;
+  const { profile, timeline, collections, periods, collaborators } = page;
   const full_name = `${profile.name} ${profile.surname}`.trim();
-  const active: ProfileTab = timeline && tab === "journey" ? "journey" : "profile";
+  const unit = UNITS.find((u) => u.code === page.unit);
+
+  const tabs: ProfileTab[] = ["profile"];
+  if (collections.length > 0) tabs.push("collections");
+  if (timeline) tabs.push("journey");
+  const active = tabs.includes(tab) ? tab : "profile";
+
+  const meta = [
+    profile.headline,
+    unit ? `${unit.label} birimi` : null,
+    periods[0] ? periodText(periods[0].name) : null,
+  ].filter(Boolean);
+  const has_about = Boolean(profile.bio || unit || periods.length > 0);
+  const stats = [
+    [page.featured.length + page.products.length + page.archived.length, "ürün"],
+    [collections.length, "koleksiyon"],
+    // Dönemlerini gizleyen kişide sayı da gösterilmez.
+    ...(profile.show_periods ? [[periods.length, "dönem"]] : []),
+  ] as [number, string][];
 
   return (
-    <article className={styles.page}>
-      <Breadcrumb items={[{ label: "Vitrin", href: "/" }, { label: full_name }]} />
+    <article className={styles.page} data-aside={has_about || collaborators.length > 0}>
+      <div className={styles.band}>
+        {unit ? (
+          <p className={styles.unit}>
+            <span className={styles.unit_icon} aria-hidden>
+              <unit.Icon size={18} />
+            </span>
+            <span>
+              <span className={styles.unit_label}>Birim</span>
+              <span className={styles.unit_name}>{unit.label}</span>
+            </span>
+          </p>
+        ) : null}
+      </div>
 
       <header className={styles.header}>
         <span className={styles.avatar}>
@@ -56,172 +81,88 @@ export function PublicProfile({
         </span>
         <div className={styles.identity}>
           <h1 className={styles.name}>{full_name}</h1>
-          {profile.headline ? <p className={styles.headline}>{profile.headline}</p> : null}
-          {profile.bio ? <p className={styles.bio}>{profile.bio}</p> : null}
+          {meta.length > 0 ? <p className={styles.meta}>{meta.join(" · ")}</p> : null}
         </div>
       </header>
 
-      {is_owner ? <ProfileShareCardActions short_code={short_code} /> : null}
-
-      {timeline ? (
-        <div className={styles.tabs}>
-          <ProfileTabs user_id={profile.user_id} active={active} />
-        </div>
+      {has_about ? (
+        <section aria-labelledby="profile-about-title" className={`${styles.card} ${styles.about}`}>
+          <h2 id="profile-about-title">Hakkında</h2>
+          {profile.bio ? <p className={styles.bio}>{profile.bio}</p> : null}
+          <dl className={styles.facts}>
+            {unit ? (
+              <div>
+                <dt>Birim</dt>
+                <dd>{unit.label}</dd>
+              </div>
+            ) : null}
+            {periods.length > 0 ? (
+              <div>
+                <dt>Dönem</dt>
+                <dd>
+                  {periods
+                    .map((p) => p.name)
+                    .reverse()
+                    .join(", ")}
+                </dd>
+              </div>
+            ) : null}
+          </dl>
+        </section>
       ) : null}
 
-      {active === "journey" && timeline ? (
-        <section aria-labelledby="profile-journey-title" className={styles.body}>
-          <h2 id="profile-journey-title">Yolculuk</h2>
-          <ContributionTimeline groups={timeline} />
-        </section>
-      ) : (
-        <ProfileSections page={page} contact_action={contact_action} />
-      )}
+      <div className={styles.actions}>
+        <ProfileShareCardActions user_id={profile.user_id} short_code={short_code} />
+        {is_owner ? (
+          <Link
+            href={PROFILE_SETTINGS_PATH}
+            className={buttonClass({ variant: "secondary", className: actions.inverse })}
+          >
+            Profili düzenle
+          </Link>
+        ) : profile.accepts_contact_requests && contact_action ? (
+          <ContactRequestButton
+            recipient_id={profile.user_id}
+            recipient_name={full_name}
+            action={contact_action}
+          />
+        ) : null}
+      </div>
+
+      <div className={styles.main}>
+        <ul className={styles.stats} aria-label="Sayılarla">
+          {stats.map(([count, label]) => (
+            <li key={label} className={styles.stat} data-zero={count === 0 || undefined}>
+              <span className={styles.stat_count}>{count}</span> <span>{label}</span>
+            </li>
+          ))}
+        </ul>
+
+        {tabs.length > 1 ? (
+          <ProfileTabs user_id={profile.user_id} tabs={tabs} active={active} />
+        ) : null}
+
+        {active === "journey" && timeline ? (
+          <section aria-label="Yolculuk">
+            <ContributionTimeline groups={timeline} />
+          </section>
+        ) : active === "collections" ? (
+          <ProfileCollections collections={collections} />
+        ) : (
+          <ProfileProducts page={page} />
+        )}
+      </div>
+
+      {collaborators.length > 0 ? (
+        <div className={`${styles.card} ${styles.people}`}>
+          <Collaborators people={collaborators} />
+        </div>
+      ) : null}
     </article>
   );
 }
 
-/**
- * "Profil" sekmesi. Bölüm sırası (tasarımcı kararı, 17 Ara): Dönemler → Öne çıkan → Yetkinlikler →
- * Ürünler → Birlikte çalıştıkları; rozetler süzdükleri listenin hemen üstündedir. Verisi olmayan
- * bölüm başlığıyla birlikte çizilmez.
- *
- * Rozet filtresi (T-113 · AC-7.1.3-02) yalnızca "Ürünler" listesini değiştirir: başlık aynı kalır,
- * yanında "Frontend · 3 ürün" özeti (`aria-live="polite"`, sayı değişince duyurulur) ve "Filtreyi
- * temizle" metin butonu gelir. Üstteki bölümler yerinde kalır; rozete basınca sayfa kaymaz.
- */
-function ProfileSections({
-  page,
-  contact_action,
-}: {
-  page: PublicProfilePage;
-  contact_action?: SendContactRequestAction;
-}) {
-  const { featured, products, archived, periods, active_badge, filtered } = page;
-  const has_products = featured.length + products.length + archived.length > 0;
-  const listed = active_badge && filtered ? filtered : [...products, ...archived];
-  // Bütün ürünleri öne çıkanda olan kişide filtre yokken "Ürünler" boş başlık olarak kalmaz.
-  const show_products = !has_products || listed.length > 0 || active_badge !== null;
-  const clear_href = profileBadgeHref(page.profile.user_id, null);
-
-  return (
-    <div className={styles.body}>
-      {periods.length > 0 ? (
-        <section aria-labelledby="profile-periods-title" className={layout.stack_tight}>
-          <h2 id="profile-periods-title">Dönemler</h2>
-          <ul className={badge.badges}>
-            {periods.map((period) => (
-              <li key={period.id} className={badge.badge}>
-                {period.name}
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
-
-      {featured.length > 0 ? (
-        <section aria-labelledby="profile-featured-title" className={layout.stack}>
-          <h2 id="profile-featured-title">Öne çıkan</h2>
-          <ProductList items={featured} featured />
-        </section>
-      ) : null}
-
-      <CompetencyBadges user_id={page.profile.user_id} badges={page.badges} active={active_badge} />
-
-      {show_products ? (
-        <section aria-labelledby="profile-products-title" className={layout.stack}>
-          <div className={styles.products_head}>
-            <h2 id="profile-products-title">Ürünler</h2>
-            <p className={styles.filter_summary} aria-live="polite">
-              {active_badge && filtered ? `${active_badge.label} · ${filtered.length} ürün` : null}
-            </p>
-            {active_badge && listed.length > 0 ? <ClearFilter href={clear_href} /> : null}
-          </div>
-          {!has_products ? (
-            <p className={layout.muted}>{NO_PRODUCTS_TEXT}</p>
-          ) : listed.length > 0 ? (
-            <ProductList items={listed} />
-          ) : (
-            <p className={`${layout.muted} ${styles.empty}`}>
-              {NO_FILTERED_PRODUCTS_TEXT} <ClearFilter href={clear_href} />
-            </p>
-          )}
-        </section>
-      ) : null}
-
-      <Collaborators people={page.collaborators} />
-
-      {page.profile.accepts_contact_requests && contact_action ? (
-        <ContactRequestForm
-          recipient_id={page.profile.user_id}
-          recipient_name={`${page.profile.name} ${page.profile.surname}`.trim()}
-          action={contact_action}
-        />
-      ) : null}
-    </div>
-  );
-}
-
-function ClearFilter({ href }: { href: string }) {
-  return (
-    <Link href={href} className={buttonClass({ variant: "text" })} scroll={false}>
-      Filtreyi temizle
-    </Link>
-  );
-}
-
-/**
- * Ürünler uygulama satırıdır; rol ve "Arşiv" rozeti satırın altındadır.
- *
- * `featured`: öne çıkanlar vitrinin büyük kartlarıyla (ProductTile) dizilir (AC-7.1.1-04). Sütun
- * sayısı ürün sayısına göre CSS'tedir (`data-count`); mobilde yatay kayan raftır.
- */
-function ProductList({
-  items,
-  featured = false,
-}: {
-  items: readonly ProfileProductCard[];
-  featured?: boolean;
-}) {
-  return (
-    <ul
-      className={featured ? styles.featured : styles.grid}
-      data-count={featured ? items.length : undefined}
-    >
-      {items.map((item) => (
-        <li key={item.product_id} className={styles.item}>
-          {featured ? (
-            <ProductTile
-              product={{ ...item.card, slug: item.slug }}
-              coverUrl={item.card.coverUrl}
-              iconUrl={item.card.iconUrl}
-            />
-          ) : (
-            <ProductCard
-              product={item.card}
-              period={item.period}
-              overlay={
-                <Link
-                  href={`/showcase/${item.slug}`}
-                  className={productCardOverlayClass}
-                  aria-label={`${item.card.name} ürününü incele`}
-                />
-              }
-            />
-          )}
-          {item.role_label || item.archived ? (
-            <p className={styles.meta}>
-              {item.role_label ? (
-                <span>
-                  <span className="visually_hidden">Rolü: </span>
-                  {item.role_label}
-                </span>
-              ) : null}
-              {item.archived ? <span className={badge.badge}>Arşiv</span> : null}
-            </p>
-          ) : null}
-        </li>
-      ))}
-    </ul>
-  );
+/** "2026 Bahar" → "2026 Bahar dönemi"; adında zaten "dönem" geçiyorsa olduğu gibi kalır. */
+function periodText(name: string): string {
+  return name.toLocaleLowerCase("tr-TR").includes("dönem") ? name : `${name} dönemi`;
 }

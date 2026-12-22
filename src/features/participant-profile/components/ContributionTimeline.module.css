@@ -1,199 +1,174 @@
 /*
- * Katkı zaman çizelgesi (T-112 · AC-7.1.2). Tasarımcı kararı, 17 Ara (DESIGN.md · Katılımcı profili):
- * dönemler dikey çizelgede, en yeni üstte; dönem işaretlerini solda tek çizgi bağlar. Her dönemin
- * ürünleri kendi satırında yan yana: repeat(auto-fill, minmax(230px, 1fr)).
- *
- * 680px altında tek sütun: düğüm kartı ad, rol rozetleri, ilk yayın ve olgunluk adımlarını metinle
- * taşır. 375px ekranda çizelge girintisi ve kart iç boşluğundan sonra 3 sütunda kart başına ~70px
- * metin alanı kalıyor ve tarihler okunmuyor (tasarımcının izin verdiği istisna; gerekçe PR'da).
+ * Katkı zaman çizelgesi (T-112 · AC-7.1.2, T-194): dönemler dikey çizelgede, en yeni üstte ve amber
+ * işaretli. Ürünler alt alta kartlardır; olgunluk adımları kartın içinde yatay ilerler.
  */
-
-.periods {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-8);
+.periods,
+.nodes,
+.steps {
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
 .period {
-  animation: rise 480ms var(--ease) both;
   position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
   min-width: 0;
-  padding-left: var(--space-6);
+  padding: 0 0 var(--space-8) 34px;
 }
-
-/* Dönem işaretlerini bağlayan dikey çizgi; son dönemde ürünlerin sonunda biter. */
+.period:last-child {
+  padding-bottom: 0;
+}
+/* Dönem işaretlerini bağlayan dikey çizgi. */
 .period::before {
   content: "";
   position: absolute;
-  top: var(--space-3);
-  bottom: calc(var(--space-8) * -1);
-  left: calc(var(--space-3) / 2 - 0.5px);
-  border-left: 2px solid var(--color-hairline);
+  top: 14px;
+  bottom: -8px;
+  left: 7px;
+  width: 2px;
+  background: var(--color-border);
 }
-
 .period:last-child::before {
   bottom: 0;
 }
-
-.period_heading {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--space-1) var(--space-3);
-}
-
 .period_marker {
-  box-shadow: 0 0 0 4px var(--color-tint);
   position: absolute;
+  top: 8px;
   left: 0;
-  top: calc(var(--space-1) + 1px);
-  width: var(--space-3);
-  height: var(--space-3);
+  width: 16px;
+  height: 16px;
   border-radius: var(--radius-full);
+  background: var(--color-border);
+  box-shadow: 0 0 0 5px var(--color-bg);
+}
+.period:first-child .period_marker {
   background: var(--color-accent);
 }
 
-.period_text {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--space-1) var(--space-3);
-  min-width: 0;
+.period_heading {
+  margin-bottom: var(--space-4);
 }
-
 .period_name {
-  margin: 0;
-  font-family: var(--font-display);
-  letter-spacing: -0.02em;
-  font-size: var(--text-h3);
+  font-size: var(--text-h2);
   overflow-wrap: anywhere;
 }
-
 .period_dates {
-  margin: 0;
-  font-size: var(--text-small);
+  margin: var(--space-1) 0 0;
   color: var(--color-text-muted);
+  font-size: var(--text-small);
 }
 
 .nodes {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
   gap: var(--space-4);
-  margin: 0;
-  padding: 0;
-  list-style: none;
 }
-
 .node {
-  display: flex;
   min-width: 0;
 }
 
 .card {
   display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: var(--space-3);
-  min-width: 0;
-  padding: var(--space-4);
-  background: var(--color-card);
+  align-items: flex-start;
+  gap: var(--space-4);
+  padding: var(--space-5);
   border-radius: var(--radius);
-  box-shadow: inset 0 0 0 1px var(--color-hairline);
+  background: var(--color-card);
+  box-shadow: var(--shadow-card);
 }
-
+.card_body {
+  display: grid;
+  flex: 1;
+  gap: var(--space-2);
+  min-width: 0;
+}
 .product_name {
-  margin: 0;
-  font-family: var(--font-display);
-  font-weight: 700;
-  font-size: var(--text-body);
+  font-size: var(--text-h3);
   overflow-wrap: anywhere;
 }
-
+.product_name a {
+  color: inherit;
+  text-decoration: none;
+}
+.product_name a:hover {
+  text-decoration: underline;
+}
 .meta {
   margin: 0;
-  font-size: var(--text-small);
   color: var(--color-text-muted);
+  font-size: var(--text-small);
 }
 
-/* Olgunluk ilerlemesi: adımları solda dikey ince çizgi bağlar. */
+/* Olgunluk ilerlemesi: satırda üç adım; içi dolu nokta şimdiki, gri olanlar sıradaki adımdır. */
 .steps {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  row-gap: var(--space-3);
+  margin-top: var(--space-2);
 }
-
 .step {
   position: relative;
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  column-gap: var(--space-2);
-  padding-left: var(--space-4);
+  flex-direction: column;
+  min-width: 0;
+  padding: 20px var(--space-1) 0 0;
   font-size: var(--text-small);
+  overflow-wrap: anywhere;
 }
-
-.step + .step::after {
+.step:not(:last-child)::before {
   content: "";
   position: absolute;
-  left: calc(var(--space-2) / 2 - 0.5px);
-  bottom: calc(100% - var(--space-1));
-  height: var(--space-4);
-  border-left: 1px solid var(--color-hairline);
+  top: 7px;
+  right: 0;
+  left: 12px;
+  height: 2px;
+  background: var(--color-accent);
 }
-
 .step_dot {
   position: absolute;
+  top: 2px;
   left: 0;
-  top: calc(0.7em - var(--space-2) / 2);
-  width: var(--space-2);
-  height: var(--space-2);
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--color-accent);
   border-radius: var(--radius-full);
-  background: var(--color-text-muted);
 }
-
-.step_label {
-  font-weight: 600;
+.current .step_dot {
+  background: var(--color-accent);
 }
-
-.step_date {
+.current:not(:last-child)::before,
+.upcoming:not(:last-child)::before {
+  background: var(--color-border);
+}
+.upcoming .step_dot {
+  border-color: var(--color-border);
+}
+.upcoming .step_label {
   color: var(--color-text-muted);
+  font-weight: 500;
 }
-
-/* Tahmini başlangıç: içi boş, kesik kenarlı işaret ve "(tahmini)" metni (yalnız renge dayanmaz). */
+/* Tahmini başlangıç: kesik kenarlı işaret ve "(tahmini)" metni (yalnız renge dayanmaz). */
 .estimated .step_dot {
-  background: none;
-  border: 1px dashed var(--color-text-muted);
+  border-style: dashed;
 }
-
+.step_label {
+  font-weight: 700;
+}
+.step_date,
 .estimated_text {
   color: var(--color-text-muted);
-  font-style: italic;
+  font-size: var(--text-caption);
 }
 
 @media (max-width: 680px) {
-  .nodes {
-    grid-template-columns: 1fr;
+  .period {
+    padding-left: 26px;
   }
-}
-
-.period:nth-child(2) {
-  animation-delay: 60ms;
-}
-.period:nth-child(n + 3) {
-  animation-delay: 100ms;
-}
-@keyframes rise {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
+  .card {
+    gap: var(--space-3);
+    padding: var(--space-4);
+  }
+  .card img.icon,
+  .card span.icon {
+    width: 48px;
   }
 }

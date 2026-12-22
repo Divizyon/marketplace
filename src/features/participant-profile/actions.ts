@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { expireShowcaseProducts } from "@/shared/cache/tags";
+import type { FormState } from "@/shared/result";
 import { participantProfilePath, PROFILE_SETTINGS_PATH } from "./paths";
 import {
   insertProfileSettings,
@@ -11,10 +12,11 @@ import {
   replaceFeaturedProducts,
   updateProfileSettings,
 } from "./rpc";
-import { parseFeaturedProducts, parseProfileSection } from "./schemas";
+import { parseFeaturedProducts, parseProfileAbout, parseProfileSection } from "./schemas";
 import type { FeaturedProductsState, ProfileSectionState, ProfileSettingsPatch } from "./types";
 
 const SECTION_SAVE_ERROR = "Bölüm ayarı kaydedilemedi. Birazdan tekrar dene.";
+const ABOUT_SAVE_ERROR = "Tanıtımın kaydedilemedi. Birazdan tekrar dene.";
 const INVALID_INPUT_ERROR = "Geçersiz seçim. Sayfayı yenileyip tekrar dene.";
 const NO_PERMISSION_ERROR = "Bu ayarı yalnızca profil sahibi değiştirebilir.";
 const FEATURED_SAVE_ERROR = "Öne çıkan ürünler kaydedilemedi. Birazdan tekrar dene.";
@@ -53,6 +55,29 @@ export async function setProfileSectionAction(
   revalidatePath(PROFILE_SETTINGS_PATH);
   expireShowcaseProducts();
   return { success: true, section, visible };
+}
+
+/**
+ * Kısa başlığı ve Hakkında yazısını kaydeder (AC-7.1.1-02, T-194). Satır her zaman oturum
+ * kullanıcısınınkidir; boş alan silinir (`null`), sınırlar sunucuda da denetlenir.
+ */
+export async function setProfileAboutAction(
+  _state: FormState,
+  form_data: FormData,
+): Promise<FormState> {
+  const user = await requireUser(PROFILE_SETTINGS_PATH);
+  const parsed = parseProfileAbout(form_data);
+  if (!parsed.ok) return { fieldErrors: parsed.field_errors };
+
+  const { headline, bio } = parsed;
+  const saved = await save(await createClient(), user.id, { headline, bio });
+  if (saved !== "ok") {
+    return { error: saved === "forbidden" ? NO_PERMISSION_ERROR : ABOUT_SAVE_ERROR };
+  }
+
+  revalidatePath(PROFILE_SETTINGS_PATH);
+  revalidatePath(participantProfilePath(user.id));
+  return { success: true };
 }
 
 /**

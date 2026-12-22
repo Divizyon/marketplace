@@ -17,7 +17,6 @@ export const DEFAULT_PROFILE_SETTINGS: ProfileSettings = {
   bio: null,
   show_photo: true,
   show_periods: true,
-  show_badges: true,
   show_collaborators: true,
   show_timeline: true,
   accepts_contact_requests: false,
@@ -101,6 +100,7 @@ export async function getProfileSettings(user_id: string): Promise<Result<Profil
     user_id,
     has_public_profile: public_products.length > 0,
     accepts_contact_requests: settings.accepts_contact_requests,
+    about: { headline: settings.headline, bio: settings.bio },
     privacy: { sections },
     featured: buildFeaturedProducts(public_products, featured_res.data),
   });
