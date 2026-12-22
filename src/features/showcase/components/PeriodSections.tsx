@@ -1,5 +1,6 @@
 "use client";
 
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/shared/ui/Button";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
@@ -9,7 +10,7 @@ import type { PeriodSection } from "../types";
 import { CategoryRows } from "./CategoryRows";
 import styles from "./PeriodSections.module.css";
 
-/** Dönemde ilk görünen ürün sayısı; "Daha fazla göster" her basışta bu kadar ekler (4 satır). */
+/** Dönemin bir sayfasındaki ürün sayısı (masaüstünde 4 satır). */
 const PAGE_SIZE = 12;
 
 const CONNECTION_ERROR = "Bağlantı kesildi. Dönem yüklenemedi.";
@@ -35,8 +36,8 @@ type State = {
   source: Sections;
   items: PeriodSection[];
   next_index: number | null;
-  /** Dönemde görünen ürün sayısı; "Daha fazla göster"e basılmayan dönemde `PAGE_SIZE`. */
-  limits: Record<string, number>;
+  /** Dönemin açık sayfası; hiç değiştirilmeyen dönemde 1. */
+  pages: Record<string, number>;
   covers: Map<string, string | null>;
   icons: Map<string, string | null>;
   views: Map<string, number> | null;
@@ -49,13 +50,59 @@ function fresh({ initial, covers, icons, views }: Props): State {
     source: initial,
     items: initial.items,
     next_index: initial.next_index,
-    limits: {},
+    pages: {},
     covers: new Map(covers),
     icons: new Map(icons),
     views: views ? new Map(views) : null,
     status: "idle",
     error: null,
   };
+}
+
+/** ‹ 1 2 3 ›: dönemin sayfaları. Ürünler zaten yüklüdür, sayfa değişince istek gitmez. */
+function PageNumbers({
+  label,
+  page,
+  pages,
+  onChange,
+}: {
+  label: string;
+  page: number;
+  pages: number;
+  onChange: (page: number, node: HTMLElement) => void;
+}) {
+  return (
+    <nav aria-label={label} className={styles.pages}>
+      <Button
+        variant="icon"
+        aria-label="Önceki sayfa"
+        disabled={page === 1}
+        onClick={(event) => onChange(page - 1, event.currentTarget)}
+      >
+        <ChevronLeft size={20} aria-hidden />
+      </Button>
+      {Array.from({ length: pages }, (_, index) => index + 1).map((number) => (
+        <Button
+          key={number}
+          variant="icon"
+          aria-label={`Sayfa ${number}`}
+          aria-current={number === page ? "page" : undefined}
+          className={styles.page}
+          onClick={(event) => onChange(number, event.currentTarget)}
+        >
+          {number}
+        </Button>
+      ))}
+      <Button
+        variant="icon"
+        aria-label="Sonraki sayfa"
+        disabled={page === pages}
+        onClick={(event) => onChange(page + 1, event.currentTarget)}
+      >
+        <ChevronRight size={20} aria-hidden />
+      </Button>
+    </nav>
+  );
 }
 
 /**
@@ -139,8 +186,8 @@ export function PeriodSections(props: Props) {
     <div className={styles.sections}>
       {current.items.map((section) => {
         const id = `period-${section.period_id}`;
-        const limit = current.limits[section.period_id] ?? PAGE_SIZE;
-        const hidden = section.products.length - limit;
+        const page = current.pages[section.period_id] ?? 1;
+        const pages = Math.ceil(section.products.length / PAGE_SIZE);
         return (
           <section key={section.period_id} aria-labelledby={id} className={styles.section}>
             <h3 id={id} className={styles.title}>
@@ -156,21 +203,22 @@ export function PeriodSections(props: Props) {
               idPrefix={`${id}-`}
               headingLevel={4}
               sortByViews={sortByViews}
-              limit={limit}
+              offset={(page - 1) * PAGE_SIZE}
+              limit={PAGE_SIZE}
             />
-            {hidden > 0 ? (
-              <Button
-                variant="secondary"
-                className={styles.more}
-                onClick={() =>
+            {pages > 1 ? (
+              <PageNumbers
+                label={`${section.name} sayfaları`}
+                page={page}
+                pages={pages}
+                onChange={(next, node) => {
                   set_state((prev) => ({
                     ...prev,
-                    limits: { ...prev.limits, [section.period_id]: limit + PAGE_SIZE },
-                  }))
-                }
-              >
-                Daha fazla göster ({hidden})
-              </Button>
+                    pages: { ...prev.pages, [section.period_id]: next },
+                  }));
+                  node.closest("section")?.scrollIntoView({ block: "start" });
+                }}
+              />
             ) : null}
           </section>
         );

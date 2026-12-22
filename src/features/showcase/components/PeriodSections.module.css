@@ -11,6 +11,8 @@
   flex-direction: column;
   gap: var(--space-5);
   min-width: 0;
+  /* Sayfa değişince dönem başı yapışkan üst çubuğun altında durur. */
+  scroll-margin-top: 88px;
 }
 
 /* Dönem adı: listenin bölüm başlığı boyutu (ProductGridContent · .title). */
@@ -18,8 +20,16 @@
   font-size: var(--text-h2);
 }
 
-.more {
-  align-self: center;
+/* Dönemin sayfa numaraları; açık sayfa amber. */
+.pages {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+}
+.pages .page[aria-current] {
+  background: var(--color-accent);
+  color: var(--color-on-primary);
 }
 
 /* Sıradaki dönemi isteyen tetikleyici: boşken de gözlemcinin görebileceği bir yüksekliği vardır. */

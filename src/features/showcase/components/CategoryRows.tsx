@@ -37,6 +37,7 @@ export function CategoryRows({
   idPrefix = "",
   headingLevel = 3,
   sortByViews = false,
+  offset = 0,
   limit = Infinity,
 }: {
   products: readonly ShowcaseProduct[];
@@ -59,7 +60,8 @@ export function CategoryRows({
    * görüntülenme okunamadığında gelen sıra (en yeni önce) korunur. Sayfalı listede kullanılmaz: sıra yalnız o sayfayı kapsardı.
    */
   sortByViews?: boolean;
-  /** Bütün gruplarda toplam en çok bu kadar ürün çizilir (dönem bölümleri). */
+  /** Sayfa (dönem bölümleri): bütün gruplarda toplam, `offset`ten başlayıp en çok `limit` ürün. */
+  offset?: number;
   limit?: number;
 }) {
   const Heading = headingLevel === 4 ? "h4" : "h3";
@@ -78,7 +80,7 @@ export function CategoryRows({
         : p.maturity === group.maturity,
     ),
   }));
-  const visible = new Set(grouped.flatMap((group) => group.items).slice(0, limit));
+  const visible = new Set(grouped.flatMap((group) => group.items).slice(offset, offset + limit));
   const groups = grouped
     .map((group) => ({ ...group, items: group.items.filter((p) => visible.has(p)) }))
     .filter((group) => group.items.length > 0);

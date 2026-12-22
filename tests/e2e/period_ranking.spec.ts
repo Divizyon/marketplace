@@ -109,20 +109,18 @@ test("bilgi kartı içerik alanında kalır: kenar menüsünü ve üst çubuğu 
   expect(box.y).toBeGreaterThanOrEqual(bar);
 });
 
-test("dönemde ilk 12 ürün görünür, düğme devamını açar", async ({ page }) => {
+test("dönem sayfalara bölünür: 2. sayfa başka ürünler gösterir, dönem başlığı ekranda kalır", async ({
+  page,
+}) => {
   await page.goto("/");
-  const period = page.locator('section[aria-labelledby^="period-"]', {
-    has: page.getByRole("button", { name: /Daha fazla göster/ }),
-  });
-  const cards = period.first().locator("[data-product-card]");
+  const pages = page.getByRole("navigation", { name: / sayfaları$/ }).first();
+  const period = page.locator('section[aria-labelledby^="period-"]', { has: pages }).first();
+  const cards = period.locator("[data-product-card]");
   await expect(cards).toHaveCount(12);
-  const id = await period.first().getAttribute("aria-labelledby");
-  await period
-    .first()
-    .getByRole("button", { name: /Daha fazla göster/ })
-    .click();
-  const opened = page.locator(`section[aria-labelledby="${id}"] [data-product-card]`);
-  expect(await opened.count()).toBeGreaterThan(12);
+  const first = await cards.first().getAttribute("href");
+  await pages.getByRole("button", { name: "Sayfa 2" }).click();
+  await expect(cards.first()).not.toHaveAttribute("href", first!);
+  await expect(period.getByRole("heading", { level: 3 })).toBeInViewport();
 });
 
 test("karta hemen tıklayınca bilgi kartı beklenmeden ürün sayfası açılır (T-183)", async ({

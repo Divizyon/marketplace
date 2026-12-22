@@ -48,6 +48,20 @@ describe("CategoryRows sıralaması", () => {
     );
     expect(order()).toEqual(["/showcase/e", "/showcase/b"]);
   });
+
+  it("offset sonraki sayfayı verir: gruplar kaldığı yerden sürer", () => {
+    render(
+      <CategoryRows
+        products={[...PRODUCTS, product("e", "live")]}
+        views={VIEWS}
+        categoryLabels={LABELS}
+        sortByViews
+        offset={2}
+        limit={2}
+      />,
+    );
+    expect(order()).toEqual(["/showcase/c", "/showcase/a"]);
+  });
 });
 
 describe("CategoryRows kartı", () => {

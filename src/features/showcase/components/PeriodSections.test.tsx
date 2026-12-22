@@ -206,30 +206,41 @@ describe("PeriodSections", () => {
     ]);
   });
 
-  it("dönemde ilk 12 ürün görünür; düğme 12 ürün daha açar, ürün kalmayınca kalkar", () => {
+  it("dönem 12'şerlik numaralı sayfalara bölünür; sayfa değişince dönem başına dönülür", () => {
+    const scrolled = vi.fn();
+    Element.prototype.scrollIntoView = scrolled;
     const many = Array.from({ length: 30 }, (_, i) => product(`u${i}`, "demo"));
     renderSections({ items: [section("d1", "2026 Güz", many), SECOND], next_index: null });
     const region = within(screen.getByRole("region", { name: "2026 Güz" }));
+    const pages = within(region.getByRole("navigation", { name: "2026 Güz sayfaları" }));
+    const hrefs = () => region.getAllByRole("link").map((link) => link.getAttribute("href"));
 
-    expect(region.getAllByRole("link")).toHaveLength(12);
-    fireEvent.click(region.getByRole("button", { name: "Daha fazla göster (18)" }));
-    expect(region.getAllByRole("link")).toHaveLength(24);
-    fireEvent.click(region.getByRole("button", { name: "Daha fazla göster (6)" }));
-    expect(region.getAllByRole("link")).toHaveLength(30);
-    // Az ürünlü dönemde düğme hiç çizilmez.
-    expect(screen.queryByRole("button", { name: /Daha fazla göster/ })).toBeNull();
+    expect(hrefs()).toEqual(many.slice(0, 12).map((p) => `/showcase/${p.slug}`));
+    expect(pages.getByRole("button", { name: "Sayfa 1" })).toHaveAttribute("aria-current", "page");
+    expect(pages.getByRole("button", { name: "Önceki sayfa" })).toBeDisabled();
+
+    fireEvent.click(pages.getByRole("button", { name: "Sayfa 3" }));
+    expect(hrefs()).toEqual(many.slice(24).map((p) => `/showcase/${p.slug}`));
+    expect(pages.getByRole("button", { name: "Sonraki sayfa" })).toBeDisabled();
+    expect(scrolled).toHaveBeenCalledOnce();
+
+    fireEvent.click(pages.getByRole("button", { name: "Önceki sayfa" }));
+    expect(hrefs()).toEqual(many.slice(12, 24).map((p) => `/showcase/${p.slug}`));
+    // Tek sayfalık dönemde sayfa numarası çizilmez.
+    expect(screen.getAllByRole("navigation")).toHaveLength(1);
   });
 
-  it("filtre değişince açılmış dönem yine ilk 12 ürüne döner", () => {
+  it("filtre değişince dönem ilk sayfasına döner", () => {
     const many = Array.from({ length: 30 }, (_, i) => product(`u${i}`, "demo"));
     const sections = (): Sections => ({
       items: [section("d1", "2026 Güz", many)],
       next_index: null,
     });
+    Element.prototype.scrollIntoView = vi.fn();
     const props = { covers: new Map(), icons: new Map(), views: null, categoryLabels: new Map() };
     const { rerender } = render(<PeriodSections initial={sections()} {...props} />);
-    fireEvent.click(screen.getByRole("button", { name: /Daha fazla göster/ }));
-    expect(screen.getAllByRole("link")).toHaveLength(24);
+    fireEvent.click(screen.getByRole("button", { name: "Sayfa 3" }));
+    expect(screen.getAllByRole("link")).toHaveLength(6);
 
     rerender(<PeriodSections initial={sections()} {...props} />);
     expect(screen.getAllByRole("link")).toHaveLength(12);
