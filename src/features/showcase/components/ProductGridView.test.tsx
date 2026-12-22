@@ -137,8 +137,8 @@ describe("ProductGridView", () => {
 
     const cards = screen.getAllByRole("listitem");
     expect(cards[0].querySelector("img")).toHaveAttribute("src", "https://example.test/kapak.webp");
-    expect(within(cards[1]).getByTestId("cover-placeholder")).toBeInTheDocument();
-    // Logo verilmedi: büyük kapak ve ondan kırpılan ikon.
+    expect(within(cards[1]).getByText("İ")).toBeInTheDocument();
+    // Logo verilmedi: yalnız büyük kapak, ikon olarak yinelenmez.
     expect(container.querySelectorAll("img")).toHaveLength(1);
   });
 
