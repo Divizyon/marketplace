@@ -63,6 +63,7 @@ function renderSections(initial: Sections) {
     <PeriodSections
       initial={initial}
       covers={new Map()}
+      icons={new Map()}
       views={null}
       categoryLabels={new Map([["web", "Web"]])}
     />,
@@ -176,8 +177,8 @@ describe("PeriodSections", () => {
       ok({
         section: later,
         next_index: null,
-        covers: new Map(),
-        icons: new Map(),
+        covers: new Map([["d", "https://ornek.test/d-kapak.jpg"]]),
+        icons: new Map([["d", "https://ornek.test/d-logo.png"]]),
         views: new Map([["d", 4]]),
       }),
     );
@@ -185,6 +186,7 @@ describe("PeriodSections", () => {
       <PeriodSections
         initial={{ items: [FIRST], next_index: 1 }}
         covers={new Map()}
+        icons={new Map()}
         views={new Map([["a", 1]])}
         categoryLabels={new Map([["web", "Web"]])}
       />,
@@ -197,6 +199,11 @@ describe("PeriodSections", () => {
         .getAllByRole("link")
         .map((link) => link.getAttribute("aria-label")?.split(",").slice(0, 2).join(",")),
     ).toEqual(["1. sırada, Ürün d", "2. sırada, Ürün c"]);
+    // Yeni dönemin kapağı da logosu da gelir.
+    expect([...region.querySelectorAll("img")].map((img) => img.getAttribute("src"))).toEqual([
+      "https://ornek.test/d-kapak.jpg",
+      "https://ornek.test/d-logo.png",
+    ]);
   });
 
   it("filtre değişince (yeni ilk veri) liste ilk dönemden yeniden kurulur; eski yanıt yazılmaz", async () => {
@@ -210,6 +217,7 @@ describe("PeriodSections", () => {
       <PeriodSections
         initial={{ items: [filtered], next_index: null }}
         covers={new Map()}
+        icons={new Map()}
         views={null}
         categoryLabels={new Map([["web", "Web"]])}
       />,

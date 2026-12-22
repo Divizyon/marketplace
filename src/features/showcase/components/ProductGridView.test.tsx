@@ -138,17 +138,18 @@ describe("ProductGridView", () => {
     const cards = screen.getAllByRole("listitem");
     expect(cards[0].querySelector("img")).toHaveAttribute("src", "https://example.test/kapak.webp");
     expect(within(cards[1]).getByTestId("cover-placeholder")).toBeInTheDocument();
-    expect(container.querySelectorAll("img")).toHaveLength(1);
+    // Logo verilmedi: büyük kapak ve ondan kırpılan ikon.
+    expect(container.querySelectorAll("img")).toHaveLength(2);
   });
 
-  it("kapak haritası verilmezse kartlarda kapak alanı çizmez", () => {
+  it("kapak haritası verilmezse görsel istenmez, baş harf çizilir", () => {
     render(<ProductGridView result={ok(page([product]))} />);
 
     expect(screen.queryByTestId("cover-placeholder")).not.toBeInTheDocument();
     expect(screen.getByRole("listitem").querySelector("img")).toBeNull();
   });
 
-  it("satır yalnız ad, kategori adı ve betaysa Beta gösterir; içinde başka bağlantı yoktur", () => {
+  it("kart kategori adını ve olgunluk rozetini gösterir; içinde başka bağlantı yoktur", () => {
     const beta: ShowcaseProduct = {
       ...product,
       id: "00000000-0000-0000-0000-000000000002",

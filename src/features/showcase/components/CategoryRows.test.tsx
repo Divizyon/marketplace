@@ -59,3 +59,40 @@ describe("CategoryRows sıralaması", () => {
     expect(screen.getAllByRole("link")[0]).not.toHaveAccessibleName(/sırada/);
   });
 });
+
+describe("CategoryRows kartı", () => {
+  it("logosu olan üründe büyük görsel kapaktır, küçük ikon logodur", () => {
+    const { container } = render(
+      <CategoryRows
+        products={[{ ...product("a"), summary: "Kısa özet" }]}
+        covers={new Map([["a", "https://ornek.test/kapak.jpg"]])}
+        icons={new Map([["a", "https://ornek.test/logo.png"]])}
+        views={VIEWS}
+        categoryLabels={LABELS}
+      />,
+    );
+    expect([...container.querySelectorAll("img")].map((img) => img.getAttribute("src"))).toEqual([
+      "https://ornek.test/kapak.jpg",
+      "https://ornek.test/logo.png",
+    ]);
+    // AC-3.3.1: özet, kategori ve olgunluk rozeti kartta durur.
+    expect(screen.getByText("Kısa özet")).toBeVisible();
+    expect(screen.getByText("Web")).toBeVisible();
+    expect(screen.getByText("Demo")).toBeVisible();
+  });
+
+  it("logo yoksa ikon kapaktan çizilir; kapak da yoksa baş harf görünür", () => {
+    const { container, rerender } = render(
+      <CategoryRows
+        products={[product("a")]}
+        covers={new Map([["a", "https://ornek.test/kapak.jpg"]])}
+        categoryLabels={LABELS}
+      />,
+    );
+    expect(container.querySelectorAll('img[src="https://ornek.test/kapak.jpg"]')).toHaveLength(2);
+
+    rerender(<CategoryRows products={[product("a")]} covers={new Map()} categoryLabels={LABELS} />);
+    expect(container.querySelector("img")).toBeNull();
+    expect(screen.getAllByText("Ü").length).toBe(2);
+  });
+});

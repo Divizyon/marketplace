@@ -1,4 +1,4 @@
-/* Kategori sayfası: olgunluğa göre küçük bölümler, sade uygulama satırları (DESIGN.md · Kategori sayfası). */
+/* Listeleme kartları: olgunluğa göre küçük bölümler (DESIGN.md · Listeleme kartı). */
 .groups {
   display: flex;
   flex-direction: column;
@@ -29,7 +29,7 @@
 .grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  column-gap: var(--space-6);
+  gap: var(--space-5);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -40,15 +40,6 @@
   animation: enter var(--duration-slow) var(--ease) both;
   animation-delay: calc(var(--i, 0) * 28ms);
 }
-/* Kıl çizgisi satırlar arasında, ikondan sonra başlar; ilk sıranın üstünde ve sonda yoktur. */
-.grid > li:nth-child(n + 4)::before {
-  position: absolute;
-  top: 0;
-  right: 0;
-  left: calc(64px + var(--space-3));
-  border-top: 1px solid var(--color-hairline);
-  content: "";
-}
 @keyframes enter {
   from {
     opacity: 0;
@@ -56,12 +47,16 @@
   }
 }
 
-/* Satırın tamamı bağlantıdır; hover'da zemin değişmez, metin seçilemez. */
-.row {
+/* Kartın tamamı bağlantıdır; metin seçilemez. */
+.card {
+  position: relative;
   display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-3) 0;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+  border-radius: var(--radius);
+  background: var(--color-card);
+  box-shadow: var(--shadow-card);
   color: inherit;
   text-decoration: none;
   user-select: none;
@@ -70,30 +65,75 @@
   -webkit-tap-highlight-color: transparent;
   transition: transform var(--duration-fast) var(--ease);
 }
-.row:active {
-  transform: scale(0.97);
+.card:active {
+  transform: scale(0.98);
 }
-.row:focus-visible {
-  outline-offset: 2px;
-  border-radius: var(--radius-sm);
+.card:focus-visible {
+  outline-offset: 3px;
+}
+/* Sıralı listede ilk üç: ince amber kenar, kapağın da üstünde. */
+.card[data-top]::after {
+  position: absolute;
+  inset: 0;
+  border: 1.5px solid var(--color-accent);
+  border-radius: inherit;
+  content: "";
+  pointer-events: none;
 }
 
-/* Sıra numarası (dönem bölümleri): Top listeleriyle aynı ölçü; ilk üç amber. */
-.rank {
-  flex: none;
-  width: 2.2ch;
-  color: var(--color-text-muted);
+.frame {
+  display: block;
+  aspect-ratio: var(--cover-aspect);
+  overflow: hidden;
+  background: var(--color-fill);
+}
+.cover {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
   font-family: var(--font-display);
-  font-size: 20px;
+  font-size: 56px;
   font-weight: 800;
-  letter-spacing: -0.02em;
-  text-align: center;
+  line-height: 1;
+  transition: opacity var(--duration-base) var(--ease);
+}
+img.cover[data-loaded="false"] {
+  opacity: 0;
+}
+
+/* Sıra numarası kapağın sol üstünde; ilk üç amber. */
+.rank {
+  position: absolute;
+  top: var(--space-3);
+  left: var(--space-3);
+  display: grid;
+  place-items: center;
+  min-width: 32px;
+  height: 32px;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-full);
+  background: var(--color-card);
+  box-shadow: var(--shadow-card);
+  color: var(--color-text);
+  font-family: var(--font-display);
+  font-size: var(--text-body);
+  font-weight: 800;
   font-variant-numeric: tabular-nums;
+  line-height: 1;
 }
 .rank[data-top] {
-  color: var(--color-accent-text);
+  background: var(--color-accent);
+  color: var(--color-on-primary);
 }
 
+.body {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-4) 0;
+}
 .text {
   display: flex;
   flex: 1;
@@ -107,34 +147,53 @@
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   font-family: var(--font-display);
+  font-size: var(--text-lead);
   font-weight: 800;
   line-height: 1.2;
+  letter-spacing: -0.01em;
   overflow-wrap: anywhere;
 }
-.meta {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-width: 0;
+.category {
   overflow: hidden;
   color: var(--color-text-muted);
   font-size: var(--text-small);
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
-.category {
-  min-width: 0;
+.summary {
+  display: -webkit-box;
   overflow: hidden;
-  text-overflow: ellipsis;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  margin: var(--space-3) var(--space-4) 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
 }
-.beta {
+.footer {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: auto;
+  padding: var(--space-4);
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+}
+.maturity {
   flex: none;
+  padding: 1px var(--space-2);
+  border-radius: var(--radius-full);
+  background: var(--color-tint);
   color: var(--color-accent-text);
+  font-size: var(--text-caption);
   font-weight: 700;
 }
 
 /* Yalnız "İncele"nin üzerine gelince o canlanır: amber dolar ve hafif büyür. */
 .action {
   flex: none;
+  margin-left: auto;
   display: inline-grid;
   place-items: center;
   min-width: 64px;
@@ -162,25 +221,9 @@
   .grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .grid > li:nth-child(3)::before {
-    position: absolute;
-    top: 0;
-    right: 0;
-    left: calc(64px + var(--space-3));
-    border-top: 1px solid var(--color-hairline);
-    content: "";
-  }
 }
 @media (max-width: 680px) {
   .grid {
     grid-template-columns: minmax(0, 1fr);
-  }
-  .grid > li:nth-child(2)::before {
-    position: absolute;
-    top: 0;
-    right: 0;
-    left: calc(64px + var(--space-3));
-    border-top: 1px solid var(--color-hairline);
-    content: "";
   }
 }

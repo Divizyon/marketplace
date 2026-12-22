@@ -1,7 +1,10 @@
 import Link from "next/link";
 import type { CSSProperties } from "react";
 import { AppIcon } from "@/shared/product-card/AppIcon";
-import type { Maturity } from "@/shared/product-status";
+import { CoverImage } from "@/shared/product-card/CoverImage";
+import { MATURITY_LABELS, type Maturity } from "@/shared/product-status";
+import { initialOf, toneOf } from "@/shared/ui/CategoryGlyph";
+import tone from "@/shared/ui/tone.module.css";
 import type { ShowcaseProduct } from "../types";
 import { ViewCount } from "./ViewCount";
 import styles from "./CategoryRows.module.css";
@@ -21,13 +24,14 @@ const GROUPS: { maturity: Maturity | null; title: string; note?: string }[] = [
 const KNOWN = new Set(GROUPS.map((group) => group.maturity));
 
 /**
- * Vitrin ve kategori sayfasının uygulama satırları (DESIGN.md · Uygulama satırları): olgunluğa göre küçük
- * bölümler, her bölümde ikon, ad, tür (ve betaysa "Beta") ile "İncele". Satırın tamamı ürün
- * sayfasını açar; satırda tıklanabilir başka öğe yoktur.
+ * Vitrin ve kategori sayfasının listeleme kartları (DESIGN.md · Listeleme kartı): olgunluğa göre
+ * küçük bölümler; kartta kapak, ikon, ad, özet, kategori, olgunluk rozeti, görüntülenme ve
+ * "İncele". Kartın tamamı ürün sayfasını açar; içinde tıklanabilir başka öğe yoktur.
  */
 export function CategoryRows({
   products,
   covers,
+  icons,
   categoryLabels,
   views,
   morph = true,
@@ -36,7 +40,10 @@ export function CategoryRows({
   ranked = false,
 }: {
   products: readonly ShowcaseProduct[];
+  /** Kapaklar; haritada olmayan ya da `null` olan üründe ton zemininde baş harf çizilir. */
   covers?: ReadonlyMap<string, string | null>;
+  /** İkonlar (T-156): logo varsa logo, yoksa kapak. Verilmezse ikon kapaktan çizilir. */
+  icons?: ReadonlyMap<string, string | null>;
   /** Son 30 günün görüntülenmesi (T-140); verilmezse göz ikonu çizilmez. */
   views?: ReadonlyMap<string, number> | null;
   /** Kategori kodu → görünen ad (satırda ham kod yerine); bilinmeyen kod olduğu gibi yazılır. */
@@ -92,9 +99,14 @@ export function CategoryRows({
                   <Link
                     href={`/showcase/${product.slug}`}
                     prefetch={false}
-                    className={styles.row}
+                    className={styles.card}
+                    data-product-card=""
+                    data-top={rankBy && index < 3 ? "" : undefined}
                     aria-label={`${rankBy ? `${index + 1}. sırada, ` : ""}${product.name}, ${labelOf(product)}${product.maturity === "beta" ? ", Beta" : ""}${views ? `, son 30 günde ${views.get(product.id) ?? 0} görüntülenme` : ""}: ürünü incele`}
                   >
+                    <span className={styles.frame} data-card-cover="">
+                      <Cover name={product.name} src={covers?.get(product.id)} />
+                    </span>
                     {rankBy ? (
                       <span
                         className={styles.rank}
@@ -105,23 +117,31 @@ export function CategoryRows({
                         {index + 1}
                       </span>
                     ) : null}
-                    <AppIcon
-                      name={product.name}
-                      coverUrl={covers ? (covers.get(product.id) ?? null) : undefined}
-                      size="md"
-                      transitionName={morph ? `icon-${product.slug}` : undefined}
-                    />
-                    <span className={styles.text}>
-                      <span className={styles.name}>{product.name}</span>
-                      <span className={styles.meta}>
+                    <span className={styles.body}>
+                      <AppIcon
+                        name={product.name}
+                        coverUrl={
+                          icons?.get(product.id) ??
+                          (covers ? (covers.get(product.id) ?? null) : undefined)
+                        }
+                        size="sm"
+                        transitionName={morph ? `icon-${product.slug}` : undefined}
+                      />
+                      <span className={styles.text}>
+                        <span className={styles.name}>{product.name}</span>
                         <span className={styles.category}>{labelOf(product)}</span>
-                        {product.maturity === "beta" ? (
-                          <span className={styles.beta}>Beta</span>
-                        ) : null}
-                        {views ? <ViewCount count={views.get(product.id) ?? 0} /> : null}
                       </span>
                     </span>
-                    <span className={styles.action}>İncele</span>
+                    {product.summary ? (
+                      <span className={styles.summary}>{product.summary}</span>
+                    ) : null}
+                    <span className={styles.footer}>
+                      {product.maturity ? (
+                        <span className={styles.maturity}>{MATURITY_LABELS[product.maturity]}</span>
+                      ) : null}
+                      {views ? <ViewCount count={views.get(product.id) ?? 0} /> : null}
+                      <span className={styles.action}>İncele</span>
+                    </span>
                   </Link>
                 </li>
               ))}
@@ -130,5 +150,19 @@ export function CategoryRows({
         );
       })}
     </div>
+  );
+}
+
+/** 3:1 kapak; kapak yoksa ya da yüklenemezse ürüne özgü tonda baş harf. */
+function Cover({ name, src }: { name: string; src?: string | null }) {
+  const placeholder = (
+    <span aria-hidden data-tone={toneOf(name)} className={`${styles.cover} ${tone.tone}`}>
+      {initialOf(name)}
+    </span>
+  );
+  return src ? (
+    <CoverImage src={src} className={styles.cover} fallback={placeholder} />
+  ) : (
+    placeholder
   );
 }

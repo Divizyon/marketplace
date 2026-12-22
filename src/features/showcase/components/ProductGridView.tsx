@@ -148,7 +148,8 @@ export function ProductGridView({
       ) : null}
       <CategoryRows
         products={rows}
-        covers={icons ?? covers}
+        covers={covers}
+        icons={icons}
         categoryLabels={categoryLabels}
         views={views}
         morph={morph}

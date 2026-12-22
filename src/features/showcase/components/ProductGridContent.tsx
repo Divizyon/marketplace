@@ -259,7 +259,8 @@ export function ProductGridContent({
             ) : sections && result.ok && sections.items.length > 0 ? (
               <PeriodSections
                 initial={sections}
-                covers={grid.icons}
+                covers={covers}
+                icons={grid.icons}
                 views={grid.views}
                 categoryLabels={categoryLabels}
                 morph={!show_intro}
