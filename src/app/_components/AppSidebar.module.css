@@ -9,15 +9,7 @@
   height: 100dvh;
   padding: var(--space-5) var(--space-4) var(--space-4);
   border-right: 1px solid var(--color-hairline);
-  background: var(--color-card);
-}
-:root[data-theme="dark"] .sidebar {
-  background: var(--color-panel);
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .sidebar {
-    background: var(--color-panel);
-  }
+  background: var(--color-bg);
 }
 
 .top {
