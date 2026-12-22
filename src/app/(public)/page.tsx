@@ -1,4 +1,5 @@
 import { Suspense, ViewTransition } from "react";
+import { connection } from "next/server";
 import { HomeCollections } from "@/features/collection/components/HomeCollections";
 import { load_home_collections } from "@/features/collection/discovery-queries";
 import { ChartShelves, HeroCarousel } from "@/features/showcase/components/ChartShelves";
@@ -66,7 +67,9 @@ export default function ShowcasePage({ searchParams }: Props) {
 }
 
 /** Koleksiyonlar (T-130) ürün listesiyle aynı anda okunur; ikisi birlikte görünür. */
-function ShowcaseContent({ searchParams }: Props) {
+async function ShowcaseContent({ searchParams }: Props) {
+  // Veritabanı yavaşken build düşmesin: veri build'de değil, istekte okunur.
+  await connection();
   const collections = load_home_collections();
   // Liste hata verip koleksiyonları hiç beklemezse reddi sahipsiz kalmasın (grid-actions kalıbı).
   collections.catch(() => undefined);

@@ -56,7 +56,7 @@ function document_html(title: string, theme: EmbedTheme, body: string): string {
 function card_html(slug: string, product: SharedProduct): string {
   const initial = [...product.name][0]?.toLocaleUpperCase("tr") ?? "";
   const media = product.cover
-    ? `<img class="media" src="${escape_html(product.cover)}" alt="">`
+    ? `<img class="media" src="${escape_html(product.cover)}" alt="" loading="lazy">`
     : `<span class="media" aria-hidden="true">${escape_html(initial)}</span>`;
   const badge = product.badge ? `<span class="badge">${escape_html(product.badge)}</span>` : "";
   const summary = product.summary
