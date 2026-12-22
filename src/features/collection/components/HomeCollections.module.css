@@ -231,6 +231,77 @@
   }
 }
 
+/*
+ * Raf yığını (DESIGN.md · Raf yığını): her raf üst çubuğun altında sabitlenir, sıradaki raf üstüne
+ * kayarken küçülüp solar. İlerleme, rafın ardındaki sabitlenmeyen işaretten (`data-shelf-mark`)
+ * ölçülür; yapışkan öğe kendi ilerlemesini doğru veremez. Mobilde, kısa pencerede, azaltılmış
+ * harekette ve desteklemeyen tarayıcıda raflar alt alta kalır.
+ */
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-10);
+  min-width: 0;
+}
+.stack:empty {
+  display: none;
+}
+@supports (animation-timeline: view()) and (timeline-scope: --shelf) {
+  @media (min-width: 681px) and (min-height: 640px) and (prefers-reduced-motion: no-preference) {
+    .stack {
+      --stack-top: 96px;
+      display: block;
+    }
+    .stack [data-shelf-group],
+    .stack [data-shelf-item] {
+      display: contents;
+    }
+    .stack [data-shelf-item] {
+      timeline-scope: --shelf;
+    }
+    .stack [data-shelf-mark] {
+      display: block;
+      height: 1px;
+      margin-top: -1px;
+      view-timeline: --shelf block;
+      view-timeline-inset: var(--stack-top) 0;
+    }
+    .stack [data-shelf] {
+      position: sticky;
+      top: var(--stack-top);
+      margin: 0 calc(-1 * var(--space-5)) var(--space-6);
+      padding: var(--space-5);
+      border-radius: var(--radius-lg);
+      background: var(--color-bg);
+      /* İkinci katman raflar arası boşluğu örter; alttaki raf aradan görünmez. */
+      box-shadow:
+        0 0 0 1px var(--color-hairline),
+        0 var(--space-6) 0 var(--color-bg);
+      transform-origin: 50% 0;
+    }
+    .stack [data-shelf-item] > [data-shelf] {
+      animation: shelf-under linear both;
+      animation-timeline: --shelf;
+      animation-range: cover calc(100% - 280px) cover 100%;
+    }
+    /* Klavyeyle örtülmüş rafa dönülürse raf öne çıkar, odak görünür kalır. */
+    .stack [data-shelf]:has(:focus-visible) {
+      z-index: 1;
+      animation: none;
+    }
+  }
+}
+@keyframes shelf-under {
+  60% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.92);
+    pointer-events: none;
+  }
+}
+
 /* Koleksiyon rafı. */
 .shelf {
   display: flex;
