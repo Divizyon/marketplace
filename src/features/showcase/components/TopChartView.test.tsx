@@ -155,7 +155,7 @@ describe("TopChartView · Koleksiyonların gözdesi bölümü (T-168)", () => {
   });
 });
 
-describe("TopChartView · Öne çıkan ekipler (T-200)", () => {
+describe("TopChartView · Ekipler sekmesi (T-200)", () => {
   const of = (name: string, team: string, views30d: number, categoryCode = "web") => ({
     ...ranked(name, 1, 0, categoryCode),
     teamSlug: team.toLowerCase(),
@@ -168,37 +168,68 @@ describe("TopChartView · Öne çıkan ekipler (T-200)", () => {
     of("Gama", "Yeşil", 7),
     of("Delta", "Boş", 0),
   ]);
-  const teams = () =>
-    within(screen.getByRole("region", { name: "Öne çıkan ekipler" }))
-      .getAllByRole("link")
-      .map((link) => link.getAttribute("aria-label"));
+  const teams = () => screen.getAllByRole("link").map((link) => link.getAttribute("aria-label"));
 
   it("ürünlerinin ziyaret toplamına göre sıralar, ziyaretsiz ekibi göstermez", () => {
-    render(<TopChartView catalog={teamCatalog} chart="bakilan" covers={covers} />);
+    render(<TopChartView catalog={teamCatalog} chart="ekipler" covers={covers} />);
     expect(teams()).toEqual([
       "1. Mavi sayfasını aç, 9 ziyaret",
       "2. Yeşil sayfasını aç, 7 ziyaret",
     ]);
+    expect(screen.getByText("Alfa ve 1 ürün daha")).toBeInTheDocument();
   });
 
-  it("kategori süzgecine uyar, beğeni sekmesinde çizilmez", () => {
+  it("kategori süzgecine uyar; ziyaret sekmesinde ekip çizilmez, ziyaret yoksa boş durum görünür", () => {
     const { rerender } = render(
-      <TopChartView catalog={teamCatalog} chart="bakilan" category="oyun" covers={covers} />,
+      <TopChartView catalog={teamCatalog} chart="ekipler" category="oyun" covers={covers} />,
     );
     expect(teams()).toEqual(["1. Mavi sayfasını aç, 4 ziyaret"]);
-    rerender(<TopChartView catalog={teamCatalog} chart="begenilen" covers={covers} />);
-    expect(screen.queryByRole("region", { name: "Öne çıkan ekipler" })).toBeNull();
+    rerender(<TopChartView catalog={teamCatalog} chart="bakilan" covers={covers} />);
+    expect(screen.queryByRole("link", { name: /Mavi sayfasını aç/ })).toBeNull();
+    rerender(<TopChartView catalog={catalog([])} chart="ekipler" covers={covers} />);
+    expect(screen.getByRole("status")).toHaveTextContent("Bu listede henüz ekip yok");
+  });
+});
+
+describe("TopChartView · Yükselenler (T-200)", () => {
+  const trending = (name: string, views30d: number, week: [number, number]) => ({
+    ...ranked(name, 0, 0),
+    views30d,
+    trend: { views7d: week[0], viewsPrev7d: week[1] },
+  });
+  const trendCatalog = catalog([
+    trending("Alfa", 9, [8, 1]),
+    trending("Beta", 8, [1, 5]),
+    trending("Gama", 3, [3, 0]),
+  ]);
+  const tabs = () => TopChartControls.mock.lastCall![0].charts.map((c) => c.key);
+
+  it("önceki hafta varsa sekme görünür; kart artışı ve iki haftayı yazar", () => {
+    render(<TopChartView catalog={trendCatalog} chart="yukselen" covers={covers} />);
+    expect(tabs()).toEqual(["bakilan", "yukselen", "begenilen", "ekipler"]);
+    expect(topTitle("yukselen")).toBe("Trendler");
+    expect(screen.getAllByRole("link").map((l) => l.getAttribute("href"))).toEqual([
+      "/showcase/alfa",
+      "/showcase/gama",
+    ]);
+    expect(screen.getByText("+7")).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: /Alfa.*son 7 günde 8, önceki 7 günde 1 ziyaret/ }),
+    ).toBeInTheDocument();
   });
 });
 
 describe("TopChartView · Trendler sekmeleri (T-200)", () => {
   const tabs = () => TopChartControls.mock.lastCall![0].charts.map((c) => c.key);
 
-  it.each(["bakilan", "begenilen"] as const)("%s: iki sekme, başlık Trendler", (chart) => {
-    render(<TopChartView catalog={likedCatalog} chart={chart} covers={covers} />);
-    expect(tabs()).toEqual(["bakilan", "begenilen"]);
-    expect(topTitle(chart)).toBe("Trendler");
-  });
+  it.each(["bakilan", "begenilen", "ekipler"] as const)(
+    "%s: üç sekme, başlık Trendler",
+    (chart) => {
+      render(<TopChartView catalog={likedCatalog} chart={chart} covers={covers} />);
+      expect(tabs()).toEqual(["bakilan", "begenilen", "ekipler"]);
+      expect(topTitle(chart)).toBe("Trendler");
+    },
+  );
 
   it.each([
     ["yeni", "Yeni çıkanlar"],
