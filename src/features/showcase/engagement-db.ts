@@ -42,6 +42,22 @@ type EngagementTables = {
 };
 
 type EngagementViews = {
+  // T-163 (divizyon-veri #339): İstatistikler sayaçları.
+  public_showcase_people: {
+    Row: { participants: number | null; mentors: number | null; teams: number | null };
+    ComputedFields: never;
+    Relationships: [];
+  };
+  public_product_saves_30d: {
+    Row: { product_id: string | null; saves_30d: number | null };
+    ComputedFields: never;
+    Relationships: [];
+  };
+  public_product_collection_adds_30d: {
+    Row: { product_id: string | null; collection_adds_30d: number | null };
+    ComputedFields: never;
+    Relationships: [];
+  };
   public_product_likes: {
     Row: { product_id: string | null; likes: number | null };
     ComputedFields: never;
@@ -64,6 +80,8 @@ type EngagementViews = {
 };
 
 type EngagementFunctions = {
+  /** T-163: yalnız Yayında ürün sayılır; sayıldıysa `true`. */
+  record_product_save: { Args: { p_product_id: string }; Returns: boolean };
   delete_own_product_comment: { Args: { p_comment_id: string }; Returns: boolean };
   /*
    * #305 sözleşmesi: Program Ekibi kararı. `pending` ve `approved` yorumda çalışır; `approved` →

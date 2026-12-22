@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { RecordVisit, SaveButton } from "./SaveButton";
 
 const { push, replace, nav } = vi.hoisted(() => ({
@@ -15,6 +15,13 @@ vi.mock("next/navigation", () => ({
 }));
 
 const PRODUCT = { slug: "ornek-urun", name: "Örnek Ürün", summary: "Sentetik", category: "" };
+
+beforeEach(() => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => new Response(null)),
+  );
+});
 
 afterEach(() => {
   nav.query = "";
@@ -59,6 +66,20 @@ describe("SaveButton (T-153, PO kararı 18 Ara)", () => {
     expect(push).toHaveBeenCalledWith("/login?next=%2Fshowcase%2Fornek-urun%3Fsonra%3Dkaydet");
     expect(window.localStorage.getItem("dvz:saved")).toBeNull();
     expect(screen.getByRole("button", { name: "Kaydet" })).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("T-163: kaydetme sayaca bildirilir, kaydı geri almak bildirilmez", async () => {
+    const user = userEvent.setup();
+    render(<SaveButton product={PRODUCT} signedIn />);
+
+    await user.click(screen.getByRole("button", { name: "Kaydet" }));
+    await user.click(screen.getByRole("button", { name: "Kaydedildi" }));
+
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(fetch).toHaveBeenCalledWith("/api/product-save", {
+      method: "POST",
+      body: JSON.stringify({ slug: PRODUCT.slug }),
+    });
   });
 
   it("girişli: basınca listeye kaydeder, yönlendirmez", async () => {

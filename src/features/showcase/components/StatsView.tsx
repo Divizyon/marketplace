@@ -1,9 +1,7 @@
 import {
-  ChevronDown,
   CircleHelp,
   CirclePause,
   FlaskConical,
-  Layers,
   Presentation,
   Rocket,
   type LucideIcon,
@@ -31,9 +29,9 @@ const MATURITY_ICONS: Record<string, LucideIcon> = {
 /** Çubuk satırının başındaki küçük ikon: kategori/birim kategori ikonuyla, olgunluk kendi ikonuyla. */
 type Glyph = "category" | "maturity";
 
-function RowGlyph({ glyph, label, group }: { glyph: Glyph; label: string; group?: boolean }) {
-  const icon = group ? Layers : glyph === "maturity" ? MATURITY_ICONS[label] : undefined;
-  if (!icon) return glyph === "category" && !group ? <CategoryGlyph label={label} /> : null;
+function RowGlyph({ glyph, label }: { glyph: Glyph; label: string }) {
+  const icon = glyph === "maturity" ? MATURITY_ICONS[label] : undefined;
+  if (!icon) return glyph === "category" ? <CategoryGlyph label={label} /> : null;
   const Icon = icon;
   return (
     <span aria-hidden data-tone={toneOf(label)} className={`${tone.tone} ${tone.glyph}`}>
@@ -181,47 +179,32 @@ function BarRow({
   );
 }
 
-/** Yatay çubuk listesi: ad, çubuk, sayı. `group` içeren satır açılır ("+6 kategori"). */
+/** Yatay çubuk listesi: ad, çubuk, sayı. `scroll`: uzun liste kartın içinde kayar. */
 function BarList({
   caption,
   head,
   rows,
   glyph,
+  scroll,
 }: {
   caption: string;
   head: [string, string];
   rows: readonly StatRow[];
   glyph?: Glyph;
+  scroll?: boolean;
 }) {
-  const max = Math.max(1, ...rows.flatMap((r) => r.group ?? [r]).map((r) => r.count));
+  const max = Math.max(1, ...rows.map((r) => r.count));
   return (
     <>
-      <DataTable caption={caption} head={head} rows={rows.flatMap((r) => r.group ?? [r])} />
-      <ul className={styles.bars} aria-hidden>
+      <DataTable caption={caption} head={head} rows={rows} />
+      <ul
+        className={scroll ? `${styles.bars} ${styles.bars_scroll}` : styles.bars}
+        tabIndex={scroll ? -1 : undefined}
+        aria-hidden
+      >
         {rows.map((row, index) => (
           <li key={row.href ?? row.label}>
-            {row.group ? (
-              <details className={styles.bar_group}>
-                <summary className={`${styles.bar_row} ${styles.bar_summary}`} tabIndex={-1}>
-                  <span className={styles.bar_label}>
-                    {glyph ? <RowGlyph glyph={glyph} label={row.label} group /> : null}
-                    <span className={styles.bar_name}>{row.label}</span>
-                    <ChevronDown className={styles.bar_chevron} size={14} aria-hidden />
-                  </span>
-                  <span className={styles.bar_track} />
-                  <span className={styles.bar_value}>{row.count}</span>
-                </summary>
-                <ul className={`${styles.bars} ${styles.bars_nested}`}>
-                  {row.group.map((child, i) => (
-                    <li key={child.href ?? child.label}>
-                      <BarRow row={child} index={i} max={max} glyph={glyph} />
-                    </li>
-                  ))}
-                </ul>
-              </details>
-            ) : (
-              <BarRow row={row} index={index} max={max} glyph={glyph} />
-            )}
+            <BarRow row={row} index={index} max={max} glyph={glyph} />
           </li>
         ))}
       </ul>
@@ -263,6 +246,65 @@ function MissingInfoCard({ missing }: { missing: Result<MissingRow[]> }) {
         <p className={styles.note}>{missing.error}</p>
       )}
     </section>
+  );
+}
+
+/** İnsan sayıları (T-163): ekip sayısı bilgi şeridiyle aynı kaynaktan. Okunamadıysa kart çizilmez. */
+function PeopleCard({ people, teams }: { people: CatalogStats["people"]; teams: number }) {
+  if (!people) return null;
+  const items = [
+    { label: "Katılımcı", value: people.participants, sub: "ürün ekiplerinde" },
+    { label: "Mentor", value: people.mentors, sub: "bu ekiplere eşlik eden" },
+    { label: "Ekip", value: teams, sub: "ürün çıkaran" },
+  ];
+  return (
+    <section className={`${styles.card} ${styles.wide}`} aria-labelledby="stats-people">
+      <div>
+        <h2 id="stats-people" className={styles.card_title}>
+          İnsan sayıları
+        </h2>
+        <p className={styles.note}>Vitrinde yayında olan ürünleri çıkaranlar.</p>
+      </div>
+      <ul role="list" className={styles.people}>
+        {items.map((item) => (
+          <li key={item.label} className={styles.fact}>
+            <span className={styles.fact_label}>{item.label}</span>
+            <span className={styles.fact_value}>
+              <Count value={item.value} />
+            </span>
+            <span className={styles.fact_sub}>{item.sub}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** Son 30 günün bir listesi: başlık ve ilk 5 ürün; boşsa tek cümle. */
+function Highlight({
+  title,
+  unit,
+  rows,
+  empty,
+}: {
+  title: string;
+  unit: string;
+  rows: readonly StatRow[];
+  empty: string;
+}) {
+  return (
+    <div className={styles.highlight}>
+      <h3 className={styles.highlight_title}>{title}</h3>
+      {rows.length > 0 ? (
+        <BarList
+          caption={`Son 30 günde ${title.toLocaleLowerCase("tr")}`}
+          head={["Ürün", unit]}
+          rows={rows}
+        />
+      ) : (
+        <p className={styles.note}>{empty}</p>
+      )}
+    </div>
   );
 }
 
@@ -318,6 +360,8 @@ export function StatsView({
         ))}
       </ul>
 
+      <PeopleCard people={stats.people} teams={stats.teams} />
+
       <div className={styles.pair}>
         <section className={styles.card} aria-labelledby="stats-categories">
           <h2 id="stats-categories" className={styles.card_title}>
@@ -327,6 +371,7 @@ export function StatsView({
             caption="Kategoriye göre ürün sayısı"
             head={["Kategori", "Ürün"]}
             rows={stats.categories}
+            scroll
             glyph="category"
           />
         </section>
@@ -358,22 +403,33 @@ export function StatsView({
         </div>
       </div>
 
-      <section className={`${styles.card} ${styles.wide}`} aria-labelledby="stats-top-viewed">
+      <section className={`${styles.card} ${styles.wide}`} aria-labelledby="stats-highlights">
         <div>
-          <h2 id="stats-top-viewed" className={styles.card_title}>
+          <h2 id="stats-highlights" className={styles.card_title}>
             Son 30 günün öne çıkanları
           </h2>
-          <p className={styles.note}>En çok bakılan ilk 5 ürün.</p>
+          <p className={styles.note}>Her listede ilk 5 ürün.</p>
         </div>
-        {stats.topViewed.length > 0 ? (
-          <BarList
-            caption="Son 30 günde en çok bakılan ürünler"
-            head={["Ürün", "Görüntülenme"]}
+        <div className={styles.highlights}>
+          <Highlight
+            title="En çok bakılanlar"
+            unit="Görüntülenme"
             rows={stats.topViewed}
+            empty="Son 30 günde görüntülenen ürün yok."
           />
-        ) : (
-          <p className={styles.note}>Son 30 günde görüntülenen ürün yok.</p>
-        )}
+          <Highlight
+            title="En çok kaydedilenler"
+            unit="Kaydetme"
+            rows={stats.topSaved}
+            empty="Son 30 günde kaydedilen ürün yok."
+          />
+          <Highlight
+            title="Koleksiyona eklenenler"
+            unit="Koleksiyon"
+            rows={stats.topCollected}
+            empty="Son 30 günde koleksiyona eklenen ürün yok."
+          />
+        </div>
       </section>
 
       {missing ? <MissingInfoCard missing={missing} /> : null}

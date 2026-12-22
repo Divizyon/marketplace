@@ -9,6 +9,15 @@ import { forget, remember, usePersonalList, type PersonalProduct } from "../pers
 import { useAfterSignIn } from "../useAfterSignIn";
 import styles from "./SaveButton.module.css";
 
+/** Kaydeder ve kaydetme sayacına bildirir (T-163); sayaç hatası kaydetmeyi etkilemez. */
+function save(product: PersonalProduct) {
+  remember("saved", product);
+  void fetch("/api/product-save", {
+    method: "POST",
+    body: JSON.stringify({ slug: product.slug }),
+  }).catch(() => undefined);
+}
+
 /**
  * Ürünü kişinin "Kaydettiklerin" listesine ekler ya da çıkarır (yalnız bu tarayıcıda). Girişsizde
  * düğme görünür ama listeye yazmaz; basınca girişe, sonra bu ürün sayfasına döner (PO kararı 18 Ara, T-153).
@@ -19,7 +28,7 @@ export function SaveButton({ product, signedIn }: { product: PersonalProduct; si
   const reduce = false as boolean;
   // Zaten kayıtlıysa dokunmaz (yalnız ekler, kaldırmaz).
   useAfterSignIn("kaydet", signedIn, () => {
-    if (!saved) remember("saved", product);
+    if (!saved) save(product);
   });
   const toggle = () => {
     if (!signedIn) {
@@ -27,7 +36,7 @@ export function SaveButton({ product, signedIn }: { product: PersonalProduct; si
       return;
     }
     if (saved) forget("saved", product.slug);
-    else remember("saved", product);
+    else save(product);
   };
 
   return (

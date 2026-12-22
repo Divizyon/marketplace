@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { computeStats, loadCatalog } from "@/features/showcase/catalog";
 import { loadMissingInfo } from "@/features/showcase/missing-info";
 import page from "@/features/showcase/components/CatalogPage.module.css";
+import { loadStatsExtras } from "@/features/showcase/stats-extras";
 import { StatsSkeleton, StatsView } from "@/features/showcase/components/StatsView";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
 
@@ -29,7 +30,7 @@ export default function StatsPage() {
 }
 
 async function Content() {
-  const catalog = await loadCatalog();
+  const [catalog, extras] = await Promise.all([loadCatalog(), loadStatsExtras()]);
   if (!catalog.ok) return <ErrorMessage message={catalog.error} />;
-  return <StatsView stats={computeStats(catalog.data)} missing={await loadMissingInfo()} />;
+  return <StatsView stats={computeStats(catalog.data, extras)} missing={await loadMissingInfo()} />;
 }

@@ -7,11 +7,12 @@ import { listPeriods } from "@/shared/periods/queries";
 import { MATURITY_LABELS, type Maturity } from "@/shared/product-status";
 import { fail, ok, type Result } from "@/shared/result";
 import { listUnitCategories, unitCategoryCodes } from "@/shared/units/server";
-import { UNIT_PARAM, UNITS, type UnitCode } from "@/shared/units/units";
+import { UNIT_ALL, UNIT_PARAM, UNITS, type UnitCode } from "@/shared/units/units";
 import { listLikeCounts } from "./likes";
 import { PRODUCTS_ANCHOR } from "@/shared/ui/category-href";
 import { OTHER_CATEGORY_LABEL } from "./other-category";
 import { listPublicCoverUrls } from "./queries";
+import type { StatsExtras } from "./stats-extras";
 import type { ShowcaseProduct } from "./types";
 
 /**
@@ -276,13 +277,14 @@ export type StatRow = {
   count: number;
   href?: string;
   muted?: boolean;
-  /** Varsa satır açılır: içindeki satırlar tıklayınca görünür ("+6 kategori"). */
-  group?: StatRow[];
 };
 
-/** Vitrini mevcut süzgeç parametreleriyle (`category`, `maturity`, `birim`) açan adres. */
+/**
+ * Vitrini mevcut süzgeç parametreleriyle (`category`, `maturity`, `birim`) açan adres. Sayılar bütün
+ * birimleri kapsar: birim çerezi sonucu daraltmasın diye diğer süzgeçler "Tümü" ile açılır (T-163).
+ */
 function statHref(param: string, values: readonly string[]): string {
-  const q = new URLSearchParams();
+  const q = new URLSearchParams(param === UNIT_PARAM ? {} : { [UNIT_PARAM]: UNIT_ALL });
   for (const value of values) q.append(param, value);
   return `/?${q}#${PRODUCTS_ANCHOR}`;
 }
@@ -296,13 +298,28 @@ export type CatalogStats = {
   categories: StatRow[];
   maturity: StatRow[];
   units: StatRow[];
-  /** Son 30 günde en çok bakılan ilk `TOP_VIEWED_SIZE` ürün (`public_product_views_30d`). */
+  /** Kişi sayıları; okunamadıysa `null`. */
+  people: StatsExtras["people"];
+  /** Son 30 günde ilk `HIGHLIGHT_SIZE` ürün: bakılma, kaydedilme, koleksiyona eklenme. */
   topViewed: StatRow[];
+  topSaved: StatRow[];
+  topCollected: StatRow[];
 };
 
-const TOP_VIEWED_SIZE = 5;
+const HIGHLIGHT_SIZE = 5;
 
-export function computeStats(catalog: Catalog): CatalogStats {
+function topRows(
+  products: readonly CatalogProduct[],
+  countOf: (product: CatalogProduct) => number,
+): StatRow[] {
+  return products
+    .map((p) => ({ label: p.name, count: countOf(p), href: `/showcase/${p.slug}` }))
+    .filter((r) => r.count > 0)
+    .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label, "tr"))
+    .slice(0, HIGHLIGHT_SIZE);
+}
+
+export function computeStats(catalog: Catalog, extras?: StatsExtras): CatalogStats {
   const { products } = catalog;
 
   // Dönem listesinde olmayan (silinmiş) dönem dönemsiz sayılır: satır toplamı ürün toplamına eşit kalır.
@@ -337,21 +354,10 @@ export function computeStats(catalog: Catalog): CatalogStats {
   // "Diğer" her birimde ayrı koddur: tek gri satırda toplanır ve en altta durur.
   const active = catalog.categories.filter((c) => c.count > 0);
   const others = active.filter((c) => c.label === OTHER_CATEGORY_LABEL);
-  const named: StatRow[] = active
+  const categories: StatRow[] = active
     .filter((c) => c.label !== OTHER_CATEGORY_LABEL)
-    .sort((a, b) => b.count - a.count)
+    .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label, "tr"))
     .map(({ value, label, count }) => ({ label, count, href: statHref("category", [value]) }));
-  // 1 ürünlü kategoriler tek açılır satırda toplanır; tek başına olan toplanmaz.
-  const singles = named
-    .filter((r) => r.count === 1)
-    .sort((a, b) => a.label.localeCompare(b.label, "tr"));
-  const categories: StatRow[] =
-    singles.length < 2
-      ? named
-      : [
-          ...named.filter((r) => r.count !== 1),
-          { label: `+${singles.length} kategori`, count: singles.length, group: singles },
-        ];
   if (others.length > 0) {
     categories.push({
       label: OTHER_CATEGORY_LABEL,
@@ -379,12 +385,6 @@ export function computeStats(catalog: Catalog): CatalogStats {
   const unitless = products.length - units.reduce((sum, r) => sum + r.count, 0);
   if (unitless > 0) units.push({ label: "Belirtilmemiş", count: unitless, muted: true });
 
-  const topViewed: StatRow[] = products
-    .filter((p) => p.views30d > 0)
-    .sort((a, b) => b.views30d - a.views30d || a.name.localeCompare(b.name, "tr"))
-    .slice(0, TOP_VIEWED_SIZE)
-    .map((p) => ({ label: p.name, count: p.views30d, href: `/showcase/${p.slug}` }));
-
   return {
     total: products.length,
     teams: new Set(products.map((p) => p.teamSlug).filter(Boolean)).size,
@@ -394,6 +394,9 @@ export function computeStats(catalog: Catalog): CatalogStats {
     categories,
     maturity,
     units,
-    topViewed,
+    people: extras?.people ?? null,
+    topViewed: topRows(products, (p) => p.views30d),
+    topSaved: topRows(products, (p) => extras?.saves.get(p.id) ?? 0),
+    topCollected: topRows(products, (p) => extras?.collectionAdds.get(p.id) ?? 0),
   };
 }
