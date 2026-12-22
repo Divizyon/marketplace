@@ -20,6 +20,7 @@ import { type SprintRow, withSprintLabels } from "@/shared/sprints/types";
 import type { Maturity } from "@/shared/product-status";
 import { DEFAULT_SORT, normalizeSearch } from "./filters";
 import { toLookup, type ProductLookup, type PublicProductRow } from "./lookup";
+import { OTHER_CATEGORY_LABEL } from "./other-category";
 import { filterAndRankPeople, SHOWCASE_PEOPLE_LIMIT, type ShowcasePerson } from "./people-search";
 import type { ShowcasePeriod } from "./periods";
 import type {
@@ -731,7 +732,7 @@ async function readProductLabelsCached(
   if (partnerResult?.error) {
     console.error("[showcase] getProductLabels partner:", partnerResult.error.message);
   }
-  if (platformResult?.error || partnerResult?.error) {
+  if (categoryResult?.ok === false || platformResult?.error || partnerResult?.error) {
     throw new Error("Sözlük etiketleri okunamadı.");
   }
 
@@ -741,10 +742,9 @@ async function readProductLabelsCached(
     return selected.has(code) && clean ? [clean] : [];
   });
 
+  const match = categoryResult?.data.find((item) => item.code === category);
   return {
-    category: categoryResult?.ok
-      ? categoryResult.data.find((item) => item.code === category)?.label.trim() || null
-      : null,
+    category: categoryResult ? (match?.label.trim() ?? OTHER_CATEGORY_LABEL) : null,
     platforms: platformLabels,
     partner: partnerResult?.data?.name ?? null,
   };

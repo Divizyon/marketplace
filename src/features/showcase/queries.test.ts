@@ -920,6 +920,29 @@ describe("getProductLabels", () => {
     expect(from).not.toHaveBeenCalled();
   });
 
+  it("kategori sözlüğü okunup kod eşleşmezse Diğer döner", async () => {
+    query.order.mockResolvedValueOnce({ data: [], error: null });
+
+    await expect(getProductLabels("unknown", [], null)).resolves.toEqual({
+      category: "Diğer",
+      platforms: [],
+      partner: null,
+    });
+  });
+
+  it("yalnız kategori sözlüğü okunamazsa Diğer veya kısmi sonuç döndürmez", async () => {
+    maybeSingle.mockResolvedValueOnce({ data: { name: "Örnek Partner" }, error: null });
+    const failure = { data: null, error: { message: "boom" } };
+    // Hem birimli sorgu hem de yalnız kod ve etiket okuyan ikinci deneme başarısız.
+    query.order.mockResolvedValueOnce(failure).mockResolvedValueOnce(failure);
+
+    await expect(getProductLabels("web", [], "partner-1")).resolves.toEqual({
+      category: null,
+      platforms: [],
+      partner: null,
+    });
+  });
+
   it("sözlük okunamazsa etiketi boş bırakır, hata fırlatmaz", async () => {
     query.order.mockResolvedValueOnce({ data: null, error: { message: "boom" } });
     query.order.mockResolvedValueOnce({ data: [], error: null });

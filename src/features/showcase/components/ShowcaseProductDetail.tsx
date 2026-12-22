@@ -3,7 +3,6 @@ import { isProductMember, isProgramTeam } from "@/lib/auth/permissions";
 import { MarkdownDescription } from "@/shared/product-detail/MarkdownDescription";
 import { ProductDetail, type ProductDetailData } from "@/shared/product-detail/ProductDetail";
 import { Breadcrumb } from "@/shared/ui/Breadcrumb";
-import { category_label } from "../other-category";
 import layout from "@/shared/ui/layout.module.css";
 import {
   getProductLabels,
@@ -109,7 +108,7 @@ export async function ShowcaseProductDetail({
     listProductViews([productId]),
   ]);
 
-  const category = category_label(product.category, labels.category);
+  const category = labels.category ?? "";
   const personal = {
     slug,
     name: product.name,
