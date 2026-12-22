@@ -105,3 +105,14 @@ it("azaltılmış harekette ikonlar sabittir", () => {
   tick();
   expect(screen.queryByText("Demo")).toBeNull();
 });
+
+it("görsel hata verince kartı kapatır ve yeni kart açmaz", () => {
+  setup();
+  tick();
+  const card = screen.getByRole("strong", { hidden: true }).parentElement!;
+  fireEvent.error(card.querySelector("img")!);
+  expect(screen.queryByText("Demo")).toBeNull();
+  tick();
+  tick();
+  expect(screen.queryByText("Demo")).toBeNull();
+});

@@ -39,11 +39,11 @@
 }
 .dark {
   color-scheme: dark;
-  --color-bg: #000000;
-  --color-panel: #0c0c0c;
-  --color-card: #151515;
-  --color-fill: #202020;
-  --color-border: #3a3a3a;
+  --color-bg: #141416;
+  --color-panel: #19191b;
+  --color-card: #1f1f22;
+  --color-fill: #2a2a2d;
+  --color-border: #444448;
   --color-text: #ffffff;
   --color-text-muted: #b8b8b8;
   --color-brand: #e1a041;

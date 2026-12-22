@@ -15,7 +15,7 @@ test.describe("Giriş ekranı", () => {
   });
 
   test("dış adrese giden next ürünlerime çevrilir", async ({ page }) => {
-    for (const bad of ["https://kotu.site", "//kotu.site", "/%09/kotu.site", "/login"]) {
+    for (const bad of ["https://kotu.site", "//kotu.site", "/\t/kotu.site", "/login"]) {
       await page.goto(`/login?next=${encodeURIComponent(bad)}`);
       await expect(page.locator('input[name="next"]')).toHaveValue("/products");
     }

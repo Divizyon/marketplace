@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { connection } from "next/server";
 import { computeStats, loadCatalog } from "@/features/showcase/catalog";
 import { loadMissingInfo } from "@/features/showcase/missing-info";
 import page from "@/features/showcase/components/CatalogPage.module.css";
@@ -30,6 +31,8 @@ export default function StatsPage() {
 }
 
 async function Content() {
+  // Veritabanı yavaşken build düşmesin: veri build'de değil, istekte okunur.
+  await connection();
   const [catalog, extras] = await Promise.all([loadCatalog(), loadStatsExtras()]);
   if (!catalog.ok) return <ErrorMessage message={catalog.error} />;
   return <StatsView stats={computeStats(catalog.data, extras)} missing={await loadMissingInfo()} />;

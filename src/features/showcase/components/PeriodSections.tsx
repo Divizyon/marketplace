@@ -1,5 +1,6 @@
 "use client";
 
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/shared/ui/Button";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
@@ -9,6 +10,9 @@ import type { PeriodSection } from "../types";
 import { CategoryRows } from "./CategoryRows";
 import styles from "./PeriodSections.module.css";
 
+/** Dönemin bir sayfasındaki ürün sayısı (masaüstünde 4 satır). */
+const PAGE_SIZE = 12;
+
 const CONNECTION_ERROR = "Bağlantı kesildi. Dönem yüklenemedi.";
 
 /** Tetikleyici görünmeden bu kadar önce sıradaki dönem istenir: kullanıcı sona varmadan gelir. */
@@ -17,11 +21,14 @@ const PRELOAD_MARGIN = "0px 0px 600px 0px";
 type Props = {
   /** Sunucunun yüklediği ilk bölüm ve sıradaki dönemin yeri. Değişince liste baştan kurulur. */
   initial: Sections;
-  /** Satır ikonları: logo varsa logo, yoksa kapak (T-156; sunucudaki `icons`). */
   covers: ReadonlyMap<string, string | null>;
+  /** Kart ikonları (T-156): logo varsa logo, yoksa kapak. */
+  icons: ReadonlyMap<string, string | null>;
   views: ReadonlyMap<string, number> | null;
   categoryLabels: ReadonlyMap<string, string>;
   morph?: boolean;
+  /** false: adreste sıralama seçilidir, sunucunun sırası korunur. */
+  sortByViews?: boolean;
 };
 
 type State = {
@@ -29,22 +36,73 @@ type State = {
   source: Sections;
   items: PeriodSection[];
   next_index: number | null;
+  /** Dönemin açık sayfası; hiç değiştirilmeyen dönemde 1. */
+  pages: Record<string, number>;
   covers: Map<string, string | null>;
+  icons: Map<string, string | null>;
   views: Map<string, number> | null;
   status: "idle" | "loading" | "error";
   error: string | null;
 };
 
-function fresh(initial: Sections, covers: Props["covers"], views: Props["views"]): State {
+function fresh({ initial, covers, icons, views }: Props): State {
   return {
     source: initial,
     items: initial.items,
     next_index: initial.next_index,
+    pages: {},
     covers: new Map(covers),
+    icons: new Map(icons),
     views: views ? new Map(views) : null,
     status: "idle",
     error: null,
   };
+}
+
+/** ‹ 1 2 3 ›: dönemin sayfaları. Ürünler zaten yüklüdür, sayfa değişince istek gitmez. */
+function PageNumbers({
+  label,
+  page,
+  pages,
+  onChange,
+}: {
+  label: string;
+  page: number;
+  pages: number;
+  onChange: (page: number, node: HTMLElement) => void;
+}) {
+  return (
+    <nav aria-label={label} className={styles.pages}>
+      <Button
+        variant="icon"
+        aria-label="Önceki sayfa"
+        disabled={page === 1}
+        onClick={(event) => onChange(page - 1, event.currentTarget)}
+      >
+        <ChevronLeft size={20} aria-hidden />
+      </Button>
+      {Array.from({ length: pages }, (_, index) => index + 1).map((number) => (
+        <Button
+          key={number}
+          variant="icon"
+          aria-label={`Sayfa ${number}`}
+          aria-current={number === page ? "page" : undefined}
+          className={styles.page}
+          onClick={(event) => onChange(number, event.currentTarget)}
+        >
+          {number}
+        </Button>
+      ))}
+      <Button
+        variant="icon"
+        aria-label="Sonraki sayfa"
+        disabled={page === pages}
+        onClick={(event) => onChange(page + 1, event.currentTarget)}
+      >
+        <ChevronRight size={20} aria-hidden />
+      </Button>
+    </nav>
+  );
 }
 
 /**
@@ -54,10 +112,11 @@ function fresh(initial: Sections, covers: Props["covers"], views: Props["views"]
  * Yüklenirken gösterge, hata olursa "Yeniden Dene" çıkar; dönem kalmayınca tetikleyici kalkar.
  * Betik kapalıyken yalnız ilk dönem görünür (kabul edildi).
  */
-export function PeriodSections({ initial, covers, views, categoryLabels, morph = true }: Props) {
-  const [state, set_state] = useState<State>(() => fresh(initial, covers, views));
+export function PeriodSections(props: Props) {
+  const { initial, categoryLabels, morph = true, sortByViews = true } = props;
+  const [state, set_state] = useState<State>(() => fresh(props));
   // Filtre değişince ProductGridContent yeni `initial` verir: liste ilk dönemden yeniden kurulur.
-  const current = state.source === initial ? state : fresh(initial, covers, views);
+  const current = state.source === initial ? state : fresh(props);
   if (current !== state) set_state(current);
 
   const trigger = useRef<HTMLDivElement>(null);
@@ -87,13 +146,14 @@ export function PeriodSections({ initial, covers, views, categoryLabels, morph =
         apply((prev) => ({ ...prev, status: "error", error: response.error }));
         return;
       }
-      const { section, icons: more_covers, views: more_views } = response.data;
+      const { section, covers, icons, views } = response.data;
       apply((prev) => ({
         ...prev,
         items: section ? [...prev.items, section] : prev.items,
         next_index: response.data.next_index,
-        covers: new Map([...prev.covers, ...more_covers]),
-        views: prev.views && more_views ? new Map([...prev.views, ...more_views]) : prev.views,
+        covers: new Map([...prev.covers, ...covers]),
+        icons: new Map([...prev.icons, ...icons]),
+        views: prev.views && views ? new Map([...prev.views, ...views]) : prev.views,
         status: "idle",
         error: null,
       }));
@@ -126,6 +186,8 @@ export function PeriodSections({ initial, covers, views, categoryLabels, morph =
     <div className={styles.sections}>
       {current.items.map((section) => {
         const id = `period-${section.period_id}`;
+        const page = current.pages[section.period_id] ?? 1;
+        const pages = Math.ceil(section.products.length / PAGE_SIZE);
         return (
           <section key={section.period_id} aria-labelledby={id} className={styles.section}>
             <h3 id={id} className={styles.title}>
@@ -134,12 +196,30 @@ export function PeriodSections({ initial, covers, views, categoryLabels, morph =
             <CategoryRows
               products={section.products}
               covers={current.covers}
+              icons={current.icons}
               views={current.views}
               categoryLabels={categoryLabels}
               morph={morph}
               idPrefix={`${id}-`}
               headingLevel={4}
+              sortByViews={sortByViews}
+              offset={(page - 1) * PAGE_SIZE}
+              limit={PAGE_SIZE}
             />
+            {pages > 1 ? (
+              <PageNumbers
+                label={`${section.name} sayfaları`}
+                page={page}
+                pages={pages}
+                onChange={(next, node) => {
+                  set_state((prev) => ({
+                    ...prev,
+                    pages: { ...prev.pages, [section.period_id]: next },
+                  }));
+                  node.closest("section")?.scrollIntoView({ block: "start" });
+                }}
+              />
+            ) : null}
           </section>
         );
       })}
