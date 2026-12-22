@@ -27,8 +27,8 @@
   gap: var(--space-2);
 }
 
-/* Masaüstünde arama TopBar'dadır; bu kutu yalnız mobil üst çubukta görünür. */
-.search_wrap {
+/* İstatistikler ve arama: yalnız mobil üst çubukta (masaüstünde kenar çubuğu ve TopBar'dadır). */
+.mobile_actions {
   display: none;
 }
 
@@ -171,7 +171,7 @@
   border-top: 1px solid var(--color-hairline);
 }
 
-/* Mobil: yalnız marka + arama, yarı saydam yüzen üst çubuk. */
+/* Mobil: marka + İstatistikler + arama, yarı saydam yüzen üst çubuk. */
 @media (max-width: 680px) {
   .sidebar {
     flex-direction: row;
@@ -188,8 +188,16 @@
   .top {
     width: 100%;
   }
-  .search_wrap {
-    display: block;
+  .mobile_actions {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    /* İki 44px düğme: arama sonradan yüklenince İstatistikler yerinden kaymaz. */
+    min-width: calc(88px + var(--space-2));
+  }
+  .mobile_actions a[aria-current="page"] {
+    background: var(--color-tint);
+    color: var(--color-accent-text);
   }
   .toggle {
     display: none;

@@ -10,6 +10,7 @@ import { HideOnScroll } from "./HideOnScroll";
 import { isSignedIn } from "./session";
 import { SidebarMenu, SidebarMenuFallback } from "./SidebarMenu";
 import { SidebarToggle } from "./SidebarToggle";
+import { StatsLink, StatsLinkFallback } from "./StatsLink";
 
 /**
  * Solda Divizyon logosu, yanında "Marketplace" yazısı: her ikisinin de iki sürümünden tema uygun
@@ -79,7 +80,7 @@ export async function SidebarNavForSession() {
 /**
  * Masaüstü kenar çubuğu (DESIGN.md · Kenar çubuğu): marka ve yanında daralt düğmesi, ana bağlantılar
  * (Kaydettiklerin ve Son baktıkların yalnız oturumla); en altta tek düğmeli tema seçici ve hesap yan yana.
- * Arama ve ana eylem ("Ürün ekle" ya da "Giriş yap") masaüstünde `TopBar`dadır. Mobilde yalnız marka ve arama kalır (üst çubuk); gezinme alttaki
+ * Arama ve ana eylem ("Ürün ekle" ya da "Giriş yap") masaüstünde `TopBar`dadır. Mobilde yalnız marka, İstatistikler ve arama kalır (üst çubuk); gezinme alttaki
  * sekme çubuğundadır; üst çubuk aşağı kaydırınca gizlenir, yukarı kaydırınca geri gelir (`HideOnScroll`).
  * Oturum, adres ve veri okuyan parçalar kendi <Suspense> sınırındadır.
  */
@@ -89,8 +90,11 @@ export function AppSidebar() {
       <HideOnScroll />
       <div className={styles.top}>
         <BrandLockup />
-        {/* Yalnız mobil üst çubukta; masaüstünde arama TopBar'dadır. */}
-        <div className={styles.search_wrap}>
+        {/* Yalnız mobil üst çubukta; masaüstünde İstatistikler kenar çubuğunda, arama TopBar'dadır. */}
+        <div className={styles.mobile_actions}>
+          <Suspense fallback={<StatsLinkFallback />}>
+            <StatsLink />
+          </Suspense>
           <Suspense fallback={<SiteSearchFallback />}>
             <SiteSearch />
           </Suspense>
