@@ -7,6 +7,7 @@ import { PersonalShelves } from "@/features/showcase/components/PersonalShelves"
 import { ProductGrid } from "@/features/showcase/components/ProductGrid";
 import { UnitBar } from "@/features/showcase/components/UnitBar";
 import { SignedInOnly } from "@/app/_components/session";
+import { WelcomeCard } from "@/app/_components/WelcomeCard";
 import styles from "./page.module.css";
 
 type Props = { searchParams: Promise<{ [key: string]: string | string[] | undefined }> };
@@ -21,6 +22,7 @@ export default function ShowcasePage({ searchParams }: Props) {
     <div className={styles.page}>
       {/* Marka sol üstte sabit (kenar çubuğu); sayfa başlığı yalnız ekran okuyucu için. */}
       <h1 className="visually_hidden">Marketplace</h1>
+      <WelcomeCard />
       {/* Mobil birim seçimi (T-145); masaüstünde kenar çubuğunda. */}
       <Suspense fallback={null}>
         <UnitBar />

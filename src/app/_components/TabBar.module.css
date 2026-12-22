@@ -69,6 +69,18 @@
   white-space: nowrap;
 }
 
+/* Bekleyen iş: avatarın sağ üstünde amber nokta (PendingWorkDot). */
+.pending {
+  position: absolute;
+  top: -2px;
+  right: -3px;
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--color-bg);
+  border-radius: var(--radius-full);
+  background: var(--color-accent);
+}
+
 /* Seçili sekmenin arkasındaki hap; sekmeler arasında yayla kayar. */
 .indicator {
   position: absolute;

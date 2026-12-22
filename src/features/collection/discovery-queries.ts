@@ -3,13 +3,13 @@ import { cacheLife, cacheTag } from "next/cache";
 import { cache } from "react";
 import { createPublicClient } from "@/lib/supabase/server";
 import { PUBLIC_CACHE_LIFE, SHOWCASE_TAGS, SIGNED_CACHE_LIFE } from "@/shared/cache/tags";
-import { signStorageKeys } from "@/shared/product-images/signed-urls";
+import { signPublicStorageKeys } from "@/shared/product-images/public-signed-urls";
 import type { Maturity } from "@/shared/product-status";
 import { fail, ok, type Result } from "@/shared/result";
 import { listUnitCategories } from "@/shared/units/server";
 import { COLLECTION_AREAS, read_collection_area, type CollectionArea } from "./area";
 import { read_color_theme, type CollectionColorTheme } from "./color-theme";
-import { sign_collection_covers } from "./cover-upload";
+import { COLLECTION_COVER_BUCKET } from "./cover-rules";
 
 /**
  * Koleksiyonları keşfetme okumaları (T-130 · US-8.2.2). Ziyaretçi yalnızca herkese açık görünümleri
@@ -170,7 +170,7 @@ export async function product_covers(
       product_id && storage_key ? [[product_id, storage_key] as const] : [],
     ),
   );
-  const urls = await signStorageKeys(supabase, [...keys.values()]);
+  const urls = await signPublicStorageKeys([...keys.values()]);
   const viewed = new Map(
     (views.data ?? []).flatMap((v) =>
       v.product_id ? [[v.product_id, v.views_30d ?? 0] as const] : [],
@@ -213,7 +213,7 @@ async function with_covers(
 ): Promise<CoveredCollection[]> {
   const paths = collections.flatMap(({ cover_path }) => (cover_path ? [cover_path] : []));
   const [urls, fallback] = await Promise.all([
-    sign_collection_covers(supabase, paths),
+    signPublicStorageKeys(paths, COLLECTION_COVER_BUCKET),
     product_covers(
       supabase,
       collections.flatMap(({ id, cover_path }) => (cover_path ? [] : [id])),
@@ -293,7 +293,7 @@ async function list_first_products(
     if (!product_id || !storage_key) continue;
     if (kind === "logo" || !keys.has(product_id)) keys.set(product_id, storage_key);
   }
-  const urls = await signStorageKeys(supabase, [...keys.values()]);
+  const urls = await signPublicStorageKeys([...keys.values()]);
   const labels = new Map(
     (categories.ok ? categories.data : []).map(({ code, label }) => [code, label]),
   );

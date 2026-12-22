@@ -1,13 +1,11 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { UserMenu } from "@/features/auth/components/UserMenu";
-import { hasPublicProfile } from "@/features/participant-profile/queries";
 import { SiteSearch, SiteSearchFallback } from "@/features/showcase/components/SiteSearch";
-import { canViewProgramPanel } from "@/lib/auth/permissions";
 import { ThemeCycle } from "@/shared/ui/ThemeSwitcher";
+import { AddProductLink } from "./AddProductLink";
 import styles from "./AppSidebar.module.css";
 import { HideOnScroll } from "./HideOnScroll";
-import { isSignedIn } from "./session";
+import { is_program_viewer, isSignedIn } from "./session";
 import { SidebarMenu, SidebarMenuFallback } from "./SidebarMenu";
 import { SidebarToggle } from "./SidebarToggle";
 import { StatsLink, StatsLinkFallback } from "./StatsLink";
@@ -101,14 +99,15 @@ export function BrandLockup() {
 export async function SidebarNavForSession() {
   const signed_in = await isSignedIn();
   return (
-    <SidebarMenu signed_in={signed_in} program_team={signed_in && (await canViewProgramPanel())} />
+    <SidebarMenu signed_in={signed_in} program_team={signed_in && (await is_program_viewer())} />
   );
 }
 
 /**
  * Masaüstü kenar çubuğu (DESIGN.md · Kenar çubuğu): marka ve yanında daralt düğmesi, ana bağlantılar
- * (Kaydettiklerin ve Son baktıkların yalnız oturumla); en altta tek düğmeli tema seçici ve hesap yan yana.
- * Arama ve ana eylem ("Ürün ekle" ya da "Giriş yap") masaüstünde `TopBar`dadır. Mobilde yalnız marka, İstatistikler ve arama kalır (üst çubuk); gezinme alttaki
+ * (Kaydettiklerin ve Son baktıkların yalnız oturumla); en altta tek düğmeli tema seçici ve katılımcıda
+ * "Ürün ekle" yan yana. Arama ve hesap masaüstünde `TopBar`dadır. Mobilde yalnız marka, İstatistikler
+ * ve arama kalır (üst çubuk); gezinme alttaki
  * sekme çubuğundadır; üst çubuk aşağı kaydırınca gizlenir, yukarı kaydırınca geri gelir (`HideOnScroll`).
  * Oturum, adres ve veri okuyan parçalar kendi <Suspense> sınırındadır.
  */
@@ -141,10 +140,10 @@ export function AppSidebar() {
         </Suspense>
       </nav>
       <div className={styles.bottom}>
-        <div className={styles.account}>
+        <div className={styles.actions}>
           <ThemeCycle />
-          <Suspense fallback={<div className={styles.account_skeleton} aria-hidden />}>
-            <UserMenu hasPublicProfile={hasPublicProfile} />
+          <Suspense fallback={null}>
+            <AddProductLink />
           </Suspense>
         </div>
       </div>

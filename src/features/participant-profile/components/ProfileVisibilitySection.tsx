@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { canViewProgramPanel } from "@/lib/auth/permissions";
 import { requireUser } from "@/lib/auth/session";
 import { buttonClass } from "@/shared/ui/Button";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
@@ -8,7 +9,7 @@ import {
   setProfileAboutAction,
   setProfileSectionAction,
 } from "../actions";
-import { participantProfilePath, PROFILE_SETTINGS_PATH } from "../paths";
+import { participantProfilePath, PROFILE_SETTINGS_PATH, PROGRAM_PROFILE_PATH } from "../paths";
 import { getProfileSettings } from "../queries";
 import {
   blockContactSenderAction,
@@ -29,9 +30,10 @@ import { ProfileSectionsForm } from "./ProfileSectionsForm";
  */
 export async function ProfileVisibilitySection() {
   const user = await requireUser(PROFILE_SETTINGS_PATH);
-  const [result, inboxResult] = await Promise.all([
+  const [result, inboxResult, program_team] = await Promise.all([
     getProfileSettings(user.id),
     getContactInbox(user.id),
+    canViewProgramPanel(),
   ]);
   if (!result.ok) return <ErrorMessage message={result.error} />;
   const { has_public_profile, about, accepts_contact_requests, privacy, featured } = result.data;
@@ -54,10 +56,10 @@ export async function ProfileVisibilitySection() {
           </p>
         </div>
         <ProfileSectionsForm sections={privacy.sections} action={setProfileSectionAction} />
-        {has_public_profile ? (
+        {program_team || has_public_profile ? (
           <div>
             <Link
-              href={participantProfilePath(user.id)}
+              href={program_team ? PROGRAM_PROFILE_PATH : participantProfilePath(user.id)}
               className={buttonClass({ variant: "secondary" })}
             >
               Profilimi gör
