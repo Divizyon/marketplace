@@ -7,8 +7,10 @@ import { MATURITY_LABELS, type Maturity } from "@/shared/product-status";
 import { fail, ok, type Result } from "@/shared/result";
 import { TEAM_IMAGE_BUCKET } from "@/shared/team/bucket";
 import { team_schema } from "@/shared/team/database";
+import { category_label } from "../other-category";
 import {
   listPublicCoverUrls,
+  listShowcaseCategories,
   PAGE_SIZE,
   toShowcasePage,
   withLogoIcons,
@@ -192,7 +194,7 @@ export async function list_team_products(
   const from = (page - 1) * PAGE_SIZE;
   let query = db.from("public_products").select(PRODUCT_COLUMNS).eq("team_slug", team_slug);
   if (period) query = query.eq("period_id", period);
-  const [rows, platforms] = await Promise.all([
+  const [rows, platforms, categories] = await Promise.all([
     query
       // Yalnız iki durum döner; "published" alfabetik olarak "archived"dan sonradır.
       .order("status", { ascending: false })
@@ -200,6 +202,7 @@ export async function list_team_products(
       .order("id")
       .range(from, from + PAGE_SIZE),
     db.from("platforms").select("code, label").order("position"),
+    listShowcaseCategories(),
   ]);
   // Sonuçların ötesindeki sayfa hata değildir, boş sayfadır.
   if (rows.error?.code === "PGRST103") return ok({ products: [], has_next_page: false });
@@ -215,6 +218,9 @@ export async function list_team_products(
   const covers = await listPublicCoverUrls(list.products.map(({ id }) => id));
   // Ekip kartında yalnız ikon var: logo varsa logo, yoksa kapak (T-156).
   const icons = covers.ok ? await withLogoIcons(covers.data) : null;
+  const labels = new Map(
+    (categories.ok ? categories.data : []).map(({ value, label }) => [value, label]),
+  );
   const row_by_id = new Map(rows.data.map((row) => [row.id, row]));
   const period_names = new Map(periods.map(({ id, name }) => [id, name]));
 
@@ -225,6 +231,8 @@ export async function list_team_products(
       const period_name = row?.period_id ? period_names.get(row.period_id) : undefined;
       return {
         ...product,
+        category_code: product.category,
+        category: category_label(product.category, labels.get(product.category)),
         archived: row?.status === "archived",
         cover_url: icons?.get(product.id) ?? null,
         // Dönem etiketi düz metindir (vitrinde `?period=` adresi yok, 21 Ara kararı).

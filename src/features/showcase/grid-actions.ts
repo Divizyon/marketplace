@@ -37,6 +37,8 @@ export type PeriodSections = {
 };
 
 export type ShowcaseGridData = {
+  /** Filtrede sunulmayan pasif kategoriler de ürün kartında adlarıyla gösterilir. */
+  category_labels: Map<string, string>;
   options: FilterOptions;
   query: ShowcaseQuery;
   /**
@@ -171,6 +173,7 @@ async function loadSectionFrom(
 async function loadOptions(unitCodes: Promise<string[] | null>): Promise<
   Result<{
     options: FilterOptions;
+    category_labels: Map<string, string>;
     productPeriods: Map<string, ShowcasePeriod>;
     codes: string[] | null;
   }>
@@ -190,7 +193,10 @@ async function loadOptions(unitCodes: Promise<string[] | null>): Promise<
       (c) => !inactive.has(c.value) && (!codes || codes.includes(c.value)),
     ),
   };
-  return ok({ options, productPeriods: dictionaries.data.productPeriods, codes });
+  const category_labels = new Map(
+    dictionaries.data.options.category.map(({ value, label }) => [value, label]),
+  );
+  return ok({ options, category_labels, productPeriods: dictionaries.data.productPeriods, codes });
 }
 
 function readParams(search: string) {
@@ -252,7 +258,7 @@ export async function load_showcase_grid(search: string): Promise<Result<Showcas
 
   const loadedOptions = await loadOptions(unitCodes);
   if (!loadedOptions.ok) return loadedOptions;
-  const { options, productPeriods, codes } = loadedOptions.data;
+  const { options, category_labels, productPeriods, codes } = loadedOptions.data;
   const query = withoutPeriod(parseShowcaseQuery(raw, options));
 
   const periodsOf = (ids: readonly string[]) => {
@@ -269,6 +275,7 @@ export async function load_showcase_grid(search: string): Promise<Result<Showcas
     if (!chunk.ok) {
       return ok({
         options,
+        category_labels,
         query,
         result: chunk,
         sections: null,
@@ -282,6 +289,7 @@ export async function load_showcase_grid(search: string): Promise<Result<Showcas
     const products = section?.products ?? [];
     return ok({
       options,
+      category_labels,
       query,
       result: ok({ products, hasNextPage: false }),
       sections: { items: section ? [section] : [], next_index },
@@ -306,6 +314,7 @@ export async function load_showcase_grid(search: string): Promise<Result<Showcas
 
   return ok({
     options,
+    category_labels,
     query,
     result: loaded.rows.ok ? ok(toShowcasePage(loaded.rows.data, options.platform)) : loaded.rows,
     sections: null,

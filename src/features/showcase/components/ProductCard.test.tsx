@@ -26,11 +26,11 @@ describe("ProductCard", () => {
   });
 
   it("kategori etiketi o kategoriyle filtreleyen bağlantıdır, olgunluk etiketi değildir", () => {
-    render(<ProductCard product={product} />);
+    render(<ProductCard product={{ ...product, category_code: "web" }} />);
 
     expect(screen.getByRole("link", { name: /Web kategorisindeki/ })).toHaveAttribute(
       "href",
-      "/?category=Web",
+      "/?category=web",
     );
     expect(screen.queryByRole("link", { name: /Beta/ })).not.toBeInTheDocument();
   });

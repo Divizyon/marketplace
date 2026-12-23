@@ -6,6 +6,7 @@ import { PUBLIC_CACHE_LIFE, SHOWCASE_TAGS, SIGNED_CACHE_LIFE } from "@/shared/ca
 import { signPublicStorageKeys } from "@/shared/product-images/public-signed-urls";
 import type { Maturity } from "@/shared/product-status";
 import { fail, ok, type Result } from "@/shared/result";
+import { listUnitCategories } from "@/shared/units/server";
 import { COLLECTION_AREAS, read_collection_area, type CollectionArea } from "./area";
 import { read_color_theme, type CollectionColorTheme } from "./color-theme";
 import { COLLECTION_COVER_BUCKET } from "./cover-rules";
@@ -266,7 +267,7 @@ async function list_first_products(
   const ids = members.data.flatMap(({ product_id }) => (product_id ? [product_id] : []));
   if (ids.length === 0) return [];
 
-  const [products, covers] = await Promise.all([
+  const [products, covers, categories] = await Promise.all([
     db
       .from("public_products")
       .select("id, slug, name, summary, category, maturity")
@@ -277,6 +278,7 @@ async function list_first_products(
       .select("product_id, storage_key, kind")
       .in("kind", ["cover", "logo"])
       .in("product_id", ids),
+    listUnitCategories(),
   ]);
   if (products.error) {
     log("ürün bilgileri", products.error);
@@ -292,6 +294,9 @@ async function list_first_products(
     if (kind === "logo" || !keys.has(product_id)) keys.set(product_id, storage_key);
   }
   const urls = await signPublicStorageKeys([...keys.values()]);
+  const labels = new Map(
+    (categories.ok ? categories.data : []).map(({ code, label }) => [code, label]),
+  );
   const by_id = new Map(products.data.map((row) => [row.id, row]));
   return ids.flatMap((id) => {
     const row = by_id.get(id);
@@ -302,7 +307,7 @@ async function list_first_products(
         slug: row.slug,
         name: row.name ?? "",
         summary: row.summary ?? "",
-        category: row.category ?? "",
+        category: row.category ? labels.get(row.category)?.trim() || "Diğer" : "",
         // Değer kümesini tablodaki kısıt garanti eder; tipte string gelir (docs/kararlar.md · B-16).
         maturity: row.maturity as Maturity | null,
         coverUrl: urls.get(keys.get(id) ?? "") ?? null,

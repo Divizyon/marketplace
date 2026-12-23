@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { fail, ok, type Result } from "@/shared/result";
 import { readUnit, unitCategoryCodes } from "@/shared/units/server";
 import { DEFAULT_SORT, normalizeSearch } from "./filters";
+import { category_label } from "./other-category";
 import { HEADER_SEARCH_GROUP_LIMIT, type ShowcasePerson } from "./people-search";
 import {
   listPublicCoverUrls,
@@ -80,7 +81,7 @@ export async function search_header_results(
     id: p.id,
     slug: p.slug,
     name: p.name,
-    category_label: categoryLabels.get(p.category) ?? p.category,
+    category_label: category_label(p.category, categoryLabels.get(p.category)),
     cover_url: covers.get(p.id) ?? null,
   }));
 

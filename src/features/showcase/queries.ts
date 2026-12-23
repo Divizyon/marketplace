@@ -14,11 +14,13 @@ import { signAvatarKeys } from "@/shared/participant-profile/avatar-urls";
 import { participantProfilePath } from "@/shared/participant-profile/paths";
 import { checkHttpsUrl, LINK_TYPES, type LinkType } from "@/shared/product-rules/links";
 import { fail, ok, type Result } from "@/shared/result";
+import { listUnitCategories } from "@/shared/units/server";
 import { team_schema } from "@/shared/team/database";
 import { type SprintRow, withSprintLabels } from "@/shared/sprints/types";
 import type { Maturity } from "@/shared/product-status";
 import { DEFAULT_SORT, normalizeSearch } from "./filters";
 import { toLookup, type ProductLookup, type PublicProductRow } from "./lookup";
+import { OTHER_CATEGORY_LABEL } from "./other-category";
 import { filterAndRankPeople, SHOWCASE_PEOPLE_LIMIT, type ShowcasePerson } from "./people-search";
 import type { ShowcasePeriod } from "./periods";
 import type {
@@ -241,7 +243,6 @@ export function toShowcaseProducts(
 }
 
 const DICTIONARIES = {
-  category: "categories",
   maturity: "maturity_levels",
   platform: "platforms",
   source: "sources",
@@ -285,7 +286,7 @@ async function readShowcaseDictionariesCached(): Promise<CachedShowcaseDictionar
 
   const supabase = await createPublicClient();
   const db = supabase.schema("marketplace");
-  const [results, sprints, periodProducts, periods] = await Promise.all([
+  const [results, sprints, periodProducts, periods, categories] = await Promise.all([
     Promise.all(
       DICTIONARY_KEYS.map((key) =>
         db.from(DICTIONARIES[key]).select("code, label").order("position"),
@@ -302,6 +303,7 @@ async function readShowcaseDictionariesCached(): Promise<CachedShowcaseDictionar
       .eq("status", "published")
       .not("period_id", "is", null),
     listPeriods(supabase),
+    listShowcaseCategories(),
   ]);
 
   const failed = [...results, sprints, periodProducts].find((r) => r.error);
@@ -314,7 +316,9 @@ async function readShowcaseDictionariesCached(): Promise<CachedShowcaseDictionar
 
   const toOptions = (rows: { code: string; label: string }[] | null): FilterOption[] =>
     (rows ?? []).map((r) => ({ value: r.code, label: r.label }));
-  const [category, maturity, platform, source, technology] = results.map((r) => toOptions(r.data));
+  if (!categories.ok) throw new Error(categories.error);
+  const category = categories.data;
+  const [maturity, platform, source, technology] = results.map((r) => toOptions(r.data));
   // Görünüm sütunları tipte boş olabilir görünür; kimliği ya da adı olmayan satır seçenek olamaz.
   const sprint = (sprints.data ?? []).flatMap((r) =>
     r.id === null || !r.name ? [] : [{ value: String(r.id), label: r.name }],
@@ -355,35 +359,11 @@ export async function loadShowcaseDictionaries(): Promise<Result<ShowcaseDiction
   }
 }
 
-async function readShowcaseCategoriesCached(): Promise<FilterOption[]> {
-  "use cache";
-  cacheLife(PUBLIC_CACHE_LIFE);
-  cacheTag(SHOWCASE_TAGS.dictionaries);
-
-  const supabase = await createPublicClient();
-  const { data, error } = await supabase
-    .schema("marketplace")
-    .from(DICTIONARIES.category)
-    .select("code, label")
-    .order("position");
-
-  if (error) {
-    console.error("[showcase] listShowcaseCategories:", error.message);
-    throw new Error(error.message);
-  }
-  return (data ?? []).map((r) => ({ value: r.code, label: r.label }));
-}
-
-/**
- * Üst menüdeki Kategoriler paneli (DESIGN.md · Kategori paneli): kategori sözlüğü, sözlükteki
- * sırayla. Ürün sayısı yoktur; sayılar ayrı bir sorgu gerektirir (T-096 kapsam dışı).
- */
+/** Vitrin filtreleri ve kartları için ortak sözlük sırasını korur. */
 export async function listShowcaseCategories(): Promise<Result<FilterOption[]>> {
-  try {
-    return ok(await readShowcaseCategoriesCached());
-  } catch {
-    return fail("Kategoriler şu an yüklenemiyor.");
-  }
+  const categories = await listUnitCategories();
+  if (!categories.ok) return categories;
+  return ok(categories.data.map(({ code, label }) => ({ value: code, label })));
 }
 
 async function readPublicProductBySlugCached(slug: string): Promise<ProductLookup> {
@@ -737,9 +717,7 @@ async function readProductLabelsCached(
   const db = supabase.schema("marketplace");
 
   const [categoryResult, platformResult, partnerResult] = await Promise.all([
-    category
-      ? db.from("categories").select("label").eq("code", category).maybeSingle()
-      : Promise.resolve(null),
+    category ? listUnitCategories() : null,
     platforms.length > 0
       ? db.from("platforms").select("code, label").order("position")
       : Promise.resolve(null),
@@ -748,16 +726,13 @@ async function readProductLabelsCached(
       : Promise.resolve(null),
   ]);
 
-  if (categoryResult?.error) {
-    console.error("[showcase] getProductLabels category:", categoryResult.error.message);
-  }
   if (platformResult?.error) {
     console.error("[showcase] getProductLabels platform:", platformResult.error.message);
   }
   if (partnerResult?.error) {
     console.error("[showcase] getProductLabels partner:", partnerResult.error.message);
   }
-  if (categoryResult?.error || platformResult?.error || partnerResult?.error) {
+  if (categoryResult?.ok === false || platformResult?.error || partnerResult?.error) {
     throw new Error("Sözlük etiketleri okunamadı.");
   }
 
@@ -767,8 +742,9 @@ async function readProductLabelsCached(
     return selected.has(code) && clean ? [clean] : [];
   });
 
+  const match = categoryResult?.data.find((item) => item.code === category);
   return {
-    category: categoryResult?.data?.label?.trim() || null,
+    category: categoryResult ? (match?.label.trim() ?? OTHER_CATEGORY_LABEL) : null,
     platforms: platformLabels,
     partner: partnerResult?.data?.name ?? null,
   };

@@ -179,7 +179,7 @@ export function buildPublicProfilePage(
           name: product.name,
           summary: product.summary ?? "",
           category: product.category
-            ? (input.category_labels.get(product.category) ?? product.category)
+            ? input.category_labels.get(product.category)?.trim() || "Diğer"
             : "",
           maturity: isMaturity(product.maturity) ? product.maturity : null,
           platforms: input.platform_options.filter(({ code }) => platform_codes.has(code)),

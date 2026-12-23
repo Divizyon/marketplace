@@ -231,6 +231,23 @@ describe("list_team_products (AC-7.3.1-02)", () => {
     { id: PERIOD, name: "2026", ends_on: "2026-12-31", product_count: 1, member_count: 1 },
   ];
 
+  it("kartta etiketi, filtre bağlantısında özgün kategori kodunu kullanır", async () => {
+    results.categories = { data: [{ code: "game", label: "Oyun" }], error: null };
+    results.public_products = {
+      data: [
+        { ...row(1), category: "game" },
+        { ...row(2), category: "unknown" },
+      ],
+      error: null,
+    };
+    const result = await list_team_products("cinar", { period: null, page: 1 }, periods);
+    if (!result.ok) throw new Error(result.error);
+    expect(result.data.products).toMatchObject([
+      { category: "Oyun", category_code: "game" },
+      { category: "Diğer", category_code: "unknown" },
+    ]);
+  });
+
   it("yayındakiler önce, en yeni üstte sıralar; 12'lik sayfayı ister", async () => {
     await list_team_products("cinar", { period: null, page: 2 }, periods);
     const query = steps("public_products");
