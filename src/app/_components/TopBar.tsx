@@ -21,7 +21,7 @@ export function TopBar() {
         </div>
         <div className={styles.account}>
           <Suspense fallback={null}>
-            <AddProductLink className={styles.add_product} />
+            <AddProductLink />
             <UserMenu hasPublicProfile={hasPublicProfile} />
           </Suspense>
         </div>

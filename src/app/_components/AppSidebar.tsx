@@ -2,7 +2,6 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { SiteSearch, SiteSearchFallback } from "@/features/showcase/components/SiteSearch";
 import { ThemeCycle } from "@/shared/ui/ThemeSwitcher";
-import { AddProductLink } from "./AddProductLink";
 import styles from "./AppSidebar.module.css";
 import { HideOnScroll } from "./HideOnScroll";
 import { is_program_viewer, isSignedIn } from "./session";
@@ -105,8 +104,8 @@ export async function SidebarNavForSession() {
 
 /**
  * Masaüstü kenar çubuğu (DESIGN.md · Kenar çubuğu): marka ve yanında daralt düğmesi, ana bağlantılar
- * (Kaydettiklerin ve Son baktıkların yalnız oturumla); en altta tek düğmeli tema seçici ve katılımcıda
- * "Ürün ekle" yan yana. Arama ve hesap masaüstünde `TopBar`dadır. Mobilde yalnız marka, İstatistikler
+ * (Kaydettiklerin ve Son baktıkların yalnız oturumla); en altta tema seçici.
+ * Arama ve hesap masaüstünde `TopBar`dadır. Mobilde yalnız marka, İstatistikler
  * ve arama kalır (üst çubuk); gezinme alttaki
  * sekme çubuğundadır; üst çubuk aşağı kaydırınca gizlenir, yukarı kaydırınca geri gelir (`HideOnScroll`).
  * Oturum, adres ve veri okuyan parçalar kendi <Suspense> sınırındadır.
@@ -140,12 +139,7 @@ export function AppSidebar() {
         </Suspense>
       </nav>
       <div className={styles.bottom}>
-        <div className={styles.actions}>
-          <ThemeCycle />
-          <Suspense fallback={null}>
-            <AddProductLink className={styles.add_product} />
-          </Suspense>
-        </div>
+        <ThemeCycle />
       </div>
     </aside>
   );
