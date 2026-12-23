@@ -9,6 +9,7 @@ const { requireUser } = vi.hoisted(() => ({ requireUser: vi.fn() }));
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/auth/session", () => ({ requireUser }));
+vi.mock("@/features/showcase/personal-actions", () => ({ read_personal_icons: vi.fn() }));
 
 async function render(node: ReactNode) {
   const onError = vi.fn();

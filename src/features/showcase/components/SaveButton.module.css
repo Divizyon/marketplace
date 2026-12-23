@@ -1,6 +1,6 @@
 .save[aria-pressed="true"] {
   color: var(--color-accent-text);
 }
-.heart {
+.icon {
   display: inline-flex;
 }
