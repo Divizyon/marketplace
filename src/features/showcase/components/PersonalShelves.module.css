@@ -68,7 +68,7 @@
 .name {
   overflow: hidden;
   font-family: var(--font-display);
-  font-weight: 800;
+  font-weight: 700;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -76,6 +76,7 @@
   overflow: hidden;
   color: var(--color-text-muted);
   font-size: var(--text-small);
+  font-weight: 500;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -94,10 +95,6 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-4);
-}
-/* Vitrinde ilk liste rafı öne çıkar, raflar aynı boyda görünmesin (T-142). */
-.shelves:not(.personal) > .shelf:first-child h2 {
-  font-size: var(--text-h1);
 }
 .header_link {
   display: inline-flex;

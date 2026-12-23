@@ -30,7 +30,7 @@
 }
 .table th {
   font-size: var(--text-caption);
-  font-weight: 700;
+  font-weight: 600;
   color: var(--color-text-muted);
   white-space: nowrap;
   background: var(--color-fill);
@@ -42,5 +42,6 @@
   padding: var(--space-3);
   text-align: left;
   font-size: var(--text-small);
+  font-weight: 500;
   color: var(--color-text-muted);
 }

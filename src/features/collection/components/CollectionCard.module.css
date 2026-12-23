@@ -76,13 +76,14 @@
   -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
   font-size: var(--text-h3);
+  font-weight: 700;
   line-height: 1.1;
   overflow-wrap: anywhere;
 }
 
 .count {
   font-size: var(--text-caption);
-  font-weight: 700;
+  font-weight: 600;
   opacity: 0.85;
   font-variant-numeric: tabular-nums;
 }

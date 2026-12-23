@@ -73,7 +73,7 @@
   border: 0;
   border-radius: var(--radius-full);
   color: var(--color-accent-text);
-  font-weight: 700;
+  font-weight: 600;
   cursor: pointer;
   transition: transform var(--duration-fast) var(--ease);
 }

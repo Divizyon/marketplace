@@ -31,7 +31,8 @@
 }
 /* Panel başlığı; menüde amber yazı kullanılmaz (DESIGN.md · Renk kuralları). */
 .title {
+  font-family: var(--font-display);
   font-size: var(--text-h3);
-  font-weight: 800;
+  font-weight: 700;
   line-height: 1.25;
 }

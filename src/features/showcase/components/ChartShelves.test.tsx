@@ -34,6 +34,7 @@ function product(name: string): CatalogProduct {
     collectionCount: 2,
     views30d: 40,
     likes: 0,
+    comments: 0,
     editorsPickAt: null,
   };
 }

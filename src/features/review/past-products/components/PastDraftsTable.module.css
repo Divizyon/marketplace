@@ -97,7 +97,7 @@
     content: attr(data-label);
     display: block;
     font-size: var(--text-caption);
-    font-weight: 700;
+    font-weight: 600;
     color: var(--color-text-muted);
   }
 }

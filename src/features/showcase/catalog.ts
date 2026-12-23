@@ -8,6 +8,7 @@ import { MATURITY_LABELS, type Maturity } from "@/shared/product-status";
 import { fail, ok, type Result } from "@/shared/result";
 import { listUnitCategories, unitCategoryCodes } from "@/shared/units/server";
 import { UNIT_ALL, UNIT_PARAM, UNITS, type UnitCode } from "@/shared/units/units";
+import { listCommentCounts } from "./comment-counts";
 import { publicEngagementDb } from "./engagement-db";
 import { listLikeCounts } from "./likes";
 import { PRODUCTS_ANCHOR } from "@/shared/ui/category-href";
@@ -39,6 +40,8 @@ export type CatalogProduct = ShowcaseProduct & {
   trend?: { views7d: number; viewsPrev7d: number };
   /** Beğeni sayısı (`public_product_likes`, T-152); okunamazsa 0. */
   likes: number;
+  /** Yayındaki (onaylı) yorum sayısı (`public_product_comments`); okunamazsa 0. */
+  comments: number;
 
   /** Editörün seçimi işaret zamanı (T-137); işaretsiz ya da okunamazsa `null`. */
   editorsPickAt: string | null;
@@ -81,31 +84,42 @@ async function readCatalogCached(): Promise<Catalog> {
 
   const supabase = await createPublicClient();
   const db = supabase.schema("marketplace");
-  const [products, memberships, views, picks, categories, likeCounts, periods, trends] =
-    await Promise.all([
-      db
-        .from("public_products")
-        .select(
-          "id, slug, name, summary, category, maturity, period_id, published_at, updated_at, team_slug",
-        )
-        .eq("status", "published")
-        .limit(ROW_LIMIT),
-      db
-        .from("public_collection_products")
-        .select("product_id")
-        .eq("product_status", "published")
-        .limit(ROW_LIMIT),
-      db.from("public_product_views_30d").select("product_id, views_30d").limit(ROW_LIMIT),
-      db.from("public_editors_picks").select("product_id, picked_at").limit(ROW_LIMIT),
-      listUnitCategories(),
-      // Beğeni okunamazsa yalnız "En çok beğenilenler" boş kalır; sayfa çalışır.
-      listLikeCounts(ROW_LIMIT),
-      listPeriods(supabase),
-      (await publicEngagementDb())
-        .from("public_product_view_trends")
-        .select("product_id, views_7d, views_prev_7d")
-        .limit(ROW_LIMIT),
-    ]);
+  const [
+    products,
+    memberships,
+    views,
+    picks,
+    categories,
+    likeCounts,
+    commentCounts,
+    periods,
+    trends,
+  ] = await Promise.all([
+    db
+      .from("public_products")
+      .select(
+        "id, slug, name, summary, category, maturity, period_id, published_at, updated_at, team_slug",
+      )
+      .eq("status", "published")
+      .limit(ROW_LIMIT),
+    db
+      .from("public_collection_products")
+      .select("product_id")
+      .eq("product_status", "published")
+      .limit(ROW_LIMIT),
+    db.from("public_product_views_30d").select("product_id, views_30d").limit(ROW_LIMIT),
+    db.from("public_editors_picks").select("product_id, picked_at").limit(ROW_LIMIT),
+    listUnitCategories(),
+    // Beğeni okunamazsa yalnız "En çok beğenilenler" boş kalır; sayfa çalışır.
+    listLikeCounts(ROW_LIMIT),
+    // Yorum okunamazsa yalnız "En çok yorum alanlar" boş kalır.
+    listCommentCounts(ROW_LIMIT),
+    listPeriods(supabase),
+    (await publicEngagementDb())
+      .from("public_product_view_trends")
+      .select("product_id, views_7d, views_prev_7d")
+      .limit(ROW_LIMIT),
+  ]);
 
   if (products.error) {
     console.error("[showcase] loadCatalog:", products.error.message);
@@ -163,6 +177,7 @@ async function readCatalogCached(): Promise<Catalog> {
                   viewsPrev7d: trendRows.get(p.id)?.views_prev_7d ?? 0,
                 },
             likes: likeCounts.get(p.id) ?? 0,
+            comments: commentCounts.get(p.id) ?? 0,
             editorsPickAt: pickedAt.get(p.id) ?? null,
           },
         ]
@@ -225,6 +240,7 @@ export const CHARTS = {
   bakilan: "En çok ziyaret edilenler",
   begenilen: "En çok beğenilenler",
   yukselen: "Haftanın yükselenleri",
+  yorumlanan: "En çok yorum alanlar",
 } as const;
 export type ChartKey = keyof typeof CHARTS;
 export const CHART_SIZE = 20;
@@ -259,24 +275,28 @@ export function rankChart(
   const sorted =
     chart === "bakilan"
       ? pool.filter((p) => p.views30d > 0).sort((a, b) => b.views30d - a.views30d || byNewest(a, b))
-      : chart === "begenilen"
-        ? pool.filter((p) => p.likes > 0).sort((a, b) => b.likes - a.likes || byNewest(a, b))
-        : chart === "secilen"
-          ? pool
-              .filter((p) => p.collectionCount > 0)
-              .sort((a, b) => b.collectionCount - a.collectionCount || byNewest(a, b))
-          : chart === "guncel"
-            ? pool.sort((a, b) => time(b.updatedAt) - time(a.updatedAt) || byNewest(a, b))
-            : chart === "yukselen"
-              ? pool
-                  .filter((p) => viewGrowth(p) > 0)
-                  .sort(
-                    (a, b) =>
-                      viewGrowth(b) - viewGrowth(a) ||
-                      (b.trend?.views7d ?? 0) - (a.trend?.views7d ?? 0) ||
-                      byNewest(a, b),
-                  )
-              : pool.sort(byNewest);
+      : chart === "yorumlanan"
+        ? pool
+            .filter((p) => p.comments > 0)
+            .sort((a, b) => b.comments - a.comments || byNewest(a, b))
+        : chart === "begenilen"
+          ? pool.filter((p) => p.likes > 0).sort((a, b) => b.likes - a.likes || byNewest(a, b))
+          : chart === "secilen"
+            ? pool
+                .filter((p) => p.collectionCount > 0)
+                .sort((a, b) => b.collectionCount - a.collectionCount || byNewest(a, b))
+            : chart === "guncel"
+              ? pool.sort((a, b) => time(b.updatedAt) - time(a.updatedAt) || byNewest(a, b))
+              : chart === "yukselen"
+                ? pool
+                    .filter((p) => viewGrowth(p) > 0)
+                    .sort(
+                      (a, b) =>
+                        viewGrowth(b) - viewGrowth(a) ||
+                        (b.trend?.views7d ?? 0) - (a.trend?.views7d ?? 0) ||
+                        byNewest(a, b),
+                    )
+                : pool.sort(byNewest);
   return sorted.slice(0, CHART_SIZE);
 }
 

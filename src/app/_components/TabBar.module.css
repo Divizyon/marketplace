@@ -62,8 +62,8 @@
 .label {
   max-width: 100%;
   overflow: hidden;
-  font-size: 10.5px;
-  font-weight: 700;
+  font-size: var(--text-tab);
+  font-weight: 600;
   line-height: 1.2;
   text-overflow: ellipsis;
   white-space: nowrap;

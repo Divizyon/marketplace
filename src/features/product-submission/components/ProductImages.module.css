@@ -14,11 +14,12 @@
 }
 .section > h2 {
   font-size: var(--text-h3);
+  font-weight: 700;
   letter-spacing: -0.015em;
 }
 .section h3 {
   font-size: var(--text-body);
-  font-weight: 800;
+  font-weight: 700;
 }
 
 /* Kayıtlı görselin önizlemesi: galeri 16:9, kapak ürün kapağı oranında (`.cover`), yumuşak köşe, kıl çizgisi. Yüklenince hafifçe belirir. */
@@ -133,7 +134,7 @@
   transition: transform var(--duration-base) var(--ease);
 }
 .drop_label {
-  font-weight: 800;
+  font-weight: 600;
 }
 .drop_hint {
   color: var(--color-text-muted);

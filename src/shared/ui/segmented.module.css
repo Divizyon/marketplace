@@ -16,7 +16,7 @@
   border-radius: var(--radius-full);
   color: var(--color-text-muted);
   font-size: var(--text-small);
-  font-weight: 700;
+  font-weight: 600;
   white-space: nowrap;
   cursor: pointer;
   transition:

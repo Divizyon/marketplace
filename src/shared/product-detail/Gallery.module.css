@@ -169,7 +169,7 @@
   min-width: 56px;
   color: var(--color-text-muted);
   font-size: var(--text-small);
-  font-weight: 700;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
   text-align: center;
 }

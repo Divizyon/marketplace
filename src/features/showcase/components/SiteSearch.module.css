@@ -80,7 +80,7 @@
   padding: var(--space-1) var(--space-3) var(--space-2);
   color: var(--color-text-muted);
   font-size: var(--text-caption);
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .list {
@@ -156,8 +156,8 @@
 .item_title {
   overflow: hidden;
   font-family: var(--font-display);
-  font-size: var(--text-small);
-  font-weight: 800;
+  font-size: var(--text-body);
+  font-weight: 700;
   line-height: 1.25;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -167,6 +167,7 @@
   overflow: hidden;
   color: var(--color-text-muted);
   font-size: var(--text-caption);
+  font-weight: 500;
   line-height: 1.3;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -194,7 +195,7 @@
   border-radius: var(--radius-sm);
   color: var(--color-accent-text);
   font-size: var(--text-small);
-  font-weight: 700;
+  font-weight: 600;
   text-decoration: none;
   transition: background-color var(--duration-fast) var(--ease);
 }
@@ -252,7 +253,7 @@
   }
   .input {
     min-height: 44px;
-    font-size: 16px; /* iOS odakta sayfayı büyütmesin */
+    font-size: var(--text-field); /* iOS odakta sayfayı büyütmesin */
   }
   .close {
     display: inline-flex;

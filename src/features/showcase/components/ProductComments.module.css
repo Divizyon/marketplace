@@ -33,7 +33,7 @@
   width: 40px;
   height: 40px;
   border-radius: var(--radius-full);
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .content {
@@ -52,12 +52,13 @@
 }
 
 .name {
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .meta {
   color: var(--color-text-muted);
   font-size: var(--text-small);
+  font-weight: 500;
 }
 
 /* Düz metin: satır sonları korunur, uzun sözcük taşmaz. */

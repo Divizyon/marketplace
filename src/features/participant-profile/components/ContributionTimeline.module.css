@@ -56,6 +56,7 @@
   margin: var(--space-1) 0 0;
   color: var(--color-text-muted);
   font-size: var(--text-small);
+  font-weight: 500;
 }
 
 .nodes {
@@ -96,6 +97,7 @@
   margin: 0;
   color: var(--color-text-muted);
   font-size: var(--text-small);
+  font-weight: 500;
 }
 
 /* Olgunluk ilerlemesi: satırda üç adım; içi dolu nokta şimdiki, gri olanlar sıradaki adımdır. */
@@ -151,12 +153,13 @@
   border-style: dashed;
 }
 .step_label {
-  font-weight: 700;
+  font-weight: 600;
 }
 .step_date,
 .estimated_text {
   color: var(--color-text-muted);
   font-size: var(--text-caption);
+  font-weight: 500;
 }
 
 @media (max-width: 680px) {

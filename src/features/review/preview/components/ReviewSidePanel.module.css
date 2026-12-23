@@ -18,6 +18,7 @@
 }
 .section h2 {
   font-size: var(--text-h3);
+  font-weight: 700;
   line-height: 1.25;
 }
 .section + .section {

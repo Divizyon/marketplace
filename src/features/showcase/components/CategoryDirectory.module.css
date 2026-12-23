@@ -108,7 +108,7 @@ span.art {
 .name {
   font-family: var(--font-display);
   font-size: var(--text-h3);
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: -0.02em;
   line-height: 1.25;
   text-wrap: balance;
@@ -117,6 +117,7 @@ span.art {
 .count {
   color: var(--color-text-muted);
   font-size: var(--text-small);
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
 
@@ -166,5 +167,6 @@ span.art {
 }
 .group_title {
   font-size: var(--text-h3);
+  font-weight: 700;
   letter-spacing: -0.02em;
 }

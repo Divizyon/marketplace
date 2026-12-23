@@ -40,11 +40,15 @@
   --text-hero: 56px;
   --text-h1: 40px;
   --text-h2: 26px;
-  --text-h3: 18px;
+  --text-h3: 20px;
   --text-lead: 17px;
   --text-body: 15px;
   --text-small: 13px;
   --text-caption: 12px;
+  /* Mobil form alanı: 16px altında iOS odakta sayfayı büyütür. */
+  --text-field: 16px;
+  /* Mobil sekme çubuğu etiketi: beş sekme dar telefona sığsın. */
+  --text-tab: 10.5px;
 
   /* boşluk (4/8 ölçeği) */
   --space-1: 4px;
@@ -217,12 +221,19 @@ h2 {
 }
 h3 {
   font-size: var(--text-h3);
+  font-weight: 700;
   line-height: 1.25;
   letter-spacing: -0.01em;
 }
 
 p {
   margin: 0;
+}
+
+/* Gövde metninde 600 üstü yok (DESIGN.md · Tipografi). */
+strong,
+b {
+  font-weight: 600;
 }
 
 a {

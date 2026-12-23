@@ -13,7 +13,7 @@ import { TopChartControls } from "./TopChartControls";
 import styles from "./TopChart.module.css";
 
 /** Trendler sekmeleri. Diğer listeler (yeni, guncel) vitrin raflarından açılır, sekmesizdir. */
-const TABS = (["bakilan", "yukselen", "begenilen"] as const).map((key) => ({
+const TABS = (["bakilan", "yukselen", "begenilen", "yorumlanan"] as const).map((key) => ({
   key,
   label: CHARTS[key],
 }));
@@ -31,6 +31,8 @@ export const CHART_LEADS: Record<ChartKey, string> = {
     "Son 30 gün: en çok ziyaret edilen ürünler. Bir vitrin önerisidir, puan ya da ödül değildir.",
   yukselen:
     "Son 7 gün: ziyareti önceki haftaya göre en çok artan ürünler. Bir vitrin önerisidir, puan ya da ödül değildir.",
+  yorumlanan:
+    "Tüm zamanlar: en çok yorum alan ürünler. Bir vitrin önerisidir, puan ya da ödül değildir.",
   begenilen:
     "Tüm zamanlar: giriş yapan katılımcıların en çok beğendiği ürünler. Bir vitrin önerisidir, puan ya da ödül değildir.",
 };
@@ -106,9 +108,11 @@ export function TopChartView({
               ? "Ürün sayfaları ziyaret edildikçe burada sıralanır."
               : chart === "begenilen"
                 ? "Ürünler beğenildikçe burada sıralanır."
-                : chart === "yukselen"
-                  ? "Ziyareti önceki haftaya göre artan ürünler burada sıralanır."
-                  : "Bu kategoride vitrinde yayında ürün bulunmuyor."}
+                : chart === "yorumlanan"
+                  ? "Ürünlere yorum yapıldıkça burada sıralanır."
+                  : chart === "yukselen"
+                    ? "Ziyareti önceki haftaya göre artan ürünler burada sıralanır."
+                    : "Bu kategoride vitrinde yayında ürün bulunmuyor."}
           </p>
           {category ? (
             <Link

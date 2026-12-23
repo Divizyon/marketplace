@@ -91,7 +91,7 @@
   background: var(--color-accent);
   color: #000;
   font-size: var(--text-caption);
-  font-weight: 800;
+  font-weight: 600;
 }
 
 .hero_title {
@@ -116,7 +116,7 @@
   align-items: center;
   gap: var(--space-1);
   margin-top: var(--space-2);
-  font-weight: 800;
+  font-weight: 600;
   transition: gap var(--duration-base) var(--ease);
 }
 
@@ -156,7 +156,7 @@
 .product_name {
   overflow: hidden;
   font-family: var(--font-display);
-  font-weight: 800;
+  font-weight: 700;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -164,6 +164,7 @@
   overflow: hidden;
   color: var(--color-text-muted);
   font-size: var(--text-small);
+  font-weight: 500;
   text-overflow: ellipsis;
   white-space: nowrap;
 }

@@ -61,7 +61,7 @@
   max-width: 480px;
   margin: 0;
   font-family: var(--font-display);
-  font-size: var(--text-hero);
+  font-size: var(--text-h1);
   line-height: 1.05;
   color: var(--color-accent-text);
 }
@@ -77,7 +77,7 @@
   min-height: 44px;
   display: inline-flex;
   align-items: center;
-  font-weight: 800;
+  font-weight: 600;
   color: inherit;
   text-decoration: underline;
 }
@@ -116,7 +116,7 @@
     width: 180px;
   }
   .pitch h2 {
-    font-size: 30px;
+    font-size: var(--text-h2);
   }
   .pitch p {
     display: none;
@@ -125,10 +125,7 @@
     align-items: flex-start;
     padding: var(--space-8) var(--space-5);
   }
-  .panel h1 {
-    font-size: 32px;
-  }
   .panel input {
-    font-size: 16px;
+    font-size: var(--text-field);
   }
 }
