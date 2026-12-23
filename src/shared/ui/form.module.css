@@ -28,7 +28,7 @@
 .label {
   padding: 0;
   font-size: var(--text-small);
-  font-weight: 700;
+  font-weight: 600;
   color: var(--color-text);
 }
 
@@ -141,6 +141,12 @@
 }
 
 @media (max-width: 680px) {
+  .field input:not([type="checkbox"], [type="radio"], [type="file"]),
+  .field select,
+  .field textarea,
+  .control {
+    font-size: var(--text-field);
+  }
   .pair {
     grid-template-columns: 1fr;
   }

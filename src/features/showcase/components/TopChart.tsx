@@ -1,4 +1,4 @@
-import { Eye, ThumbsUp } from "lucide-react";
+import { Eye, MessageCircle, ThumbsUp } from "lucide-react";
 import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
 import { AppIcon } from "@/shared/product-card/AppIcon";
@@ -21,6 +21,14 @@ function detail(product: CatalogProduct, chart: ChartKey, compact_views: boolean
       <>
         <ThumbsUp size={12} strokeWidth={2.4} className={styles.detail_icon} aria-hidden />
         {product.likes} beğeni
+      </>
+    );
+  }
+  if (chart === "yorumlanan") {
+    return (
+      <>
+        <MessageCircle size={12} strokeWidth={2.4} className={styles.detail_icon} aria-hidden />
+        {product.comments} yorum
       </>
     );
   }

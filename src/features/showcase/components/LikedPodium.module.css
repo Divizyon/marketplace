@@ -104,7 +104,7 @@
   background: var(--color-pressed);
   color: var(--color-text-muted);
   font-size: var(--text-caption);
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
@@ -112,7 +112,7 @@
   color: var(--color-accent-text);
   font-family: var(--font-display);
   font-size: var(--text-small);
-  font-weight: 800;
+  font-weight: 700;
 }
 
 /* Cam bölme: tavan ışığı, ikon, kaide. */
@@ -192,7 +192,7 @@
   -webkit-box-orient: vertical;
   font-family: var(--font-display);
   font-size: var(--text-h3);
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: -0.02em;
   line-height: 1.2;
   overflow-wrap: anywhere;
@@ -204,6 +204,7 @@
   overflow: hidden;
   color: var(--color-text-muted);
   font-size: var(--text-small);
+  font-weight: 500;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -220,7 +221,7 @@
   gap: 5px;
   color: var(--color-accent-text);
   font-size: var(--text-small);
-  font-weight: 800;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 .get {
@@ -233,7 +234,7 @@
   background: var(--color-fill);
   color: var(--color-accent-text);
   font-size: var(--text-small);
-  font-weight: 800;
+  font-weight: 600;
   transition:
     background-color var(--duration-fast) var(--ease),
     color var(--duration-fast) var(--ease);
@@ -242,6 +243,7 @@
 .total {
   color: var(--color-text-muted);
   font-size: var(--text-small);
+  font-weight: 500;
   text-align: center;
   font-variant-numeric: tabular-nums;
 }

@@ -114,9 +114,7 @@ function Tiles({ categories }: { categories: readonly DirectoryCategory[] }) {
             </span>
             <span className={styles.label}>
               <span className={styles.name}>{category.label}</span>{" "}
-              <span className={styles.count}>
-                {category.count > 0 ? `${category.count} ürün` : "Henüz ürün yok"}
-              </span>
+              <span className={styles.count}>{`${category.count} ürün`}</span>
             </span>
           </Link>
         </li>

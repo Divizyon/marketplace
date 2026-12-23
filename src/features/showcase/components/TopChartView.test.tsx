@@ -35,6 +35,7 @@ function product(name: string, publishedAt: string | null): CatalogProduct {
     collectionCount: 0,
     views30d: 0,
     likes: 0,
+    comments: 0,
     editorsPickAt: null,
   };
 }
@@ -170,7 +171,7 @@ describe("TopChartView · Yükselenler (T-200)", () => {
 
   it("önceki hafta varsa sekme görünür; kart artışı ve iki haftayı yazar", () => {
     render(<TopChartView catalog={trendCatalog} chart="yukselen" covers={covers} />);
-    expect(tabs()).toEqual(["bakilan", "yukselen", "begenilen"]);
+    expect(tabs()).toEqual(["bakilan", "yukselen", "begenilen", "yorumlanan"]);
     expect(topTitle("yukselen")).toBe("Trendler");
     expect(screen.getAllByRole("link").map((l) => l.getAttribute("href"))).toEqual([
       "/showcase/alfa",
@@ -186,9 +187,9 @@ describe("TopChartView · Yükselenler (T-200)", () => {
 describe("TopChartView · Trendler sekmeleri (T-200)", () => {
   const tabs = () => TopChartControls.mock.lastCall![0].charts.map((c) => c.key);
 
-  it.each(["bakilan", "begenilen"] as const)("%s: iki sekme, başlık Trendler", (chart) => {
+  it.each(["bakilan", "begenilen"] as const)("%s: üç sekme, başlık Trendler", (chart) => {
     render(<TopChartView catalog={likedCatalog} chart={chart} covers={covers} />);
-    expect(tabs()).toEqual(["bakilan", "begenilen"]);
+    expect(tabs()).toEqual(["bakilan", "begenilen", "yorumlanan"]);
     expect(topTitle(chart)).toBe("Trendler");
   });
 
@@ -199,6 +200,20 @@ describe("TopChartView · Trendler sekmeleri (T-200)", () => {
     render(<TopChartView catalog={likedCatalog} chart={chart} covers={covers} />);
     expect(tabs()).toEqual([]);
     expect(topTitle(chart)).toBe(title);
+  });
+
+  it("En çok yorum alanlar: yorum sayısına göre sıralar, yorumsuzu göstermez", () => {
+    const commented = catalog([
+      { ...ranked("Alfa", 0, 0), comments: 1 },
+      { ...ranked("Beta", 0, 0), comments: 4 },
+      ranked("Gama", 9, 0),
+    ]);
+    render(<TopChartView catalog={commented} chart="yorumlanan" covers={covers} />);
+    expect(screen.getAllByRole("link").map((l) => l.getAttribute("href"))).toEqual([
+      "/showcase/beta",
+      "/showcase/alfa",
+    ]);
+    expect(screen.getByText("4 yorum")).toBeInTheDocument();
   });
 
   it("açıklama dönemi belirtir", () => {

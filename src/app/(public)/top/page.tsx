@@ -45,7 +45,7 @@ async function readChoice(searchParams: SearchParams) {
 }
 
 /**
- * Trendler (DESIGN.md · Top listeler): En çok ziyaret edilenler, Haftanın yükselenleri ve En çok beğenilenler sekmeleri.
+ * Trendler (DESIGN.md · Top listeler): En çok ziyaret edilenler, Haftanın yükselenleri, En çok beğenilenler ve En çok yorum alanlar sekmeleri.
  * Vitrin raflarının gittiği Yeni çıkanlar ve Son güncellenenler sekmesizdir, başlık liste adıdır.
  * Seçili birime göre süzülür (T-145). İsteğe bağlı kategori süzgeci. Seçim adreste durur (paylaşılabilir). Oturumsuz.
  * Adres okuyan parçalar kendi <Suspense> sınırındadır (cacheComponents).

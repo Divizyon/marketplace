@@ -24,8 +24,19 @@ describe("CategoryDirectory (T-145)", () => {
       within(media)
         .getAllByRole("link")
         .map((l) => l.getAttribute("href")),
-    ).toEqual(["/?category=video#urunler", "/?category=new_media_other#urunler"]);
+    ).toEqual([
+      "/?birim=tumu&category=video#urunler",
+      "/?birim=tumu&category=new_media_other#urunler",
+    ]);
     expect(screen.getByText("Web")).not.toBeVisible();
+  });
+
+  it("başka birim seçiliyken de kart kendi kategorisini açar: bağlantı birimi Tümü'ye alır", () => {
+    render(<CategoryDirectory categories={CATEGORIES} unit="yeni_medya" />);
+    expect(screen.getByText("Web").closest("a")).toHaveAttribute(
+      "href",
+      "/?birim=tumu&category=web#urunler",
+    );
   });
 
   it("kategorisi olmayan birimin sekmesi çizilmez", () => {
@@ -53,7 +64,7 @@ describe("CategoryDirectory (T-145)", () => {
     expect(within(web).getAllByText("Web")).toHaveLength(1);
     expect(within(web).getByText("Web")).not.toHaveClass("visually_hidden");
     expect(within(web).getByText("2 ürün")).toBeVisible();
-    expect(screen.getByRole("link", { name: "Robotik Henüz ürün yok" })).toBeVisible();
+    expect(screen.getByRole("link", { name: "Robotik 0 ürün" })).toBeVisible();
   });
 
   it("yalnız web kartı çerçevelidir ve çerçeve bütün kartı sarar (T-184)", () => {

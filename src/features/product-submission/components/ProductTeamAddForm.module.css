@@ -9,6 +9,7 @@
 }
 .add_form > h2 {
   font-size: var(--text-h3);
+  font-weight: 700;
 }
 @media (max-width: 680px) {
   .add_form {

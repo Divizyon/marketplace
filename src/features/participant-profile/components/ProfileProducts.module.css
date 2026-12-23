@@ -79,9 +79,6 @@
   font-size: var(--text-h3);
   overflow-wrap: anywhere;
 }
-.featured .name {
-  font-size: var(--text-h2);
-}
 .summary {
   display: -webkit-box;
   overflow: hidden;

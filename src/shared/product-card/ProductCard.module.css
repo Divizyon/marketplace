@@ -132,7 +132,7 @@
   background: var(--color-fill);
   color: var(--color-accent-text);
   font-size: var(--text-small);
-  font-weight: 800;
+  font-weight: 600;
   transition:
     background-color var(--duration-fast) var(--ease),
     color var(--duration-fast) var(--ease);

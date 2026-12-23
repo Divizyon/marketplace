@@ -16,6 +16,6 @@
 /* Mobil: iOS odakta yakınlaştırmasın diye form alanı yazısı en az 16px (DESIGN.md §4). */
 @media (max-width: 680px) {
   .area :is(input:not([type="checkbox"], [type="radio"], [type="file"]), select, textarea) {
-    font-size: 16px;
+    font-size: var(--text-field);
   }
 }

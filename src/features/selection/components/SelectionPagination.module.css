@@ -9,5 +9,6 @@
 
 .page {
   font-size: var(--text-small);
+  font-weight: 500;
   color: var(--color-text-muted);
 }
