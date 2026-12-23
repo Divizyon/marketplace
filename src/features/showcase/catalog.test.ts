@@ -31,6 +31,7 @@ function product(over: Partial<CatalogProduct> & { name: string }): CatalogProdu
     collectionCount: 0,
     views30d: 0,
     likes: 0,
+    comments: 0,
     editorsPickAt: null,
     ...over,
   };

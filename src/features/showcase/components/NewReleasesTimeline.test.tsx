@@ -20,6 +20,7 @@ function product(name: string, publishedAt: string | null): CatalogProduct {
     collectionCount: 0,
     views30d: 0,
     likes: 0,
+    comments: 0,
     editorsPickAt: null,
   };
 }
