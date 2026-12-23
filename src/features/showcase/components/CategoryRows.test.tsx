@@ -18,6 +18,12 @@ const LABELS = new Map([["web", "Web"]]);
 const order = () => screen.getAllByRole("link").map((link) => link.getAttribute("href"));
 
 describe("CategoryRows sıralaması", () => {
+  it("sözlükte olmayan kategorinin kodu yerine Diğer gösterir", () => {
+    render(<CategoryRows products={[product("a")]} categoryLabels={new Map()} />);
+    expect(screen.getByRole("link")).toHaveAccessibleName(/^Ürün a, Diğer/);
+    expect(screen.queryByText("web")).not.toBeInTheDocument();
+  });
+
   it("sortByViews: görüntülenmeye göre azalan; eşitlikte gelen sıra korunur, numara yazılmaz", () => {
     render(<CategoryRows products={PRODUCTS} views={VIEWS} categoryLabels={LABELS} sortByViews />);
     expect(order()).toEqual(["/showcase/b", "/showcase/c", "/showcase/a"]);

@@ -4,6 +4,7 @@ import {
   Bookmark,
   ChartNoAxesColumn,
   History,
+  LayoutList,
   LibraryBig,
   Shapes,
   Store,
@@ -58,6 +59,7 @@ const LINKS: SidebarLink[] = [
   { href: "/categories", label: "Kategoriler", Icon: Shapes, match: under("/categories") },
   { href: "/collections", label: "Koleksiyonlar", Icon: LibraryBig, match: under("/collections") },
   { href: "/stats", label: "İstatistikler", Icon: ChartNoAxesColumn, match: under("/stats") },
+  { href: "/lists", label: "Listeler", Icon: LayoutList, match: under("/lists") },
   // Kişinin bu tarayıcıdaki listeleri (personal-store); yalnız girişte görünür (T-153).
   {
     href: "/saved",

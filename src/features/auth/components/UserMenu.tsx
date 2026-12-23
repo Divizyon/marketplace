@@ -1,19 +1,18 @@
 import { LogIn } from "lucide-react";
 import Link from "next/link";
-import { cookies } from "next/headers";
 import { connection } from "next/server";
+import type { ReactNode } from "react";
 import { canViewProgramPanel } from "@/lib/auth/permissions";
 import { getSessionUser } from "@/lib/auth/session";
 import { participantProfilePath } from "@/shared/participant-profile/paths";
 import { buttonClass } from "@/shared/ui/Button";
 import { ThemeCycle } from "@/shared/ui/ThemeSwitcher";
-import { WELCOME_COOKIE } from "../account";
 import { getAccount } from "../queries";
 import { AccountLinks, ProfileMenu } from "./ProfileMenu";
 import styles from "./ProfileMenu.module.css";
 
 /** Üst çubuğun sağındaki "Giriş yap" (ziyaretçi). */
-export function GuestLoginLink() {
+function GuestLoginLink() {
   return (
     <Link
       href="/login"
@@ -27,20 +26,25 @@ export function GuestLoginLink() {
 }
 
 /**
- * Hesap bölümü: oturum yoksa mobil sayfada "Giriş yap" (kenar çubuğunda giriş düğmesi en üsttedir), varsa hesap menüsü. `variant="sidebar"` kenar çubuğunun
- * altındaki açılır menüdür; `variant="sheet"` mobil "Hesap" sayfasının içeriğidir.
+ * Hesap bölümü: oturum yoksa "Giriş yap", varsa hesap menüsü. `variant="topbar"` masaüstü üst
+ * çubuğunun sağındaki açılır menüdür; `variant="sheet"` mobil "Hesap" sayfasının içeriğidir.
  * Oturum okuduğu için <Suspense> içinde kullanılır.
  */
 export async function UserMenu({
-  variant = "sidebar",
+  variant = "topbar",
   hasPublicProfile,
+  productsTag,
+  reviewTag,
 }: {
-  variant?: "sidebar" | "sheet";
+  variant?: "topbar" | "sheet";
   /**
    * Profil sayfası açık mı (T-150). Koşul `participant-profile`'dadır; feature'lar birbirinden
    * import etmediği için app katmanı verir.
    */
   hasPublicProfile: (user_id: string) => Promise<boolean>;
+  /** Mobil sayfada "Ürünlerim" ve "İnceleme paneli" satırlarının etiketi; app katmanı verir (T-198). */
+  productsTag?: ReactNode;
+  reviewTag?: ReactNode;
 }) {
   // Oturum belirteci süresi Date.now() ile kontrol edilir; istek zamanına ertele (ön üretimi bloklamasın).
   await connection();
@@ -60,13 +64,14 @@ export async function UserMenu({
           <ThemeCycle />
         </div>
       </div>
-    ) : null;
+    ) : (
+      <GuestLoginLink />
+    );
   }
 
-  const [showProgramPanel, { name, photo_url }, jar, profileOpen] = await Promise.all([
+  const [showProgramPanel, { name, photo_url }, profileOpen] = await Promise.all([
     canViewProgramPanel(),
     getAccount(user.id),
-    cookies(),
     hasPublicProfile(user.id),
   ]);
   const account = {
@@ -74,13 +79,17 @@ export async function UserMenu({
     name,
     user_id: user.id,
     photo_url,
-    welcome: jar.has(WELCOME_COOKIE),
     showProgramPanel,
-    profileHref: profileOpen ? participantProfilePath(user.id) : null,
+    // Program Ekibi'nin kendi profil sayfası vardır; vitrinde ürünü olması gerekmez.
+    profileHref: showProgramPanel
+      ? "/profile/program"
+      : profileOpen
+        ? participantProfilePath(user.id)
+        : null,
   };
   return variant === "sheet" ? (
     <div className={styles.sheet}>
-      <AccountLinks {...account} />
+      <AccountLinks {...account} productsTag={productsTag} reviewTag={reviewTag} />
     </div>
   ) : (
     <ProfileMenu {...account} />

@@ -145,9 +145,7 @@ export function ProductGridContent({
     query.q === "" && query.category.length === 1
       ? options.category?.find((option) => option.value === query.category[0])
       : undefined;
-  const categoryLabels = new Map(
-    (options.category ?? []).map((option) => [option.value, option.label]),
-  );
+  const categoryLabels = grid.category_labels;
   // Karusel en yeni ürünlerdir: yalnız ilk sayfada ve "En Yeni" sıralamasında sonuçtan alınır.
   const hero =
     category && query.page === 1 && query.sort === DEFAULT_SORT && result.ok

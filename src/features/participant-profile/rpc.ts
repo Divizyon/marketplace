@@ -20,7 +20,7 @@ type DbResult<T> = { data: T; error: PostgrestError | null };
 type ProfileInsert = Database["marketplace"]["Tables"]["profiles"]["Insert"];
 
 const SETTINGS_COLUMNS =
-  "headline, bio, show_photo, show_periods, show_badges, show_collaborators, show_timeline, accepts_contact_requests";
+  "headline, bio, show_photo, show_periods, show_collaborators, show_timeline, accepts_contact_requests";
 
 function marketplace(supabase: ServerClient) {
   return supabase.schema("marketplace");

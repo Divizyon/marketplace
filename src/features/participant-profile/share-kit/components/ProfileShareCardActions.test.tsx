@@ -10,26 +10,34 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("ProfileShareCardActions (T-116)", () => {
-  it("has no Kart indir links", () => {
-    render(<ProfileShareCardActions short_code="ABCD2345" />);
-    expect(screen.getByRole("button", { name: "Kısa bağlantıyı kopyala" })).toBeInTheDocument();
-    expect(screen.queryByRole("link")).not.toBeInTheDocument();
-    expect(screen.queryByText(/Kart indir/)).not.toBeInTheDocument();
-  });
+const USER_ID = "00000000-0000-4000-8000-000000000001";
 
-  it("copies /p/<code> short link to clipboard", async () => {
+describe("ProfileShareCardActions (T-116, T-194)", () => {
+  it("profil sahibine kısa bağlantıyı kopyalar", async () => {
     const user = userEvent.setup();
     const writeText = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue(undefined);
-    render(<ProfileShareCardActions short_code="abcd2345" />);
+    render(<ProfileShareCardActions user_id={USER_ID} short_code="abcd2345" />);
 
-    await user.click(screen.getByRole("button", { name: "Kısa bağlantıyı kopyala" }));
+    await user.click(screen.getByRole("button", { name: "Paylaş" }));
     expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/p/ABCD2345`);
     expect(screen.getByRole("status")).toHaveTextContent("Kısa bağlantı kopyalandı.");
   });
 
-  it("renders nothing when short_code is null", () => {
-    const { container } = render(<ProfileShareCardActions short_code={null} />);
-    expect(container).toBeEmptyDOMElement();
+  it("kısa kod yoksa (ziyaretçi) profil adresini kopyalar", async () => {
+    const user = userEvent.setup();
+    const writeText = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue(undefined);
+    render(<ProfileShareCardActions user_id={USER_ID} />);
+
+    await user.click(screen.getByRole("button", { name: "Paylaş" }));
+    expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/participants/${USER_ID}`);
+  });
+
+  it("kopyalanamazsa ne yapılacağını söyler", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(navigator.clipboard, "writeText").mockRejectedValue(new Error("izin yok"));
+    render(<ProfileShareCardActions user_id={USER_ID} />);
+
+    await user.click(screen.getByRole("button", { name: "Paylaş" }));
+    expect(screen.getByRole("status")).toHaveTextContent("Bağlantı kopyalanamadı.");
   });
 });

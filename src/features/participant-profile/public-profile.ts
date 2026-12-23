@@ -1,13 +1,8 @@
 import type { ProductCardData, ProductCardPlatform } from "@/shared/product-card/ProductCard";
 import { MATURITY_LABELS, type Maturity } from "@/shared/product-status";
+import { isUnitCode, type UnitCode } from "@/shared/units/units";
 import { buildCollaborators, type Collaborator, type CollaboratorRow } from "./collaborators";
-import {
-  type BadgeFilter,
-  type BadgeRow,
-  buildBadges,
-  type CompetencyBadge,
-  resolveBadgeFilter,
-} from "./competencies";
+import type { ProfileCollection } from "./collections";
 import { buildTimeline, type TimelineGroup, type TimelineRow } from "./timeline";
 
 /** En fazla öne çıkan ürün sayısı (AC-7.1.1-04; veritabanında `position` 1–3). */
@@ -27,7 +22,6 @@ export type PublicProfile = {
   headline: string | null;
   bio: string | null;
   show_periods: boolean;
-  show_badges: boolean;
   show_collaborators: boolean;
   show_timeline: boolean;
   accepts_contact_requests: boolean;
@@ -50,15 +44,10 @@ export type PublicProfilePage = {
   profile: PublicProfile;
   /** Profil fotoğrafının imzalı adresi; yoksa ya da imzalanamadıysa `null` (baş harfler). */
   photo_url: string | null;
-  /** Yetkinlik rozetleri (T-113), sıralı; `show_badges` kapalıysa ya da rozet yoksa boş. */
-  badges: CompetencyBadge[];
-  /**
-   * Adresteki rozet filtresi (AC-7.1.3-02); kişinin rozetlerinden biri değilse `null`. Filtre
-   * etkinken öne çıkanlar ayrı gösterilmez, ürünler `filtered` listesindedir.
-   */
-  active_badge: CompetencyBadge | null;
-  /** Filtreye uyan ürünler: Yayında olanlar en yeni önce, arşivlenenler sonda. Filtre yoksa `null`. */
-  filtered: ProfileProductCard[] | null;
+  /** Kişinin birimi (T-194): ürünlerinin kategorilerinde en çok geçen birim; bilinmiyorsa `null`. */
+  unit: UnitCode | null;
+  /** Ürünlerinin yer aldığı yayındaki koleksiyonlar (T-194). */
+  collections: ProfileCollection[];
   /** "Birlikte çalıştıkları" (T-113), en fazla 8 kişi; `show_collaborators` kapalıysa boş. */
   collaborators: Collaborator[];
   /** Sabitlenen Yayında ürünler, sırasıyla (en fazla 3). */
@@ -77,8 +66,6 @@ export type PublicProfilePage = {
 export type ProfileProductRow = {
   product_id: string | null;
   status: string | null;
-  /** Rol kodu; rol rozeti filtresi bununla eşleşir (AC-7.1.3-02). */
-  project_role: string | null;
   role_label: string | null;
   featured_position: number | null;
 };
@@ -102,6 +89,8 @@ export type PublicProfilePageInput = {
   memberships: readonly ProfileProductRow[];
   products: readonly PublicProductRow[];
   category_labels: ReadonlyMap<string, string>;
+  /** Kategori kodu → birim (`categories.unit`). */
+  category_units: ReadonlyMap<string, string | null>;
   /** Platform sözlüğü, sözlük sırasıyla. */
   platform_options: readonly ProductCardPlatform[];
   /** Dönemler, en yeni önce (`listPeriods`). `show_periods` kapalıysa boş verilebilir. */
@@ -113,28 +102,28 @@ export type PublicProfilePageInput = {
   timeline_rows: readonly TimelineRow[] | null;
   /** Profil fotoğrafı ve kişi fotoğrafları: bucket'taki ad → imzalı adres (yoksa `null`). */
   photos: ReadonlyMap<string, string | null>;
-  /** `public_profile_badges` satırları; `show_badges` kapalıysa okunmaz (boş). */
-  badge_rows: readonly BadgeRow[];
   /** `public_profile_collaborators` satırları; `show_collaborators` kapalıysa okunmaz (boş). */
   collaborator_rows: readonly CollaboratorRow[];
-  /** Adresteki rozet filtresi (`parseBadgeParam`). */
-  badge_filter: BadgeFilter | null;
-  /**
-   * Teknoloji rozeti filtresinde o teknolojiyi taşıyan ürünler (`public_product_technologies`).
-   * Teknoloji filtresi yoksa okunmaz (`null`).
-   */
-  technology_product_ids: ReadonlySet<string> | null;
 };
 
 type Entry = {
   item: ProfileProductCard;
   published_at: string;
   position: number | null;
-  project_role: string | null;
+  unit: string | null;
 };
 
 function isMaturity(value: string | null): value is Maturity {
   return value !== null && Object.hasOwn(MATURITY_LABELS, value);
+}
+
+/** En çok geçen birim; eşitlikte listede önce gelen (en yeni yayın) kazanır. */
+function mostCommonUnit(entries: readonly Entry[]): UnitCode | null {
+  const counts = new Map<UnitCode, number>();
+  for (const { unit } of entries) {
+    if (isUnitCode(unit)) counts.set(unit, (counts.get(unit) ?? 0) + 1);
+  }
+  return [...counts].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
 }
 
 /** En yeni yayın önce; eşitlikte Türkçe ad sırası. */
@@ -151,10 +140,11 @@ function byNewest(a: Entry, b: Entry): number {
  *   ikinci kez görünmez. Arşivlendi ürün sabitlenmiş olsa da listenin sonunda kalır.
  * - `show_periods` kapalıysa kartlarda ve "Dönemler" bölümünde dönem gösterilmez.
  * - Zaman çizelgesi (T-112) yalnızca profilde listelenen ürünlerden kurulur.
- * - Rozet filtresi (T-113 · AC-7.1.3-02) profilin kendi ürünlerini süzer: rol rozeti `project_role`,
- *   teknoloji rozeti `technology_product_ids` ile. Kişinin rozeti olmayan filtre yok sayılır.
+ * - Birim (T-194) ürünlerin kategorilerinden bulunur; koleksiyonlar ayrı okunur (`collections.ts`).
  */
-export function buildPublicProfilePage(input: PublicProfilePageInput): PublicProfilePage {
+export function buildPublicProfilePage(
+  input: PublicProfilePageInput,
+): Omit<PublicProfilePage, "collections"> {
   const { profile } = input;
   const products = new Map(input.products.flatMap((p) => (p.id ? [[p.id, p] as const] : [])));
   const period_by_id = new Map(input.periods.map((p) => [p.id, p]));
@@ -178,7 +168,7 @@ export function buildPublicProfilePage(input: PublicProfilePageInput): PublicPro
     const entry: Entry = {
       published_at: product.published_at ?? "",
       position: membership.featured_position,
-      project_role: membership.project_role,
+      unit: (product.category && input.category_units.get(product.category)) || null,
       item: {
         product_id: product.id,
         slug: product.slug,
@@ -189,7 +179,7 @@ export function buildPublicProfilePage(input: PublicProfilePageInput): PublicPro
           name: product.name,
           summary: product.summary ?? "",
           category: product.category
-            ? (input.category_labels.get(product.category) ?? product.category)
+            ? input.category_labels.get(product.category)?.trim() || "Diğer"
             : "",
           maturity: isMaturity(product.maturity) ? product.maturity : null,
           platforms: input.platform_options.filter(({ code }) => platform_codes.has(code)),
@@ -208,24 +198,10 @@ export function buildPublicProfilePage(input: PublicProfilePageInput): PublicPro
   const featured_ids = new Set(featured.map((e) => e.item.product_id));
   const listed = [...published, ...archived].map((e) => e.item);
 
-  const badges = profile.show_badges ? buildBadges(input.badge_rows) : [];
-  const active_badge = resolveBadgeFilter(input.badge_filter, badges);
-  const matches = (e: Entry): boolean =>
-    active_badge?.kind === "role"
-      ? e.project_role === active_badge.code
-      : (input.technology_product_ids?.has(e.item.product_id) ?? false);
-
   return {
     profile,
     photo_url: profile.avatar_url ? (input.photos.get(profile.avatar_url) ?? null) : null,
-    badges,
-    active_badge,
-    filtered: active_badge
-      ? [
-          ...published.filter(matches).sort(byNewest),
-          ...archived.filter(matches).sort(byNewest),
-        ].map((e) => e.item)
-      : null,
+    unit: mostCommonUnit([...published.sort(byNewest), ...archived]),
     collaborators: profile.show_collaborators
       ? buildCollaborators(input.collaborator_rows, input.photos)
       : [],
@@ -246,6 +222,7 @@ export function buildPublicProfilePage(input: PublicProfilePageInput): PublicPro
               name: item.card.name,
               role_label: item.role_label,
               archived: item.archived,
+              icon_url: item.card.iconUrl ?? item.card.coverUrl ?? null,
             })),
           )
         : null,

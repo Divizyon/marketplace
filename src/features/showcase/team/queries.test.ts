@@ -12,7 +12,11 @@ type Call = { table: string; steps: unknown[][] };
 let calls: Call[] = [];
 let results: Record<string, Result> = {};
 const createSignedUrls = vi.fn();
-const storage_from = vi.fn<(bucket: string) => object>(() => ({ createSignedUrls }));
+const createSignedUrl = vi.fn();
+const storage_from = vi.fn<(bucket: string) => object>(() => ({
+  createSignedUrls,
+  createSignedUrl,
+}));
 
 function make_builder(table: string) {
   const call: Call = { table, steps: [] };
@@ -56,6 +60,7 @@ beforeEach(() => {
   calls = [];
   results = {};
   createSignedUrls.mockReset();
+  createSignedUrl.mockReset();
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
 
@@ -74,10 +79,11 @@ describe("get_public_team", () => {
 
 describe("sign_team_images", () => {
   it("ekip bucket'ından imzalar; imzalanamayan görsel null olur", async () => {
-    createSignedUrls.mockResolvedValue({
-      data: [{ path: "a/logo.png", signedUrl: "https://ornek.test/logo", error: null }],
-      error: null,
-    });
+    createSignedUrl.mockImplementation(async (key: string) =>
+      key === "a/logo.png"
+        ? { data: { signedUrl: "https://ornek.test/logo" }, error: null }
+        : { data: null, error: { message: "bulunamadı" } },
+    );
     await expect(
       sign_team_images({ logo_path: "a/logo.png", cover_path: "a/kapak.png" }),
     ).resolves.toEqual({ logo_url: "https://ornek.test/logo", cover_url: null });
@@ -86,7 +92,7 @@ describe("sign_team_images", () => {
 
   it("görsel yoksa Storage'a gidilmez", async () => {
     await sign_team_images({ logo_path: null, cover_path: null });
-    expect(createSignedUrls).not.toHaveBeenCalled();
+    expect(createSignedUrl).not.toHaveBeenCalled();
   });
 });
 
@@ -224,6 +230,23 @@ describe("list_team_products (AC-7.3.1-02)", () => {
   const periods = [
     { id: PERIOD, name: "2026", ends_on: "2026-12-31", product_count: 1, member_count: 1 },
   ];
+
+  it("kartta etiketi, filtre bağlantısında özgün kategori kodunu kullanır", async () => {
+    results.categories = { data: [{ code: "game", label: "Oyun" }], error: null };
+    results.public_products = {
+      data: [
+        { ...row(1), category: "game" },
+        { ...row(2), category: "unknown" },
+      ],
+      error: null,
+    };
+    const result = await list_team_products("cinar", { period: null, page: 1 }, periods);
+    if (!result.ok) throw new Error(result.error);
+    expect(result.data.products).toMatchObject([
+      { category: "Oyun", category_code: "game" },
+      { category: "Diğer", category_code: "unknown" },
+    ]);
+  });
 
   it("yayındakiler önce, en yeni üstte sıralar; 12'lik sayfayı ister", async () => {
     await list_team_products("cinar", { period: null, page: 2 }, periods);

@@ -2,6 +2,7 @@
 import type { ReactNode } from "react";
 import { renderToReadableStream } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { UserMenu } from "@/features/auth/components/UserMenu";
 import { AddProductLink } from "./AddProductLink";
 import { SidebarNavForSession } from "./AppSidebar";
 import { SignedInOnly } from "./session";
@@ -16,6 +17,10 @@ vi.mock("server-only", () => ({}));
 vi.mock("next/server", () => ({ connection: async () => undefined }));
 vi.mock("@/lib/auth/session", () => ({ getSessionUser }));
 vi.mock("@/lib/auth/permissions", () => ({ canViewProgramPanel }));
+vi.mock("@/features/auth/actions", () => ({ signOut: vi.fn() }));
+vi.mock("@/features/auth/queries", () => ({
+  getAccount: async () => ({ name: "Ayşe Kaya", photo_url: null }),
+}));
 // Birim çerezi (T-145) bu testin konusu değil.
 vi.mock("@/shared/units/server", () => ({ readUnit: async () => null }));
 vi.mock("next/navigation", () => ({
@@ -23,10 +28,6 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(),
 }));
 // Kenar çubuğunun öteki parçaları bu testte çizilmez; yalnız import zinciri kurulur.
-vi.mock("@/features/auth/components/UserMenu", () => ({
-  UserMenu: () => null,
-  GuestLoginLink: () => <a href="/login">Giriş yap</a>,
-}));
 vi.mock("@/features/participant-profile/queries", () => ({ hasPublicProfile: async () => false }));
 vi.mock("@/features/showcase/components/SiteSearch", () => ({
   SiteSearch: () => null,
@@ -54,9 +55,7 @@ describe("Oturuma bağlı parçalar (T-153)", () => {
     expect(nav).not.toContain("Kaydettiklerin");
     expect(nav).not.toContain("Son baktıkların");
 
-    const top = await html(await AddProductLink());
-    expect(top).not.toContain("Ürün ekle");
-    expect(top).toContain('href="/login"');
+    expect(await AddProductLink()).toBeNull();
     expect(await SignedInOnly({ children: <p>Kişisel raflar</p> })).toBeNull();
   });
 
@@ -68,7 +67,7 @@ describe("Oturuma bağlı parçalar (T-153)", () => {
     expect(nav).toContain('href="/recent"');
 
     const add = await html(await AddProductLink());
-    expect(add).toContain("Ürün ekle");
+    expect(add).toContain('aria-label="Ürün ekle"');
     expect(add).toContain('href="/products/new"');
     expect(await html(await SignedInOnly({ children: <p>Kişisel raflar</p> }))).toContain(
       "Kişisel raflar",
@@ -76,15 +75,28 @@ describe("Oturuma bağlı parçalar (T-153)", () => {
   });
 });
 
-describe("Üst çubuğun sağı", () => {
-  it("Program Ekibi: Ürün ekle ve İnceleme paneli çizilmez", async () => {
-    getSessionUser.mockResolvedValue({ id: "seed-program" });
+describe("Üst çubuğun sağı ve Ürün ekle (T-204)", () => {
+  const account = async () => html(await UserMenu({ hasPublicProfile: async () => false }));
+
+  it("katılımcı: üst çubukta hesap düğmesi, Giriş yap yok", async () => {
+    getSessionUser.mockResolvedValue({ id: "seed-katilimci", email: "ayse@example.com" });
+    const top = await account();
+    expect(top).toContain("Ayşe");
+    expect(top).toContain('aria-expanded="false"');
+    expect(top).not.toContain("ayse@example.com");
+    expect(top).not.toContain('href="/login"');
+  });
+
+  it("Program Ekibi: hesap düğmesi var, Ürün ekle çizilmez", async () => {
+    getSessionUser.mockResolvedValue({ id: "seed-program", email: "program@example.com" });
     canViewProgramPanel.mockResolvedValue(true);
+    expect(await account()).toContain("Ayşe");
     expect(await AddProductLink()).toBeNull();
   });
 
-  it("ziyaretçide yetki sorgusu yapılmaz", async () => {
+  it("ziyaretçi: Giriş yap çizilir, yetki sorgusu yapılmaz", async () => {
     getSessionUser.mockResolvedValue(null);
+    expect(await account()).toContain('href="/login"');
     await AddProductLink();
     expect(canViewProgramPanel).not.toHaveBeenCalled();
   });

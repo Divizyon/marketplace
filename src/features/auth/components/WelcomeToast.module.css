@@ -1,0 +1,54 @@
+/* Giriş bildirimi (DESIGN.md · Giriş bildirimi): altta ortada, mobilde sekme çubuğunun üstünde. */
+.toast {
+  position: fixed;
+  inset: auto 0 var(--space-6);
+  z-index: 70;
+  width: fit-content;
+  max-width: calc(100vw - 2 * var(--space-5));
+  margin: 0 auto;
+  padding: var(--space-3) var(--space-5);
+  border-radius: var(--radius);
+  background: var(--color-card);
+  box-shadow: var(--shadow-popover);
+  font-weight: 600;
+  pointer-events: none;
+  /* Çıkış, bileşen kalkmadan (WELCOME_TOAST_MS) biter. */
+  animation:
+    toast-in var(--duration-slow) var(--ease) both,
+    toast-out var(--duration-base) var(--ease) 3260ms forwards;
+}
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+@keyframes toast-out {
+  to {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+@media (max-width: 680px) {
+  .toast {
+    bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + var(--space-3));
+  }
+}
+
+/* Azaltılmış hareket: yalnız opaklık. */
+@media (prefers-reduced-motion: reduce) {
+  .toast {
+    animation-name: toast-fade-in, toast-fade-out;
+  }
+  @keyframes toast-fade-in {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes toast-fade-out {
+    to {
+      opacity: 0;
+    }
+  }
+}

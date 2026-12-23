@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { CSSProperties } from "react";
 import { AppIcon } from "@/shared/product-card/AppIcon";
 import { MATURITY_LABELS, type Maturity } from "@/shared/product-status";
+import { category_label } from "../other-category";
 import type { ShowcaseProduct } from "../types";
 import { ProductCover } from "./ProductCover";
 import { PAGE_SIZE, ProductPages } from "./ProductPages";
@@ -59,7 +60,7 @@ export function CategoryRows({
   icons?: ReadonlyMap<string, string | null>;
   /** Son 30 günün görüntülenmesi (T-140); verilmezse göz ikonu çizilmez. */
   views?: ReadonlyMap<string, number> | null;
-  /** Kategori kodu → görünen ad (satırda ham kod yerine); bilinmeyen kod olduğu gibi yazılır. */
+  /** Kategori kodu → görünen ad (satırda ham kod yerine); bilinmeyen kod için “Diğer” gösterilir. */
   categoryLabels: ReadonlyMap<string, string>;
   /** false: ikon geçiş adı taşımaz (aynı ürün sayfada başka rafta da varsa; ad tekil olmalı). */
   morph?: boolean;
@@ -77,7 +78,7 @@ export function CategoryRows({
 }) {
   const Heading = headingLevel === 4 ? "h4" : "h3";
   const labelOf = (product: ShowcaseProduct) =>
-    categoryLabels.get(product.category) ?? product.category;
+    category_label(product.category, categoryLabels.get(product.category));
   const ordered =
     sortByViews && views
       ? [...products].sort((a, b) => (views.get(b.id) ?? 0) - (views.get(a.id) ?? 0))

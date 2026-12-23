@@ -8,8 +8,8 @@ vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => db.current,
   createPublicClient: () => db.current,
 }));
-vi.mock("@/shared/product-images/signed-urls", () => ({
-  signStorageKeys: async (_: unknown, keys: string[]) =>
+vi.mock("@/shared/product-images/public-signed-urls", () => ({
+  signPublicStorageKeys: async (keys: string[]) =>
     new Map(keys.map((key) => [key, `https://storage.example/${key}`])),
 }));
 

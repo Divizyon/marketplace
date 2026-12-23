@@ -40,6 +40,7 @@ function grid(q = ""): ShowcaseGridData {
     },
     result: ok({ products: [], hasNextPage: false }),
     sections: null,
+    category_labels: new Map([["web", "Web"]]),
     covers: new Map(),
     icons: new Map(),
     periods: new Map(),

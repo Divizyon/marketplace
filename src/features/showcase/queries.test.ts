@@ -22,9 +22,9 @@ import type { ShowcaseQuery } from "./types";
 
 vi.mock("server-only", () => ({}));
 
-const signStorageKeys = vi.fn();
-vi.mock("@/shared/product-images/signed-urls", () => ({
-  signStorageKeys: (...args: unknown[]) => signStorageKeys(...args),
+const signPublicStorageKeys = vi.fn();
+vi.mock("@/shared/product-images/public-signed-urls", () => ({
+  signPublicStorageKeys: (...args: unknown[]) => signPublicStorageKeys(...args),
 }));
 
 // Profil fotoğrafı imzası (T-114); kendi testi shared/participant-profile'dadır.
@@ -330,7 +330,7 @@ describe("fetchPeriodRows (dönem bölümü, 21 Ara kararı)", () => {
 });
 
 describe("listShowcaseCategories", () => {
-  it("kategori sözlüğünü kullanıcı oturumuyla, sözlük sırasıyla okur ve seçeneklere çevirir", async () => {
+  it("kategori sözlüğünü ortak kaynaktan, sözlük sırasıyla okur ve seçeneklere çevirir", async () => {
     query.order.mockResolvedValueOnce({
       data: [
         { code: "web", label: "Web" },
@@ -348,7 +348,7 @@ describe("listShowcaseCategories", () => {
     });
     expect(schema).toHaveBeenCalledWith("marketplace");
     expect(from).toHaveBeenCalledExactlyOnceWith("categories");
-    expect(query.select).toHaveBeenCalledWith("code, label");
+    expect(query.select).toHaveBeenCalledWith("code, label, unit, is_active");
     expect(query.order).toHaveBeenCalledExactlyOnceWith("position");
   });
 
@@ -358,15 +358,13 @@ describe("listShowcaseCategories", () => {
   });
 
   it("hatada ayrıntıyı kaydeder, kullanıcıya genel mesaj döner", async () => {
-    query.order.mockResolvedValueOnce({ data: null, error: { message: "bağlantı yok" } });
+    const failure = { data: null, error: { message: "bağlantı yok" } };
+    query.order.mockResolvedValueOnce(failure).mockResolvedValueOnce(failure);
     await expect(listShowcaseCategories()).resolves.toEqual({
       ok: false,
       error: "Kategoriler şu an yüklenemiyor.",
     });
-    expect(console.error).toHaveBeenCalledWith(
-      "[showcase] listShowcaseCategories:",
-      "bağlantı yok",
-    );
+    expect(console.error).toHaveBeenCalledWith("[units] listUnitCategories:", "bağlantı yok");
   });
 });
 
@@ -379,13 +377,13 @@ describe("loadShowcaseDictionaries", () => {
 
   /** Beş boş sözlük ve boş sprint listesi (sprint sorgusu iki sıralama alır). */
   function emptyDictionariesAndSprints() {
-    for (let i = 0; i < 5; i++) query.order.mockResolvedValueOnce({ data: [], error: null });
+    for (let i = 0; i < 4; i++) query.order.mockResolvedValueOnce({ data: [], error: null });
     query.order.mockReturnValueOnce(query).mockResolvedValueOnce({ data: [], error: null });
+    query.order.mockResolvedValueOnce({ data: [], error: null });
   }
 
   it("beş sözlüğü sözlük sırasıyla, sprintleri en yeniden eskiye okur ve seçeneklere çevirir", async () => {
     query.order
-      .mockResolvedValueOnce({ data: [{ code: "web", label: "Web" }], error: null })
       .mockResolvedValueOnce({ data: [{ code: "beta", label: "Beta" }], error: null })
       .mockResolvedValueOnce({ data: [], error: null })
       .mockResolvedValueOnce({ data: [{ code: "hackathon", label: "Hackathon" }], error: null })
@@ -400,7 +398,8 @@ describe("loadShowcaseDictionaries", () => {
           { id: 7, name: "Sprint 2" },
         ],
         error: null,
-      });
+      })
+      .mockResolvedValueOnce({ data: [{ code: "web", label: "Web" }], error: null });
 
     await expect(listShowcaseFilterOptions()).resolves.toEqual({
       ok: true,
@@ -418,18 +417,18 @@ describe("loadShowcaseDictionaries", () => {
       },
     });
     expect(from.mock.calls).toEqual([
-      ["categories"],
       ["maturity_levels"],
       ["platforms"],
       ["sources"],
       ["technologies"],
       ["public_showcase_sprints"],
       ["public_products"],
+      ["categories"],
     ]);
     expect(query.select).toHaveBeenCalledWith("code, label");
     expect(query.select).toHaveBeenCalledWith("id, name");
     expect(query.order).toHaveBeenCalledWith("position");
-    expect(query.order.mock.calls.slice(5)).toEqual([
+    expect(query.order.mock.calls.slice(4, 6)).toEqual([
       ["starts_on", { ascending: false }],
       ["id", { ascending: false }],
     ]);
@@ -548,14 +547,11 @@ describe("loadShowcaseDictionaries", () => {
   });
 
   it("sprintler okunamazsa kullanıcı mesajı döner", async () => {
+    for (let i = 0; i < 4; i++) query.order.mockResolvedValueOnce({ data: [], error: null });
     query.order
-      .mockResolvedValueOnce({ data: [], error: null })
-      .mockResolvedValueOnce({ data: [], error: null })
-      .mockResolvedValueOnce({ data: [], error: null })
-      .mockResolvedValueOnce({ data: [], error: null })
-      .mockResolvedValueOnce({ data: [], error: null })
       .mockReturnValueOnce(query)
-      .mockResolvedValueOnce({ data: null, error: { message: "permission denied" } });
+      .mockResolvedValueOnce({ data: null, error: { message: "permission denied" } })
+      .mockResolvedValueOnce({ data: [], error: null });
 
     await expect(listShowcaseFilterOptions()).resolves.toEqual({
       ok: false,
@@ -649,7 +645,7 @@ describe("listPublicGallery", () => {
       ],
       error: null,
     });
-    signStorageKeys.mockResolvedValueOnce(
+    signPublicStorageKeys.mockResolvedValueOnce(
       new Map([
         ["p/1.jpg", "https://imza.test/1"],
         ["p/3.jpg", null],
@@ -668,7 +664,7 @@ describe("listPublicGallery", () => {
     expect(query.eq).toHaveBeenCalledWith("product_id", PRODUCT_ID);
     expect(query.eq).toHaveBeenCalledWith("kind", "gallery");
     expect(query.order).toHaveBeenCalledWith("position", { ascending: true });
-    expect(signStorageKeys).toHaveBeenCalledWith(expect.anything(), ["p/1.jpg", "p/3.jpg"]);
+    expect(signPublicStorageKeys).toHaveBeenCalledWith(["p/1.jpg", "p/3.jpg"]);
   });
 
   it("okuma hatasında imza üretmez, kullanıcıya genel hata döner", async () => {
@@ -678,7 +674,7 @@ describe("listPublicGallery", () => {
       ok: false,
       error: "Görseller şu an yüklenemiyor.",
     });
-    expect(signStorageKeys).not.toHaveBeenCalled();
+    expect(signPublicStorageKeys).not.toHaveBeenCalled();
   });
 });
 
@@ -696,7 +692,7 @@ describe("listPublicCoverUrls (AC-3.3.1-02)", () => {
       ],
       error: null,
     });
-    signStorageKeys.mockResolvedValueOnce(
+    signPublicStorageKeys.mockResolvedValueOnce(
       new Map([
         ["p1/kapak.webp", "https://imza.test/1"],
         ["p2/kapak.jpg", null],
@@ -716,7 +712,7 @@ describe("listPublicCoverUrls (AC-3.3.1-02)", () => {
     expect(query.select).toHaveBeenCalledExactlyOnceWith("product_id, storage_key");
     expect(query.eq).toHaveBeenCalledWith("kind", "cover");
     expect(query.in).toHaveBeenCalledWith("product_id", [PRODUCT_ID, SECOND_ID, THIRD_ID]);
-    expect(signStorageKeys).toHaveBeenCalledExactlyOnceWith(expect.anything(), [
+    expect(signPublicStorageKeys).toHaveBeenCalledExactlyOnceWith([
       "p1/kapak.webp",
       "p2/kapak.jpg",
     ]);
@@ -727,7 +723,7 @@ describe("listPublicCoverUrls (AC-3.3.1-02)", () => {
 
     expect(result.ok && result.data.size).toBe(0);
     expect(from).not.toHaveBeenCalled();
-    expect(signStorageKeys).not.toHaveBeenCalled();
+    expect(signPublicStorageKeys).not.toHaveBeenCalled();
   });
 
   it("okuma hatasında imza üretmez, ayrıntı vermeyen hata döner", async () => {
@@ -737,7 +733,7 @@ describe("listPublicCoverUrls (AC-3.3.1-02)", () => {
       ok: false,
       error: "Kapak görselleri şu an yüklenemiyor.",
     });
-    expect(signStorageKeys).not.toHaveBeenCalled();
+    expect(signPublicStorageKeys).not.toHaveBeenCalled();
   });
 });
 
@@ -788,7 +784,7 @@ describe("listPublishedCoverKeys ve signPublicCoverUrls (AC-3.4.2-02, TS-F3.4-01
   });
 
   it("yalnız sayfadaki ürünlerin kapaklarını tek çağrıda imzalar", async () => {
-    signStorageKeys.mockResolvedValueOnce(
+    signPublicStorageKeys.mockResolvedValueOnce(
       new Map([
         ["p1/kapak.webp", "https://imza.test/1"],
         ["p2/kapak.jpg", null],
@@ -807,7 +803,7 @@ describe("listPublishedCoverKeys ve signPublicCoverUrls (AC-3.4.2-02, TS-F3.4-01
       [SECOND_ID, null],
       [THIRD_ID, null],
     ]);
-    expect(signStorageKeys).toHaveBeenCalledExactlyOnceWith(expect.anything(), [
+    expect(signPublicStorageKeys).toHaveBeenCalledExactlyOnceWith([
       "p1/kapak.webp",
       "p2/kapak.jpg",
     ]);
@@ -816,7 +812,7 @@ describe("listPublishedCoverKeys ve signPublicCoverUrls (AC-3.4.2-02, TS-F3.4-01
 
   it("boş sayfada imza üretmez", async () => {
     await expect(signPublicCoverUrls([], new Map())).resolves.toEqual(new Map());
-    expect(signStorageKeys).not.toHaveBeenCalled();
+    expect(signPublicStorageKeys).not.toHaveBeenCalled();
   });
 });
 
@@ -836,7 +832,7 @@ describe("getPublicCoverImage", () => {
 
   it("kapağı public_product_images'tan okur, sunucuda çekip baytlarını döndürür", async () => {
     coverRow("p/kapak.webp");
-    signStorageKeys.mockResolvedValueOnce(new Map([["p/kapak.webp", "https://imza.test/k"]]));
+    signPublicStorageKeys.mockResolvedValueOnce(new Map([["p/kapak.webp", "https://imza.test/k"]]));
     fetchMock.mockResolvedValueOnce(
       new Response(new Uint8Array([1, 2, 3]), { headers: { "content-type": "image/webp" } }),
     );
@@ -861,21 +857,21 @@ describe("getPublicCoverImage", () => {
     await expect(getPublicCoverImage(PRODUCT_ID)).resolves.toEqual({ ok: true, data: null });
 
     coverRow("p/k.jpg");
-    signStorageKeys.mockResolvedValueOnce(new Map([["p/k.jpg", null]]));
+    signPublicStorageKeys.mockResolvedValueOnce(new Map([["p/k.jpg", null]]));
     await expect(getPublicCoverImage(PRODUCT_ID)).resolves.toEqual({ ok: true, data: null });
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it("görsel olmayan ya da başarısız yanıtta hata döner", async () => {
     coverRow("p/k.jpg");
-    signStorageKeys.mockResolvedValueOnce(new Map([["p/k.jpg", "https://imza.test/k"]]));
+    signPublicStorageKeys.mockResolvedValueOnce(new Map([["p/k.jpg", "https://imza.test/k"]]));
     fetchMock.mockResolvedValueOnce(
       new Response("<html>", { headers: { "content-type": "text/html" } }),
     );
     await expect(getPublicCoverImage(PRODUCT_ID)).resolves.toMatchObject({ ok: false });
 
     coverRow("p/k.jpg");
-    signStorageKeys.mockResolvedValueOnce(new Map([["p/k.jpg", "https://imza.test/k"]]));
+    signPublicStorageKeys.mockResolvedValueOnce(new Map([["p/k.jpg", "https://imza.test/k"]]));
     fetchMock.mockRejectedValueOnce(new Error("zaman aşımı"));
     await expect(getPublicCoverImage(PRODUCT_ID)).resolves.toMatchObject({ ok: false });
   });
@@ -886,15 +882,13 @@ describe("getPublicCoverImage", () => {
       ok: false,
       error: "Kapak görseli şu an yüklenemiyor.",
     });
-    expect(signStorageKeys).not.toHaveBeenCalled();
+    expect(signPublicStorageKeys).not.toHaveBeenCalled();
   });
 });
 
 describe("getProductLabels", () => {
   it("kategori ve platform etiketlerini, partner adını sözlüklerden okur", async () => {
-    maybeSingle
-      .mockResolvedValueOnce({ data: { label: " Web " }, error: null })
-      .mockResolvedValueOnce({ data: { name: "Örnek Partner" }, error: null });
+    maybeSingle.mockResolvedValueOnce({ data: { name: "Örnek Partner" }, error: null });
     (query.order as unknown as Mock).mockResolvedValueOnce({
       data: [
         { code: "web", label: "Web" },
@@ -903,6 +897,7 @@ describe("getProductLabels", () => {
       error: null,
     });
 
+    query.order.mockResolvedValueOnce({ data: [{ code: "web", label: " Web " }], error: null });
     await expect(getProductLabels("web", ["mobile", "web"], "partner-1")).resolves.toEqual({
       category: "Web",
       platforms: ["Web", "Mobil"],
@@ -911,7 +906,7 @@ describe("getProductLabels", () => {
     expect(from).toHaveBeenCalledWith("categories");
     expect(from).toHaveBeenCalledWith("platforms");
     expect(from).toHaveBeenCalledWith("partners");
-    expect(query.eq).toHaveBeenCalledWith("code", "web");
+    expect(query.eq).not.toHaveBeenCalledWith("code", "web");
     expect(query.order).toHaveBeenCalledWith("position");
     expect(query.eq).toHaveBeenCalledWith("id", "partner-1");
   });
@@ -925,12 +920,32 @@ describe("getProductLabels", () => {
     expect(from).not.toHaveBeenCalled();
   });
 
-  it("sözlük okunamazsa etiketi boş bırakır, hata fırlatmaz", async () => {
-    maybeSingle.mockResolvedValueOnce({ data: null, error: { message: "boom" } });
-    (query.order as unknown as Mock).mockResolvedValueOnce({
-      data: null,
-      error: { message: "boom" },
+  it("kategori sözlüğü okunup kod eşleşmezse Diğer döner", async () => {
+    query.order.mockResolvedValueOnce({ data: [], error: null });
+
+    await expect(getProductLabels("unknown", [], null)).resolves.toEqual({
+      category: "Diğer",
+      platforms: [],
+      partner: null,
     });
+  });
+
+  it("yalnız kategori sözlüğü okunamazsa Diğer veya kısmi sonuç döndürmez", async () => {
+    maybeSingle.mockResolvedValueOnce({ data: { name: "Örnek Partner" }, error: null });
+    const failure = { data: null, error: { message: "boom" } };
+    // Hem birimli sorgu hem de yalnız kod ve etiket okuyan ikinci deneme başarısız.
+    query.order.mockResolvedValueOnce(failure).mockResolvedValueOnce(failure);
+
+    await expect(getProductLabels("web", [], "partner-1")).resolves.toEqual({
+      category: null,
+      platforms: [],
+      partner: null,
+    });
+  });
+
+  it("sözlük okunamazsa etiketi boş bırakır, hata fırlatmaz", async () => {
+    query.order.mockResolvedValueOnce({ data: null, error: { message: "boom" } });
+    query.order.mockResolvedValueOnce({ data: [], error: null });
 
     await expect(getProductLabels("web", ["web"], null)).resolves.toEqual({
       category: null,

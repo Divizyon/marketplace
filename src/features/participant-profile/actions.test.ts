@@ -24,7 +24,11 @@ vi.mock("./rpc", () => ({
 }));
 
 import { SHOWCASE_TAGS } from "@/shared/cache/tags";
-import { setFeaturedProductsAction, setProfileSectionAction } from "./actions";
+import {
+  setFeaturedProductsAction,
+  setProfileAboutAction,
+  setProfileSectionAction,
+} from "./actions";
 
 const USER_ID = "00000000-0000-4000-8000-000000000001";
 
@@ -49,12 +53,12 @@ describe("profil kaydının ortak dalları (T-110)", () => {
 
   it("istemciden gelen user_id yok sayılır, oturum kullanıcısı yazılır", async () => {
     updateProfileSettings.mockResolvedValue({ data: [{ user_id: USER_ID }], error: null });
-    const form_data = section_fd("show_badges", "true");
+    const form_data = section_fd("show_collaborators", "true");
     form_data.set("user_id", "00000000-0000-4000-8000-000000000999");
 
     await setProfileSectionAction({}, form_data);
 
-    expect(updateProfileSettings).toHaveBeenCalledWith({}, USER_ID, { show_badges: true });
+    expect(updateProfileSettings).toHaveBeenCalledWith({}, USER_ID, { show_collaborators: true });
   });
 
   it("23505 sonrası yeniden deneme satır bulamazsa (no_row) genel hata döner", async () => {
@@ -93,11 +97,11 @@ describe("profil kaydının ortak dalları (T-110)", () => {
     updateProfileSettings.mockResolvedValue({ data: [], error: null });
     insertProfileSettings.mockResolvedValue({ error: { code: "42501" } });
 
-    const state = await setProfileSectionAction({}, section_fd("show_badges", "false"));
+    const state = await setProfileSectionAction({}, section_fd("show_collaborators", "false"));
 
     expect(state).toEqual({
       error: "Bu ayarı yalnızca profil sahibi değiştirebilir.",
-      section: "show_badges",
+      section: "show_collaborators",
       visible: false,
     });
     expect(revalidatePath).not.toHaveBeenCalled();
@@ -137,11 +141,11 @@ describe("setProfileSectionAction (T-110)", () => {
   it("yalnız seçilen bölümü günceller (AC-7.2.2-01/04)", async () => {
     updateProfileSettings.mockResolvedValue({ data: [{ user_id: USER_ID }], error: null });
 
-    const state = await setProfileSectionAction({}, section_fd("show_badges", "false"));
+    const state = await setProfileSectionAction({}, section_fd("show_collaborators", "false"));
 
-    expect(state).toEqual({ success: true, section: "show_badges", visible: false });
+    expect(state).toEqual({ success: true, section: "show_collaborators", visible: false });
     expect(requireUser).toHaveBeenCalledWith("/profile/settings");
-    expect(updateProfileSettings).toHaveBeenCalledWith({}, USER_ID, { show_badges: false });
+    expect(updateProfileSettings).toHaveBeenCalledWith({}, USER_ID, { show_collaborators: false });
     expect(revalidatePath).toHaveBeenCalledWith("/profile/settings");
     expect(updateTag).toHaveBeenCalledWith(SHOWCASE_TAGS.products);
   });
@@ -160,7 +164,7 @@ describe("setProfileSectionAction (T-110)", () => {
   it.each([
     ["is_public", "true"],
     ["accepts_contact_requests", "true"],
-    ["show_badges", "on"],
+    ["show_collaborators", "on"],
     ["", "false"],
   ])("geçersiz gönderim kaydedilmez (%s=%s)", async (section, visible) => {
     const state = await setProfileSectionAction({}, section_fd(section, visible));
@@ -247,5 +251,51 @@ describe("setFeaturedProductsAction (T-111 · AC-7.1.1-04)", () => {
     const state = await setFeaturedProductsAction({}, featured({ featured_1: A }));
     expect(replaceFeaturedProducts).not.toHaveBeenCalled();
     expect(state.error).toMatch(/kaydedilemedi/);
+  });
+});
+
+describe("setProfileAboutAction (T-194 · AC-7.1.1-02)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    requireUser.mockResolvedValue({ id: USER_ID });
+  });
+
+  function about_fd(headline: string, bio: string): FormData {
+    const form_data = new FormData();
+    form_data.set("headline", headline);
+    form_data.set("bio", bio);
+    return form_data;
+  }
+
+  it("kırpılmış metni oturum kullanıcısına yazar; boş alan null olur", async () => {
+    updateProfileSettings.mockResolvedValue({ data: [{ user_id: USER_ID }], error: null });
+    const form_data = about_fd("  ", " Merhaba\r\ndünya ");
+    form_data.set("user_id", "00000000-0000-4000-8000-000000000999");
+
+    expect(await setProfileAboutAction({}, form_data)).toEqual({ success: true });
+    expect(updateProfileSettings).toHaveBeenCalledWith({}, USER_ID, {
+      headline: null,
+      bio: "Merhaba\ndünya",
+    });
+    expect(revalidatePath).toHaveBeenCalledWith(`/participants/${USER_ID}`);
+  });
+
+  it("sınırı aşan metin kaydedilmez, tam sınır kaydedilir", async () => {
+    const state = await setProfileAboutAction({}, about_fd("a".repeat(81), "b".repeat(301)));
+    expect(state.fieldErrors?.headline).toContain("80");
+    expect(state.fieldErrors?.bio).toContain("300");
+    expect(updateProfileSettings).not.toHaveBeenCalled();
+
+    updateProfileSettings.mockResolvedValue({ data: [{ user_id: USER_ID }], error: null });
+    expect(await setProfileAboutAction({}, about_fd("a".repeat(80), "b".repeat(300)))).toEqual({
+      success: true,
+    });
+  });
+
+  it("veritabanı hatası mesaj olarak döner", async () => {
+    updateProfileSettings.mockResolvedValue({ data: [], error: { code: "XX000" } });
+    expect((await setProfileAboutAction({}, about_fd("Animatör", ""))).error).toBeDefined();
+    expect(revalidatePath).not.toHaveBeenCalled();
   });
 });
