@@ -69,6 +69,8 @@
   display: flex;
   align-items: center;
   gap: var(--space-2);
+  /* Alt satıra geçince de sağda kalır; seçicinin paneli sola açılır. */
+  margin-inline-start: auto;
 }
 
 .select {
@@ -350,6 +352,9 @@
   .controls {
     flex-direction: column;
     align-items: stretch;
+  }
+  .filter {
+    margin-inline-start: 0;
   }
   .segments {
     display: grid;
