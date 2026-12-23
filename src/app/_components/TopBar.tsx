@@ -2,11 +2,13 @@ import { Suspense } from "react";
 import { UserMenu } from "@/features/auth/components/UserMenu";
 import { hasPublicProfile } from "@/features/participant-profile/queries";
 import { SiteSearch, SiteSearchFallback } from "@/features/showcase/components/SiteSearch";
+import { AddProductLink } from "./AddProductLink";
 import styles from "./TopBar.module.css";
 
 /**
  * Masaüstü üst çubuğu (içerik sütununun tepesi): solda arama, sağda hesap (ziyaretçide "Giriş yap",
- * girişte hesap menüsü). Mobilde yoktur; arama ve hesap orada üst çubuk ile Hesap sekmesindedir.
+ * katılımcıda hesap menüsünün solunda "Ürün ekle").
+ * Mobilde arama üst çubukta, hesap ise Hesap sekmesindedir.
  */
 export function TopBar() {
   return (
@@ -19,6 +21,7 @@ export function TopBar() {
         </div>
         <div className={styles.account}>
           <Suspense fallback={null}>
+            <AddProductLink className={styles.add_product} />
             <UserMenu hasPublicProfile={hasPublicProfile} />
           </Suspense>
         </div>

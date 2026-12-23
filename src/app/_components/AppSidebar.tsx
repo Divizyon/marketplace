@@ -143,7 +143,7 @@ export function AppSidebar() {
         <div className={styles.actions}>
           <ThemeCycle />
           <Suspense fallback={null}>
-            <AddProductLink />
+            <AddProductLink className={styles.add_product} />
           </Suspense>
         </div>
       </div>
