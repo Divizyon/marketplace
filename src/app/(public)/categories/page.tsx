@@ -6,7 +6,6 @@ import {
   CategoryDirectory,
   CategoryDirectorySkeleton,
 } from "@/features/showcase/components/CategoryDirectory";
-import { UnitBar } from "@/features/showcase/components/UnitBar";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
 import { readUnit } from "@/shared/units/server";
 
@@ -18,8 +17,8 @@ export const metadata: Metadata = {
 type SearchParams = Promise<{ birim?: string | string[] }>;
 
 /**
- * Kategoriler (DESIGN.md · Kategoriler): aktif kategoriler, ürün sayılarıyla. Birim seçiliyse
- * yalnız o birimin kategorileri, "Tümü"de birim başlıklarıyla gruplu (T-145). Oturumsuz.
+ * Kategoriler (DESIGN.md · Kategoriler): aktif kategoriler, ürün sayılarıyla. Her birim
+ * ayrı sekmedir (`?sekme=`); seçili birim (`birim`) yalnız açılış sekmesini belirler. Oturumsuz.
  */
 export default function CategoriesPage({ searchParams }: { searchParams: SearchParams }) {
   return (
@@ -27,9 +26,6 @@ export default function CategoriesPage({ searchParams }: { searchParams: SearchP
       <header className={page.header}>
         <h1>Kategoriler</h1>
         <p className={page.lead}>Bir kategori seç, vitrin yalnız o alandaki ürünleri göstersin.</p>
-        <Suspense fallback={null}>
-          <UnitBar />
-        </Suspense>
       </header>
       <Suspense fallback={<CategoryDirectorySkeleton />}>
         <Content searchParams={searchParams} />
@@ -40,12 +36,12 @@ export default function CategoriesPage({ searchParams }: { searchParams: SearchP
 
 async function Content({ searchParams }: { searchParams: SearchParams }) {
   const unit = await readUnit((await searchParams).birim);
-  const catalog = await loadUnitCatalog(unit);
+  const catalog = await loadUnitCatalog(null);
   if (!catalog.ok) return <ErrorMessage message={catalog.error} />;
   return (
     <CategoryDirectory
       categories={catalog.data.categories.filter((c) => c.isActive !== false)}
-      grouped={unit === null}
+      unit={unit}
     />
   );
 }

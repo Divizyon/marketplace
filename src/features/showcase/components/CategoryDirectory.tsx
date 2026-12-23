@@ -4,14 +4,16 @@ import { CoverImage } from "@/shared/product-card/CoverImage";
 import { categoryIcon, initialOf, toneOf } from "@/shared/ui/CategoryGlyph";
 import { category_href } from "@/shared/ui/category-href";
 import tone from "@/shared/ui/tone.module.css";
-import { groupByUnit } from "@/shared/units/units";
+import { groupByUnit, type UnitCode } from "@/shared/units/units";
 import styles from "./CategoryDirectory.module.css";
+import { CategoryUnits } from "./CategoryUnits";
+import units from "./CategoryUnits.module.css";
 
 export type DirectoryCategory = {
   value: string;
   label: string;
   count: number;
-  /** Kategorinin birimi (T-145); "Tümü"de kartlar birim başlıklarıyla gruplanır. */
+  /** Kategorinin birimi (T-145); kartlar birim sekmelerine ayrılır. */
   unit?: string | null;
 };
 
@@ -73,41 +75,28 @@ function CategoryArt({ label, unit }: { label: string; unit?: string | null }) {
 /**
  * Kategoriler ekranı (DESIGN.md · Kategoriler): dış kartın içinde yazısız kare
  * görsel, altında kategori adı ve ürün sayısı (T-184). Masaüstünde 4, ortada 3, mobilde 2 sütun. Kart vitrini o
- * kategoriyle süzer. Sözlük sırası korunur. `grouped`: birim seçilmemişken (Tümü) kartlar birim
- * başlıklarıyla gruplanır (T-145); birimsiz sözlükte (migration öncesi) tek liste kalır.
+ * kategoriyle süzer. Sözlük sırası korunur. Her birim ayrı sekmedir (CategoryUnits); birimsiz sözlükte
+ * (migration öncesi) sekmesiz tek liste kalır.
  */
 export function CategoryDirectory({
   categories,
-  grouped = false,
+  unit = null,
 }: {
   categories: readonly DirectoryCategory[];
-  grouped?: boolean;
+  /** Adreste sekme yoksa açılacak birim. */
+  unit?: UnitCode | null;
 }) {
   if (categories.length === 0) {
     return <p className={styles.empty}>Henüz kategori tanımlanmadı.</p>;
   }
-  const groups = grouped
-    ? groupByUnit(categories.map((c) => ({ ...c, unit: c.unit ?? null })))
-    : [{ unit: null, label: null, items: [...categories] }];
-  if (groups.length === 1 && !groups[0].label) return <Tiles categories={groups[0].items} />;
-  return (
-    <div className={styles.groups}>
-      {groups.map((group) => (
-        <section
-          key={group.unit ?? "rest"}
-          aria-labelledby={`unit-${group.unit ?? "rest"}`}
-          className={styles.group}
-        >
-          {group.label ? (
-            <h2 id={`unit-${group.unit}`} className={styles.group_title}>
-              {group.label}
-            </h2>
-          ) : null}
-          <Tiles categories={group.items} />
-        </section>
-      ))}
-    </div>
+  const groups = groupByUnit(categories.map((c) => ({ ...c, unit: c.unit ?? null })));
+  const tabs = groups.flatMap(({ unit, label, items }) =>
+    unit && label ? [{ unit, label, content: <Tiles categories={items} /> }] : [],
   );
+  const rest = groups.find((group) => group.unit === null);
+  const restTiles = rest ? <Tiles categories={rest.items} /> : null;
+  if (tabs.length === 0) return restTiles;
+  return <CategoryUnits unit={unit} groups={tabs} rest={restTiles} />;
 }
 
 function Tiles({ categories }: { categories: readonly DirectoryCategory[] }) {
@@ -134,22 +123,29 @@ function Tiles({ categories }: { categories: readonly DirectoryCategory[] }) {
   );
 }
 
-/** Yükleniyor: kartların yerinde aynı ölçüde iskelet. */
+/** Yükleniyor: sekme çubuğunun ve kartların yerinde aynı ölçüde iskelet. */
 export function CategoryDirectorySkeleton() {
   return (
     <div role="status" aria-busy="true">
       <span className="visually_hidden">Kategoriler yükleniyor…</span>
-      <ul className={styles.list} aria-hidden>
-        {Array.from({ length: 8 }, (_, index) => (
-          <li key={index} className={styles.tile}>
-            <span className={`${styles.frame} ${styles.skeleton}`} />
-            <span className={styles.label}>
-              <span className={styles.name}>&nbsp;</span>
-              <span className={styles.count}>&nbsp;</span>
-            </span>
-          </li>
-        ))}
-      </ul>
+      <div className={units.root} aria-hidden>
+        <div className={units.bar}>
+          <div className={`${units.track} ${units.track_skeleton}`} />
+        </div>
+        <div className={units.panels}>
+          <ul className={styles.list}>
+            {Array.from({ length: 8 }, (_, index) => (
+              <li key={index} className={styles.tile}>
+                <span className={`${styles.frame} ${styles.skeleton}`} />
+                <span className={styles.label}>
+                  <span className={styles.name}>&nbsp;</span>
+                  <span className={styles.count}>&nbsp;</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
     </div>
   );
 }

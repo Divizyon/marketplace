@@ -1,6 +1,8 @@
 import { render, screen, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { CategoryDirectory } from "./CategoryDirectory";
+
+vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams() }));
 
 const CATEGORIES = [
   { value: "web", label: "Web", count: 2, unit: "yazilim" },
@@ -11,30 +13,45 @@ const CATEGORIES = [
 ];
 
 describe("CategoryDirectory (T-145)", () => {
-  it("Tümü'de kartlar birim başlıklarıyla gruplanır", () => {
-    render(<CategoryDirectory categories={CATEGORIES} grouped />);
+  it("her birim ayrı sekmedir; yalnız açılış biriminin kartları görünür", () => {
+    render(<CategoryDirectory categories={CATEGORIES} unit="yeni_medya" />);
 
     expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual([
-      "Yazılım",
       "Yeni Medya",
-      "Animasyon",
     ]);
     const media = screen.getByRole("region", { name: "Yeni Medya" });
     expect(
       within(media)
         .getAllByRole("link")
         .map((l) => l.getAttribute("href")),
-    ).toEqual(["/?category=video#urunler", "/?category=new_media_other#urunler"]);
+    ).toEqual([
+      "/?birim=tumu&category=video#urunler",
+      "/?birim=tumu&category=new_media_other#urunler",
+    ]);
+    expect(screen.getByText("Web")).not.toBeVisible();
   });
 
-  it("birim seçiliyken başlıksız tek liste", () => {
-    render(<CategoryDirectory categories={CATEGORIES.slice(0, 2)} />);
-    expect(screen.queryByRole("heading")).toBeNull();
-    expect(screen.getAllByRole("link")).toHaveLength(2);
+  it("başka birim seçiliyken de kart kendi kategorisini açar: bağlantı birimi Tümü'ye alır", () => {
+    render(<CategoryDirectory categories={CATEGORIES} unit="yeni_medya" />);
+    expect(screen.getByText("Web").closest("a")).toHaveAttribute(
+      "href",
+      "/?birim=tumu&category=web#urunler",
+    );
+  });
+
+  it("kategorisi olmayan birimin sekmesi çizilmez", () => {
+    render(<CategoryDirectory categories={CATEGORIES.slice(0, 4)} unit="animasyon" />);
+    const bar = screen.getByRole("navigation", { name: "Birimler" });
+    expect(
+      within(bar)
+        .getAllByRole("link")
+        .map((l) => l.textContent),
+    ).toEqual(["Yazılım", "Yeni Medya"]);
+    expect(screen.getByText("Web")).toBeVisible();
   });
 
   it("üç Diğer de aynı görseli kullanır, görselsiz yeni kategori yedek karta düşer", () => {
-    const { container } = render(<CategoryDirectory categories={CATEGORIES} grouped />);
+    const { container } = render(<CategoryDirectory categories={CATEGORIES} unit="animasyon" />);
     const others = screen.getAllByText("Diğer");
     expect(others).toHaveLength(2);
     expect(screen.getByText("Robotik")).toBeVisible();
@@ -42,7 +59,7 @@ describe("CategoryDirectory (T-145)", () => {
   });
 
   it("her kartın altında kategori adı ve ürün sayısı yazar; ad bir kez geçer (T-184)", () => {
-    render(<CategoryDirectory categories={CATEGORIES} />);
+    render(<CategoryDirectory categories={CATEGORIES.map((c) => ({ ...c, unit: null }))} />);
     const web = screen.getByRole("link", { name: "Web 2 ürün" });
     expect(within(web).getAllByText("Web")).toHaveLength(1);
     expect(within(web).getByText("Web")).not.toHaveClass("visually_hidden");
@@ -56,15 +73,18 @@ describe("CategoryDirectory (T-145)", () => {
         categories={[...CATEGORIES, { value: "mobile", label: "Mobil", count: 3, unit: "yazilim" }]}
       />,
     );
-    const framed = screen.getAllByRole("link").filter((a) => a.matches("[data-framed]"));
+    const cards = screen.getByRole("region", { name: "Yazılım" });
+    const framed = within(cards)
+      .getAllByRole("link")
+      .filter((a) => a.matches("[data-framed]"));
     expect(framed.map((a) => a.textContent)).toEqual(["Web 2 ürün"]);
   });
 
-  it("birimsiz sözlükte (migration öncesi) başlıksız tek liste kalır", () => {
-    render(
-      <CategoryDirectory categories={CATEGORIES.map((c) => ({ ...c, unit: null }))} grouped />,
-    );
+  it("birimsiz sözlükte (migration öncesi) sekmesiz tek liste kalır", () => {
+    render(<CategoryDirectory categories={CATEGORIES.map((c) => ({ ...c, unit: null }))} />);
+    expect(screen.queryByRole("navigation")).toBeNull();
     expect(screen.queryByRole("heading")).toBeNull();
+    expect(screen.getAllByRole("link")).toHaveLength(5);
   });
 
   it("T-166 yeni kategorileri kendi görselleriyle eşleşir, Hareketli grafik görselini korur", () => {
