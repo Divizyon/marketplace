@@ -42,7 +42,8 @@
   position: absolute;
   z-index: 20;
   top: calc(100% + var(--space-2));
-  left: 0;
+  /* Düğme satırın sağındadır: panel sola açılır, ekrandan taşıp sayfayı kaydırmaz. */
+  right: 0;
   display: flex;
   flex-direction: column;
   inline-size: min(360px, calc(100vw - 2 * var(--space-4)));
