@@ -155,55 +155,6 @@ describe("TopChartView · Koleksiyonların gözdesi bölümü (T-168)", () => {
   });
 });
 
-describe("TopChartView · Ekipler sekmesi (T-200)", () => {
-  const of = (name: string, team: string, views30d: number, categoryCode = "web") => ({
-    ...ranked(name, 1, 0, categoryCode),
-    teamSlug: team.toLowerCase(),
-    teamName: team,
-    views30d,
-  });
-  const teamCatalog = catalog([
-    of("Alfa", "Mavi", 5),
-    of("Beta", "Mavi", 4, "oyun"),
-    of("Gama", "Yeşil", 7),
-    of("Delta", "Boş", 0),
-  ]);
-  const teams = () => screen.getAllByRole("link").map((link) => link.getAttribute("aria-label"));
-
-  it("ürünlerinin ziyaret toplamına göre sıralar, ziyaretsiz ekibi göstermez", () => {
-    render(<TopChartView catalog={teamCatalog} chart="ekipler" covers={covers} />);
-    expect(teams()).toEqual([
-      "1. Mavi sayfasını aç, 9 ziyaret",
-      "2. Yeşil sayfasını aç, 7 ziyaret",
-    ]);
-    expect(screen.getByText("Alfa ve 1 ürün daha")).toBeInTheDocument();
-  });
-
-  it.each([
-    ["Kara Masal", "Kara Masal Ekibi"],
-    ["IŞIK", "Işık"],
-    ["Ada (Webflow)", "Ada"],
-  ])("ürün %s, ekip %s: aynı ad ikinci kez yazılmaz, ürün sayısı görünür", (product, team) => {
-    render(
-      <TopChartView catalog={catalog([of(product, team, 3)])} chart="ekipler" covers={covers} />,
-    );
-    expect(screen.getByText(team)).toBeInTheDocument();
-    expect(screen.queryByText(product)).toBeNull();
-    expect(screen.getByText("1 ürün")).toBeInTheDocument();
-  });
-
-  it("kategori süzgecine uyar; ziyaret sekmesinde ekip çizilmez, ziyaret yoksa boş durum görünür", () => {
-    const { rerender } = render(
-      <TopChartView catalog={teamCatalog} chart="ekipler" category="oyun" covers={covers} />,
-    );
-    expect(teams()).toEqual(["1. Mavi sayfasını aç, 4 ziyaret"]);
-    rerender(<TopChartView catalog={teamCatalog} chart="bakilan" covers={covers} />);
-    expect(screen.queryByRole("link", { name: /Mavi sayfasını aç/ })).toBeNull();
-    rerender(<TopChartView catalog={catalog([])} chart="ekipler" covers={covers} />);
-    expect(screen.getByRole("status")).toHaveTextContent("Bu listede henüz ekip yok");
-  });
-});
-
 describe("TopChartView · Yükselenler (T-200)", () => {
   const trending = (name: string, views30d: number, week: [number, number]) => ({
     ...ranked(name, 0, 0),
@@ -219,7 +170,7 @@ describe("TopChartView · Yükselenler (T-200)", () => {
 
   it("önceki hafta varsa sekme görünür; kart artışı ve iki haftayı yazar", () => {
     render(<TopChartView catalog={trendCatalog} chart="yukselen" covers={covers} />);
-    expect(tabs()).toEqual(["bakilan", "yukselen", "begenilen", "ekipler"]);
+    expect(tabs()).toEqual(["bakilan", "yukselen", "begenilen"]);
     expect(topTitle("yukselen")).toBe("Trendler");
     expect(screen.getAllByRole("link").map((l) => l.getAttribute("href"))).toEqual([
       "/showcase/alfa",
@@ -235,14 +186,11 @@ describe("TopChartView · Yükselenler (T-200)", () => {
 describe("TopChartView · Trendler sekmeleri (T-200)", () => {
   const tabs = () => TopChartControls.mock.lastCall![0].charts.map((c) => c.key);
 
-  it.each(["bakilan", "begenilen", "ekipler"] as const)(
-    "%s: üç sekme, başlık Trendler",
-    (chart) => {
-      render(<TopChartView catalog={likedCatalog} chart={chart} covers={covers} />);
-      expect(tabs()).toEqual(["bakilan", "begenilen", "ekipler"]);
-      expect(topTitle(chart)).toBe("Trendler");
-    },
-  );
+  it.each(["bakilan", "begenilen"] as const)("%s: iki sekme, başlık Trendler", (chart) => {
+    render(<TopChartView catalog={likedCatalog} chart={chart} covers={covers} />);
+    expect(tabs()).toEqual(["bakilan", "begenilen"]);
+    expect(topTitle(chart)).toBe("Trendler");
+  });
 
   it.each([
     ["yeni", "Yeni çıkanlar"],

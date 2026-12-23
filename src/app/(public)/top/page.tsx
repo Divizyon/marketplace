@@ -7,7 +7,6 @@ import {
   isChartKey,
   loadUnitCatalog,
   rankChart,
-  topTeams,
   topCategoryCode,
 } from "@/features/showcase/catalog";
 import { withLogoIcons } from "@/features/showcase/queries";
@@ -46,7 +45,7 @@ async function readChoice(searchParams: SearchParams) {
 }
 
 /**
- * Trendler (DESIGN.md · Top listeler): En çok ziyaret edilenler, Haftanın yükselenleri, En çok beğenilenler ve En çok bakılan ekipler sekmeleri.
+ * Trendler (DESIGN.md · Top listeler): En çok ziyaret edilenler, Haftanın yükselenleri ve En çok beğenilenler sekmeleri.
  * Vitrin raflarının gittiği Yeni çıkanlar ve Son güncellenenler sekmesizdir, başlık liste adıdır.
  * Seçili birime göre süzülür (T-145). İsteğe bağlı kategori süzgeci. Seçim adreste durur (paylaşılabilir). Oturumsuz.
  * Adres okuyan parçalar kendi <Suspense> sınırındadır (cacheComponents).
@@ -97,10 +96,7 @@ async function Content({ searchParams }: { searchParams: SearchParams }) {
   // En çok beğenilenler, altındaki Koleksiyonların gözdesi bölümünün kapaklarını da ister (T-168).
   const favorites =
     chart === "begenilen" ? rankChart(catalog.data.products, "secilen", category) : [];
-  // Ekip kartının kapağı, ekibin en çok ziyaret edilen ürünündendir.
-  const teamProducts =
-    chart === "ekipler" ? topTeams(catalog.data.products, category).map((team) => team.top) : [];
-  const covers = await chartCovers([...ranked, ...favorites, ...teamProducts]);
+  const covers = await chartCovers([...ranked, ...favorites]);
   const icons = await withLogoIcons(covers);
   return (
     <TopChartView
