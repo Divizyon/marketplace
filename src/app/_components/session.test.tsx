@@ -2,10 +2,10 @@
 import type { ReactNode } from "react";
 import { renderToReadableStream } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { UserMenu } from "@/features/auth/components/UserMenu";
 import { AddProductLink } from "./AddProductLink";
 import { SidebarNavForSession } from "./AppSidebar";
 import { SignedInOnly } from "./session";
+import { TopBar } from "./TopBar";
 
 const { getSessionUser, canViewProgramPanel, nav } = vi.hoisted(() => ({
   getSessionUser: vi.fn(),
@@ -76,12 +76,13 @@ describe("Oturuma bağlı parçalar (T-153)", () => {
 });
 
 describe("Üst çubuğun sağı ve Ürün ekle (T-204)", () => {
-  const account = async () => html(await UserMenu({ hasPublicProfile: async () => false }));
-
-  it("katılımcı: üst çubukta hesap düğmesi, Giriş yap yok", async () => {
+  it("katılımcı: Ürün ekle hesap düğmesinin solunda, Giriş yap yok", async () => {
     getSessionUser.mockResolvedValue({ id: "seed-katilimci", email: "ayse@example.com" });
-    const top = await account();
+    const top = await html(<TopBar />);
+    expect(top).toContain('href="/products/new"');
+    expect(top).toContain("Ürün ekle");
     expect(top).toContain("Ayşe");
+    expect(top.indexOf("Ürün ekle")).toBeLessThan(top.indexOf("Ayşe"));
     expect(top).toContain('aria-expanded="false"');
     expect(top).not.toContain("ayse@example.com");
     expect(top).not.toContain('href="/login"');
@@ -90,14 +91,16 @@ describe("Üst çubuğun sağı ve Ürün ekle (T-204)", () => {
   it("Program Ekibi: hesap düğmesi var, Ürün ekle çizilmez", async () => {
     getSessionUser.mockResolvedValue({ id: "seed-program", email: "program@example.com" });
     canViewProgramPanel.mockResolvedValue(true);
-    expect(await account()).toContain("Ayşe");
-    expect(await AddProductLink()).toBeNull();
+    const top = await html(<TopBar />);
+    expect(top).toContain("Ayşe");
+    expect(top).not.toContain("Ürün ekle");
   });
 
   it("ziyaretçi: Giriş yap çizilir, yetki sorgusu yapılmaz", async () => {
     getSessionUser.mockResolvedValue(null);
-    expect(await account()).toContain('href="/login"');
-    await AddProductLink();
+    const top = await html(<TopBar />);
+    expect(top).toContain('href="/login"');
+    expect(top).not.toContain("Ürün ekle");
     expect(canViewProgramPanel).not.toHaveBeenCalled();
   });
 });

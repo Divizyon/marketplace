@@ -57,7 +57,7 @@
 }
 
 .trigger_label {
-  max-width: 200px;
+  max-width: min(200px, 22cqi);
   overflow: hidden;
   font-weight: 600;
   text-overflow: ellipsis;
