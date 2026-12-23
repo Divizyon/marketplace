@@ -68,11 +68,13 @@
   white-space: nowrap;
 }
 .row_name {
+  font-family: var(--font-display);
   font-weight: 700;
 }
 .row_status {
   color: var(--color-text-muted);
   font-size: var(--text-small);
+  font-weight: 500;
 }
 .row_status[data-urgent] {
   color: var(--color-accent-text);
@@ -144,9 +146,6 @@
   .robot {
     width: 46px;
     height: 46px;
-  }
-  .title {
-    font-size: var(--text-h3);
   }
   .sentence {
     font-size: var(--text-small);

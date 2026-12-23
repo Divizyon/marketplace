@@ -61,7 +61,7 @@
   padding: var(--space-10) var(--space-8) var(--space-8);
 }
 .title {
-  font-size: var(--text-hero);
+  font-size: var(--text-h1);
   letter-spacing: -0.04em;
   line-height: 0.98;
   overflow-wrap: anywhere;
@@ -69,7 +69,7 @@
 }
 .count {
   font-size: var(--text-small);
-  font-weight: 700;
+  font-weight: 600;
   opacity: 0.88;
   font-variant-numeric: tabular-nums;
   animation: rise 640ms var(--ease) 260ms both;
@@ -157,6 +157,7 @@
 .found {
   color: var(--color-text-muted);
   font-size: var(--text-small);
+  font-weight: 500;
 }
 
 @media (max-width: 680px) {

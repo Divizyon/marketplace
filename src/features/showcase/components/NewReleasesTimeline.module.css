@@ -50,11 +50,13 @@
 }
 .month {
   font-size: var(--text-body);
+  font-weight: 700;
   line-height: 1.25;
 }
 .year {
   color: var(--color-text-muted);
   font-size: var(--text-small);
+  font-weight: 500;
 }
 
 /* Küçük kartlar: masaüstünde 3, ortada 2, mobilde 1 sütun. */
@@ -99,7 +101,7 @@
 .name {
   overflow: hidden;
   font-family: var(--font-display);
-  font-weight: 800;
+  font-weight: 700;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -107,6 +109,7 @@
   overflow: hidden;
   color: var(--color-text-muted);
   font-size: var(--text-small);
+  font-weight: 500;
   text-overflow: ellipsis;
   white-space: nowrap;
 }

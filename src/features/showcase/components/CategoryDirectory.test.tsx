@@ -47,7 +47,7 @@ describe("CategoryDirectory (T-145)", () => {
     expect(within(web).getAllByText("Web")).toHaveLength(1);
     expect(within(web).getByText("Web")).not.toHaveClass("visually_hidden");
     expect(within(web).getByText("2 ürün")).toBeVisible();
-    expect(screen.getByRole("link", { name: "Robotik Henüz ürün yok" })).toBeVisible();
+    expect(screen.getByRole("link", { name: "Robotik 0 ürün" })).toBeVisible();
   });
 
   it("yalnız web kartı çerçevelidir ve çerçeve bütün kartı sarar (T-184)", () => {

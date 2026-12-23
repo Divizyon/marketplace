@@ -54,7 +54,7 @@
   background: var(--color-fill);
   color: var(--color-text);
   font-size: var(--text-small);
-  font-weight: 700;
+  font-weight: 600;
   white-space: nowrap;
   scroll-snap-align: start;
   cursor: pointer;
@@ -124,7 +124,7 @@
   border-radius: var(--radius-full);
   background: var(--color-fill);
   font-size: var(--text-small);
-  font-weight: 700;
+  font-weight: 600;
   list-style: none;
   cursor: pointer;
   user-select: none;
@@ -151,6 +151,7 @@
   background: var(--color-accent);
   color: var(--color-on-primary);
   font-size: var(--text-caption);
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
@@ -191,7 +192,7 @@
 .legend {
   margin-bottom: var(--space-2);
   padding: 0;
-  font-weight: 800;
+  font-weight: 600;
 }
 
 .options {
@@ -214,7 +215,7 @@
   border-radius: var(--radius-full);
   background: var(--color-fill);
   font-size: var(--text-small);
-  font-weight: 700;
+  font-weight: 600;
   cursor: pointer;
 }
 .sort select:focus-visible {
@@ -230,9 +231,13 @@
 .status {
   color: var(--color-text-muted);
   font-size: var(--text-small);
+  font-weight: 500;
 }
 
 @media (max-width: 680px) {
+  .sort select {
+    font-size: var(--text-field);
+  }
   .toolbar {
     flex-direction: column;
     align-items: stretch;

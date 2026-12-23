@@ -59,7 +59,7 @@
 .trigger_label {
   max-width: 200px;
   overflow: hidden;
-  font-weight: 700;
+  font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -93,7 +93,7 @@
   padding: 0 var(--space-2);
   font-family: var(--font-display);
   font-size: var(--text-h3);
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: -0.02em;
   overflow-wrap: anywhere;
 }
@@ -102,6 +102,7 @@
   padding: 0 var(--space-2);
   color: var(--color-text-muted);
   font-size: var(--text-small);
+  font-weight: 500;
   overflow-wrap: anywhere;
 }
 
@@ -150,6 +151,7 @@
   margin-left: auto;
   color: var(--color-accent-text);
   font-size: var(--text-small);
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
 .link_note {
@@ -157,6 +159,7 @@
   padding: 0 var(--space-2) var(--space-2);
   color: var(--color-text-muted);
   font-size: var(--text-caption);
+  font-weight: 500;
 }
 
 .section {

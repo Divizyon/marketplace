@@ -76,13 +76,14 @@
   align-items: center;
   gap: var(--space-1);
   font-size: var(--text-small);
-  font-weight: 700;
+  font-weight: 500;
 }
 .stage[data-state="active"] .stage_label {
-  font-weight: 800;
+  font-weight: 600;
 }
 .stage_meta {
   font-size: var(--text-caption);
+  font-weight: 500;
   color: var(--color-text-muted);
 }
 
@@ -95,6 +96,7 @@
 }
 .side_meta {
   font-size: var(--text-small);
+  font-weight: 500;
   color: var(--color-text-muted);
 }
 
@@ -106,6 +108,7 @@
 }
 .section_title {
   font-size: var(--text-h3);
+  font-weight: 700;
   line-height: 1.25;
 }
 

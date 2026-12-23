@@ -29,7 +29,7 @@ ul{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16
 .card{display:block;height:100%;overflow:hidden;background:var(--card);border:1px solid var(--border);border-radius:18px}
 .media{display:flex;align-items:center;justify-content:center;width:100%;height:140px;object-fit:cover;background:var(--fill);color:#e1a041;font-size:48px;font-weight:800}
 .body{display:block;padding:16px}
-.name{display:block;font-size:18px;font-weight:800;line-height:1.25;overflow-wrap:anywhere}
+.name{display:block;font-size:20px;font-weight:700;line-height:1.25;overflow-wrap:anywhere}
 .summary{display:-webkit-box;margin-top:8px;overflow:hidden;color:var(--muted);font-size:13px;-webkit-box-orient:vertical;-webkit-line-clamp:2}
 .badge{display:inline-block;margin-bottom:8px;padding:2px 8px;background:var(--fill);border:1px solid var(--border);border-radius:9999px;font-size:12px;font-weight:600}
 .more{margin-top:16px;font-weight:600}
