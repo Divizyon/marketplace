@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { renderToReadableStream } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AddProductLink } from "./AddProductLink";
-import { SidebarNavForSession } from "./AppSidebar";
+import { AppSidebar, SidebarNavForSession } from "./AppSidebar";
 import { SignedInOnly } from "./session";
 import { TopBar } from "./TopBar";
 
@@ -78,8 +78,10 @@ describe("Oturuma bağlı parçalar (T-153)", () => {
 describe("Üst çubuğun sağı ve Ürün ekle (T-204)", () => {
   it("katılımcı: Ürün ekle hesap düğmesinin solunda, Giriş yap yok", async () => {
     getSessionUser.mockResolvedValue({ id: "seed-katilimci", email: "ayse@example.com" });
+    const sidebar = await html(<AppSidebar />);
+    expect(sidebar).not.toContain('href="/products/new"');
     const top = await html(<TopBar />);
-    expect(top).toContain('href="/products/new"');
+    expect(top.match(/href="\/products\/new"/g)).toHaveLength(1);
     expect(top).toContain("Ürün ekle");
     expect(top).toContain("Ayşe");
     expect(top.indexOf("Ürün ekle")).toBeLessThan(top.indexOf("Ayşe"));
