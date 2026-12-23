@@ -12,7 +12,7 @@ import styles from "./LikeButton.module.css";
 
 /**
  * Ürün sayfasındaki "Beğen" düğmesi (T-152). Kaydet'in solunda, aynı ikincil düğme; ikon başparmak
- * (kalp Kaydet'indir). Basılıyken "Beğendin", amber metin ve dolu ikon. Girişsizde düğme görünür ama
+ * (yer imi Kaydet'indir). Basılıyken "Beğendin", amber metin ve dolu ikon. Girişsizde düğme görünür ama
  * yazmaz: girişe, sonra bu ürün sayfasına döner (SaveButton kalıbı). Değişiklik iyimserdir: düğme
  * hemen döner, sunucu reddederse eski haline gelir ve hata kutusu çıkar. Başarıda sayfa yenilenir,
  * bilgi şeridindeki sayı güncellenir.

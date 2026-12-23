@@ -1,6 +1,6 @@
 "use client";
 
-import { Heart } from "lucide-react";
+import { Bookmark } from "lucide-react";
 import { motion } from "motion/react";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
@@ -48,13 +48,13 @@ export function SaveButton({ product, signedIn }: { product: PersonalProduct; si
     >
       <motion.span
         key={saved ? "on" : "off"}
-        className={styles.heart}
+        className={styles.icon}
         initial={reduce || !saved ? false : { scale: 0.6 }}
         animate={{ scale: 1 }}
         transition={{ type: "spring", bounce: 0.5, duration: 0.45 }}
         aria-hidden
       >
-        <Heart size={18} strokeWidth={2.2} fill={saved ? "currentColor" : "none"} />
+        <Bookmark size={18} strokeWidth={2.2} fill={saved ? "currentColor" : "none"} />
       </motion.span>
       {saved ? "Kaydedildi" : "Kaydet"}
     </button>

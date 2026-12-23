@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useSyncExternalStore, type CSSProperties } from "react";
+import { useEffect, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { AppIcon } from "@/shared/product-card/AppIcon";
 import { WheelStrip } from "@/shared/ui/WheelStrip";
+import { read_personal_icons } from "../personal-actions";
 import { usePersonalList, type PersonalList, type PersonalProduct } from "../personal-store";
 import styles from "./PersonalShelves.module.css";
 
@@ -12,10 +13,32 @@ const TITLES: Record<PersonalList, string> = {
   recent: "Son baktıkların",
 };
 
-function Item({ product }: { product: PersonalProduct }) {
+type Icons = Readonly<Record<string, string>>;
+
+/** Ürün ikonlarını sunucudan ister; gelene kadar ve okunamazsa satır baş harfiyle çizilir. */
+function usePersonalIcons(items: readonly PersonalProduct[]): Icons {
+  const [icons, setIcons] = useState<Icons>({});
+  const key = [...new Set(items.map(({ slug }) => slug))].join(",");
+  useEffect(() => {
+    if (!key) return;
+    let active = true;
+    read_personal_icons(key.split(",")).then(
+      (next) => {
+        if (active) setIcons(next);
+      },
+      () => undefined,
+    );
+    return () => {
+      active = false;
+    };
+  }, [key]);
+  return icons;
+}
+
+function Item({ product, icons }: { product: PersonalProduct; icons: Icons }) {
   return (
     <Link href={`/showcase/${product.slug}`} prefetch={false} className={styles.item}>
-      <AppIcon name={product.name} coverUrl={null} size="md" />
+      <AppIcon name={product.name} coverUrl={icons[product.slug] ?? null} size="md" />
       <span className={styles.text}>
         <span className={styles.name}>{product.name}</span>
         <span className={styles.meta}>{product.category || product.summary}</span>
@@ -24,7 +47,15 @@ function Item({ product }: { product: PersonalProduct }) {
   );
 }
 
-function Shelf({ list, items }: { list: PersonalList; items: readonly PersonalProduct[] }) {
+function Shelf({
+  list,
+  items,
+  icons,
+}: {
+  list: PersonalList;
+  items: readonly PersonalProduct[];
+  icons: Icons;
+}) {
   const id = `personal-${list}`;
   return (
     <section aria-labelledby={id} className={styles.shelf}>
@@ -34,7 +65,7 @@ function Shelf({ list, items }: { list: PersonalList; items: readonly PersonalPr
       <WheelStrip className={styles.strip}>
         {items.map((product, index) => (
           <li key={product.slug} style={{ "--i": Math.min(index, 6) } as CSSProperties}>
-            <Item product={product} />
+            <Item product={product} icons={icons} />
           </li>
         ))}
       </WheelStrip>
@@ -50,11 +81,12 @@ function Shelf({ list, items }: { list: PersonalList; items: readonly PersonalPr
 export function PersonalShelves() {
   const saved = usePersonalList("saved");
   const recent = usePersonalList("recent");
+  const icons = usePersonalIcons([...saved, ...recent]);
   if (saved.length === 0 && recent.length === 0) return null;
   return (
     <div className={`${styles.shelves} ${styles.personal}`}>
-      {saved.length > 0 ? <Shelf list="saved" items={saved} /> : null}
-      {recent.length > 0 ? <Shelf list="recent" items={recent} /> : null}
+      {saved.length > 0 ? <Shelf list="saved" items={saved} icons={icons} /> : null}
+      {recent.length > 0 ? <Shelf list="recent" items={recent} icons={icons} /> : null}
     </div>
   );
 }
@@ -67,6 +99,7 @@ const noop = () => () => {};
  */
 export function PersonalListView({ list }: { list: PersonalList }) {
   const items = usePersonalList(list);
+  const icons = usePersonalIcons(items);
   const ready = useSyncExternalStore(
     noop,
     () => true,
@@ -77,7 +110,7 @@ export function PersonalListView({ list }: { list: PersonalList }) {
     return (
       <p className={styles.empty}>
         {list === "saved"
-          ? "Henüz ürün kaydetmedin. Ürün sayfasındaki kalple buraya eklersin."
+          ? "Henüz ürün kaydetmedin. Ürün sayfasındaki “Kaydet” ile buraya eklersin."
           : "Henüz bir ürüne bakmadın. Açtığın ürünler burada görünür."}
       </p>
     );
@@ -86,7 +119,7 @@ export function PersonalListView({ list }: { list: PersonalList }) {
     <ul className={styles.grid}>
       {items.map((product, index) => (
         <li key={product.slug} style={{ "--i": Math.min(index, 10) } as CSSProperties}>
-          <Item product={product} />
+          <Item product={product} icons={icons} />
         </li>
       ))}
     </ul>

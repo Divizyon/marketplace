@@ -5,7 +5,7 @@ import { useSyncExternalStore } from "react";
 /**
  * Ziyaretçinin kendi tarayıcısında tuttuğu iki kısa liste: kaydettiği ürünler ve son baktığı
  * ürünler. Sunucuya gitmez, hesap gerektirmez. Kapak adresi saklanmaz (imzalı adresler süresi
- * dolunca kırılır); raf ürünü baş harf ikonuyla gösterir.
+ * dolunca kırılır); ikonlar liste açılınca sunucudan istenir (personal-actions).
  */
 export type PersonalProduct = { slug: string; name: string; summary: string; category: string };
 export type PersonalList = "saved" | "recent";
