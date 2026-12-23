@@ -24,6 +24,7 @@
 }
 .others h2 {
   font-size: var(--text-h3);
+  font-weight: 700;
 }
 .pills {
   display: flex;
@@ -39,7 +40,7 @@
   background: var(--color-fill);
   border-radius: var(--radius-full);
   color: var(--color-text);
-  font-weight: 700;
+  font-weight: 600;
   text-decoration: none;
   transition:
     background-color var(--duration-fast) var(--ease),

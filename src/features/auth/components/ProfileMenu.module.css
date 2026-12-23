@@ -7,7 +7,7 @@
   flex-direction: column;
   gap: var(--space-3);
 }
-/* Kenar çubuğunda tema düğmesinin yanında: daha küçük yazı. */
+/* Üst çubukta sağda. */
 .guest_link {
   font-size: var(--text-small);
 }
@@ -15,10 +15,9 @@
 .trigger {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
-  width: 100%;
-  min-height: 52px;
-  padding: var(--space-2);
+  gap: var(--space-2);
+  min-height: 44px;
+  padding: var(--space-1) var(--space-2);
   background: none;
   border: 0;
   border-radius: var(--radius-sm);
@@ -41,32 +40,26 @@
 }
 
 .avatar {
-  display: grid;
-  place-items: center;
   flex: none;
   width: 36px;
   height: 36px;
+  overflow: hidden;
   border-radius: var(--radius-full);
-  background: var(--color-accent);
-  color: var(--color-on-primary);
-  font-family: var(--font-display);
-  font-weight: 800;
 }
 
-.trigger_text {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  flex: 1;
-  line-height: 1.25;
-}
-.trigger_label {
-  font-weight: 700;
-}
-.trigger_email {
+/* Mobil sekme çubuğunda "Hesap" ikonunun yerine fotoğraf ya da robot (ikonla aynı 22px kutu payı). */
+.tab_avatar {
+  display: block;
+  width: 24px;
+  height: 24px;
   overflow: hidden;
-  color: var(--color-text-muted);
-  font-size: var(--text-caption);
+  border-radius: var(--radius-full);
+}
+
+.trigger_label {
+  max-width: 200px;
+  overflow: hidden;
+  font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -77,25 +70,39 @@
 
 .panel {
   position: absolute;
-  bottom: calc(100% + var(--space-2));
-  left: 0;
+  top: calc(100% + var(--space-2));
+  right: 0;
   z-index: 30;
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  width: 100%;
-  min-width: 232px;
+  width: 256px;
   padding: var(--space-3);
   background: var(--color-card);
   border-radius: var(--radius);
   box-shadow: var(--shadow-popover);
-  transform-origin: 50% 100%;
+  transform-origin: 100% 0;
+}
+
+.identity {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.identity_name {
+  padding: 0 var(--space-2);
+  font-family: var(--font-display);
+  font-size: var(--text-h3);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
 }
 
 .email {
   padding: 0 var(--space-2);
   color: var(--color-text-muted);
   font-size: var(--text-small);
+  font-weight: 500;
   overflow-wrap: anywhere;
 }
 
@@ -129,6 +136,31 @@
 .link:active {
   transform: scale(0.98);
 }
+/* Profil sayfası henüz yok (T-150): DESIGN.md · Düğme, devre dışı opaklık .5. */
+.link[aria-disabled="true"] {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+.link[aria-disabled="true"]:hover {
+  background: none;
+}
+.link[aria-disabled="true"]:active {
+  transform: none;
+}
+.link_tag {
+  margin-left: auto;
+  color: var(--color-accent-text);
+  font-size: var(--text-small);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.link_note {
+  margin: 0;
+  padding: 0 var(--space-2) var(--space-2);
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+  font-weight: 500;
+}
 
 .section {
   display: flex;
@@ -159,4 +191,11 @@
 }
 .sheet_note {
   color: var(--color-text-muted);
+}
+
+@media (min-width: 681px) {
+  /* Masaüstünde "İnceleme paneli" kenar çubuğundadır (PanelSwitchLink); menüde yalnız mobilde kalır. */
+  .review_link {
+    display: none;
+  }
 }

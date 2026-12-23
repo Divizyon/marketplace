@@ -1,0 +1,99 @@
+/* Profilin "Koleksiyonlar" sekmesi (T-194); afiş DESIGN.md · Koleksiyon afişi ile aynı. */
+.section {
+  composes: stack from "@/shared/ui/layout.module.css";
+}
+.section > h2 {
+  font-size: var(--text-h2);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-5) var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.poster {
+  position: relative;
+  display: block;
+  aspect-ratio: 3 / 4;
+  overflow: hidden;
+  border-radius: var(--radius);
+  background: var(--color-fill);
+  color: #fff;
+  text-decoration: none;
+  isolation: isolate;
+  transition: transform var(--duration-base) var(--ease);
+}
+.poster:active {
+  transform: scale(0.97);
+}
+.poster:focus-visible {
+  outline-offset: 4px;
+}
+.cover {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  font-family: var(--font-display);
+  font-size: 96px;
+  font-weight: 800;
+  line-height: 1;
+  transition: transform var(--duration-slow) var(--ease);
+}
+@media (hover: hover) and (pointer: fine) {
+  .poster:hover .cover {
+    transform: scale(1.05);
+  }
+}
+.shade {
+  position: absolute;
+  inset: 40% 0 0;
+  background: linear-gradient(to top, rgb(0 0 0 / 0.72), transparent);
+}
+.body {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-4);
+}
+.title {
+  font-size: var(--text-h3);
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+.count {
+  font-size: var(--text-caption);
+  font-weight: 600;
+  opacity: 0.85;
+}
+
+.own {
+  margin: var(--space-3) 0 0;
+  font-size: var(--text-small);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.own_label {
+  display: block;
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+  font-weight: 500;
+}
+
+@media (max-width: 680px) {
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--space-3);
+  }
+}

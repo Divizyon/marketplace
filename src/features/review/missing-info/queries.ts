@@ -10,18 +10,20 @@ import {
 import { fail, ok, type Result } from "@/shared/result";
 import { listPeriods } from "@/shared/periods/queries";
 import { listStartedSprints } from "@/shared/sprints/queries";
+import {
+  countMissingInfoFlags,
+  hasAssignableMissingInfo,
+} from "@/shared/product-rules/missing-info";
+import { loadMissingInfoProducts } from "@/shared/product-rules/missing-info.server";
 import { parseMissingInfoFilter } from "./schemas";
 import {
   canAssignMaturity,
   type MaturityOption,
-  type MissingInfoCounts,
   type MissingInfoListResult,
   type MissingInfoProductRow,
   type TeamOption,
 } from "./types";
 
-const PRODUCT_COLUMNS =
-  "id, name, slug, status, source, team_id, sprint_id, period_id, maturity, updated_at" as const;
 const TEAM_COLUMNS = "id, name, is_active" as const;
 const MATURITY_COLUMNS = "code, label, description" as const;
 
@@ -36,14 +38,14 @@ function toMaturity(value: string | null): Maturity | null {
 }
 
 /**
- * Program Ekibi eksik bilgi listesi (T-085):
- * Ekip (`team_id`), sprint (yalnız `source = 'sprint_case'` iken `sprint_id`) veya olgunluk
- * (`maturity`) bilgisi eksik silinmemiş ürünleri döndürür. Dönemi (`period_id`) boş ürünler de
- * listeye düşer (T-092 · AC-6.3.1-02); dönem tek ürün için inceleme sayfasından atanır.
- * Aktif ve pasif ekiplerin tamamı `is_active` bilgisiyle birlikte döner.
+ * Program Ekibi eksik bilgi listesi (T-085, T-172):
+ * Eksik türü, kapsam ve sayım ortak tanımdan gelir (`shared/product-rules/missing-info`); /stats kartı
+ * ve inceleme paneli sayaçları aynı sayıları gösterir. Ekip, sprint, dönem ve olgunluk "Ata" ile
+ * doldurulur; kategori, kapak ve açıklama eksikleri yalnız listelenir. Arama (`q`) varsa sayaçlar
+ * aramaya uyan ürünlerden hesaplanır. Aktif ve pasif ekiplerin tamamı `is_active` ile döner.
  */
 export async function listProductsWithMissingInfo(
-  rawFilter?: { field?: unknown } | null,
+  rawFilter?: { field?: unknown; q?: unknown } | null,
 ): Promise<Result<MissingInfoListResult>> {
   await requireProgramTeam();
 
@@ -52,14 +54,7 @@ export async function listProductsWithMissingInfo(
   const marketplace = supabase.schema("marketplace");
 
   const [productsRes, teamsRes, sprintsRes, maturityRes, periodsRes] = await Promise.all([
-    marketplace
-      .from("products")
-      .select(PRODUCT_COLUMNS)
-      .eq("is_deleted", false)
-      .or(
-        "team_id.is.null,period_id.is.null,maturity.is.null,and(source.eq.sprint_case,sprint_id.is.null)",
-      )
-      .order("updated_at", { ascending: false }),
+    filter.q ? loadMissingInfoProducts({ supabase, q: filter.q }) : loadMissingInfoProducts(),
     marketplace
       .from("teams")
       .select(TEAM_COLUMNS)
@@ -73,10 +68,7 @@ export async function listProductsWithMissingInfo(
     listPeriods(supabase),
   ]);
 
-  if (productsRes.error) {
-    console.error("[review/missing-info] products:", productsRes.error.message);
-    return fail(LOAD_ERROR);
-  }
+  if (!productsRes.ok) return fail(LOAD_ERROR);
 
   if (teamsRes.error) {
     console.error("[review/missing-info] teams:", teamsRes.error.message);
@@ -107,28 +99,9 @@ export async function listProductsWithMissingInfo(
     return [{ code, label: item.label, description: item.description }];
   });
 
-  const allMissingRows: MissingInfoProductRow[] = [];
-  const counts: MissingInfoCounts = { total: 0, team: 0, sprint: 0, period: 0, maturity: 0 };
-
-  for (const product of productsRes.data ?? []) {
-    const missing_team = product.team_id === null;
-    const missing_sprint = product.source === "sprint_case" && product.sprint_id === null;
-    const missing_period = product.period_id === null;
-    const missing_maturity = product.maturity === null;
-
-    if (!missing_team && !missing_sprint && !missing_period && !missing_maturity) continue;
-
-    counts.total += 1;
-    if (missing_team) counts.team += 1;
-    if (missing_sprint) counts.sprint += 1;
-    if (missing_period) counts.period += 1;
-    if (missing_maturity) counts.maturity += 1;
-
+  const allMissingRows: MissingInfoProductRow[] = productsRes.data.map((product) => {
     const team = product.team_id ? (teamsById.get(product.team_id) ?? null) : null;
-    const sprint_label =
-      product.sprint_id !== null ? (sprintLabelById.get(product.sprint_id) ?? null) : null;
-
-    allMissingRows.push({
+    return {
       id: product.id,
       name: product.name,
       slug: product.slug,
@@ -138,27 +111,30 @@ export async function listProductsWithMissingInfo(
       team_name: team?.name ?? null,
       team_is_active: team ? team.is_active : null,
       sprint_id: product.sprint_id,
-      sprint_label,
+      sprint_label:
+        product.sprint_id !== null ? (sprintLabelById.get(product.sprint_id) ?? null) : null,
       period_id: product.period_id,
       period_name:
         product.period_id !== null ? (periodNameById.get(product.period_id) ?? null) : null,
       maturity: toMaturity(product.maturity),
       updated_at: product.updated_at,
-      missing_team,
-      missing_sprint,
-      missing_period,
-      missing_maturity,
+      missing_team: product.missing.team,
+      missing_sprint: product.missing.sprint,
+      missing_period: product.missing.period,
+      missing_maturity: product.missing.maturity,
+      missing_category: product.missing.category,
+      missing_cover: product.missing.cover,
+      missing_description: product.missing.description,
+      can_assign: hasAssignableMissingInfo(product.missing),
       can_assign_maturity: canAssignMaturity(team),
-    });
-  }
-
-  const items = allMissingRows.filter((row) => {
-    if (filter.field === "team") return row.missing_team;
-    if (filter.field === "sprint") return row.missing_sprint;
-    if (filter.field === "period") return row.missing_period;
-    if (filter.field === "maturity") return row.missing_maturity;
-    return true;
+    };
   });
+
+  const counts = countMissingInfoFlags(productsRes.data.map((product) => product.missing));
+  const field = filter.field;
+  const items = field
+    ? allMissingRows.filter((_, index) => productsRes.data[index].missing[field])
+    : allMissingRows;
 
   return ok({
     items,

@@ -1,0 +1,18 @@
+/* Yönetim listesi arama kutusu (DESIGN.md · Yönetim ekranları): alan solda, düğmeler yanında. */
+.search {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3) var(--space-4);
+}
+
+.field {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+@media (max-width: 680px) {
+  .field {
+    flex-basis: 100%;
+  }
+}

@@ -22,6 +22,7 @@
 .title {
   margin: 0;
   font-size: var(--text-h3);
+  font-weight: 700;
 }
 
 /* Kart: solda QR, sağda bağlantı ve eylemler. */
@@ -62,7 +63,7 @@
   margin: 0;
   color: var(--color-text-muted);
   font-size: var(--text-small);
-  font-weight: 700;
+  font-weight: 600;
 }
 .link {
   margin: 0;

@@ -1,4 +1,4 @@
-/* İnceleme paneli düzeni: üstte bölüm çubuğu, altında sayfa içeriği (DESIGN.md · Yönetim ekranları). */
+/* İnceleme paneli düzeni: mobilde üstte bölüm şeridi, altında sayfa içeriği (DESIGN.md · Yönetim ekranları). */
 .panel {
   display: flex;
   flex-direction: column;

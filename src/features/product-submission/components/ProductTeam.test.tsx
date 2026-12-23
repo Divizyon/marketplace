@@ -60,6 +60,8 @@ describe("ProductTeam", () => {
     expect(within(owner).getByText("Ürün Sahibi")).toBeInTheDocument();
     const member = screen.getByRole("listitem", { name: "Can Demir" });
     expect(within(member).getByRole("combobox", { name: "Proje rolü" })).toHaveValue("role_b");
+    // T-197: kimliği bilinen üyede robot avatar.
+    expect(member.querySelector('svg[viewBox="0 0 100 100"]')).toBeInTheDocument();
   });
 
   it("aktif listede olmayan üye 'Ekip üyesi' olarak görünür", () => {

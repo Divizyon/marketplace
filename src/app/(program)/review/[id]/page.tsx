@@ -2,6 +2,10 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { cache, Suspense } from "react";
 import { set_product_past_period, set_product_period } from "@/features/review/actions";
+import { loadMoreReviewProductActivity } from "@/features/review/activity-actions";
+import { set_editors_pick } from "@/features/review/editors_pick/actions";
+import { EditorsPickForm } from "@/features/review/editors_pick/components/editors_pick_form";
+import { get_editors_pick } from "@/features/review/editors_pick/queries";
 import { PastPeriodForm } from "@/features/review/components/past_period_form";
 import { ReviewPreview } from "@/features/review/preview/components/ReviewPreview";
 import { ProductPeriodForm } from "@/features/review/product_period/components/product_period_form";
@@ -11,8 +15,11 @@ import { ResubmissionNotice } from "@/features/review/republish/components/Resub
 import { get_resubmission_info } from "@/features/review/republish/queries";
 import { isProgramTeam } from "@/lib/auth/permissions";
 import { createClient } from "@/lib/supabase/server";
+import { ProductChangeHistory } from "@/shared/activity-log/ProductChangeHistory";
+import { loadProductActivityLogPage } from "@/shared/activity-log/queries";
 import { LoadingBlock } from "@/shared/ui/LoadingBlock";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
+import ui from "@/shared/ui/layout.module.css";
 
 /** Önizleme indekslenmez; ürünü herkese açık yapmaz (AC-2.2.1-02). */
 const METADATA: Metadata = { title: "İnceleme önizlemesi", robots: { index: false } };
@@ -60,20 +67,30 @@ async function Content({ params }: Params) {
       : null;
 
   return (
-    <ReviewPreview
-      preview={preview}
-      notice={resubmission?.ok ? <ResubmissionNotice info={resubmission.data} /> : null}
-      settings={
-        <>
-          <Suspense fallback={<LoadingBlock label="Geçmiş dönem işareti yükleniyor…" />}>
-            <PastPeriod productId={preview.product.id} />
-          </Suspense>
-          <Suspense fallback={<LoadingBlock label="Dönem yükleniyor…" />}>
-            <ProductPeriod productId={preview.product.id} />
-          </Suspense>
-        </>
-      }
-    />
+    <div className={ui.stack_loose}>
+      <ReviewPreview
+        preview={preview}
+        notice={resubmission?.ok ? <ResubmissionNotice info={resubmission.data} /> : null}
+        settings={
+          <>
+            <Suspense fallback={<LoadingBlock label="Geçmiş dönem işareti yükleniyor…" />}>
+              <PastPeriod productId={preview.product.id} />
+            </Suspense>
+            <Suspense fallback={<LoadingBlock label="Dönem yükleniyor…" />}>
+              <ProductPeriod productId={preview.product.id} />
+            </Suspense>
+            {preview.product.status === "published" ? (
+              <Suspense fallback={<LoadingBlock label="Editörün seçimi yükleniyor…" />}>
+                <EditorsPick productId={preview.product.id} />
+              </Suspense>
+            ) : null}
+          </>
+        }
+      />
+      <Suspense fallback={<LoadingBlock label="İşlem geçmişi yükleniyor…" />}>
+        <ProductActivityHistory productId={preview.product.id} />
+      </Suspense>
+    </div>
   );
 }
 
@@ -111,6 +128,26 @@ async function ProductPeriod({ productId }: { productId: string }) {
       periodId={period_id}
       periods={periods}
       action={set_product_period.bind(null, productId, updated_at)}
+    />
+  );
+}
+
+/** Editörün seçimi (T-137): yalnız Yayında üründe; Program Ekibi ana sayfanın en üstüne alır. */
+async function EditorsPick({ productId }: { productId: string }) {
+  const result = await get_editors_pick(productId);
+  if (!result.ok) return <ErrorMessage message={result.error} />;
+  return <EditorsPickForm isPick={result.data} action={set_editors_pick.bind(null, productId)} />;
+}
+
+/** Ürün işlem geçmişi (CU-z8r3fed2vj): Program Ekibi tam geçmişi görür, sayfalama "Daha fazla" ile. */
+async function ProductActivityHistory({ productId }: { productId: string }) {
+  const result = await loadProductActivityLogPage(productId);
+  if (!result.ok) return <ErrorMessage message={result.error} />;
+
+  return (
+    <ProductChangeHistory
+      initial_page={result.data}
+      load_more={loadMoreReviewProductActivity.bind(null, productId)}
     />
   );
 }

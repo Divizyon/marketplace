@@ -80,3 +80,12 @@ describe("TeamTable (T-089)", () => {
     expect(screen.getAllByRole("button", { name: "Düzenle" })).toHaveLength(3);
   });
 });
+
+describe("TeamTable · sayfalama (CU-z8r3fee69f)", () => {
+  it("verilen tüm ekipleri çizer; sayfalama üst bileşendedir, Diğer düğmesi yoktur", () => {
+    const many = Array.from({ length: 5 }, (_, index) => ({ ...TEAMS[0]!, id: `t-${index}` }));
+    render(<TeamTable teams={many} periods={PERIODS} />);
+    expect(screen.getAllByRole("rowheader")).toHaveLength(5);
+    expect(screen.queryByRole("button", { name: /daha göster/ })).toBeNull();
+  });
+});

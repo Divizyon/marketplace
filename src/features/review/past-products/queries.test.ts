@@ -6,12 +6,17 @@ const listPeriods = vi.fn();
 const listPastPeriodProductIdsRpc = vi.fn();
 const teamsResult = vi.fn();
 const productsResult = vi.fn();
+const orFilter = vi.fn();
 
 function queryResult(table: string) {
   const result = table === "teams" ? teamsResult : productsResult;
   const query = {
     eq: () => query,
     neq: () => query,
+    or: (filter: string) => {
+      orFilter(filter);
+      return query;
+    },
     in: () => query,
     order: () => query,
     range: () => result(),
@@ -133,5 +138,33 @@ describe("geçmiş dönem listeleri bayrağı RPC'den okur (T-086 · QA TS-F6.1-
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.data.map((row) => [row.id, row.is_past_period])).toEqual([["p-past", true]]);
+  });
+});
+
+describe("geçmiş dönem listeleri · arama (CU-z8r3fee69f)", () => {
+  const PATTERN = 'name.imatch."[iIıİ]stanbul",slug.imatch."[iIıİ]stanbul"';
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    listPeriods.mockResolvedValue({ ok: true, data: [] });
+    teamsResult.mockResolvedValue({ data: [], error: null });
+    productsResult.mockResolvedValue({ data: [], error: null });
+    listPastPeriodProductIdsRpc.mockResolvedValue({ data: ["p-1"], error: null });
+  });
+
+  it("q yokken süzgeç eklenmez", async () => {
+    await listPastProductDrafts();
+    await listManagedProducts();
+    expect(orFilter).not.toHaveBeenCalled();
+  });
+
+  it("taslaklarda ad ve slug sunucuda aranır", async () => {
+    await listPastProductDrafts("İstanbul");
+    expect(orFilter).toHaveBeenCalledExactlyOnceWith(PATTERN);
+  });
+
+  it("yönettiğim ürünlerde ad ve slug sunucuda aranır", async () => {
+    await listManagedProducts("ıstanbul");
+    expect(orFilter).toHaveBeenCalledExactlyOnceWith(PATTERN);
   });
 });

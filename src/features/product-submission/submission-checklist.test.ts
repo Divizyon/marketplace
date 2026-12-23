@@ -336,3 +336,97 @@ describe("toChecklistFields ve checklistElementId", () => {
     expect(checklistElementId("name")).toBe("name");
   });
 });
+
+describe("birime göre kontrol listesi (T-157)", () => {
+  const VIDEO = { url: "https://vimeo.com/123456" };
+  const NO_LINKS = { links: [] as ChecklistInput["links"] };
+  const ids = (items: ChecklistItem[]) => items.map((i) => i.id);
+
+  it("Yazılım: platform zorunlu, video bağlantının yerine geçmez", () => {
+    const items = build({ ...NO_LINKS, unit: "yazilim", video: VIDEO });
+    expect(ids(items)).toContain("platforms");
+    expect(item(items, "links")).toMatchObject({
+      state: "missing",
+      label: "Çalışan demo ya da mağaza bağlantısı",
+      message: CHECKLIST_MESSAGES.linkMissing,
+    });
+    const noPlatform = build({ unit: "yazilim", fields: { ...COMPLETE.fields, platforms: null } });
+    expect(item(noPlatform, "platforms").state).toBe("missing");
+  });
+
+  it.each(["yeni_medya", "animasyon"])(
+    "%s: platform listede yok, geçerli video bağlantı maddesini karşılar",
+    (unit) => {
+      const items = build({
+        ...NO_LINKS,
+        unit,
+        video: VIDEO,
+        fields: { ...COMPLETE.fields, platforms: null },
+      });
+      expect(ids(items)).not.toContain("platforms");
+      expect(item(items, "links")).toMatchObject({
+        state: "done",
+        label: "Çalışan demo, mağaza bağlantısı ya da tanıtım videosu",
+      });
+      expect(isSubmittable(items)).toBe(true);
+    },
+  );
+
+  it.each(["yeni_medya", "animasyon"])(
+    "%s: bağlantı ve video yoksa mesaj videoyu da anar",
+    (unit) => {
+      expect(item(build({ ...NO_LINKS, unit }), "links")).toMatchObject({
+        state: "missing",
+        message: CHECKLIST_MESSAGES.linkOrVideoMissing,
+      });
+    },
+  );
+
+  it("geçersiz biçimdeki video sayılmaz", () => {
+    const items = build({
+      ...NO_LINKS,
+      unit: "animasyon",
+      video: { url: "https://www.dailymotion.com/video/x7tgad0" },
+    });
+    expect(item(items, "links").state).toBe("missing");
+  });
+
+  it("sunucuda ulaşılamayan video hatalıdır; çalışan bağlantı yine yeter", () => {
+    const failed = { ...VIDEO, check_status: "failed" as const };
+    expect(item(build({ ...NO_LINKS, unit: "yeni_medya", video: failed }), "links")).toMatchObject({
+      state: "invalid",
+      message: CHECKLIST_MESSAGES.videoFailed,
+    });
+    expect(item(build({ unit: "yeni_medya", video: failed }), "links").state).toBe("done");
+  });
+
+  it("demo/mağaza bağlantısı varsa karar onundur: çalışmayan bağlantıyı video karşılamaz (DB product_video_only_link)", () => {
+    const failedDemo = {
+      links: [{ link_type: "live_demo" as const, check_status: "failed" as const }],
+    };
+    expect(item(build({ ...failedDemo, unit: "animasyon", video: VIDEO }), "links")).toMatchObject({
+      state: "invalid",
+      message: CHECKLIST_MESSAGES.linkFailed,
+    });
+    const pendingDemo = { links: [{ link_type: "live_demo" as const, check_status: null }] };
+    expect(item(build({ ...pendingDemo, unit: "animasyon", video: VIDEO }), "links").state).toBe(
+      "pending",
+    );
+  });
+
+  it("birimsiz kategori Yazılım sayılır (eski davranış)", () => {
+    const items = build({ ...NO_LINKS, unit: null, video: VIDEO });
+    expect(ids(items)).toContain("platforms");
+    expect(item(items, "links").state).toBe("missing");
+  });
+
+  it("kategori değişip birim değişince liste yeni birime göre hesaplanır", () => {
+    const base = { ...NO_LINKS, video: VIDEO, fields: { ...COMPLETE.fields, platforms: null } };
+    const animation = build({ ...base, unit: "animasyon" });
+    expect(isSubmittable(animation)).toBe(true);
+    const software = build({ ...base, unit: "yazilim" });
+    expect(item(software, "platforms").state).toBe("missing");
+    expect(item(software, "links").state).toBe("missing");
+    expect(isSubmittable(software)).toBe(false);
+  });
+});

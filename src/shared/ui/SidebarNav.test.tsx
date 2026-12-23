@@ -124,4 +124,111 @@ describe("SidebarNav", () => {
     fireEvent.pointerEnter(vitrin.closest("li")!, { pointerType: "touch" });
     expect(vitrin).not.toHaveAttribute("data-hovered");
   });
+
+  it("Keşfet'te Vitrin'den hemen sonra tek Trendler satırı, en sonda Listeler durur (T-200)", () => {
+    render(<SidebarNav signedIn />);
+
+    expect(screen.getAllByRole("link").map((link) => link.textContent)).toEqual([
+      "Vitrin",
+      "Trendler",
+      "Kategoriler",
+      "Koleksiyonlar",
+      "İstatistikler",
+      "Listeler",
+      "Kaydettiklerin",
+      "Son baktıkların",
+    ]);
+    expect(screen.getByRole("link", { name: "Trendler" })).toHaveAttribute("href", "/top");
+    expect(screen.getByRole("link", { name: "Listeler" })).toHaveAttribute("href", "/lists");
+  });
+
+  it.each([
+    ["", "Trendler"],
+    ["chart=bakilan", "Trendler"],
+    ["chart=begenilen&category=web", "Trendler"],
+    ["chart=yeni", "Vitrin"],
+    ["chart=guncel", "Vitrin"],
+  ])("/top?%s açıkken yalnız %s seçilidir (T-200)", (query, label) => {
+    usePathname.mockReturnValue("/top");
+    useSearchParams.mockReturnValue(new URLSearchParams(query));
+    render(<SidebarNav />);
+
+    const current = screen.getAllByRole("link").filter((l) => l.hasAttribute("aria-current"));
+    expect(current.map((link) => link.textContent)).toEqual([label]);
+  });
+
+  describe("kişisel listeler (T-153)", () => {
+    const labels = () => screen.getAllByRole("link").map((link) => link.textContent);
+
+    it("varsayılan (girişsiz): Kaydettiklerin ve Son baktıkların çizilmez", () => {
+      render(<SidebarNav />);
+
+      expect(screen.queryByRole("link", { name: "Kaydettiklerin" })).toBeNull();
+      expect(screen.queryByRole("link", { name: "Son baktıkların" })).toBeNull();
+    });
+
+    it("girişli: kayıt sayısına bakmadan ikisi de listelerin sonunda, bu sırayla durur", () => {
+      render(<SidebarNav signedIn />);
+
+      expect(labels().slice(-2)).toEqual(["Kaydettiklerin", "Son baktıkların"]);
+    });
+
+    it("Listelerin başlığı yalnız girişte ve Kaydettiklerin'in önünde çizilir", () => {
+      const { rerender } = render(<SidebarNav />);
+      expect(screen.queryByText("Listelerin")).toBeNull();
+
+      rerender(<SidebarNav signedIn />);
+      expect(screen.getByText("Listelerin").nextElementSibling).toContainElement(
+        screen.getByRole("link", { name: "Kaydettiklerin" }),
+      );
+    });
+
+    it("seçili satır süzülmüş listeye göre bulunur", () => {
+      usePathname.mockReturnValue("/recent");
+      render(<SidebarNav signedIn />);
+
+      expect(screen.getByRole("link", { name: "Son baktıkların" })).toHaveAttribute(
+        "aria-current",
+        "page",
+      );
+    });
+  });
+
+  describe("daraltılmış kenar çubuğu (T-158)", () => {
+    afterEach(() => {
+      delete document.documentElement.dataset.sidebar;
+    });
+
+    it("açık halde linklere title eklemez, etiket görünürdür", () => {
+      render(<SidebarNav collapsed={false} />);
+
+      const collections = screen.getByRole("link", { name: "Koleksiyonlar" });
+      expect(collections).not.toHaveAttribute("title");
+      expect(screen.getByText("Koleksiyonlar")).toBeVisible();
+    });
+
+    it("kapalı halde etiket gizlenir, her linkte title ve aria-label bulunur, etkin vurgu korunur", () => {
+      render(<SidebarNav collapsed />);
+
+      const collections = screen.getByRole("link", { name: "Koleksiyonlar" });
+      const categories = screen.getByRole("link", { name: "Kategoriler" });
+
+      expect(collections).toHaveAttribute("title", "Koleksiyonlar");
+      expect(collections).toHaveAttribute("aria-label", "Koleksiyonlar");
+      expect(collections).toHaveAttribute("aria-current", "page");
+      expect(categories).toHaveAttribute("title", "Kategoriler");
+      expect(categories).toHaveAttribute("aria-label", "Kategoriler");
+      expect(screen.getByText("Koleksiyonlar")).not.toBeVisible();
+      expect(screen.getByText("Kategoriler")).not.toBeVisible();
+    });
+
+    it("prop verilmediğinde html[data-sidebar='collapsed'] durumunu okur", () => {
+      document.documentElement.dataset.sidebar = "collapsed";
+      render(<SidebarNav />);
+
+      const vitrin = screen.getByRole("link", { name: "Vitrin" });
+      expect(vitrin).toHaveAttribute("title", "Vitrin");
+      expect(screen.getByText("Vitrin")).not.toBeVisible();
+    });
+  });
 });

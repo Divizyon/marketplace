@@ -31,8 +31,29 @@ const AFTER_SIGN_IN_PATH = "/products";
 
 export function safeRedirectPath(value: unknown): string {
   if (typeof value !== "string") return AFTER_SIGN_IN_PATH;
-  if (!value.startsWith("/") || value.startsWith("//") || value.startsWith("/\\")) {
+  if (!value.startsWith("/") || value.startsWith("//")) return AFTER_SIGN_IN_PATH;
+  // Tarayıcı tab ve satır sonlarını URL'den siler ("/\t/x" → "//x"); "\" da "/" sayılır. Boşluk ve
+  // kontrol karakterleri hiç kabul edilmez.
+  if (/[\\\s]/.test(value) || [...value].some((c) => c.charCodeAt(0) < 32 || c === "\x7f")) {
     return AFTER_SIGN_IN_PATH;
   }
-  return value;
+  // Giriş sayfasının kendisine dönmek döngü olur.
+  if (/^\/login(?:[/?#]|$)/.test(value)) return AFTER_SIGN_IN_PATH;
+  return keepOnlyValidAfterAction(value);
+}
+
+/**
+ * `?sonra=kaydet|begen` girişten dönünce ürün sayfasının bekleyen işlemidir (T-162). Yalnız
+ * `/showcase/<slug>` yolunda ve tek, bilinen değerle geçer; aksi halde `sonra` silinir, yol kalır.
+ */
+function keepOnlyValidAfterAction(value: string): string {
+  const url = new URL(value, "http://local");
+  if (!url.searchParams.has("sonra")) return value;
+  const only_sonra = [...url.searchParams.keys()].every((k) => k === "sonra");
+  const actions = url.searchParams.getAll("sonra");
+  const valid_path = /^\/showcase\/[^/]+$/.test(url.pathname);
+  if (valid_path && only_sonra && actions.length === 1 && /^(kaydet|begen)$/.test(actions[0]!))
+    return value;
+  url.searchParams.delete("sonra");
+  return url.pathname + url.search + url.hash;
 }

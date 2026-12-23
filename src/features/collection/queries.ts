@@ -6,6 +6,7 @@ import { signStorageKeys } from "@/shared/product-images/signed-urls";
 import { MATURITY_LABELS, type Maturity } from "@/shared/product-status";
 import { fail, ok, type Result } from "@/shared/result";
 import { listStartedSprints } from "@/shared/sprints/queries";
+import { read_collection_area } from "./area";
 import { read_color_theme } from "./color-theme";
 import { sign_collection_covers } from "./cover-upload";
 import type { PositionedProduct } from "./ordering";
@@ -70,7 +71,7 @@ export async function get_collection(id: string): Promise<Result<CollectionDetai
     .schema("marketplace")
     .from("collections")
     .select(
-      "id, slug, title, description, story_markdown, color_theme, kind, status, sprint_id, period_id, starts_on, ends_on, is_featured, allow_embed, cover_path, first_published_at, updated_at",
+      "id, slug, title, description, story_markdown, color_theme, area, kind, status, sprint_id, period_id, starts_on, ends_on, is_featured, allow_embed, cover_path, first_published_at, updated_at",
     )
     .eq("id", id)
     .maybeSingle();
@@ -86,7 +87,13 @@ export async function get_collection(id: string): Promise<Result<CollectionDetai
         url: (await sign_collection_covers(supabase, [cover_path])).get(cover_path) ?? null,
       }
     : null;
-  return ok({ ...rest, ...codes, color_theme: read_color_theme(data.color_theme), cover });
+  return ok({
+    ...rest,
+    ...codes,
+    color_theme: read_color_theme(data.color_theme),
+    area: read_collection_area(data.area),
+    cover,
+  });
 }
 
 /** Aynı başlık uyarısı için bütün koleksiyonların başlıkları (AC-8.1.1-04). */
@@ -480,12 +487,15 @@ async function read_covers(
     const { data, error } = await supabase
       .schema("marketplace")
       .from("public_product_images")
-      .select("product_id, storage_key")
-      .eq("kind", "cover")
+      .select("product_id, storage_key, kind")
+      .in("kind", ["cover", "logo"])
       .in("product_id", ids.slice(start, start + IN_CHUNK));
     if (error) console.error("[collection] public_product_images:", error.code, error.message);
+    // Listede yalnız ikon var: logo varsa logo, yoksa kapak (T-156).
     for (const row of data ?? []) {
-      if (row.product_id && row.storage_key) keys.set(row.product_id, row.storage_key);
+      if (!row.product_id || !row.storage_key) continue;
+      if (row.kind === "logo" || !keys.has(row.product_id))
+        keys.set(row.product_id, row.storage_key);
     }
   }
   const urls = await signStorageKeys(supabase, [...keys.values()]);

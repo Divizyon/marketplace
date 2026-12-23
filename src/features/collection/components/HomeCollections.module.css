@@ -1,4 +1,4 @@
-/* Vitrin üstü: solda karusel, sağda öne çıkan koleksiyonun dikey kartı (DESIGN.md · Vitrin). */
+/* Vitrin üstü: solda karusel, sağda alan koleksiyonlarının ya da öne çıkan koleksiyonun dikey kartı (DESIGN.md · Vitrin). */
 .top {
   --hero-h: 460px;
   display: grid;
@@ -21,12 +21,22 @@
   background: var(--color-card);
   box-shadow: var(--shadow-card);
   color: var(--color-text);
-  animation: story-in 700ms var(--ease) 90ms both;
+  animation: story-in 520ms var(--ease) 70ms both;
 }
 @keyframes story-in {
   from {
     opacity: 0;
-    transform: translateY(18px) scale(0.985);
+    transform: translateY(24px) scale(0.985);
+  }
+}
+@keyframes story-fade {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .story {
+    animation: story-fade 150ms both;
   }
 }
 
@@ -81,11 +91,11 @@
   background: var(--color-accent);
   color: #000;
   font-size: var(--text-caption);
-  font-weight: 800;
+  font-weight: 600;
 }
 
 .hero_title {
-  font-size: clamp(26px, 2.6vw, 34px);
+  font-size: var(--text-h2);
   letter-spacing: -0.035em;
   line-height: 1;
   overflow-wrap: anywhere;
@@ -106,7 +116,7 @@
   align-items: center;
   gap: var(--space-1);
   margin-top: var(--space-2);
-  font-weight: 800;
+  font-weight: 600;
   transition: gap var(--duration-base) var(--ease);
 }
 
@@ -146,7 +156,7 @@
 .product_name {
   overflow: hidden;
   font-family: var(--font-display);
-  font-weight: 800;
+  font-weight: 700;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -154,8 +164,153 @@
   overflow: hidden;
   color: var(--color-text-muted);
   font-size: var(--text-small);
+  font-weight: 500;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/*
+ * Alan koleksiyonları (T-137): hikâye kartı yatay kayan şeride döner (DESIGN.md · Hikâye kartı).
+ * Her slayt kendi renk temasını taşır; geçiş vitrin karuseliyle aynı yumuşak kaymadır.
+ */
+.rotator {
+  position: relative;
+  isolation: isolate;
+}
+.rotator_track {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+.rotator_track::-webkit-scrollbar {
+  display: none;
+}
+.rotator_slide {
+  display: flex;
+  flex: 0 0 100%;
+  flex-direction: column;
+  min-width: 0;
+  background: var(--color-card);
+  color: var(--color-text);
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+}
+.rotator_dots {
+  position: absolute;
+  z-index: 1;
+  right: var(--space-4);
+  bottom: var(--space-4);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+  border-radius: var(--radius-full);
+  background: rgb(0 0 0 / 0.3);
+  backdrop-filter: blur(12px);
+}
+.rotator_dot {
+  position: relative;
+  width: 8px;
+  height: 8px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: rgb(255 255 255 / 0.6);
+  cursor: pointer;
+  transition:
+    transform var(--duration-base) var(--ease),
+    background-color var(--duration-base) var(--ease);
+}
+.rotator_dot[data-shown] {
+  background: var(--color-accent);
+  transform: scale(1.5);
+}
+/* Görünen nokta küçük, dokunma alanı 44px. */
+.rotator_dot::before {
+  position: absolute;
+  inset: -18px -6px;
+  content: "";
+}
+@media (hover: hover) and (pointer: fine) {
+  .rotator_dot:not([data-shown]):hover {
+    background: rgb(255 255 255 / 0.9);
+  }
+}
+
+/*
+ * Raf yığını (DESIGN.md · Raf yığını): her raf üst çubuğun altında sabitlenir, sıradaki raf üstüne
+ * kayarken küçülüp solar. İlerleme, rafın ardındaki sabitlenmeyen işaretten (`data-shelf-mark`)
+ * ölçülür; yapışkan öğe kendi ilerlemesini doğru veremez. Mobilde, kısa pencerede, azaltılmış
+ * harekette ve desteklemeyen tarayıcıda raflar alt alta kalır.
+ */
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-10);
+  min-width: 0;
+}
+.stack:empty {
+  display: none;
+}
+@supports (animation-timeline: view()) and (timeline-scope: --shelf) {
+  @media (min-width: 681px) and (min-height: 640px) and (prefers-reduced-motion: no-preference) {
+    .stack {
+      --stack-top: 96px;
+      display: block;
+    }
+    .stack [data-shelf-group],
+    .stack [data-shelf-item] {
+      display: contents;
+    }
+    .stack [data-shelf-item] {
+      timeline-scope: --shelf;
+    }
+    .stack [data-shelf-mark] {
+      display: block;
+      height: 1px;
+      margin-top: -1px;
+      view-timeline: --shelf block;
+      view-timeline-inset: var(--stack-top) 0;
+    }
+    .stack [data-shelf] {
+      position: sticky;
+      top: var(--stack-top);
+      margin: 0 calc(-1 * var(--space-5)) var(--space-6);
+      padding: var(--space-5);
+      border-radius: var(--radius-lg);
+      background: var(--color-bg);
+      /* İkinci katman raflar arası boşluğu örter; alttaki raf aradan görünmez. */
+      box-shadow:
+        0 0 0 1px var(--color-hairline),
+        0 var(--space-6) 0 var(--color-bg);
+      transform-origin: 50% 0;
+    }
+    .stack [data-shelf-item] > [data-shelf] {
+      animation: shelf-under linear both;
+      animation-timeline: --shelf;
+      animation-range: cover calc(100% - 280px) cover 100%;
+    }
+    /* Klavyeyle örtülmüş rafa dönülürse raf öne çıkar, odak görünür kalır. */
+    .stack [data-shelf]:has(:focus-visible) {
+      z-index: 1;
+      animation: none;
+    }
+  }
+}
+@keyframes shelf-under {
+  60% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.92);
+    pointer-events: none;
+  }
 }
 
 /* Koleksiyon rafı. */
@@ -206,6 +361,118 @@
 .strip > li {
   scroll-snap-align: start;
   min-width: 0;
+}
+/* Rafta kart dar: uzun koleksiyon adı üç satırda kesilmesin. */
+.strip h3 {
+  -webkit-line-clamp: 4;
+}
+
+/* Koleksiyon yelpazesi (T-141, T-199): ilk beş afiş tek bir çemberin üstünde durur; gerisi "Tümünü gör"dedir.
+   Yarıçap, komşu kartların alt köşeleri arasında kart genişliğinin %9'u kalacak biçimde açıdan
+   hesaplanır; kartlar yukarı doğru açıldığı için hiçbir genişlikte birbirini örtmez. Üzerine gelinen
+   ya da odaklanan afiş kendi ekseninde kalkar; liste öğesi yerinde kaldığı için imleç altındaki kart
+   kaçmaz. Dokunmatikte, raf 900px'ten darsa (başlıklar sıkışır) ve azaltılmış harekette düz raf
+   kalır (container yalnız fareli ekranda kurulur). */
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .shelf {
+    container: collection-shelf / inline-size;
+  }
+}
+@container collection-shelf (min-width: 900px) {
+  .strip {
+    /* Uç kart kalkarken de rafın içinde kalır; taşarsa WheelStrip tekerleği tutar, sayfa kaymaz. */
+    --fan-w: min(200px, 16.5cqw);
+    --fan-r: calc(var(--fan-w) * 0.545 / tan(3deg));
+    /* Ortadaki kartın sırası; beşten az kartta da yay ortalanır. */
+    --fan-mid: 3;
+    position: relative;
+    display: block;
+    /* Kart boyu + uç kartların yay payı + üzerine gelince kalkma payı. */
+    height: calc(var(--fan-w) * (4 / 3 + 0.34) + 40px);
+    padding: 0;
+    overflow: visible;
+  }
+  /* Yelpaze kaymaz: rafın "devamı var" soluklaşması (WheelStrip) uç kartları silmesin. */
+  .strip[data-end] {
+    mask-image: none;
+  }
+  .strip:not(:has(> li:nth-child(5))) {
+    --fan-mid: 2.5;
+  }
+  .strip:not(:has(> li:nth-child(4))) {
+    --fan-mid: 2;
+  }
+  .strip:not(:has(> li:nth-child(3))) {
+    --fan-mid: 1.5;
+  }
+  .strip:not(:has(> li:nth-child(2))) {
+    --fan-mid: 1;
+  }
+  .strip > li {
+    position: absolute;
+    bottom: calc(var(--fan-w) * 0.34 + var(--space-2));
+    left: 50%;
+    width: var(--fan-w);
+    margin-left: calc(var(--fan-w) / -2);
+    transform-origin: 50% calc(100% + var(--fan-r));
+    rotate: calc((var(--fan-i) - var(--fan-mid)) * 6deg);
+  }
+  .strip > li:nth-child(1) {
+    --fan-i: 1;
+  }
+  .strip > li:nth-child(2) {
+    --fan-i: 2;
+  }
+  .strip > li:nth-child(3) {
+    --fan-i: 3;
+  }
+  .strip > li:nth-child(4) {
+    --fan-i: 4;
+  }
+  .strip > li:nth-child(5) {
+    --fan-i: 5;
+  }
+  .strip > li:nth-child(n + 6) {
+    display: none;
+  }
+  .strip > li > a {
+    box-shadow: var(--shadow-card);
+  }
+  /* Kalkınca derinleşen gölge: ayrı katmanda yalnız opaklık değişir. */
+  .strip > li::before {
+    position: absolute;
+    inset: 0;
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-lift);
+    opacity: 0;
+    content: "";
+  }
+  .strip > li > a,
+  .strip > li::before {
+    transition:
+      transform var(--duration-base) var(--ease),
+      translate var(--duration-slow) var(--ease),
+      scale var(--duration-slow) var(--ease),
+      opacity var(--duration-slow) var(--ease);
+  }
+  .strip > li:hover > a,
+  .strip > li:hover::before,
+  .strip > li:focus-within > a,
+  .strip > li:focus-within::before {
+    translate: 0 -18px;
+    scale: 1.04;
+  }
+  .strip > li:hover::before,
+  .strip > li:focus-within::before {
+    opacity: 1;
+  }
+}
+
+/* Dar yelpazede kart ~155px'e iner; ad bir boy küçülür. */
+@container collection-shelf (min-width: 900px) and (max-width: 1040px) {
+  .strip h3 {
+    font-size: var(--text-body);
+  }
 }
 
 @media (max-width: 960px) {

@@ -1,7 +1,13 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { SELECTION_HINT_MESSAGES, SELECTION_NOT_FOUND, type CopySelectionState } from "../types";
+import {
+  COPY_TITLE_AUTO_HELP,
+  SELECTION_DUPLICATE_TITLE,
+  SELECTION_HINT_MESSAGES,
+  SELECTION_NOT_FOUND,
+  type CopySelectionState,
+} from "../types";
 import { PAST_EVENT_DATE_WARNING } from "../warnings";
 import { SelectionCopyDialog } from "./SelectionCopyDialog";
 
@@ -94,8 +100,41 @@ describe("SelectionCopyDialog (T-070)", () => {
       id: COPY_ID,
       source_id: SOURCE_ID,
       title: "Bahar Demo Günü",
+      title_auto: "0",
       event_date: "2027-04-10",
     });
+  });
+
+  it("öneri değiştirilmezse benzersiz adı veritabanının seçeceği bildirilir ve işaret gönderilir (T-170)", async () => {
+    const { user, title, date, submit } = await open();
+    expect(screen.getByText(COPY_TITLE_AUTO_HELP)).toBeInTheDocument();
+
+    await user.type(date(), "2027-04-10");
+    await user.click(submit());
+    await waitFor(() => expect(copySelection).toHaveBeenCalledTimes(1));
+    expect(copySelection.mock.calls[0][1].get("title_auto")).toBe("1");
+
+    await user.type(title(), "!");
+    expect(screen.queryByText(COPY_TITLE_AUTO_HELP)).not.toBeInTheDocument();
+  });
+
+  it("kopyanın kopyasında Kopya eki atılır, kökten '(Kopya)' önerilir (T-170)", async () => {
+    const { title } = await open({ title: "Demo Günü seçkisi (Kopya 2)" });
+    expect(title()).toHaveValue("Demo Günü seçkisi (Kopya)");
+  });
+
+  it("elle yazılan başlık çakışırsa sunucunun hatası alanın altında gösterilir (T-170 · AC-4.1.1-03)", async () => {
+    copySelection.mockResolvedValue({
+      values: { title: "Bahar Demo Günü", event_date: "2027-04-10" },
+      fieldErrors: { title: SELECTION_DUPLICATE_TITLE },
+    });
+    const { user, title, date, submit } = await open();
+    await user.clear(title());
+    await user.type(title(), "Bahar Demo Günü");
+    await user.type(date(), "2027-04-10");
+    await user.click(submit());
+
+    expect(await screen.findByText(SELECTION_DUPLICATE_TITLE)).toBeInTheDocument();
   });
 
   it("yayında olmayan ürün sayısı formda önceden bildirilir; hepsi yayındaysa bildirim yok (AC-4.1.7-02 · TS-F4.1-037)", async () => {

@@ -1,8 +1,11 @@
 import "server-only";
+import { cache } from "react";
+import { canViewProgramPanel } from "@/lib/auth/permissions";
 import { requireUser } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { fail, ok, type Result } from "@/shared/result";
 import { listStartedSprints } from "@/shared/sprints/queries";
+import { searchFilter } from "@/shared/ui/list-search";
 import {
   buildReviewQueue,
   formatOwnerName,
@@ -11,6 +14,7 @@ import {
   type PendingRevisionRow,
   type RevisionProductRow,
 } from "./queue";
+import type { WaitingItem } from "./queue-summary";
 import type { ReviewQueueData, ReviewQueueFilter, ReviewQueueSourceOption } from "./queue-types";
 
 /**
@@ -32,6 +36,8 @@ const OWNER_USER_COLUMNS = "id, name, surname" as const;
 const SOURCE_COLUMNS = "code, label" as const;
 
 type ServerSupabase = Awaited<ReturnType<typeof createClient>>;
+
+const SEARCH_COLUMNS = { text: ["name"], ascii: ["slug"] } as const;
 
 async function fetchSourceOptions(supabase: ServerSupabase): Promise<ReviewQueueSourceOption[]> {
   const { data, error } = await supabase
@@ -133,6 +139,7 @@ export async function listReviewQueue(
 ): Promise<Result<ReviewQueueData>> {
   const supabase = await createClient();
 
+  const search = filter.q ? searchFilter(filter.q, SEARCH_COLUMNS) : null;
   const includePendingProducts = filter.status !== "revision";
   const includeRevisions = filter.status !== "pending_review";
 
@@ -141,13 +148,18 @@ export async function listReviewQueue(
       fetchSourceOptions(supabase),
       listStartedSprints(supabase),
       includePendingProducts
-        ? supabase
-            .schema("marketplace")
-            .from("products")
-            .select(PENDING_PRODUCT_COLUMNS)
-            .eq("status", "pending_review")
-            .eq("is_deleted", false)
-            .order("submitted_at", { ascending: true, nullsFirst: false })
+        ? (() => {
+            const query = supabase
+              .schema("marketplace")
+              .from("products")
+              .select(PENDING_PRODUCT_COLUMNS)
+              .eq("status", "pending_review")
+              .eq("is_deleted", false);
+            return (search ? query.or(search) : query).order("submitted_at", {
+              ascending: true,
+              nullsFirst: false,
+            });
+          })()
         : Promise.resolve({ data: [] as PendingProductRow[], error: null }),
       includeRevisions
         ? supabase
@@ -180,12 +192,13 @@ export async function listReviewQueue(
   let revisionProducts: RevisionProductRow[] = [];
 
   if (revisionProductIds.length > 0) {
-    const { data, error } = await supabase
+    const revisionQuery = supabase
       .schema("marketplace")
       .from("products")
       .select(REVISION_PRODUCT_COLUMNS)
       .in("id", revisionProductIds)
       .eq("is_deleted", false);
+    const { data, error } = await (search ? revisionQuery.or(search) : revisionQuery);
 
     if (error) {
       console.error("[review] listReviewQueue (revision products):", error.message);
@@ -227,3 +240,38 @@ export async function listReviewQueue(
     filter: appliedFilter,
   });
 }
+
+const WAITING_REVISION_COLUMNS =
+  `${PENDING_REVISION_COLUMNS}, products(${REVISION_PRODUCT_COLUMNS})` as const;
+
+/**
+ * Bekleyen işlerin hafif okuması (T-198): karşılama kartı ve Hesap sekmesi. Program Ekibi değilse
+ * `null`. Filtre seçenekleri, sahipler ve görseller okunmaz; satırları `/review` ile aynı
+ * `buildReviewQueue` eler ve sıralar, sayı bu yüzden paneldeki toplamla aynıdır. Her sayfada
+ * çalışır; aynı istekte tek sonuç paylaşılır (`cache`).
+ */
+export const read_waiting_queue = cache(async (): Promise<Result<WaitingItem[]> | null> => {
+  if (!(await canViewProgramPanel())) return null;
+  const db = (await createClient()).schema("marketplace");
+  const [products, revisions] = await Promise.all([
+    db
+      .from("products")
+      .select(PENDING_PRODUCT_COLUMNS)
+      .eq("status", "pending_review")
+      .eq("is_deleted", false),
+    db.from("product_revisions").select(WAITING_REVISION_COLUMNS).eq("status", "pending"),
+  ]);
+  const error = products.error ?? revisions.error;
+  if (error || !products.data || !revisions.data) {
+    console.error("[review] read_waiting_queue:", error?.message);
+    return fail("İnceleme kuyruğu şu an yüklenemiyor.");
+  }
+  const { items } = buildReviewQueue({
+    pendingProducts: products.data,
+    pendingRevisions: revisions.data,
+    revisionProducts: revisions.data.flatMap((revision) => revision.products ?? []),
+    ownersByProductId: new Map(),
+    sourceLabelsByCode: new Map(),
+  });
+  return ok(items.map(({ productId, name, submittedAt }) => ({ productId, name, submittedAt })));
+});

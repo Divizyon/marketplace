@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
 import { render, screen, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
 import type { ProfileProductCard, PublicProfilePage } from "../public-profile";
-import { NO_FILTERED_PRODUCTS_TEXT, NO_PRODUCTS_TEXT, PublicProfile } from "./PublicProfile";
+import { NO_PRODUCTS_TEXT } from "./ProfileProducts";
+import { PublicProfile } from "./PublicProfile";
 
 // Sentetik veri.
 function card(id: string, overrides: Partial<ProfileProductCard> = {}): ProfileProductCard {
@@ -32,7 +34,6 @@ const PAGE: PublicProfilePage = {
     headline: "Ön yüz geliştirici",
     bio: "Kısa tanıtım metni.",
     show_periods: true,
-    show_badges: true,
     show_collaborators: true,
     show_timeline: true,
     accepts_contact_requests: false,
@@ -43,9 +44,8 @@ const PAGE: PublicProfilePage = {
   periods: [{ id: "p1", name: "2026 Bahar", starts_on: "2026-02-01", ends_on: "2026-06-30" }],
   timeline: null,
   photo_url: null,
-  badges: [],
-  active_badge: null,
-  filtered: null,
+  unit: "animasyon",
+  collections: [],
   collaborators: [],
 };
 
@@ -62,6 +62,7 @@ const TIMELINE_PAGE: PublicProfilePage = {
           name: "Ürün a",
           role_label: "Frontend",
           archived: false,
+          icon_url: null,
           first_published_at: "2026-03-01T09:00:00Z",
           maturity_steps: [],
           role_changes: [],
@@ -72,38 +73,49 @@ const TIMELINE_PAGE: PublicProfilePage = {
 };
 
 describe("PublicProfile (T-111 · AC-7.1.1)", () => {
-  it("ad, başlık, kısa tanıtım ve dönemleri gösterir", () => {
+  it("ad, bilgi satırı ve Hakkında kartı (tanıtım, birim, dönem)", () => {
     render(<PublicProfile page={PAGE} />);
     expect(screen.getByRole("heading", { level: 1, name: "Ayşe Yılmaz" })).toBeInTheDocument();
-    expect(screen.getByText("Ön yüz geliştirici")).toBeInTheDocument();
-    expect(screen.getByText("Kısa tanıtım metni.")).toBeInTheDocument();
-    const periods = screen.getByRole("region", { name: "Dönemler" });
-    expect(within(periods).getByText("2026 Bahar")).toBeInTheDocument();
-  });
-
-  it("öne çıkanlar bento ızgarasında, sırasıyla ve ürün sayısını taşıyarak (AC-7.1.1-04)", () => {
-    render(<PublicProfile page={{ ...PAGE, featured: [card("f"), card("g"), card("h")] }} />);
-    const featured = screen.getByRole("region", { name: "Öne çıkan" });
-    const list = within(featured).getByRole("list");
-    expect(list).toHaveAttribute("data-count", "3");
     expect(
-      within(list)
-        .getAllByRole("link")
-        .map((a) => a.getAttribute("aria-label")),
-    ).toEqual(["Ürün f ürününü incele", "Ürün g ürününü incele", "Ürün h ürününü incele"]);
-    const products = screen.getByRole("region", { name: "Ürünler" });
-    expect(within(products).getByRole("list")).not.toHaveAttribute("data-count");
+      screen.getByText("Ön yüz geliştirici · Animasyon birimi · 2026 Bahar dönemi"),
+    ).toBeInTheDocument();
+    const about = screen.getByRole("region", { name: "Hakkında" });
+    expect(about).toHaveTextContent("Kısa tanıtım metni.");
+    expect(within(about).getByText("Animasyon")).toBeInTheDocument();
+    expect(within(about).getByText("2026 Bahar")).toBeInTheDocument();
   });
 
-  it("öne çıkanlar ayrı bölümde; arşivlenen ürün sonda 'Arşiv' rozetiyle, rolüyle", () => {
+  it("tanıtım, birim ve dönem yoksa Hakkında kartı çizilmez", () => {
+    render(
+      <PublicProfile
+        page={{ ...PAGE, unit: null, periods: [], profile: { ...PAGE.profile, bio: null } }}
+      />,
+    );
+    expect(screen.queryByRole("region", { name: "Hakkında" })).not.toBeInTheDocument();
+  });
+
+  it("sayılar: ürün, koleksiyon, dönem; dönemlerini gizleyende dönem sayısı yok", () => {
+    const { unmount } = render(<PublicProfile page={PAGE} />);
+    const counts = () =>
+      within(screen.getByRole("list", { name: "Sayılarla" }))
+        .getAllByRole("listitem")
+        .map((li) => li.textContent);
+    expect(counts()).toEqual(["3 ürün", "0 koleksiyon", "1 dönem"]);
+    unmount();
+    render(
+      <PublicProfile
+        page={{ ...PAGE, periods: [], profile: { ...PAGE.profile, show_periods: false } }}
+      />,
+    );
+    expect(counts()).toEqual(["3 ürün", "0 koleksiyon"]);
+  });
+
+  it("öne çıkanlar ayrı bölümde; arşivlenen ürün sonda 'Arşiv' rozetiyle, rolüyle (AC-7.1.1-04)", () => {
     render(<PublicProfile page={PAGE} />);
     const featured = screen.getByRole("region", { name: "Öne çıkan" });
-    expect(within(featured).getByRole("link", { name: "Ürün f ürününü incele" })).toHaveAttribute(
-      "href",
-      "/showcase/urun-f",
-    );
+    expect(within(featured).getByRole("link")).toHaveAttribute("href", "/showcase/urun-f");
 
-    const products = screen.getByRole("region", { name: "Ürünler" });
+    const products = screen.getByRole("region", { name: "Diğer ürünler" });
     const items = within(products).getAllByRole("listitem");
     expect(items.map((li) => within(li).getByRole("heading").textContent)).toEqual([
       "Ürün a",
@@ -114,12 +126,17 @@ describe("PublicProfile (T-111 · AC-7.1.1)", () => {
     expect(within(items[0]).queryByText("Arşiv")).not.toBeInTheDocument();
   });
 
-  it("ürünü yoksa boş durum metni; dönem ve öne çıkan bölümü çizilmez", () => {
+  it("öne çıkan yoksa tek liste 'Ürünler' başlığıyla", () => {
+    render(<PublicProfile page={{ ...PAGE, featured: [] }} />);
+    expect(screen.getByRole("region", { name: "Ürünler" })).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Öne çıkan" })).not.toBeInTheDocument();
+  });
+
+  it("ürünü yoksa boş durum metni; öne çıkan bölümü çizilmez", () => {
     render(
       <PublicProfile page={{ ...PAGE, featured: [], products: [], archived: [], periods: [] }} />,
     );
     expect(screen.getByText(NO_PRODUCTS_TEXT)).toBeInTheDocument();
-    expect(screen.queryByRole("region", { name: "Dönemler" })).not.toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Öne çıkan" })).not.toBeInTheDocument();
   });
 
@@ -128,7 +145,7 @@ describe("PublicProfile (T-111 · AC-7.1.1)", () => {
     expect(container.textContent).not.toMatch(/@|\+90|e-posta|telefon/i);
   });
 
-  it("fotoğraf varsa başlıkta fotoğraf, yoksa baş harfler", () => {
+  it("fotoğraf varsa başlıkta fotoğraf, yoksa robot", () => {
     const { unmount } = render(
       <PublicProfile page={{ ...PAGE, photo_url: "https://example.invalid/u1.jpg" }} />,
     );
@@ -137,118 +154,96 @@ describe("PublicProfile (T-111 · AC-7.1.1)", () => {
       "https://example.invalid/u1.jpg",
     );
     unmount();
-    render(<PublicProfile page={PAGE} />);
+    const { container } = render(<PublicProfile page={PAGE} />);
     expect(screen.queryByTestId("profile-photo")).not.toBeInTheDocument();
-    expect(screen.getByText("AY")).toBeInTheDocument();
+    expect(container.querySelector("header svg")).toBeInTheDocument();
   });
 });
 
-describe("PublicProfile · rozetler ve birlikte çalıştıkları (T-113 · AC-7.1.3)", () => {
-  const FRONTEND = { kind: "role", code: "frontend", label: "Frontend", product_count: 2 } as const;
-  const BADGE_PAGE: PublicProfilePage = {
+describe("PublicProfile · işlemler (T-194)", () => {
+  const OPEN_PAGE: PublicProfilePage = {
     ...PAGE,
-    badges: [FRONTEND],
-    collaborators: [
+    profile: { ...PAGE.profile, accepts_contact_requests: true },
+  };
+
+  it("ziyaretçi Paylaş ve iletişim düğmesini görür; form düğmeyle açılır", async () => {
+    render(<PublicProfile page={OPEN_PAGE} contact_action={vi.fn()} />);
+    expect(screen.getByRole("button", { name: "Paylaş" })).toBeInTheDocument();
+    expect(screen.queryByLabelText("Mesajın")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "İletişim isteği gönder" }));
+    const dialog = screen.getByRole("dialog", { name: "İletişime geç" });
+    expect(within(dialog).getByLabelText("Mesajın")).toBeInTheDocument();
+  });
+
+  it("iletişim isteği kapalıysa düğme yok", () => {
+    render(<PublicProfile page={PAGE} contact_action={vi.fn()} />);
+    expect(screen.queryByRole("button", { name: "İletişim isteği gönder" })).toBeNull();
+  });
+
+  it("profil sahibi iletişim yerine Profili düzenle görür", () => {
+    render(<PublicProfile page={OPEN_PAGE} is_owner contact_action={vi.fn()} />);
+    expect(screen.getByRole("link", { name: "Profili düzenle" })).toHaveAttribute(
+      "href",
+      "/profile/settings",
+    );
+    expect(screen.queryByRole("button", { name: "İletişim isteği gönder" })).toBeNull();
+  });
+});
+
+describe("PublicProfile · sekmeler (T-112, T-194)", () => {
+  const PROFILE_HREF = "/participants/00000000-0000-4000-8000-000000000001";
+  const COLLECTION_PAGE: PublicProfilePage = {
+    ...TIMELINE_PAGE,
+    collections: [
       {
-        user_id: "00000000-0000-4000-8000-000000000002",
-        name: "Deniz",
-        surname: "Ak",
-        photo_url: null,
-        shared_product_count: 2,
+        id: "c1",
+        slug: "kisa-metraj",
+        title: "Kısa Metraj",
+        cover_url: null,
+        product_count: 8,
+        product_names: ["Ürün a", "Ürün f"],
       },
     ],
   };
 
-  it("rozet ve kişi yoksa iki bölüm de başlığıyla birlikte çizilmez", () => {
-    render(<PublicProfile page={PAGE} />);
-    expect(screen.queryByRole("region", { name: "Yetkinlikler" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("region", { name: "Birlikte çalıştıkları" })).not.toBeInTheDocument();
+  it("yalnız Ürünler varsa sekme çubuğu yok; öteki sekmelerin adresi Ürünler'i açar", () => {
+    const { rerender } = render(<PublicProfile page={PAGE} tab="journey" />);
+    expect(screen.queryByRole("navigation", { name: "Profil bölümleri" })).toBeNull();
+    expect(screen.getByRole("region", { name: "Diğer ürünler" })).toBeInTheDocument();
+    rerender(<PublicProfile page={PAGE} tab="collections" />);
+    expect(screen.getByRole("region", { name: "Diğer ürünler" })).toBeInTheDocument();
   });
 
-  it("bölüm sırası: dönemler, öne çıkan, yetkinlikler, ürünler, birlikte çalıştıkları", () => {
-    render(<PublicProfile page={BADGE_PAGE} />);
-    expect(screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual([
-      "Dönemler",
-      "Öne çıkan",
-      "Yetkinlikler",
-      "Ürünler",
-      "Birlikte çalıştıkları",
+  it("sekmeler sırasıyla, adresleriyle; koleksiyonu olmayanda Koleksiyonlar yok", () => {
+    const { rerender } = render(<PublicProfile page={COLLECTION_PAGE} />);
+    const tabs = () =>
+      within(screen.getByRole("navigation", { name: "Profil bölümleri" }))
+        .getAllByRole("link")
+        .map((a) => [a.textContent, a.getAttribute("href")]);
+    expect(tabs()).toEqual([
+      ["Ürünler", PROFILE_HREF],
+      ["Koleksiyonlar", `${PROFILE_HREF}?tab=collections`],
+      ["Yolculuk", `${PROFILE_HREF}?tab=journey`],
     ]);
+    expect(screen.getByRole("link", { name: "Ürünler" })).toHaveAttribute("aria-current", "page");
+    rerender(<PublicProfile page={TIMELINE_PAGE} />);
+    expect(tabs().map(([label]) => label)).toEqual(["Ürünler", "Yolculuk"]);
   });
 
-  it("filtre yokken özet boş, temizleme bağlantısı yok", () => {
-    render(<PublicProfile page={BADGE_PAGE} />);
-    const section = screen.getByRole("region", { name: "Ürünler" });
-    expect(section.querySelector('[aria-live="polite"]')).toBeEmptyDOMElement();
-    expect(within(section).queryByRole("link", { name: "Filtreyi temizle" })).toBeNull();
+  it("Koleksiyonlar sekmesi afişi, ürün sayısını ve kişinin ürünlerini gösterir", () => {
+    render(<PublicProfile page={COLLECTION_PAGE} tab="collections" />);
+    const section = screen.getByRole("region", { name: "Ürünlerinin yer aldığı koleksiyonlar" });
+    const link = within(section).getByRole("link");
+    expect(link).toHaveAttribute("href", "/collections/kisa-metraj");
+    expect(link).toHaveTextContent("8 ürün");
+    expect(within(section).getByText("Ürün a, Ürün f", { exact: false })).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Diğer ürünler" })).not.toBeInTheDocument();
   });
 
-  it("filtre etkinken başlık 'Ürünler' kalır; özet canlı bölgede, temizleme bağlantısı yanında", () => {
-    render(
-      <PublicProfile
-        page={{ ...BADGE_PAGE, active_badge: FRONTEND, filtered: [card("f"), card("a")] }}
-      />,
-    );
-    // Üstteki bölümler yerinde kalır (sayfa kaymaz).
-    expect(screen.getByRole("region", { name: "Öne çıkan" })).toBeInTheDocument();
-    const section = screen.getByRole("region", { name: "Ürünler" });
-    expect(section.querySelector('[aria-live="polite"]')).toHaveTextContent("Frontend · 2 ürün");
-    expect(
-      within(section)
-        .getAllByRole("heading", { level: 3 })
-        .map((h) => h.textContent),
-    ).toEqual(["Ürün f", "Ürün a"]);
-    expect(within(section).getByRole("link", { name: "Filtreyi temizle" })).toHaveAttribute(
-      "href",
-      "/participants/00000000-0000-4000-8000-000000000001",
-    );
-    // Kişiler filtreden etkilenmez.
-    expect(screen.getByRole("region", { name: "Birlikte çalıştıkları" })).toBeInTheDocument();
-  });
-
-  it("filtreye uyan ürün yoksa boş durum metni ve yanında tek 'Filtreyi temizle'", () => {
-    render(<PublicProfile page={{ ...BADGE_PAGE, active_badge: FRONTEND, filtered: [] }} />);
-    const section = screen.getByRole("region", { name: "Ürünler" });
-    expect(within(section).getByText(NO_FILTERED_PRODUCTS_TEXT)).toBeInTheDocument();
-    expect(section.querySelector('[aria-live="polite"]')).toHaveTextContent("Frontend · 0 ürün");
-    expect(within(section).getAllByRole("link", { name: "Filtreyi temizle" })).toHaveLength(1);
-  });
-
-  it("bütün ürünleri öne çıkandaysa filtre yokken boş 'Ürünler' başlığı çizilmez", () => {
-    render(<PublicProfile page={{ ...BADGE_PAGE, products: [], archived: [] }} />);
-    expect(screen.queryByRole("region", { name: "Ürünler" })).not.toBeInTheDocument();
-  });
-});
-
-describe("PublicProfile · sekmeler (T-112)", () => {
-  it("show_timeline kapalıysa (timeline null) sekme çubuğu yok, ?tab=journey de profili açar", () => {
-    render(<PublicProfile page={PAGE} tab="journey" />);
-    expect(screen.queryByRole("navigation", { name: "Profil bölümleri" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "Yolculuk" })).not.toBeInTheDocument();
-    expect(screen.getByRole("region", { name: "Ürünler" })).toBeInTheDocument();
-  });
-
-  it("varsayılan sekme Profil; Yolculuk bağlantısı ?tab=journey adresine gider", () => {
-    render(<PublicProfile page={TIMELINE_PAGE} />);
-    const nav = screen.getByRole("navigation", { name: "Profil bölümleri" });
-    expect(within(nav).getByRole("link", { name: "Profil" })).toHaveAttribute(
-      "aria-current",
-      "page",
-    );
-    expect(within(nav).getByRole("link", { name: "Yolculuk" })).toHaveAttribute(
-      "href",
-      "/participants/00000000-0000-4000-8000-000000000001?tab=journey",
-    );
-    expect(screen.getByRole("region", { name: "Ürünler" })).toBeInTheDocument();
-    expect(screen.queryByRole("region", { name: "Yolculuk" })).not.toBeInTheDocument();
-  });
-
-  it("Yolculuk sekmesinde çizelge görünür, profil bölümleri görünmez", () => {
+  it("Yolculuk sekmesinde çizelge görünür, ürün listesi görünmez", () => {
     render(<PublicProfile page={TIMELINE_PAGE} tab="journey" />);
-    expect(screen.getByRole("link", { name: "Yolculuk" })).toHaveAttribute("aria-current", "page");
     expect(screen.getByRole("region", { name: "Yolculuk" })).toBeInTheDocument();
-    expect(screen.queryByRole("region", { name: "Ürünler" })).not.toBeInTheDocument();
-    // Ad ve başlık iki sekmede de görünür.
+    expect(screen.queryByRole("region", { name: "Diğer ürünler" })).not.toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 1, name: "Ayşe Yılmaz" })).toBeInTheDocument();
   });
 });

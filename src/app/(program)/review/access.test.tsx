@@ -26,7 +26,7 @@ const PRODUCT_ID = "00000000-0000-4000-8000-000000000001";
 const reviewPages = [
   ["inceleme kuyruğu", () => <ReviewQueuePage searchParams={Promise.resolve({})} />],
   ["inceleme önizlemesi", () => <ReviewPreviewPage params={Promise.resolve({ id: PRODUCT_ID })} />],
-  ["yayındaki ürünler", () => <PublishedProductsPage />],
+  ["yayındaki ürünler", () => <PublishedProductsPage searchParams={Promise.resolve({})} />],
   ["eksik bilgiler", () => <MissingInfoPage searchParams={Promise.resolve({})} />],
 ] as const;
 

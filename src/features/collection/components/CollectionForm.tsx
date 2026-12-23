@@ -16,6 +16,7 @@ import { WarningIcon } from "@/shared/ui/icons";
 import { Notice } from "@/shared/ui/Notice";
 import form from "@/shared/ui/form.module.css";
 import { check_same_title, create_collection, update_collection } from "../actions";
+import { COLLECTION_AREAS, COLLECTION_AREA_LABELS } from "../area";
 import { COLLECTION_COLOR_THEMES, COLOR_THEME_LABELS } from "../color-theme";
 import { COLLECTION_COVER_RULE, WITH_COVER_FIELD } from "../cover-rules";
 import { is_network_error } from "../network";
@@ -51,6 +52,7 @@ const EMPTY_VALUES: CollectionFormValues = {
   description: "",
   story_markdown: "",
   color_theme: "",
+  area: "",
   kind: "",
   sprint_id: "",
   period_id: "",
@@ -60,6 +62,7 @@ const FIELD_ORDER: readonly CollectionField[] = [
   "description",
   "story_markdown",
   "color_theme",
+  "area",
   "kind",
   "sprint_id",
   "period_id",
@@ -148,7 +151,8 @@ export function CollectionForm(props: Props) {
   const [cover, set_cover] = useState<CoverDraft | null>(null);
   const [cover_error, set_cover_error] = useState<string | null>(null);
   const [cover_progress, set_cover_progress] = useState<number | null>(null);
-  const [leaving, set_leaving] = useState(false);
+  const [destination, set_destination] = useState<string | null>(null);
+  const leaving = destination !== null;
   const [seen_state, setSeenState] = useState(state);
 
   // Yeni kayıt sonucu: kayıtlı değerler ilerler (render sırasında, bir kez).
@@ -185,10 +189,15 @@ export function CollectionForm(props: Props) {
     });
     void handle.promise.then((result) => {
       const separator = created.href.includes("?") ? "&" : "?";
-      set_leaving(true);
-      navigate(result.ok ? created.href : `${created.href}${separator}${COVER_FAILED_PARAM}=1`);
+      set_destination(
+        result.ok ? created.href : `${created.href}${separator}${COVER_FAILED_PARAM}=1`,
+      );
     });
   }, [created, send_cover, navigate, cover]);
+  // Koruma kalktıktan sonra gidilir: aynı anda gidilirse beforeunload uyarısı gezinmeyi bekletir.
+  useEffect(() => {
+    if (destination && navigate) navigate(destination);
+  }, [destination, navigate]);
   const uploading = cover_progress !== null || (created !== undefined && cover !== null);
   // Koruma kalktıktan sonra yenilenir; uyarı penceresi çıkmaz.
   useEffect(() => {
@@ -323,6 +332,32 @@ export function CollectionForm(props: Props) {
           görünür.
         </p>
         <FieldError id="color-theme-error" message={errors.color_theme} />
+      </fieldset>
+
+      <fieldset
+        className={form.field}
+        role="radiogroup"
+        aria-invalid={errors.area ? true : undefined}
+        aria-describedby={errors.area ? "area-error" : "area-help"}
+      >
+        <legend>Alan</legend>
+        {(["", ...COLLECTION_AREAS] as const).map((area) => (
+          <label key={area} className={form.check}>
+            <input
+              type="radio"
+              name="area"
+              value={area}
+              checked={values.area === area}
+              onChange={() => update("area", area)}
+            />
+            {COLLECTION_AREA_LABELS[area]}
+          </label>
+        ))}
+        <p id="area-help" className={form.help}>
+          Alan seçersen koleksiyon yayındayken vitrinin üst satırında, Editörün seçtiklerinin
+          yanındaki kartta o alanın koleksiyonu olarak sırayla gösterilir.
+        </p>
+        <FieldError id="area-error" message={errors.area} />
       </fieldset>
 
       {editing ? null : (

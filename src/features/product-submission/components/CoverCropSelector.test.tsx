@@ -14,9 +14,9 @@ describe("CoverCropSelector", () => {
 });
 
 describe("maxZoomFor", () => {
-  it("alan 1280 px genişliğin altına inmeyecek kadar yakınlaştırmaya izin verir", () => {
-    expect(maxZoomFor({ width: 2560, height: 1440 })).toBe(2);
-    expect(maxZoomFor({ width: 2560, height: 720 })).toBe(1); // yükseklik sınırlıyor
+  it("alan 1500 px genişliğin altına inmeyecek kadar yakınlaştırmaya izin verir", () => {
+    expect(maxZoomFor({ width: 3000, height: 1000 })).toBe(2);
+    expect(maxZoomFor({ width: 3000, height: 500 })).toBe(1); // yükseklik sınırlıyor
     expect(maxZoomFor({ width: 1000, height: 1000 })).toBe(1); // zaten küçük
   });
 });

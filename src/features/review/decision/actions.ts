@@ -11,12 +11,20 @@ import {
 import { requireUser } from "@/lib/auth/session";
 import { optionalServerEnv } from "@/lib/env";
 import { createClient } from "@/lib/supabase/server";
+import { expireShowcaseProducts } from "@/shared/cache/tags";
 import { checkLink } from "@/shared/link-check/link-check";
-import { CHECKED_LINK_TYPES, type CheckedLinkType } from "@/shared/link-check/types";
+import { CHECKED_LINK_TYPES } from "@/shared/link-check/types";
+import { parseVideoUrl } from "@/shared/product-rules/links";
+import { acceptsVideoAsLink } from "@/shared/units/units";
 import { notify_decision, type DecisionEvent } from "./notify";
 import { is_usable_approval_proof_key } from "@/shared/proof/proof";
-import { build_approval_proof } from "./proof";
-import { get_publish_candidate, get_revision_candidate, type CandidateLink } from "./queries";
+import { build_approval_proof, type ApprovalProofLinkType, VIDEO_PROOF_LINK_TYPE } from "./proof";
+import {
+  get_publish_candidate,
+  get_revision_candidate,
+  type CandidateLink,
+  type CandidateVideo,
+} from "./queries";
 import {
   call_approve_product_revision,
   call_publish_product,
@@ -34,7 +42,8 @@ import { DECISION_FIELDS, DECISION_MESSAGES as M, type DecisionState } from "./t
  *  3) imza anahtarı yoksa onay kapalı: RPC çağrılmaz
  *  4) aday DB'den okunur; durum `pending_review` ve sürüm formdakiyle AYNI METİN olmalı
  *  5) Canlı Demo / App Store / Play Store bağlantıları bu istekte yeniden kontrol edilir (B-15);
- *     hiçbiri geçmezse RPC çağrılmaz. Kayıtlı eski sonuç ve gönderim kanıtı kullanılmaz
+ *     hiç bağlantı yoksa Yeni Medya ve Animasyon'da tanıtım videosu kontrol edilir (T-157);
+ *     geçen yoksa RPC çağrılmaz. Kayıtlı eski sonuç ve gönderim kanıtı kullanılmaz
  *  6) ilk geçen bağlantı imzalanır, `publish_product` yalnız bu çağrıya eklenen başlıkla çağrılır
  *  7) yeni sürüm dönerse bildirim yanıttan sonra (`after`) tetiklenir
  */
@@ -63,7 +72,7 @@ export async function publish_product(
   }
   if (await isProductMember(input.data.id)) return own_team(input.data.id);
 
-  const verified = await find_verified_link(product.links);
+  const verified = await find_verified_link(product.links, product.video);
   if (!verified) return { error: M.noWorkingLink };
 
   const proof = build_approval_proof(
@@ -131,7 +140,7 @@ export async function approve_product_revision(
   if (await isProductMember(revision.product_id)) return own_team(revision.product_id);
 
   // TODO(T-008/T-009): bağlantılar revizyona girince revizyonun önerdiği son bağlantı kontrol edilir.
-  const verified = await find_verified_link(revision.links);
+  const verified = await find_verified_link(revision.links, revision.video);
   if (!verified) return { error: M.noWorkingLink };
 
   const proof = build_approval_proof(
@@ -262,15 +271,24 @@ export async function reject_product_revision(
  */
 async function find_verified_link(
   links: CandidateLink[],
-): Promise<{ link_type: CheckedLinkType; url: string } | null> {
+  video: CandidateVideo,
+): Promise<{ link_type: ApprovalProofLinkType; url: string } | null> {
   const checked = CHECKED_LINK_TYPES.flatMap((link_type) =>
     links
       .filter((link) => link.link_type === link_type)
       .map((link) => ({ link_type, url: link.url })),
   );
-  if (checked.length === 0) return null;
-  const statuses = await Promise.all(checked.map((link) => checkLink(link.link_type, link.url)));
-  return checked.find((_, i) => statuses[i] === "ok") ?? null;
+  if (checked.length > 0) {
+    const statuses = await Promise.all(checked.map((link) => checkLink(link.link_type, link.url)));
+    return checked.find((_, i) => statuses[i] === "ok") ?? null;
+  }
+  // T-157: demo/mağaza bağlantısı hiç yoksa Yeni Medya ve Animasyon'da tanıtım videosu (DB
+  // `product_video_only_link`); aynı kurallarla kontrol edilir (mağaza istisnası yok).
+  const { unit, video_url } = video;
+  if (!acceptsVideoAsLink(unit) || !video_url || parseVideoUrl(video_url) === null) return null;
+  return (await checkLink("live_demo", video_url)) === "ok"
+    ? { link_type: VIDEO_PROOF_LINK_TYPE, url: video_url }
+    : null;
 }
 
 function finish_approval(
@@ -333,6 +351,13 @@ function succeed(
   event: DecisionEvent,
 ): DecisionState {
   if (product_id) revalidate(product_id);
+  if (event.kind === "published" || event.kind === "revision_approved") {
+    expireShowcaseProducts({
+      id: event.product_id,
+      slug: event.product_slug,
+      includeCollections: true,
+    });
+  }
   after(async () => {
     try {
       await notify_decision(event);
@@ -365,7 +390,7 @@ function stale(product_id: string): DecisionState {
 }
 
 function revalidate(product_id: string) {
-  revalidatePath("/review", "layout");
+  revalidatePath("/(program)/review", "layout");
   revalidatePath("/");
   revalidatePath("/showcase/[slug]", "page");
   revalidatePath(`/products/${product_id}`);

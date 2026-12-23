@@ -58,7 +58,7 @@
   overflow-wrap: anywhere;
 }
 .note > strong {
-  font-weight: 700;
+  font-weight: 600;
   color: var(--color-text);
 }
 

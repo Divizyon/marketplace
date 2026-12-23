@@ -98,3 +98,16 @@ describe("ReviewQueueTable", () => {
     expect(within(rows[1]).queryByText("Kendi ekibiniz")).toBeNull();
   });
 });
+
+describe("ReviewQueueTable · sayfalama (CU-z8r3fee69f)", () => {
+  it("verilen tüm satırları çizer; sayfalama üst bileşendedir, Diğer düğmesi yoktur", () => {
+    const many = Array.from({ length: 5 }, (_, index) => ({
+      ...items[0]!,
+      key: `product:${index}`,
+      name: `Başvuru ${index + 1}`,
+    }));
+    render(<ReviewQueueTable items={many} />);
+    expect(screen.getAllByRole("link", { name: /^Başvuru/ })).toHaveLength(5);
+    expect(screen.queryByRole("button", { name: /daha göster/ })).toBeNull();
+  });
+});

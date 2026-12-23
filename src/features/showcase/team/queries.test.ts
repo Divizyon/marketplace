@@ -12,7 +12,11 @@ type Call = { table: string; steps: unknown[][] };
 let calls: Call[] = [];
 let results: Record<string, Result> = {};
 const createSignedUrls = vi.fn();
-const storage_from = vi.fn<(bucket: string) => object>(() => ({ createSignedUrls }));
+const createSignedUrl = vi.fn();
+const storage_from = vi.fn<(bucket: string) => object>(() => ({
+  createSignedUrls,
+  createSignedUrl,
+}));
 
 function make_builder(table: string) {
   const call: Call = { table, steps: [] };
@@ -30,11 +34,13 @@ function make_builder(table: string) {
   return builder;
 }
 
+const mockClient = {
+  schema: () => ({ from: make_builder }),
+  storage: { from: storage_from },
+};
 vi.mock("@/lib/supabase/server", () => ({
-  createClient: async () => ({
-    schema: () => ({ from: make_builder }),
-    storage: { from: storage_from },
-  }),
+  createClient: async () => mockClient,
+  createPublicClient: () => mockClient,
 }));
 
 const {
@@ -54,6 +60,7 @@ beforeEach(() => {
   calls = [];
   results = {};
   createSignedUrls.mockReset();
+  createSignedUrl.mockReset();
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
 
@@ -72,10 +79,11 @@ describe("get_public_team", () => {
 
 describe("sign_team_images", () => {
   it("ekip bucket'ından imzalar; imzalanamayan görsel null olur", async () => {
-    createSignedUrls.mockResolvedValue({
-      data: [{ path: "a/logo.png", signedUrl: "https://ornek.test/logo", error: null }],
-      error: null,
-    });
+    createSignedUrl.mockImplementation(async (key: string) =>
+      key === "a/logo.png"
+        ? { data: { signedUrl: "https://ornek.test/logo" }, error: null }
+        : { data: null, error: { message: "bulunamadı" } },
+    );
     await expect(
       sign_team_images({ logo_path: "a/logo.png", cover_path: "a/kapak.png" }),
     ).resolves.toEqual({ logo_url: "https://ornek.test/logo", cover_url: null });
@@ -84,7 +92,7 @@ describe("sign_team_images", () => {
 
   it("görsel yoksa Storage'a gidilmez", async () => {
     await sign_team_images({ logo_path: null, cover_path: null });
-    expect(createSignedUrls).not.toHaveBeenCalled();
+    expect(createSignedUrl).not.toHaveBeenCalled();
   });
 });
 
@@ -115,6 +123,60 @@ describe("list_team_members (AC-7.3.1-03)", () => {
         ],
         hidden_count: 2,
       },
+    });
+    expect(createSignedUrls).not.toHaveBeenCalled();
+  });
+
+  describe("üye fotoğrafları (T-197)", () => {
+    const person = (id: string, name: string, avatar_url: string | null) => ({
+      profile_user_id: id,
+      name,
+      surname: "Örnek",
+      avatar_url,
+      display_name: null,
+    });
+    beforeEach(() => {
+      results.public_team_members = {
+        data: [
+          person("u1", "Ada", "u1/a.jpg"),
+          person("u2", "Bora", "u2/b.jpg"),
+          person("u3", "Cem", null),
+        ],
+        error: null,
+      };
+    });
+
+    it("tek seferde imzalar; fotoğrafı olmayan ya da imzalanamayan üyede null", async () => {
+      createSignedUrls.mockResolvedValue({
+        data: [
+          { path: "u1/a.jpg", signedUrl: "https://ornek.test/u1", error: null },
+          { path: "u2/b.jpg", signedUrl: "", error: "Object not found" },
+        ],
+        error: null,
+      });
+      await expect(list_team_members(TEAM)).resolves.toMatchObject({
+        ok: true,
+        data: {
+          members: [
+            { profile_id: "u1", avatar_url: "https://ornek.test/u1" },
+            { profile_id: "u2", avatar_url: null },
+            { profile_id: "u3", avatar_url: null },
+          ],
+        },
+      });
+      expect(storage_from).toHaveBeenCalledWith("avatars");
+      expect(createSignedUrls).toHaveBeenCalledExactlyOnceWith(
+        ["u1/a.jpg", "u2/b.jpg"],
+        expect.any(Number),
+      );
+    });
+
+    it("imzalama tümden başarısızsa liste yine gelir", async () => {
+      createSignedUrls.mockResolvedValue({ data: null, error: { message: "depo yok" } });
+      await expect(list_team_members(TEAM)).resolves.toMatchObject({
+        ok: true,
+        data: { members: [{ avatar_url: null }, { avatar_url: null }, { avatar_url: null }] },
+      });
     });
   });
 });
@@ -168,6 +230,23 @@ describe("list_team_products (AC-7.3.1-02)", () => {
   const periods = [
     { id: PERIOD, name: "2026", ends_on: "2026-12-31", product_count: 1, member_count: 1 },
   ];
+
+  it("kartta etiketi, filtre bağlantısında özgün kategori kodunu kullanır", async () => {
+    results.categories = { data: [{ code: "game", label: "Oyun" }], error: null };
+    results.public_products = {
+      data: [
+        { ...row(1), category: "game" },
+        { ...row(2), category: "unknown" },
+      ],
+      error: null,
+    };
+    const result = await list_team_products("cinar", { period: null, page: 1 }, periods);
+    if (!result.ok) throw new Error(result.error);
+    expect(result.data.products).toMatchObject([
+      { category: "Oyun", category_code: "game" },
+      { category: "Diğer", category_code: "unknown" },
+    ]);
+  });
 
   it("yayındakiler önce, en yeni üstte sıralar; 12'lik sayfayı ister", async () => {
     await list_team_products("cinar", { period: null, page: 2 }, periods);

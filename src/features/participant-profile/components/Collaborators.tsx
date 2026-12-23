@@ -6,7 +6,7 @@ import styles from "./Collaborators.module.css";
 
 /**
  * "Birlikte çalıştıkları" (T-113 · AC-7.1.3-03). Görünümün sırasıyla en fazla 8 kişi; kart
- * fotoğraf (yoksa baş harfler), ad soyad ve ortak ürün sayısını gösterir, kişinin profiline gider.
+ * fotoğraf (yoksa robot), ad soyad ve ortak ürün sayısını gösterir, kişinin profiline gider.
  * Kişi yoksa bölüm başlığıyla birlikte çizilmez.
  *
  * Tasarımcı kararı (17 Ara): ürün detayındaki katılımcı kartı kalıbı (DESIGN.md · Avatar ve
@@ -25,13 +25,7 @@ export function Collaborators({ people }: { people: readonly Collaborator[] }) {
           return (
             <li key={person.user_id}>
               <Link href={participantProfilePath(person.user_id)} className={styles.card}>
-                <ProfileAvatar
-                  user_id={person.user_id}
-                  name={person.name}
-                  surname={person.surname}
-                  src={person.photo_url}
-                  size="small"
-                />
+                <ProfileAvatar user_id={person.user_id} src={person.photo_url} size="small" />
                 <span className={styles.text}>
                   <span className={styles.name}>{full_name}</span>
                   <span className={styles.count}>

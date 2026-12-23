@@ -8,14 +8,14 @@ export const metadata: Metadata = { title: "Profil ayarları" };
 
 /**
  * İnce sayfa: başlık ve <Suspense> sınırı (AGENTS.md · Klasör yapısı). Oturum kontrolü ve veri
- * okuma `ProfileVisibilitySection` içindedir (T-109).
+ * okuma `ProfileVisibilitySection` içindedir (T-110, T-150).
  */
 export default function ProfileSettingsPage() {
   return (
     <section className={layout.stack_loose}>
       <div className={layout.stack_tight}>
         <h1>Profil ayarları</h1>
-        <p className={layout.muted}>Profilinin kimlere görüneceğine sen karar verirsin.</p>
+        <p className={layout.muted}>Profilinde nelerin görüneceğini buradan ayarlarsın.</p>
       </div>
       <Suspense fallback={<LoadingBlock label="Yükleniyor…" />}>
         <ProfileVisibilitySection />

@@ -1,7 +1,9 @@
 "use client";
 
+import NextLink from "next/link";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { Button } from "@/shared/ui/Button";
+import { MemberAvatar } from "@/shared/participant-profile/MemberPreview";
+import { Button, buttonClass } from "@/shared/ui/Button";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
 import layout from "@/shared/ui/layout.module.css";
 import {
@@ -12,9 +14,11 @@ import {
   withoutSearchAndFilters,
 } from "../filters";
 import { load_showcase_grid, type ShowcaseGridData } from "../grid-actions";
-import { ShowcaseNavigation } from "../safe-navigation";
+import { type ShowcasePerson } from "../people-search";
+import { SafeLink as Link, ShowcaseNavigation } from "../safe-navigation";
 import { ActiveFilters } from "./ActiveFilters";
 import { PRODUCTS_ANCHOR } from "@/shared/ui/category-href";
+import { PeriodSections } from "./PeriodSections";
 import { ProductGridView } from "./ProductGridView";
 import { ShowcaseFilters } from "./ShowcaseFilters";
 import { ShowcaseHero } from "./ShowcaseHero";
@@ -121,28 +125,34 @@ export function ProductGridContent({
   const navigate = (href: string, options: { scroll: boolean }) =>
     load({ href, push: true, scroll: options.scroll });
 
-  const { query, options, result, covers } = grid;
+  const { query, options, result, covers, sections } = grid;
+  const searched = query.q !== "";
+  const people = searched && query.page === 1 ? (grid.people ?? []) : [];
+  const hasProducts = result.ok && result.data.products.length > 0;
+  const hasPeople = people.length > 0;
+  const emptySearch = searched && result.ok && query.page === 1 && !hasProducts && !hasPeople;
+  // Adresteki dönem sunucuda atılır (21 Ara kararı); seçimde dönem kalmaz.
+  const filtered = hasActiveFilters(query);
   // Bölüm başlığı (DESIGN.md · Filtre, Arama). Öne çıkanlar kriteri belirlenene kadar yok.
   const resultsTitle = query.q
     ? `“${query.q}” için sonuçlar`
-    : hasActiveFilters(query)
+    : filtered
       ? "Filtrelenmiş ürünler"
       : ALL_TITLE;
-  const show_intro = query.page === 1 && query.q === "" && !hasActiveFilters(query);
+  const show_intro = query.page === 1 && query.q === "" && !filtered;
   // Kategori sayfası (DESIGN.md · Kategori sayfası): tek kategori seçiliyse vitrin gibi açılır.
   const category =
     query.q === "" && query.category.length === 1
       ? options.category?.find((option) => option.value === query.category[0])
       : undefined;
-  const categoryLabels = new Map(
-    (options.category ?? []).map((option) => [option.value, option.label]),
-  );
+  const categoryLabels = grid.category_labels;
   // Karusel en yeni ürünlerdir: yalnız ilk sayfada ve "En Yeni" sıralamasında sonuçtan alınır.
   const hero =
     category && query.page === 1 && query.sort === DEFAULT_SORT && result.ok
       ? result.data.products.slice(0, CATEGORY_HERO_SIZE).map((product) => ({
           ...product,
           cover: covers.get(product.id) ?? null,
+          icon: grid.icons.get(product.id) ?? null,
         }))
       : [];
   const pages = {
@@ -195,24 +205,112 @@ export function ProductGridContent({
                 key={history_revision + ":" + selectionKey(query)}
                 options={options}
                 query={query}
-                periodOnly
+                searchOnly
               />
               <ActiveFilters options={options} query={query} />
             </>
           )}
-          {(result.ok || !message) && (
-            <ProductGridView
-              result={result}
-              pages={pages}
-              filtered={hasActiveFilters(query)}
-              searched={query.q !== ""}
-              resetHref={withoutSearchAndFilters(query)}
-              covers={covers}
-              categoryLabels={categoryLabels}
-            />
-          )}
+          {(result.ok || !message) &&
+            (searched ? (
+              emptySearch ? (
+                <div className={layout.stack}>
+                  <p className={layout.muted} role="status">
+                    Aramanızla eşleşen ürün veya kişi bulunamadı
+                  </p>
+                  <div>
+                    <Link
+                      href={withoutSearchAndFilters(query)}
+                      scroll={false}
+                      className={buttonClass({ variant: "text" })}
+                    >
+                      Aramayı ve Filtreleri Sıfırla
+                    </Link>
+                  </div>
+                </div>
+              ) : (
+                <div className={styles.result_groups}>
+                  {hasProducts || !result.ok || query.page > 1 ? (
+                    <section
+                      aria-labelledby="showcase-products-heading"
+                      className={styles.result_group}
+                    >
+                      <h3 id="showcase-products-heading" className={styles.group_title}>
+                        Ürünler
+                      </h3>
+                      <ProductGridView
+                        result={result}
+                        pages={pages}
+                        filtered={hasActiveFilters(query)}
+                        searched
+                        resetHref={withoutSearchAndFilters(query)}
+                        morph={!show_intro}
+                        covers={covers}
+                        icons={grid.icons}
+                        categoryLabels={categoryLabels}
+                        views={grid.views}
+                      />
+                    </section>
+                  ) : null}
+                  {hasPeople ? <PeopleSearchResults people={people} /> : null}
+                </div>
+              )
+            ) : sections && result.ok && sections.items.length > 0 ? (
+              <PeriodSections
+                initial={sections}
+                periods={options.period}
+                sortByViews={query.sort === DEFAULT_SORT}
+                covers={covers}
+                icons={grid.icons}
+                views={grid.views}
+                categoryLabels={categoryLabels}
+                morph={!show_intro}
+              />
+            ) : (
+              <ProductGridView
+                result={result}
+                pages={pages}
+                filtered={hasActiveFilters(query)}
+                searched={false}
+                resetHref={withoutSearchAndFilters(query)}
+                morph={!show_intro}
+                covers={covers}
+                icons={grid.icons}
+                categoryLabels={categoryLabels}
+                views={grid.views}
+              />
+            ))}
         </ShowcaseNavigation.Provider>
       </section>
     </>
+  );
+}
+
+function PeopleSearchResults({ people }: { people: readonly ShowcasePerson[] }) {
+  return (
+    <section aria-labelledby="showcase-people-heading" className={styles.result_group}>
+      <h3 id="showcase-people-heading" className={styles.group_title}>
+        Kişiler
+      </h3>
+      <ul className={styles.people_grid}>
+        {people.map((person) => (
+          <li key={person.user_id}>
+            <NextLink href={person.profile_href} className={styles.person_row}>
+              <MemberAvatar
+                src={person.photo_url}
+                user_id={person.user_id}
+                className={styles.person_avatar}
+              />
+              <span className={styles.person_text}>
+                <span className={styles.person_name}>{person.name}</span>
+                {person.headline ? (
+                  <span className={styles.person_headline}>{person.headline}</span>
+                ) : null}
+              </span>
+              <span className={styles.person_action}>Profili gör</span>
+            </NextLink>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

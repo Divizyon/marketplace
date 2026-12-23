@@ -6,9 +6,11 @@ import {
   SELECTION_ARCHIVE_REQUIRES_CLOSE,
   SELECTION_ARCHIVED,
   SELECTION_CLOSED,
+  SELECTION_DUPLICATE_TITLE,
   SELECTION_HINT_MESSAGES,
   SELECTION_PUBLISHED,
   SELECTION_STALE_ERROR,
+  SELECTION_UNARCHIVE_TITLE_CONFLICT,
   SELECTION_UNARCHIVED,
   type SelectionStatus,
 } from "../types";
@@ -239,5 +241,68 @@ describe("SelectionStatusActions · arşiv (T-069)", () => {
 
     expect(await screen.findByText(SELECTION_STALE_ERROR)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Güncel hali yükle" })).toBeInTheDocument();
+  });
+  describe("geri getirmede başlık çakışması (T-170 · PO kararı 21 Ara)", () => {
+    const CONFLICT = {
+      ok: false,
+      error: SELECTION_UNARCHIVE_TITLE_CONFLICT,
+      title_conflict: { suggested_title: "Demo Günü seçkisi (2)" },
+    };
+
+    async function openRename() {
+      unarchiveSelection.mockResolvedValueOnce(CONFLICT);
+      const { user } = setup("archived");
+      await user.click(screen.getByRole("button", { name: "Geri Getir" }));
+      await user.click(
+        within(screen.getByRole("dialog", { name: "Seçkiyi geri getir" })).getByRole("button", {
+          name: "Geri Getir",
+        }),
+      );
+      const dialog = await screen.findByRole("dialog", { name: "Seçkiye yeni ad ver" });
+      return { user, dialog };
+    }
+
+    it("çakışmada yeni ad penceresi açılır, önerilen ad dolu gelir; hata bildirimi gösterilmez", async () => {
+      const { dialog } = await openRename();
+
+      expect(dialog).toHaveTextContent(SELECTION_UNARCHIVE_TITLE_CONFLICT);
+      expect(within(dialog).getByLabelText(/^Yeni ad/)).toHaveValue("Demo Günü seçkisi (2)");
+      expect(onVersionChange).not.toHaveBeenCalled();
+      expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    });
+
+    it("önerilen adla geri getirilir; yeni sürüm ekrana döner, başarı bildirilir", async () => {
+      const { user, dialog } = await openRename();
+      await user.click(within(dialog).getByRole("button", { name: "Geri Getir" }));
+
+      expect(unarchiveSelection).toHaveBeenLastCalledWith(ID, VERSION, "Demo Günü seçkisi (2)");
+      expect(onVersionChange).toHaveBeenCalledWith(NEW_VERSION);
+      expect(await screen.findByRole("status")).toHaveTextContent(SELECTION_UNARCHIVED);
+      expect(screen.queryByRole("dialog", { name: "Seçkiye yeni ad ver" })).not.toBeInTheDocument();
+    });
+
+    it("yazılan ad da çakışırsa pencere açık kalır, hata alanın altında gösterilir", async () => {
+      const { user, dialog } = await openRename();
+      unarchiveSelection.mockResolvedValueOnce({
+        ...CONFLICT,
+        title_conflict: {
+          suggested_title: "Demo Günü seçkisi (3)",
+          field_error: SELECTION_DUPLICATE_TITLE,
+        },
+      });
+      await user.click(within(dialog).getByRole("button", { name: "Geri Getir" }));
+
+      expect(await within(dialog).findByText(SELECTION_DUPLICATE_TITLE)).toBeInTheDocument();
+      expect(screen.getByRole("dialog", { name: "Seçkiye yeni ad ver" })).toBeInTheDocument();
+      expect(onVersionChange).not.toHaveBeenCalled();
+    });
+
+    it("Vazgeç pencereyi kapatır, seçki arşivde kalır", async () => {
+      const { user, dialog } = await openRename();
+      await user.click(within(dialog).getByRole("button", { name: "Vazgeç" }));
+
+      expect(screen.queryByRole("dialog", { name: "Seçkiye yeni ad ver" })).not.toBeInTheDocument();
+      expect(unarchiveSelection).toHaveBeenCalledTimes(1);
+    });
   });
 });

@@ -51,7 +51,7 @@ export type ProductDetailLink = { link_type: string; title: string; url: string;
  * `profile_href` verilirse ad, katılımcının herkese açık profiline giden bağlantı olur
  * (AC-3.2.1-03, AC-7.1.4-01) ve satırda önizleme kartı açılır (AC-7.1.4-02, `MemberPreview`). Yalnız
  * profili açık, hesabı etkin ve adı görünen üyede verilir; çağıran karar verir (vitrinde görünüm).
- * `photo_url` imzalı profil fotoğrafıdır, yoksa baş harfler; `headline` önizleme kartındaki başlıktır.
+ * `photo_url` imzalı profil fotoğrafıdır, yoksa robot ya da baş harfler; `headline` önizleme kartındaki başlıktır.
  */
 export type ProductDetailMember = {
   user_id?: string;
@@ -97,6 +97,11 @@ export type ProductDetailProps = {
    * satır hiç çizilmez.
    */
   period?: { name: string; href?: string } | null;
+  /**
+   * Ürünü geliştiren ekip (squad, `products.team_id`): "Geliştiren ekip" bölümünün başında çizilir (yorumların hemen üstünde),
+   * `href` verilirse ad ekip sayfasına bağlantıdır. Verilmezse yalnız üyeler çizilir.
+   */
+  team?: { name: string; href?: string } | null;
   /** Partnerin görünen adı (`partners.name`); partner yoksa verilmez. */
   partner_name?: string | null;
   /**
@@ -112,10 +117,22 @@ export type ProductDetailProps = {
   actions?: ReactNode;
   /** Ürün ikonu için kapak adresi (vitrin kartındaki ikonla aynı görünür). */
   icon_url?: string | null;
+  /**
+   * Başın üstünde tam genişlik çizilen kapak (T-147): ikonla aynı görseldir, 3:1 gösterilir.
+   * Verilmezse ya da boşsa banner hiç çizilmez, yer tutucu bırakılmaz.
+   */
+  cover_url?: string | null;
   /** İkonun listedeki ikondan dönüşmesi için ortak geçiş adı (`icon-<slug>`). */
   icon_transition_name?: string;
   /** Ad altındaki satır (ör. "Geliştiren ekip"). */
   byline?: ReactNode;
+  /**
+   * Beğeni sayısı (T-152): bilgi şeridinde Güncelleme'den önce "Beğeni / N / kişi beğendi" hücresi.
+   * Verilmezse (inceleme önizlemesi, sayı okunamadı) hücre çizilmez.
+   */
+  likes?: number | null;
+  /** Ürün ekibi bölümünün altında çizilen bölüm (vitrinde "Yorumlar", T-154). */
+  comments?: ReactNode;
 };
 
 /**
@@ -220,19 +237,23 @@ export function ProductDetail({
   source_label,
   sprint_name,
   period,
+  team,
   partner_name,
   technology_labels,
   highlightedFields,
   actions,
   icon_url,
+  cover_url,
   icon_transition_name,
   byline,
+  likes,
+  comments,
 }: ProductDetailProps) {
   const highlighted = new Set(highlightedFields ?? []);
   const visibleImages =
     images?.flatMap((image) => (image.url ? [{ id: image.id, url: image.url }] : [])) ?? [];
   const safeLinks = links?.filter((link) => isHttpsUrl(link.url)) ?? [];
-  // Oynatıcı adresi doğrulanmış YouTube/Loom kimliğinden üretilir; uymayan video çizilmez (AC-3.2.1-02/04).
+  // Oynatıcı adresi doğrulanmış YouTube/Loom/Vimeo kimliğinden üretilir; uymayan video çizilmez (AC-3.2.1-02/04).
   const videoEmbedUrl = toVideoEmbedUrl(video_url);
   const supportEmail = support_email?.trim() || null;
   const hasActions = safeLinks.length > 0 || Boolean(actions);
@@ -242,6 +263,11 @@ export function ProductDetail({
 
   return (
     <article className={styles.detail}>
+      {cover_url ? (
+        // Kapak süsleyicidir; ürün adı başta zaten yazılı (alt="" bilinçli).
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={cover_url} alt="" className={styles.cover} />
+      ) : null}
       <header className={styles.hero}>
         <AppIcon
           name={product.name}
@@ -318,49 +344,6 @@ export function ProductDetail({
         ) : null}
       </header>
 
-      {/* Bilgi şeridi: küçük etiket, büyük değer (App Store ürün sayfası düzeni). */}
-      {/* Özet şerit: aynı bilgiler aşağıdaki "Ürün bilgileri" listesinde; ekran okuyucu iki kez duymasın. */}
-      <ul className={styles.facts} aria-hidden="true">
-        {product.category ? (
-          <li className={styles.fact}>
-            <span className={styles.fact_label}>Kategori</span>
-            <CategoryGlyph label={product.category} className={styles.fact_glyph} />
-            <span className={styles.fact_sub}>{product.category}</span>
-          </li>
-        ) : null}
-        {product.maturity ? (
-          <li className={styles.fact}>
-            <span className={styles.fact_label}>Olgunluk</span>
-            <span className={styles.fact_value}>{MATURITY_LABELS[product.maturity]}</span>
-          </li>
-        ) : null}
-        {platformText ? (
-          <li className={styles.fact}>
-            <span className={styles.fact_label}>Platform</span>
-            <span className={styles.fact_value}>
-              {platform_labels && platform_labels.length > 1
-                ? platform_labels.length
-                : platformText}
-            </span>
-            {platform_labels && platform_labels.length > 1 ? (
-              <span className={styles.fact_sub}>{platformText}</span>
-            ) : null}
-          </li>
-        ) : null}
-        {technology_labels && technology_labels.length > 0 ? (
-          <li className={styles.fact}>
-            <span className={styles.fact_label}>Teknoloji</span>
-            <span className={styles.fact_value}>{technology_labels.length}</span>
-            <span className={styles.fact_sub}>{technology_labels.slice(0, 2).join(", ")}</span>
-          </li>
-        ) : null}
-        <li className={styles.fact}>
-          <span className={styles.fact_label}>Güncelleme</span>
-          <span className={styles.fact_value}>{updated.split(" ").slice(0, 2).join(" ")}</span>
-          <span className={styles.fact_sub}>{updated.split(" ").slice(2).join(" ")}</span>
-        </li>
-      </ul>
-
       {visibleImages.length > 0 ? (
         <Highlight field="images" highlighted={highlighted} as="section" className={styles.section}>
           <h2 className={styles.section_title}>Görseller</h2>
@@ -401,71 +384,140 @@ export function ProductDetail({
         </Highlight>
       ) : null}
 
-      {members && members.length > 0 ? (
-        <Highlight field="members" highlighted={highlighted} as="section" className={styles.section}>
-          <h2 className={styles.section_title}>Ürün ekibi</h2>
-          <ul className={styles.members}>
-            {members.map((member, index) => {
-              const name = member.name ?? "Ekip üyesi";
-              const member_initials = member.name ? initials(member.name) : "";
-              const avatar_mix = avatarMix(member.user_id ?? name);
-              // Profil bağlantısı ve fotoğraf yalnız adı görünen üyede: adsız üye "Ekip üyesi" kalır.
-              const linked = Boolean(member.name && member.profile_href);
-              const avatar = (
-                <MemberAvatar
-                  className={styles.avatar}
-                  src={linked ? (member.photo_url ?? null) : null}
-                  initials={member_initials}
-                  avatar_mix={avatar_mix}
-                />
-              );
-              const role = member.project_role_label ? (
-                <span className={styles.member_role}>{member.project_role_label}</span>
-              ) : null;
+      {/* Bilgi şeridi sayfanın aşağısında: önce görseller ve ürünün kendisi (geri bildirim 20); ekip yorumların hemen üstünde. */}
+      {/* Bilgi şeridi: küçük etiket, büyük değer (App Store ürün sayfası düzeni). */}
+      {/* Özet şerit: aynı bilgiler aşağıdaki "Ürün bilgileri" listesinde; ekran okuyucu iki kez duymasın. */}
+      <ul className={styles.facts} aria-hidden="true">
+        {product.category ? (
+          <li className={styles.fact}>
+            <span className={styles.fact_label}>Kategori</span>
+            <CategoryGlyph label={product.category} className={styles.fact_glyph} />
+            <span className={styles.fact_sub}>{product.category}</span>
+          </li>
+        ) : null}
+        {product.maturity ? (
+          <li className={styles.fact}>
+            <span className={styles.fact_label}>Olgunluk</span>
+            <span className={styles.fact_value}>{MATURITY_LABELS[product.maturity]}</span>
+          </li>
+        ) : null}
+        {platformText ? (
+          <li className={styles.fact}>
+            <span className={styles.fact_label}>Platform</span>
+            <span className={styles.fact_value}>
+              {platform_labels && platform_labels.length > 1
+                ? platform_labels.length
+                : platformText}
+            </span>
+            {platform_labels && platform_labels.length > 1 ? (
+              <span className={styles.fact_sub}>{platformText}</span>
+            ) : null}
+          </li>
+        ) : null}
+        {technology_labels && technology_labels.length > 0 ? (
+          <li className={styles.fact}>
+            <span className={styles.fact_label}>Teknoloji</span>
+            <span className={styles.fact_value}>{technology_labels.length}</span>
+            <span className={styles.fact_sub}>{technology_labels.slice(0, 2).join(", ")}</span>
+          </li>
+        ) : null}
+        {typeof likes === "number" ? (
+          <li className={styles.fact}>
+            <span className={styles.fact_label}>Beğeni</span>
+            <span className={styles.fact_value}>{likes}</span>
+            <span className={styles.fact_sub}>kişi beğendi</span>
+          </li>
+        ) : null}
+        <li className={styles.fact}>
+          <span className={styles.fact_label}>Güncelleme</span>
+          <span className={styles.fact_value}>{updated.split(" ").slice(0, 2).join(" ")}</span>
+          <span className={styles.fact_sub}>{updated.split(" ").slice(2).join(" ")}</span>
+        </li>
+      </ul>
 
-              if (linked && member.name && member.profile_href) {
-                return (
-                  <li
-                    key={member.user_id ?? index}
-                    className={`${styles.member} ${styles.member_linked}`}
-                  >
-                    <MemberPreview
-                      className={styles.member_body}
-                      href={member.profile_href}
-                      name={member.name}
-                      headline={member.headline ?? null}
-                      photo_url={member.photo_url ?? null}
-                      initials={member_initials}
-                      avatar_mix={avatar_mix}
+      {team || (members && members.length > 0) ? (
+        <Highlight
+          field="members"
+          highlighted={highlighted}
+          as="section"
+          className={`${styles.section} ${styles.team_section}`}
+        >
+          <h2 className={styles.section_title}>Geliştiren ekip</h2>
+          {team ? (
+            <p className={styles.team_name}>
+              {team.href ? <Link href={team.href}>{team.name}</Link> : team.name}
+            </p>
+          ) : null}
+          {members && members.length > 0 ? (
+            <ul className={styles.members}>
+              {members.map((member, index) => {
+                const name = member.name ?? "Ekip üyesi";
+                const member_initials = member.name ? initials(member.name) : "";
+                const avatar_mix = avatarMix(member.user_id ?? name);
+                // Profil bağlantısı ve fotoğraf yalnız adı görünen üyede: adsız üye "Ekip üyesi" kalır.
+                const linked = Boolean(member.name && member.profile_href);
+                // Robot da kimliği ele verir: adsız üyede çizilmez (T-197).
+                const robot_id = member.name ? member.user_id : undefined;
+                const avatar = (
+                  <MemberAvatar
+                    className={styles.avatar}
+                    src={linked ? (member.photo_url ?? null) : null}
+                    user_id={robot_id}
+                    initials={member_initials}
+                    avatar_mix={avatar_mix}
+                  />
+                );
+                const role = member.project_role_label ? (
+                  <span className={styles.member_role}>{member.project_role_label}</span>
+                ) : null;
+
+                if (linked && member.name && member.profile_href) {
+                  return (
+                    <li
+                      key={member.user_id ?? index}
+                      className={`${styles.member} ${styles.member_linked}`}
                     >
-                      {avatar}
-                      <span className={styles.member_text}>
-                        <Link
-                          href={member.profile_href}
-                          className={`${styles.member_name} ${styles.member_link}`}
-                        >
-                          {name}
-                        </Link>
-                        {role}
-                      </span>
-                    </MemberPreview>
+                      <MemberPreview
+                        className={styles.member_body}
+                        href={member.profile_href}
+                        name={member.name}
+                        headline={member.headline ?? null}
+                        photo_url={member.photo_url ?? null}
+                        user_id={robot_id}
+                        initials={member_initials}
+                        avatar_mix={avatar_mix}
+                      >
+                        {avatar}
+                        <span className={styles.member_text}>
+                          <Link
+                            href={member.profile_href}
+                            className={`${styles.member_name} ${styles.member_link}`}
+                          >
+                            {name}
+                          </Link>
+                          {role}
+                        </span>
+                      </MemberPreview>
+                    </li>
+                  );
+                }
+
+                return (
+                  <li key={member.user_id ?? index} className={styles.member}>
+                    {avatar}
+                    <span className={styles.member_text}>
+                      <span className={styles.member_name}>{name}</span>
+                      {role}
+                    </span>
                   </li>
                 );
-              }
-
-              return (
-                <li key={member.user_id ?? index} className={styles.member}>
-                  {avatar}
-                  <span className={styles.member_text}>
-                    <span className={styles.member_name}>{name}</span>
-                    {role}
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
+              })}
+            </ul>
+          ) : null}
         </Highlight>
       ) : null}
+
+      {comments}
 
       <section className={styles.section} aria-labelledby="product-info-title">
         <h2 id="product-info-title" className={styles.section_title}>

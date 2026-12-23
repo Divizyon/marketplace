@@ -3,6 +3,7 @@ import type { PostgrestError } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 import { listPeriods } from "@/shared/periods/queries";
 import { fail, ok, type Result } from "@/shared/result";
+import { searchFilter } from "@/shared/ui/list-search";
 import { listTeamPeriodLinks } from "./rpc";
 import type { ReviewTeam, ReviewTeamsData, TeamPeriodItem } from "./types";
 
@@ -31,18 +32,17 @@ async function fetchAllRows<T>(
  * Program Ekibi ekip listesi (T-089 · US-6.2.2): ekipler, `marketplace.team_periods` dönem
  * bağları ve silinmemiş ürün sayıları. `products.period_id` bu listeyle karıştırılmaz.
  */
-export async function listReviewTeams(): Promise<Result<ReviewTeamsData>> {
+export async function listReviewTeams(q = ""): Promise<Result<ReviewTeamsData>> {
   const supabase = await createClient();
 
   const mp = supabase.schema("marketplace");
   const [teams_res, links_res, products_res, periods_res] = await Promise.all([
-    fetchAllRows((from, to) =>
-      mp
-        .from("teams")
-        .select("id, name, is_active, squad_id, updated_at")
+    fetchAllRows((from, to) => {
+      const teams = mp.from("teams").select("id, name, is_active, squad_id, updated_at");
+      return (q ? teams.or(searchFilter(q, { text: ["name"] })) : teams)
         .order("id")
-        .range(from, to),
-    ),
+        .range(from, to);
+    }),
     listTeamPeriodLinks(supabase),
     fetchAllRows((from, to) =>
       mp.from("products").select("team_id, is_deleted").order("id").range(from, to),

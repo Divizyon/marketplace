@@ -22,8 +22,48 @@
 
 .top {
   display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+/* İstatistikler ve arama: yalnız mobil üst çubukta (masaüstünde kenar çubuğu ve TopBar'dadır). */
+.mobile_actions {
+  display: none;
+}
+
+.toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+  transition:
+    background-color var(--duration-fast) var(--ease),
+    color var(--duration-fast) var(--ease),
+    transform var(--duration-fast) var(--ease);
+}
+@media (hover: hover) and (pointer: fine) {
+  .toggle:hover {
+    background: var(--color-pressed);
+    color: var(--color-accent-text);
+  }
+  .toggle:hover .toggleIcon svg {
+    transform: translateX(-2px);
+  }
+}
+.toggle:focus-visible {
+  color: var(--color-accent-text);
+}
+.toggle:active {
+  transform: scale(0.97);
 }
 
 .lockup {
@@ -39,66 +79,50 @@
   transition: transform var(--duration-fast) var(--ease);
 }
 
-/*
- * Vitrin: büyük başlık yerindeyken marka gizli, kenar çubuğu öğeleri onun yerine kadar yukarıda durur.
- * Uçuş başlarken öğeler birlikte aşağı kayıp yer açar; yazı varınca marka anında görünür (uçan
- * kopyayla aynı pikseller). Geri dönüşte tersi.
- * Çalışma zamanında doğrudan :root[data-hero-brand] kullanılır (:has() geçersizleştirme gecikmesi olmaz);
- * :has() yalnız istemci betiği çalışmadan önceki ilk SSR boyaması içindir.
- */
-:root:is([data-hero-brand="visible"], [data-hero-brand="docking"], [data-hero-brand="undocking"])
-  .lockup,
-:root:not([data-hero-brand]):has([data-hero-brand="visible"]) .lockup {
-  visibility: hidden;
-}
-/* "by Divizyon" yazı köşeye vardığında soldan sağa açılan perdeyle gelir. */
-.by {
-  transition: clip-path var(--duration-slow) var(--ease);
-}
-:root:is([data-hero-brand="visible"], [data-hero-brand="docking"], [data-hero-brand="undocking"])
-  .by,
-:root:not([data-hero-brand]):has([data-hero-brand="visible"]) .by,
-:root[data-brand-flight] .by {
-  clip-path: inset(0 100% 0 0);
-}
-/* Vitrin'den başka menüye geçiş: yazının kopyası köşeye uçarken gerçek marka gizli. */
-:root[data-brand-flight] .brand {
-  visibility: hidden;
-}
 @media (min-width: 681px) {
-  /*
-   * Uçuşla aynı hızlı başlayan eğri: yazı gelmeden yer açılır. Geçiş hep açık; öğeler yalnız Vitrin
-   * durumları değişince yer değiştirir. Koşula bağlıyken butonla Vitrin'den çıkışta koşul ve konum
-   * aynı karede değişip öğeler zıplıyordu.
-   */
-  :is(.top > :not(.lockup), .nav) {
-    transition: transform var(--duration-base) var(--ease);
+  /* Daraltılmış masaüstü kenar çubuğu (T-158): yalnız daralt düğmesi, ortada. */
+  :root[data-sidebar="collapsed"] .sidebar {
+    padding: var(--space-5) var(--space-3) var(--space-4);
   }
-  :root:has([data-hero-brand="visible"], [data-hero-brand="undocking"])
-    :is(.top > :not(.lockup), .nav) {
-    transform: translateY(calc(-44px - var(--space-4)));
+  :root[data-sidebar="collapsed"] .top {
+    justify-content: center;
+  }
+  :root[data-sidebar="collapsed"] .lockup {
+    display: none;
+  }
+  :root[data-sidebar="collapsed"] .actions {
+    flex-direction: column;
+  }
+  /* Yalnız artı ikonu; adı `aria-label`dan okunur. */
+  :root[data-sidebar="collapsed"] .add_product {
+    flex: none;
+    width: 44px;
+    padding: 0;
+  }
+  :root[data-sidebar="collapsed"] .add_product span {
+    display: none;
   }
 }
 .lockup:active {
   transform: scale(0.97);
 }
 .brand {
+  position: relative;
   display: inline-flex;
 }
 .brand img {
   width: 112px;
   height: auto;
 }
-.by {
-  color: var(--color-text-muted);
-  font-size: var(--text-caption);
-  font-weight: 600;
-  line-height: 1;
-  white-space: nowrap;
-  /* Perde geçişinin bitiş değeri (none'a geçiş canlanmaz). */
-  clip-path: inset(0 0 0 0);
-  /* Görseldeki "p" kuyruğu ortayı aşağı çeker; yazı "Marketplace" taban çizgisine oturur. */
-  padding-top: 2px;
+.mark_box {
+  position: relative;
+  flex: none;
+  width: 40px;
+  height: 40px;
+}
+.mark {
+  width: 40px;
+  height: 40px;
 }
 .brand_dark {
   display: none;
@@ -118,6 +142,67 @@
   }
 }
 
+/* Vitrin girişi: görseller gizlenir, aynı yerde dilimleri oynar (`entrance.ts`). */
+.mark_part,
+.word_part {
+  display: none;
+  position: absolute;
+  inset: 0;
+  background: var(--part) 0 0 / 100% 100% no-repeat;
+  animation: mark-in 380ms var(--ease) both;
+}
+.mark_part {
+  --part: url("/brand/divizyon-light.png");
+}
+.word_part {
+  --part: url("/brand/marketplace-light.svg");
+  animation-name: word-in;
+}
+:root[data-theme="dark"] .mark_part {
+  --part: url("/brand/divizyon-dark.png");
+}
+:root[data-theme="dark"] .word_part {
+  --part: url("/brand/marketplace-dark.svg");
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .mark_part {
+    --part: url("/brand/divizyon-dark.png");
+  }
+  :root:not([data-theme="light"]) .word_part {
+    --part: url("/brand/marketplace-dark.svg");
+  }
+}
+:root[data-entrance] .lockup img {
+  visibility: hidden;
+}
+:root[data-entrance] .lockup i {
+  display: block;
+}
+@keyframes mark-in {
+  from {
+    opacity: 0;
+    transform: translateY(-7px);
+  }
+}
+@keyframes word-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@keyframes part-fade {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mark_part,
+  .word_part {
+    animation: part-fade 150ms both;
+    animation-delay: 0s !important;
+  }
+}
+
 .nav {
   display: flex;
   flex-direction: column;
@@ -132,21 +217,15 @@
   scrollbar-width: none;
 }
 
-/* En alt satır: solda tema düğmesi, sağda hesap (Giriş yap ya da Hesabım menüsü). */
-.account {
+/* En alt satır: solda tema düğmesi, sağda "Ürün ekle" (yalnız katılımcı). */
+.actions {
   display: flex;
   align-items: center;
   gap: var(--space-2);
 }
-.account > :last-child {
+.add_product {
   flex: 1;
   min-width: 0;
-}
-
-.account_skeleton {
-  border-radius: var(--radius-sm);
-  background: var(--color-fill);
-  height: 44px;
 }
 
 .bottom {
@@ -158,7 +237,7 @@
   border-top: 1px solid var(--color-hairline);
 }
 
-/* Mobil: yalnız marka + arama, yarı saydam yüzen üst çubuk. */
+/* Mobil: marka + İstatistikler + arama, yarı saydam yüzen üst çubuk. */
 @media (max-width: 680px) {
   .sidebar {
     flex-direction: row;
@@ -173,10 +252,21 @@
     backdrop-filter: blur(20px) saturate(180%);
   }
   .top {
-    flex-direction: row;
-    align-items: center;
-    justify-content: space-between;
     width: 100%;
+  }
+  .mobile_actions {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    /* İki 44px düğme: arama sonradan yüklenince İstatistikler yerinden kaymaz. */
+    min-width: calc(88px + var(--space-2));
+  }
+  .mobile_actions a[aria-current="page"] {
+    background: var(--color-tint);
+    color: var(--color-accent-text);
+  }
+  .toggle {
+    display: none;
   }
   .lockup {
     padding: 0;
@@ -188,11 +278,59 @@
   .bottom {
     display: none;
   }
+
+  /*
+   * Aşağı kaydırınca çubuk yukarı kayıp gizlenir, yukarı kaydırınca geri gelir (HideOnScroll).
+   * Arama açıkken (odak çubukta) gizlenmez.
+   */
+  .sidebar {
+    transition: transform var(--duration-base) var(--ease);
+  }
+  :root[data-topbar-hidden] .sidebar:not(:focus-within) {
+    transform: translateY(-100%);
+  }
+}
+
+/* Azaltılmış hareket: kayma yerine yalnız opaklık. */
+@media (max-width: 680px) and (prefers-reduced-motion: reduce) {
+  .sidebar {
+    transition: opacity var(--duration-base) var(--ease);
+  }
+  :root[data-topbar-hidden] .sidebar:not(:focus-within) {
+    transform: none;
+    opacity: 0;
+    pointer-events: none;
+  }
 }
 
 @media (prefers-reduced-transparency: reduce) {
   .sidebar {
     background: var(--color-bg) !important;
     backdrop-filter: none;
+  }
+}
+
+/* Toggle: dönen chevron animasyonu */
+.toggleIcon {
+  display: inline-flex;
+  transition: transform var(--duration-base) var(--ease);
+}
+
+:global(html[data-sidebar="collapsed"]) .toggleIcon {
+  transform: rotate(180deg);
+}
+
+.toggleIcon svg {
+  transition: transform var(--duration-fast) var(--ease);
+}
+
+.toggle:focus-visible .toggleIcon svg {
+  transform: translateX(-2px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toggleIcon,
+  .toggleIcon svg {
+    transition: none;
   }
 }

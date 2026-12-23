@@ -84,6 +84,19 @@ describe("listMyProducts · kapak ve kategori (AC-1.1.3-01)", () => {
     expect(createSignedUrls).toHaveBeenCalledWith(["k/ilk"], expect.any(Number));
   });
 
+  it("logo varsa ikon logodan, yoksa kapaktan imzalanır (T-156)", async () => {
+    tables.product_images = {
+      data: [
+        { product_id: "p1", storage_key: "k/kapak", kind: "cover" },
+        { product_id: "p1", storage_key: "k/logo", kind: "logo" },
+        { product_id: "p2", storage_key: "k/p2-kapak", kind: "cover" },
+      ],
+      error: null,
+    };
+    await listMyProducts("u1", { status: null, page: 1 });
+    expect(createSignedUrls).toHaveBeenCalledWith(["k/logo", "k/p2-kapak"], expect.any(Number));
+  });
+
   it("imzalama istisna fırlatırsa liste çalışır, kapaklar yer tutucu olur", async () => {
     createSignedUrls.mockRejectedValue(new Error("storage down"));
     const r = await listMyProducts("u1", { status: null, page: 1 });

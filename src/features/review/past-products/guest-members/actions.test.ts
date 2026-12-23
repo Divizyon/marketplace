@@ -4,15 +4,20 @@ vi.mock("server-only", () => ({}));
 
 const requireProgramTeam = vi.fn();
 const revalidatePath = vi.fn();
+const updateTag = vi.fn();
+const revalidateTag = vi.fn();
 const listGuestMembersDb = vi.fn();
 const upsertGuestMemberRpc = vi.fn();
 const removeGuestMemberRpc = vi.fn();
 const reorderGuestMembersRpc = vi.fn();
-const setGuestMemberVisibilityRpc = vi.fn();
 
 const checkProductE6Scope = vi.fn();
 
-vi.mock("next/cache", () => ({ revalidatePath: (...a: unknown[]) => revalidatePath(...a) }));
+vi.mock("next/cache", () => ({
+  revalidatePath: (...a: unknown[]) => revalidatePath(...a),
+  updateTag: (...a: unknown[]) => updateTag(...a),
+  revalidateTag: (...a: unknown[]) => revalidateTag(...a),
+}));
 vi.mock("@/lib/auth/permissions", () => ({
   requireProgramTeam: () => requireProgramTeam(),
 }));
@@ -29,13 +34,12 @@ vi.mock("./rpc", () => ({
   upsertGuestMemberRpc: (...a: unknown[]) => upsertGuestMemberRpc(...a),
   removeGuestMemberRpc: (...a: unknown[]) => removeGuestMemberRpc(...a),
   reorderGuestMembersRpc: (...a: unknown[]) => reorderGuestMembersRpc(...a),
-  setGuestMemberVisibilityRpc: (...a: unknown[]) => setGuestMemberVisibilityRpc(...a),
 }));
 
+import { SHOWCASE_TAGS } from "@/shared/cache/tags";
 import {
   removeGuestMemberAction,
   reorderGuestMembersAction,
-  setGuestMemberVisibilityAction,
   upsertGuestMemberAction,
 } from "./actions";
 
@@ -64,7 +68,6 @@ describe("guest-members actions (T-090)", () => {
           full_name: "irem yılmaz",
           project_role: null,
           position: 1,
-          show_name_in_showcase: false,
         },
       ],
       error: null,
@@ -76,16 +79,27 @@ describe("guest-members actions (T-090)", () => {
 
     expect(state.success).toBe(true);
     expect(state.duplicate_warning).toContain("İrem Yılmaz");
+    expect(revalidatePath).toHaveBeenCalledWith("/showcase/[slug]", "page");
+    expect(updateTag).toHaveBeenCalledWith(SHOWCASE_TAGS.products);
+    expect(updateTag).toHaveBeenCalledWith(SHOWCASE_TAGS.productById("p-1"));
   });
 
-  it("çıkarma, sıralama ve görünürlük izni aksiyonları ilgili RPC'leri çağırır", async () => {
+  it("çıkarma ve sıralama aksiyonları ilgili RPC'leri çağırır", async () => {
     removeGuestMemberRpc.mockResolvedValue({ data: true, error: null });
     reorderGuestMembersRpc.mockResolvedValue({ data: true, error: null });
-    setGuestMemberVisibilityRpc.mockResolvedValue({ data: true, error: null });
 
     expect(await removeGuestMemberAction("p-1", "g-1")).toEqual({ success: true });
+    expect(revalidatePath).toHaveBeenCalledWith("/showcase/[slug]", "page");
+    expect(updateTag).toHaveBeenCalledWith(SHOWCASE_TAGS.products);
+    expect(updateTag).toHaveBeenCalledWith(SHOWCASE_TAGS.productById("p-1"));
+
+    updateTag.mockClear();
+    revalidatePath.mockClear();
+
     expect(await reorderGuestMembersAction("p-1", ["g-2", "g-1"])).toEqual({ success: true });
-    expect(await setGuestMemberVisibilityAction("p-1", "g-1", true)).toEqual({ success: true });
+    expect(revalidatePath).toHaveBeenCalledWith("/showcase/[slug]", "page");
+    expect(updateTag).toHaveBeenCalledWith(SHOWCASE_TAGS.products);
+    expect(updateTag).toHaveBeenCalledWith(SHOWCASE_TAGS.productById("p-1"));
   });
 
   it("normal aktif ekip ürününde hesapsız üye eklemeyi reddeder", async () => {
@@ -103,5 +117,29 @@ describe("guest-members actions (T-090)", () => {
 
     expect(state.error).toContain("geçmiş dönem veya pasif ekipli");
     expect(upsertGuestMemberRpc).not.toHaveBeenCalled();
+    expect(updateTag).not.toHaveBeenCalled();
+  });
+
+  it("RPC hatasında önbellek etiketlerini geçersiz kılmaz", async () => {
+    const errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    listGuestMembersDb.mockResolvedValue({ data: [], error: null });
+    upsertGuestMemberRpc.mockResolvedValue({
+      data: null,
+      error: { code: "55000", message: "failed", hint: null },
+    });
+    const fd = new FormData();
+    fd.set("full_name", "Deniz Kaya");
+    const upsertState = await upsertGuestMemberAction("p-1", {}, fd);
+    expect(upsertState.error).toBeDefined();
+    expect(updateTag).not.toHaveBeenCalled();
+
+    removeGuestMemberRpc.mockResolvedValue({ data: false, error: null });
+    expect(await removeGuestMemberAction("p-1", "g-1")).toHaveProperty("error");
+    expect(updateTag).not.toHaveBeenCalled();
+
+    reorderGuestMembersRpc.mockResolvedValue({ data: false, error: null });
+    expect(await reorderGuestMembersAction("p-1", ["g-1"])).toHaveProperty("error");
+    expect(updateTag).not.toHaveBeenCalled();
+    errSpy.mockRestore();
   });
 });

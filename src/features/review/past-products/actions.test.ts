@@ -5,6 +5,8 @@ vi.mock("server-only", () => ({}));
 const requireProgramTeam = vi.fn();
 const isProductMember = vi.fn();
 const revalidatePath = vi.fn();
+const revalidateTag = vi.fn();
+const updateTag = vi.fn();
 const createPastPeriodProductRpc = vi.fn();
 const updatePastPeriodProductRpc = vi.fn();
 const publishPastPeriodProductRpc = vi.fn();
@@ -13,8 +15,13 @@ const findSimilarProductsRpc = vi.fn();
 const archiveProgramManagedProductRpc = vi.fn();
 
 const checkProductE6Scope = vi.fn();
+const is_current_period = vi.fn();
 
-vi.mock("next/cache", () => ({ revalidatePath: (...a: unknown[]) => revalidatePath(...a) }));
+vi.mock("next/cache", () => ({
+  revalidatePath: (...a: unknown[]) => revalidatePath(...a),
+  revalidateTag: (...a: unknown[]) => revalidateTag(...a),
+  updateTag: (...a: unknown[]) => updateTag(...a),
+}));
 vi.mock("@/lib/auth/permissions", () => ({
   requireProgramTeam: () => requireProgramTeam(),
   isProductMember: (...a: unknown[]) => isProductMember(...a),
@@ -30,6 +37,16 @@ vi.mock("./scope", () => ({
   PAST_PERIOD_SCOPE_REQUIRED_ERROR: "Bu işlem yalnızca geçmiş dönem ürünlerinde yapılabilir.",
   checkProductE6Scope: (...a: unknown[]) => checkProductE6Scope(...a),
 }));
+vi.mock("../product_period/current_period", () => ({
+  is_current_period: (...a: unknown[]) => is_current_period(...a),
+}));
+vi.mock("./queries", () => ({
+  loadCategoryUnits: async () =>
+    new Map<string, string | null>([
+      ["productivity", "yazilim"],
+      ["short_film", "animasyon"],
+    ]),
+}));
 vi.mock("./rpc", () => ({
   createPastPeriodProductRpc: (...a: unknown[]) => createPastPeriodProductRpc(...a),
   updatePastPeriodProductRpc: (...a: unknown[]) => updatePastPeriodProductRpc(...a),
@@ -39,6 +56,7 @@ vi.mock("./rpc", () => ({
   archiveProgramManagedProductRpc: (...a: unknown[]) => archiveProgramManagedProductRpc(...a),
 }));
 
+import { PERIOD_MESSAGES } from "../product_period/messages";
 import {
   archiveManagedProductAction,
   checkSimilarProductsAction,
@@ -69,6 +87,7 @@ function fullForm(intent: "draft" | "publish"): FormData {
 describe("past-products actions (T-086)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    is_current_period.mockResolvedValue({ ok: true, data: false });
     requireProgramTeam.mockResolvedValue(undefined);
     isProductMember.mockResolvedValue(false);
     checkProductE6Scope.mockResolvedValue({
@@ -125,12 +144,88 @@ describe("past-products actions (T-086)", () => {
     });
   });
 
+  it("Animasyon kategorisinde platform olmadan yayımlanır; Yazılım'da platform zorunlu (T-157)", async () => {
+    createPastPeriodProductRpc.mockResolvedValue({
+      data: [{ id: "p-3", updated_at: "2026-12-13T10:00:00Z" }],
+      error: null,
+    });
+    publishPastPeriodProductRpc.mockResolvedValue({ data: "2026-12-13T10:00:01Z", error: null });
+
+    const animation = fullForm("publish");
+    animation.set("category", "short_film");
+    animation.delete("platform");
+    expect(await createPastProductAction({}, animation)).toEqual({
+      success: true,
+      published: true,
+      created_id: "p-3",
+    });
+
+    const software = fullForm("publish");
+    software.delete("platform");
+    const state = await createPastProductAction({}, software);
+    expect(state.fieldErrors?.platform).toBeDefined();
+  });
+
   it("taslak listesinden yayımlama ve silme aksiyonları çalışır", async () => {
     publishPastPeriodProductRpc.mockResolvedValue({ data: "2026-12-13T10:05:00Z", error: null });
     deletePastPeriodDraftRpc.mockResolvedValue({ data: "2026-12-13T10:06:00Z", error: null });
 
     expect(await publishPastDraftAction("p-1", "2026-12-13T10:00:00Z")).toEqual({ success: true });
     expect(await deletePastDraftAction("p-1", "2026-12-13T10:00:00Z")).toEqual({ success: true });
+  });
+
+  it("güncel dönemi her zaman reddeder: yeni geçmiş dönem ürünü RPC'siz hata döner (T-173)", async () => {
+    is_current_period.mockResolvedValue({ ok: true, data: true });
+
+    const state = await createPastProductAction({}, fullForm("draft"));
+    expect(state.error).toBe(PERIOD_MESSAGES.current_period_past);
+    expect(is_current_period).toHaveBeenCalledWith(expect.anything(), PERIOD_ID);
+    expect(createPastPeriodProductRpc).not.toHaveBeenCalled();
+  });
+
+  it("dönem okunamazsa yeni ürün oluşturmaz (T-173)", async () => {
+    is_current_period.mockResolvedValue({ ok: false, error: "Dönem listesi şu an okunamadı." });
+
+    const state = await createPastProductAction({}, fullForm("draft"));
+    expect(state.error).toBe("Dönem listesi şu an okunamadı.");
+    expect(createPastPeriodProductRpc).not.toHaveBeenCalled();
+  });
+
+  it("geçmiş işaretli ürünü güncel döneme almayı reddeder; Pasif ekipli, işaretsiz ürün serbest (T-173)", async () => {
+    is_current_period.mockResolvedValue({ ok: true, data: true });
+    checkProductE6Scope.mockResolvedValue({
+      ok: true,
+      status: "draft",
+      is_past_period: true,
+      is_passive_team: false,
+      is_program_managed: true,
+    });
+    const blocked = await updatePastProductAction(
+      "p-1",
+      "2026-12-13T10:00:00Z",
+      {},
+      fullForm("draft"),
+    );
+    expect(blocked.error).toBe(PERIOD_MESSAGES.current_period_past);
+    expect(updatePastPeriodProductRpc).not.toHaveBeenCalled();
+
+    is_current_period.mockClear();
+    checkProductE6Scope.mockResolvedValue({
+      ok: true,
+      status: "published",
+      is_past_period: false,
+      is_passive_team: true,
+      is_program_managed: true,
+    });
+    updatePastPeriodProductRpc.mockResolvedValue({ data: "2026-12-13T11:30:00Z", error: null });
+    const allowed = await updatePastProductAction(
+      "p-2",
+      "2026-12-13T10:00:00Z",
+      {},
+      fullForm("draft"),
+    );
+    expect(allowed.success).toBe(true);
+    expect(is_current_period).not.toHaveBeenCalled();
   });
 
   it("benzer ad araması sonuçları döndürür", async () => {
@@ -241,6 +336,10 @@ describe("past-products actions (T-086)", () => {
     expect(state.success).toBe(true);
     expect(revalidatePath).toHaveBeenCalledWith("/review/past-products/p-1");
     expect(revalidatePath).toHaveBeenCalledWith("/showcase/gecmis-urun");
+    expect(updateTag).toHaveBeenCalledWith("showcase:products");
+    expect(updateTag).toHaveBeenCalledWith("showcase:product-id:p-1");
+    expect(updateTag).toHaveBeenCalledWith("showcase:product:gecmis-urun");
+    expect(updateTag).toHaveBeenCalledWith("showcase:collections");
   });
 });
 
@@ -347,5 +446,8 @@ describe("archiveManagedProductAction (T-087 · TS-F6.1-010)", () => {
     });
     expect(revalidatePath).toHaveBeenCalledWith("/review/published");
     expect(revalidatePath).toHaveBeenCalledWith(`/review/past-products/${PRODUCT_ID}`);
+    expect(updateTag).toHaveBeenCalledWith("showcase:products");
+    expect(updateTag).toHaveBeenCalledWith(`showcase:product-id:${PRODUCT_ID}`);
+    expect(updateTag).toHaveBeenCalledWith("showcase:collections");
   });
 });

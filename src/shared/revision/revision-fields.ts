@@ -34,7 +34,7 @@ import type { LinkType } from "@/shared/product-rules/links";
  *  - `uuid`: kayıt kimliği ya da `null`
  *  - `id`: bigint kayıt kimliği (`number`) ya da `null`
  *  - `codes`: sözlük kodları listesi; sırasız, tekrarsız
- *  - `images`: görsel listesi (`RevisionImage[]`); kapak önce, galeri sıralı
+ *  - `images`: görsel listesi (`RevisionImage[]`); kapak önce, galeri sıralı, varsa logo en sonda
  *  - `links`: bağlantı listesi (`RevisionLink[]`); `LINK_TYPES` sırasıyla, tür başına en fazla 1
  */
 const REVISION_FIELD_KINDS = {
@@ -66,14 +66,18 @@ export function revisionFieldKind(field: RevisionField): RevisionFieldKind {
   return REVISION_FIELD_KINDS[field];
 }
 
-/** Kapak sırası her zaman 0; galeri 1'den başlar (divizyon-veri · `check_revision_images`). */
+/** Kapak ve logo sırası her zaman 0; galeri 1'den başlar (divizyon-veri · `check_revision_images`). */
 export const REVISION_COVER_POSITION = 0;
 
 /**
  * Revizyon listesindeki bir görsel: `storage_key` dosyanın Storage yoludur
  * (`<product_id>/<uuid>.<uzantı>`). İmzalı URL ve satır id listede tutulmaz.
  */
-export type RevisionImage = { storage_key: string; kind: "cover" | "gallery"; position: number };
+export type RevisionImage = {
+  storage_key: string;
+  kind: "cover" | "gallery" | "logo";
+  position: number;
+};
 
 /**
  * Revizyon listesindeki bir bağlantı: `product_links` satırının düzenlenen alanları. Kontrol sonucu

@@ -1,0 +1,15 @@
+/* Düğmelerin altında kendi satırında durur (kapsayıcı satır kıran flex). */
+.status {
+  flex-basis: 100%;
+  order: 1;
+  margin: 0;
+  font-size: var(--text-small);
+  color: var(--color-text-muted);
+  text-align: right;
+}
+
+@media (max-width: 680px) {
+  .status {
+    text-align: left;
+  }
+}

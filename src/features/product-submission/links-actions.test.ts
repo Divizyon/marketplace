@@ -166,11 +166,14 @@ describe("saveProductLinks", () => {
 
   it("doğrulama hatası alanlara döner, kayıt yapılmaz (AC-1.2.2-02)", async () => {
     const state = await saveProductLinks(
-      valid({ "link.live_demo.url": "http://demo.example.com", video_url: "https://vimeo.com/1" }),
+      valid({
+        "link.live_demo.url": "http://demo.example.com",
+        video_url: "https://www.dailymotion.com/video/x7tgad0",
+      }),
     );
     expect(state.fieldErrors).toEqual({
       "link.live_demo.url": "Adres https:// ile başlamalıdır.",
-      video_url: expect.stringMatching(/YouTube ya da Loom/),
+      video_url: expect.stringMatching(/YouTube, Loom ya da Vimeo/),
     });
     expect(rpc).not.toHaveBeenCalled();
   });

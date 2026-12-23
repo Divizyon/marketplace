@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { isProgramTeam, PROGRAM_TEAM_REQUIRED } from "@/lib/auth/permissions";
 import { createClient } from "@/lib/supabase/server";
+import { expireShowcaseCollections } from "@/shared/cache/tags";
 import { fail, type Result } from "@/shared/result";
 import { normalizeText } from "@/shared/text";
 import { next_position, plan_move } from "./ordering";
@@ -112,6 +113,7 @@ export async function create_collection(
 
   const same_title = await same_title_exists(validation.data.title, row.id);
   revalidatePath(COLLECTIONS_PATH);
+  expireShowcaseCollections({ id: row.id });
   const href = `${COLLECTION_PATH(row.id)}${same_title ? `?${SAME_TITLE_PARAM}=1` : ""}`;
   // Kapak seçildiyse istemci önce kapağı yükler, sonra düzenleme ekranına gider.
   if (form_data.get(WITH_COVER_FIELD) === "1") {
@@ -141,7 +143,8 @@ export async function update_collection(
   const values = { ...sent, kind: current.data.kind };
   const validation = validate_collection(values);
   if (!validation.ok) return { values, fieldErrors: validation.fieldErrors };
-  const { title, description, story_markdown, color_theme, sprint_id, period_id } = validation.data;
+  const { title, description, story_markdown, color_theme, area, sprint_id, period_id } =
+    validation.data;
   // Değişmeyen kaynak yeniden aranmaz: sonradan silinen dönem, başlığın düzeltilmesini engellemesin.
   if (sprint_id !== current.data.sprint_id || period_id !== current.data.period_id) {
     const refused = await check_source(validation.data);
@@ -152,7 +155,7 @@ export async function update_collection(
     await marketplace()
   )
     .from("collections")
-    .update({ title, description, story_markdown, color_theme, sprint_id, period_id })
+    .update({ title, description, story_markdown, color_theme, area, sprint_id, period_id })
     .eq("id", key)
     .eq("updated_at", updated_at)
     .select("updated_at")
@@ -164,6 +167,7 @@ export async function update_collection(
 
   revalidatePath(COLLECTIONS_PATH);
   revalidatePath(COLLECTION_PATH(key));
+  expireShowcaseCollections({ id: key });
   return { success: true, values, updated_at: data.updated_at };
 }
 
@@ -233,6 +237,7 @@ async function finish_product_change(
   error: string | null,
 ): Promise<CollectionProductResult> {
   revalidatePath(COLLECTION_PATH(collection.id));
+  expireShowcaseCollections({ id: collection.id });
   const contents = await list_collection_items(collection);
   if (error !== null) {
     return { ok: false, error, contents: contents.ok ? contents.data : undefined };
@@ -423,5 +428,6 @@ export async function set_collection_embed(
   }
   if (!data) return { ok: false, error: COLLECTION_STALE_ERROR };
   revalidatePath(COLLECTION_PATH(collection_id));
+  expireShowcaseCollections({ id: collection_id });
   return { ok: true, allow_embed: data.allow_embed, updated_at: data.updated_at };
 }

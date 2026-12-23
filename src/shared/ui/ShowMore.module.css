@@ -1,0 +1,12 @@
+/* "Diğer (N)" satırı: liste ya da tablonun sonunda, ortalı tek düğme. */
+.more {
+  display: flex;
+  justify-content: center;
+  padding: var(--space-3) 0;
+  list-style: none;
+}
+
+td.more {
+  display: table-cell;
+  text-align: center;
+}

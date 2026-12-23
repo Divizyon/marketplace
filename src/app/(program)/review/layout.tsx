@@ -1,4 +1,5 @@
 import { Suspense, type ReactNode } from "react";
+import { review_counts } from "@/features/review/review_counts";
 import { ReviewNav } from "@/features/review/components/ReviewNav";
 import { isProgramTeam, PROGRAM_TEAM_REQUIRED } from "@/lib/auth/permissions";
 import { LoadingBlock } from "@/shared/ui/LoadingBlock";
@@ -24,7 +25,7 @@ async function ReviewPanel({ children }: { children: ReactNode }) {
   }
   return (
     <div className={styles.panel}>
-      <ReviewNav />
+      <ReviewNav counts={review_counts()} />
       {children}
     </div>
   );

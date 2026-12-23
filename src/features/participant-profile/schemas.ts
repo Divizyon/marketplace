@@ -1,21 +1,9 @@
-export type ProfileVisibilityParseResult = { ok: true; is_public: boolean } | { ok: false };
-
-/**
- * "Profilim herkese açık olsun" gönderiminin çalışma anı doğrulaması (T-109 · AC-7.2.1-01).
- * Yalnızca `"true"` ve `"false"` kabul edilir; başka her değer reddedilir.
- */
-export function parseProfileVisibility(form_data: FormData): ProfileVisibilityParseResult {
-  const raw = form_data.get("is_public");
-  if (raw === "true") return { ok: true, is_public: true };
-  if (raw === "false") return { ok: true, is_public: false };
-  return { ok: false };
-}
+import { normalizeText } from "@/shared/text";
 
 /** Bölüm bazında Göster/Gizle ayarları (T-110 · AC-7.2.2-01); `marketplace.profiles` kolon adları. */
 export const PROFILE_SECTIONS = [
   "show_photo",
   "show_periods",
-  "show_badges",
   "show_collaborators",
   "show_timeline",
 ] as const;
@@ -37,7 +25,7 @@ function isProfileSection(value: unknown): value is ProfileSection {
 
 /**
  * Tek bir bölümün Göster/Gizle gönderimi. Bölüm adı yalnız sabit listeden kabul edilir; böylece
- * istemci `is_public` gibi başka bir kolonu bu yoldan değiştiremez.
+ * istemci başka bir kolonu bu yoldan değiştiremez.
  */
 export function parseProfileSection(form_data: FormData): ProfileSectionParseResult {
   const section = form_data.get("section");
@@ -47,19 +35,6 @@ export function parseProfileSection(form_data: FormData): ProfileSectionParseRes
 }
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-export type ProductHiddenParseResult =
-  { ok: true; product_id: string; hidden: boolean } | { ok: false };
-
-/** "Bu üründe adım görünmesin" gönderimi (T-110 · AC-7.2.2-02): `product_id` UUID, `hidden` boolean. */
-export function parseProductHidden(form_data: FormData): ProductHiddenParseResult {
-  const product_id = form_data.get("product_id");
-  const hidden = parseBoolean(form_data.get("hidden"));
-  if (typeof product_id !== "string" || !UUID_PATTERN.test(product_id) || hidden === null) {
-    return { ok: false };
-  }
-  return { ok: true, product_id: product_id.toLowerCase(), hidden };
-}
 
 /** Öne çıkan seçimindeki alanlar, sırasıyla (1–3; veritabanında `position`). */
 export const FEATURED_FIELDS = ["featured_1", "featured_2", "featured_3"] as const;
@@ -81,4 +56,31 @@ export function parseFeaturedProducts(form_data: FormData): FeaturedProductsPars
     product_ids.push(product_id);
   }
   return { ok: true, product_ids };
+}
+
+/** Karakter sınırları (AC-7.1.1-02; `profiles_headline_length`, `profiles_bio_length`). */
+export const HEADLINE_MAX = 80;
+export const BIO_MAX = 300;
+
+export type ProfileAboutParseResult =
+  | { ok: true; headline: string | null; bio: string | null }
+  | { ok: false; field_errors: { headline?: string; bio?: string } };
+
+/** Kısa başlık (tek satır) ve Hakkında yazısı (T-194); boş bırakılan alan `null` olur. */
+export function parseProfileAbout(form_data: FormData): ProfileAboutParseResult {
+  const text = (field: string) => {
+    const raw = form_data.get(field);
+    return typeof raw === "string" ? normalizeText(raw) : "";
+  };
+  const headline = text("headline").replace(/\s+/g, " ");
+  const bio = text("bio");
+  const field_errors: { headline?: string; bio?: string } = {};
+  if ([...headline].length > HEADLINE_MAX) {
+    field_errors.headline = `Kısa başlık en fazla ${HEADLINE_MAX} karakter olabilir.`;
+  }
+  if ([...bio].length > BIO_MAX) {
+    field_errors.bio = `Hakkında yazısı en fazla ${BIO_MAX} karakter olabilir.`;
+  }
+  if (field_errors.headline || field_errors.bio) return { ok: false, field_errors };
+  return { ok: true, headline: headline || null, bio: bio || null };
 }

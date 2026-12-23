@@ -2,7 +2,7 @@
 
 > **Divizyon x Zerotoone Yazılım Geliştirme Programı** kapsamında oluşturulmuştur.
 
-021 x Divizyon ürün vitrini. Ürün ekipleri ürünlerini kaydedip incelemeye gönderir, Program Ekibi inceleyip yayımlar, ziyaretçiler giriş yapmadan vitrinde ürünleri bulur.
+Divizyon ürün vitrini. Ürün ekipleri ürünlerini kaydedip incelemeye gönderir, Program Ekibi inceleyip yayımlar, ziyaretçiler giriş yapmadan vitrinde ürünleri bulur.
 
 **Dayanak:** Teknik Altyapı Kararları (26 Kas 2026) · Marketplace ADR v8 · User Story ve Kabul Kriterleri Revize Hali · Karar kaydı: [`docs/kararlar.md`](docs/kararlar.md) · AI kuralları: [`AGENTS.md`](AGENTS.md)
 

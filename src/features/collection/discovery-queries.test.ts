@@ -15,8 +15,8 @@ import { PUBLIC_COLLECTION_PATH } from "./paths";
 vi.mock("server-only", () => ({}));
 
 const sign = vi.fn();
-vi.mock("@/shared/product-images/signed-urls", () => ({
-  signStorageKeys: (...args: unknown[]) => sign(...args),
+vi.mock("@/shared/product-images/public-signed-urls", () => ({
+  signPublicStorageKeys: (...args: unknown[]) => sign(...args),
 }));
 
 /** Sorgu zincirini kaydeder; cevabı `answer` tabloya ve çağrılara göre verir. */
@@ -43,9 +43,13 @@ function from(table: string) {
   );
   return chain;
 }
-vi.mock("@/lib/supabase/server", () => ({
-  createClient: async () => ({ schema: () => ({ from: (table: string) => from(table) }) }),
-}));
+vi.mock("@/lib/supabase/server", () => {
+  const client = { schema: () => ({ from: (table: string) => from(table) }) };
+  return {
+    createClient: async () => client,
+    createPublicClient: () => client,
+  };
+});
 
 const has = (calls: Call[], ...expected: Call) =>
   calls.some((call) => JSON.stringify(call) === JSON.stringify(expected));
@@ -86,7 +90,10 @@ describe("load_home_collections", () => {
           ? { data: [{ product_id: "p2" }, { product_id: "p1" }] }
           : { count: 7 };
       }
-      if (table === "public_products") return { data: [product("p1"), product("p2")] };
+      if (table === "categories") return { data: [{ code: "web", label: "Web uygulaması" }] };
+      if (table === "public_products") {
+        return { data: [product("p1"), { ...product("p2"), category: "unknown" }] };
+      }
       return { data: [{ product_id: "p2", storage_key: "p2/kapak.webp" }] };
     };
     sign.mockResolvedValue(new Map([["p2/kapak.webp", "https://imzali"]]));
@@ -94,6 +101,7 @@ describe("load_home_collections", () => {
     const { featured, strip } = await load_home_collections();
 
     expect(featured).toMatchObject({ id: "c1", description: null });
+    expect(featured?.products.map(({ category }) => category)).toEqual(["Diğer", "Web uygulaması"]);
     expect(featured?.products.map(({ id, coverUrl }) => [id, coverUrl])).toEqual([
       ["p2", "https://imzali"],
       ["p1", null],
@@ -118,7 +126,7 @@ describe("load_home_collections", () => {
       }
       return { data: [], count: 0 };
     };
-    sign.mockImplementation(async (_client: unknown, keys: string[], bucket?: string) =>
+    sign.mockImplementation(async (keys: string[], bucket?: string) =>
       bucket === COLLECTION_COVER_BUCKET
         ? new Map(keys.map((key) => [key, `imzali:${key}`]))
         : new Map(),
@@ -131,7 +139,7 @@ describe("load_home_collections", () => {
       ["c1", "imzali:c1/kapak.jpg"],
       ["c2", null],
     ]);
-    expect(sign).toHaveBeenCalledWith(expect.anything(), ["c1/kapak.jpg"], COLLECTION_COVER_BUCKET);
+    expect(sign).toHaveBeenCalledWith(["c1/kapak.jpg"], COLLECTION_COVER_BUCKET);
   });
 
   it("öne çıkan yoksa null döner; şerit sınırlıdır", async () => {
@@ -149,7 +157,38 @@ describe("load_home_collections", () => {
 
   it("okuma hatasında vitrini bozmaz: alanlar boş döner", async () => {
     answer = () => ({ error: { message: "kapalı" } });
-    await expect(load_home_collections()).resolves.toEqual({ featured: null, strip: [] });
+    await expect(load_home_collections()).resolves.toEqual({
+      featured: null,
+      areas: [],
+      strip: [],
+    });
+  });
+
+  it("alanı seçilmiş koleksiyonları Yazılım, Yeni Medya, Animasyon sırasıyla verir (T-137)", async () => {
+    answer = (table, calls) => {
+      if (table !== "public_collections") return { data: [] };
+      if (!has(calls, "not", "area", "is", null)) return { data: [] };
+      return {
+        data: [
+          { ...collection("a1"), area: "animasyon" },
+          { ...collection("y1"), area: "yeni_medya" },
+          { ...collection("s1"), area: "yazilim" },
+          { ...collection("x1"), area: "bilinmeyen" },
+          { ...collection("s2"), area: "yazilim" },
+        ],
+      };
+    };
+    const { areas } = await load_home_collections();
+    expect(areas.map(({ id, area }) => [id, area])).toEqual([
+      ["s1", "yazilim"],
+      ["s2", "yazilim"],
+      ["y1", "yeni_medya"],
+      ["a1", "animasyon"],
+    ]);
+    const query = queries.find(({ calls }) => has(calls, "not", "area", "is", null))!.calls;
+    expect(
+      has(query, "select", "id, slug, title, description, color_theme, cover_path, area"),
+    ).toBe(true);
   });
 
   it("sayı okunamazsa kart kalır, sayı null olur", async () => {
@@ -173,6 +212,44 @@ describe("list_discovery_page", () => {
     expect(result.data.items).toHaveLength(DISCOVERY_PAGE_SIZE);
     expect(result.data.has_next).toBe(true);
     expect(has(queries[0].calls, "range", DISCOVERY_PAGE_SIZE, DISCOVERY_PAGE_SIZE * 2)).toBe(true);
+  });
+
+  it("yüklenmiş kapağı olmayan koleksiyonun kapağı en çok beğenilen ürünün görseli olur", async () => {
+    answer = (table, calls) => {
+      if (table === "public_collections") {
+        return { data: [collection("c1"), { ...collection("c2"), cover_path: "c2/kapak.webp" }] };
+      }
+      if (table === "public_collection_products") {
+        return has(calls, "select", "collection_id, product_id")
+          ? {
+              data: [
+                { collection_id: "c1", product_id: "a" },
+                { collection_id: "c1", product_id: "b" },
+              ],
+            }
+          : { count: 2 };
+      }
+      if (table === "public_product_images") {
+        return {
+          data: [
+            { product_id: "a", storage_key: "a.webp" },
+            { product_id: "b", storage_key: "b.webp" },
+          ],
+        };
+      }
+      if (table === "public_product_likes") return { data: [{ product_id: "b", likes: 3 }] };
+      return { data: [] };
+    };
+    sign.mockImplementation(
+      async (keys: string[]) => new Map(keys.map((key) => [key, `https://imzali/${key}`])),
+    );
+    const result = await list_discovery_page(1);
+    if (!result.ok) throw new Error(result.error);
+    expect(result.data.items.map((item) => item.cover_url)).toEqual([
+      "https://imzali/b.webp",
+      // Yüklenmiş kapağı olan koleksiyon kendi kapağını korur.
+      "https://imzali/c2/kapak.webp",
+    ]);
   });
 
   it("hatayı döndürür", async () => {

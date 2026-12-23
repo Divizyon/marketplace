@@ -24,18 +24,19 @@ export type ParseImageUploadResult =
 const MESSAGES = {
   invalidKind: "Görsel türü geçersiz. Sayfayı yenileyip tekrar deneyin.",
   missingFile: "Yüklenecek dosya bulunamadı.",
-  invalidCrop: "Kapak için seçilen alan geçersiz. Alanı yeniden seçin.",
+  invalidCrop: "Seçilen alan geçersiz. Alanı yeniden seçin.",
 } as const;
 
 /**
  * İsteğin biçimini doğrular (çalışma anı doğrulama; ekran atlansa da geçersiz istek işlenmez).
- * Kapakta kırpma alanı zorunludur; galeride gönderilse de yok sayılır (galeri kırpılmaz).
- * Alanın kurallara (16:9, en az 1280×720, görselin içinde) uyması görsel açıldıktan sonra
+ * Kapakta ve logoda kırpma alanı zorunludur; galeride gönderilse de yok sayılır (galeri kırpılmaz).
+ * Alanın kurallara (3:1, en az 1500×500, görselin içinde) uyması görsel açıldıktan sonra
  * `checkCoverCrop` ile denetlenir: görselin boyutu burada bilinmez.
  */
 export function parseImageUpload(formData: FormData): ParseImageUploadResult {
   const kind = formData.get(IMAGE_UPLOAD_FIELDS.kind);
-  if (kind !== "cover" && kind !== "gallery") return { ok: false, error: MESSAGES.invalidKind };
+  if (kind !== "cover" && kind !== "gallery" && kind !== "logo")
+    return { ok: false, error: MESSAGES.invalidKind };
 
   const file = formData.get(IMAGE_UPLOAD_FIELDS.file);
   if (!(file instanceof File) || file.size === 0) return { ok: false, error: MESSAGES.missingFile };

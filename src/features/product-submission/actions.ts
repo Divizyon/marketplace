@@ -14,9 +14,11 @@ import {
   getProductForEdit,
   getProductPlatforms,
   getProductTechnologies,
+  getProductVideoUrl,
   hasLiveEligibleLink,
   listProductFormOptions,
 } from "./queries";
+import { parseVideoUrl } from "./links-schemas";
 import { createDraftProduct, updateDraftProduct, type DraftProductResult } from "./rpc";
 import {
   parseDraftVersion,
@@ -75,15 +77,23 @@ export async function saveDraft(
   if (!options.ok) return keep(current, { error: options.error });
 
   // Yeni ürünün henüz bağlantısı olamaz; mevcut üründe bağlantı sonradan kalkmış olabilir.
+  // Kayıtlı video Yeni Medya ve Animasyon'da "Yayında"yı açar (T-157); birim formdaki kategoriden.
   let hasLink = false;
+  let hasValidVideo = false;
   if (current) {
-    const links = await hasLiveEligibleLink(current.id);
+    const [links, video] = await Promise.all([
+      hasLiveEligibleLink(current.id),
+      getProductVideoUrl(current.id),
+    ]);
     if (!links.ok) return keep(current, { error: links.error });
+    if (!video.ok) return keep(current, { error: video.error });
     hasLink = links.data;
+    hasValidVideo = video.data !== null && parseVideoUrl(video.data) !== null;
   }
 
   const parsed = parseProductDraft(formData, toAllowedCodes(options.data), {
     hasLiveEligibleLink: hasLink,
+    hasValidVideo,
   });
   if (!parsed.ok) return keep(current, { fieldErrors: parsed.fieldErrors });
 
@@ -183,12 +193,17 @@ function changed_draft(server_draft: ServerDraft): SaveDraftState {
 }
 
 function same_draft_values(submitted: ProductDraft, saved: ProductDraft) {
-  const { technologies, ...text } = submitted;
+  const { technologies, platforms, ...text } = submitted;
   return (
     (Object.keys(text) as (keyof typeof text)[]).every((field) => text[field] === saved[field]) &&
-    technologies.length === saved.technologies.length &&
-    technologies.every((code) => saved.technologies.includes(code))
+    same_codes(technologies, saved.technologies) &&
+    same_codes(platforms, saved.platforms)
   );
+}
+
+// Sıra önemsiz: sunucu etiketleri farklı sırayla okuyabilir.
+function same_codes(a: readonly string[], b: readonly string[]) {
+  return a.length === b.length && a.every((code) => b.includes(code));
 }
 
 /** Mevcut taslak bilgisi her yanıtta geri döner: hata sonrası tekrar kaydetmek yeni ürün açmaz. */

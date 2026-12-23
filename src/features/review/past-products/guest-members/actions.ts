@@ -3,13 +3,13 @@
 import { revalidatePath } from "next/cache";
 import { requireProgramTeam } from "@/lib/auth/permissions";
 import { createClient } from "@/lib/supabase/server";
+import { expireShowcaseProducts } from "@/shared/cache/tags";
 import type { FormState } from "@/shared/result";
 import { E6_SCOPE_REQUIRED_ERROR, checkProductE6Scope } from "../scope";
 import {
   listGuestMembersDb,
   removeGuestMemberRpc,
   reorderGuestMembersRpc,
-  setGuestMemberVisibilityRpc,
   upsertGuestMemberRpc,
 } from "./rpc";
 import { normalizeGuestName, parseGuestMemberForm } from "./schemas";
@@ -21,7 +21,6 @@ const GUEST_NOT_FOUND_ERROR = "Hesapsız üye kaydı bulunamadı. Sayfayı yenil
 const INVALID_GUEST_ERROR = "Hesapsız üye bilgileri geçersiz. Alanları kontrol edip tekrar dene.";
 const REMOVE_ERROR = "Hesapsız üye çıkarılamadı. Birazdan tekrar dene.";
 const REORDER_ERROR = "Sıralama güncellenemedi. Sayfayı yenileyip tekrar dene.";
-const VISIBILITY_ERROR = "Görünürlük izni güncellenemedi. Birazdan tekrar dene.";
 
 function mapGuestPermissionError(hint?: string | null): string {
   if (hint === "program_managed_product_required") return E6_SCOPE_REQUIRED_ERROR;
@@ -37,6 +36,8 @@ function revalidateGuestPaths(product_id: string) {
   revalidatePath(`/review/past-products/${product_id}/guests`);
   revalidatePath("/review/past-products");
   revalidatePath("/");
+  revalidatePath("/showcase/[slug]", "page");
+  expireShowcaseProducts({ id: product_id });
 }
 
 /**
@@ -130,33 +131,6 @@ export async function reorderGuestMembersAction(
 
   if (error?.code === "42501") return { error: mapGuestPermissionError(error.hint) };
   if (error || data !== true) return { error: REORDER_ERROR };
-
-  revalidateGuestPaths(product_id);
-  return { success: true };
-}
-
-/**
- * Hesapsız üyenin vitrinde ad görünürlüğü iznini açar/kapatır (T-090 · AC-6.2.3-03/04).
- * Açan kişi ve tarih sunucu/DB katmanında izin kaydı olarak yazılır.
- */
-export async function setGuestMemberVisibilityAction(
-  product_id: string,
-  guest_id: string,
-  show_name: boolean,
-): Promise<FormState> {
-  await requireProgramTeam();
-  const supabase = await createClient();
-  const scope = await checkProductE6Scope(supabase, product_id);
-  if (!scope.ok || !scope.is_program_managed) return { error: E6_SCOPE_REQUIRED_ERROR };
-
-  const { data, error } = await setGuestMemberVisibilityRpc(supabase, {
-    p_product_id: product_id,
-    p_guest_id: guest_id,
-    p_show_name: show_name,
-  });
-
-  if (error?.code === "42501") return { error: mapGuestPermissionError(error.hint) };
-  if (error || data !== true) return { error: VISIBILITY_ERROR };
 
   revalidateGuestPaths(product_id);
   return { success: true };

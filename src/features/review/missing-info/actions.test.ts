@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { SHOWCASE_TAGS } from "@/shared/cache/tags";
 import { fillProductMissingInfoAction } from "./actions";
 import {
   AT_LEAST_ONE_FIELD_ERROR,
@@ -7,16 +8,26 @@ import {
   PERIOD_NOT_FOUND_ERROR,
 } from "./types";
 
-const { createClient, requireProgramTeam, revalidatePath } = vi.hoisted(() => ({
-  createClient: vi.fn(),
-  requireProgramTeam: vi.fn(),
-  revalidatePath: vi.fn(),
-}));
+const { createClient, requireProgramTeam, revalidatePath, updateTag, revalidateTag } = vi.hoisted(
+  () => ({
+    createClient: vi.fn(),
+    requireProgramTeam: vi.fn(),
+    revalidatePath: vi.fn(),
+    updateTag: vi.fn(),
+    revalidateTag: vi.fn(),
+  }),
+);
 
 vi.mock("server-only", () => ({}));
+const { is_current_period, listPastPeriodProductIdsRpc } = vi.hoisted(() => ({
+  is_current_period: vi.fn(),
+  listPastPeriodProductIdsRpc: vi.fn(),
+}));
+vi.mock("../product_period/current_period", () => ({ is_current_period }));
+vi.mock("../past-products/rpc", () => ({ listPastPeriodProductIdsRpc }));
 vi.mock("@/lib/auth/permissions", () => ({ requireProgramTeam }));
 vi.mock("@/lib/supabase/server", () => ({ createClient }));
-vi.mock("next/cache", () => ({ revalidatePath }));
+vi.mock("next/cache", () => ({ revalidatePath, updateTag, revalidateTag }));
 
 const PRODUCT_1 = "00000000-0000-4000-8000-000000000001";
 const PRODUCT_2 = "00000000-0000-4000-8000-000000000002";
@@ -32,6 +43,8 @@ beforeEach(() => {
   vi.spyOn(console, "error").mockImplementation(() => {});
   requireProgramTeam.mockResolvedValue(undefined);
   createClient.mockResolvedValue({ schema });
+  is_current_period.mockResolvedValue({ ok: true, data: false });
+  listPastPeriodProductIdsRpc.mockResolvedValue({ data: [], error: null });
   rpc.mockResolvedValue({
     data: [{ product_id: PRODUCT_1, result: "updated", updated_at: UPDATED_AT }],
     error: null,
@@ -70,12 +83,16 @@ describe("fillProductMissingInfoAction", () => {
         skipped_count: 0,
       },
     });
-    expect(revalidatePath).toHaveBeenCalledWith("/review");
+    expect(revalidatePath).toHaveBeenCalledWith("/(program)/review", "layout");
     expect(revalidatePath).toHaveBeenCalledWith("/review/published");
     expect(revalidatePath).toHaveBeenCalledWith("/");
     expect(revalidatePath).toHaveBeenCalledWith("/showcase/[slug]", "page");
     expect(revalidatePath).toHaveBeenCalledWith(`/review/${PRODUCT_1}`);
     expect(revalidatePath).toHaveBeenCalledWith(`/products/${PRODUCT_1}`);
+    expect(updateTag).toHaveBeenCalledWith(SHOWCASE_TAGS.products);
+    expect(updateTag).toHaveBeenCalledWith(SHOWCASE_TAGS.collections);
+    expect(updateTag).toHaveBeenCalledWith(SHOWCASE_TAGS.dictionaries);
+    expect(updateTag).toHaveBeenCalledWith(SHOWCASE_TAGS.productById(PRODUCT_1));
   });
 
   it("toplu atamada tüm 6 sonuç kodunu doğru sayar ve Türkçe mesajlarla döner", async () => {
@@ -120,6 +137,7 @@ describe("fillProductMissingInfoAction", () => {
 
     expect(result.ok).toBe(true);
     expect(revalidatePath).not.toHaveBeenCalled();
+    expect(updateTag).not.toHaveBeenCalled();
   });
 
   it("yetki kontrolü düşerse DB'ye gitmez", async () => {
@@ -167,6 +185,11 @@ describe("fillProductMissingInfoAction", () => {
     expect(result.data.unchanged_count).toBe(1);
     expect(revalidatePath).toHaveBeenCalledWith(`/review/${PRODUCT_1}`);
     expect(revalidatePath).not.toHaveBeenCalledWith(`/review/${PRODUCT_2}`);
+    expect(updateTag).toHaveBeenCalledWith(SHOWCASE_TAGS.products);
+    expect(updateTag).toHaveBeenCalledWith(SHOWCASE_TAGS.collections);
+    expect(updateTag).toHaveBeenCalledWith(SHOWCASE_TAGS.dictionaries);
+    expect(updateTag).toHaveBeenCalledWith(SHOWCASE_TAGS.productById(PRODUCT_1));
+    expect(updateTag).not.toHaveBeenCalledWith(SHOWCASE_TAGS.productById(PRODUCT_2));
   });
 
   it("23503 (silinmiş ya da olmayan dönem) anlaşılır mesaja çevrilir, rotalar yenilenmez", async () => {
@@ -182,6 +205,38 @@ describe("fillProductMissingInfoAction", () => {
     expect(
       await fillProductMissingInfoAction({ product_ids: [PRODUCT_1], period_id: PERIOD_ID }),
     ).toEqual({ ok: false, error: PERIOD_NOT_FOUND_ERROR });
+    expect(revalidatePath).not.toHaveBeenCalled();
+    expect(updateTag).not.toHaveBeenCalled();
+  });
+
+  it("geçmiş işaretli ürüne güncel dönemi veritabanı kuralı olmadan da atamaz (T-173)", async () => {
+    is_current_period.mockResolvedValueOnce({ ok: true, data: true });
+    listPastPeriodProductIdsRpc.mockResolvedValueOnce({ data: [PRODUCT_2], error: null });
+
+    expect(
+      await fillProductMissingInfoAction({
+        product_ids: [PRODUCT_1, PRODUCT_2],
+        period_id: PERIOD_ID,
+      }),
+    ).toEqual({
+      ok: false,
+      error: "Güncel dönemdeki ürün geçmiş dönem ürünü olarak işaretlenemez",
+    });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("güncel dönem kuralı toplu atamayı durdurursa ortak hata mesajı gösterilir", async () => {
+    rpc.mockResolvedValueOnce({
+      data: null,
+      error: { code: "22023", hint: "current_period_past", message: "dönem kuralı" },
+    });
+
+    expect(
+      await fillProductMissingInfoAction({ product_ids: [PRODUCT_1], period_id: PERIOD_ID }),
+    ).toEqual({
+      ok: false,
+      error: "Güncel dönemdeki ürün geçmiş dönem ürünü olarak işaretlenemez",
+    });
     expect(revalidatePath).not.toHaveBeenCalled();
   });
 
@@ -215,12 +270,12 @@ describe("fillProductMissingInfoAction", () => {
       data: null,
       error: { code: "23514", message: "sprint henüz başlamadı" },
     });
-    expect(
-      await fillProductMissingInfoAction({ product_ids: [PRODUCT_1], sprint_id: 99 }),
-    ).toEqual({
-      ok: false,
-      error: "Seçilen sprint bulunamadı ya da henüz başlamamış.",
-    });
+    expect(await fillProductMissingInfoAction({ product_ids: [PRODUCT_1], sprint_id: 99 })).toEqual(
+      {
+        ok: false,
+        error: "Seçilen sprint bulunamadı ya da henüz başlamamış.",
+      },
+    );
 
     rpc.mockResolvedValueOnce({
       data: null,

@@ -1,10 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { listReviewQueue } from "./queue-queries";
+import { listReviewQueue, read_waiting_queue } from "./queue-queries";
 
 vi.mock("server-only", () => ({}));
 
 const SESSION_USER = "00000000-0000-4000-8000-0000000000aa";
 vi.mock("@/lib/auth/session", () => ({ requireUser: async () => ({ id: SESSION_USER }) }));
+
+const { canViewProgramPanel } = vi.hoisted(() => ({ canViewProgramPanel: vi.fn() }));
+vi.mock("@/lib/auth/permissions", () => ({ canViewProgramPanel }));
 
 const { listStartedSprints } = vi.hoisted(() => ({ listStartedSprints: vi.fn() }));
 vi.mock("@/shared/sprints/queries", () => ({ listStartedSprints }));
@@ -34,6 +37,7 @@ type CallRecord = {
   eq: [string, unknown][];
   in: [string, unknown[]][];
   order: [string, object][];
+  or: string[];
 };
 
 const calls: CallRecord[] = [];
@@ -47,6 +51,7 @@ function makeQuery(schemaName: string, tableName: string) {
     eq: [],
     in: [],
     order: [],
+    or: [],
   };
   calls.push(record);
 
@@ -61,6 +66,10 @@ function makeQuery(schemaName: string, tableName: string) {
     },
     in(column: string, values: unknown[]) {
       record.in.push([column, values]);
+      return builder;
+    },
+    or(filter: string) {
+      record.or.push(filter);
       return builder;
     },
     order(column: string, options: object) {
@@ -98,6 +107,7 @@ const USER_2 = "00000000-0000-4000-8000-000000000102";
 beforeEach(() => {
   calls.length = 0;
   responders.clear();
+  canViewProgramPanel.mockReset().mockResolvedValue(true);
   listStartedSprints.mockReset();
   listStartedSprints.mockResolvedValue({ ok: true, data: [SPRINT_4, SPRINT_3] });
   vi.spyOn(console, "error").mockImplementation(() => {});
@@ -472,5 +482,121 @@ describe("listReviewQueue · sprint filtresi (T-018 · TS-F2.1-005, 008)", () =>
       if (!result.ok) throw new Error("kuyruk yüklenemedi");
       expect(result.data.items.every((item) => item.isOwnTeam === false)).toBe(true);
     });
+  });
+});
+
+describe("listReviewQueue · arama (CU-z8r3fee69f)", () => {
+  const SEARCH = 'name.imatch."[iIıİ]stanbul",slug.imatch."[iIıİ]stanbul"';
+
+  it("q yoksa or süzgeci eklenmez", async () => {
+    await listReviewQueue({});
+    expect(calls.every((call) => call.or.length === 0)).toBe(true);
+  });
+
+  it("q hem yeni başvuru hem revizyon ürünleri sorgusuna Türkçe uyumlu süzgeç olarak gider", async () => {
+    responders.set("marketplace.product_revisions", () => ({
+      data: [
+        {
+          id: REVISION_2,
+          product_id: PRODUCT_2,
+          status: "pending",
+          submitted_at: "2026-12-01T10:00:00Z",
+          updated_at: "2026-12-01T10:00:00Z",
+        },
+      ],
+      error: null,
+    }));
+    await listReviewQueue({ q: "İstanbul" });
+
+    const products = calls.filter((call) => call.table === "products");
+    expect(products).toHaveLength(2);
+    expect(products.map((call) => call.or)).toEqual([[SEARCH], [SEARCH]]);
+  });
+
+  it("yalnız güncelleme başvuruları seçiliyken yeni başvuru sorgusu çalışmaz", async () => {
+    await listReviewQueue({ q: "x", status: "revision" });
+    expect(calls.some((call) => call.table === "products" && call.or.length > 0)).toBe(false);
+  });
+});
+
+describe("read_waiting_queue · karşılama kartı (T-198)", () => {
+  const product = (id: string, name: string, is_deleted = false) => ({
+    id,
+    name,
+    maturity: "beta",
+    source: null,
+    sprint_id: null,
+    status: "published",
+    is_deleted,
+  });
+  const revision = (id: string, product_id: string, day: string, products: unknown) => ({
+    id,
+    product_id,
+    status: "pending",
+    submitted_at: `2026-12-${day}T10:00:00Z`,
+    updated_at: `2026-12-${day}T10:00:00Z`,
+    products,
+  });
+
+  it("silinmiş ürünü ve ürünü okunamayan revizyonu saymaz; sayı ve sıra /review ile aynıdır", async () => {
+    responders.set("marketplace.products", () => ({
+      data: [
+        {
+          ...product("yeni", "Yeni"),
+          status: "pending_review",
+          submitted_at: "2026-12-05T10:00:00Z",
+          updated_at: "2026-12-05T10:00:00Z",
+        },
+        // Gönderim tarihi boşsa updated_at kullanılır: en eski bu.
+        {
+          ...product("tarihsiz", ""),
+          status: "pending_review",
+          submitted_at: null,
+          updated_at: "2026-12-01T10:00:00Z",
+        },
+      ],
+      error: null,
+    }));
+    responders.set("marketplace.product_revisions", () => ({
+      data: [
+        revision("r1", "acik", "03", product("acik", "Açık")),
+        revision("r2", "silinmis", "02", product("silinmis", "Silinmiş", true)),
+        revision("r3", "yok", "02", null),
+      ],
+      error: null,
+    }));
+    // /review silinmişi sorguda (is_deleted = false) eler.
+    responders.set("marketplace.products:in", () => ({
+      data: [product("acik", "Açık")],
+      error: null,
+    }));
+
+    const panel = await listReviewQueue();
+    const waiting = await read_waiting_queue();
+    if (!panel.ok || !waiting?.ok) throw new Error("kuyruk yüklenemedi");
+
+    expect(waiting.data.map((item) => item.productId)).toEqual(["tarihsiz", "acik", "yeni"]);
+    expect(waiting.data).toHaveLength(panel.data.items.length);
+    expect(waiting.data).toEqual(
+      panel.data.items.map(({ productId, name, submittedAt }) => ({
+        productId,
+        name,
+        submittedAt,
+      })),
+    );
+  });
+
+  it("Program Ekibi değilse null döner ve kuyruk sorgulanmaz", async () => {
+    canViewProgramPanel.mockResolvedValue(false);
+    expect(await read_waiting_queue()).toBeNull();
+    expect(calls).toHaveLength(0);
+  });
+
+  it("okuma hatasında fail döner", async () => {
+    responders.set("marketplace.product_revisions", () => ({
+      data: null,
+      error: { message: "rls" },
+    }));
+    expect((await read_waiting_queue())?.ok).toBe(false);
   });
 });

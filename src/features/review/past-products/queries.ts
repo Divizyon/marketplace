@@ -3,10 +3,12 @@ import type { PostgrestError } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 import { listPeriods } from "@/shared/periods/queries";
 import { PRODUCT_STATUS_LABELS, type ProductStatus } from "@/shared/product-status";
+import { listUnitCategories } from "@/shared/units/server";
 import { fail, ok, type Result } from "@/shared/result";
+import { searchFilter } from "@/shared/ui/list-search";
 import { listStartedSprints } from "@/shared/sprints/queries";
 import { evaluatePastProductPublishChecklist } from "./checklist";
-import { buildProductHistorySummary } from "./history";
+import { buildProductHistorySummary } from "@/shared/activity-log/history";
 import { listPastPeriodProductIdsRpc } from "./rpc";
 import { E6_SCOPE_REQUIRED_ERROR, checkProductE6Scope } from "./scope";
 import type {
@@ -17,6 +19,9 @@ import type {
   PastProductInput,
   ProductHistorySummary,
 } from "./types";
+
+/** Ürün adı ve slug araması (Türkçe uyumlu, sunucuda). */
+const SEARCH_COLUMNS = { text: ["name"], ascii: ["slug"] } as const;
 
 export const PAST_DRAFTS_LOAD_ERROR =
   "Geçmiş dönem taslakları şu an okunamadı. Sayfayı yenileyip tekrar dene.";
@@ -60,6 +65,15 @@ const EDIT_COLUMNS =
 const DRAFT_COLUMNS =
   "id, name, summary, description, category, platform, source, slug, sprint_id, period_id, team_id, published_at, updated_at" as const;
 
+/**
+ * Kategori kodu → birim (T-157): yayımlama listesinde platform yalnız Yazılım'da zorunludur.
+ * Sözlük okunamazsa boş: her kategori Yazılım sayılır (en sıkı kural).
+ */
+export async function loadCategoryUnits(): Promise<ReadonlyMap<string, string | null>> {
+  const categories = await listUnitCategories();
+  return new Map(categories.ok ? categories.data.map((c) => [c.code, c.unit]) : []);
+}
+
 /** Geçmiş dönem ürünü formu için sözlükler, dönemler (T-093), ekipler (pasif dahil) ve sprintler. */
 export async function loadPastProductFormOptions(): Promise<Result<PastProductFormOptions>> {
   const supabase = await createClient();
@@ -76,7 +90,8 @@ export async function loadPastProductFormOptions(): Promise<Result<PastProductFo
     periods_res,
     sprints_res,
   ] = await Promise.all([
-    mp.from("categories").select("code, label").order("position", { ascending: true }),
+    // Birimli kategori sözlüğü (T-145): pasifler de gelir, form süzer.
+    listUnitCategories(),
     mp.from("platforms").select("code, label").order("position", { ascending: true }),
     mp.from("sources").select("code, label").order("position", { ascending: true }),
     mp
@@ -95,7 +110,7 @@ export async function loadPastProductFormOptions(): Promise<Result<PastProductFo
   ]);
 
   if (
-    categories_res.error ||
+    !categories_res.ok ||
     platforms_res.error ||
     sources_res.error ||
     maturity_res.error ||
@@ -109,7 +124,7 @@ export async function loadPastProductFormOptions(): Promise<Result<PastProductFo
   }
 
   return ok({
-    categories: categories_res.data ?? [],
+    categories: categories_res.data,
     platforms: platforms_res.data ?? [],
     sources: sources_res.data ?? [],
     maturity_levels: maturity_res.data ?? [],
@@ -125,7 +140,7 @@ export async function loadPastProductFormOptions(): Promise<Result<PastProductFo
  * Yayımlanmamış geçmiş dönem ürün taslakları (T-086 · AC-6.1.1-04/06).
  * `list_past_period_product_ids` RPC'si (`is_past_period = true`), `status = 'draft'`, `is_deleted = false`.
  */
-export async function listPastProductDrafts(): Promise<Result<PastDraftRow[]>> {
+export async function listPastProductDrafts(q = ""): Promise<Result<PastDraftRow[]>> {
   const supabase = await createClient();
   const mp = supabase.schema("marketplace");
 
@@ -155,17 +170,18 @@ export async function listPastProductDrafts(): Promise<Result<PastDraftRow[]>> {
     return ok([]);
   }
 
-  const { data: products, error: products_error } = await fetchAllRows((from, to) =>
-    mp
+  const { data: products, error: products_error } = await fetchAllRows((from, to) => {
+    const drafts = mp
       .from("products")
       .select(DRAFT_COLUMNS)
       .in("id", past_ids)
       .eq("status", "draft")
-      .eq("is_deleted", false)
+      .eq("is_deleted", false);
+    return (q ? drafts.or(searchFilter(q, SEARCH_COLUMNS)) : drafts)
       .order("updated_at", { ascending: false })
       .order("id", { ascending: true })
-      .range(from, to),
-  );
+      .range(from, to);
+  });
 
   if (products_error) {
     console.error("[review/past-products] drafts:", products_error.code, products_error.message);
@@ -174,6 +190,7 @@ export async function listPastProductDrafts(): Promise<Result<PastDraftRow[]>> {
 
   const team_by_id = new Map((teams_res.data ?? []).map((t) => [t.id, t]));
   const period_by_id = new Map(periods_res.data.map((p) => [p.id, p]));
+  const units = await loadCategoryUnits();
 
   const rows: PastDraftRow[] = (products ?? []).map((p) => {
     const team = p.team_id ? team_by_id.get(p.team_id) : undefined;
@@ -195,7 +212,7 @@ export async function listPastProductDrafts(): Promise<Result<PastDraftRow[]>> {
       team_is_active: team ? team.is_active : null,
       published_at: p.published_at,
       updated_at: p.updated_at,
-      checklist: evaluatePastProductPublishChecklist(p),
+      checklist: evaluatePastProductPublishChecklist(p, units.get(p.category ?? "")),
     };
   });
 
@@ -208,7 +225,7 @@ export async function listPastProductDrafts(): Promise<Result<PastDraftRow[]>> {
  * yayımlanmış / yayından kaldırılmış / arşivlenmiş silinmemiş ürünleri döndürür.
  * (Taslaklar `listPastProductDrafts` ile ayrı listede kalır.)
  */
-export async function listManagedProducts(): Promise<Result<ManagedProductRow[]>> {
+export async function listManagedProducts(q = ""): Promise<Result<ManagedProductRow[]>> {
   const supabase = await createClient();
   const mp = supabase.schema("marketplace");
 
@@ -240,16 +257,17 @@ export async function listManagedProducts(): Promise<Result<ManagedProductRow[]>
   );
   const period_by_id = new Map(periods_res.data.map((p) => [p.id, p]));
 
-  const { data: products, error } = await fetchAllRows((from, to) =>
-    mp
+  const { data: products, error } = await fetchAllRows((from, to) => {
+    const managed = mp
       .from("products")
       .select("id, name, status, period_id, team_id, updated_at")
       .eq("is_deleted", false)
-      .neq("status", "draft")
+      .neq("status", "draft");
+    return (q ? managed.or(searchFilter(q, SEARCH_COLUMNS)) : managed)
       .order("updated_at", { ascending: false })
       .order("id", { ascending: true })
-      .range(from, to),
-  );
+      .range(from, to);
+  });
 
   if (error) {
     console.error("[review/past-products] listManagedProducts:", error.code, error.message);
@@ -391,7 +409,10 @@ export async function loadPastProductForEdit(
     is_past_period: scope.is_past_period,
     team_is_active: linked_team ? linked_team.is_active : null,
     values,
-    checklist: evaluatePastProductPublishChecklist(values),
+    checklist: evaluatePastProductPublishChecklist(
+      values,
+      options_res.data.categories.find((c) => c.code === values.category)?.unit,
+    ),
     options: options_res.data,
     history,
   });

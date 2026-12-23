@@ -1,0 +1,226 @@
+/* Haftanın yükselenleri: birinci geniş kart, diğerleri iki sütun; artış çubuklarla. */
+.board {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.item {
+  min-width: 0;
+  animation: enter 380ms var(--ease) calc(var(--i, 0) * 24ms) both;
+}
+.item:first-child {
+  grid-column: 1 / -1;
+}
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+.card {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  height: 100%;
+  padding: var(--space-4);
+  overflow: hidden;
+  border-radius: var(--radius);
+  background: var(--color-card);
+  box-shadow: inset 0 0 0 1px var(--color-hairline);
+  color: var(--color-text);
+  text-decoration: none;
+  transition:
+    transform var(--duration-base) var(--ease),
+    box-shadow var(--duration-base) var(--ease);
+}
+.card:is(:hover, :focus-visible) .name {
+  color: var(--color-accent-text);
+}
+@media (hover: hover) and (pointer: fine) {
+  .card:hover {
+    transform: translateY(-3px);
+    box-shadow:
+      inset 0 0 0 1px var(--color-hairline),
+      var(--shadow-card);
+  }
+}
+.card:active {
+  transform: scale(0.98);
+}
+
+.body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.title {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.name {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  font-family: var(--font-display);
+  font-size: var(--text-body);
+  font-weight: 700;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.category {
+  overflow: hidden;
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.growth {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--color-accent-text);
+  font-family: var(--font-display);
+  font-size: var(--text-h2);
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.growth svg {
+  width: 0.7em;
+  height: 0.7em;
+}
+
+.bars {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  color: var(--color-text-muted);
+  font-size: var(--text-caption);
+  font-weight: 500;
+}
+.track {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.track b {
+  color: var(--color-text);
+  font-variant-numeric: tabular-nums;
+}
+.bar {
+  width: calc((100% - 5ch) * var(--share));
+  min-width: 3px;
+  height: 8px;
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--color-text-muted) 45%, transparent);
+  transform-origin: left;
+}
+/* Son hafta soldan büyür: artışın kendisini anlatır. */
+.bar[data-now] {
+  background: var(--color-accent);
+  animation: grow 620ms var(--ease) calc(160ms + var(--i, 0) * 24ms) both;
+}
+@keyframes grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+/* Birinci: solda kapak, sağda dev artış sayısı. */
+.item:first-child .card {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: 0;
+  padding: 0;
+  border-radius: var(--radius-lg);
+}
+.item:first-child .body {
+  justify-content: space-between;
+  gap: var(--space-6);
+  padding: var(--space-6);
+}
+.item:first-child .head {
+  flex-direction: column-reverse;
+}
+.item:first-child .name {
+  font-size: var(--text-h2);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.item:first-child .growth {
+  font-size: 80px;
+  letter-spacing: -0.04em;
+}
+.item:first-child .bar {
+  height: 12px;
+}
+.cover {
+  display: grid;
+  place-items: center;
+  align-self: stretch;
+  min-height: 280px;
+  overflow: hidden;
+  position: relative;
+}
+.cover img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.letter {
+  font-family: var(--font-display);
+  font-size: 120px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+@media (max-width: 900px) {
+  .board {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-3);
+  }
+}
+@media (max-width: 680px) {
+  .item:first-child .card {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .item:first-child .body {
+    gap: var(--space-4);
+    padding: var(--space-5);
+  }
+  .item:first-child .growth {
+    font-size: var(--text-hero);
+  }
+  .cover {
+    min-height: 0;
+    aspect-ratio: 2 / 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .item,
+  .bar[data-now] {
+    animation: none;
+  }
+  .card:hover {
+    transform: none;
+  }
+}

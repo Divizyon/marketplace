@@ -5,6 +5,7 @@ import {
   SLUG_PATTERN,
   charLength,
 } from "@/shared/product-rules/fields";
+import { requiresPlatform } from "@/shared/units/units";
 import type { PastProductChecklistItem, PastProductChecklistResult } from "./types";
 
 type PublishablePastProduct = {
@@ -24,9 +25,12 @@ type PublishablePastProduct = {
  * Geçmiş dönem ürünü yayımlama kontrol listesi (T-086 · US-6.1.1, AC-6.1.1-02).
  * Zorunlu alanlar: ad, özet, açıklama (300 karakter alt sınırı YOK), kategori, platform,
  * kaynak (sprint_case ise sprint), sayfa adresi (slug), dönem ve ekip.
+ * Platform yalnız kategorinin birimi Yazılım ise listede ve zorunludur (T-157); `unit` verilmezse
+ * ya da bilinmiyorsa Yazılım sayılır.
  */
 export function evaluatePastProductPublishChecklist(
   product: PublishablePastProduct,
+  unit?: string | null,
 ): PastProductChecklistResult {
   const name = product.name?.trim() ?? "";
   const summary = product.summary?.trim() ?? "";
@@ -72,12 +76,6 @@ export function evaluatePastProductPublishChecklist(
       reason: !product.category ? "Zorunlu" : undefined,
     },
     {
-      field: "platform",
-      label: "Platform",
-      satisfied: Boolean(product.platform),
-      reason: !product.platform ? "Zorunlu" : undefined,
-    },
-    {
       field: "source",
       label: "Kaynak",
       satisfied: Boolean(product.source),
@@ -111,6 +109,16 @@ export function evaluatePastProductPublishChecklist(
       reason: !product.team_id ? "Zorunlu" : undefined,
     },
   ];
+
+  if (requiresPlatform(unit)) {
+    // Ekrandaki sıra: kategoriden hemen sonra.
+    items.splice(items.findIndex((item) => item.field === "category") + 1, 0, {
+      field: "platform",
+      label: "Platform",
+      satisfied: Boolean(product.platform),
+      reason: !product.platform ? "Zorunlu" : undefined,
+    });
+  }
 
   if (product.source === "sprint_case") {
     items.push({

@@ -1,14 +1,16 @@
 import type { Metadata } from "next";
-import { connection } from "next/server";
 import { Suspense } from "react";
+import { connection } from "next/server";
 import { computeStats, loadCatalog } from "@/features/showcase/catalog";
+import { loadMissingInfo } from "@/features/showcase/missing-info";
 import page from "@/features/showcase/components/CatalogPage.module.css";
+import { loadStatsExtras } from "@/features/showcase/stats-extras";
 import { StatsSkeleton, StatsView } from "@/features/showcase/components/StatsView";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
 
 export const metadata: Metadata = {
   title: "İstatistikler",
-  description: "021 x Divizyon vitrini rakamlarla: ürünler, ekipler, kategoriler.",
+  description: "Divizyon vitrini rakamlarla: ürünler, ekipler, kategoriler.",
 };
 
 /** İstatistikler (DESIGN.md · İstatistikler): vitrindeki Yayında ürünlerden hesaplanır. Oturumsuz. */
@@ -29,9 +31,9 @@ export default function StatsPage() {
 }
 
 async function Content() {
-  const catalog = await loadCatalog();
-  if (!catalog.ok) return <ErrorMessage message={catalog.error} />;
-  // "Son 6 ay" isteğin anına göre hesaplanır.
+  // Veritabanı yavaşken build düşmesin: veri build'de değil, istekte okunur.
   await connection();
-  return <StatsView stats={computeStats(catalog.data, new Date())} />;
+  const [catalog, extras] = await Promise.all([loadCatalog(), loadStatsExtras()]);
+  if (!catalog.ok) return <ErrorMessage message={catalog.error} />;
+  return <StatsView stats={computeStats(catalog.data, extras)} missing={await loadMissingInfo()} />;
 }

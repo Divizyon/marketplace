@@ -1,42 +1,98 @@
 "use client";
 
-import { ChevronsUpDown, LayoutDashboard, Package, UserRoundCog } from "lucide-react";
+import { ChevronDown, LayoutDashboard, Package, UserRound, UserRoundCog } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
+import { useId, type ReactNode } from "react";
+import { MemberAvatar } from "@/shared/participant-profile/MemberPreview";
 import { buttonClass } from "@/shared/ui/Button";
 import { ThemeCycle } from "@/shared/ui/ThemeSwitcher";
 import { useDisclosure } from "@/shared/ui/useDisclosure";
+import { firstNameOf } from "../account";
 import { signOut } from "../actions";
 import styles from "./ProfileMenu.module.css";
 
-type Props = { email: string; showProgramPanel: boolean };
+type Props = {
+  email: string;
+  /** `ortak.users`'taki "Ad Soyad"; okunamadıysa `null`, görünüm e-postaya düşer. */
+  name: string | null;
+  /** Avatar: fotoğraf yoksa kimlikten çizilen robot (T-197). */
+  user_id: string;
+  photo_url: string | null;
+  showProgramPanel: boolean;
+  /** Kendi profil sayfası; vitrine açık ürünü yoksa `null` ve bağlantı pasif görünür (T-150). */
+  profileHref: string | null;
+};
+
+export const PROFILE_CLOSED_NOTE = "Profilin, bir ürünün yayına çıkınca açılır";
 
 /**
- * Hesap bağlantıları, tema ve çıkış: kenar çubuğu menüsü ve mobil "Hesap" sayfası paylaşır.
- * Kenar çubuğunda tema seçici zaten açıkta durduğu için menüde gösterilmez (`theme={false}`).
+ * Hesap bağlantıları, tema ve çıkış: üst çubuk menüsü ve mobil "Hesap" sayfası paylaşır.
+ * Masaüstünde tema seçici kenar çubuğunda açıkta durduğu için menüde gösterilmez (`theme={false}`).
  */
 export function AccountLinks({
   email,
+  name,
   showProgramPanel,
+  profileHref,
   onNavigate,
   theme = true,
-}: Props & { onNavigate?: () => void; theme?: boolean }) {
+  productsTag,
+  reviewTag,
+}: Props & {
+  onNavigate?: () => void;
+  theme?: boolean;
+  /** Satırın sağındaki kısa iş etiketi (T-198); boş düğümde görünmez. */
+  productsTag?: ReactNode;
+  reviewTag?: ReactNode;
+}) {
+  const noteId = useId();
   return (
     <>
-      <p className={styles.email}>{email}</p>
+      <div className={styles.identity}>
+        {name ? <p className={styles.identity_name}>{name}</p> : null}
+        <p className={styles.email}>{email}</p>
+      </div>
       <nav aria-label="Hesabım" className={styles.links}>
+        {profileHref ? (
+          <Link href={profileHref} className={styles.link} onClick={onNavigate}>
+            <UserRound size={18} aria-hidden />
+            Profilim
+          </Link>
+        ) : (
+          <div>
+            <span
+              role="link"
+              aria-disabled="true"
+              aria-describedby={noteId}
+              className={styles.link}
+            >
+              <UserRound size={18} aria-hidden />
+              Profilim
+            </span>
+            <p id={noteId} className={styles.link_note}>
+              {PROFILE_CLOSED_NOTE}
+            </p>
+          </div>
+        )}
         <Link href="/products" className={styles.link} onClick={onNavigate}>
           <Package size={18} aria-hidden />
           Ürünlerim
+          {productsTag ? <span className={styles.link_tag}>{productsTag}</span> : null}
         </Link>
         <Link href="/profile/settings" className={styles.link} onClick={onNavigate}>
           <UserRoundCog size={18} aria-hidden />
           Profil ayarları
         </Link>
         {showProgramPanel ? (
-          <Link href="/review" className={styles.link} onClick={onNavigate}>
+          <Link
+            href="/review"
+            className={`${styles.link} ${styles.review_link}`}
+            onClick={onNavigate}
+          >
             <LayoutDashboard size={18} aria-hidden />
             İnceleme paneli
+            {reviewTag ? <span className={styles.link_tag}>{reviewTag}</span> : null}
           </Link>
         ) : null}
       </nav>
@@ -56,13 +112,14 @@ export function AccountLinks({
 }
 
 /**
- * Kenar çubuğunun altındaki hesap düğmesi. Menü düğmenin üstünde, düğmeden büyüyerek açılır
- * (`transform-origin` alt kenar). Açılır panel davranışı `useDisclosure`'dan gelir.
+ * Üst çubuğun sağındaki hesap düğmesi: fotoğraf ya da robot, ilk ad
+ * (yoksa "Hesabım") ve aşağı ok; tam ad ve e-posta menüdedir. Menü düğmenin altında, sağa hizalı,
+ * düğmeden büyüyerek açılır (`transform-origin` sağ üst). Açılır panel davranışı `useDisclosure`'dan gelir.
  */
-export function ProfileMenu({ email, showProgramPanel }: Props) {
+export function ProfileMenu(props: Props) {
+  const { name, user_id, photo_url } = props;
   const { open, close, rootRef, buttonProps, panelProps } = useDisclosure();
   const reduce = false as boolean;
-  const initial = email.trim().charAt(0).toLocaleUpperCase("tr-TR") || "?";
 
   return (
     <div ref={rootRef} className={styles.root}>
@@ -71,29 +128,19 @@ export function ProfileMenu({ email, showProgramPanel }: Props) {
           <motion.div
             id={panelProps.id}
             className={styles.panel}
-            initial={{ opacity: 0, scale: reduce ? 1 : 0.96, y: reduce ? 0 : 6 }}
+            initial={{ opacity: 0, scale: reduce ? 1 : 0.96, y: reduce ? 0 : -6 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: reduce ? 1 : 0.98, transition: { duration: 0.12 } }}
             transition={{ type: "spring", bounce: 0, duration: 0.24 }}
           >
-            <AccountLinks
-              email={email}
-              showProgramPanel={showProgramPanel}
-              onNavigate={() => close()}
-              theme={false}
-            />
+            <AccountLinks {...props} onNavigate={() => close()} theme={false} />
           </motion.div>
         ) : null}
       </AnimatePresence>
       <button {...buttonProps} className={styles.trigger}>
-        <span className={styles.avatar} aria-hidden>
-          {initial}
-        </span>
-        <span className={styles.trigger_text}>
-          <span className={styles.trigger_label}>Hesabım</span>
-          <span className={styles.trigger_email}>{email}</span>
-        </span>
-        <ChevronsUpDown size={16} aria-hidden className={styles.trigger_icon} />
+        <MemberAvatar src={photo_url} user_id={user_id} className={styles.avatar} />
+        <span className={styles.trigger_label}>{firstNameOf(name) ?? "Hesabım"}</span>
+        <ChevronDown size={16} aria-hidden className={styles.trigger_icon} />
       </button>
     </div>
   );

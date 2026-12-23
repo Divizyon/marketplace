@@ -29,6 +29,7 @@ export type TeamPeriod = {
 export type TeamQuery = { period: string | null; page: number };
 
 export type TeamProduct = ShowcaseProduct & {
+  category_code: string;
   archived: boolean;
   cover_url: string | null;
   period: ProductCardPeriod | null;

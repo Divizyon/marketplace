@@ -87,6 +87,7 @@
 .headline {
   margin: 0;
   font-size: var(--text-small);
+  font-weight: 500;
   color: var(--color-text-muted);
   overflow-wrap: anywhere;
 }

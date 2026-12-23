@@ -10,6 +10,7 @@ import {
   SELECTION_ID,
   VERSION,
   presentation_row,
+  product_id,
   selection_row,
   viewer_item,
 } from "./__fixtures__/selection";
@@ -44,6 +45,7 @@ import {
   get_return_selection,
   get_selection_viewer,
   get_stage_data,
+  to_viewer_view,
 } from "./queries";
 
 const fake = fake_db();
@@ -266,6 +268,31 @@ describe("get_selection_viewer (AC-4.3.2-05)", () => {
   it("veritabanı hatası Result hatası döner", async () => {
     fake.set("get_selection_viewer", { data: null, error: { message: "boom" } });
     expect(await get_selection_viewer(SELECTION_ID)).toMatchObject({ ok: false });
+  });
+});
+
+describe("to_viewer_view · ürün logosu (T-156)", () => {
+  it("liste ikonu logo, yoksa kapak; büyük görsel kapak kalır", async () => {
+    fake.rows("public_product_images", [{ product_id: product_id(1), storage_key: "logo/1" }]);
+    const view = await to_viewer_view({
+      selection_id: SELECTION_ID,
+      title: "Demo Day",
+      event_date: "2026-12-14",
+      phase: "live",
+      current_product: { ...viewer_item(1), cover_path: "kapak/1" },
+      products: [{ ...viewer_item(2), cover_path: "kapak/2" }],
+      remaining_count: 0,
+      version: `"${VERSION}"`,
+    });
+    expect(view.current_product).toMatchObject({
+      cover_url: "https://storage.example/kapak/1?token=x",
+      icon_url: "https://storage.example/logo/1?token=x",
+    });
+    expect(view.products[0]).toMatchObject({
+      cover_url: "https://storage.example/kapak/2?token=x",
+      icon_url: "https://storage.example/kapak/2?token=x",
+    });
+    expect(fake.called("public_product_images")[0].filters).toContainEqual(["eq", "kind", "logo"]);
   });
 });
 

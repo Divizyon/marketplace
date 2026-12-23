@@ -1,0 +1,32 @@
+/* Masaüstü üst çubuğu; mobilde gizli (mobil üst çubuk kenar çubuğu bileşenindedir). */
+.bar {
+  display: none;
+}
+
+@media (min-width: 681px) {
+  .bar {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    display: block;
+    padding: var(--space-4) var(--page-x) 0;
+    background: var(--color-bg);
+  }
+  /* Arama merkezin biraz solunda, hesap sağda; dar masaüstünde sol boşluk 0'a inebilir. */
+  .inner {
+    display: grid;
+    grid-template-columns: minmax(0, 0.55fr) minmax(0, 440px) minmax(max-content, 1.45fr);
+    align-items: center;
+    gap: var(--space-4);
+    max-width: var(--page-max);
+    margin: 0 auto;
+  }
+  .search {
+    grid-column: 2;
+    min-width: 0;
+  }
+  .account {
+    grid-column: 3;
+    justify-self: end;
+  }
+}

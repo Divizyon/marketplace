@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -8,7 +8,7 @@ import {
   write_draft_nav,
 } from "../draft_backup";
 import type { ProductDraft, ProductFormOptions, SaveDraftState } from "../types";
-import { PERIOD_TEXT, ProductForm } from "./ProductForm";
+import { PERIOD_TEXT, ProductForm, categoryChoices } from "./ProductForm";
 
 const saveDraft = vi.fn<(prev: SaveDraftState, fd: FormData) => Promise<SaveDraftState>>();
 const check_draft_target = vi.fn<(id: string) => Promise<"editable" | "gone" | "unknown">>();
@@ -52,6 +52,39 @@ beforeEach(() => {
 });
 
 describe("ProductForm", () => {
+  it("kategoriler yalnız aktif, birim başlıklarıyla gruplu (T-145)", () => {
+    const options: ProductFormOptions = {
+      ...OPTIONS,
+      categories: [
+        { value: "cat_web", label: "Kategori Web", unit: "yazilim", isActive: true },
+        { value: "cat_eski", label: "Kategori Eski", unit: "yazilim", isActive: false },
+        { value: "cat_video", label: "Kategori Video", unit: "yeni_medya", isActive: true },
+      ],
+    };
+    render(<ProductForm options={options} newProductId={NEW_ID} />);
+    const select = screen.getByLabelText("Kategori");
+    const groups = [...select.querySelectorAll("optgroup")];
+    expect(groups.map((g) => g.label)).toEqual(["Yazılım", "Yeni Medya"]);
+    expect(
+      within(groups[0])
+        .getAllByRole("option")
+        .map((o) => o.textContent),
+    ).toEqual(["Kategori Web"]);
+    expect(screen.queryByRole("option", { name: "Kategori Eski" })).toBeNull();
+  });
+
+  it("üründe kayıtlı pasif kategori formda değerini korur (T-145)", () => {
+    const categories = [
+      { value: "cat_web", label: "Web", unit: "yazilim", isActive: true },
+      { value: "cat_eski", label: "Eski", unit: "yazilim", isActive: false },
+    ];
+    expect(categoryChoices(categories, "cat_eski").map((c) => c.value)).toEqual([
+      "cat_web",
+      "cat_eski",
+    ]);
+    expect(categoryChoices(categories, "cat_web").map((c) => c.value)).toEqual(["cat_web"]);
+  });
+
   it("seçenekleri prop'tan gösterir (AC-1.1.1-02)", () => {
     render(<ProductForm options={OPTIONS} newProductId={NEW_ID} />);
     expect(screen.getByRole("option", { name: "Kategori A" })).toBeInTheDocument();
@@ -1224,6 +1257,58 @@ describe("ProductForm · düzenleme (US-1.1.2)", () => {
     beforeEach(() => vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] }));
     afterEach(() => vi.useRealTimers());
 
+    it("elle kayıt çakışırsa yeniden açılan form cihazdaki alanları geri yükler", async () => {
+      const version = { id: NEW_ID, updated_at: SAVED_AT };
+      const server_values: ProductDraft = {
+        name: null,
+        summary: null,
+        description: null,
+        category: "cat_a",
+        source: null,
+        platforms: [],
+        technologies: [],
+        partner_id: null,
+        sprint_id: null,
+        slug: null,
+        maturity: null,
+        support_email: null,
+      };
+      saveDraft.mockResolvedValueOnce({
+        error: "Bu ürün başka bir yerde daha yeni kaydedilmiş. Üzerine yazılmadı.",
+        server_draft: { version, values: server_values },
+      });
+      const props = { options: OPTIONS, newProductId: NEW_ID, draft_owner_id: owner_id };
+      const new_form = render(<ProductForm {...props} />);
+      await wait(0);
+      edit_name("Cihazdaki ad");
+      fireEvent.change(screen.getByLabelText(/^Özet \(/), { target: { value: "Cihazdaki özet" } });
+      fireEvent.change(screen.getByLabelText(/^Açıklama \(/), {
+        target: { value: "Cihazdaki açıklama" },
+      });
+      fireEvent.click(screen.getByLabelText("Platform A"));
+      fireEvent.change(screen.getByLabelText("Kategori"), { target: { value: "cat_a" } });
+      fireEvent.change(screen.getByLabelText("Kaynak"), { target: { value: "src_a" } });
+      fireEvent.click(screen.getByRole("button", { name: "Taslak Kaydet" }));
+      await wait(0);
+      expect(saveDraft).toHaveBeenCalledOnce();
+      expect(screen.getByRole("group", { name: "Taslak sürümünü seçin" })).toBeVisible();
+      expect(draft_name()).toHaveValue("Cihazdaki ad");
+
+      new_form.unmount();
+      render(<ProductForm {...props} initial={{ values: server_values, updatedAt: SAVED_AT }} />);
+      await wait(0);
+      expect(draft_name()).toHaveValue("");
+      expect(screen.getByLabelText("Kategori")).toHaveValue("cat_a");
+      fireEvent.click(screen.getByRole("button", { name: "Bu cihazdaki sürüm" }));
+      expect(draft_name()).toHaveValue("Cihazdaki ad");
+      expect(screen.getByLabelText(/^Özet \(/)).toHaveValue("Cihazdaki özet");
+      expect(screen.getByLabelText(/^Açıklama \(/)).toHaveValue("Cihazdaki açıklama");
+      expect(screen.getByLabelText("Kategori")).toHaveValue("cat_a");
+      expect(screen.getByLabelText("Kaynak")).toHaveValue("src_a");
+      expect(screen.getByLabelText("Platform A")).toBeChecked();
+      expect(saveDraft).toHaveBeenCalledOnce();
+    });
+
     it("değişiklikten sonra kaydeder; kaydederken ve sonra durumu gösterir", async () => {
       const saving = Promise.withResolvers<SaveDraftState>();
       saveDraft.mockReturnValueOnce(saving.promise);
@@ -1238,6 +1323,27 @@ describe("ProductForm · düzenleme (US-1.1.2)", () => {
       );
       expect(screen.getByText("Taslak kaydedildi.")).toBeInTheDocument();
     });
+
+    it.each([false, true])(
+      "yeni üründe ad yazılınca ilk taslak oluşur (adsız yedek geri yüklendi: %s) (T-165)",
+      async (restored) => {
+        const props = { options: OPTIONS, newProductId: NEW_ID, draft_owner_id: owner_id };
+        if (restored) {
+          const earlier = render(<ProductForm {...props} />);
+          await wait(0);
+          fireEvent.change(screen.getByLabelText("Kategori"), { target: { value: "cat_a" } });
+          await wait(3100);
+          earlier.unmount();
+        }
+        render(<ProductForm {...props} />);
+        await wait(0);
+        expect(saveDraft).not.toHaveBeenCalled();
+        edit_name("QA T-165 Test");
+        await wait(3100);
+        expect(saveDraft).toHaveBeenCalledOnce();
+        expect(saveDraft.mock.calls[0][1].get("name")).toBe("QA T-165 Test");
+      },
+    );
 
     it("çevrimdışıyken kaydetmez, başarı göstermez ve bağlantı dönünce kaydeder", async () => {
       const online = vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);

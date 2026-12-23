@@ -9,12 +9,15 @@ import {
 import { OWN_TEAM_PRODUCT } from "./own_team";
 import { PERIOD_MESSAGES } from "./product_period/messages";
 
-const { createClient, requireProgramTeam, isProductMember, revalidatePath } = vi.hoisted(() => ({
-  createClient: vi.fn(),
-  requireProgramTeam: vi.fn(),
-  isProductMember: vi.fn(),
-  revalidatePath: vi.fn(),
-}));
+const { createClient, requireProgramTeam, isProductMember, revalidatePath, revalidateTag, updateTag } =
+  vi.hoisted(() => ({
+    createClient: vi.fn(),
+    requireProgramTeam: vi.fn(),
+    isProductMember: vi.fn(),
+    revalidatePath: vi.fn(),
+    revalidateTag: vi.fn(),
+    updateTag: vi.fn(),
+  }));
 vi.mock("@/lib/auth/permissions", () => ({
   requireProgramTeam,
   isProductMember,
@@ -22,8 +25,14 @@ vi.mock("@/lib/auth/permissions", () => ({
     e?.code === "42501" && e.hint === hint,
 }));
 vi.mock("@/lib/supabase/server", () => ({ createClient }));
-vi.mock("next/cache", () => ({ revalidatePath }));
+vi.mock("next/cache", () => ({ revalidatePath, revalidateTag, updateTag }));
 vi.mock("server-only", () => ({}));
+const { is_current_period, isPastPeriodProductRpc } = vi.hoisted(() => ({
+  is_current_period: vi.fn(),
+  isPastPeriodProductRpc: vi.fn(),
+}));
+vi.mock("./product_period/current_period", () => ({ is_current_period }));
+vi.mock("./past-products/rpc", () => ({ isPastPeriodProductRpc }));
 
 const PRODUCT_ID = "00000000-0000-4000-8000-000000000024";
 const UPDATED_AT = "2026-12-05T10:00:00.123456+00:00";
@@ -48,6 +57,8 @@ beforeEach(() => {
   createClient.mockResolvedValue({ schema });
   rpc.mockResolvedValue({ data: NEW_UPDATED_AT, error: null });
   query.maybeSingle.mockResolvedValue({ data: null, error: null });
+  is_current_period.mockResolvedValue({ ok: true, data: false });
+  isPastPeriodProductRpc.mockResolvedValue({ data: false, error: null });
 });
 
 describe("unpublish_product action", () => {
@@ -69,6 +80,9 @@ describe("unpublish_product action", () => {
     expect(revalidatePath).toHaveBeenCalledWith("/");
     expect(revalidatePath).toHaveBeenCalledWith("/showcase/[slug]", "page");
     expect(revalidatePath).toHaveBeenCalledWith("/products/" + PRODUCT_ID);
+    expect(updateTag).toHaveBeenCalledWith("showcase:products");
+    expect(updateTag).toHaveBeenCalledWith(`showcase:product-id:${PRODUCT_ID}`);
+    expect(updateTag).toHaveBeenCalledWith("showcase:collections");
   });
 
   it("geçersiz girdide de önce yetkiyi denetler, yetki kontrolü düşerse DB'ye gitmez", async () => {
@@ -189,6 +203,9 @@ describe.each([
       ["/showcase/[slug]", "page"],
       ["/products/" + PRODUCT_ID],
     ]);
+    expect(updateTag).toHaveBeenCalledWith("showcase:products");
+    expect(updateTag).toHaveBeenCalledWith(`showcase:product-id:${PRODUCT_ID}`);
+    expect(updateTag).toHaveBeenCalledWith("showcase:collections");
   });
 
   it("yetki kontrolü düşerse ya da girdi geçersizse RPC çağırmaz", async () => {
@@ -258,6 +275,9 @@ describe("set_product_past_period action", () => {
       p_expected_mark: false,
     });
     expect(revalidatePath).toHaveBeenCalledExactlyOnceWith(`/review/${PRODUCT_ID}`);
+    expect(updateTag).toHaveBeenCalledWith("showcase:products");
+    expect(updateTag).toHaveBeenCalledWith(`showcase:product-id:${PRODUCT_ID}`);
+    expect(updateTag).toHaveBeenCalledWith("showcase:dictionaries");
   });
 
   it("yetki hatasında ürün kaydına yazmaz", async () => {
@@ -287,6 +307,89 @@ describe("set_product_past_period action", () => {
   });
 });
 
+describe("güncel dönem kuralı (T-173)", () => {
+  const PERIOD_ID = "00000000-0000-4000-8000-0000000000aa";
+  const mark = (value: "true" | "false") => {
+    const data = new FormData();
+    data.set("is_past_period", value);
+    return data;
+  };
+  const period_form = (value: string) => {
+    const data = new FormData();
+    data.set("period_id", value);
+    return data;
+  };
+
+  it("güncel dönemdeki ürünü geçmiş dönem olarak işaretlemeyi RPC'siz reddeder", async () => {
+    query.maybeSingle.mockResolvedValue({ data: { period_id: PERIOD_ID }, error: null });
+    is_current_period.mockResolvedValue({ ok: true, data: true });
+
+    await expect(set_product_past_period(PRODUCT_ID, false, {}, mark("true"))).resolves.toEqual({
+      error: PERIOD_MESSAGES.current_period_past,
+    });
+    expect(is_current_period).toHaveBeenCalledWith(expect.anything(), PERIOD_ID);
+    expect(rpc).not.toHaveBeenCalled();
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
+
+  it("güncel dönemdeki ürünün geçmiş dönem işaretini kaldırmaya (Hayır) izin verir", async () => {
+    is_current_period.mockResolvedValue({ ok: true, data: true });
+    rpc.mockResolvedValue({ data: true, error: null });
+
+    await expect(set_product_past_period(PRODUCT_ID, true, {}, mark("false"))).resolves.toEqual({
+      success: true,
+    });
+    expect(is_current_period).not.toHaveBeenCalled();
+  });
+
+  it("dönem okunamazsa işaretlemez", async () => {
+    query.maybeSingle.mockResolvedValue({ data: null, error: { message: "x" } });
+    await expect(set_product_past_period(PRODUCT_ID, false, {}, mark("true"))).resolves.toEqual({
+      error: PERIOD_MESSAGES.read_failed,
+    });
+
+    query.maybeSingle.mockResolvedValue({ data: { period_id: PERIOD_ID }, error: null });
+    is_current_period.mockResolvedValue({ ok: false, error: "Dönem listesi şu an okunamadı." });
+    await expect(set_product_past_period(PRODUCT_ID, false, {}, mark("true"))).resolves.toEqual({
+      error: "Dönem listesi şu an okunamadı.",
+    });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("geçmiş işaretli ürünü güncel döneme geçirmeyi reddeder", async () => {
+    is_current_period.mockResolvedValue({ ok: true, data: true });
+    isPastPeriodProductRpc.mockResolvedValue({ data: true, error: null });
+
+    await expect(
+      set_product_period(PRODUCT_ID, UPDATED_AT, {}, period_form(PERIOD_ID)),
+    ).resolves.toEqual({ error: PERIOD_MESSAGES.current_period_past });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("geçmiş işareti olmayan ürünü güncel döneme geçirebilir; dönemi boşaltmak serbesttir", async () => {
+    is_current_period.mockResolvedValue({ ok: true, data: true });
+    await expect(
+      set_product_period(PRODUCT_ID, UPDATED_AT, {}, period_form(PERIOD_ID)),
+    ).resolves.toEqual({ success: true });
+
+    isPastPeriodProductRpc.mockResolvedValue({ data: true, error: null });
+    is_current_period.mockResolvedValue({ ok: true, data: false });
+    await expect(set_product_period(PRODUCT_ID, UPDATED_AT, {}, period_form(""))).resolves.toEqual({
+      success: true,
+    });
+    expect(isPastPeriodProductRpc).toHaveBeenCalledTimes(1);
+  });
+
+  it("işaret okunamazsa dönemi değiştirmez", async () => {
+    is_current_period.mockResolvedValue({ ok: true, data: true });
+    isPastPeriodProductRpc.mockResolvedValue({ data: null, error: { message: "x" } });
+    await expect(
+      set_product_period(PRODUCT_ID, UPDATED_AT, {}, period_form(PERIOD_ID)),
+    ).resolves.toEqual({ error: PERIOD_MESSAGES.read_failed });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+});
+
 describe("set_product_period action (T-092 · AC-6.3.1-03)", () => {
   const PERIOD_ID = "00000000-0000-4000-8000-0000000000aa";
   const form = (value: string | null) => {
@@ -307,6 +410,9 @@ describe("set_product_period action (T-092 · AC-6.3.1-03)", () => {
       p_expected_updated_at: UPDATED_AT,
     });
     expect(revalidatePath).toHaveBeenCalledExactlyOnceWith(`/review/${PRODUCT_ID}`);
+    expect(updateTag).toHaveBeenCalledWith("showcase:products");
+    expect(updateTag).toHaveBeenCalledWith(`showcase:product-id:${PRODUCT_ID}`);
+    expect(updateTag).toHaveBeenCalledWith("showcase:dictionaries");
   });
 
   it("boş seçim dönemi boşaltır (p_period_id null)", async () => {

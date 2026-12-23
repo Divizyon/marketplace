@@ -34,6 +34,12 @@ export type SelectOption = { value: string; label: string };
  */
 export type MaturityOption = SelectOption & { description: string | null };
 
+/**
+ * Kategori seçeneği (T-145): birimi ve aktifliğiyle. Formda yalnız aktifler birim başlıklarıyla
+ * listelenir; üründe kayıtlı pasif kategori değerini korur.
+ */
+export type CategoryOption = SelectOption & { unit?: string | null; isActive?: boolean };
+
 /** Kayıt formundaki seçenekler; marketplace sözlük tablolarından gelir (AC-1.1.1-02). */
 export type ProductFormOptions = {
   /**
@@ -41,7 +47,7 @@ export type ProductFormOptions = {
    * form açılır, Sprint alanı hata metni gösterir ve kayıtlı değer korunur.
    */
   sprints: SprintOption[] | null;
-  categories: SelectOption[];
+  categories: CategoryOption[];
   platforms: SelectOption[];
   sources: SelectOption[];
   partners: SelectOption[];
@@ -73,8 +79,17 @@ export type ProductPeriodView =
   | { kind: "unassigned" }
   | { kind: "error" };
 
-/** Olgunluk seviyesi kuralı için ürün bilgisi: "Yayında" yalnızca uygun bağlantı varsa (AC-1.4.1-02). */
-export type MaturityContext = { hasLiveEligibleLink: boolean };
+/**
+ * Olgunluk seviyesi kuralı için ürün bilgisi: "Yayında" yalnızca uygun bağlantı varsa (AC-1.4.1-02).
+ * Yeni Medya ve Animasyon'da geçerli tanıtım videosu da yeter (T-157); `unit` verilmezse Yazılım.
+ */
+export type MaturityContext = {
+  hasLiveEligibleLink: boolean;
+  /** Kayıtlı geçerli (YouTube, Loom, Vimeo) tanıtım videosu var mı. */
+  hasValidVideo?: boolean;
+  /** Seçili kategorinin birimi (`categories.unit`). */
+  unit?: string | null;
+};
 
 /**
  * Kaydedilmiş taslağın kimliği ve sürümü. İlk kayıttan sonra formda gizli alanlarda tutulur:

@@ -1,0 +1,17 @@
+/* Sayfalama satırı: Önceki · Sayfa X / Y · Sonraki; ortalı, iki yanı sabit genişlikte. */
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.status {
+  font-size: var(--text-small);
+  font-weight: 500;
+  color: var(--color-text-muted);
+}
+
+.placeholder {
+  min-width: 44px;
+}

@@ -8,7 +8,7 @@ import type { ShowcasePeriod } from "../periods";
 import type { ShowcaseProduct } from "../types";
 
 type Props = {
-  product: ShowcaseProduct;
+  product: ShowcaseProduct & { category_code?: string };
   /**
    * Kapağın kısa ömürlü imzalı URL'si (AC-3.3.1-02). `null`: kapak yok ya da okunamadı, kart
    * yer tutucu çizer. Verilmezse kapak alanı çizilmez.
@@ -43,15 +43,17 @@ function categoryHref(category: string): string {
  * dönemle filtreler; olgunluk etiketi (Beta vb.) tıklanamaz ve seçilemez.
  */
 export function ProductCard({ product, coverUrl, period }: Props) {
+  const category_code = product.category_code ?? product.category;
   return (
     <ProductCardContent
-      categoryHref={product.category ? categoryHref(product.category) : undefined}
+      categoryHref={category_code ? categoryHref(category_code) : undefined}
       period={period}
       product={coverUrl === undefined ? product : { ...product, coverUrl }}
       iconTransitionName={`icon-${product.slug}`}
       overlay={
         <Link
           href={`/showcase/${product.slug}`}
+          prefetch={false}
           className={productCardOverlayClass}
           aria-label={`${product.name} ürününü incele`}
         />

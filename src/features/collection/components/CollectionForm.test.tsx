@@ -46,6 +46,7 @@ const INITIAL = {
   description: "",
   story_markdown: "",
   color_theme: "",
+  area: "",
   kind: "theme",
   sprint_id: "",
   period_id: "",
@@ -227,6 +228,23 @@ describe("CollectionForm · düzenleme", () => {
   });
 });
 
+describe("CollectionForm · alan (T-137)", () => {
+  const area = (name: string) => screen.getByRole("radio", { name });
+
+  it("varsayılan Yok; seçilen alan formla gönderilir, kayıtlı alan seçili gelir", async () => {
+    actions.update_collection.mockResolvedValue({});
+    const { unmount } = render_edit();
+    expect(area("Yok")).toBeChecked();
+    fireEvent.click(area("Animasyon"));
+    await act(async () => click("Kaydet"));
+    expect(sent(actions.update_collection).area).toBe("animasyon");
+    unmount();
+
+    render_edit({ ...INITIAL, area: "yeni_medya" });
+    expect(area("Yeni Medya")).toBeChecked();
+  });
+});
+
 describe("CollectionForm · renk teması (AC-8.1.1-01)", () => {
   const theme = (name: string) => screen.getByRole("radio", { name });
 
@@ -329,6 +347,20 @@ describe("CollectionForm · oluştururken kapak (AC-8.1.1-01)", () => {
       file,
       crop: { x: 0, y: 0, width: 1600, height: 900 },
     });
+  });
+
+  it("düzenleme ekranına giderken sayfadan çıkış uyarısı kapalıdır; yoksa tarayıcı gezinmeyi bekletir", async () => {
+    actions.create_collection.mockResolvedValue({ created: CREATED });
+    fill_and_choose(sender(true));
+    let blocked: boolean | null = null;
+    push.mockImplementation(() => {
+      const event = new Event("beforeunload", { cancelable: true });
+      window.dispatchEvent(event);
+      blocked = event.defaultPrevented;
+    });
+    await act(async () => click("Koleksiyon oluştur"));
+    await waitFor(() => expect(push).toHaveBeenCalledWith(CREATED.href));
+    expect(blocked).toBe(false);
   });
 
   it("kapak yüklenemezse koleksiyon yine açılır, düzenleme ekranında uyarı çıkar", async () => {

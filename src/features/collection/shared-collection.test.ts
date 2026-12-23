@@ -8,7 +8,7 @@ const { tables, calls, sign } = vi.hoisted(() => ({
   sign: vi.fn(),
 }));
 vi.mock("server-only", () => ({}));
-vi.mock("@/shared/product-images/signed-urls", () => ({ signStorageKeys: sign }));
+vi.mock("@/shared/product-images/public-signed-urls", () => ({ signPublicStorageKeys: sign }));
 vi.mock("@/lib/supabase/server", () => ({
   createClient: async () => ({
     schema: () => ({
@@ -144,6 +144,6 @@ describe("read_collection_cover_data (AC-8.2.3-01)", () => {
   it("koleksiyon kapağını kendi bucket'ından imzalar; imzalanamazsa null", async () => {
     sign.mockResolvedValue(new Map([["k/kapak.jpg", null]]));
     expect(await read_collection_cover_data("k/kapak.jpg")).toBeNull();
-    expect(sign).toHaveBeenCalledWith(expect.anything(), ["k/kapak.jpg"], COLLECTION_COVER_BUCKET);
+    expect(sign).toHaveBeenCalledWith(["k/kapak.jpg"], COLLECTION_COVER_BUCKET);
   });
 });

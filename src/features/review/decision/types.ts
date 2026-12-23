@@ -30,7 +30,7 @@ export const DECISION_MESSAGES = {
   // Anahtar yoksa onay kapalıdır; RPC çağrılmaz (sözleşme · Anahtar).
   approvalUnavailable: "Yayın onayı şu anda kullanılamıyor.",
   noWorkingLink:
-    "Canlı Demo, App Store ve Play Store bağlantılarından hiçbiri şu an erişilebilir değil. Ürün yayımlanmadı.",
+    "Canlı Demo, App Store ve Play Store bağlantılarından (Yeni Medya ve Animasyon'da tanıtım videosu dahil) hiçbiri şu an erişilebilir değil. Ürün yayımlanmadı.",
   partnerApprovalRequired: "Bu ürünün partneri var. Yayımlamak için partner onayını işaretleyin.",
   // 23514 iki nedeni ayırmaz: yayın koşulları (alan, görsel, bağlantı) ya da bağlantı kanıtı.
   notPublishable:

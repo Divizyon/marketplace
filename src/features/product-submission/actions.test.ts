@@ -24,12 +24,14 @@ vi.mock("@/lib/auth/permissions", () => ({
 
 const listProductFormOptions = vi.fn();
 const hasLiveEligibleLink = vi.fn();
+const getProductVideoUrl = vi.fn();
 const get_product_for_edit = vi.fn();
 const get_product_technologies = vi.fn();
 const get_product_platforms = vi.fn();
 vi.mock("./queries", () => ({
   listProductFormOptions: () => listProductFormOptions(),
   hasLiveEligibleLink: (id: string) => hasLiveEligibleLink(id),
+  getProductVideoUrl: (id: string) => getProductVideoUrl(id),
   getProductForEdit: (id: string) => get_product_for_edit(id),
   getProductTechnologies: (id: string) => get_product_technologies(id),
   getProductPlatforms: (id: string, legacy?: string | null) => get_product_platforms(id, legacy),
@@ -62,8 +64,14 @@ const V1 = "2026-12-05T10:00:00.000000+00:00";
 const V2 = "2026-12-05T10:05:00.000000+00:00";
 
 const OPTIONS = {
-  categories: [{ value: "cat_a", label: "Kategori A" }],
-  platforms: [{ value: "plat_a", label: "Platform A" }],
+  categories: [
+    { value: "cat_a", label: "Kategori A" },
+    { value: "cat_anim", label: "Kısa Film", unit: "animasyon" },
+  ],
+  platforms: [
+    { value: "plat_a", label: "Platform A" },
+    { value: "plat_b", label: "Platform B" },
+  ],
   sources: [
     { value: "src_a", label: "Kaynak A" },
     { value: "sprint_case", label: "Sprint case" },
@@ -114,6 +122,7 @@ beforeEach(() => {
   requireProductMember.mockResolvedValue(undefined);
   listProductFormOptions.mockResolvedValue({ ok: true, data: OPTIONS });
   hasLiveEligibleLink.mockResolvedValue({ ok: true, data: false });
+  getProductVideoUrl.mockResolvedValue({ ok: true, data: null });
   get_product_for_edit.mockImplementation(() => {
     const [operation, args] = rpc.mock.lastCall ?? [];
     if (operation !== "create_draft_product") return { ok: true, data: { kind: "not_found" } };
@@ -139,7 +148,7 @@ beforeEach(() => {
   }));
   get_product_platforms.mockImplementation(() => ({
     ok: true,
-    data: rpc.mock.lastCall?.[1]?.p_platforms ?? [],
+    data: [...(rpc.mock.lastCall?.[1]?.p_platforms ?? [])],
   }));
   rpcResults = {
     create_draft_product: { data: [{ id: PRODUCT_ID, updated_at: V1 }] },
@@ -222,6 +231,59 @@ describe("saveDraft · yeni taslak (AC-1.1.1-08)", () => {
       p_id: PRODUCT_ID,
     });
     expect(from).not.toHaveBeenCalled();
+  });
+
+  it("platformların okuma sırası değişirse ilk kaydı başarılı sayar", async () => {
+    get_product_platforms.mockResolvedValueOnce({ ok: true, data: ["plat_b", "plat_a"] });
+
+    const result = await save(fresh({ platforms: ["plat_a", "plat_b"] }));
+
+    expect(result).toEqual({ success: true, product: { id: PRODUCT_ID, updated_at: V1 } });
+  });
+
+  it("aynı kimlikle tekrar oluşturmada kayıtlı platform farklıysa çakışmayı korur", async () => {
+    get_product_platforms.mockResolvedValueOnce({ ok: true, data: ["plat_b"] });
+
+    const result = await save(fresh({ platforms: ["plat_a"] }));
+
+    expect(result.success).toBeUndefined();
+    expect(result.server_draft?.values.platforms).toEqual(["plat_b"]);
+    expect(rpc).toHaveBeenCalledOnce();
+  });
+
+  it("yalnız kategorisi olan ilk taslağın sürümüyle sonraki alanları aynı ürüne yazar", async () => {
+    const first = await save(fresh({ category: "cat_a" }));
+    expect(first.product).toEqual({ id: PRODUCT_ID, updated_at: V1 });
+
+    const edits = {
+      name: "Yerel ürün",
+      summary: "Yerel özet",
+      description: "Yerel açıklama",
+      category: "cat_a",
+      source: "src_a",
+    };
+    const result = await save(
+      form({
+        product_id: first.product!.id,
+        updated_at: first.product!.updated_at,
+        ...edits,
+      }),
+    );
+
+    expect(rpc.mock.calls.map(([operation]) => operation)).toEqual([
+      "create_draft_product",
+      "update_draft_product",
+    ]);
+    expect(rpc.mock.lastCall?.[1]).toMatchObject({
+      p_id: PRODUCT_ID,
+      p_updated_at: V1,
+      p_name: edits.name,
+      p_summary: edits.summary,
+      p_description: edits.description,
+      p_category: edits.category,
+      p_source: edits.source,
+    });
+    expect(result).toEqual({ success: true, product: { id: PRODUCT_ID, updated_at: V2 } });
   });
 
   it("olgunluk ve destek e-postasını p_maturity ve p_support_email olarak gönderir", async () => {
@@ -540,6 +602,37 @@ describe("saveDraft · olgunluk “Yayında” kuralı (AC-1.4.1-02)", () => {
     const state = await save(existing({ maturity: "beta" }));
     expect(state.error).toMatch(/okunamadı/);
     expect(rpc).not.toHaveBeenCalled();
+  });
+
+  describe("tanıtım videosu (T-157)", () => {
+    const VIDEO = "https://vimeo.com/123456";
+
+    it("Animasyon kategorisinde geçerli video live'ı açar", async () => {
+      getProductVideoUrl.mockResolvedValue({ ok: true, data: VIDEO });
+      const state = await save(existing({ maturity: "live", category: "cat_anim" }));
+      expect(getProductVideoUrl).toHaveBeenCalledWith(PRODUCT_ID);
+      expect(state).toEqual({ success: true, product: { id: PRODUCT_ID, updated_at: V2 } });
+    });
+
+    it("birimsiz (Yazılım sayılan) kategoride video live'ı açmaz", async () => {
+      getProductVideoUrl.mockResolvedValue({ ok: true, data: VIDEO });
+      const state = await save(existing({ maturity: "live", category: "cat_a" }));
+      expect(state.fieldErrors?.maturity).toMatch(/Google Play bağlantısı olmalı/);
+      expect(rpc).not.toHaveBeenCalled();
+    });
+
+    it("Animasyon'da video yoksa hata metni videoyu da anar", async () => {
+      const state = await save(existing({ maturity: "live", category: "cat_anim" }));
+      expect(state.fieldErrors?.maturity).toMatch(/tanıtım videosu olmalı/);
+      expect(rpc).not.toHaveBeenCalled();
+    });
+
+    it("video okunamazsa kayıt yapılmaz", async () => {
+      getProductVideoUrl.mockResolvedValue({ ok: false, error: "Ürün bilgileri şu an okunamadı." });
+      const state = await save(existing({ maturity: "beta" }));
+      expect(state.error).toMatch(/okunamadı/);
+      expect(rpc).not.toHaveBeenCalled();
+    });
   });
 });
 

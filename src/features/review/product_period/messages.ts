@@ -7,6 +7,8 @@ export const PERIOD_MESSAGES = {
   failed: "Dönem kaydedilemedi. Lütfen tekrar deneyin.",
   read_failed: "Ürünün dönemi şu an okunamıyor.",
   saved: "Dönem kaydedildi.",
+  /** T-173: güncel dönemdeki ürün geçmiş dönem ürünü olamaz; her yazma yolu bu metni gösterir. */
+  current_period_past: "Güncel dönemdeki ürün geçmiş dönem ürünü olarak işaretlenemez",
 } as const;
 
 /** Seçim listesinde dönemsiz seçenek (boş değer = dönemi boşalt). */

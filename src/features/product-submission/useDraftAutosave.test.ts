@@ -361,6 +361,35 @@ describe("useDraftAutosave", () => {
     expect(save).toHaveBeenCalledTimes(3);
   });
 
+  it("yeni üründe ad yokken otomatik kayıt yapmaz, ad yazılınca kaydeder", async () => {
+    const { edit, advance, save, result } = setup(true, "");
+    edit("");
+    await advance(3000);
+    edit("   ");
+    await advance(3000);
+    expect(save).not.toHaveBeenCalled();
+    expect(result.current.dirty).toBe(true);
+
+    edit("Ürün adı");
+    await advance(3000);
+    expect(save).toHaveBeenCalledOnce();
+    expect(save.mock.calls[0][1].get("name")).toBe("Ürün adı");
+  });
+
+  it("yeni üründe ad yokken elle kayıt yine taslak oluşturur (AC-1.1.1-05)", async () => {
+    const { edit, submit, save } = setup(true, "");
+    edit("");
+    await submit();
+    expect(save).toHaveBeenCalledOnce();
+  });
+
+  it("kayıtlı taslakta ad silinse de otomatik kayıt çalışır", async () => {
+    const { edit, advance, save } = setup(true, V1);
+    edit("");
+    await advance(3000);
+    expect(save).toHaveBeenCalledOnce();
+  });
+
   it("form kapandığında bekleyen zamanlayıcıyı iptal eder", async () => {
     const { edit, unmount, advance, save } = setup();
     edit("Bekleyen değişiklik");

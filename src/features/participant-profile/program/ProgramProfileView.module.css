@@ -1,0 +1,212 @@
+/* Program Ekibi profili (DESIGN.md · Sayfa şablonları · Profil). Sayfa düzeni PublicProfile.module.css'tedir. */
+.section {
+  composes: stack from "@/shared/ui/layout.module.css";
+}
+.section h2 {
+  font-size: var(--text-h2);
+}
+/* Kenar çubuğu varken sağ sütun daralır; o aralıkta mobildeki gibi tek sütuna iner. */
+@media (min-width: 681px) and (max-width: 1200px) {
+  article.page {
+    display: flex;
+    flex-direction: column;
+  }
+  article.page > section.side {
+    align-self: stretch;
+  }
+}
+
+/* Ortak kart sütunda daralmasın; satırlar kartın genişliğine göre sıkışır. */
+.wide {
+  container-type: inline-size;
+  width: 100%;
+}
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.all {
+  color: var(--color-accent-text);
+  font-weight: 600;
+}
+.strong {
+  display: block;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.sub {
+  display: block;
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+  font-weight: 500;
+}
+
+/* ---------- Seçkiler ---------- */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: var(--space-5) var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.selection {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4);
+  aspect-ratio: 5 / 4;
+  padding: var(--space-4);
+  border-radius: var(--radius);
+  text-decoration: none;
+  transition: transform var(--duration-base) var(--ease);
+}
+.selection:active {
+  transform: scale(0.97);
+}
+.selection:focus-visible {
+  outline-offset: 4px;
+}
+/* Her tonun üstünde iki temada da siyah hap. */
+.status {
+  padding: 4px 10px;
+  border-radius: var(--radius-full);
+  background: #141416;
+  color: #fff;
+  font-size: var(--text-caption);
+  font-weight: 600;
+}
+.title {
+  display: -webkit-box;
+  overflow: hidden;
+  color: inherit;
+  font-size: var(--text-h3);
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+.count {
+  display: block;
+  margin-top: var(--space-1);
+  font-size: var(--text-small);
+  font-weight: 600;
+}
+.event {
+  margin: var(--space-3) 0 0;
+  font-weight: 600;
+}
+
+/* ---------- İncelemeler ---------- */
+.reviews {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.head + .reviews {
+  margin-top: var(--space-4);
+  border-top: 1px solid var(--color-hairline);
+}
+.reviews li {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 0.8fr) 188px 96px;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-3) 0;
+}
+.reviews li + li {
+  border-top: 1px solid var(--color-hairline);
+}
+.reviews li:first-child {
+  padding-top: 0;
+}
+.head + .reviews li:first-child {
+  padding-top: var(--space-3);
+}
+.reviews li:last-child {
+  padding-bottom: 0;
+}
+.reviews li > :nth-child(3) {
+  justify-self: start;
+}
+.event_link {
+  color: var(--color-text);
+}
+.unit {
+  color: var(--color-text-muted);
+}
+.reviews time {
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+  font-weight: 500;
+  text-align: right;
+}
+
+@container (max-width: 520px) {
+  .reviews li {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--space-1) var(--space-3);
+  }
+  .unit {
+    display: none;
+  }
+  .reviews time {
+    grid-row: 2;
+    text-align: left;
+  }
+}
+
+/* ---------- Sol sütun: birimler ve üyeler ---------- */
+.side ul {
+  display: grid;
+  gap: var(--space-4);
+  margin: var(--space-4) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.side li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.more {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  margin-top: var(--space-2);
+  color: var(--color-accent-text);
+  font-weight: 600;
+  cursor: pointer;
+}
+.queue_icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 23%;
+  background: var(--color-tint);
+  color: var(--color-accent-text);
+}
+.waiting {
+  margin-left: auto;
+  color: var(--color-accent-text);
+  font-size: var(--text-small);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+@media (max-width: 680px) {
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .selection {
+    aspect-ratio: 2 / 1;
+  }
+  section.side {
+    margin-top: var(--space-6);
+  }
+}

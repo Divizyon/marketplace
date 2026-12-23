@@ -2,12 +2,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fake_db } from "./__fixtures__/db";
 
-const { db, isProgramTeam, redirect, queries } = vi.hoisted(() => ({
+const { db, isProgramTeam, redirect, queries, revalidateTag, updateTag } = vi.hoisted(() => ({
   db: { current: null as unknown },
   isProgramTeam: vi.fn(),
   redirect: vi.fn((path: string) => {
     throw new Error(`NEXT_REDIRECT:${path}`);
   }),
+  revalidateTag: vi.fn(),
+  updateTag: vi.fn(),
   queries: {
     get_collection: vi.fn(),
     list_candidates: vi.fn(),
@@ -17,7 +19,7 @@ const { db, isProgramTeam, redirect, queries } = vi.hoisted(() => ({
     source_exists: vi.fn(),
   },
 }));
-vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn(), revalidateTag, updateTag }));
 vi.mock("next/navigation", () => ({ redirect }));
 vi.mock("@/lib/supabase/server", () => ({ createClient: async () => db.current }));
 vi.mock("@/lib/auth/permissions", () => ({
@@ -58,6 +60,7 @@ const VALUES = {
   description: "",
   story_markdown: "",
   color_theme: "",
+  area: "",
   kind: "theme",
   sprint_id: "",
   period_id: "",
@@ -126,11 +129,14 @@ describe("create_collection", () => {
       description: null,
       story_markdown: null,
       color_theme: null,
+      area: null,
       kind: "theme",
       sprint_id: null,
       period_id: null,
       slug: "saglik-1a2b3c4d",
     });
+    expect(updateTag).toHaveBeenCalledWith("showcase:collections");
+    expect(updateTag).toHaveBeenCalledWith(`showcase:collection-id:${ID}`);
   });
 
   it("kapak seçildiyse yönlendirmez; kapak yüklemesi için kimlik ve sürüm döner (AC-8.1.1-01)", async () => {
@@ -201,6 +207,7 @@ describe("update_collection", () => {
       description: null,
       story_markdown: null,
       color_theme: null,
+      area: null,
       sprint_id: null,
       period_id: null,
     });
@@ -208,6 +215,8 @@ describe("update_collection", () => {
       ["eq", "id", ID],
       ["eq", "updated_at", VERSION],
     ]);
+    expect(updateTag).toHaveBeenCalledWith("showcase:collections");
+    expect(updateTag).toHaveBeenCalledWith(`showcase:collection-id:${ID}`);
   });
 
   it("araya kayıt girdiyse üstüne yazmaz", async () => {
@@ -246,6 +255,8 @@ describe("Tema ürünleri (AC-8.1.1-02)", () => {
       product_id: P3,
       position: 3072,
     });
+    expect(updateTag).toHaveBeenCalledWith("showcase:collections");
+    expect(updateTag).toHaveBeenCalledWith(`showcase:collection-id:${ID}`);
   });
 
   it("zaten ekli ürün yeniden yazılmaz", async () => {

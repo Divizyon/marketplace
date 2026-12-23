@@ -30,13 +30,13 @@
 .strip > li {
   min-width: 0;
   scroll-snap-align: start;
-  animation: shelf-in 480ms var(--ease) both;
-  animation-delay: calc(var(--i, 0) * 40ms);
+  animation: shelf-in 420ms var(--ease) both;
+  animation-delay: calc(150ms + var(--i, 0) * 45ms);
 }
 @keyframes shelf-in {
   from {
     opacity: 0;
-    transform: translateX(16px);
+    transform: translateX(24px);
   }
 }
 .item {
@@ -68,7 +68,7 @@
 .name {
   overflow: hidden;
   font-family: var(--font-display);
-  font-weight: 800;
+  font-weight: 700;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -76,6 +76,7 @@
   overflow: hidden;
   color: var(--color-text-muted);
   font-size: var(--text-small);
+  font-weight: 500;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -143,5 +144,53 @@
 @media (max-width: 680px) {
   .grid {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Vitrinde Yeni çıkanlar: büyük kart şeridi (ProductTile). Hover'da büyüyen kart ve gölgesi
+   kırpılmasın diye şeridin her yanında pay var; eksi marjla hizası korunur. */
+.tiles {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(260px, calc((100% - 2 * var(--space-4)) / 3));
+  gap: var(--space-4);
+  margin: calc(-1 * var(--space-3)) calc(-1 * var(--space-4)) calc(-1 * var(--space-8));
+  padding: var(--space-3) var(--space-4) var(--space-12);
+  scroll-padding: 0 var(--space-4);
+  list-style: none;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+.tiles > li {
+  position: relative;
+  min-width: 0;
+  scroll-snap-align: start;
+  animation: shelf-in 420ms var(--ease) both;
+  animation-delay: calc(150ms + var(--i, 0) * 45ms);
+}
+.tiles > li:hover,
+.tiles > li:focus-within {
+  z-index: 1;
+}
+@media (max-width: 680px) {
+  .tiles {
+    grid-auto-columns: 82%;
+    margin-inline: calc(-1 * var(--page-x));
+    padding-inline: var(--page-x);
+    scroll-padding: 0 var(--page-x);
+  }
+}
+
+@keyframes shelf-fade {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .strip > li,
+  .grid > li,
+  .tiles > li {
+    animation: shelf-fade 150ms both;
   }
 }

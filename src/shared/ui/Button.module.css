@@ -10,7 +10,7 @@
   border: 0;
   border-radius: var(--radius-full);
   font-size: var(--text-body);
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1.2;
   white-space: nowrap;
   text-decoration: none;
@@ -42,7 +42,7 @@
   background: var(--color-fill);
   color: var(--color-accent-text);
   font-size: var(--text-small);
-  font-weight: 800;
+  font-weight: 600;
 }
 .text {
   min-height: 44px;
@@ -102,6 +102,6 @@
   .compact {
     min-height: 40px;
     padding: 0 var(--space-4);
-    font-size: 14px;
+    font-size: var(--text-small);
   }
 }

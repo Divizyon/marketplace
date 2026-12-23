@@ -301,6 +301,8 @@ export type ViewerProduct = {
   name: string;
   team_name: string | null;
   cover_url: string | null;
+  /** Listedeki kare ikon (T-156): onaylı logo; yoksa kapak. Büyük görsel kapak kalır. */
+  icon_url?: string | null;
   /** `/selections/<id>/go/<ürün>`: "Ürün sayfasına git" sayımı bu route'ta yapılır. */
   href: string;
 };
@@ -321,12 +323,20 @@ export type ViewerView = {
 /** Görünümü istemciye hazırlar. Kapaklar yalnızca burada imzalanır (304'te çağrılmaz). */
 export async function to_viewer_view(viewer: SelectionViewer): Promise<ViewerView> {
   const shown = [...(viewer.current_product ? [viewer.current_product] : []), ...viewer.products];
-  const covers = await sign_covers(await createClient(), shown);
+  const db = await createClient();
+  const [covers, logos] = await Promise.all([
+    sign_covers(db, shown),
+    sign_logos(
+      db,
+      shown.map((p) => p.product_id),
+    ),
+  ]);
   const to_view = (p: SelectionViewerProduct): ViewerProduct => ({
     product_id: p.product_id,
     name: p.name,
     team_name: p.team_name,
     cover_url: covers.get(p.product_id) ?? null,
+    icon_url: logos.get(p.product_id) ?? covers.get(p.product_id) ?? null,
     href: SELECTION_GO_PATH(viewer.selection_id, p.product_id),
   });
   return {
@@ -371,6 +381,38 @@ function read_failure(scope: string, error: ReadError): Result<never> {
 
 function to_maturity(value: string | null): Maturity | null {
   return value !== null && Object.hasOwn(MATURITY_LABELS, value) ? (value as Maturity) : null;
+}
+
+/**
+ * Ürün ikonu için onaylı logolar (T-156), ürün kimliğine göre imzalı. `public_product_images`
+ * yalnız Yayında ve Arşivlendi ürünleri döner; okunamazsa boş döner ve ikon kapakta kalır.
+ */
+async function sign_logos(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  ids: readonly string[],
+): Promise<Map<string, string>> {
+  if (ids.length === 0) return new Map();
+  const { data, error } = await supabase
+    .schema("marketplace")
+    .from("public_product_images")
+    .select("product_id, storage_key")
+    .eq("kind", "logo")
+    .in("product_id", [...ids]);
+  if (error) {
+    console.error("[selection] public_product_images (logo):", error.message);
+    return new Map();
+  }
+  const rows = (data ?? []).flatMap((r) =>
+    r.product_id && r.storage_key ? [{ id: r.product_id, key: r.storage_key }] : [],
+  );
+  const urls =
+    rows.length > 0
+      ? await signStorageKeys(
+          supabase,
+          rows.map((r) => r.key),
+        )
+      : null;
+  return new Map(rows.flatMap((r) => (urls?.get(r.key) ? [[r.id, urls.get(r.key)!]] : [])));
 }
 
 /** Kapak yollarını tek çağrıda imzalar; kapağı olmayan ya da imzalanamayan `null`. */
@@ -429,10 +471,16 @@ export async function list_selection_items(
   if (error) return read_failure("list_selection_products", error);
 
   const rows = [...(data ?? [])].sort((a, b) => a.position - b.position);
-  const covers = await sign_cover_paths(
-    supabase,
-    rows.map((row) => row.cover_path),
-  );
+  const [covers, logos] = await Promise.all([
+    sign_cover_paths(
+      supabase,
+      rows.map((row) => row.cover_path),
+    ),
+    sign_logos(
+      supabase,
+      rows.map((row) => row.product_id),
+    ),
+  ]);
   return ok(
     rows.map((row, i) => ({
       product: {
@@ -441,6 +489,7 @@ export async function list_selection_items(
         team_name: row.team_name || null,
         maturity: to_maturity(row.maturity),
         cover_url: covers[i],
+        icon_url: logos.get(row.product_id) ?? covers[i],
       },
       position: row.position,
       note: row.note || null,
@@ -464,10 +513,16 @@ export async function list_candidates(q: string): Promise<Result<SelectionCandid
   if (error) return read_failure("list_selection_candidates", error);
 
   const rows = data ?? [];
-  const covers = await sign_cover_paths(
-    supabase,
-    rows.map((row) => row.cover_path),
-  );
+  const [covers, logos] = await Promise.all([
+    sign_cover_paths(
+      supabase,
+      rows.map((row) => row.cover_path),
+    ),
+    sign_logos(
+      supabase,
+      rows.map((row) => row.id),
+    ),
+  ]);
   return ok(
     rows.map((row, i) => ({
       id: row.id,
@@ -475,6 +530,7 @@ export async function list_candidates(q: string): Promise<Result<SelectionCandid
       team_name: row.team_name || null,
       maturity: to_maturity(row.maturity),
       cover_url: covers[i],
+      icon_url: logos.get(row.id) ?? covers[i],
     })),
   );
 }
@@ -512,9 +568,11 @@ export async function list_selection_page(
 }
 
 /**
- * Başlıkta kısmi eşleşen seçkilerin id ve başlıkları, Arşiv dahil (AC-4.1.1-03 · aynı başlık uyarısı).
- * Tam eşleşme uygulamada `hasSameTitle` ile aranır; en fazla 100 seçki okunur. id, oluşturmada aynı
- * id ile tekrar gönderilen seçkinin kendisiyle eşleşmemesi için döner.
+ * Başlıkta kısmi eşleşen etkin (arşivde olmayan) seçkilerin id ve başlıkları (T-170 · AC-4.1.1-03: aynı
+ * başlık yalnız etkin seçkiler arasında engellenir). Tam eşleşme uygulamada `titles.ts · hasSameTitle` ile
+ * aranır; en fazla 100 seçki okunur. Bu yalnız ön kontrol ve ad önerisidir: asıl garanti veritabanındaki
+ * tekil indekstir. id, aynı id ile tekrar gönderilen seçkinin ya da düzenlenen seçkinin kendisiyle
+ * eşleşmemesi için döner.
  */
 export async function find_selection_titles(
   title: string,
@@ -524,7 +582,7 @@ export async function find_selection_titles(
   if (!q) return ok([]);
   const supabase = await createClient();
   const { data, error } = await supabase.schema("marketplace").rpc("list_selections", {
-    p_statuses: [...SELECTION_STATUSES],
+    p_statuses: SELECTION_STATUSES.filter((status) => status !== "archived"),
     p_q: q,
     p_limit: SAME_TITLE_SCAN_LIMIT,
     p_offset: 0,

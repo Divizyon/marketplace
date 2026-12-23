@@ -1,4 +1,4 @@
-/* Avatar: daire, baş harfler Gabarito, kişiye göre amber karışımı zemin. */
+/* Avatar: daire; fotoğraf ya da robot daireyi doldurur. Zemin fotoğraf yüklenene kadar görünür. */
 .avatar {
   flex: none;
   display: inline-flex;
@@ -6,28 +6,20 @@
   justify-content: center;
   overflow: hidden;
   border-radius: var(--radius-full);
-  background: color-mix(in srgb, var(--color-accent) var(--avatar-mix, 30%), var(--color-card));
-  color: var(--color-text);
-  font-family: var(--font-display);
-  font-weight: 800;
-  letter-spacing: -0.02em;
+  background: color-mix(in srgb, var(--color-accent) 30%, var(--color-card));
 }
 
-/* Profil başlığı. */
+/* Profil başlığı: amber şeride biner, sayfa renginde halka ayırır. */
 .large {
-  width: 112px;
-  height: 112px;
-  font-size: 40px;
-  box-shadow:
-    inset 0 0 0 1px var(--color-hairline),
-    var(--shadow-card);
+  width: 144px;
+  height: 144px;
+  border: 7px solid var(--color-bg);
 }
 
 /* Kişi satırı. */
 .small {
   width: 44px;
   height: 44px;
-  font-size: var(--text-small);
 }
 
 .photo {
@@ -38,8 +30,8 @@
 
 @media (max-width: 680px) {
   .large {
-    width: 88px;
-    height: 88px;
-    font-size: 32px;
+    width: 104px;
+    height: 104px;
+    border-width: 6px;
   }
 }

@@ -50,7 +50,13 @@ const notify_decision = vi.fn();
 vi.mock("./notify", () => ({ notify_decision: (e: unknown) => notify_decision(e) }));
 
 const revalidatePath = vi.fn();
-vi.mock("next/cache", () => ({ revalidatePath: (...a: unknown[]) => revalidatePath(...a) }));
+const revalidateTag = vi.fn();
+const updateTag = vi.fn();
+vi.mock("next/cache", () => ({
+  revalidatePath: (...a: unknown[]) => revalidatePath(...a),
+  revalidateTag: (...a: unknown[]) => revalidateTag(...a),
+  updateTag: (...a: unknown[]) => updateTag(...a),
+}));
 const afterTasks: (() => Promise<void>)[] = [];
 vi.mock("next/server", () => ({ after: (task: () => Promise<void>) => afterTasks.push(task) }));
 
@@ -69,6 +75,9 @@ const REASON = "Ekran görüntüleri ürünle uyuşmuyor.";
 const DEMO = { link_type: "live_demo", url: "https://demo.example.test/app" };
 const STORE = { link_type: "app_store", url: "https://apps.apple.com/tr/app/ornek/id1" };
 const DOCS = { link_type: "docs", url: "https://docs.example.test" };
+const VIDEO_URL = "https://vimeo.com/123456";
+/** Yazılım birimi, video yok: T-157 öncesi davranış. */
+const NO_VIDEO = { unit: "yazilim", video_url: null };
 
 const NOT_PUBLISHABLE =
   "Ürün yayın koşullarını karşılamıyor ya da bağlantı doğrulaması geçersiz. Sayfayı yenileyip tekrar deneyin.";
@@ -96,6 +105,7 @@ beforeEach(() => {
       name: "Test Ürünü",
       slug: "test-urunu",
       links: [DOCS, DEMO, STORE],
+      video: NO_VIDEO,
     },
   });
   get_revision_candidate.mockResolvedValue({
@@ -110,6 +120,7 @@ beforeEach(() => {
       product_name: "Test Ürünü",
       product_slug: "test-urunu",
       links: [STORE],
+      video: NO_VIDEO,
     },
   });
   call_publish_product.mockResolvedValue({ ok: true, updated_at: V2 });
@@ -175,7 +186,12 @@ describe("publish_product", () => {
       linkType: "live_demo",
       expiresAt: 1_796_731_230,
     });
+    expect(revalidatePath).toHaveBeenCalledWith("/(program)/review", "layout");
     expect(revalidatePath).toHaveBeenCalledWith(`/products/${PRODUCT_ID}`);
+    expect(updateTag).toHaveBeenCalledWith("showcase:products");
+    expect(updateTag).toHaveBeenCalledWith(`showcase:product-id:${PRODUCT_ID}`);
+    expect(updateTag).toHaveBeenCalledWith("showcase:product:test-urunu");
+    expect(updateTag).toHaveBeenCalledWith("showcase:collections");
     now.mockRestore();
   });
 
@@ -189,7 +205,7 @@ describe("publish_product", () => {
     checkLink.mockResolvedValue("failed");
     await expect(publish_product(PRODUCT_ID, V1, {}, true)).resolves.toEqual({
       error:
-        "Canlı Demo, App Store ve Play Store bağlantılarından hiçbiri şu an erişilebilir değil. Ürün yayımlanmadı.",
+        "Canlı Demo, App Store ve Play Store bağlantılarından (Yeni Medya ve Animasyon'da tanıtım videosu dahil) hiçbiri şu an erişilebilir değil. Ürün yayımlanmadı.",
     });
     expect(call_publish_product).not.toHaveBeenCalled();
   });
@@ -197,11 +213,90 @@ describe("publish_product", () => {
   it("kontrol edilecek bağlantı yoksa RPC çağrılmaz", async () => {
     get_publish_candidate.mockResolvedValue({
       ok: true,
-      data: { kind: "found", status: "pending_review", updated_at: V1, links: [DOCS] },
+      data: {
+        kind: "found",
+        status: "pending_review",
+        updated_at: V1,
+        links: [DOCS],
+        video: NO_VIDEO,
+      },
     });
     await publish_product(PRODUCT_ID, V1, {}, true);
     expect(checkLink).not.toHaveBeenCalled();
     expect(call_publish_product).not.toHaveBeenCalled();
+  });
+
+  describe("video kanıtı (T-157)", () => {
+    const withVideo = (unit: string | null, links = [DOCS]) =>
+      get_publish_candidate.mockResolvedValue({
+        ok: true,
+        data: {
+          kind: "found",
+          status: "pending_review",
+          updated_at: V1,
+          links,
+          video: { unit, video_url: VIDEO_URL },
+        },
+      });
+
+    it.each(["yeni_medya", "animasyon"])(
+      "%s: çalışan bağlantı yoksa ürünün videosu kontrol edilip `video` türüyle imzalanır",
+      async (unit) => {
+        withVideo(unit);
+        await publish_product(PRODUCT_ID, V1, {}, false);
+        expect(checkLink).toHaveBeenCalledWith("live_demo", VIDEO_URL);
+        const proof = JSON.parse(call_publish_product.mock.calls[0][1]);
+        expect(proof.linkType).toBe("video");
+      },
+    );
+
+    it.each(["yazilim", null])("%s biriminde video kanıtı yok; RPC çağrılmaz", async (unit) => {
+      withVideo(unit);
+      await publish_product(PRODUCT_ID, V1, {}, true);
+      expect(checkLink).not.toHaveBeenCalled();
+      expect(call_publish_product).not.toHaveBeenCalled();
+    });
+
+    it("çalışan demo bağlantısı varsa bugünkü kanıt gönderilir, video kontrol edilmez", async () => {
+      withVideo("animasyon", [DEMO]);
+      await publish_product(PRODUCT_ID, V1, {}, false);
+      expect(checkLink.mock.calls).toEqual([["live_demo", DEMO.url]]);
+      expect(JSON.parse(call_publish_product.mock.calls[0][1]).linkType).toBe("live_demo");
+    });
+
+    it("demo bağlantısı varsa çalışmasa da video kontrol edilmez, RPC çağrılmaz", async () => {
+      withVideo("yeni_medya", [DEMO]);
+      checkLink.mockResolvedValue("failed");
+      await publish_product(PRODUCT_ID, V1, {}, false);
+      expect(checkLink.mock.calls).toEqual([["live_demo", DEMO.url]]);
+      expect(call_publish_product).not.toHaveBeenCalled();
+    });
+
+    it("videoya ulaşılamazsa RPC çağrılmaz", async () => {
+      withVideo("animasyon");
+      checkLink.mockResolvedValue("failed");
+      await publish_product(PRODUCT_ID, V1, {}, true);
+      expect(call_publish_product).not.toHaveBeenCalled();
+    });
+
+    it("revizyon onayında da ürünün videosu `video` türüyle imzalanır", async () => {
+      get_revision_candidate.mockResolvedValue({
+        ok: true,
+        data: {
+          kind: "found",
+          product_id: PRODUCT_ID,
+          revision_status: "pending",
+          revision_updated_at: RV1,
+          product_status: "published",
+          product_updated_at: V1,
+          links: [],
+          video: { unit: "animasyon", video_url: VIDEO_URL },
+        },
+      });
+      await approve_product_revision(REVISION_ID, RV1, {}, false);
+      const proof = JSON.parse(call_approve_product_revision.mock.calls[0][1]);
+      expect(proof.linkType).toBe("video");
+    });
   });
 
   it.each([undefined, "", "a".repeat(31)])(
@@ -226,7 +321,7 @@ describe("publish_product", () => {
   ])("%s → bilgi verilir, RPC çağrılmaz", async (_name, product) => {
     get_publish_candidate.mockResolvedValue({
       ok: true,
-      data: { kind: "found", links: [DEMO], ...product },
+      data: { kind: "found", links: [DEMO], video: NO_VIDEO, ...product },
     });
     await expect(publish_product(PRODUCT_ID, V1, {}, true)).resolves.toEqual({
       error: STALE,
@@ -313,6 +408,10 @@ describe("approve_product_revision", () => {
       revisionVersion: RV1,
       linkType: "app_store",
     });
+    expect(updateTag).toHaveBeenCalledWith("showcase:products");
+    expect(updateTag).toHaveBeenCalledWith(`showcase:product-id:${PRODUCT_ID}`);
+    expect(updateTag).toHaveBeenCalledWith("showcase:product:test-urunu");
+    expect(updateTag).toHaveBeenCalledWith("showcase:collections");
     expect(call_publish_product).not.toHaveBeenCalled();
   });
 
@@ -366,6 +465,7 @@ describe("reject_product", () => {
       },
     );
     expect(state).toEqual({ success: true, updated_at: V2 });
+    expect(revalidatePath).toHaveBeenCalledWith("/(program)/review", "layout");
     expect(call_reject_product).toHaveBeenCalledWith({
       p_product_id: PRODUCT_ID,
       p_updated_at: V1,
@@ -374,6 +474,7 @@ describe("reject_product", () => {
     });
     expect(serverEnv).not.toHaveBeenCalled(); // ret anahtara bağlı değil
     expect(checkLink).not.toHaveBeenCalled();
+    expect(updateTag).not.toHaveBeenCalled();
     await afterTasks[0]();
     expect(notify_decision).toHaveBeenCalledWith({
       kind: "rejected",
@@ -435,6 +536,7 @@ describe("reject_product_revision", () => {
       p_reason: REASON,
       p_rejected_fields: null,
     });
+    expect(revalidatePath).toHaveBeenCalledWith("/(program)/review", "layout");
     expect(revalidatePath).toHaveBeenCalledWith(`/products/${PRODUCT_ID}`);
     expect(call_reject_product).not.toHaveBeenCalled();
   });
@@ -467,6 +569,7 @@ describe("kendi ekibinin ürünü (PO 10 Ara · T-002)", () => {
     expect(call_approve_product_revision).not.toHaveBeenCalled();
     expect(call_reject_product).not.toHaveBeenCalled();
     expect(call_reject_product_revision).not.toHaveBeenCalled();
+    expect(revalidatePath).toHaveBeenCalledWith("/(program)/review", "layout");
     expect(revalidatePath).toHaveBeenCalledWith(`/products/${PRODUCT_ID}`);
     expect(notify_decision).not.toHaveBeenCalled();
   });

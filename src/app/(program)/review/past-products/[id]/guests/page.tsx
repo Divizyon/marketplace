@@ -16,8 +16,9 @@ async function GuestMembersLoader({ params }: { params: Promise<{ id: string }> 
 export default function ProductGuestMembersPage({ params }: { params: Promise<{ id: string }> }) {
   return (
     <section className={ui.stack_loose}>
-      <ReviewPageHeader title="Hesapsız ekip üyeleri"
-        description="Platformda hesabı olmayan ekip üyelerini ekle, sırala ve görünürlüklerini ayarla."
+      <ReviewPageHeader
+        title="Hesapsız ekip üyeleri"
+        description="Platformda hesabı olmayan ekip üyelerini ekle ve sırala. Adları vitrinde düz metin olarak görünür."
       />
       <Suspense fallback={<LoadingBlock label="Hesapsız ekip üyeleri yükleniyor…" />}>
         <GuestMembersLoader params={params} />

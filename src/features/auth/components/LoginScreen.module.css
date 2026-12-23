@@ -1,0 +1,131 @@
+/* Tam ekran giriş (tema siteyi izler). Kenar çubuğu ve sekme çubuğu bu sayfada gizlenir (sayfa kendi ekranını çizer). */
+:global(body[data-login]) :is(aside, nav[aria-label="Sekmeler"]) {
+  display: none;
+}
+
+.screen {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  overflow-y: auto;
+  background: var(--color-bg);
+  color: var(--color-text);
+}
+
+.brand {
+  isolation: isolate;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--space-8);
+  padding: var(--space-12) var(--space-16);
+  background:
+    radial-gradient(
+      closest-side at 30% 75%,
+      color-mix(in srgb, var(--color-accent) 22%, transparent),
+      transparent
+    ),
+    var(--color-card);
+  border-right: 1px solid var(--color-hairline);
+}
+.mark {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.mark img {
+  width: 240px;
+  height: auto;
+}
+.mark_dark {
+  display: none;
+}
+:global(:root[data-theme="dark"]) .mark_light {
+  display: none;
+}
+:global(:root[data-theme="dark"]) .mark_dark {
+  display: block;
+}
+@media (prefers-color-scheme: dark) {
+  :global(:root:not([data-theme="light"])) .mark_light {
+    display: none;
+  }
+  :global(:root:not([data-theme="light"])) .mark_dark {
+    display: block;
+  }
+}
+.pitch h2 {
+  max-width: 480px;
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-h1);
+  line-height: 1.05;
+  color: var(--color-accent-text);
+}
+.pitch p {
+  max-width: 440px;
+  margin: var(--space-4) 0 0;
+  font-size: var(--text-lead);
+  line-height: 1.5;
+  opacity: 0.85;
+}
+.back {
+  align-self: flex-start;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  font-weight: 600;
+  color: inherit;
+  text-decoration: underline;
+}
+
+.side {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-12) var(--space-8);
+}
+.panel {
+  width: 100%;
+  max-width: 400px;
+}
+.panel h1 {
+  margin: 0 0 var(--space-2);
+  font-family: var(--font-display);
+  font-size: var(--text-h1);
+}
+.lead {
+  margin: 0 0 var(--space-6);
+  color: var(--color-text-muted);
+}
+
+/* Mobil: marka şeridi üstte kısa kalır, form altta. */
+@media (max-width: 680px) {
+  .screen {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+  }
+  .brand {
+    gap: var(--space-5);
+    padding: var(--space-6) var(--space-5);
+  }
+  .mark img {
+    width: 180px;
+  }
+  .pitch h2 {
+    font-size: var(--text-h2);
+  }
+  .pitch p {
+    display: none;
+  }
+  .side {
+    align-items: flex-start;
+    padding: var(--space-8) var(--space-5);
+  }
+  .panel input {
+    font-size: var(--text-field);
+  }
+}

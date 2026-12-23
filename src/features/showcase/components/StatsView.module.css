@@ -28,8 +28,42 @@
   list-style: none;
 }
 
+/* Kategori kartı solda, olgunluk ve birim üst üste sağda; iki sütun aynı yüksekliğe uzar. */
+.pair {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+  gap: var(--space-5);
+}
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  min-width: 0;
+}
+.stack > .card {
+  flex: 1 1 auto;
+}
+/* Kart komşusuyla aynı yüksekliğe uzayınca satırlar boşluğu paylaşır; altta boş alan kalmaz. */
+.pair > .card > .bars,
+.stack > .card > .bars {
+  flex: 1 1 auto;
+  justify-content: space-between;
+}
+/* Uzun liste kartı uzatmaz: yanındaki sütunun boyunu doldurur, fazlası kartın içinde kayar. */
+.pair > .card > .bars_scroll {
+  flex: 1 1 320px;
+  min-height: 0;
+  padding-right: var(--space-3);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-text-muted) transparent;
+}
+
 .card_title {
   font-size: var(--text-h3);
+  font-weight: 700;
 }
 
 /* ---------- Sayan sayı ---------- */
@@ -71,7 +105,7 @@
 }
 
 .statement {
-  font-size: var(--text-h1);
+  font-size: var(--text-h2);
   letter-spacing: -0.03em;
   line-height: 1.05;
 }
@@ -87,7 +121,7 @@
 
 .columns {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--cols, 1), minmax(0, 1fr));
   gap: var(--space-3);
 }
 
@@ -99,10 +133,18 @@
   min-width: 0;
 }
 
+a.column {
+  color: inherit;
+  text-decoration: none;
+}
+a.column:active {
+  transform: scale(0.97);
+}
+
 .column_value {
   font-family: var(--font-display);
   font-size: var(--text-body);
-  font-weight: 800;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
   animation: fade 300ms var(--ease) calc(420ms + var(--i) * 70ms) both;
 }
@@ -130,8 +172,9 @@
 .column_label {
   color: var(--color-text-muted);
   font-size: var(--text-caption);
-  font-weight: 700;
-  text-transform: capitalize;
+  font-weight: 600;
+  text-align: center;
+  overflow-wrap: break-word;
 }
 
 @keyframes grow-y {
@@ -170,7 +213,7 @@
 .fact_label {
   color: var(--color-text-muted);
   font-size: var(--text-caption);
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .fact_value {
@@ -184,6 +227,40 @@
 .fact_sub {
   color: var(--color-text-muted);
   font-size: var(--text-caption);
+  font-weight: 500;
+}
+
+.people {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* ---------- Son 30 günün öne çıkanları ---------- */
+.highlights {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-8);
+}
+.highlight {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+.highlight_title {
+  font-size: var(--text-body);
+}
+/* Dar sütunda çubuk adın altında tam genişlikte durur; yan yana kalırsa çubuk birkaç piksele iner. */
+.highlight .bar_row {
+  grid-template-columns: minmax(0, 1fr) 3ch;
+  row-gap: var(--space-1);
+}
+.highlight .bar_track {
+  grid-column: 1 / -1;
+  grid-row: 2;
 }
 
 /* ---------- Yatay çubuklar ---------- */
@@ -203,10 +280,29 @@
   gap: var(--space-3);
 }
 
+a.bar_link {
+  color: inherit;
+  text-decoration: none;
+}
+a.bar_link:active {
+  transform: scale(0.98);
+}
+@media (hover: hover) and (pointer: fine) {
+  a.bar_link:hover .bar_label {
+    color: var(--color-accent-text);
+  }
+}
+
 .bar_label {
-  overflow: hidden;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
   font-size: var(--text-small);
-  font-weight: 700;
+  font-weight: 600;
+}
+.bar_name {
+  overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -230,10 +326,14 @@
 .bar[data-zero] {
   background: transparent;
 }
+.bar[data-muted] {
+  background: var(--color-text-muted);
+  opacity: 0.45;
+}
 
 .bar_value {
   font-family: var(--font-display);
-  font-weight: 800;
+  font-weight: 700;
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
@@ -242,6 +342,62 @@
   from {
     transform: scaleX(0);
   }
+}
+
+/* ---------- Eksik bilgiler ---------- */
+.wide {
+  grid-column: 1 / -1;
+}
+
+.missing {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.missing_item {
+  border-radius: var(--radius-sm);
+  background: var(--color-fill);
+}
+
+.missing_summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: 44px;
+  padding: var(--space-2) var(--space-4);
+  font-size: var(--text-small);
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+}
+.missing_summary::-webkit-details-marker {
+  display: none;
+}
+.missing_summary:active {
+  transform: scale(0.97);
+}
+.missing_empty {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.missing_products {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-2) var(--space-4) var(--space-4);
+  font-size: var(--text-small);
+  list-style: none;
+}
+.missing_products a {
+  color: var(--color-accent-text);
+  text-decoration: none;
 }
 
 /* ---------- Boş durum ---------- */
@@ -256,6 +412,7 @@
 .empty strong {
   font-family: var(--font-display);
   font-size: var(--text-h3);
+  font-weight: 700;
 }
 .empty p {
   color: var(--color-text-muted);
@@ -288,6 +445,10 @@
     grid-template-columns: minmax(0, 1fr);
     gap: var(--space-6);
   }
+  .highlights {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-6);
+  }
 }
 
 @media (max-width: 680px) {
@@ -298,30 +459,66 @@
   .card {
     padding: var(--space-5);
   }
+  /* Telefonda önce önemli sayılar, sonra grafikler (T-209). */
+  .facts {
+    order: -1;
+  }
+  .pair {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-4);
+  }
+  .stack {
+    gap: var(--space-4);
+  }
   .rhythm {
-    padding: var(--space-6) var(--space-5);
+    gap: var(--space-5);
+    padding: var(--space-5);
   }
   .column_track {
     height: 128px;
   }
   .columns {
-    gap: var(--space-2);
+    gap: var(--space-1);
   }
   .facts {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     row-gap: var(--space-5);
     padding: var(--space-5) 0;
   }
-  .fact:nth-child(3) {
+  .facts > .fact:nth-child(3) {
     border-left: 0;
   }
+  .people > .fact {
+    padding-inline: var(--space-2);
+  }
   .fact_value {
-    font-size: 28px;
+    font-size: var(--text-h1);
+  }
+  /* Ad ve sayı üstte, çubuk altta tam genişlikte: uzun adlar kesilmez. */
+  .bars {
+    gap: var(--space-3);
   }
   .bar_row {
-    grid-template-columns: minmax(0, 7.5rem) minmax(0, 1fr) 3ch;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-content: center;
+    min-height: 44px;
+    row-gap: var(--space-2);
+  }
+  .bar_track {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    height: 8px;
+  }
+  /* Liste sayfayla birlikte kayar; kartın içinde ikinci bir kaydırma alanı olmaz. */
+  .pair > .card > .bars_scroll {
+    flex: none;
+    padding-right: 0;
+    overflow-y: visible;
   }
   .skeleton {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .missing {
     grid-template-columns: minmax(0, 1fr);
   }
 }

@@ -28,6 +28,8 @@ export function PublishedMaturityControl({
   options,
   maturity,
   hasLiveEligibleLink,
+  hasValidVideo = false,
+  unit = null,
   action,
 }: {
   productId: string;
@@ -37,6 +39,10 @@ export function PublishedMaturityControl({
   /** Kayıtlı seviye kodu; yoksa `null`. */
   maturity: string | null;
   hasLiveEligibleLink: boolean;
+  /** Kayıtlı geçerli tanıtım videosu var mı (T-157). */
+  hasValidVideo?: boolean;
+  /** Yayındaki kategorinin birimi; verilmezse Yazılım. */
+  unit?: string | null;
   action: (prev: MaturityActionState, formData: FormData) => Promise<MaturityActionState>;
 }) {
   const [state, formAction, pending] = useActionState(action, INITIAL_STATE);
@@ -89,6 +95,8 @@ export function PublishedMaturityControl({
           setEditedSinceSubmit(true);
         }}
         hasLiveEligibleLink={hasLiveEligibleLink}
+        hasValidVideo={hasValidVideo}
+        unit={unit}
         error={showResult ? state.fieldErrors?.maturity : undefined}
       />
       <div className={form.actions}>

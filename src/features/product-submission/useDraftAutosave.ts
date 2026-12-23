@@ -106,6 +106,14 @@ export function useDraftAutosave({
         ? interrupted
         : captureAttempt(form, queue, trigger === "manual");
     if (!attempt) return;
+    // Adsız yeni ürün otomatik kayıtla oluşmaz; elle kayıt eksik alanla da kaydeder (AC-1.1.1-05).
+    if (
+      trigger === "automatic" &&
+      attempt.data.get(DRAFT_VERSION_FIELDS.updatedAt) === "" &&
+      !String(attempt.data.get("name") ?? "").trim()
+    ) {
+      return;
+    }
     if (!navigator.onLine) {
       networkFailed(queue, trigger, attempt);
       return;
@@ -226,7 +234,9 @@ export function useDraftAutosave({
     clearTimer(queue);
     queue.next = null;
     queue.retry = null;
-    queue.paused = unsaved;
+    // Sunucudaki taslağın üzerine elle kayda kadar yazılmaz (AC-1.6.1-05). Henüz sunucuda olmayan
+    // üründe korunacak kayıt yoktur; duraksarsa ilk taslak hiç oluşmaz (T-165).
+    queue.paused = unsaved && product !== undefined;
     queue.result = { product };
     setRetryAvailable(false);
     setDirty(unsaved);

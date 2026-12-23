@@ -195,7 +195,7 @@ Tarayıcı → `POST /products/[id]/images` (XHR + FormData, istek başına tek 
 1. oturum (401) → `requireProductMember` (403) → ürün durumu (409)
 2. istek biçimi (`image-schemas.ts`); kapak varsa / galeri doluysa dosya işlenmeden 409
 3. `image-processing.ts · processImage` (sharp): ≤ 4 MB, sihirli bayt + sharp biçimi aynı, EXIF yönü
-   uygulanır, kapakta seçilen alan (görselin içinde, 16:9, ≥ 1280×720) kırpılır, uzun kenar ≤ 2000 px,
+   uygulanır, kapakta seçilen alan (görselin içinde, 3:1, ≥ 1500×500) kırpılır, uzun kenar ≤ 2000 px,
    aynı biçimde yeniden kodlanır; üst veri (EXIF, konum) yazılmaz (422)
 4. bucket'a yazma: `<product_id>/<uuid>.<uzantı>`, kullanıcının oturumuyla, upsert yok
 5. `product_images` satırı. Eklenemezse yüklenen dosya silinir.
@@ -218,7 +218,7 @@ doğrudan yazılır, `activity_log` yalnızca DB fonksiyonlarından eklenir (ADR
 
 `react-easy-crop` (Tech Lead, 5 Ara). `components/CoverCropSelector.tsx` sarmalayıcıdır: dışarıya yalnızca
 `CropArea` (orijinal, EXIF yönü uygulanmış görselin pikselleri) verir. Tarayıcıda kırpma ve canvas yok;
-kırpmayı sunucu yapar. Yakınlaştırma, alan 1280 px genişliğin altına inmeyecek şekilde sınırlıdır.
+kırpmayı sunucu yapar. Yakınlaştırma, alan 1500 px genişliğin altına inmeyecek şekilde sınırlıdır.
 UI kütüphanesi seçilince yalnızca bu bileşen değişir.
 
 ### Dosya haritası
@@ -233,7 +233,7 @@ UI kütüphanesi seçilince yalnızca bu bileşen değişir.
 | `upload-client.ts`                         | Tarayıcı tarafı XHR, ilerleme, yanıt okuma              |
 | `components/ProductImages.tsx`             | Yükleme alanı, sıralı kuyruk, kural metinleri           |
 | `components/ImageUploadField.tsx`          | İlerleme çubuğu, hata, "Tekrar yükle"                   |
-| `components/CoverCropSelector.tsx`         | 16:9 alan seçimi                                        |
+| `components/CoverCropSelector.tsx`         | 3:1 alan seçimi                                         |
 | `app/(team)/products/[id]/images/route.ts` | İnce route handler                                      |
 
 Yükleme sürerken `ProductEditPanel` "Taslak Kaydet"i kilitler (`ProductForm · saveBlocked`).

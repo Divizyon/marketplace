@@ -20,6 +20,7 @@ import { WarningIcon } from "@/shared/ui/icons";
 import layout from "@/shared/ui/layout.module.css";
 import { Notice } from "@/shared/ui/Notice";
 import { TextField } from "@/shared/ui/TextField";
+import { categoryUnit, groupByUnit, requiresPlatform } from "@/shared/units/units";
 import { checkDraftTarget, saveDraft } from "../actions";
 import { useDraftRecovery } from "../draft_backup";
 import { REVISION_VERSION_FIELDS } from "../revision-schemas";
@@ -40,6 +41,7 @@ import {
   toChecklistFields,
 } from "../submission-checklist";
 import type {
+  CategoryOption,
   DraftVersion,
   ProductDraft,
   ProductDraftField,
@@ -47,7 +49,6 @@ import type {
   ProductFormOptions,
   ProductPeriodView,
   SaveDraftState,
-  SelectOption,
 } from "../types";
 import { isNetworkError, useDraftAutosave } from "../useDraftAutosave";
 import { useUnsavedChangesGuard } from "../useUnsavedChangesGuard";
@@ -106,6 +107,8 @@ type ProductFormProps = {
   /** Taslakta yeni ya da mevcut ürünün id'si; revizyonda yayındaki ürünün id'si. */
   newProductId: string;
   hasLiveEligibleLink?: boolean;
+  /** Kayıtlı geçerli tanıtım videosu (T-157): Yeni Medya ve Animasyon'da "Yayında"yı açar. */
+  hasValidVideo?: boolean;
   /** Salt okunur "Dönem" alanı (T-092); verilmezse alan çizilmez. */
   period?: ProductPeriodView;
 } & (
@@ -167,6 +170,7 @@ export function ProductForm({
   options,
   newProductId,
   hasLiveEligibleLink = false,
+  hasValidVideo = false,
   period,
   initial,
   draft_owner_id,
@@ -234,6 +238,11 @@ export function ProductForm({
   const [description, setDescription] = useState(values?.description ?? "");
   const [preview, setPreview] = useState(false);
   const [platforms, setPlatforms] = useState<string[]>(values?.platforms ?? []);
+  // T-157: seçili kategorinin birimi Yazılım değilse Platform alanı görünmez ve zorunlu değildir;
+  // kayıtlı platformlar gizli alanlarla gider, silinmez. Birimsiz kategori Yazılım sayılır.
+  const [category, setCategory] = useState(values?.category ?? "");
+  const unit = categoryUnit(options.categories, category);
+  const showPlatforms = requiresPlatform(unit);
   const [technologies, setTechnologies] = useState<string[]>(values?.technologies ?? []);
   const [maturity, setMaturity] = useState(values?.maturity ?? "");
   // Kaynak "Partner projesi" ise partner zorunludur (kontrol listesiyle aynı kural); etiket buna göre.
@@ -309,6 +318,7 @@ export function ProductForm({
     setSummary(next.summary ?? "");
     setDescription(next.description ?? "");
     setPlatforms(next.platforms);
+    setCategory(next.category ?? "");
     setTechnologies(next.technologies);
     setMaturity(next.maturity ?? "");
     setSource(next.source ?? "");
@@ -601,41 +611,50 @@ export function ProductForm({
             label="Kategori"
             name="category"
             defaultValue={values?.category ?? ""}
-            options={options.categories}
+            options={categoryChoices(options.categories, values?.category)}
             error={errorFor("category")}
+            groupByUnit
+            onChange={setCategory}
           />
-          {/* T-001 · AC-1.1.1-01/02: Platform çoklu seçim, en az 1 zorunlu. */}
-          <fieldset
-            id="platforms"
-            className={formStyles.field}
-            data-invalid={platformsError ? true : undefined}
-            aria-describedby={platformsError ? "platforms-error" : undefined}
-          >
-            <legend>Platform (en az bir tane seçin)</legend>
-            <div className={formStyles.options}>
-              {options.platforms.map((p) => {
-                const checked = platforms.includes(p.value);
-                return (
-                  <label key={p.value} className={formStyles.check}>
-                    <input
-                      type="checkbox"
-                      name="platforms"
-                      value={p.value}
-                      checked={checked}
-                      onChange={(e) => togglePlatform(p.value, e.target.checked)}
-                    />
-                    {p.label}
-                  </label>
-                );
-              })}
-            </div>
-            {platformsError ? (
-              <p id="platforms-error" className={formStyles.error}>
-                <WarningIcon size={16} />
-                <span>{platformsError}</span>
-              </p>
-            ) : null}
-          </fieldset>
+          {/* T-001 · AC-1.1.1-01/02: Platform çoklu seçim, en az 1 zorunlu (yalnız Yazılım · T-157). */}
+          {showPlatforms
+            ? null
+            : platforms.map((code) => (
+                <input key={code} type="hidden" name="platforms" value={code} />
+              ))}
+          {showPlatforms ? (
+            <fieldset
+              id="platforms"
+              className={formStyles.field}
+              data-invalid={platformsError ? true : undefined}
+              aria-describedby={platformsError ? "platforms-error" : undefined}
+            >
+              <legend>Platform (en az bir tane seçin)</legend>
+              <div className={formStyles.options}>
+                {options.platforms.map((p) => {
+                  const checked = platforms.includes(p.value);
+                  return (
+                    <label key={p.value} className={formStyles.check}>
+                      <input
+                        type="checkbox"
+                        name="platforms"
+                        value={p.value}
+                        checked={checked}
+                        onChange={(e) => togglePlatform(p.value, e.target.checked)}
+                      />
+                      {p.label}
+                    </label>
+                  );
+                })}
+              </div>
+              {platformsError ? (
+                <p id="platforms-error" className={formStyles.error}>
+                  <WarningIcon size={16} />
+                  <span>{platformsError}</span>
+                </p>
+              ) : null}
+            </fieldset>
+          ) : null}
           <SelectField
             label="Kaynak"
             name="source"
@@ -713,6 +732,8 @@ export function ProductForm({
               value={maturity}
               onValueChange={(value) => edit_controlled_field("maturity", value, setMaturity)}
               hasLiveEligibleLink={hasLiveEligibleLink}
+              hasValidVideo={hasValidVideo}
+              unit={unit}
               error={errorFor("maturity")}
             />
           )}
@@ -940,6 +961,37 @@ function periodText(period: ProductPeriodView): { value: string; hint: string } 
 const SPRINT_EMPTY_OPTION = "Sprint seçin";
 const SPRINT_LIST_EMPTY = "Başlamış sprint yok.";
 
+/**
+ * Kategori seçenekleri (T-145): yalnız aktif kategoriler; üründe kayıtlı pasif kategori değerini
+ * korumak için listede kalır (yeni seçimde görünmez).
+ */
+export function categoryChoices(
+  categories: readonly CategoryOption[],
+  current: string | null | undefined,
+): CategoryOption[] {
+  return categories.filter((c) => c.isActive !== false || c.value === current);
+}
+
+function OptionList({ options, grouped }: { options: CategoryOption[]; grouped: boolean }) {
+  const groups = grouped
+    ? groupByUnit(options.map((o) => ({ ...o, unit: o.unit ?? null })))
+    : [{ unit: null, label: null, items: options }];
+  return groups.map((group) => {
+    const items = group.items.map((o) => (
+      <option key={o.value} value={o.value}>
+        {o.label}
+      </option>
+    ));
+    return group.label ? (
+      <optgroup key={group.label} label={group.label}>
+        {items}
+      </optgroup>
+    ) : (
+      items
+    );
+  });
+}
+
 function SelectField({
   label,
   name,
@@ -950,10 +1002,13 @@ function SelectField({
   hint,
   ariaRequired = false,
   onChange,
+  groupByUnit: grouped = false,
 }: {
   label: string;
   name: string;
-  options: SelectOption[];
+  options: CategoryOption[];
+  /** Seçenekler birim başlıklarıyla (`optgroup`) gruplanır (T-145, kategori). */
+  groupByUnit?: boolean;
   error?: string;
   emptyLabel?: string;
   defaultValue?: string;
@@ -981,11 +1036,7 @@ function SelectField({
         onChange={onChange ? (event) => onChange(event.target.value) : undefined}
       >
         <option value="">{emptyLabel}</option>
-        {options.map((o) => (
-          <option key={o.value} value={o.value}>
-            {o.label}
-          </option>
-        ))}
+        <OptionList options={options} grouped={grouped} />
       </select>
       {hint ? (
         <p id={hintId} className={formStyles.help}>

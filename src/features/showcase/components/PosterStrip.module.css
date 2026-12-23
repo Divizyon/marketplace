@@ -77,7 +77,7 @@
 .name {
   overflow: hidden;
   font-family: var(--font-display);
-  font-weight: 800;
+  font-weight: 700;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -85,6 +85,7 @@
   overflow: hidden;
   color: var(--color-text-muted);
   font-size: var(--text-small);
+  font-weight: 500;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -118,7 +119,7 @@
 .preview_art {
   display: block;
   width: 100%;
-  aspect-ratio: 16 / 10;
+  aspect-ratio: var(--cover-aspect);
   object-fit: cover;
 }
 .preview_art.letter {
@@ -147,7 +148,7 @@
   overflow: hidden;
   font-family: var(--font-display);
   font-size: var(--text-h3);
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: -0.02em;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -166,7 +167,7 @@
   background: var(--color-tint);
   color: var(--color-accent-text);
   font-size: var(--text-caption);
-  font-weight: 700;
+  font-weight: 600;
 }
 .preview_summary {
   display: -webkit-box;

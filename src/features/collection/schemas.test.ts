@@ -14,6 +14,7 @@ const VALID = {
   description: "",
   story_markdown: "",
   color_theme: "",
+  area: "",
   kind: "theme",
   sprint_id: "",
   period_id: "",
@@ -25,6 +26,13 @@ function errors_of(values: Partial<typeof VALID>) {
 }
 
 describe("validate_collection (AC-8.1.1-01)", () => {
+  it("alan boş kalabilir; listedeki alan kaydedilir, listede olmayan reddedilir (T-137)", () => {
+    const result = validate_collection({ ...VALID, area: "yeni_medya" });
+    expect(result.ok && result.data.area).toBe("yeni_medya");
+    expect(errors_of({ area: "" })).toEqual({});
+    expect(errors_of({ area: "tasarim" })).toEqual({ area: "Listeden bir alan seç." });
+  });
+
   it("geçerli alanları kırpar; boş açıklama null olur", () => {
     expect(validate_collection({ ...VALID, title: "  Sağlık  ", description: "   " })).toEqual({
       ok: true,
@@ -33,6 +41,7 @@ describe("validate_collection (AC-8.1.1-01)", () => {
         description: null,
         story_markdown: null,
         color_theme: null,
+        area: null,
         kind: "theme",
         sprint_id: null,
         period_id: null,

@@ -44,6 +44,17 @@ describe("ProductCard (shared)", () => {
     expect(screen.queryByTestId("cover-placeholder")).not.toBeInTheDocument();
   });
 
+  it("logo verilirse ikon logodan, verilmezse kapaktan çizilir (T-156)", () => {
+    const cover = "https://ornek.test/kapak.webp";
+    const logo = "https://ornek.test/logo.webp";
+    const { container, rerender } = render(
+      <ProductCard product={{ ...product, coverUrl: cover, iconUrl: logo }} />,
+    );
+    expect(container.querySelector("img")).toHaveAttribute("src", logo);
+    rerender(<ProductCard product={{ ...product, coverUrl: cover, iconUrl: null }} />);
+    expect(container.querySelector("img")).toHaveAttribute("src", cover);
+  });
+
   it("kapak yoksa ya da imzalanamadıysa nötr yer tutucu gösterir", () => {
     const { container } = render(<ProductCard product={{ ...product, coverUrl: null }} />);
 
@@ -117,5 +128,20 @@ describe("ProductCard (shared)", () => {
   it("dönemsiz kartta data-card-period işareti yoktur", () => {
     const { container } = render(<ProductCard product={product} />);
     expect(container.querySelector("[data-card-period]")).toBeNull();
+  });
+
+  it("beğeni sayısını meta satırının sonunda, ekran okuyucuya 'N beğeni' olarak gösterir (T-152)", () => {
+    const { container } = render(<ProductCard product={product} likes={12} />);
+    const likes = container.querySelector("[data-card-likes]");
+    expect(likes).not.toBeNull();
+    expect(likes?.parentElement?.lastElementChild).toBe(likes);
+    expect(screen.getByText("12 beğeni")).toHaveClass("visually_hidden");
+  });
+
+  it("beğeni 0 ya da verilmezse sayı çizilmez (T-152)", () => {
+    const { container, rerender } = render(<ProductCard product={product} likes={0} />);
+    expect(container.querySelector("[data-card-likes]")).toBeNull();
+    rerender(<ProductCard product={product} />);
+    expect(container.querySelector("[data-card-likes]")).toBeNull();
   });
 });

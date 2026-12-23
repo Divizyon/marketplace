@@ -1,6 +1,7 @@
 import type { Result } from "@/shared/result";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
 import { RareText } from "@/shared/ui/RareText";
+import { WheelStrip } from "@/shared/ui/WheelStrip";
 import { buttonClass } from "@/shared/ui/Button";
 import layout from "@/shared/ui/layout.module.css";
 import { SafeLink as Link } from "../safe-navigation";
@@ -41,10 +42,16 @@ type Props = {
    * kart nötr yer tutucu çizer. Verilmezse kartlarda kapak alanı yoktur.
    */
   covers?: ReadonlyMap<string, string | null>;
+  /** İkonlar (T-156): logo varsa logo, yoksa kapak. Verilmezse ikon kapaktan çizilir. */
+  icons?: ReadonlyMap<string, string | null>;
   /** Aramasız, filtresiz ilk sayfa: ilk üç ürün büyük kartla açılır (DESIGN.md · Vitrin kartı). */
   featured?: boolean;
   /** Kategori kodu → görünen ad; satırlar olgunluğa göre küçük bölümlerde, sade (CategoryRows). */
   categoryLabels?: ReadonlyMap<string, string>;
+  /** Ürün kimliğine göre son 30 günün görüntülenmesi (T-140); verilmezse göz ikonu çizilmez. */
+  views?: ReadonlyMap<string, number> | null;
+  /** false: ikonlar geçiş adı taşımaz; vitrinde üstteki raflar aynı ürünlerin adını taşır. */
+  morph?: boolean;
 };
 
 const FEATURED_COUNT = 3;
@@ -55,9 +62,12 @@ export function ProductGridView({
   filtered = false,
   searched = false,
   resetHref = "/",
+  morph = true,
   covers,
+  icons,
   featured = false,
   categoryLabels = new Map(),
+  views,
 }: Props) {
   if (!result.ok) {
     return (
@@ -123,15 +133,27 @@ export function ProductGridView({
   return (
     <div className={styles.root}>
       {tiles.length > 0 ? (
-        <ul className={styles.tiles} aria-label="Öne çıkan ürünler">
+        <WheelStrip className={styles.tiles} aria-label="Öne çıkan ürünler">
           {tiles.map((product, index) => (
             <li key={product.id} style={{ "--i": index } as CSSProperties}>
-              <ProductTile product={product} coverUrl={cover(product.id)} />
+              <ProductTile
+                product={product}
+                coverUrl={cover(product.id)}
+                iconUrl={icons?.get(product.id)}
+                morph={morph}
+              />
             </li>
           ))}
-        </ul>
+        </WheelStrip>
       ) : null}
-      <CategoryRows products={rows} covers={covers} categoryLabels={categoryLabels} />
+      <CategoryRows
+        products={rows}
+        covers={covers}
+        icons={icons}
+        categoryLabels={categoryLabels}
+        views={views}
+        morph={morph}
+      />
       <Pagination page={pages.page} previousHref={pages.previousHref} nextHref={pages.nextHref} />
     </div>
   );

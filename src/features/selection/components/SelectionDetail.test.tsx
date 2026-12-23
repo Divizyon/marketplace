@@ -9,7 +9,6 @@ import type {
   UpdateSelectionState,
 } from "../types";
 import { SELECTION_SHARE_LOAD_FAILED } from "../types";
-import { SAME_TITLE_SAVED_WARNING } from "../warnings";
 import { ARCHIVED_LOCK_MESSAGE, SelectionDetail } from "./SelectionDetail";
 
 const replace = vi.fn();
@@ -93,7 +92,6 @@ function setup(
   items = ITEMS,
   share: SelectionShareLink | null = SHARE,
   skippedCount = 0,
-  sameTitle = false,
 ) {
   render(
     <SelectionDetail
@@ -103,25 +101,10 @@ function setup(
       share={share}
       copyId="00000000-0000-4000-8000-0000000000cc"
       skippedCount={skippedCount}
-      sameTitle={sameTitle}
     />,
   );
   return { user: userEvent.setup() };
 }
-
-describe("SelectionDetail · oluşturma sonrası aynı başlık uyarısı (T-064 · AC-4.1.1-03 · TS-F4.1-005)", () => {
-  it("adres `same_title=1` taşıyorsa uyarı gösterilir; seçki düzenlenebilir kalır", () => {
-    setup({ status: "draft" }, ITEMS, null, 0, true);
-
-    expect(screen.getByText(SAME_TITLE_SAVED_WARNING).closest("[role='status']")).not.toBeNull();
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(SELECTION.title);
-  });
-
-  it("işaret yoksa uyarı gösterilmez", () => {
-    setup({ status: "draft" }, ITEMS, null);
-    expect(screen.queryByText(SAME_TITLE_SAVED_WARNING)).not.toBeInTheDocument();
-  });
-});
 
 const selectedList = () => screen.getByRole("list", { name: "Seçkideki ürünler" });
 

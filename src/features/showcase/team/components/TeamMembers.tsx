@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { MemberAvatar } from "@/shared/participant-profile/MemberPreview";
 import { isHttpsUrl } from "@/shared/product-detail/ProductDetail";
 import { team_initials } from "@/shared/team/initials";
 import layout from "@/shared/ui/layout.module.css";
@@ -20,7 +21,12 @@ export function TeamMembers({ list: { members, hidden_count } }: { list: TeamMem
         <ul className={styles.members}>
           {members.map((member, index) => (
             <li key={member.profile_id ?? index} className={styles.member}>
-              <Avatar name={member.name} url={member.avatar_url} />
+              <MemberAvatar
+                src={member.avatar_url && isHttpsUrl(member.avatar_url) ? member.avatar_url : null}
+                user_id={member.profile_id}
+                initials={team_initials(member.name)}
+                className={styles.avatar}
+              />
               {member.profile_id ? (
                 <Link href={`/profiles/${member.profile_id}`} className={styles.link}>
                   {member.name}
@@ -38,20 +44,5 @@ export function TeamMembers({ list: { members, hidden_count } }: { list: TeamMem
         </p>
       ) : null}
     </section>
-  );
-}
-
-function Avatar({ name, url }: { name: string; url: string | null }) {
-  if (!url || !isHttpsUrl(url)) {
-    return (
-      <span aria-hidden="true" className={styles.avatar}>
-        {team_initials(name)}
-      </span>
-    );
-  }
-  return (
-    // Fotoğraf dış kaynaklıdır; ad yanında yazdığı için süs olarak işaretlenir.
-    // eslint-disable-next-line @next/next/no-img-element
-    <img src={url} alt="" loading="lazy" referrerPolicy="no-referrer" className={styles.avatar} />
   );
 }

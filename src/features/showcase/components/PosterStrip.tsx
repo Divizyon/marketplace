@@ -8,6 +8,7 @@ import { AppIcon } from "@/shared/product-card/AppIcon";
 import { initialOf, toneOf } from "@/shared/ui/CategoryGlyph";
 import tone from "@/shared/ui/tone.module.css";
 import { MATURITY_LABELS, type Maturity } from "@/shared/product-status";
+import { WheelStrip } from "@/shared/ui/WheelStrip";
 import styles from "./PosterStrip.module.css";
 
 export type PosterProduct = {
@@ -19,6 +20,8 @@ export type PosterProduct = {
   maturity: Maturity | null;
   /** Kapak URL'si; `null` kapak yok ya da okunamadı (baş harf çizilir). */
   cover: string | null;
+  /** İkon (T-156): logo; yoksa ikon kapaktan çizilir. */
+  icon?: string | null;
 };
 
 /** İmleç bir posterin üzerinde bu kadar durursa ayrıntı kartı açılır (ürün sahibi isteği). */
@@ -101,11 +104,12 @@ export function PosterStrip({ products }: { products: readonly PosterProduct[] }
 
   return (
     <>
-      <ul className={styles.strip}>
+      <WheelStrip className={styles.strip}>
         {products.map((product, index) => (
           <li key={product.id} style={{ "--i": Math.min(index, 6) } as CSSProperties}>
             <Link
               href={`/showcase/${product.slug}`}
+              prefetch={false}
               className={styles.poster}
               onPointerEnter={(event) => {
                 if (event.pointerType === "mouse") wait(product, event.currentTarget);
@@ -119,7 +123,7 @@ export function PosterStrip({ products }: { products: readonly PosterProduct[] }
             </Link>
           </li>
         ))}
-      </ul>
+      </WheelStrip>
       {preview
         ? createPortal(
             <div
@@ -129,6 +133,7 @@ export function PosterStrip({ products }: { products: readonly PosterProduct[] }
             >
               <Link
                 href={`/showcase/${preview.product.slug}`}
+                prefetch={false}
                 className={styles.preview_link}
                 onClick={() => setPreview(null)}
               >
@@ -137,7 +142,7 @@ export function PosterStrip({ products }: { products: readonly PosterProduct[] }
                   <span className={styles.preview_head}>
                     <AppIcon
                       name={preview.product.name}
-                      coverUrl={preview.product.cover}
+                      coverUrl={preview.product.icon ?? preview.product.cover}
                       size="sm"
                     />
                     <span className={styles.preview_titles}>

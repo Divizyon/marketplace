@@ -4,6 +4,7 @@ import tone from "@/shared/ui/tone.module.css";
 import type { CountedCollection } from "../discovery-queries";
 import { PUBLIC_COLLECTION_PATH } from "../paths";
 import styles from "./CollectionCard.module.css";
+import { CollectionCardCover } from "./CollectionCardCover";
 import theme from "./CollectionTheme.module.css";
 
 /**
@@ -23,7 +24,7 @@ export function CollectionCover({
   if (url) {
     // İmzalı adres kısa ömürlü ve dış kaynaklı: next/image optimizasyonu kullanılmaz.
     // eslint-disable-next-line @next/next/no-img-element
-    return <img src={url} alt="" className={`${classes} ${styles.image}`} />;
+    return <img src={url} alt="" loading="lazy" className={`${classes} ${styles.image}`} />;
   }
   return (
     <div aria-hidden="true" data-tone={toneOf(title)} className={`${classes} ${tone.tone}`}>
@@ -34,7 +35,7 @@ export function CollectionCover({
 
 /**
  * Koleksiyon afişi (AC-8.2.2-02): dikey kart, kapak tüm yüzeyde, başlık ve ürün sayısı altta
- * okunurluk karartısının üstünde. Kartın tamamı bağlantıdır; seçilen renk teması karta uygulanır.
+ * okunurluk geçişinin üstünde; açık kapakta yazı koyu, geçiş beyazdır. Kartın tamamı bağlantıdır; seçilen renk teması karta uygulanır.
  */
 export function CollectionCard({
   collection,
@@ -47,11 +48,19 @@ export function CollectionCard({
   return (
     <Link
       href={PUBLIC_COLLECTION_PATH(collection.slug)}
+      prefetch={false}
       className={
         collection.color_theme ? `${styles.card} ${theme[collection.color_theme]}` : styles.card
       }
     >
-      <CollectionCover title={collection.title} url={collection.cover_url} />
+      {collection.cover_url ? (
+        <CollectionCardCover
+          url={collection.cover_url}
+          className={`${styles.cover} ${styles.image}`}
+        />
+      ) : (
+        <CollectionCover title={collection.title} url={null} />
+      )}
       <span className={styles.shade} aria-hidden />
       <span className={styles.body}>
         <Heading className={styles.title}>{collection.title}</Heading>

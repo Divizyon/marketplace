@@ -293,7 +293,7 @@ export function ProductLinksForm({
       <fieldset className={styles.group}>
         <legend>Tanıtım videosu (isteğe bağlı)</legend>
         <TextField
-          label="YouTube ya da Loom bağlantısı"
+          label="YouTube, Loom ya da Vimeo bağlantısı"
           name={VIDEO_FIELD}
           type="url"
           inputMode="url"
@@ -306,7 +306,10 @@ export function ProductLinksForm({
           }}
           error={fieldErrors[VIDEO_FIELD]}
         />
-        <p className={form.help}>Dosya yüklenmez; en fazla 1 video eklenebilir.</p>
+        <p className={form.help}>
+          Dosya yüklenmez; en fazla 1 video eklenebilir. Yeni Medya ve Animasyon ürünlerinde çalışan
+          bir tanıtım videosu, demo ya da mağaza bağlantısının yerine geçer.
+        </p>
       </fieldset>
 
       {checkError ? <ErrorMessage message={checkError} /> : null}

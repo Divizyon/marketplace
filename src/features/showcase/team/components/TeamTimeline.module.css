@@ -32,6 +32,7 @@
 .timeline strong {
   font-family: var(--font-display);
   font-size: var(--text-h3);
+  font-weight: 700;
   letter-spacing: -0.02em;
   overflow-wrap: anywhere;
 }

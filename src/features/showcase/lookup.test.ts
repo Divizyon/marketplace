@@ -66,7 +66,7 @@ describe("toLookup · video ve destek e-postası (T-028)", () => {
     });
   });
 
-  it.each([null, "", "https://vimeo.com/123456", "javascript:alert(1)"])(
+  it.each([null, "", "https://www.dailymotion.com/video/x7tgad0", "javascript:alert(1)"])(
     "geçersiz video (%s) null döner (AC-3.2.1-04)",
     (video_url) => {
       expect(toLookup(row({ video_url }))).toMatchObject({ videoUrl: null });

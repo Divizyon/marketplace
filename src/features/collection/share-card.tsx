@@ -8,14 +8,16 @@ import {
 
 /**
  * Paylaşım kartı, 1200×630 (T-131 · US-8.2.3). Her istekte yayındaki koleksiyondan üretilir; kapanan
- * koleksiyonda 404 döner. `no-store`: uygulama ve CDN saklamaz (showcase/cover-image-response ile aynı).
+ * koleksiyonda 404 döner. `public, s-maxage=300`: 200 OK yanıtı CDN'de 5 dk saklanır, koleksiyon
+ * kapanınca en fazla 5 dk gecikir. 404 ve 503 yanıtları `no-store` ile döner.
  *
  * `ImageResponse` CSS değişkeni okumaz; renkler DESIGN.md §3 açık tema değerleridir. Koleksiyonun
  * kapağı varsa kartta o, yoksa ya da okunamazsa ilk ürünlerin kapakları gösterilir (AC-8.2.3-01).
  */
 export const SHARE_CARD_SIZE = { width: 1200, height: 630 };
 const COVER_COUNT = 3;
-const NO_STORE = { "Cache-Control": "no-store" };
+const CACHE_PUBLIC = { "Cache-Control": "public, s-maxage=300" } as const;
+const NO_STORE = { "Cache-Control": "no-store" } as const;
 
 export async function share_card_response(slug: string): Promise<Response> {
   const collection = await get_shared_collection(slug);
@@ -94,6 +96,6 @@ export async function share_card_response(slug: string): Promise<Response> {
         <div style={{ display: "flex", fontSize: 30 }}>{`${contents.data.total} ürün`}</div>
       </div>
     </div>,
-    { ...SHARE_CARD_SIZE, headers: NO_STORE },
+    { ...SHARE_CARD_SIZE, headers: CACHE_PUBLIC },
   );
 }

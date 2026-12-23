@@ -13,6 +13,7 @@ import { is_network_error } from "../network";
 import { validateSelection } from "../schemas";
 import {
   INITIAL_CREATE_SELECTION_STATE,
+  SELECTION_DUPLICATE_TITLE,
   SELECTION_LIMITS,
   SELECTION_NETWORK_ERROR,
   SELECTION_SAVE_FAILED,
@@ -21,7 +22,7 @@ import {
   type SelectionFieldErrors,
   type SelectionFormValues,
 } from "../types";
-import { isPastEventDate, PAST_EVENT_DATE_WARNING, SAME_TITLE_WARNING } from "../warnings";
+import { isPastEventDate, PAST_EVENT_DATE_WARNING } from "../warnings";
 import { SelectionCountedField } from "./SelectionCountedField";
 import styles from "./SelectionCreateForm.module.css";
 
@@ -60,10 +61,10 @@ async function createSelectionSafely(
  * - Alanlar kontrollüdür: sunucu hatası dönse de girilenler kaybolmaz (AC-4.1.1-05).
  * - İlk gönderim denemesinden sonra hatalar yazdıkça güncellenir; hatalı alanlar vurgulanır ve ilk
  *   hatalı alana odaklanılır (AC-4.1.1-04). Tarayıcı doğrulaması yerine aynı kural kullanılır (noValidate).
- * - Geçmiş tarih ve aynı başlık yalnızca uyarıdır, gönderimi engellemez (AC-4.1.1-03). Aynı başlık her
- *   tuşta değil, yazmaya ara verince ya da başlık alanından çıkınca sunucuda kontrol edilir; başlık
- *   değişince uyarı kalkar. Kontrol kayıttan önce bitmezse uyarı düzenleme ekranında gösterilir
- *   (createSelection · `?same_title=1`).
+ * - Geçmiş tarih yalnızca uyarıdır, gönderimi engellemez (AC-4.1.1-03). Aynı başlık engellenir (T-170 ·
+ *   AC-4.1.1-03, PO kararı 21 Ara): her tuşta değil, yazmaya ara verince ya da başlık alanından çıkınca
+ *   sunucuda kontrol edilir ve "Bu başlıkta bir seçki zaten var" alanın altında gösterilir; başlık değişince
+ *   hata kalkar. Gönderimde başlık sunucuda yeniden denetlenir (createSelection).
  * - Gönderim sürerken düğme kilitlenir; seçki id'si sayfada bir kez üretilir, tekrar basış aynı id'yi
  *   gönderir (çift kayıt engeli · AC-4.1.1-05). Bağlantı yokken form ekranda kalır (createSelectionSafely).
  */
@@ -81,9 +82,13 @@ export function SelectionCreateForm({ selectionId }: { selectionId: string }) {
 
   const clientErrors = attempted ? fieldErrorsOf(values) : {};
   const serverErrors = editedSinceSubmit ? {} : (state.fieldErrors ?? {});
-  const errors: SelectionFieldErrors = { ...serverErrors, ...clientErrors };
-  const pastDate = isPastEventDate(values.event_date);
   const sameTitle = titleCheck?.same === true && titleCheck.title === values.title;
+  const errors: SelectionFieldErrors = {
+    ...(sameTitle ? { title: SELECTION_DUPLICATE_TITLE } : {}),
+    ...serverErrors,
+    ...clientErrors,
+  };
+  const pastDate = isPastEventDate(values.event_date);
 
   // Aynı başlık için ikinci kez sorulmaz; kontrol hata verirse sonraki denemede yeniden sorulur.
   const requestedTitle = useRef<string | null>(null);
@@ -111,6 +116,7 @@ export function SelectionCreateForm({ selectionId }: { selectionId: string }) {
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     setAttempted(true);
     setEditedSinceSubmit(false);
+    setTitleCheck(null);
     const found = fieldErrorsOf(values);
     const first = FIELD_ORDER.find((field) => found[field]);
     if (first) {
@@ -134,7 +140,6 @@ export function SelectionCreateForm({ selectionId }: { selectionId: string }) {
           required
           error={errors.title}
         />
-        {sameTitle ? <Notice tone="info" role="status" title={SAME_TITLE_WARNING} /> : null}
       </div>
       <SelectionCountedField
         label="Kısa açıklama"

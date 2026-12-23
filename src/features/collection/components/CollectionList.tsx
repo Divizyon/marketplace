@@ -19,17 +19,21 @@ type Props = {
   items: readonly CollectionListItem[];
   /** Durum ya da tür seçili mi (boş sonuç mesajını belirler). */
   filtered: boolean;
+  /** Adresteki arama metni; sonuç yoksa mesajda gösterilir. */
+  q?: string;
 };
 
 const format_count = (count: number | null) => count?.toLocaleString("tr-TR") ?? "—";
 
 /** Koleksiyon yönetim listesi (AC-8.1.4-04). Sıra sunucudan gelir: son işlem gören önce. */
-export function CollectionList({ items, filtered }: Props) {
+export function CollectionList({ items, filtered, q }: Props) {
   if (items.length === 0) {
     return filtered ? (
       <div className={ui.row} role="status">
         <p className={ui.muted}>
-          Bu filtrelere uyan koleksiyon yok. Filtreleri temizleyip tekrar dene.
+          {q
+            ? `“${q}” için sonuç bulunamadı.`
+            : "Bu filtrelere uyan koleksiyon yok. Filtreleri temizleyip tekrar dene."}
         </p>
         <Link href={COLLECTIONS_PATH} className={buttonClass({ variant: "text" })}>
           Filtreleri temizle

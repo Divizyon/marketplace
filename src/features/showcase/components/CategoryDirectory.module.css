@@ -1,4 +1,4 @@
-/* Kategoriler: App Store kategori kartları gibi; görsel önde, altta yalnız ad (DESIGN.md · Kategoriler). */
+/* Kategoriler: dış kartın içinde yazısız kare görsel, altında ad ve ürün sayısı (DESIGN.md · Kategoriler). */
 .list {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -19,15 +19,17 @@
   }
 }
 
+/* İç köşe = dış köşe (20) - pay (8) = 12: iki çerçeve eş merkezli durur. */
 .tile {
   position: relative;
-  display: block;
-  aspect-ratio: 16 / 10;
-  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: var(--space-2);
   border-radius: var(--radius);
-  background: var(--color-fill);
+  background: var(--color-card);
   box-shadow: var(--shadow-card);
-  color: #fff;
+  color: var(--color-text);
   text-decoration: none;
   isolation: isolate;
   transition: transform var(--duration-fast) var(--ease);
@@ -39,6 +41,16 @@
   outline-offset: 3px;
 }
 
+.frame {
+  position: relative;
+  display: block;
+  flex: none;
+  aspect-ratio: 1 / 1;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  isolation: isolate;
+  background: var(--color-fill);
+}
 .art {
   position: absolute;
   inset: 0;
@@ -73,26 +85,31 @@ span.art {
   }
 }
 
-/* Ad okunaklı kalsın diye yalnız alt kenarda yumuşak gölge. */
-.shade {
-  position: absolute;
-  inset: 45% 0 0;
-  background: linear-gradient(to top, rgb(0 0 0 / 0.55), transparent);
+/* Uzun ad iki satıra iner; aynı sıradaki kartlar eş boydadır, yazı kalan alanda ortalanır. */
+.label {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-3) var(--space-2) var(--space-2);
+  text-align: center;
 }
-
 .name {
-  position: absolute;
-  right: var(--space-4);
-  bottom: var(--space-3);
-  left: var(--space-4);
-  overflow: hidden;
   font-family: var(--font-display);
   font-size: var(--text-h3);
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: -0.02em;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  text-shadow: 0 1px 12px rgb(0 0 0 / 0.35);
+  line-height: 1.25;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.count {
+  color: var(--color-text-muted);
+  font-size: var(--text-small);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
 }
 
 .empty {
@@ -100,9 +117,6 @@ span.art {
 }
 
 .skeleton {
-  aspect-ratio: 16 / 10;
-  border-radius: var(--radius);
-  background: var(--color-fill);
   animation: pulse 1.6s ease-in-out infinite;
 }
 @keyframes pulse {
@@ -122,8 +136,6 @@ span.art {
     gap: var(--space-3);
   }
   .name {
-    right: var(--space-3);
-    left: var(--space-3);
     font-size: var(--text-body);
   }
   span.art {

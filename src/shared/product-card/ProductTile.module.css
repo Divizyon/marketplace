@@ -12,13 +12,29 @@
     transform var(--duration-base) var(--ease),
     box-shadow var(--duration-base) var(--ease);
 }
+/* Hover ve klavye odağı aynı görünür (T-182); azaltılmış harekette büyüme yok, gölge kalır. */
 @media (hover: hover) and (pointer: fine) {
   .tile:hover {
     box-shadow: var(--shadow-lift);
-    transform: translateY(-2px);
+  }
+}
+.tile:focus-visible {
+  box-shadow: var(--shadow-lift);
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .tile:hover {
+    transform: scale(1.03);
   }
   .tile:hover .media {
-    transform: scale(1.04);
+    transform: scale(1.08);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tile:focus-visible {
+    transform: scale(1.03);
+  }
+  .tile:focus-visible .media {
+    transform: scale(1.08);
   }
 }
 .tile:active {
@@ -31,7 +47,7 @@
 
 .frame {
   display: block;
-  aspect-ratio: 16 / 10;
+  aspect-ratio: var(--cover-aspect);
   overflow: hidden;
   background: var(--color-fill);
 }
@@ -61,18 +77,33 @@ img.media[data-loaded="true"] {
   line-height: 1;
 }
 
+/* İkon kapağın alt kenarına biner; kart renginde çerçeve onu kapaktan ayırır. */
+.icon {
+  position: relative;
+  align-self: flex-start;
+  margin: -36px 0 0 calc(var(--space-5) - 4px);
+  padding: 4px;
+  border-radius: 25%;
+  background: var(--color-card);
+}
+
 .text {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
-  padding: var(--space-4) var(--space-5) 0;
+  padding: var(--space-2) var(--space-5) 0;
   min-width: 0;
+}
+
+/* Logosuz ürün: ikon yok, yazı kapaktan ayrılsın. */
+.frame + .text {
+  padding-top: var(--space-5);
 }
 
 .category {
   color: var(--color-accent-text);
   font-size: var(--text-caption);
-  font-weight: 800;
+  font-weight: 600;
 }
 
 .name {
@@ -81,8 +112,8 @@ img.media[data-loaded="true"] {
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   font-family: var(--font-display);
-  font-size: 22px;
-  font-weight: 800;
+  font-size: var(--text-h3);
+  font-weight: 700;
   line-height: 1.12;
   letter-spacing: -0.02em;
   overflow-wrap: anywhere;
@@ -106,18 +137,18 @@ img.media[data-loaded="true"] {
   padding: var(--space-4) var(--space-5) var(--space-5);
 }
 
-.footer_text {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  color: var(--color-text-muted);
+.maturity {
+  flex: none;
+  padding: 1px var(--space-2);
+  border-radius: var(--radius-full);
+  background: var(--color-tint);
+  color: var(--color-accent-text);
   font-size: var(--text-caption);
   font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .get {
+  margin-left: auto;
   display: inline-grid;
   place-items: center;
   min-width: 64px;
@@ -127,5 +158,5 @@ img.media[data-loaded="true"] {
   background: var(--color-accent);
   color: var(--color-on-primary);
   font-size: var(--text-small);
-  font-weight: 800;
+  font-weight: 600;
 }

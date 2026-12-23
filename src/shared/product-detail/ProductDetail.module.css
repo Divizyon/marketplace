@@ -5,6 +5,24 @@
   min-width: 0;
 }
 
+/* ---------- Kapak (T-147; ekip sayfası kapağıyla aynı kalıp, DESIGN.md'de tanımlı değil) ---------- */
+.cover {
+  display: block;
+  width: 100%;
+  aspect-ratio: var(--cover-aspect);
+  object-fit: cover;
+  margin-bottom: var(--space-8);
+  background: var(--color-fill);
+  border-radius: var(--radius-lg);
+  animation: fade 640ms var(--ease) both;
+}
+
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+
 /* ---------- Baş ---------- */
 .hero {
   display: grid;
@@ -60,6 +78,7 @@
 .period {
   color: var(--color-text-muted);
   font-size: var(--text-small);
+  font-weight: 500;
 }
 
 .actions {
@@ -99,6 +118,7 @@
   overflow: hidden;
   color: var(--color-text-muted);
   font-size: var(--text-caption);
+  font-weight: 500;
   text-align: center;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -109,9 +129,9 @@
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: minmax(120px, 1fr);
-  margin: 0 0 var(--space-4);
-  padding: var(--space-4) 0;
-  border-top: 1px solid var(--color-hairline);
+  /* Üstteki bölümün alt çizgisi şeridin üst çizgisidir. */
+  margin: 0;
+  padding: var(--space-6) 0;
   border-bottom: 1px solid var(--color-hairline);
   list-style: none;
   overflow-x: auto;
@@ -151,15 +171,15 @@
 .fact_label {
   color: var(--color-text-muted);
   font-size: var(--text-caption);
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .fact_value {
   max-width: 100%;
   overflow: hidden;
   font-family: var(--font-display);
-  font-size: 22px;
-  font-weight: 800;
+  font-size: var(--text-h3);
+  font-weight: 700;
   letter-spacing: -0.02em;
   line-height: 1.15;
   text-overflow: ellipsis;
@@ -171,7 +191,7 @@
   width: 28px;
   height: 28px;
   border-radius: 8px;
-  font-size: 15px;
+  font-size: var(--text-body);
 }
 
 .fact_sub {
@@ -179,6 +199,7 @@
   overflow: hidden;
   color: var(--color-text-muted);
   font-size: var(--text-caption);
+  font-weight: 500;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -223,6 +244,17 @@
 }
 
 /* ---------- Ekip ---------- */
+/* Başın hemen altındaki ilk bölüm: başla arasına kıl çizgisi. */
+.team_section {
+  border-top: 1px solid var(--color-hairline);
+}
+
+.team_name {
+  font-family: var(--font-display);
+  font-size: var(--text-h3);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
 .members {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
@@ -254,7 +286,7 @@
   color: var(--color-text);
   font-family: var(--font-display);
   font-size: var(--text-small);
-  font-weight: 800;
+  font-weight: 700;
 }
 
 .member_text {
@@ -264,7 +296,7 @@
 }
 
 .member_name {
-  font-weight: 700;
+  font-weight: 600;
   overflow-wrap: anywhere;
 }
 
@@ -311,6 +343,7 @@
 .member_role {
   color: var(--color-text-muted);
   font-size: var(--text-caption);
+  font-weight: 500;
 }
 
 /* ---------- Bilgi ızgarası ---------- */
@@ -332,7 +365,7 @@
 .row dt {
   color: var(--color-text-muted);
   font-size: var(--text-caption);
-  font-weight: 700;
+  font-weight: 600;
 }
 .row dd {
   margin: 0;
@@ -385,15 +418,13 @@
 }
 
 @media (max-width: 680px) {
+  .cover {
+    margin-bottom: var(--space-6);
+    border-radius: var(--radius);
+  }
   .hero {
     gap: var(--space-4);
     padding-bottom: var(--space-6);
-  }
-  .name {
-    font-size: 26px;
-  }
-  .summary {
-    font-size: var(--text-body);
   }
   .actions {
     grid-column: 1 / -1;
@@ -410,8 +441,8 @@
     width: 100%;
   }
   .facts {
-    margin: 0 calc(-1 * var(--page-x)) var(--space-2);
-    padding: var(--space-3) var(--page-x);
+    margin: 0 calc(-1 * var(--page-x));
+    padding: var(--space-4) var(--page-x);
     grid-auto-columns: minmax(108px, max-content);
   }
   .section {

@@ -69,7 +69,7 @@ beforeEach(() => {
 describe("ProductImages", () => {
   it("kuralları yükleme alanında yazar (AC-1.2.1-01/02/03)", () => {
     setup();
-    expect(screen.getByText(/en az 1280×720 piksel/)).toBeInTheDocument();
+    expect(screen.getByText(/en az 1500×500 piksel/)).toBeInTheDocument();
     expect(screen.getByText(/en fazla 4 MB/)).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: /en az 2, en fazla 8/ })).toBeInTheDocument();
   });
@@ -205,7 +205,7 @@ describe("ProductImages", () => {
     expect(screen.queryByLabelText("Galeri görseli ekle")).toBeNull();
   });
 
-  it("kapak seçilince 16:9 kırpma alanı açılır; alan seçilmeden yüklenmez", async () => {
+  it("kapak seçilince 3:1 kırpma alanı açılır; alan seçilmeden yüklenmez", async () => {
     setup();
     await userEvent.upload(screen.getByLabelText("Kapak görseli seç"), png("kapak.png"));
     expect(screen.getByTestId("cover-cropper")).toBeInTheDocument();
@@ -218,6 +218,15 @@ describe("ProductImages", () => {
     setup([{ id: "c", kind: "cover", position: 0, url: "https://imza.test/c" }]);
     expect(screen.getByRole("img", { name: "Kapak görseli" })).toBeInTheDocument();
     expect(screen.queryByLabelText("Kapak görseli seç")).toBeNull();
+  });
+
+  it("kapak önizlemesi kapak oranında çizilir, galeri önizlemesi değil", () => {
+    setup([
+      { id: "c", kind: "cover", position: 0, url: "https://imza.test/c" },
+      { id: "g1", kind: "gallery", position: 1, url: "https://imza.test/g1" },
+    ]);
+    expect(screen.getByRole("img", { name: "Kapak görseli" }).className).toMatch(/cover/);
+    expect(screen.getByRole("img", { name: "Galeri görseli 1" }).className).not.toMatch(/cover/);
   });
 });
 
@@ -494,5 +503,28 @@ describe("ProductImages · yarıda kalan yükleme (AC-1.6.1-06)", () => {
 
     setup();
     expect(await warning("yarim.png")).toBeInTheDocument();
+  });
+});
+
+describe("ProductImages · logo (T-156)", () => {
+  it("logo isteğe bağlıdır: seçilince kare kırpma alanı açılır, alan seçilmeden yüklenmez", async () => {
+    setup([
+      { id: "c", kind: "cover", position: 0, url: "https://imza.test/c" },
+      galleryImage(1),
+      galleryImage(2),
+    ]);
+    expect(screen.queryByRole("status")).toBeNull();
+    await userEvent.upload(screen.getByLabelText("Logo seç"), png("logo.png"));
+    expect(screen.getByTestId("logo-cropper")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Logoyu yükle" })).toBeDisabled();
+  });
+
+  it("logo varsa yenisini seçtirmez, tek tıkla silinir", async () => {
+    setup([{ id: "l", kind: "logo", position: 0, url: "https://imza.test/l" }]);
+    expect(screen.getByRole("img", { name: "Logo" }).className).toMatch(/logo/);
+    expect(screen.queryByLabelText("Logo seç")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Logoyu sil" }));
+    expect(deleteImage).toHaveBeenCalledWith(ID, "l");
+    expect(screen.getByLabelText("Logo seç")).toBeInTheDocument();
   });
 });

@@ -1,13 +1,38 @@
+import { Eye, MessageCircle, ThumbsUp } from "lucide-react";
 import Link from "next/link";
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { AppIcon } from "@/shared/product-card/AppIcon";
 import { formatDate } from "@/shared/format";
 import type { CatalogProduct, ChartKey } from "../catalog";
 import styles from "./TopChart.module.css";
 
 /** Satırın ikinci bilgisi: listenin neye göre sıralandığı. */
-function detail(product: CatalogProduct, chart: ChartKey) {
-  if (chart === "bakilan") return `Son 30 günde ${product.views30d} görüntülenme`;
+function detail(product: CatalogProduct, chart: ChartKey, compact_views: boolean): ReactNode {
+  if (chart === "bakilan" && compact_views) {
+    return (
+      <>
+        <Eye size={12} strokeWidth={2.4} className={styles.detail_icon} aria-hidden />
+        {product.views30d.toLocaleString("tr-TR")} ziyaret
+      </>
+    );
+  }
+  if (chart === "begenilen") {
+    return (
+      <>
+        <ThumbsUp size={12} strokeWidth={2.4} className={styles.detail_icon} aria-hidden />
+        {product.likes} beğeni
+      </>
+    );
+  }
+  if (chart === "yorumlanan") {
+    return (
+      <>
+        <MessageCircle size={12} strokeWidth={2.4} className={styles.detail_icon} aria-hidden />
+        {product.comments} yorum
+      </>
+    );
+  }
+  if (chart === "bakilan") return `Son 30 günde ${product.views30d} ziyaret`;
   if (chart === "secilen") return `${product.collectionCount} koleksiyonda`;
   const date = chart === "guncel" ? product.updatedAt : product.publishedAt;
   if (!date) return null;
@@ -17,22 +42,34 @@ function detail(product: CatalogProduct, chart: ChartKey) {
 /**
  * Top liste (DESIGN.md · Top listeler): numaralı sıra, ikon, ad, kategori ve "İncele". Masaüstünde
  * sıra iki sütunda yukarıdan aşağı akar. Satırın tamamı ürün sayfasına gider; ikon ürün
- * sayfasındaki ikona dönüşür.
+ * sayfasındaki ikona dönüşür; `morphIds` verilirse yalnız o ürünlerin ikonu geçiş adı taşır.
  */
 export function TopChart({
   products,
   chart,
   covers,
+  morphIds,
+  offset = 0,
 }: {
   products: readonly CatalogProduct[];
   chart: ChartKey;
   covers: ReadonlyMap<string, string | null>;
+  morphIds?: ReadonlySet<string>;
+  /** Vitrin podyumu ilk ürünleri aldıysa sıra numarası bu kadar ileriden başlar. */
+  offset?: number;
 }) {
   const half = Math.ceil(products.length / 2);
   return (
-    <ol role="list" className={styles.list} style={{ "--rows": half } as CSSProperties}>
+    <ol
+      start={offset + 1}
+      data-viewed-list={chart === "bakilan" && offset > 0 ? "" : undefined}
+      role="list"
+      className={styles.list}
+      style={{ "--rows": half } as CSSProperties}
+    >
       {products.map((product, index) => {
-        const info = detail(product, chart);
+        const place = index + offset + 1;
+        const info = detail(product, chart, offset > 0);
         return (
           <li
             key={product.id}
@@ -41,16 +78,20 @@ export function TopChart({
           >
             <Link
               href={`/showcase/${product.slug}`}
+              prefetch={false}
               className={styles.row}
-              aria-label={`${index + 1}. ${product.name} ürününü incele`}
+              aria-label={`${place}. ${product.name} ürününü incele`}
             >
-              <span className={styles.rank} data-top={index < 3 ? "" : undefined} aria-hidden>
-                {index + 1}
+              <span className={styles.rank} data-top={place <= 3 ? "" : undefined} aria-hidden>
+                {place}
               </span>
               <AppIcon
+                className={styles.icon}
                 name={product.name}
                 coverUrl={covers.has(product.id) ? covers.get(product.id) : undefined}
-                transitionName={`icon-${product.slug}`}
+                transitionName={
+                  !morphIds || morphIds.has(product.id) ? `icon-${product.slug}` : undefined
+                }
               />
               <span className={styles.text}>
                 <span className={styles.name}>{product.name}</span>

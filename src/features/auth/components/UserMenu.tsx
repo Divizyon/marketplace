@@ -1,18 +1,51 @@
+import { LogIn } from "lucide-react";
 import Link from "next/link";
 import { connection } from "next/server";
+import type { ReactNode } from "react";
 import { canViewProgramPanel } from "@/lib/auth/permissions";
 import { getSessionUser } from "@/lib/auth/session";
+import { participantProfilePath } from "@/shared/participant-profile/paths";
 import { buttonClass } from "@/shared/ui/Button";
 import { ThemeCycle } from "@/shared/ui/ThemeSwitcher";
+import { getAccount } from "../queries";
 import { AccountLinks, ProfileMenu } from "./ProfileMenu";
 import styles from "./ProfileMenu.module.css";
 
+/** Üst çubuğun sağındaki "Giriş yap" (ziyaretçi). */
+function GuestLoginLink() {
+  return (
+    <Link
+      href="/login"
+      aria-label="Giriş yap"
+      className={buttonClass({ variant: "primary", className: styles.guest_link })}
+    >
+      <LogIn size={18} strokeWidth={2} aria-hidden />
+      <span>Giriş yap</span>
+    </Link>
+  );
+}
+
 /**
- * Hesap bölümü: oturum yoksa "Giriş yap", varsa hesap menüsü. `variant="sidebar"` kenar çubuğunun
- * altındaki açılır menüdür; `variant="sheet"` mobil "Hesap" sayfasının içeriğidir.
+ * Hesap bölümü: oturum yoksa "Giriş yap", varsa hesap menüsü. `variant="topbar"` masaüstü üst
+ * çubuğunun sağındaki açılır menüdür; `variant="sheet"` mobil "Hesap" sayfasının içeriğidir.
  * Oturum okuduğu için <Suspense> içinde kullanılır.
  */
-export async function UserMenu({ variant = "sidebar" }: { variant?: "sidebar" | "sheet" }) {
+export async function UserMenu({
+  variant = "topbar",
+  hasPublicProfile,
+  productsTag,
+  reviewTag,
+}: {
+  variant?: "topbar" | "sheet";
+  /**
+   * Profil sayfası açık mı (T-150). Koşul `participant-profile`'dadır; feature'lar birbirinden
+   * import etmediği için app katmanı verir.
+   */
+  hasPublicProfile: (user_id: string) => Promise<boolean>;
+  /** Mobil sayfada "Ürünlerim" ve "İnceleme paneli" satırlarının etiketi; app katmanı verir (T-198). */
+  productsTag?: ReactNode;
+  reviewTag?: ReactNode;
+}) {
   // Oturum belirteci süresi Date.now() ile kontrol edilir; istek zamanına ertele (ön üretimi bloklamasın).
   await connection();
   const user = await getSessionUser();
@@ -32,24 +65,33 @@ export async function UserMenu({ variant = "sidebar" }: { variant?: "sidebar" | 
         </div>
       </div>
     ) : (
-      <div className={styles.guest}>
-        <Link
-          href="/login"
-          className={buttonClass({ variant: "secondary", full: true, className: styles.guest_link })}
-        >
-          Giriş yap
-        </Link>
-      </div>
+      <GuestLoginLink />
     );
   }
 
-  const showProgramPanel = await canViewProgramPanel();
-  const email = user.email ?? "";
+  const [showProgramPanel, { name, photo_url }, profileOpen] = await Promise.all([
+    canViewProgramPanel(),
+    getAccount(user.id),
+    hasPublicProfile(user.id),
+  ]);
+  const account = {
+    email: user.email ?? "",
+    name,
+    user_id: user.id,
+    photo_url,
+    showProgramPanel,
+    // Program Ekibi'nin kendi profil sayfası vardır; vitrinde ürünü olması gerekmez.
+    profileHref: showProgramPanel
+      ? "/profile/program"
+      : profileOpen
+        ? participantProfilePath(user.id)
+        : null,
+  };
   return variant === "sheet" ? (
     <div className={styles.sheet}>
-      <AccountLinks email={email} showProgramPanel={showProgramPanel} />
+      <AccountLinks {...account} productsTag={productsTag} reviewTag={reviewTag} />
     </div>
   ) : (
-    <ProfileMenu email={email} showProgramPanel={showProgramPanel} />
+    <ProfileMenu {...account} />
   );
 }

@@ -1,38 +1,53 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import {
-  CHARTS,
   type ChartKey,
   chartCovers,
   isChartKey,
-  loadCatalog,
+  loadUnitCatalog,
   rankChart,
+  topCategoryCode,
 } from "@/features/showcase/catalog";
+import { withLogoIcons } from "@/features/showcase/queries";
 import page from "@/features/showcase/components/CatalogPage.module.css";
 import { TopChartSkeleton } from "@/features/showcase/components/TopChart";
-import { CHART_LEADS, TopChartView } from "@/features/showcase/components/TopChartView";
+import { CHART_LEADS, TopChartView, topTitle } from "@/features/showcase/components/TopChartView";
+import { UnitBar } from "@/features/showcase/components/UnitBar";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
+import { chartHref } from "@/features/showcase/top-chart-href";
+import { readUnit } from "@/shared/units/server";
 
 export const metadata: Metadata = {
-  title: "Top listeler",
-  description: "021 x Divizyon vitrinindeki yeni, gözde ve güncel ürünler.",
+  title: "Trendler",
+  description: "Divizyon vitrininde en çok ziyaret edilen ve en çok beğenilen ürünler.",
 };
 
-type SearchParams = Promise<{ chart?: string | string[]; category?: string | string[] }>;
+type SearchParams = Promise<{
+  chart?: string | string[];
+  category?: string | string[];
+  birim?: string | string[];
+}>;
 
 const one = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
 
 async function readChoice(searchParams: SearchParams) {
   const params = await searchParams;
   const raw = one(params.chart);
-  const chart: ChartKey = isChartKey(raw) ? raw : "yeni";
-  return { chart, category: one(params.category) || undefined };
+  // Eski "Koleksiyonların gözdesi" adresi, En çok beğenilenler sayfasındaki bölüme gider (T-168).
+  if (raw === "secilen") {
+    const href = chartHref(raw, one(params.category) || undefined);
+    const unit = one(params.birim);
+    redirect(unit ? href.replace("#", `&birim=${encodeURIComponent(unit)}#`) : href);
+  }
+  const chart: ChartKey = isChartKey(raw) ? raw : "bakilan";
+  return { chart, category: one(params.category) || undefined, unit: params.birim };
 }
 
 /**
- * Top listeler (DESIGN.md · Top listeler): Yeni çıkanlar, Koleksiyonların gözdesi, Son
- * güncellenenler; başlık seçili listenin adıdır. Liste seçimi masaüstünde kenar çubuğundadır,
- * mobilde sayfadaki segmenttedir. İsteğe bağlı kategori süzgeci. Seçim adreste durur (paylaşılabilir). Oturumsuz.
+ * Trendler (DESIGN.md · Top listeler): En çok ziyaret edilenler, Haftanın yükselenleri, En çok beğenilenler ve En çok yorum alanlar sekmeleri.
+ * Vitrin raflarının gittiği Yeni çıkanlar ve Son güncellenenler sekmesizdir, başlık liste adıdır.
+ * Seçili birime göre süzülür (T-145). İsteğe bağlı kategori süzgeci. Seçim adreste durur (paylaşılabilir). Oturumsuz.
  * Adres okuyan parçalar kendi <Suspense> sınırındadır (cacheComponents).
  */
 export default function TopPage({ searchParams }: { searchParams: SearchParams }) {
@@ -42,12 +57,15 @@ export default function TopPage({ searchParams }: { searchParams: SearchParams }
         <Suspense
           fallback={
             <>
-              <h1>{CHARTS.yeni}</h1>
-              <p className={page.lead}>{CHART_LEADS.yeni}</p>
+              <h1>{topTitle("bakilan")}</h1>
+              <p className={page.lead}>{CHART_LEADS.bakilan}</p>
             </>
           }
         >
           <Lead searchParams={searchParams} />
+        </Suspense>
+        <Suspense fallback={null}>
+          <UnitBar />
         </Suspense>
       </header>
       <Suspense fallback={<TopChartSkeleton />}>
@@ -61,16 +79,32 @@ async function Lead({ searchParams }: { searchParams: SearchParams }) {
   const { chart } = await readChoice(searchParams);
   return (
     <>
-      <h1>{CHARTS[chart]}</h1>
+      <h1>{topTitle(chart)}</h1>
       <p className={page.lead}>{CHART_LEADS[chart]}</p>
     </>
   );
 }
 
 async function Content({ searchParams }: { searchParams: SearchParams }) {
-  const { chart, category } = await readChoice(searchParams);
-  const catalog = await loadCatalog();
+  const choice = await readChoice(searchParams);
+  const { chart } = choice;
+  // Seçili birimin ürünleri (T-145); kategori kodu, eski adres biçimi (ad) koda çevrilir.
+  const catalog = await loadUnitCatalog(await readUnit(choice.unit));
   if (!catalog.ok) return <ErrorMessage message={catalog.error} />;
-  const covers = await chartCovers(rankChart(catalog.data.products, chart, category));
-  return <TopChartView catalog={catalog.data} chart={chart} category={category} covers={covers} />;
+  const category = topCategoryCode(catalog.data, choice.category);
+  const ranked = rankChart(catalog.data.products, chart, category);
+  // En çok beğenilenler, altındaki Koleksiyonların gözdesi bölümünün kapaklarını da ister (T-168).
+  const favorites =
+    chart === "begenilen" ? rankChart(catalog.data.products, "secilen", category) : [];
+  const covers = await chartCovers([...ranked, ...favorites]);
+  const icons = await withLogoIcons(covers);
+  return (
+    <TopChartView
+      catalog={catalog.data}
+      chart={chart}
+      category={category}
+      covers={covers}
+      icons={icons}
+    />
+  );
 }

@@ -7,6 +7,13 @@
   display: grid;
   grid-template-columns: var(--sidebar-w) minmax(0, 1fr);
   min-height: 100dvh;
+  transition: grid-template-columns var(--duration-base) var(--ease);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shell {
+    transition: none;
+  }
 }
 
 .column {
@@ -21,7 +28,7 @@
   max-width: var(--page-max);
   margin: 0 auto;
   /* Alt bilgi kalktı; sayfa sonu nefes payı burada. */
-  padding: var(--space-10) var(--page-x) var(--space-16);
+  padding: var(--space-6) var(--page-x) var(--space-16);
 }
 
 @media (max-width: 680px) {

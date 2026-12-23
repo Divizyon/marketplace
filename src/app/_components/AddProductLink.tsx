@@ -1,22 +1,25 @@
 import { Plus } from "lucide-react";
 import Link from "next/link";
-import { connection } from "next/server";
-import { getSessionUser } from "@/lib/auth/session";
 import { buttonClass } from "@/shared/ui/Button";
+import styles from "./AppSidebar.module.css";
+import { is_program_viewer, isSignedIn } from "./session";
 
 /**
- * Kenar çubuğundaki "Ürün ekle": yalnız giriş yapmış kişiye görünür (ziyaretçi Atölye'ye
- * giremez). Oturum okuduğu için <Suspense> içinde kullanılır; beklerken hiçbir şey çizilmez.
+ * Kenar çubuğunun altındaki "Ürün ekle" (yalnız katılımcı). Ziyaretçiye ve ürün eklemeyen Program
+ * Ekibi'ne hiçbir şey çizilmez. Çubuk daraltılınca yalnız artı ikonu kalır (CSS).
+ * Oturum okuduğu için <Suspense> içinde kullanılır; beklerken hiçbir şey çizilmez.
  */
 export async function AddProductLink() {
-  // Oturum belirteci süresi Date.now() ile kontrol edilir; istek zamanına ertele (ön üretimi bloklamasın).
-  await connection();
-  const user = await getSessionUser();
-  if (!user) return null;
+  if (!(await isSignedIn()) || (await is_program_viewer())) return null;
   return (
-    <Link href="/products/new" className={buttonClass({ variant: "primary", full: true })}>
+    <Link
+      href="/products/new"
+      aria-label="Ürün ekle"
+      title="Ürün ekle"
+      className={buttonClass({ variant: "primary", className: styles.add_product })}
+    >
       <Plus size={18} strokeWidth={2.5} aria-hidden />
-      Ürün ekle
+      <span>Ürün ekle</span>
     </Link>
   );
 }

@@ -1,15 +1,11 @@
-/* Profil sekmeleri (T-112): segment kontrolü (DESIGN.md · Segment kontrolü); seçenekler bağlantı
+/* Profil sekmeleri (T-112): ayrı haplar (DESIGN.md · Sayfa şablonları · Profil); seçenekler bağlantı
    olduğu için seçili durum `aria-current="page"`. Seçili zemin motion `layoutId` ile kayar. */
 .tabs {
   display: flex;
-  gap: 2px;
-  width: fit-content;
-  max-width: 100%;
+  gap: var(--space-2);
   margin: 0;
-  padding: 4px;
+  padding: 0;
   list-style: none;
-  background: var(--color-fill);
-  border-radius: var(--radius-full);
 }
 
 .item {
@@ -19,13 +15,15 @@
 .tab {
   position: relative;
   display: inline-flex;
+  flex: 1;
   align-items: center;
-  min-height: 40px;
+  justify-content: center;
+  min-height: 44px;
   padding: 0 var(--space-5);
   border-radius: var(--radius-full);
-  color: var(--color-text-muted);
-  font-size: var(--text-small);
-  font-weight: 700;
+  box-shadow: inset 0 0 0 1px var(--color-border);
+  color: var(--color-text);
+  font-weight: 600;
   text-decoration: none;
   white-space: nowrap;
   transition:
@@ -33,28 +31,25 @@
     transform var(--duration-fast) var(--ease);
 }
 .tab:focus-visible {
-  outline-offset: -2px;
+  outline-offset: 2px;
 }
 .tab:active {
   transform: scale(0.97);
 }
 @media (hover: hover) and (pointer: fine) {
-  .tab:hover {
-    color: var(--color-text);
+  .tab:not([aria-current="page"]):hover {
+    background: var(--color-fill);
   }
 }
 .tab[aria-current="page"] {
-  color: var(--color-text);
+  color: var(--color-bg);
 }
 
 .indicator {
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  background: var(--color-card);
-  box-shadow:
-    0 1px 3px rgb(0 0 0 / 0.12),
-    inset 0 0 0 1px var(--color-hairline);
+  background: var(--color-text);
 }
 
 .label {
@@ -62,7 +57,11 @@
 }
 
 @media (max-width: 680px) {
+  .item {
+    flex: 1 1 auto;
+  }
   .tab {
-    min-height: 44px;
+    padding: 0 var(--space-2);
+    font-size: var(--text-small);
   }
 }

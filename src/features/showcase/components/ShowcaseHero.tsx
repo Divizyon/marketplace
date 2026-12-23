@@ -1,21 +1,34 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type FocusEvent } from "react";
 import { PosterArt, type PosterProduct } from "./PosterStrip";
 import styles from "./ShowcaseHero.module.css";
 
 /** Ara vermeden gelen tekerlek olayları tek hareket sayılır (fırlatılan dokunmatik yüzey dahil). */
 const GESTURE_GAP_MS = 180;
+/** Kendiliğinden geçişte afişler arası bekleme. */
+export const HERO_AUTOPLAY_MS = 5000;
 
 /**
- * Vitrin karuseli (DESIGN.md · Vitrin karuseli): en yeni ürünler tam genişlik afişlerde. Fare
+ * Vitrin karuseli (DESIGN.md · Vitrin karuseli): Editörün seçtikleri ya da en yeni ürünler tam
+ * genişlik afişlerde; `label` bölümün adı, `flag` her afişteki amber etiket. Fare
  * tekerleği afişler arasında birer birer geçer; ilk ya da son afişte tekerlek sayfayı kaydırır.
  * Dokunmatikte kaydırarak, noktalarla doğrudan geçilir; noktalar kaçıncı üründe olunduğunu gösterir.
  * Görünen afişin noktası büyüyüp amber olur; kayma yarıyı geçince komşuya geçer. Seçili afiş
- * (etkileşime açık olan) yalnız kayma bitince değişir.
+ * (etkileşime açık olan) yalnız kayma bitince değişir. Birden çok afiş varsa 5 saniyede bir
+ * kendiliğinden sonrakine kayar (sondan başa döner); fare üstündeyken ya da klavye odağı
+ * içindeyken durur, her elle geçişte sayaç baştan başlar.
  */
-export function ShowcaseHero({ products }: { products: readonly PosterProduct[] }) {
+export function ShowcaseHero({
+  products,
+  label = "Yeni çıkanlar",
+  flag = "Yeni çıkan",
+}: {
+  products: readonly PosterProduct[];
+  label?: string;
+  flag?: string;
+}) {
   const track = useRef<HTMLDivElement>(null);
   const [index, setIndex] = useState(0);
   /** Noktalarda büyüyen: kaymada en çok görünen afiş. */
@@ -24,6 +37,8 @@ export function ShowcaseHero({ products }: { products: readonly PosterProduct[] 
   const current = useRef(0);
   /** Tekerlek ya da noktayla başlatılan kayma sürüyor. */
   const moving = useRef(false);
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
 
   const settle = (settled: number) => {
     moving.current = false;
@@ -69,6 +84,23 @@ export function ShowcaseHero({ products }: { products: readonly PosterProduct[] 
     return () => el.removeEventListener("wheel", onWheel);
   }, [products.length]);
 
+  const paused = hovered || focused;
+  const count = products.length;
+  // Aralıklı: karusel gizliyken (`display:none`) `go` kaymadan döner; tek seferlik
+  // zamanlayıcı orada ölür, aralık bir sonraki turda yeniden dener.
+  useEffect(() => {
+    if (paused || count < 2) return;
+    const timer = window.setInterval(
+      () => goRef.current((current.current + 1) % count),
+      HERO_AUTOPLAY_MS,
+    );
+    return () => window.clearInterval(timer);
+  }, [paused, count, shown]);
+
+  const onBlur = (event: FocusEvent<HTMLElement>) => {
+    if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false);
+  };
+
   const onScroll = () => {
     const el = track.current;
     if (!el || el.clientWidth === 0) return;
@@ -90,12 +122,21 @@ export function ShowcaseHero({ products }: { products: readonly PosterProduct[] 
   };
 
   return (
-    <section className={styles.hero} aria-roledescription="karusel" aria-label="Yeni çıkanlar">
+    <section
+      className={styles.hero}
+      aria-roledescription="karusel"
+      aria-label={label}
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+      onFocus={() => setFocused(true)}
+      onBlur={onBlur}
+    >
       <div ref={track} className={styles.track} onScroll={onScroll} onScrollEnd={onScrollEnd}>
         {products.map((product, i) => (
           <Link
             key={product.id}
             href={`/showcase/${product.slug}`}
+            prefetch={false}
             className={styles.slide}
             aria-roledescription="afiş"
             aria-label={`${i + 1} / ${products.length}: ${product.name}`}
@@ -104,7 +145,7 @@ export function ShowcaseHero({ products }: { products: readonly PosterProduct[] 
             <PosterArt product={product} className={styles.art} />
             <span className={styles.shade} aria-hidden />
             <span className={styles.text}>
-              <span className={styles.flag}>Yeni çıkan</span>
+              <span className={styles.flag}>{flag}</span>
               <span className={styles.title}>{product.name}</span>
               {product.summary ? <span className={styles.summary}>{product.summary}</span> : null}
               <span className={styles.action}>İncele</span>

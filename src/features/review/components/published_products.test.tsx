@@ -7,17 +7,23 @@ import type { PublishedProduct } from "../types";
 
 const {
   list_published_products,
+  count_published_products,
   listManagedProducts,
   archive_product,
   archiveManagedProductAction,
 } = vi.hoisted(() => ({
   list_published_products: vi.fn(),
+  count_published_products: vi.fn(),
   listManagedProducts: vi.fn(),
   archive_product: vi.fn(async () => ({ success: true })),
   archiveManagedProductAction: vi.fn(async () => ({ success: true })),
 }));
 vi.mock("next/server", () => ({ connection: async () => {} }));
-vi.mock("../queries", () => ({ list_published_products }));
+vi.mock("../queries", () => ({
+  list_published_products,
+  count_published_products,
+  PUBLISHED_PAGE_SIZE: 5,
+}));
 vi.mock("../past-products/queries", () => ({ listManagedProducts }));
 vi.mock("../actions", () => ({ archive_product, unpublish_product: vi.fn() }));
 vi.mock("../past-products/actions", () => ({ archiveManagedProductAction }));
@@ -48,6 +54,7 @@ const PRODUCT: PublishedProduct = {
 beforeEach(() => {
   vi.clearAllMocks();
   listManagedProducts.mockResolvedValue({ ok: true, data: [] });
+  count_published_products.mockResolvedValue(null);
 });
 
 describe("PublishedProducts", () => {
@@ -176,5 +183,82 @@ describe("PublishedProducts", () => {
     expect(unpublishButton).toBeEnabled();
     await user.click(unpublishButton);
     expect(screen.getByRole("dialog", { name: "Ürünü yayından kaldır" })).toBeInTheDocument();
+  });
+});
+
+describe("PublishedProducts · arama ve sayfalama (CU-z8r3fee69f)", () => {
+  const many = (count: number): PublishedProduct[] =>
+    Array.from({ length: count }, (_, index) => ({
+      ...PRODUCT,
+      id: `00000000-0000-4000-8000-0000000001${String(index).padStart(2, "0")}`,
+      name: `Ürün ${index + 1}`,
+    }));
+
+  it("sayfa başına 5 ürün: sorgu sayfa numarasıyla çağrılır, başlıkta toplam sayaç var, Sonraki bağlantısı çıkar", async () => {
+    list_published_products.mockResolvedValue({ ok: true, data: many(5) });
+    count_published_products.mockResolvedValue(12);
+    render(await PublishedProducts({ p: 2 }));
+
+    expect(list_published_products).toHaveBeenCalledWith("", 2);
+    expect(screen.getByRole("heading", { name: "Yayındaki ürünler (12)" })).toBeInTheDocument();
+    expect(screen.getAllByRole("link", { name: /^Ürün \d$/ })).toHaveLength(5);
+    expect(screen.getByText("Sayfa 2 / 3")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Önceki" })).toHaveAttribute(
+      "href",
+      "/review/published#published",
+    );
+    expect(screen.getByRole("link", { name: "Sonraki" })).toHaveAttribute(
+      "href",
+      "/review/published?p=3#published",
+    );
+  });
+
+  it("sayfa numarası son sayfaya çekilir; arama ve arşiv sayfası bağlantılarda korunur", async () => {
+    list_published_products.mockResolvedValue({ ok: true, data: many(2) });
+    count_published_products.mockResolvedValue(7);
+    render(await PublishedProducts({ q: "ıstanbul", aq: "x", p: 99, ap: 4 }));
+
+    expect(list_published_products).toHaveBeenCalledWith("ıstanbul", 2);
+    expect(screen.getByRole("link", { name: "Önceki" })).toHaveAttribute(
+      "href",
+      "/review/published?q=%C4%B1stanbul&aq=x&ap=4#published",
+    );
+    expect(screen.queryByRole("link", { name: "Sonraki" })).toBeNull();
+  });
+
+  it("tek sayfaya sığan listede sayfalama çizilmez", async () => {
+    list_published_products.mockResolvedValue({ ok: true, data: many(5) });
+    count_published_products.mockResolvedValue(5);
+    render(await PublishedProducts());
+    expect(screen.queryByRole("navigation", { name: "Yayındaki ürünler sayfaları" })).toBeNull();
+  });
+
+  it("q sorguya gider, kutuda görünür, başlıkta sonuç sayısı yazar", async () => {
+    list_published_products.mockResolvedValue({ ok: true, data: many(2) });
+    render(await PublishedProducts({ q: "ıstanbul", aq: "x" }));
+
+    expect(list_published_products).toHaveBeenCalledWith("ıstanbul", 1);
+    expect(screen.getByRole("searchbox", { name: "Yayındaki ürünlerde ara" })).toHaveValue(
+      "ıstanbul",
+    );
+    expect(
+      screen.getByRole("heading", { name: "Yayındaki ürünler (2 sonuç)" }),
+    ).toBeInTheDocument();
+    // Arşiv aramasi korunur.
+    expect(document.querySelector('input[type="hidden"][name="aq"]')).toHaveValue("x");
+  });
+
+  it("sonuç yoksa mesaj ve Temizle bağlantısı çıkar", async () => {
+    list_published_products.mockResolvedValue({ ok: true, data: [] });
+    render(await PublishedProducts({ q: "yok" }));
+
+    expect(screen.getByText("“yok” için sonuç bulunamadı.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Temizle" })).toBeInTheDocument();
+  });
+
+  it("arama yokken boş liste eski mesajı verir", async () => {
+    list_published_products.mockResolvedValue({ ok: true, data: [] });
+    render(await PublishedProducts());
+    expect(screen.getByText("Yayında ürün yok.")).toBeInTheDocument();
   });
 });

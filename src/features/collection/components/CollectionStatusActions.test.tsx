@@ -26,6 +26,7 @@ const DRAFT: CollectionDetail = {
   description: null,
   story_markdown: null,
   color_theme: null,
+  area: null,
   kind: "theme",
   status: "draft",
   sprint_id: null,
@@ -251,5 +252,20 @@ describe("yönetim listesi (AC-8.1.4-04)", () => {
     expect(screen.getByRole("checkbox", { name: "Tema" })).not.toBeChecked();
     expect(screen.getByRole("search")).toHaveFormValues({ status: ["draft"] });
     expect(screen.getByRole("link", { name: "Filtreleri temizle" })).toBeInTheDocument();
+  });
+});
+
+describe("koleksiyon listesi · arama ve Diğer (CU-z8r3fee69f)", () => {
+  it("arama alanı mevcut GET formunun içindedir ve değerle dolu gelir", () => {
+    render(<CollectionListFilters filter={{ statuses: [], kinds: [], q: "ıstanbul" }} />);
+    const input = screen.getByRole("searchbox", { name: "Başlıkta ara" });
+    expect(screen.getByRole("search")).toContainElement(input);
+    expect(input).toHaveAttribute("name", "q");
+    expect(input).toHaveValue("ıstanbul");
+  });
+
+  it("arama sonucu yoksa aranan metinle mesaj verir", () => {
+    render(<CollectionList items={[]} filtered q="ıstanbul" />);
+    expect(screen.getByText("“ıstanbul” için sonuç bulunamadı.")).toBeInTheDocument();
   });
 });

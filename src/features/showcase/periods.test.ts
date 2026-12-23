@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { listProductPeriods, periodHref } from "./periods";
+import { listProductPeriods } from "./periods";
 
 vi.mock("server-only", () => ({}));
 
@@ -40,7 +40,10 @@ function makeBuilder(table: string) {
 }
 
 const schema = vi.fn(() => ({ from: makeBuilder }));
-vi.mock("@/lib/supabase/server", () => ({ createClient: async () => ({ schema }) }));
+vi.mock("@/lib/supabase/server", () => ({
+  createClient: async () => ({ schema }),
+  createPublicClient: () => ({ schema }),
+}));
 
 beforeEach(() => {
   calls = [];
@@ -50,16 +53,6 @@ beforeEach(() => {
   };
   schema.mockClear();
   vi.spyOn(console, "error").mockImplementation(() => {});
-});
-
-describe("periodHref", () => {
-  it("vitrini yalnızca bu dönem seçili açar (AC-6.3.3-02)", () => {
-    expect(periodHref(D1)).toBe(`/?period=${D1}`);
-  });
-
-  it("kimliği adreste kaçışlar", () => {
-    expect(periodHref("a&b=c")).toBe("/?period=a%26b%3Dc");
-  });
 });
 
 describe("listProductPeriods", () => {
@@ -110,9 +103,9 @@ describe("listProductPeriods", () => {
     expect(result).toEqual({
       ok: true,
       data: new Map([
-        [P1, { name: "2026 Güz", href: `/?period=${D1}` }],
-        [P2, { name: "2025", href: `/?period=${D2}` }],
-        [P3, { name: "2026 Güz", href: `/?period=${D1}` }],
+        [P1, { name: "2026 Güz" }],
+        [P2, { name: "2025" }],
+        [P3, { name: "2026 Güz" }],
       ]),
     });
   });

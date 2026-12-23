@@ -16,6 +16,7 @@ import {
 } from "@/shared/product-rules/submission-checklist";
 import { listStartedSprints } from "@/shared/sprints/queries";
 import { fail, ok, type Result } from "@/shared/result";
+import { listUnitCategories } from "@/shared/units/server";
 import { normalizeRevisionLinks } from "@/shared/revision/revision-diff";
 import type {
   RevisionField,
@@ -44,12 +45,14 @@ const PRODUCT_COLUMNS =
 
 const REVISION_COLUMNS = "id, status, submitted_at, updated_at, changes" as const;
 
-/** Ürün düzenleme sayfasıyla aynı sıra: kapak önce, sonra galeri `position` sırasıyla. */
+/** Ürün düzenleme sayfasıyla aynı sıra: kapak önce, sonra galeri `position` sırasıyla, logo en sonda. */
+const KIND_ORDER: Record<string, number> = { cover: 0, gallery: 1, logo: 2 };
+
 function byKindThenPosition(
   a: { kind: string; position: number },
   b: { kind: string; position: number },
 ): number {
-  if (a.kind !== b.kind) return a.kind === "cover" ? -1 : 1;
+  if (a.kind !== b.kind) return (KIND_ORDER[a.kind] ?? 3) - (KIND_ORDER[b.kind] ?? 3);
   return a.position - b.position;
 }
 
@@ -192,7 +195,9 @@ export async function getReviewPreview(productId: string): Promise<Result<Review
   // sürümü) tutar; bekleyen güncelleme product_revisions.changes içindedir.
   const published: RevisionValues = {
     images: row.product_images.flatMap(({ kind, position, storage_key }): RevisionImage[] =>
-      kind === "cover" || kind === "gallery" ? [{ kind, position, storage_key }] : [],
+      kind === "cover" || kind === "gallery" || kind === "logo"
+        ? [{ kind, position, storage_key }]
+        : [],
     ),
     name: row.name,
     summary: row.summary,
@@ -266,6 +271,12 @@ export async function getReviewPreview(productId: string): Promise<Result<Review
       : [],
   );
   const team = toTeamSummary(row.product_members ?? []);
+  // T-157: birim denetlenen kategoriden; Yeni Medya ve Animasyon'da tanıtım videosu bağlantı yerine
+  // geçer. Sözlük okunamazsa Yazılım sayılır (en sıkı kural); karar anında sunucu yeniden denetler.
+  const categories = await listUnitCategories();
+  const unit = categories.ok
+    ? (categories.data.find((c) => c.code === checked.category)?.unit ?? null)
+    : null;
   const checklist = toReviewChecklist(
     buildSubmissionChecklist({
       productId: row.id,
@@ -284,6 +295,8 @@ export async function getReviewPreview(productId: string): Promise<Result<Review
       images: checked.images,
       imagesUploading: false,
       team,
+      unit,
+      video: { url: checked.video_url },
     }),
     {
       galleryCount: checked.images.filter((image) => image.kind === "gallery").length,

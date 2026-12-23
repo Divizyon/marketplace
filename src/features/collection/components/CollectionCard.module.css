@@ -47,8 +47,16 @@
 /* Okunurluk karartısı: yalnız yazının altında. */
 .shade {
   position: absolute;
-  inset: 40% 0 0;
-  background: linear-gradient(to top, rgb(0 0 0 / 0.72), transparent);
+  inset: 25% 0 0;
+  background: linear-gradient(to top, rgb(0 0 0 / 0.72), rgb(0 0 0 / 0.5) 60%, transparent);
+}
+
+/* Açık kapak: geçiş beyaz, yazı koyu (iki temada da aynı; kapak temayla değişmez). */
+.cover[data-light] ~ .shade {
+  background: linear-gradient(to top, rgb(255 255 255 / 0.92) 45%, transparent);
+}
+.cover[data-light] ~ .body {
+  color: #111317;
 }
 
 .body {
@@ -67,14 +75,15 @@
   overflow: hidden;
   -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
-  font-size: 22px;
+  font-size: var(--text-h3);
+  font-weight: 700;
   line-height: 1.1;
   overflow-wrap: anywhere;
 }
 
 .count {
   font-size: var(--text-caption);
-  font-weight: 700;
+  font-weight: 600;
   opacity: 0.85;
   font-variant-numeric: tabular-nums;
 }

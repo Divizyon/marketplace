@@ -1,13 +1,21 @@
 import "server-only";
 import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
-import { signStorageKeys } from "@/shared/product-images/signed-urls";
+import { signAvatarKeys } from "@/shared/participant-profile/avatar-urls";
+import { signPublicStorageKeys } from "@/shared/product-images/public-signed-urls";
 import { MATURITY_LABELS, type Maturity } from "@/shared/product-status";
 import { fail, ok, type Result } from "@/shared/result";
 import { TEAM_IMAGE_BUCKET } from "@/shared/team/bucket";
 import { team_schema } from "@/shared/team/database";
-import { periodHref } from "../periods";
-import { listPublicCoverUrls, PAGE_SIZE, toShowcasePage, type PublishedRow } from "../queries";
+import { category_label } from "../other-category";
+import {
+  listPublicCoverUrls,
+  listShowcaseCategories,
+  PAGE_SIZE,
+  toShowcasePage,
+  withLogoIcons,
+  type PublishedRow,
+} from "../queries";
 import type {
   PublicTeam,
   TeamMember,
@@ -57,14 +65,14 @@ export const get_public_team = cache(async (slug: string): Promise<Result<Public
   });
 });
 
-/** Logo ve kapak için kısa ömürlü adresler. Görsel süstür: imzalanamazsa `null` döner, sayfa açılır. */
+/** Logo ve kapak için imzalı adresler. Görsel süstür: imzalanamazsa `null` döner, sayfa açılır. */
 export async function sign_team_images(
   team: Pick<PublicTeam, "logo_path" | "cover_path">,
 ): Promise<{ logo_url: string | null; cover_url: string | null }> {
   const { logo_path, cover_path } = team;
   const keys = [logo_path, cover_path].filter((path) => path !== null);
   if (keys.length === 0) return { logo_url: null, cover_url: null };
-  const urls = await signStorageKeys(await createClient(), keys, TEAM_IMAGE_BUCKET);
+  const urls = await signPublicStorageKeys(keys, TEAM_IMAGE_BUCKET);
   return {
     logo_url: (logo_path && urls.get(logo_path)) || null,
     cover_url: (cover_path && urls.get(cover_path)) || null,
@@ -136,7 +144,10 @@ export async function get_team_summary(team_id: string): Promise<Result<TeamSumm
   });
 }
 
-/** Üyeler, ada göre. Adı dönmeyen satır yalnız sayıya girer (AC-7.3.1-03). */
+/**
+ * Üyeler, ada göre. Adı dönmeyen satır yalnız sayıya girer (AC-7.3.1-03). Fotoğraflar tek
+ * seferde imzalanır; imza alınamazsa `avatar_url` boş kalır ve robot çizilir (T-197).
+ */
 export async function list_team_members(team_id: string): Promise<Result<TeamMemberList>> {
   const supabase = await createClient();
   const { data, error } = await team_schema(supabase)
@@ -145,6 +156,10 @@ export async function list_team_members(team_id: string): Promise<Result<TeamMem
     .eq("team_id", team_id);
   if (error) return read_failure("public_team_members", error);
 
+  const photos = await signAvatarKeys(
+    supabase,
+    data.flatMap((row) => (row.profile_user_id && row.avatar_url ? [row.avatar_url] : [])),
+  );
   const members: TeamMember[] = [];
   let hidden_count = 0;
   for (const row of data) {
@@ -153,7 +168,7 @@ export async function list_team_members(team_id: string): Promise<Result<TeamMem
       members.push({
         name: profile_name,
         profile_id: row.profile_user_id,
-        avatar_url: row.avatar_url,
+        avatar_url: row.avatar_url ? (photos.get(row.avatar_url) ?? null) : null,
       });
     } else if (row.display_name?.trim()) {
       members.push({ name: row.display_name.trim(), profile_id: null, avatar_url: null });
@@ -179,7 +194,7 @@ export async function list_team_products(
   const from = (page - 1) * PAGE_SIZE;
   let query = db.from("public_products").select(PRODUCT_COLUMNS).eq("team_slug", team_slug);
   if (period) query = query.eq("period_id", period);
-  const [rows, platforms] = await Promise.all([
+  const [rows, platforms, categories] = await Promise.all([
     query
       // Yalnız iki durum döner; "published" alfabetik olarak "archived"dan sonradır.
       .order("status", { ascending: false })
@@ -187,6 +202,7 @@ export async function list_team_products(
       .order("id")
       .range(from, from + PAGE_SIZE),
     db.from("platforms").select("code, label").order("position"),
+    listShowcaseCategories(),
   ]);
   // Sonuçların ötesindeki sayfa hata değildir, boş sayfadır.
   if (rows.error?.code === "PGRST103") return ok({ products: [], has_next_page: false });
@@ -200,6 +216,11 @@ export async function list_team_products(
   );
   // Kapaklar süstür: okunamazsa yer tutucu çizilir (hata sorguda loglanır).
   const covers = await listPublicCoverUrls(list.products.map(({ id }) => id));
+  // Ekip kartında yalnız ikon var: logo varsa logo, yoksa kapak (T-156).
+  const icons = covers.ok ? await withLogoIcons(covers.data) : null;
+  const labels = new Map(
+    (categories.ok ? categories.data : []).map(({ value, label }) => [value, label]),
+  );
   const row_by_id = new Map(rows.data.map((row) => [row.id, row]));
   const period_names = new Map(periods.map(({ id, name }) => [id, name]));
 
@@ -210,12 +231,12 @@ export async function list_team_products(
       const period_name = row?.period_id ? period_names.get(row.period_id) : undefined;
       return {
         ...product,
+        category_code: product.category,
+        category: category_label(product.category, labels.get(product.category)),
         archived: row?.status === "archived",
-        cover_url: covers.ok ? (covers.data.get(product.id) ?? null) : null,
-        period:
-          row?.period_id && period_name
-            ? { name: period_name, href: periodHref(row.period_id) }
-            : null,
+        cover_url: icons?.get(product.id) ?? null,
+        // Dönem etiketi düz metindir (vitrinde `?period=` adresi yok, 21 Ara kararı).
+        period: row?.period_id && period_name ? { name: period_name } : null,
       };
     }),
   });

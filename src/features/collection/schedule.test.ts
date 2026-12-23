@@ -67,3 +67,15 @@ describe("liste filtresi (AC-8.1.4-04)", () => {
     expect(list_href(filter)).toBe("/review/collections");
   });
 });
+
+describe("liste araması (CU-z8r3fee69f)", () => {
+  it("q adresten doğrulanarak okunur, süzgeç sayılır ve adrese yazılır", () => {
+    const filter = parse_list_filter({ q: "  ıstanbul   x ", kind: "theme" });
+    expect(filter).toEqual({ statuses: [], kinds: ["theme"], q: "ıstanbul x" });
+    expect(has_list_filter(filter)).toBe(true);
+    expect(list_href(filter)).toBe("/review/collections?kind=theme&q=%C4%B1stanbul+x");
+  });
+  it("boş q süzgeç sayılmaz", () => {
+    expect(parse_list_filter({ q: "   " })).toEqual({ statuses: [], kinds: [] });
+  });
+});

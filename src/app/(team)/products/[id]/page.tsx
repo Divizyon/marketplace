@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { cache, Suspense, type ReactNode } from "react";
+import { loadMoreProductActivity } from "@/features/product-submission/activity-actions";
 import { LockedNotice } from "@/features/product-submission/components/LockedNotice";
 import { ProductEditPanel } from "@/features/product-submission/components/ProductEditPanel";
 import { ProductStatusBar } from "@/features/product-submission/components/ProductStatusBar";
@@ -26,6 +27,7 @@ import {
   getProductPeriod,
   getProductPlatforms,
   getProductTechnologies,
+  getProductVideoUrl,
   hasLiveEligibleLink,
   listProductFormOptions,
 } from "@/features/product-submission/queries";
@@ -35,6 +37,8 @@ import {
   PRODUCT_MEMBERSHIP_REQUIRED,
 } from "@/lib/auth/permissions";
 import { requireUser } from "@/lib/auth/session";
+import { ProductChangeHistory } from "@/shared/activity-log/ProductChangeHistory";
+import { loadProductActivityLogPage } from "@/shared/activity-log/queries";
 import { LoadingBlock } from "@/shared/ui/LoadingBlock";
 import { ErrorMessage } from "@/shared/ui/ErrorMessage";
 import layout from "@/shared/ui/layout.module.css";
@@ -100,8 +104,9 @@ async function Content({ params, searchParams }: Params) {
   }
 
   // Başlık ürünün durumuna göre değişir (yayındaki ürün: "Yayındaki ürünü güncelle"). Durum
-  // çubuğu her modda başlığın altında görünür (T-022, T-023).
-  const titled = (title: string, content: ReactNode) => (
+  // çubuğu her modda başlığın altında görünür (T-022, T-023). İşlem geçmişi ürün yüklendiğinde
+  // tüm modlarda (taslak, incelemede, yayında, arşiv, E6 dahil) sayfanın altında gösterilir.
+  const titled = (title: string, content: ReactNode, showHistory = false) => (
     <>
       <h1>{title}</h1>
       <Suspense fallback={<LoadingBlock label="Durum yükleniyor…" />}>
@@ -109,6 +114,11 @@ async function Content({ params, searchParams }: Params) {
       </Suspense>
       <SubmissionNotice notice={notice} />
       {content}
+      {showHistory ? (
+        <Suspense fallback={<LoadingBlock label="İşlem geçmişi yükleniyor…" />}>
+          <ProductActivityHistory productId={id} />
+        </Suspense>
+      ) : null}
     </>
   );
 
@@ -120,7 +130,11 @@ async function Content({ params, searchParams }: Params) {
   const mode = getEditMode(product.status);
   // Yayındaki ürün: değişiklikler revizyon olarak kaydedilir (T-006 · US-1.1.5).
   if (mode === "revision") {
-    return titled("Yayındaki ürünü güncelle", <PublishedProductEditor productId={product.id} />);
+    return titled(
+      "Yayındaki ürünü güncelle",
+      <PublishedProductEditor productId={product.id} />,
+      true,
+    );
   }
   if (mode !== "open") {
     return titled(
@@ -135,6 +149,7 @@ async function Content({ params, searchParams }: Params) {
           />
         ) : null}
       </LockedNotice>,
+      true,
     );
   }
 
@@ -144,22 +159,35 @@ async function Content({ params, searchParams }: Params) {
   // Kontrol listesi (T-013) için kayıtlı bağlantılar (kontrol sonucuyla) ve ekip özeti (üye ve
   // rolü seçilmemiş üye sayısı). Bu ikisi ve görseller okunamazsa form açık kalır, gönderim kapanır.
   // Dönem (T-092) salt okunurdur; okunamazsa alan hata metni gösterir, form açık kalır.
-  const [options, technologies, platforms, links, isOwner, images, productLinks, team, period] =
-    await Promise.all([
-      listProductFormOptions(),
-      getProductTechnologies(id),
-      getProductPlatforms(id, product.platform),
-      hasLiveEligibleLink(id),
-      isProductOwner(id),
-      listProductImages(id),
-      listProductLinks(id),
-      getTeamSummary(id),
-      getProductPeriod(id),
-    ]);
+  // Kayıtlı tanıtım videosu (T-157): Yeni Medya ve Animasyon'da bağlantı maddesini karşılar.
+  const [
+    options,
+    technologies,
+    platforms,
+    links,
+    isOwner,
+    images,
+    productLinks,
+    team,
+    period,
+    video,
+  ] = await Promise.all([
+    listProductFormOptions(),
+    getProductTechnologies(id),
+    getProductPlatforms(id, product.platform),
+    hasLiveEligibleLink(id),
+    isProductOwner(id),
+    listProductImages(id),
+    listProductLinks(id),
+    getTeamSummary(id),
+    getProductPeriod(id),
+    getProductVideoUrl(id),
+  ]);
   if (!options.ok) return titled(EDIT_TITLE, <ErrorMessage message={options.error} />);
   if (!technologies.ok) return titled(EDIT_TITLE, <ErrorMessage message={technologies.error} />);
   if (!platforms.ok) return titled(EDIT_TITLE, <ErrorMessage message={platforms.error} />);
   if (!links.ok) return titled(EDIT_TITLE, <ErrorMessage message={links.error} />);
+  if (!video.ok) return titled(EDIT_TITLE, <ErrorMessage message={video.error} />);
   // Geri çevrilmiş taslakta işaretli alanlar formda kırmızı görünür (AC-1.5.2-04).
   const markedFields = product.rejection_reason?.trim() ? (product.rejected_fields ?? []) : [];
 
@@ -176,6 +204,7 @@ async function Content({ params, searchParams }: Params) {
         isOwner={isOwner}
         options={options.data}
         hasLiveEligibleLink={links.data}
+        videoUrl={video.data}
         period={period}
         images={images}
         links={productLinks}
@@ -202,5 +231,19 @@ async function Content({ params, searchParams }: Params) {
         }}
       />
     </div>,
+    true,
+  );
+}
+
+/** Ekip ürün sayfasında salt okunur işlem geçmişi (CU-z8r3fed2vj). */
+async function ProductActivityHistory({ productId }: { productId: string }) {
+  const result = await loadProductActivityLogPage(productId);
+  if (!result.ok) return <ErrorMessage message={result.error} />;
+
+  return (
+    <ProductChangeHistory
+      initial_page={result.data}
+      load_more={loadMoreProductActivity.bind(null, productId)}
+    />
   );
 }

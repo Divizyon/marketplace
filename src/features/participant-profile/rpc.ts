@@ -1,6 +1,7 @@
 /**
- * T-109/T-110 profil görünürlüğü ve gizlilik veritabanı erişimi (`marketplace.profiles`,
- * `profile_hidden_products`, `profile_featured_products`; divizyon-veri #255).
+ * Profil ayarları veritabanı erişimi (`marketplace.profiles`, `profile_featured_products`;
+ * divizyon-veri #255). Profili tümden gizleme (`is_public`) ve "Bu üründe adım görünmesin"
+ * (`profile_hidden_products`) T-150 ile kalktı; kolon ve tablo veritabanında durur, okunmaz.
  *
  * Tipler `@/lib/database.types`'tan gelir (divizyon-veri #255, dev #157).
  *
@@ -19,13 +20,13 @@ type DbResult<T> = { data: T; error: PostgrestError | null };
 type ProfileInsert = Database["marketplace"]["Tables"]["profiles"]["Insert"];
 
 const SETTINGS_COLUMNS =
-  "is_public, headline, bio, show_photo, show_periods, show_badges, show_collaborators, show_timeline, accepts_contact_requests";
+  "headline, bio, show_photo, show_periods, show_collaborators, show_timeline, accepts_contact_requests";
 
 function marketplace(supabase: ServerClient) {
   return supabase.schema("marketplace");
 }
 
-/** Oturum sahibinin profil satırı; satır yoksa `data: null` (profil kapalı). RLS: yalnız sahibi. */
+/** Oturum sahibinin profil satırı; satır yoksa `data: null` (varsayılanlar geçerli). RLS: yalnız sahibi. */
 export async function readProfileSettings(
   supabase: ServerClient,
   user_id: string,
@@ -36,18 +37,6 @@ export async function readProfileSettings(
     .eq("user_id", user_id)
     .maybeSingle();
   return { data: data ?? null, error };
-}
-
-/** Kullanıcının "Bu üründe adım görünmesin" işaretli ürünleri (T-110). */
-export async function listHiddenProductIds(
-  supabase: ServerClient,
-  user_id: string,
-): Promise<DbResult<string[]>> {
-  const { data, error } = await marketplace(supabase)
-    .from("profile_hidden_products")
-    .select("product_id")
-    .eq("user_id", user_id);
-  return { data: (data ?? []).map((row) => row.product_id), error };
 }
 
 /** Öne çıkan ürünler ve sıraları (T-110'da yazılır). */
@@ -63,7 +52,7 @@ export async function listFeaturedProducts(
 }
 
 /**
- * Profil ayarlarından verilenleri günceller (`is_public` ya da bir `show_*` bölümü); satır yoksa boş
+ * Profil ayarlarından verilenleri günceller (iletişim ya da bir `show_*` bölümü); satır yoksa boş
  * dizi döner. İzin kaydını tetikleyici yazar; yalnız değişen kolon kaydedilir.
  */
 export async function updateProfileSettings(
@@ -96,32 +85,6 @@ export async function insertProfileSettings(
   return { error };
 }
 
-/** "Bu üründe adım görünmesin" işaretler. Üyelik bileşik yabancı anahtarla zorunlu (23503). */
-export async function insertHiddenProduct(
-  supabase: ServerClient,
-  user_id: string,
-  product_id: string,
-): Promise<{ error: PostgrestError | null }> {
-  const { error } = await marketplace(supabase)
-    .from("profile_hidden_products")
-    .insert({ user_id, product_id });
-  return { error };
-}
-
-/** "Bu üründe adım görünmesin" işaretini kaldırır; satır yoksa sessizce hiçbir şey yapmaz. */
-export async function deleteHiddenProduct(
-  supabase: ServerClient,
-  user_id: string,
-  product_id: string,
-): Promise<{ error: PostgrestError | null }> {
-  const { error } = await marketplace(supabase)
-    .from("profile_hidden_products")
-    .delete()
-    .eq("user_id", user_id)
-    .eq("product_id", product_id);
-  return { error };
-}
-
 /**
  * Öne çıkan ürünleri verilen sırayla yeniden yazar (T-111). Sıra değişikliğinde `(user_id, position)`
  * benzersizliği ayrı isteklerde ertelenemediği için önce kullanıcının bütün satırları silinir, sonra
@@ -147,8 +110,8 @@ export async function replaceFeaturedProducts(
 }
 
 /**
- * Verilen ürünlerden öne çıkarılabilenler (T-111): kullanıcının üyesi olduğu, Yayında ve adını
- * gizlemediği ürünler. Okumalardan biri hata verirse `error` dolu döner.
+ * Verilen ürünlerden öne çıkarılabilenler (T-111): kullanıcının üyesi olduğu ve Yayında ürünler.
+ * Okumalardan biri hata verirse `error` dolu döner.
  */
 export async function listEligibleFeaturedProductIds(
   supabase: ServerClient,
@@ -156,26 +119,18 @@ export async function listEligibleFeaturedProductIds(
   product_ids: readonly string[],
 ): Promise<DbResult<string[]>> {
   const db = marketplace(supabase);
-  const [members, published, hidden] = await Promise.all([
+  const [members, published] = await Promise.all([
     db
       .from("product_members")
       .select("product_id")
       .eq("user_id", user_id)
       .in("product_id", product_ids),
     db.from("public_products").select("id").eq("status", "published").in("id", product_ids),
-    db
-      .from("profile_hidden_products")
-      .select("product_id")
-      .eq("user_id", user_id)
-      .in("product_id", product_ids),
   ]);
-  const error = members.error ?? published.error ?? hidden.error;
+  const error = members.error ?? published.error;
   if (error) return { data: [], error };
 
   const member_ids = new Set((members.data ?? []).map((m) => m.product_id));
-  const hidden_ids = new Set((hidden.data ?? []).map((h) => h.product_id));
-  const data = (published.data ?? []).flatMap(({ id }) =>
-    id && member_ids.has(id) && !hidden_ids.has(id) ? [id] : [],
-  );
+  const data = (published.data ?? []).flatMap(({ id }) => (id && member_ids.has(id) ? [id] : []));
   return { data, error: null };
 }
