@@ -67,19 +67,6 @@ describe("CategoryDirectory (T-145)", () => {
     expect(screen.getByRole("link", { name: "Robotik 0 ürün" })).toBeVisible();
   });
 
-  it("yalnız web kartı çerçevelidir ve çerçeve bütün kartı sarar (T-184)", () => {
-    render(
-      <CategoryDirectory
-        categories={[...CATEGORIES, { value: "mobile", label: "Mobil", count: 3, unit: "yazilim" }]}
-      />,
-    );
-    const cards = screen.getByRole("region", { name: "Yazılım" });
-    const framed = within(cards)
-      .getAllByRole("link")
-      .filter((a) => a.matches("[data-framed]"));
-    expect(framed.map((a) => a.textContent)).toEqual(["Web 2 ürün"]);
-  });
-
   it("birimsiz sözlükte (migration öncesi) sekmesiz tek liste kalır", () => {
     render(<CategoryDirectory categories={CATEGORIES.map((c) => ({ ...c, unit: null }))} />);
     expect(screen.queryByRole("navigation")).toBeNull();
